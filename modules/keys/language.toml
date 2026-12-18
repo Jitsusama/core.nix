@@ -1203,6 +1203,7 @@ range = true
 # are Vim's; it comes back when it's due again.
 [acts.snooze]
 ends = true
+keys = ["ss"]
 command = "snooze"
 short = "snoo"
 kinds = ["list"]

@@ -42,10 +42,13 @@ function refusal(trail, row, ends) {
 }
 
 // What the foot says where d ended nothing over `rows`, the rows taken:
-// one row's own refusal, else that there was nothing to end. `trail` is
-// the rows stepped into, outermost first, `ends` whether a row has an
-// ending of its own, and `words` the operators' words (frame.json).
+// one row's own refusal, with what it waits for where it says (`waits`,
+// as one its owner keeps for later does), else that there was nothing to
+// end. `trail` is the rows stepped into, outermost first, `ends` whether a
+// row has an ending of its own, and `words` the operators' words
+// (frame.json).
 function said(trail, rows, ends, words) {
     const which = rows.length === 1 ? refusal(trail, rows[0], ends) : "";
-    return (words.unended ?? {})[which] ?? words.nothing;
+    return (words.unended?.[which] ?? words.nothing)
+        .replace("{waits}", () => String(rows[0]?.waits ?? ""));
 }

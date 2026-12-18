@@ -8,7 +8,7 @@
   again the one after, what led to the ask standing in its card as he moves onto an answer,
   each answer saying where it leads on its row from the first, one too long for its row cut
   there at a whole word and whole at its side once he's on it,
-  Put It Off in view under its answers, the meeting saying who he's in it with, Return going
+  Save It for Later in view under its answers, the meeting saying who he's in it with, Return going
   to the session unanswered, an answer moved to sent by one Return and the next opening once
   it's in the session's inbox, the session asking still, counted without the one answered;
   and an ask of three answers, then of four, each led to by

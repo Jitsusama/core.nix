@@ -254,6 +254,37 @@ Singleton {
         });
     }
 
+    // His put-off on an item taken back, as Bring It Back and u on a
+    // save ask (launcher/Now.qml): it leaves what the shell keeps at the
+    // press, so its row is where it was at once, and the to-do daemon is
+    // asked to drop its own with the ask its record gives for that
+    // (`back`, modules/to-do's acts/back.rs), which for the folder's is
+    // the one made here where its record isn't heard. One the daemon
+    // doesn't drop is written here, as his word is (settle). It was said
+    // as a notice before he saved it, and is remembered so where it
+    // wasn't, so it rings for nothing as it comes back by his own act.
+    function takeBack(item) {
+        const id = identity(item);
+        if (remembered && !noticed[id]) {
+            noticed = Object.assign({}, noticed, { [id]: saidAt(item) });
+            memory.setText(JSON.stringify(noticed));
+        }
+        if (item.far !== undefined) {
+            settleAfar(item, "back");
+            return;
+        }
+        const notNow = Object.assign({}, settled?.notNow ?? {});
+        delete notNow[id];
+        settled = Object.assign({}, settled, { notNow });
+        const word = settled;
+        const ask = toDo.held?.[`to-do:${id}`]?.back?.ask
+            ?? { ask: "act", act: "notNowBack", item: id };
+        toDo.ask(ask, said => {
+            if (said?.done !== true)
+                settledFile.setText(JSON.stringify(word));
+        });
+    }
+
     // The to-do daemon, asked to keep Joel's word, and watched for the
     // to-dos sessions on other machines say, which only it serves; the
     // folder's own are heard from the node above as they were, and its
@@ -281,7 +312,8 @@ Singleton {
 
     // Joel's word on each to-do a session on another machine says, by its
     // key: { how, raised, steady, done, at }, the saying it was given on
-    // and when (WaitingAfar.js), and when the daemon's were first ever heard
+    // and when (WaitingAfar.js), a put-off taken back among them until
+    // the daemon's record bears it out, and when the daemon's were first ever heard
     // whole here, null until they are. Both are kept in waiting-afar.json.
     property var afarWords: ({})
     property var afarHeard: null
@@ -307,7 +339,7 @@ Singleton {
 
     // His word in the journal's words.
     function afarSaid(how) {
-        return how === "done" ? "done" : "put-off";
+        return how === "done" ? "done" : how === "back" ? "taking back of a put-off" : "put-off";
     }
 
     // Writes his words down, and only then holds them, so a row goes
@@ -358,7 +390,8 @@ Singleton {
     // What the daemon answered an ask of his word. Kept, it is said with
     // how long that took. Not there to ask, it is asked again once it is
     // heard. A record gone or changed under the ask is judged as it is
-    // next heard, and not asked again as it stands. Any other refusal is
+    // next heard, and not asked again as it stands, as is a put-off the
+    // daemon holds none of or keeps for a to-do it doesn't tell. Any other refusal is
     // one no press mends: his word can't be kept, so it is let go, its
     // row stands again, and both the journal and Now say so.
     function afarAnswered(one, said) {
@@ -373,7 +406,7 @@ Singleton {
         if (said === null)
             return;
         const code = String(said?.error?.code ?? "").replace(/[^a-z-]/g, "");
-        if (code === "unknown-item" || code === "changed") {
+        if (["unknown-item", "changed", "no-not-now", "not-told"].includes(code)) {
             afarRefused[one.key] = one.ask.said;
             return;
         }
@@ -396,8 +429,9 @@ Singleton {
         for (const one of tended.left.filter(left => left.how === "done"))
             console.info("waiting: a to-do the person said done left the to-do daemon's list "
                 + `${(one.after / 1000).toFixed(1)} s after their word`);
-        if (tended.words !== afarWords)
-            afarKeep(tended.words);
+        const words = Afar.unbacked(tended.words, afar);
+        if (words !== afarWords)
+            afarKeep(words);
         afarAsks();
         afarShows();
         afarCount();

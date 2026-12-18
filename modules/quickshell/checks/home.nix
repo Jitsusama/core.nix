@@ -137,8 +137,9 @@ in
   # may not have gone, and gathers what other sources give it, as
   # Passwords' one to-do, weighed beside the rest or done, and has Later's
   # drawer say what each waits for and how long, and History's how many
-  # each source keeps, as modules/quickshell/tests/for-you.qml holds
-  # ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
+  # each source keeps, and says what s saved, left or brought back, as
+  # modules/quickshell/tests/for-you.qml holds ForYou.js, ForYouAsks.js,
+  # ForYouDrawers.js, ForYouGone.js, ForYouKeys.js, ForYouLater.js,
   # LookForm.js, Looks.js and NotPresenting.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
@@ -153,6 +154,7 @@ in
       cp ${../launcher/ForYouDrawers.js} ForYouDrawers.js
       cp ${../launcher/ForYouGone.js} ForYouGone.js
       cp ${../launcher/ForYouKeys.js} ForYouKeys.js
+      cp ${../launcher/ForYouLater.js} ForYouLater.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/MeshAddress.js} MeshAddress.js
@@ -458,9 +460,10 @@ in
   # For You's to-dos hold only what Joel can do, now or later, in the order he
   # does them, and a session's want is his only while it's true, as
   # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js and Rides.js to the agents'
-  # own files, as the mycelium node serves them. What he put off, and what
-  # the bell rings for, modules/quickshell/tests/wants-left.qml holds
-  # WantsLeft.js to, with the WantSums.js it tells one sum from another by.
+  # own files, as the mycelium node serves them. What he saved for later,
+  # and what the bell rings for, modules/quickshell/tests/wants-left.qml
+  # holds WantsLeft.js to, with the WantSums.js it tells one sum from
+  # another by and the WantsSaved.js that says what a saved one is owed.
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
@@ -534,8 +537,9 @@ in
   # one raised anew already rung. One back that he answers is told as
   # answered as it leaves, and the folder's, on which the stand-in daemon
   # keeps no word of his, is told in the second run as waiting on and
-  # back no longer. The journal's lines are held to their words after
-  # each.
+  # back no longer. A put-off he takes back, a far one's and the
+  # folder's, leaves what the shell keeps at that press and is asked of
+  # the daemon. The journal's lines are held to their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -571,6 +575,7 @@ in
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
+      ${said "first" "the person's taking back of a put-off on a to-do of the session KTT752 was kept by"}
       ${said "first" "serves 5 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
       ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
       ${said "first" "ask stood, is drawn in For You now with no notice of its own: the ask was that"}

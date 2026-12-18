@@ -1,5 +1,6 @@
 .pragma library
 .import "WantSums.js" as Sums
+.import "WantsSaved.js" as Saved
 
 // The asks Joel put off with Not Now, as Sessions.qml keeps them through
 // the shell's restarts, by their session's address in capitals: one
@@ -144,7 +145,8 @@ function entryOf(kept) {
     const entry = { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
     const marked = isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
     const whole = isMark(kept.whole) ? Object.assign(marked, { whole: kept.whole }) : marked;
-    return Sums.isSum(kept.sum) ? Object.assign(whole, { sum: kept.sum }) : whole;
+    const summed = Sums.isSum(kept.sum) ? Object.assign(whole, { sum: kept.sum }) : whole;
+    return Saved.carried(summed, kept);
 }
 
 // Those kept for one session, read: one, a list of them, or none.
@@ -355,7 +357,7 @@ function visited(was, address, record, at) {
         const stood = all.find(one => sameAmong(entry, one, all)
             && !(Date.parse(String(one?.since ?? "")) > at));
         const known = stood === undefined ? entry.known : String(stood.known);
-        return { known, kind: entry.kind, visited: true, at: entry.at };
+        return Saved.carried({ known, kind: entry.kind, visited: true, at: entry.at }, entry);
     };
     const next = Object.assign({}, was);
     next[where] = keptAs(entries.map(been));

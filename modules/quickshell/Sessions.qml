@@ -53,6 +53,7 @@ import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
 import "WantTurns.js" as WantTurns
 import "WantsLeft.js" as WantsLeft
+import "WantsSaved.js" as WantsSaved
 import "launcher/Order.js" as Order
 import "launcher/Shows.js" as Shows
 
@@ -2153,13 +2154,224 @@ Singleton {
         if (String(known ?? "") !== "")
             wantsAgain = Object.assign({}, wantsAgain,
                 { [String(known)]: String(address).toUpperCase() });
-        wantsAsk(String(address), String(known ?? ""));
+        wantsAsk(String(address), String(known ?? ""),
+            answer => root.wantUnkept(address, known, answer));
         const named = everyAsked(address)
             .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
-        wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
+        // Its session is owed the telling from this record on, written
+        // with the saving (WantsSaved.js), and the journal is told what
+        // he saved and how many asks then stand in Later.
+        wantsLeave(WantsSaved.owing(WantsLeft.left(wantsLeft, address, { known: known,
             wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
             withheld: named?.withheld, sum: named?.sum, answers: named?.answers },
-            wantsClock()));
+            wantsClock()), address, known));
+        if (named !== null)
+            console.info(WantsSaved.savedSaid({ address: String(address).toUpperCase(),
+                since: String(named.since ?? "") }, savedAsks.length));
+    }
+    // Each ask he saved for later that stands still, with its session,
+    // { session, one }: For You's Later lists these, as its Needs You
+    // lists those of `wanting`, and by the same test of what he can act
+    // on from here. One the daemon holds for its hour is among them.
+    readonly property var savedAsks: {
+        const each = [];
+        for (const session of running.concat(parked)) {
+            const address = String(session.address ?? "").toUpperCase();
+            if (wantRecords[address] === undefined
+                    || !(reachable(session) || notReached(session) > 0))
+                continue;
+            for (const one of everyAsked(address).filter(ask => ask.putOff === true))
+                each.push({ session, one });
+        }
+        return each;
+    }
+    // The sessions whose first ask is one of them, as `wanting` lists
+    // those whose first ask needs him.
+    readonly property var savedWanting: savedAsks.filter(each => each.one.beside !== true)
+        .map(each => each.session).sort(Waiting.askedBefore)
+    // Whether the ask named `known` of the session at `address` is saved
+    // for later, and when he saved it, in milliseconds: 0 where the
+    // record says no time, or the daemon alone holds it.
+    function wantSaved(address, known) {
+        return everyAsked(address).some(one => String(one.known ?? "") === String(known ?? "")
+            && one.putOff === true);
+    }
+    function wantSavedAt(address, one) {
+        const record = wantRecords[String(address).toUpperCase()];
+        return WantsSaved.savedAt(wantsLeft, address,
+            WantsLeft.leftAs(wantsLeft, address, one, record));
+    }
+    // He brings back the ask named `known` of the session at `address`,
+    // with ss in Later or with u after saving it (`undone`): the record
+    // lets it go, so it needs him again and is owed no telling, and the
+    // daemon is asked to take its own hold of it back (wants.rs). Gives
+    // what the record held of that session, which wantSavedAgain puts
+    // back as it was, its telling as it stood.
+    function wantBroughtBack(address, known, undone) {
+        reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? ""),
+            back: true });
+        const one = everyAsked(address)
+            .find(ask => String(ask.known ?? "") === String(known ?? "")) ?? null;
+        if (one !== null)
+            wantHadByHim(address, one);
+        return wantLetGo(address, known, undone === true ? "undone" : "back");
+    }
+    // He brought `one`, a thing the session at `address` asks, back
+    // himself, so it is one he has had: it has gone by the bell, for
+    // nothing, as one rung has, and the notice of the one the bell last
+    // rang for is let go where that is it. So its row's return sounds
+    // nothing and puts no notice up, whether or not it went by the bell
+    // before he saved it: one the daemon alone held saved, or one out of
+    // his reach as he saved it, never had, and brought back the daemon
+    // serves it ringing as any ask (DM2UB0's terms, 2026-12-18).
+    function wantHadByHim(address, one) {
+        const raising = WantRaisings.wantTold(address, one);
+        told[String(one.known ?? "")] = true;
+        if (raising !== "")
+            told[raising] = true;
+        wentBy += 1;
+        if (rung === WantRaisings.wantKeptBy(address, one))
+            rung = "";
+    }
+    // The record lets the ask named `known` of the session at `address`
+    // go, the journal told `why` as it leaves Later (savedMoved). Gives
+    // what the record held of that session.
+    function wantLetGo(address, known, why) {
+        const where = String(address).toUpperCase();
+        const one = everyAsked(where)
+            .find(ask => String(ask.known ?? "") === String(known ?? "")) ?? null;
+        const was = wantsLeft[where];
+        if (one !== null)
+            savedWhy[`${where} ${one.wants ?? ""}`] = why;
+        wantsLeave(WantsSaved.without(wantsLeft, where, one === null ? known
+            : WantsLeft.leftAs(wantsLeft, where, one, wantRecords[where]) || known));
+        return was;
+    }
+    // The daemon saved an ask he pressed to save not, holding as many as
+    // it keeps for later (wants.rs's later-full, with how many that is):
+    // nothing leaves, so the record lets it go, it needs him as it did,
+    // and what listens says so where he pressed (launcher/Now.qml).
+    signal savedFull(int most)
+    function wantUnkept(address, known, answer) {
+        if (answer?.error?.code !== "later-full")
+            return;
+        wantLetGo(address, known, "full");
+        savedFull(Number(answer.error.most) || savedAsks.length);
+    }
+    function wantSavedAgain(address, known, was) {
+        const where = String(address).toUpperCase();
+        wantsAsk(String(address), String(known ?? ""));
+        if (was !== undefined)
+            wantsLeave(Object.assign({}, wantsLeft, { [where]: was }));
+    }
+    // Why each ask that leaves Later by a key of his does, by its
+    // session's address and its kind, until the journal has said it
+    // (savedMoved). Plain, so writing it notifies nothing.
+    readonly property var savedWhy: ({})
+    // The asks standing in Later as the journal counts them
+    // (WantsSaved.js's standingSaid), and what each was as it last
+    // stood there: its session, when it was raised, when he saved it and
+    // whether he had been to its session since.
+    readonly property string savedStanding: WantsSaved.standingSaid(savedAsks.map(each => ({
+        address: each.session.address, kind: each.one.wants ?? "" })))
+    property string savedStood: ""
+    property var savedWas: ({})
+    onSavedStandingChanged: savedMoved()
+    // Tells the journal of each ask that left Later: by his key, by its
+    // session asking it no more, or back in what needs him where its
+    // session asks something that isn't it, and then why (WantsSaved.js's
+    // backWhy), which its row there says at its side (wantReturned).
+    function savedMoved() {
+        const left = WantsSaved.gone(savedStood, savedStanding);
+        const was = savedWas;
+        const now = {};
+        for (const each of savedAsks) {
+            const address = String(each.session.address).toUpperCase();
+            now[`${address} ${each.one.wants ?? ""}`] = { address,
+                since: String(each.one.since ?? ""), at: wantSavedAt(address, each.one),
+                visited: WantsLeft.entriesOf(wantsLeft[address]).some(entry => entry.visited
+                    && entry.at > 0) };
+        }
+        savedStood = savedStanding;
+        savedWas = now;
+        const returned = Object.assign({}, wantsReturned);
+        for (const key of left) {
+            const ask = was[key];
+            const why = savedWhy[key] ?? "";
+            delete savedWhy[key];
+            if (ask === undefined)
+                continue;
+            const anew = (asksStanding[ask.address] ?? [])
+                .map(one => Date.parse(String(one.since ?? "")))
+                .filter(since => why === "" && since > ask.at);
+            if (anew.length === 0) {
+                console.info(WantsSaved.leftSaid(ask, why, savedAsks.length));
+                continue;
+            }
+            returned[ask.address] = WantsSaved.backWhy(ask, Math.max(...anew), wantsOutFor);
+            console.info(WantsSaved.backSaid(ask, returned[ask.address]));
+        }
+        // Said only while its session asks him something that stands.
+        for (const address of Object.keys(returned)) {
+            if ((asksStanding[address] ?? []).length === 0)
+                delete returned[address];
+        }
+        if (JSON.stringify(returned) !== JSON.stringify(wantsReturned))
+            wantsReturned = returned;
+    }
+    readonly property int wantsOutFor: 43200000
+    // Why the ask of the session at `address` is back in what needs him
+    // after he saved one of its: "changed", "visited" or "aged"
+    // (WantsSaved.js's backWhy), "" for one he saved none of. In memory
+    // alone, so a shell started again says it of none.
+    property var wantsReturned: ({})
+    function wantReturned(address) {
+        return String(wantsReturned[String(address).toUpperCase()] ?? "");
+    }
+    // The sessions owed the telling of an ask he saved that are awake to
+    // take it, their addresses as one line: what tells them reads it, so
+    // one waking is told (launcher/Now.qml).
+    readonly property string wantsOwedAwake: {
+        const awake = running.map(one => String(one.address ?? "").toUpperCase());
+        return WantsSaved.owed(wantsLeft).map(one => one.address)
+            .filter(address => awake.includes(address)).sort().join(" ");
+    }
+    // Tells each session owed it that he saved its ask for later, in
+    // `words`, once, as the machine's own line and no going there of his
+    // (steerUnasked): one awake is told, and its ask marked told once the
+    // node has put the line; one parked is not woken for it, and one the
+    // node lists no more can't be, so each stays owed, the journal told
+    // why once a shell. One whose line the node didn't put stays owed too
+    // and is told at the next asking.
+    readonly property var wantsTelling: ({ going: {}, said: {} })
+    function wantsTell(words) {
+        const awake = running.map(one => String(one.address ?? "").toUpperCase());
+        const resting = parked.map(one => String(one.address ?? "").toUpperCase());
+        for (const owed of WantsSaved.owed(wantsLeft)) {
+            const key = `${owed.address} ${owed.known}`;
+            const how = WantsSaved.telling(owed.address, awake, resting);
+            const since = String(everyAsked(owed.address)
+                .find(one => String(one.known ?? "") === owed.known)?.since ?? "");
+            const ask = { address: owed.address, since };
+            const once = said => {
+                if (wantsTelling.said[key] !== said)
+                    console.info(WantsSaved.toldSaid(ask, said));
+                wantsTelling.said[key] = said;
+            };
+            if (how !== "tell") {
+                once(how);
+                continue;
+            }
+            if (wantsTelling.going[key] === true)
+                continue;
+            wantsTelling.going[key] = true;
+            steerUnasked(owed.address, { text: words, from: "machine" }, put => {
+                delete wantsTelling.going[key];
+                if (put)
+                    wantsLeave(WantsSaved.told(wantsLeft, owed.address, owed.known));
+                once(put ? "told" : "untold");
+            });
+        }
     }
     // The asks he put off that the daemon was asked to put off and hasn't
     // yet said are, each name with its session's address: once its hour
@@ -2196,9 +2408,16 @@ Singleton {
     // held as asked no longer, and asked again as it next says anything
     // (WantsLeft.js's unheard says why).
     property bool wantsUnheard: false
-    function wantsAsk(address, known) {
-        reopenKind.ask({ ask: "not-now", address: address, known: known },
-            answer => root.wantsHeard(address, known, answer));
+    // Saved for later, which the daemon holds with no hour to end it
+    // (wants.rs), so nothing he saved is served as needing him between
+    // its hour's end and the shell's asking again.
+    function wantsAsk(address, known, then) {
+        reopenKind.ask({ ask: "not-now", address: address, known: known, later: true },
+            answer => {
+                root.wantsHeard(address, known, answer);
+                if (then)
+                    then(answer);
+            });
     }
     function wantsHeard(address, known, answer) {
         // One it won't do is said, by its code where that is one: read

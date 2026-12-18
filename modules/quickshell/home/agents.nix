@@ -54,6 +54,8 @@
   "WantTurns.js"
   "WantSums.js"
   "WantsLeft.js"
+  # What an ask he saved for later says of its telling, read by both.
+  "WantsSaved.js"
   "launcher/SessionRow.js"
   "launcher/Shows.js"
   "launcher/Landed.js"

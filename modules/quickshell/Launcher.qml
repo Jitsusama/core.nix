@@ -82,6 +82,7 @@ import "launcher/Showing.js" as Showing
 import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
 import "launcher/ForYouClears.js" as ForYouClears
+import "launcher/ForYouLater.js" as ForYouLater
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
@@ -4500,20 +4501,21 @@ Scope {
     }
     readonly property var hintKeys: ({})
 
-    // d and y where the row has an ending or a copy that its Return isn't,
-    // d by the ending's own verb, as docs/design.md's foot says "dd
-    // disconnect", each by the operator's key (Operators.operators) as it's
-    // pressed on one row, doubled, where visual's foot says each once
-    // (visualKeys). Only
+    // d, s and y where the row has an ending, a save for later or a copy
+    // that its Return isn't, d by the ending's own verb, as docs/design.md's
+    // foot says "dd disconnect", and s by its save's, each by the operator's
+    // key (Operators.operators) as it's pressed on one row, doubled, where
+    // visual's foot says each once (visualKeys). Only
     // the one row's actions are read, as pendingSaid reads them, and only
     // once it's selected (selectedActions), never in the foot's binding.
     function operatorKeys(choice) {
         return choice === footActions.row ? footActions.keys : [];
     }
 
-    // d and y for a row, from its actions, as operatorKeys says them.
+    // d, s and y for a row, from its actions, as operatorKeys says them.
     function operatorKeysOf(choice, actions) {
         const ending = Operators.endingOf(choice, actions);
+        const save = ForYouLater.saveOf(choice, actions);
         const copy = Operators.copyOf(choice, actions,
             one => verbOf(one) === "copy" && !!one.run);
         const keyOf = act => Standing.pressed(Object.keys(Operators.operators)
@@ -4526,6 +4528,10 @@ Scope {
         if (ending !== null && ending !== choice)
             keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
                 ending));
+        // s says what it saves by, "ss later", or "ss bring back" on one he
+        // saved, after d's own, where the row has a save its Return isn't.
+        if (save !== null && save !== choice)
+            keys.push([keyOf("snooze"), ForYouLater.savesSaid(save, verbOf(save))]);
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.
@@ -9779,7 +9785,10 @@ Scope {
         for (const entry of entries)
             entry.undo();
         changedRow();
-        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
+        // One change that says its own word for being taken back says it,
+        // as a bring-back does: the entry is "back in Later".
+        operatorTells(ForYouLater.undoneSaid(entries)
+            || (words.undone ?? "").replace("{count}", String(entries.length)));
         Report.say(`undid ${entries.length}`);
     }
 
@@ -9801,19 +9810,21 @@ Scope {
         Report.say(`redid ${entries.length}`);
     }
 
-    // .: the last d again from the cursor, as Vim's . repeats a change, with
-    // the count typed before it in its own's place; with none yet, nothing.
+    // .: the last d or s again from the cursor, as Vim's . repeats a change,
+    // with the count typed before it in its own's place; with none yet,
+    // nothing.
     function doAgain(count) {
         if (lastChange === null)
             return;
         const next = Operators.again(lastChange, count);
-        operated("ending", next.count, next.motion);
+        operated(lastChange.act, next.count, next.motion);
     }
 
-    // What a pending d or y will take, for the mode word's room, said at
+    // What a pending d, s or y will take, for the mode word's room, said at
     // once so d is never pressed blind: the keys typed, then the cursor
-    // row's ending verb or copy and its name, or the count's rows ("d \u00b7
-    // disconnect Home-5G", "3d \u00b7 close 3"); "" with none waiting. Only
+    // row's ending verb, save or copy and its name, or the count's rows ("d
+    // \u00b7 disconnect Home-5G", "s \u00b7 later Sign Off", "3d \u00b7 close 3"); ""
+    // with none waiting. Only
     // the one row's actions are read, and only while an operator waits.
     readonly property string pendingSaid: {
         const hit = Operators.pending(prompt.standing);
@@ -9826,7 +9837,9 @@ Scope {
         const copy = act === "copy"
             && Operators.copyOf(row, actions, one => verbOf(one) === "copy" && !!one.run);
         const ending = act === "ending" ? Operators.endingOf(row, actions) : null;
+        const save = act === "snooze" ? ForYouLater.saveOf(row, actions) : null;
         const verb = copy ? words.copies ?? ""
+            : save !== null ? ForYouLater.savesSaid(save, verbOf(save))
             : ending !== null ? ending.ends || (words.ends ?? "") : null;
         return Operators.pendingSays(Object.assign(hit, { act, verb, name: row.name ?? "" }),
             words);
@@ -10020,10 +10033,11 @@ Scope {
         searchNow();
         if (motion?.act === "visual") {
             const taken = Headings.taken(matches, visualSpan, headline);
-            // Visual's d is done again by . over as many rows as it took,
-            // from the cursor, as Vim's is, its headings uncounted.
-            if (act === "ending")
+            // Visual's d or s is done again by . over as many rows as it
+            // took, from the cursor, as Vim's is, its headings uncounted.
+            if (act === "ending" || act === "snooze")
                 lastChange = {
+                    act,
                     count: Headings.rank(headingsAt, visualSpan.to + 1)
                         - Headings.rank(headingsAt, visualSpan.from),
                     motion: null
@@ -10032,6 +10046,8 @@ Scope {
                 yanked(taken);
             else if (act === "ending")
                 ended(taken);
+            else if (act === "snooze")
+                saved(taken);
             else
                 ranOver(taken);
             return;
@@ -10047,12 +10063,38 @@ Scope {
             runOf: at => runOf(at)
         }, headingsAt);
         const taken = Headings.taken(matches, span, headline);
-        if (act === "copy")
+        if (act === "copy") {
             yanked(taken);
-        else {
-            lastChange = { count, motion };
-            ended(taken);
+            return;
         }
+        lastChange = { act, count, motion };
+        if (act === "snooze")
+            saved(taken);
+        else
+            ended(taken);
+    }
+
+    // s: every save for later over the rows, the rows with none passed
+    // over and counted, and what was saved kept for u. Where it saves
+    // nothing it says why, a row of For You's in that row's own words
+    // (ForYouLater.js). One whose save says no way back is done all the
+    // same, and the foot then says nothing of u.
+    function saved(taken) {
+        const words = Words.field.operators ?? {};
+        const saves = ForYouLater.savesIn(taken, actionsOf);
+        if (saves.length === 0) {
+            operatorSays(ForYouLater.said(held.map(step => step.row),
+                taken.map(one => one.row),
+                row => ForYouLater.saveOf(row, actionsOf(row)) !== null, words));
+            return;
+        }
+        const actions = saves.map(save => save.action);
+        actsBegun += 1;
+        for (const action of actions)
+            Operators.doing(action)();
+        if (changedBy(actions) === actions.length)
+            operatorTells(ForYouLater.doneSaid(actions, taken.length - actions.length, words));
+        Report.say(`saved ${actions.length}`);
     }
 
     // y: every copy over the rows joined a line each and put on the
@@ -10126,8 +10168,11 @@ Scope {
             actsBegun += 1;
             for (const action of actions)
                 Operators.doing(action)();
+            // One ending that says its own line for being done says it,
+            // as a Save It for Later that is its row's ending does.
             if (changedBy(actions) === actions.length)
-                operatorTells(Operators.doneSaid(actions.length, words));
+                operatorTells(actions.length === 1 && actions[0].tells
+                    ? actions[0].tells : Operators.doneSaid(actions.length, words));
             Report.say(`ended ${actions.length}`);
         };
         if (!Operators.asks(actions, Options.commands ?? {})) {
