@@ -15,6 +15,10 @@
  * where the step can't go. Set to block, all of them are refused as
  * before.
  *
+ * Git's upkeep (a gc, a prune, a repack) is refused too where it
+ * would act on a store several trees share, and nowhere else
+ * (`upkeep.ts`): no copy can be kept of what it drops there.
+ *
  * Each segment of a chained command is judged on its own, since core
  * reports only the first pattern a whole command matches and a rebase
  * chained before a reset would otherwise hide the reset.
@@ -26,6 +30,7 @@ import {
 	detectDestructiveCommand,
 } from "../../lib/core/internal/guardian/history-gate.ts";
 import { approvalUnder, keepUnder } from "../../lib/guardian/apply.ts";
+import { promptGate } from "../../lib/guardian/gate-prompt.ts";
 import { formatRedirectBlock } from "../../lib/guardian/redirect.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
@@ -34,15 +39,21 @@ import {
 	type GuardianResult,
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
-import {
-	CANT_ASK_HERE,
-	drawsNothing,
-} from "../../lib/internal/session/no-screen.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
-import { promptSingle } from "../../lib/ui/panel.ts";
-import { type SetAside, setAside } from "./aside.ts";
+import {
+	type Misplaced,
+	misplacedOn,
+	type SetAside,
+	setAside,
+} from "./aside.ts";
+import {
+	type StoreUpkeep,
+	storeUpkeep,
+	upkeepNamed,
+	upkeepRefused,
+} from "./upkeep.ts";
 
 const DESTRUCTIVE_ACTIONS = [{ key: "r", label: "Reject" }];
 
@@ -57,6 +68,8 @@ export interface HistoryFindings {
 	readonly matches: readonly DestructiveMatch[];
 	/** Where the session runs it, where that is known. */
 	readonly cwd?: string;
+	/** The upkeep on it that would act on a store several trees share. */
+	readonly upkeep?: StoreUpkeep;
 }
 
 /**
@@ -141,17 +154,11 @@ export const riskyHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		if (approval.kind === "go") return ALLOW;
 		if (approval.kind === "held")
 			return { block: true, reason: approval.reason };
-		// Bound with no screen of pi's, the panel below would answer
-		// nothing at once, which reads as its person's cancel. They were
-		// shown nothing, so the refusal says that it could not ask.
-		if (!ctx.hasUI && drawsNothing(ctx))
-			return {
-				block: true,
-				reason: `Not run: ${title} waits on the person's yes, and ${CANT_ASK_HERE}. Say in your reply what you would run and why, so they read it there.`,
-			};
-
+		// Bound with no screen of pi's, it is said to the window its
+		// person reads the session from, and answered there.
+		const gate = { guard: GUARDS.history.name, title, body: () => markdown };
 		const asked = await approval.asked((closer) =>
-			promptSingle(ctx, {
+			promptGate(ctx, gate, {
 				title,
 				content: (theme, width) =>
 					renderMarkdown(`⚠ ${markdown}`, theme, width),
@@ -239,7 +246,23 @@ const KEPT_WHERE =
 
 /** What a refusal gives, said where the guard could have kept a copy. */
 const REFUSAL_GIVES =
-	"What this gives: work no commit holds is not thrown away with no copy kept. A `git reset --hard`, `git checkout -- .`, `git branch -D` or `git clean -f` has its copy kept first and runs when it is a plain step: first on the line or after `&&`, `;` or a newline, with nothing set before it, nothing substituted into it and no group or loop around it. A pattern among a clean's words goes in quotes, so git reads it and not the shell.";
+	"What this gives: work no commit holds is not thrown away with no copy kept. A `git reset --hard`, `git checkout -- .`, `git branch -D` or `git clean -f` has its copy kept first and runs when it is a plain step: first on the line or after `&&`, `;` or a newline, with no variable set on the step itself, nothing substituted into its own words and no group or loop around it. What the rest of the line holds changes nothing. A pattern among a clean's words goes in quotes, so git reads it and not the shell.";
+
+/** How a refusal opens where nothing says how the line would run. */
+const CANT_BE_UNDONE = "History guard: this cannot be undone once it runs.";
+
+/**
+ * How a refusal opens where the line would run with its commands
+ * written another way: what to write comes first, since a session
+ * reads a refusal's first words and sends the line again by them.
+ */
+function misplacedSaid(misplaced: readonly Misplaced[]): string {
+	const each = misplaced.map(
+		({ text, why, way }) =>
+			`\`${text}\` ${why}, so no step can go before it to keep a copy: ${way}.`,
+	);
+	return `History guard: nothing on this line ran. ${[...new Set(each)].join(" ")} Sent again so written, the line runs, the copy kept first.`;
+}
 
 /**
  * The calls a set-aside step was put before, each with how many of
@@ -251,18 +274,22 @@ const keptAhead = new WeakMap<HistoryFindings, number>();
 export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 	detect(command) {
 		return (
-			findingsOf(command, "irrecoverable") !== null || MAY_DISCARD.test(command)
+			findingsOf(command, "irrecoverable") !== null ||
+			MAY_DISCARD.test(command) ||
+			upkeepNamed(command).length > 0
 		);
 	},
 
 	parse(command, ctx) {
 		const cwd = ctx?.cwd;
+		const upkeep = storeUpkeep(command, cwd);
 		const found = findingsOf(command, "irrecoverable");
-		if (found) return cwd === undefined ? found : { ...found, cwd };
-		if (setAside(command, [], cwd) === null) return null;
-		return cwd === undefined
-			? { command, matches: [] }
-			: { command, matches: [], cwd };
+		if (!found && !upkeep && setAside(command, [], cwd) === null) return null;
+		return {
+			...(found ?? { command, matches: [] }),
+			...(cwd === undefined ? {} : { cwd }),
+			...(upkeep ? { upkeep } : {}),
+		};
 	},
 
 	async review(
@@ -271,6 +298,17 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		mode = "block",
 	): Promise<GuardianResult> {
 		const guard = GUARDS.historyDestructive.name;
+		// Upkeep of a shared store comes first, since it refuses the whole
+		// line and no step keeps a copy of what it drops. Off alone lets
+		// it by, the person shown it, and the rest is then read as ever.
+		if (parsed.upkeep) {
+			const { refusal } = keepUnder(
+				guard,
+				upkeepRefused(parsed.upkeep),
+				() => undefined,
+			);
+			if (refusal) return refusal;
+		}
 		// Nothing here that can't be undone: only work a command throws
 		// away in the files it names, which was never refused. The step
 		// keeps it in any mode but off, and nothing is held.
@@ -321,12 +359,22 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 			(m) => `${m.command}: ${m.description}${m.remedy ? ` ${m.remedy}` : ""}`,
 		);
 		let asWritten = 0;
+		// Only a guard that keeps copies runs the line written another
+		// way, and only where every command on it has a copy to keep or
+		// a lease to take.
+		const mendable = parsed.matches.every(
+			(m) => m.keeps !== undefined || m.rewrite !== undefined,
+		);
+		const misplaced =
+			mode === "redirect" && mendable
+				? misplacedOn(parsed.command, parsed.cwd)
+				: [];
 		const { kept, refusal } = keepUnder(
 			guard,
 			{
 				title: DESTRUCTIVE_TITLE,
 				reason: [
-					"History guard: this cannot be undone once it runs.",
+					misplaced.length > 0 ? misplacedSaid(misplaced) : CANT_BE_UNDONE,
 					...reasons,
 				].join("\n"),
 				gives: REFUSAL_GIVES,

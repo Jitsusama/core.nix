@@ -11,7 +11,9 @@
 -- has stood still a day (dropUnread() in store.ts).
 --
 -- Columns added after a table's first shape are not here: migrate() in
--- store.ts adds them to a ledger made before them.
+-- shape.ts adds them to a ledger made before them. A ledger whose
+-- sessions are numbers (numbered.ts) is not given this file when it is
+-- opened: a table or an index added here is added there too.
 CREATE TABLE IF NOT EXISTS turns (
 	digest TEXT PRIMARY KEY,
 	entry_id TEXT NOT NULL,
@@ -83,6 +85,8 @@ CREATE TABLE IF NOT EXISTS dropped_calls (
 	dropped_at_entry_id TEXT NOT NULL,
 	dropped_at_timestamp TEXT NOT NULL
 );
+-- A session as first made. What it has gained since (`role`, the role
+-- it was started under) is added where it is lacking (shape.ts).
 CREATE TABLE IF NOT EXISTS sessions (
 	session_id TEXT PRIMARY KEY,
 	cwd TEXT,

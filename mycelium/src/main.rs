@@ -147,7 +147,7 @@ mod worker_reads;
 use worker_reads::worker_socket_for_reads;
 #[path = "main/stands_asked.rs"]
 mod stands_asked;
-use stands_asked::StandsAsked;
+use stands_asked::{SessionsAsked, StandsAsked};
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -369,7 +369,7 @@ enum Action {
     ///
     /// At a terminal, a table; anywhere else, one line of JSON.
     #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
-    Sessions(Lines),
+    Sessions(SessionsAsked),
     /// Prints the sessions machines told of on machines beside them.
     ///
     /// One JSON line, as the node answers it: each session a machine
@@ -710,7 +710,10 @@ enum Action {
     ///
     /// It updates to its configuration's main, this machine or one it
     /// links with directly, and this prints how that ended, as its
-    /// updater said it.
+    /// updater said it. A session on a worker machine asks its node's
+    /// worker socket, which asks that machine's own follower to take
+    /// the judged build; the command prints what was asked, before
+    /// any take.
     #[command(after_help = "Example:\n  mycelium update tern")]
     Update {
         /// The machine, such as `tern`.
@@ -910,6 +913,12 @@ enum Action {
         /// Where it keeps how each went, if not in mycelium's own folder.
         #[arg(long, value_name = "DIR")]
         kept: Option<PathBuf>,
+        /// Says a session of this machine asked for this run: a build
+        /// of mycelium is then taken though the node took another
+        /// within the hour, and the run ends 75 where this machine's
+        /// node may be on trial on the build.
+        #[arg(long)]
+        asked: bool,
     },
     /// Lays the records this machine follows, from a branch.
     ///
@@ -2780,30 +2789,8 @@ struct SensedAsked {
 
 #[path = "main/own_node.rs"]
 mod own_node;
-use own_node::OwnNode;
-
-/// Follows the records in `records` with the node at `socket`
-/// ([`mycelium::follow`]), printing what it did with each kind as a
-/// line and ending badly where any failed, or where the run stopped
-/// before the rest, the lines before it printed first.
-fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<ExitCode> {
-    let state = place::state();
-    // What the node's link names is what starts it; with no link, this
-    // program is taken to be started as its node is.
-    let started_from = mycelium::take::pointed::named(&mycelium::take::links_in(&state));
-    let program = || {
-        let program = std::env::current_exe().and_then(std::fs::canonicalize);
-        program.ok().as_deref().and_then(mycelium::follow::build)
-    };
-    let given = mycelium::follow::Given {
-        records,
-        kept: kept.unwrap_or_else(|| state.join("followed")),
-        own: started_from.or_else(program),
-        now: jiff::Timestamp::now(),
-    };
-    let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
-    followed(ran, print_line)
-}
+#[path = "main/updating.rs"]
+mod updating;
 
 /// Lays in `into` the records the branch `branch` of `remote` holds,
 /// fetched into stores under mycelium's own folder, and prints what
@@ -3966,7 +3953,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
-        Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
+        Action::Sessions(asked) => return stands_asked::sessions(reads, &asked),
         // The node's own socket: a worker socket answers its named
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
@@ -4009,7 +3996,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Web(asked) => web(asked),
         Action::Offers(Lines) => print_reply(&socket, &Request::Offers),
         Action::Place { work, lines: Lines } => print_read(reads, &Request::Place(work.into())),
-        Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
+        Action::Update { machine } => updating::update(&socket, worker.as_deref(), machine),
         Action::Stood {
             machine,
             lines: Lines,
@@ -4050,7 +4037,11 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             };
             print_reply(&socket, &take)
         }
-        Action::Follow { records, kept } => return follow(&socket, records, kept),
+        Action::Follow {
+            records,
+            kept,
+            asked,
+        } => return own_node::follow(&socket, records, kept, asked),
         Action::Records {
             from,
             branch,
@@ -4062,7 +4053,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             act,
             machine: Some(machine),
             lines: Lines,
-        } => return starts_of(&socket, machine, act.into()),
+        } => return starts_of(reads, machine, act.into()),
         Action::Starts {
             act,
             machine: None,

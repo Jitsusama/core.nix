@@ -107,6 +107,15 @@ from both ends: the hypha it branched from, the ties it
 keeps, and the ties every other hypha here keeps to it.
 `show` says a hypha's own ties under how it stands.
 
+A hypha another machine keeps, of which this machine holds
+no record, is tied to by its whole long id
+(`nourishes:QEST-20261128-F0BKO3`): a bare tag is refused
+there, since nothing here says which hypha it is. `tie` and
+`show` say such a tie as kept and unread here. It is not
+broken, and `untie` with the same long id takes it off. A
+cell that carries another hypha's open work says so this
+way, on its own hypha, wherever it runs.
+
 Tie when a reader of one hypha would be lost without the
 other: work that feeds a larger effort, work that waits on
 another's landing, two threads found to be one. Do not tie
@@ -300,7 +309,14 @@ judge it as any tree nothing holds, taking it only when it
 is clean and trunk holds its branch. Name the tree to
 release or expand with `cwd`, a path inside it: a hypha
 with several trees refuses where it would have to guess,
-and a path that names none of them is refused too. The
+and a path that names none of them is refused too. A tree
+on another machine is that machine's to release, and a
+`tree-release` of one is refused. The one exception is the
+machine this session was carried from: `tree-release` with
+`machine` naming it asks that machine to let go the trees
+the carry left there, or the one `cwd` names by its whole
+path there, and the answer says what became of each in
+that machine's words. Nothing on this machine changes. The
 `tree-list` inventory flags any recorded tree whose
 directory has gone missing on disk, so a stale entry is
 seen and not trusted.

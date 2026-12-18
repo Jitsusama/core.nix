@@ -17,7 +17,7 @@ import {
 
 const claimed: FailureContext = {
 	provider: { id: "github" },
-	repo: { key: "github:quay/wharf" },
+	repo: { key: "github:quay/world" },
 	via: "claim",
 };
 
@@ -54,6 +54,24 @@ describe("explaining a failure against a hosted change", () => {
 		});
 
 		expect(said).toBe("gh: Not Found (HTTP 404)");
+	});
+
+	it("says the way on where the host refuses this machine by its address, whatever chose the provider", () => {
+		// On 17 December a review written on such a machine could not be
+		// posted from it, and nothing said that asking again couldn't help.
+		const refused =
+			"reading pull request 7 failed: gh: the `harbour` organization has an IP allow list enabled, and your IP address is not permitted to access this resource. (HTTP 403)";
+
+		for (const via of ["claim", "config-repo"] as const) {
+			const said = explainFailure(refused, { ...claimed, via });
+
+			expect(said.split("\n")[0]).toBe(refused);
+			expect(said).toContain(
+				"publish it with head set to the whole name of the commit it read",
+			);
+			expect(said).toContain("Nothing else of the change is read or done");
+			expect(said).not.toContain("review.repos");
+		}
 	});
 
 	it("says nothing extra when the reference shape was mapped by config", async () => {

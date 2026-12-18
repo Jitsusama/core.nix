@@ -118,7 +118,7 @@ const remarked = (...bodies: string[]): ExecAnswers => ({
 });
 
 /** The person's own corner of a repository an organisation holds. */
-const CORNER = [{ repo: "harbour/wharf", paths: ["home/their-corner/"] }];
+const CORNER = [{ repo: "harbour/world", paths: ["home/their-corner/"] }];
 
 describe("marking a change ready", () => {
 	it("says how big it is, by what its lines are", async () => {
@@ -157,14 +157,76 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		"20 program, 100 test, 0 comment and 0 document lines added, 0 removed, in 2 files of 2 zones (lib, tests); 5.0 lines of test, comment and document to each of program";
 	const WHY = "The fix is one branch and the cases pin its four ends.";
 
+	/** What a ready over `more` ran at the change's host, a line each. */
+	const readied = async (params: object, more: ExecAnswers = {}) => {
+		const { offer, commands } = unread("Joel/widgets", { ...HEAVY, ...more });
+		const answer = await offer({ action: "ready", ...params });
+		const ran = commands.map((command) => command.join(" "));
+		return {
+			answer,
+			posts: ran.filter((line) => line.includes("--method POST")),
+			posted: ran.findIndex((line) => line.includes("--method POST")),
+			marked: ran.findIndex((line) =>
+				line.includes("markPullRequestReadyForReview"),
+			),
+		};
+	};
+
+	// Five refusals in five sessions in a day: the counts and the head a
+	// remark must open with were said only by the refusal, so each
+	// change over the measure paid one refused call.
+	it("is marked in one call that gives the why, said first as the remark at its head", async () => {
+		const { answer, posts, posted, marked } = await readied({ comment: WHY });
+
+		expect(answer).toContain("is now ready for review");
+		expect(posts).toHaveLength(1);
+		expect(posts[0]).toContain("repos/Joel/widgets/issues/31/comments");
+		expect(posts[0]).toContain(`body=Size at abc1234: ${WHY}`);
+		expect(marked, "marked once its why is on the change").toBeGreaterThan(
+			posted,
+		);
+	});
+
+	it("opens the why once where the call wrote the opening itself", async () => {
+		const { posts } = await readied({ comment: `Size at abc1234: ${WHY}` });
+
+		expect(posts).toHaveLength(1);
+		expect(posts[0]).toContain(`body=Size at abc1234: ${WHY}`);
+	});
+
+	it("isn't marked where the why can't go out as a remark, and says the remark's refusal", async () => {
+		const { answer, posts, marked } = await readied({
+			comment: "A fix-after pins the four ends.",
+		});
+
+		expect(answer).toContain(
+			"isn't marked ready: its why was not said on the change. This goes out in the person's name, and it carries our workings",
+		);
+		expect(posts).toHaveLength(0);
+		expect(marked).toBe(-1);
+	});
+
+	it.each([
+		[
+			"where a remark at its head says why already",
+			remarked(`Size at abc1234: ${WHY}`),
+		],
+		[
+			"where its lines don't outweigh its program",
+			touching("lib/a.ts", "tests/a.test.ts"),
+		],
+	])("is marked and says nothing on the change %s", async (_where, more) => {
+		const { answer, posts } = await readied({ comment: WHY }, more);
+
+		expect(answer).toMatch(
+			/is now ready for review\.\n {3}size: [^\n]*\n {3}No why is asked at this head, so comment was not said on the change\.$/,
+		);
+		expect(posts).toHaveLength(0);
+	});
+
 	it.each([
 		["asks why, and marks nothing", {}, {}, "isn't marked ready"],
-		[
-			"takes no why as its own comment, since marking ready says nothing",
-			{},
-			{ comment: WHY },
-			"isn't marked ready",
-		],
+		["takes a blank why as none", {}, { comment: " \n" }, "isn't marked ready"],
 		[
 			"goes ahead where a remark on the change says why at its head",
 			remarked("Looks right.", `Size at abc1234: ${WHY}`),
@@ -197,11 +259,11 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		).toBeUndefined();
 	});
 
-	it("says what it asks: a remark that opens with its head, or fewer lines", async () => {
+	it("says what it asks: the call that gives the why and the remark it makes, or fewer lines", async () => {
 		const { offer } = unread("Joel/widgets", HEAVY);
 
 		expect(await offer({ action: "ready" })).toContain(
-			`isn't marked ready: ${SIZE}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "Size at abc1234: " (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
+			`isn't marked ready: ${SIZE}. Mark it ready again with comment set to one line of why its tests, comments and documents must outweigh its program so (review_offer ready), which is said on the change as a remark opening "Size at abc1234: "; or cut them down first: a row in a standing table over a new test.`,
 		);
 	});
 });
@@ -214,21 +276,21 @@ describe("marking a change ready that no council of ours has read", () => {
 	});
 
 	it("waits for a council in a repository that is another's", async () => {
-		const { offer } = unread("Harbour/wharf");
+		const { offer } = unread("Harbour/world");
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
 
 	it("goes ahead in a repository the person lists as their own", async () => {
-		listing(["harbour/wharf"]);
-		const { offer } = unread("Harbour/wharf");
+		listing(["harbour/world"]);
+		const { offer } = unread("Harbour/world");
 
 		expect(await offer({ action: "ready" })).not.toContain(HELD);
 	});
 
 	it("waits where the list names another repository, or part of this one's name", async () => {
-		listing(["harbour/else", "wharf"]);
-		const { offer } = unread("Harbour/wharf");
+		listing(["harbour/else", "world"]);
+		const { offer } = unread("Harbour/world");
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
@@ -246,7 +308,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("goes ahead where every file the change touches lies under them", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/wharf",
+			"Harbour/world",
 			touching("home/their-corner/a.nix", "home/their-corner/deep/b.nix"),
 		);
 
@@ -256,7 +318,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("waits where one file lies outside them, since that part asks other people", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/wharf",
+			"Harbour/world",
 			touching("home/their-corner/a.nix", "areas/core/x.rb"),
 		);
 
@@ -266,7 +328,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("waits where a folder only begins with their corner's name", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/wharf",
+			"Harbour/world",
 			touching("home/their-corner-too/a.nix"),
 		);
 
@@ -275,7 +337,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change moves a file out from under them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/wharf", {
+		const { offer } = unread("Harbour/world", {
 			"pr diff 31": {
 				stdout: [
 					"diff --git a/home/their-corner/x.rb b/areas/core/x.rb",
@@ -292,7 +354,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where one file's path can't be read, since it may lie outside them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/wharf", {
+		const { offer } = unread("Harbour/world", {
 			"pr diff 31": {
 				stdout: [
 					touching("home/their-corner/a.nix")["pr diff 31"]?.stdout,
@@ -310,7 +372,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change moves a file in from outside them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/wharf", {
+		const { offer } = unread("Harbour/world", {
 			"pr diff 31": {
 				stdout: [
 					"diff --git a/areas/core/x.rb b/home/their-corner/x.rb",
@@ -326,9 +388,9 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	});
 
 	it("waits for a lookalike folder where the corner is listed with no slash after it", async () => {
-		listing([{ repo: "harbour/wharf", paths: ["home/their-corner"] }]);
+		listing([{ repo: "harbour/world", paths: ["home/their-corner"] }]);
 		const { offer } = unread(
-			"Harbour/wharf",
+			"Harbour/world",
 			touching("home/their-corner-too/a.nix"),
 		);
 
@@ -337,15 +399,15 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change touches no file at all", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/wharf", { "pr diff 31": { stdout: "" } });
+		const { offer } = unread("Harbour/world", { "pr diff 31": { stdout: "" } });
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
 
 	it("says, beside the wait, that the list didn't read, so nobody wonders why a listed corner waits", async () => {
-		listing([...CORNER, { repo: "harbour/wharf" }]);
+		listing([...CORNER, { repo: "harbour/world" }]);
 		const { offer } = unread(
-			"Harbour/wharf",
+			"Harbour/world",
 			touching("home/their-corner/a.nix"),
 		);
 
@@ -366,7 +428,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 				sections: { review: { posting: "nobody", own: CORNER } },
 			}),
 		);
-		const { offer } = unread("Harbour/wharf", touching("areas/core/x.rb"));
+		const { offer } = unread("Harbour/world", touching("areas/core/x.rb"));
 
 		const waits = await offer({ action: "ready" });
 
@@ -376,7 +438,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change's files can't be read, or it touches none", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/wharf", {
+		const { offer } = unread("Harbour/world", {
 			"pr diff 31": { code: 1, stderr: "the diff is too big" },
 		});
 
@@ -384,8 +446,8 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	});
 
 	it("goes ahead for a file outside them where another entry lists the whole repository", async () => {
-		listing([...CORNER, "Harbour/wharf"]);
-		const { offer } = unread("Harbour/wharf", touching("areas/core/x.rb"));
+		listing([...CORNER, "Harbour/world"]);
+		const { offer } = unread("Harbour/world", touching("areas/core/x.rb"));
 
 		expect(await offer({ action: "ready" })).not.toContain(HELD);
 	});

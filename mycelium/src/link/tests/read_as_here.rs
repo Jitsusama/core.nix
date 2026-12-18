@@ -8,10 +8,12 @@
 //! answer is one to ask again; and a worker whose name was only said
 //! is never read to so. A machine beside this one whose ask names a
 //! hold is read to as a worker is, and any other its link proved by
-//! the book alone (`read_as_here/`).
+//! the book alone; a session said with no hold is read by the book
+//! of its session (`read_as_here/`).
 
 use super::*;
 
+mod alone;
 mod beside;
 mod proved;
 
@@ -714,7 +716,10 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
 // known only where each is counted as it is refused. One home
 // answers is counted as nothing: asked of a second end whose book
 // reads the session as here, so the case waits on nothing a link
-// does of a quest given while it is up.
+// does of a quest given while it is up. One home holds no record of
+// is counted as nothing too: a session at home is read none of it
+// either, and an end that asks every machine for a quest would
+// otherwise be counted on each as kept from what only one holds.
 #[tokio::test]
 async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
     let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
@@ -755,6 +760,16 @@ async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine(
         "the quest is answered a session skiff's book reads as here: {answer:?}"
     );
     assert_eq!(counted(&read), none, "and an answer is counted as none");
+
+    let mut bare = Home::linked(STRICT, None).await;
+    std::fs::create_dir_all(&bare.here.state).expect("skiff's own folder");
+    let (answer, _) = bare.answers(1, &json!({})).await;
+    assert_eq!(
+        answer,
+        Err(UNREACHED.to_owned()),
+        "a quest skiff holds no record of is refused in the same words"
+    );
+    assert_eq!(counted(&bare), none, "and counted as none");
 }
 
 // A quest given to a worker while its link is up is answered at its

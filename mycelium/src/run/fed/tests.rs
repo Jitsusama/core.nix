@@ -637,7 +637,7 @@ fn recorded(file: &Path) -> Recorded {
     let (feeder, pieces) = pieces();
     let (says, said) = mpsc::channel(1);
     let record = ("r1".to_owned(), Some(pieces.taken()));
-    let heard = crate::run::journaled(file.to_owned(), record, said);
+    let heard = crate::run::journaled(file.to_owned(), record, said, || "its asker let go");
     (says, feeder, pieces, heard)
 }
 

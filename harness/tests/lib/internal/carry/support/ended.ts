@@ -4,6 +4,7 @@
  * temporary folder that lies apart from it.
  */
 
+import { spawnSync } from "node:child_process";
 import * as disk from "node:fs";
 import { join } from "node:path";
 import {
@@ -11,13 +12,22 @@ import {
 	type EndedShed,
 	shedEnded,
 } from "../../../../../lib/internal/carry/shed-ended.ts";
-import { folder } from "./machines.ts";
+import { folder, removeAll } from "./machines.ts";
 
 /** The hypha each of these asks is for. */
 export const HYPHA = "QEST-20261203-AAAAAA";
 
 /** Every folder these made, for the test that used them to remove after. */
 export const made: string[] = [];
+
+/**
+ * Removes every folder these made, opening first what a case left
+ * closed to its owner, which no removal could otherwise take.
+ */
+export function removeMade(): void {
+	spawnSync("chmod", ["-R", "u+rwX", ...made], { stdio: "ignore" });
+	removeAll(made);
+}
 
 /** A machine: its scratches, its hyphae's records and its own record of what it took. */
 export function machine() {

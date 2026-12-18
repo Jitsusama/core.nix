@@ -16,7 +16,7 @@ import { dir, node, useStandInNode } from "../../support/worker-node.ts";
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 export const link = (pull: number) =>
-	`https://github.com/Harbour/wharf/pull/${pull}`;
+	`https://github.com/Harbour/world/pull/${pull}`;
 
 /**
  * Keep `posting` as the person's posting settings in the package
@@ -32,7 +32,7 @@ export const keeping = (posting: object) => {
 
 /** One open change by morgan, as its host answers it, its head at `sha`. */
 export const answered = (pull: number, sha = "abc1234") => ({
-	[`Harbour/wharf/pulls/${pull}`]: {
+	[`Harbour/world/pulls/${pull}`]: {
 		stdout: JSON.stringify({
 			number: pull,
 			title: "Teach the widget to swim",

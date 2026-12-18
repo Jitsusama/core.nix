@@ -17,8 +17,9 @@ const LATE_MS = 80;
 /** The view the map is drawn in, and the glide between two views under way. */
 class Glide {
   #view: View = WHOLE;
-  /** Where the glide under way is going. */
+  /** Where the glide under way is going, and how far along it is, eased, from 0 to 1. */
   #to: View | undefined;
+  #share = 0;
   #frame: number | undefined;
   #late: number | undefined;
   readonly #draw: (settled: boolean) => void;
@@ -36,6 +37,11 @@ class Glide {
   /** Whether a glide is under way. */
   get moving(): boolean {
     return this.#frame !== undefined;
+  }
+
+  /** Where the glide under way is going and how far along it is; nothing at rest. */
+  get going(): { readonly to: View; readonly share: number } | undefined {
+    return this.#to === undefined ? undefined : { to: this.#to, share: this.#share };
   }
 
   /**
@@ -80,6 +86,7 @@ class Glide {
     const frame = (): void => {
       const share = Math.min(1, (performance.now() - began) / GLIDE_MS);
       const eased = share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2;
+      this.#share = eased;
       this.#view = between(from, to, eased);
       if (share < 1) {
         this.#frame = requestAnimationFrame(frame);

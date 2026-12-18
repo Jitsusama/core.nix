@@ -32,3 +32,18 @@ reached are a place's, told in its machines' config.
   folder every fence on a room keeps read-only, and the folders every
   session there shares, each by the layout handed in, the machine's
   own unless a caller tells another.
+- **`lane.ts`**: the folder a spawn names for a session's lane
+  under the room's trees, by the session's own id, and whether a
+  folder is the one a spawn made for a given session.
+- **`lane-capture.ts`**: the capture of what is only in a lane's
+  folder, read back before it counts: the files outside its `.tmp`
+  and, of each repository to six levels, its uncommitted changes as a
+  patch and the commits no remote holds as a bundle.
+- **`lane-kept.ts`**: a lane's capture as a hypha's record keeps
+  it: each file as it was where it is text an attachment may be, and
+  as base64 text in parts where not, beside the note that names them
+  in order, read back before it counts.
+- **`lane-goes.ts`**: taking a lane's folder away once its session's
+  work has ended: only the one a spawn made for that session, only
+  after its capture is kept in the hypha's record, never from under a
+  living session or a tree one holds, and said in the hypha's Journey.

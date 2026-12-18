@@ -27,7 +27,22 @@ whole and names no file.
 A keep of the ledger writes what moved in it, as one line added to
 the node's journal, `ledgers.since` in the folder of its ledgers,
 under the quest's lock: for each map of the ledger, each key that
-moved with what it now holds, or `null` where it went. One journal
+moved with what it now holds, or `null` where it went. A line
+leaves out each value it would say under a file's key of `read`,
+`theirs`, `held_by` or `sent` where that value is the file's own
+as `files` holds it once the line is laid: its hash and version,
+its hash, or its hash as the one copy sent. It names each in
+`as_files` instead, by machine and then by the file's key, with a
+letter for the map it is of: `r`, `t`, `h` or `s`. A read lays the
+line's other parts and makes each such value again from `files`;
+a line whose `as_files` names a file the ledger then holds none
+of, or a letter that is none of the four, is one whose `moved`
+doesn't read. Known wrong: a node from before `as_files` reads
+past it. So a node stepped back to such a build holds nothing of
+what a line named so, until a worker says again what it holds or
+until the ledger's next whole: the worker's writes are kept beside
+and not taken, files go to that worker a second time, and a file
+deleted here meanwhile comes back from it. One journal
 holds the lines of every ledger, so the keeps of many quests add to
 one file. The ledger's own file, the whole, is one line that opens
 with its number, `"whole"`, made anew each time it is written. A
@@ -800,7 +815,11 @@ to the worker so too, for as long as the link stands, and so is each
 of a file the worker said it holds as this machine does under a
 version this machine's doesn't hold; a file the worker says again is
 said so again only once that copy is settled, so nothing it wrote and
-hasn't sent is said over. A version naming more than 16 machines, or
+hasn't sent is said over. One it says again as a copy this machine
+sent it before, under no change of its own past the version it last
+said, is said so on all the same: the copy is this machine's own, and
+the worker's word of it came as this machine wrote the file again.
+A version naming more than 16 machines, or
 one by a name past 255 bytes, is said over no further. A file of a
 quest the worker is given only to read, its own journal of a day
 apart (below), or one it may not write of a
@@ -899,7 +918,8 @@ is taken or told.
 Where such a worker says it holds another file of the record that a
 worker given the quest to write may write, other than as this machine
 holds it and under a change of its own that this machine's version of
-the file hasn't seen, the node's log says `WORKER, a worker given
+the file hasn't seen and this machine said no copy of its own over
+(above), the node's log says `WORKER, a worker given
 QUEST only to read, says it changed at least N of the files of its
 record there beside its own journal, which stay there; said once on
 this link while it stays given so`, and the node tells the quest's
@@ -1064,7 +1084,11 @@ is written or moved, and the line of a share once stopped is kept, so
 no walk comes to it again. Its log says once a link `ID is kept here
 and MAKER holds it as its own, so it is not shared from here`. A
 quest the same `Shares` names as shared with the worker is left, as
-one its maker gave it since; no other end's `known` is heeded, and an
+one its maker gave it since, and so is one carried on a machine's
+own word within six hours (below), and one the worker holds on the
+own word of a worker beside it that hasn't ended there, for as long
+as it holds it so (A Link); no other end's `known` is
+heeded, and an
 end older than `known` reads a `Shares` that carries it as it reads
 any. The walk that first comes to such a quest still shares it once,
 and says so, until the maker's word is heard.
@@ -1238,8 +1262,10 @@ handover stays where a carry reads it.
 An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Two things this leaves as they are: a
-machine whose hostname differs from the name its link gives it hands
-nothing over so; and a taking end that held no
+machine whose name in the realm holds `_` or `@` hands nothing over
+so, since its sessions' harness takes no such name and writes the
+folder under the system's hostname instead; and a taking end that
+held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
@@ -1369,7 +1395,10 @@ says which machines it gave. The mark is held to what a `Shares` is:
 a machine's mesh name, never the hearer's own nor its maker's, a
 quest's id, 32 machines a quest, in a record last kept with no fault.
 The maker's next `Shares` is kept whole over it, so a machine it
-leaves out then is taken out.
+leaves out then is taken out. A quest that ended on the machine
+made is given to no machine by its maker, so its asking keeps no
+mark: that session is carried on the machine's own word (The
+Socket, `CarryAsked`).
 
 A mark that is no word of the maker's stands in the same folder:
 `siblings/<machine>/<quest>/on-its-word`, this machine's own record
@@ -2071,14 +2100,47 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
-  It asks of one quest at a time, and no link waits on the ask,
+  Whether its machine is such a one, the process that sweeps
+  judges for itself, by whether another account than its own
+  keeps the machine's folder of scratches: the end of a link
+  another machine dials is a process of its own, and asks as its
+  node's process does, each finding `pi-carry` by name on its own
+  PATH.
+  Each asks of one quest at a time, and no link waits on the ask,
   and believes an answer only of its own scratch of the quest. A
   scratch only
   listed is asked of again at once; one that stays, or whose
   removal is unfinished, a minute on; and after five asks the log
   says that it stays and why, and it is asked of no more. The asks
-  are kept in memory alone, so a node started afresh asks of no
-  quest it stopped sharing before. Where the README that ended
+  are kept in memory alone, that of the process that swept, so a
+  node started afresh, or a link that ended, asks of no quest it
+  stopped sharing before.
+  A session that rests on a machine as its quest ends there is
+  still carried off it, to a worker beside it on that machine's own
+  word (A Link), and writes its handover after the end. So an ended
+  quest's `handover`, and nothing else of its scratch, crosses on
+  the link between the two machines of such a carry and on no
+  other: from the end that gave the other the quest to write, as a
+  carry's share step does, to the end that marked the handover as
+  taken from it for a carry. And for six hours from that carry's
+  mark neither machine of it stops the quest as ended, so its
+  scratch there stays and its share stands, nor ends its share of
+  the quest on the word of the machine that made it that it knows
+  the quest (`known`, above), a live quest's among them. The worker
+  landed on reads the time its mark of the other's own word says
+  (`siblings/<machine>/<quest>/on-its-word`), and the worker left
+  when its gift of the quest to write was written, where the
+  machine that made it said nothing of the machine given. Six hours
+  are past the longest a carry runs; from then the first look stops
+  an ended quest as above, and that machine's next `known` ends the
+  share, except of a quest that hasn't ended on the worker landed on:
+  its share there stands through `known` for as long as that worker
+  holds the quest on the other's own word, since the session carried
+  there writes on.
+  A mark that stood already as a later carry came is as old
+  as it was, so that carry is held for what is left of the six
+  hours and no longer.
+  Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say

@@ -26,6 +26,7 @@ import {
 	type NamedModel,
 	refusedModel,
 } from "../../../lib/internal/session/asked-models.ts";
+import { unnamedRole } from "../../../lib/roles/index.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { REVIEW_SLUG } from "../config.ts";
 import { personaDir } from "../engine.ts";
@@ -140,6 +141,7 @@ export async function rosterOrThrow(
  * that participant runs on without it, the config's or the session's,
  * unless the person asked for it, here or of the session that started
  * this one (lib/internal/session/asked-models.ts).
+ * A kind of work is named only by its whole word (lib/roles/named.ts).
  * What the config names is the person's choice, so it is never refused.
  */
 export async function refusedWhoModel(
@@ -169,7 +171,9 @@ export async function refusedWhoModel(
 		const usual =
 			everybody.find((participant) => participant.id === id)?.model ??
 			seat.sessionModel;
-		const refused = refusedModel(one.model, usual, seat.said, seat.named);
+		const refused =
+			refusedModel(one.model, usual, seat.said, seat.named) ??
+			unnamedRole(one.model, usual, seat.said, seat.named);
 		if (refused !== undefined) return `${id}: ${refused}`;
 	}
 	return undefined;

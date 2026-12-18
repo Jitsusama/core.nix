@@ -2393,6 +2393,37 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyLanding;
   };
+  # Fallen with the letters as the top they lie on goes from under them (Joel,
+  # 2026-12-16 06:19Z: "the puppy needs more attention on the quality of its
+  # animations and natural flow of what it does"), his bag laid by: off his sit,
+  # side on or facing, his ears and tail flown up and a fore paw out, his head
+  # where his sit has it, so a letter in his jaws lies as it lay; then down on
+  # his haunches, his head two rows low, his ears still up behind it and his tail
+  # flat along the ground. Sat and level through a fall he hung as if on a wire.
+  puppySettlingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingFalling;
+  };
+  puppySettlingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingLanding;
+  };
+  puppyWaitingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingFalling;
+  };
+  puppyWaitingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingLanding;
+  };
   puppySpringing = {
     glyph = nerd "f0a43";
     console = "d";

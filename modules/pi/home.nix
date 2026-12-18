@@ -340,14 +340,16 @@ in
     description = ''
       A machine's own notes for pi, which every session of the account
       reads before any project's: they stand first in
-      `~/.pi/agent/AGENTS.md`, a blank line after them, and the standard
-      for writing to Joel follows whole. Blank lines before and after
-      them are dropped, and with nothing else said the file is the
-      standard alone. A switch writes that file over whatever stands
+      `~/.pi/agent/AGENTS.md`, a blank line after them, and the
+      standards core keeps follow whole: how to write for Joel, then
+      what a change is held to. Blank lines before and after them are
+      dropped, and with nothing said here the file is those standards
+      alone. A switch writes that file over whatever stands
       there, so a machine's notes are said here or are moved aside at
       its next switch, which says where they went. What is said here is
-      kept in the Nix store, which every account of the machine reads,
-      so it holds nothing secret.
+      kept in the Nix store, as is any file it names by path, whole,
+      and every account of the machine reads it, so it holds and names
+      nothing secret.
     '';
   };
 
@@ -387,14 +389,13 @@ in
 
     # What a pi of the account reads before any project's own notes,
     # unless it is started with no context files, as the launcher's Ask
-    # is: how to write for Joel. The text is the standard's, byte for
-    # byte, kept whole in a file of its own so a change to it is one
-    # diff, and a .txt since its long lines are the standard's own, which
-    # the Markdown rules would have wrapped.
-    # pi-s-own-notes-are-the-speaking-standard pins its hash, so it moves
-    # only with the pin. A machine's own notes (jitsusama.pi.notes) stand
-    # before it, a blank line between, so a machine says what is its own
-    # without a file of its own there. It is declared so that no hand
+    # is: how to write for Joel, then what a change is held to, its
+    # repository's standard. notes.nix joins the two, each the text of a
+    # file of its own beside it, and says why in that order.
+    # pi-s-own-notes-are-the-kept-standards pins each file's hash, so it
+    # moves only with its pin. A machine's own notes (jitsusama.pi.notes)
+    # stand before them, a blank line between, so a machine says what is
+    # its own without a file of its own there. It is declared so that no hand
     # lays it, and written over whatever stands there, since a file a
     # hand laid would otherwise stop the first switch that carries this.
     # Notes a hand wrote that are not what is declared are first kept
@@ -402,11 +403,7 @@ in
     # have passed and before its links are laid, so a switch that is
     # refused has moved nothing.
     home.file.".pi/agent/AGENTS.md" = {
-      text =
-        let
-          own = lib.trim config.jitsusama.pi.notes;
-        in
-        lib.optionalString (own != "") (own + "\n\n") + builtins.readFile ./speaking-to-joel.txt;
+      text = import ./notes.nix { inherit lib; } config.jitsusama.pi.notes;
       force = true;
     };
     home.activation.piKeepsNotesLaidByHand =
@@ -449,6 +446,12 @@ in
         })
       ]
       ++ [ piCarry ]
+      # A session's carry reads each file never added with gitleaks
+      # before the file goes, and takes it only from the system's own
+      # profile, where an account's packages are laid
+      # (harness/lib/internal/carry/credential-files.ts): with none there,
+      # every such file stays where it lies.
+      ++ [ pkgs.gitleaks ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         pkgs.landrun
         pkgs.bubblewrap

@@ -27,6 +27,10 @@ jitsusama.git-upkeep = {
   where each is there. A disk misnamed is a job that never starts and fails nothing:
   `systemctl --user status night-shift-git-upkeep` says it was skipped, and nothing
   else does.
+- `unless` names further programs git mustn't start beside, each by its whole path:
+  one lets git start only by ending 1, as `a-call-is-on` does where no call is on.
+  So write one to end 1 only where it knows nothing is on, and with another code
+  where it failed: a shell script that dies on a command's failure often ends 1 too.
 
 A kept root is held against a clone's config, and against a link among what a fenced
 command may write in one: a repository that holds a link is passed over, and one laid
@@ -37,6 +41,21 @@ An account that names no root gets the `git-upkeep` command and no job. On Linux
 job is night-shift's, tried three times an hour from 01:00 to 05:59, stopped after forty
 minutes of a night for a later try to go on, and resting twenty hours once it has run;
 `home.nix` says its bounds and why.
+
+On a Mac the job is a launchd agent, started once a night at 03:09 at the lowest
+priority. It starts once no call is on and no build is, asking every twenty minutes
+until 05:49, asks both again before git starts in each repository, and is stopped an
+hour after it started. A night the bars held is passed by and says so, as is one
+launchd starts over twenty minutes late, which it does at the waking of a Mac that
+slept through 03:09. One it starts before 03:09:00, as a clock stepped back a second
+can make it, is passed by too, which is a night lost and not yet mended.
+
+A build there is a cargo, a rustc, a `nix build`, the lock of what keeps a Mac's node
+up, or any `nix` command root runs, which is how a machine's own update shows to the
+account. That last is wider than a build, as a deletion from the store is one too, and
+it has no bound in time. A bar met part way through a night ends the rest of it with
+no later try, so a root's nix that runs often cuts nights short: the nights' lines
+say `barred by` and after how many repositories, which is the figure to watch.
 
 ## Reading a Night
 
@@ -54,12 +73,31 @@ minutes of a night for a later try to go on, and resting twenty hours once it ha
   from then on, and nothing takes one off the list but removing its line by hand.
 - `git-upkeep --look GIT STATE (--keep|--name) ROOT DEPTH...` says what a run would do
   and changes nothing; the unit's own command holds the words after `--then`.
+- On a Mac `~/Library/Logs/git-upkeep.log` holds each night: the day, what barred the
+  start and for how long, and the run's line, which opens with `failed run:` where it
+  failed and says `barred by` where a call or a build ended it early.
+- A Mac reads that log itself each morning at 07:39. Where the last three nights the
+  job ran ended with none finished, it says `git upkeep: no finished run in the last 3
+  nights it ran` as an error in the Mac's own log, which `health` shows under
+  `git-upkeep`, and says so again each morning until a night finishes. A night a sleep
+  passed by counts for nothing, so a Mac asleep through its nights says nothing.
+  `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a day,
+  and nothing trims it.
+- A known wrong: a Mac whose agent never starts at all is read by nothing, since no
+  night is logged for the reader to count. And the line speaks only for the roots
+  this job is given: a repository another job keeps is that job's to speak for.
 
 ## Files
 
 - `upkeep.sh` is the program, and its opening says what it leaves alone and why.
 - `may-start.sh` lets a night's run start only while no call is on and the pool's
   balance isn't at work.
-- `git-upkeep-keeps-every-repository.sh` and
-  `git-upkeep-waits-out-a-call-and-the-balance.sh` are their tests, over repositories
-  git itself makes.
+- `once-free.sh` starts a Mac's night once nothing bars it, and `a-build-is-on.sh`
+  says whether a build is on there.
+- `unkept.sh` reads a Mac's nights for ones that went unfinished, and
+  `says-unkept.c`, built by `says-unkept.nix`, says the same line into the Mac's log.
+- `git-upkeep-keeps-every-repository.sh`,
+  `git-upkeep-waits-out-a-call-and-the-balance.sh`,
+  `git-upkeep-waits-for-a-free-machine.sh` and `git-upkeep-says-unkept-nights.sh` are
+  their tests, the first over
+  repositories git itself makes.

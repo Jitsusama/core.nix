@@ -429,13 +429,32 @@ in
         "launcher/Openings.js"
         "launcher/Sprouting.js"
         "launcher/StartSaid.js"
-        "launcher/StartsLeft.js"
       ]}
       cp ${(import ../launcher/words.nix).places.agents} words.json
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml start-new-work.qml
+      touch $out
+    '';
+
+  # A start Joel gave Start New Work is kept from his Return until it's seen
+  # through, and For You holds the cell he left and the start that failed, as
+  # modules/quickshell/tests/starts-left.qml holds launcher/StartsLeft.js to it
+  # in Qt's own engine.
+  a-start-he-gave-is-kept-until-its-seen-through =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-start-he-gave-is-kept-until-its-seen-through" { } ''
+      cp ${../tests/starts-left.qml} starts-left.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [ "launcher/StartsLeft.js" ]}
+      cp ${(import ../launcher/words.nix).places.agents} words.json
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml starts-left.qml
       touch $out
     '';
 
@@ -769,7 +788,8 @@ in
     '';
 
   # What Super+S's line sends with Joel's words, the quiet line naming who hears
-  # it, and its talk sent, answered and taken back inside the line, as
+  # it and on which realm, read too from the line's own view copied beside the
+  # cases as text, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
@@ -796,6 +816,7 @@ in
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
       cp ${../tests/talk-void.qml} talk-void.qml
+      cp ${../TalkLine.qml} talk-line-view.txt
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"

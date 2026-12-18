@@ -98,6 +98,15 @@ export interface Handover {
 	readonly title?: string;
 	/** Its file, beside the done file; absent for trees no session held. */
 	readonly sessionFile?: string;
+	/**
+	 * The whole log its file was rolled from, beside the done file,
+	 * with its bytes and their sum (log-rolled.ts); absent from older
+	 * harnesses and where its file is the whole log. It follows the
+	 * session and nothing waits for it. It is not judged with the rest,
+	 * so one that doesn't hold up never turns the done file away: read
+	 * it through log-rolled.ts's `parentNamedIn`.
+	 */
+	readonly sessionParent?: unknown;
 	/** Each tree it held. */
 	readonly trees: readonly HandedTree[];
 	/** The fence its commands ran under, which it arrives under; absent from older harnesses. */
@@ -156,6 +165,18 @@ export interface Handover {
 	 * the machine it lands on reads it through `treesLeftIn`.
 	 */
 	readonly treesLeft?: unknown;
+	/**
+	 * The files never added in the checkout its session was started
+	 * in (never-added.ts): how many went in its patch, their bytes in
+	 * all and each of the first five hundred by its name with its
+	 * bytes; how many stayed as read for a credential or unread, and
+	 * why; and how many were made after that read and stayed. Counts
+	 * alone where that checkout was read inside its session's fence;
+	 * absent from older harnesses, and where there is none of any.
+	 * Nothing here reads it: it is for whoever reads what a carry
+	 * took and left, and is not judged with the rest.
+	 */
+	readonly neverAdded?: unknown;
 	/**
 	 * How long packing it took up to this file's writing, step by step,
 	 * under `handover` (timings.ts's `timedAs`), for the node that
@@ -221,6 +242,24 @@ export function handoverOf(
 /** The done file named for `name` (a session's id, or the quest's) in `dir`. */
 export function doneFileOf(dir: string, name: string): string {
 	return join(dir, `${name}${DONE}`);
+}
+
+/**
+ * The done file the machine `from` wrote of `session` under `quest`,
+ * with the folder it lies in; nothing where none is there or the one
+ * there names another session or quest.
+ */
+export function doneOf(
+	workspaces: string,
+	quest: string,
+	from: string,
+	session: string,
+): { readonly dir: string; readonly handover: Handover } | undefined {
+	const dir = handoverOf(workspaces, quest, from);
+	const handover = readHandover(doneFileOf(dir, session));
+	return handover?.session === session && handover.quest === quest
+		? { dir, handover }
+		: undefined;
 }
 
 /** The names of the done files in a handover folder's listing. */

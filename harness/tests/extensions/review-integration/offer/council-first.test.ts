@@ -6,10 +6,15 @@
  * that records what it was asked about.
  */
 
-import { rmSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runDir } from "../../../../extensions/review-integration/engine.ts";
-import { witnessCouncilsWith } from "../../../../extensions/review-integration/reviewed-first.ts";
+import {
+	type CouncilRange,
+	startCouncilsWith,
+	witnessCouncilsWith,
+} from "../../../../extensions/review-integration/reviewed-first.ts";
 import {
 	type AuthoringCapabilities,
 	type Change,
@@ -21,14 +26,28 @@ import {
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
 import { composePrBody } from "../../../../lib/core/sections/index.ts";
+import {
+	restoreSessionModes,
+	setSessionMode,
+} from "../../../../lib/guardian/policy.ts";
+import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
+import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
 import {
 	activate,
+	type ExecAnswers,
 	HEADLESS,
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "elsewhere:quay/wharf" };
+// review_ask's own work, so the one case that lets a proposal reach it
+// starts no reviewer; every other case here starts councils by a stand-in.
+const runAsk = vi.hoisted(() => vi.fn());
+vi.mock("../../../../extensions/review-integration/tools/ask.ts", () => ({
+	runAsk,
+}));
+
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const BODY = composePrBody({
 	tldr: "A change waits for our own council before anyone is asked.",
@@ -59,7 +78,7 @@ const unused = (method: string) => async (): Promise<never> => {
 
 function changeAt(id: string, head: string, draft: boolean): Change {
 	return {
-		ref: { provider: "elsewhere", repo: world, id, label: `quay/wharf#${id}` },
+		ref: { provider: "elsewhere", repo: world, id, label: `quay/world#${id}` },
 		title: "Wait for Our Own Council",
 		body: BODY,
 		state: "open",
@@ -87,7 +106,7 @@ function recordingProvider(
 			provider: "elsewhere",
 			repo: world,
 			id: input,
-			label: `quay/wharf#${input}`,
+			label: `quay/world#${input}`,
 		}),
 		capabilities: { authoring: CAN_DO_IT_ALL },
 		facets: {
@@ -160,19 +179,27 @@ const STACK_COMMITS = {
 async function offer(
 	params: Record<string, unknown>,
 	read: boolean | ReadonlySet<string>,
+	starting?: () => void,
+	call: {
+		more?: ExecAnswers;
+		ctx?: typeof HEADLESS;
+		signal?: AbortSignal;
+	} = {},
 ) {
 	const stub = activate({
 		"log -1 --format=%s": { stdout: "A Tip Subject" },
 		...STACK_COMMITS,
+		...call.more,
 	});
+	starting?.();
 	const asked = judging(read);
 	const tool = toolNamed(stub, "review_offer");
 	const answer = await tool.execute(
 		"1",
 		params,
+		call.signal,
 		undefined,
-		undefined,
-		HEADLESS,
+		call.ctx ?? HEADLESS,
 	);
 	return { text: JSON.stringify(answer), asked };
 }
@@ -190,6 +217,347 @@ afterEach(() => {
 	clearTargetBindings();
 	// A case that read the real ledgers leaves the stand-in for the next.
 	witnessCouncilsWith(async () => true);
+	runAsk.mockReset();
+	restoreSessionModes({});
+});
+
+describe("a proposal for review that no council of ours has read", () => {
+	/** A start that records its range and, once begun, counts as a read. */
+	function startingOne(counts: boolean) {
+		const started: CouncilRange[] = [];
+		const starting = () =>
+			startCouncilsWith(async (range) => {
+				started.push(range);
+				if (counts) witnessCouncilsWith(async () => true);
+				return { said: "Started council-1 in the background." };
+			});
+		return { started, starting };
+	}
+
+	it("starts one over the range as the checkout reads it, then proposes", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+		);
+
+		expect(started).toEqual([
+			{ checkout: process.cwd(), base: "origin/main", head: "origin/topic" },
+		]);
+		expect(did).toEqual(["propose topic"]);
+		expect(text).toContain(
+			"No council of ours had read origin/main..origin/topic, so one was started over it first",
+		);
+		expect(text).toContain("Started council-1 in the background.");
+	});
+
+	it("starts one for a draft that names reviewers, who would be asked to look", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		await offer(
+			{ ...proposal, draft: true, reviewers: ["someone"] },
+			false,
+			starting,
+		);
+
+		expect(started).toHaveLength(1);
+		expect(did).toEqual(["propose topic draft", "ask someone"]);
+	});
+
+	it("starts it by review_ask's own start, in place and under the call's signal", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		runAsk.mockImplementation(async () => {
+			witnessCouncilsWith(async () => true);
+			return { content: [{ type: "text", text: "Started council-9." }] };
+		});
+
+		const { signal } = new AbortController();
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			() => startCouncilsWith(undefined),
+			{ signal },
+		);
+
+		expect(runAsk.mock.calls.map((call) => call.slice(1))).toEqual([
+			[
+				"review_offer-council",
+				{
+					action: "start",
+					repo: process.cwd(),
+					base: "origin/main",
+					head: "origin/topic",
+				},
+				signal,
+				HEADLESS,
+				true,
+			],
+		]);
+		expect(did).toEqual(["propose topic"]);
+		expect(text).toContain("Started council-9.");
+	});
+
+	it("starts none where the gate that shows it is turned down", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+		setSessionMode(GUARDS.reviewOffer.name, "block");
+		const shown: string[] = [];
+		const turningDown = {
+			...HEADLESS,
+			hasUI: true,
+			ui: {
+				setStatus: () => {},
+				notify: () => {},
+				custom: async () => {
+					shown.push("gate");
+					return { type: "action", key: "r" };
+				},
+			},
+		} as unknown as typeof HEADLESS;
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+			{ ctx: turningDown },
+		);
+
+		expect(shown).toEqual(["gate"]);
+		expect(started).toEqual([]);
+		expect(did).toEqual([]);
+		expect(text).toContain("Not proposed.");
+	});
+
+	it("starts none where the wait is for what no round mends", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+			{ more: { "rev-list": { code: 128 } } },
+		);
+
+		expect(started).toEqual([]);
+		expect(did).toEqual([]);
+		expect(text).toContain("can't be read in");
+	});
+
+	it("proposes nothing where the call is stopped while its council starts, and says the round", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const stopping = new AbortController();
+		const handed: (AbortSignal | undefined)[] = [];
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			() =>
+				startCouncilsWith(async (_range, signal) => {
+					handed.push(signal);
+					witnessCouncilsWith(async () => true);
+					stopping.abort();
+					return { said: "Started council-1 in the background." };
+				}),
+			{ signal: stopping.signal },
+		);
+
+		expect(handed).toEqual([stopping.signal]);
+		expect(did).toEqual([]);
+		expect(text).toContain("Stopped, so nothing was proposed.");
+		expect(text).toContain("Started council-1 in the background.");
+	});
+
+	describe("where the person lists repositories as their own", () => {
+		const listing = (own: unknown) => {
+			mkdirSync(dirname(packageConfigPath()), { recursive: true });
+			writeFileSync(
+				packageConfigPath(),
+				JSON.stringify({ sections: { review: { own } } }),
+			);
+		};
+
+		afterEach(() => rmSync(packageConfigPath(), { force: true }));
+
+		it("starts none where that list didn't read, and says so", async () => {
+			const { provider, did } = recordingProvider();
+			registerReviewProvider(provider);
+			const { started, starting } = startingOne(true);
+			listing("quay/world");
+
+			const { text } = await offer(
+				{ ...proposal, draft: false },
+				false,
+				starting,
+			);
+
+			expect(started).toEqual([]);
+			expect(did).toEqual([]);
+			expect(text).toContain("No council of ours has read main..topic");
+			expect(text).toContain(
+				"so nothing it lists is read as the person's own.",
+			);
+		});
+
+		it("starts none where the whole section didn't read, which took that list with it", async () => {
+			const { provider, did } = recordingProvider();
+			registerReviewProvider(provider);
+			const { started, starting } = startingOne(true);
+			mkdirSync(dirname(packageConfigPath()), { recursive: true });
+			writeFileSync(
+				packageConfigPath(),
+				JSON.stringify({ sections: { review: "quay/world" } }),
+			);
+
+			const { text } = await offer(
+				{ ...proposal, draft: false },
+				false,
+				starting,
+			);
+
+			expect(started).toEqual([]);
+			expect(did).toEqual([]);
+			expect(text).toContain(
+				"so nothing it lists is read as the person's own.",
+			);
+		});
+
+		it("starts none where it keeps this repository to folders, and says the way that needs none", async () => {
+			const { provider, did } = recordingProvider();
+			registerReviewProvider(provider);
+			const { started, starting } = startingOne(true);
+			listing([{ repo: "quay/world", paths: ["home/their-corner/"] }]);
+
+			const { text } = await offer(
+				{ ...proposal, draft: false },
+				false,
+				starting,
+			);
+
+			expect(started).toEqual([]);
+			expect(did).toEqual([]);
+			expect(text).toContain(
+				"No council was started for it: home/their-corner/ of this repository is listed as the person's own, and a change wholly under that goes up with draft true and is marked ready with no council.",
+			);
+		});
+
+		it("starts one there all the same for a proposal that names reviewers", async () => {
+			const { provider } = recordingProvider();
+			registerReviewProvider(provider);
+			const { started, starting } = startingOne(true);
+			listing([{ repo: "quay/world", paths: ["home/their-corner/"] }]);
+
+			await offer(
+				{ ...proposal, draft: true, reviewers: ["someone"] },
+				false,
+				starting,
+			);
+
+			expect(started).toHaveLength(1);
+		});
+	});
+
+	it("proposes where the start is refused and a council has read it meanwhile", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const { text } = await offer({ ...proposal, draft: false }, false, () =>
+			startCouncilsWith(async () => {
+				witnessCouncilsWith(async () => true);
+				return { refused: "A council already reads this commit." };
+			}),
+		);
+
+		expect(did).toEqual(["propose topic"]);
+		expect(text).not.toContain("was started over it");
+	});
+
+	it("starts none where a council has read it", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		const { text } = await offer({ ...proposal, draft: false }, true, starting);
+
+		expect(started).toEqual([]);
+		expect(did).toEqual(["propose topic"]);
+		expect(text).not.toContain("was started over it");
+	});
+
+	it("starts none for a draft that asks nobody", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		await offer({ ...proposal, draft: true }, false, starting);
+
+		expect(started).toEqual([]);
+		expect(did).toEqual(["propose topic draft"]);
+	});
+
+	it("proposes nothing where the start is refused, and says why", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const { text } = await offer({ ...proposal, draft: false }, false, () =>
+			startCouncilsWith(async () => ({ refused: "The roster names nobody." })),
+		);
+
+		expect(did).toEqual([]);
+		expect(text).toContain("No council of ours has read main..topic");
+		expect(text).toContain(
+			"This proposal started that council itself, over origin/main..origin/topic, and the start was refused, so nothing was proposed: The roster names nobody.",
+		);
+	});
+
+	it("says the round it started where the backend then refuses the proposal", async () => {
+		const { provider } = recordingProvider();
+		provider.authoring = {
+			...provider.authoring,
+			propose: async () => {
+				throw new Error("the host is down");
+			},
+		} as typeof provider.authoring;
+		registerReviewProvider(provider);
+		const { starting } = startingOne(true);
+
+		const failing = offer({ ...proposal, draft: false }, false, starting);
+
+		await expect(failing).rejects.toThrow(
+			"the host is down\n   No council of ours had read origin/main..origin/topic, so one was started over it first",
+		);
+		await expect(failing).rejects.toThrow(
+			"Started council-1 in the background.",
+		);
+	});
+
+	it("proposes nothing where the council it started doesn't count", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(false);
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+		);
+
+		expect(started).toHaveLength(1);
+		expect(did).toEqual([]);
+		expect(text).toContain("It still doesn't count for this change");
+		expect(text).toContain("No council of ours has read main..topic");
+	});
 });
 
 describe("waiting for our own council", () => {
@@ -202,7 +570,7 @@ describe("waiting for our own council", () => {
 		expect(asked.map((one) => one.repo)).toEqual([world.key]);
 	});
 
-	it("holds a draft proposed with reviewers, who would be asked to look", async () => {
+	it("holds a draft proposed with reviewers where its council can't be started", async () => {
 		const { provider, did } = recordingProvider();
 		registerReviewProvider(provider);
 
@@ -213,6 +581,7 @@ describe("waiting for our own council", () => {
 
 		expect(did).toEqual([]);
 		expect(text).toContain("No council of ours has read main..topic");
+		expect(text).toContain("the start was refused, so nothing was proposed");
 		// Quoted on, the rule carries its words and when he said them
 		// (5HJZ8Z's finding, 3 December).
 		expect(text).toContain(
@@ -360,7 +729,7 @@ describe("waiting for our own council", () => {
 			rmSync(runDir(), { recursive: true, force: true });
 			witnessCouncilsWith(undefined);
 			await createRunStore(runDir()).record(
-				{ provider: "elsewhere", repo: world, id: "7", label: "quay/wharf#7" },
+				{ provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
 				{
 					id: "council-on-seven",
 					round: "council",
@@ -381,7 +750,7 @@ describe("waiting for our own council", () => {
 
 			expect(did).toEqual(done);
 			expect(listed, "the change its host was asked about").toEqual([
-				"quay/wharf#7",
+				"quay/world#7",
 			]);
 		},
 	);

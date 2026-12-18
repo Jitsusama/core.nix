@@ -133,7 +133,7 @@ fn a_steer_refused_for_what_it_says_or_never_answered_is_kept_nowhere() {
 
 /// The answer told to be kept bears the raising it was pressed on:
 /// the count the press named, else the one its ask stood at as the
-/// steer was made, which is the count that steer went with. Without
+/// steer was made, though that steer went naming none. Without
 /// it the keep held the answer for the ask at whatever raising it
 /// stood by the time the loop laid it (a council on the kept answer,
 /// 2026-12-17).
@@ -156,6 +156,37 @@ fn an_answer_told_to_be_kept_bears_the_raising_it_was_pressed_on() {
         (pressed(json!(3)), pressed(Value::Null)),
         (kept.clone(), kept),
         "an answer told to be kept, as (one naming its raising, one naming none), doesn't \
-         bear the raising it went to the node with"
+         bear the raising its ask stood at as it went to the node"
+    );
+}
+
+/// His own words to a line that lists no choice name the count that
+/// line says for them (`ownRaised`, `own_words::offered`), and the keep
+/// holds an answer by its ask's `raised`, which such a line doesn't
+/// say. So told to be kept they bear no raising, whatever count they
+/// named, and are kept as they were before they named one. Bearing
+/// it, every such answer read as pressed on another raising than its
+/// ask stands at and was let go, his words turned back for a count
+/// (kept/unreached.rs's `laid`; VV0WMB's ruling, 2026-12-17).
+#[test]
+fn his_words_told_to_be_kept_bear_no_raising_the_keep_cant_read() {
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+        "answers": {"want": "which", "choices": [], "own": true, "ownRaised": 3}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let typed = |raised: Value| {
+        let answer = json!({"ask": "answer", "address": "ABCDEF", "want": "which",
+            "other": "the blue key", "raised": raised});
+        wanted.answer_told(&answer, 0)
+    };
+    let kept = Some((
+        "ABCDEF".to_owned(),
+        json!({"want": "which", "other": "the blue key"}),
+    ));
+    assert_eq!(
+        [typed(json!(3)), typed(json!(2)), typed(Value::Null)],
+        [kept.clone(), kept.clone(), kept],
+        "his words told to be kept, as (naming the count their line says, an earlier one, \
+         none), bear a raising the keep holds no ask by"
     );
 }

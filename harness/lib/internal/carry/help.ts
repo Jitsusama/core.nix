@@ -6,7 +6,10 @@
 /**
  * What pi-carry exits with when it was asked wrongly: sysexits' usage
  * code, as core.nix's commands give, which its help says and
- * mycelium's settle reads as a pi-carry that can't settle.
+ * mycelium's settle reads as a pi-carry that can't settle. A settle
+ * asked of one tree ends so too where the carry left no tree at the
+ * path named, and mycelium tells the session its ask was refused as
+ * put, with the line of why.
  */
 export const ASKED_WRONGLY = 64;
 
@@ -56,7 +59,7 @@ Usage:
       [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
-  pi-carry settle QUEST --session ID
+  pi-carry settle QUEST --session ID [--tree PATH]
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
@@ -76,7 +79,10 @@ Forms:
            one for each word asked, empty where one says nothing
   where    print the folder the arrived session starts in
   fence    print what PI_SANDBOX the arrived session starts under
-  settle   let go of the trees a confirmed carry left here
+  settle   let go of the trees a confirmed carry left here, or of
+           the one --tree names by its whole path, as its session
+           asks from where it landed; a path the carry left no
+           tree at is asked wrongly
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
@@ -127,7 +133,7 @@ Forms:
            take away the archive a scratch was laid whole from,
            once each file it holds stands in the scratch, the
            record saying so first, or saying why it stays; the
-           session's pi asks it as a run begins, and a hand may
+           session's pi asks it as a turn begins, and a hand may
            for any archive that record says wasn't laid or stays
 
 A value starting with a dash goes in one word, as --why=-h.

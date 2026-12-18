@@ -64,7 +64,8 @@ than fewer, longer ones.
   yet.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
-  and to take a build.
+  and to take a build; and the run of `mycelium follow` itself,
+  with how one a session asked for ends.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.
@@ -103,10 +104,13 @@ than fewer, longer ones.
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
   sessions it names stand as the node asked answers, on its own
-  machine or on the machine `--on` names.
+  machine or on the machine `--on` names; and what `mycelium
+  sessions` takes, the node's list or, with `--on`, a machine's own
+  sessions as its own node says them.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
-  starts.
+  starts, at its own socket or, by a session with no node's socket,
+  at the worker socket.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
@@ -131,6 +135,8 @@ than fewer, longer ones.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
+- `updating.rs`: what `mycelium update` asks and of which socket,
+  the node's own or the worker socket a session was told.
 - `vita.rs`: what `mycelium vita` takes and prints, and what
   `mycelium unanswered` prints, the whole of its row of questions.
 - `tests/`: the command's cases that stand in files of their own.

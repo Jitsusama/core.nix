@@ -27,7 +27,7 @@ mod withdrawn;
 use held_off::{BY_A_WORD_ON, HELD_OFF_UNTIL};
 pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
-pub use passers::names_a_passer;
+pub use passers::{PassedOnBy, names_a_passer};
 pub(crate) use withdrawn::withdrawn;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
@@ -208,6 +208,10 @@ pub struct Hello {
     /// one it can't read, so none is asked of it.
     #[serde(default)]
     pub uses: bool,
+    /// Whether it answers [`Frame::Sessions`](super::Frame::Sessions),
+    /// which an end older than this skips, so none is asked of it.
+    #[serde(default)]
+    pub sessions: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -377,6 +381,14 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it passes on a steer whose frame names another
+    /// machine as the one its session lives on
+    /// ([`Frame::Steer`](super::Frame::Steer)). An end older than
+    /// this drops the word unread and writes the steer into an
+    /// inbox of its own machine, where no session reads it, so
+    /// none that doesn't say it is sent a steer for another machine.
+    #[serde(default)]
+    pub steers_on: bool,
     /// Whether it takes a worker's word of the lines it got by
     /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
     /// copy of one so named. An end older than this skips the
@@ -390,6 +402,11 @@ pub struct Hello {
     /// An end older than this skips both, so neither is sent it.
     #[serde(default)]
     pub swears: bool,
+    /// Whether it hands its node an ask to let go the trees a carry
+    /// left here ([`Frame::Settle`](super::Frame::Settle)); an end
+    /// from before the ask skips the frame, so none is asked of it.
+    #[serde(default)]
+    pub settles: bool,
 }
 
 /// Which machines a node links with.
@@ -574,6 +591,7 @@ impl Membership for Realm {
             weighs: true,
             stands: true,
             uses: true,
+            sessions: true,
             secrets: true,
             stops: true,
             starts_of: true,
@@ -597,8 +615,12 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
+            // An end of this build refuses such a steer in words and
+            // writes none of it: its node is handed none to pass on.
+            steers_on: false,
             got: true,
             swears: true,
+            settles: true,
         }
     }
 
@@ -730,52 +752,6 @@ impl<M: Membership> Membership for FromAWay<M> {
 
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
-    }
-}
-
-/// A membership whose far end's key was pinned from a way passed on
-/// ([`FromAWay`]), where what started this end named the machine
-/// that passed the way on, as the line of the file of keys that
-/// lets a link in says it. The name is the word of whatever wrote
-/// that line, read from whom the way was heard, and proves nothing
-/// by itself: a reader holds it to the machine it trusts, letter
-/// for letter ([`Membership::passed_on_by`]). All else it admits,
-/// proves and pins as [`FromAWay`] does.
-#[derive(Debug, Clone)]
-pub struct PassedOnBy<M> {
-    /// What it otherwise admits by.
-    pub by: M,
-    /// The machine said to have passed the way on.
-    pub passer: String,
-}
-
-impl<M: Membership> Membership for PassedOnBy<M> {
-    fn hello(&self) -> Hello {
-        self.by.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.by.admit(other)
-    }
-
-    fn proves(&self) -> bool {
-        self.by.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        Pinned::FromAWay
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.by.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        Some(&self.passer)
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        self.by.withdrawn()
     }
 }
 

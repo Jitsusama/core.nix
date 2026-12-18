@@ -18,19 +18,21 @@ import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ANSWER_GONE,
-	ANSWER_NOT_TAKEN,
 	ANSWER_SHOWN_AGAIN,
-	ANSWER_TAKEN,
 	ANSWER_TAKES_CHOICES,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
 	LOOK_GONE,
 	LOOK_TAKES_CHOICES,
-	markAnswer,
 	steerDelivery,
 	steerText,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import {
+	ANSWER_NOT_TAKEN,
+	ANSWER_TAKEN,
+	markAnswer,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import {

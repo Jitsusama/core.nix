@@ -20,7 +20,7 @@ const SETTLED: f64 = 60.0;
 /// runs on. By the wall's clock, which the line's own date is read
 /// by: the clock that only runs on stops while a laptop sleeps, and a
 /// day by it is three of somebody's.
-const SAID_AGAIN: f64 = 86_400.0;
+pub(super) const SAID_AGAIN: f64 = 86_400.0;
 
 /// Something that won't read, from its first failure until it has read
 /// on for `SETTLED`.

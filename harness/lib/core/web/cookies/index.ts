@@ -3,6 +3,7 @@
  * and puppeteer injection.
  */
 
+export { holdsProfile } from "./extract.ts";
 export { injectCookies } from "./inject.ts";
 export {
 	hasCachedKey,

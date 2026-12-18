@@ -95,6 +95,7 @@ mod yes;
 
 use lines::{CLASH, leant_line, met_line, shared_in_a_crate, stopped_line};
 pub(super) use lines::{STOPPED, UNJUDGED};
+pub(in crate::ready) use names::ruled;
 use names::{
     CRATE, GATED, builder, in_a_crate, names_a_path_gone, pages_of_both, stopped_by, under,
 };

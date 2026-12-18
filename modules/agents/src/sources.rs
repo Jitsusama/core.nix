@@ -118,10 +118,17 @@ pub enum Heard {
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
     WantGiven(String, wants::kept::Gave),
+    /// Joel cleared answers of his that reached nobody, having read
+    /// them, as the shell says and no other program: they are gone
+    /// from their file already (wants/kept/ungiven.rs), so the records
+    /// are made again without them.
+    UngivenRead,
     /// The node took Joel's answer, steered to the session heard at
     /// this address, to the want named so (unreached.rs), so that
-    /// want's leaving is said as answered (wants/kept/left.rs).
-    WantTaken(String, String),
+    /// want's leaving is said as answered (wants/kept/left.rs), and
+    /// the talk that answer named, where its shell named one, so the
+    /// keep reads what its session says of it (wants/kept/turned.rs).
+    WantTaken(String, String, Option<String>),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -247,6 +254,7 @@ impl Heard {
             Self::PutOffWant(..) => "put-off-want",
             Self::KeptAnswer(..) => "kept-answer",
             Self::WantGiven(..) => "want-given",
+            Self::UngivenRead => "ungiven-read",
             Self::WantTaken(..) => "want-taken",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
@@ -305,6 +313,7 @@ impl Heard {
             | Self::PutOffWant(..)
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
+            | Self::UngivenRead
             | Self::WantTaken(..)
             | Self::StartsMoved
             | Self::Asked
@@ -521,11 +530,29 @@ impl Inputs {
         if moved {
             // What the sessions ask is kept before the rows are made of
             // it, so a making serves what stands while one is unheard.
-            self.keep_wants(ms, paths);
+            self.keep_wants_read(ms, paths);
             self.made_on = clock::date_of(ms);
             self.made_at = ms;
         }
         (moved, lift)
+    }
+
+    /// Keeps what the sessions ask at `ms` (`keep_wants`), how each
+    /// session took his answers read first from the node's talks,
+    /// whole (wants/kept/turned.rs): an answer turned back marks its
+    /// ask before any ask is said to leave, and is said once those
+    /// that left have, so one to an ask lowered is said as that. An
+    /// answer once turned back that the asks heard leave owed again
+    /// is let go before it is handed (wants/kept/turned/again.rs).
+    fn keep_wants_read(&mut self, ms: i64, paths: &Paths) {
+        let talks = self.talks.records().map(|(_, one)| one);
+        self.kept_wants.turned_back(talks, ms);
+        self.keep_wants(ms, paths);
+        let said = self.kept_wants.turned_said();
+        for line in said.into_iter().chain(self.kept_wants.turned_kept(ms)) {
+            eprintln!("{line}");
+        }
+        self.write_kept_wants(paths);
     }
 
     /// Keeps what the sessions ask Joel as they stand at `ms`, the
@@ -692,21 +719,27 @@ impl Inputs {
     /// (inputs.rs's `ride_ended`). Never one whose want only shows him
     /// something (joels.rs's `only_shows`), which rides nothing.
     pub(crate) fn beyond_reach(&self, one: Session<'_>, ms: i64) -> bool {
-        let shows = one
-            .presence()
-            .and_then(|presence| presence.get("wants"))
-            .is_some_and(crate::joels::only_shows);
-        !one.reachable() && !shows && !one.rides(ms, self.reached.get(one.address()).copied())
+        // Asked of every session twice as each move is weighed, so
+        // what it wants is read only of one out of reach, which at
+        // rest none is.
+        let shows = || {
+            let wants = one.presence().and_then(|presence| presence.get("wants"));
+            wants.is_some_and(crate::joels::only_shows)
+        };
+        !one.reachable() && !shows() && !one.rides(ms, self.reached.get(one.address()).copied())
     }
 
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes
     /// the file where that moved it: his answer to one whose session
-    /// is unheard, and how handing the node such an answer went, said
-    /// where it didn't go. Gives whether what is served may have
-    /// moved: not for which want the node took an answer steered to
-    /// a session heard, which the keep only knows from then.
+    /// is unheard, how handing the node such an answer went, said
+    /// where it didn't go, and that he cleared answers that reached
+    /// nobody, which takes what he answered of them out of what the
+    /// service manager is handed. Gives whether what is served may
+    /// have moved: not for which want the node took an answer steered
+    /// to a session heard, which the keep only knows from then.
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) -> bool {
         match heard {
+            Heard::UngivenRead => self.kept_wants.ungiven_cleared(),
             Heard::KeptAnswer(address, answer, now) => {
                 let (kept, line) = self.kept_wants.laid(address, answer, *now);
                 if let Some(line) = line {
@@ -721,8 +754,8 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
-            Heard::WantTaken(address, want) => {
-                self.kept_wants.took(address, want);
+            Heard::WantTaken(address, want, talk) => {
+                self.kept_wants.took(address, want, talk.as_deref());
                 return false;
             }
             _ => {}
@@ -892,21 +925,16 @@ impl Inputs {
     /// only when it moved by more than when it was said.
     fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
+        // The wall's milliseconds, read only by an arm that needs them.
+        let now = || i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
         match heard {
-            Heard::Sessions(answer) => {
-                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                return self.hear_sessions(&answer, paths, now).0;
-            }
-            Heard::SessionsStand(stood) => {
-                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                return self.sessions_stand(&stood, now);
-            }
+            Heard::Sessions(answer) => return self.hear_sessions(&answer, paths, now()).0,
+            Heard::SessionsStand(stood) => return self.sessions_stand(&stood, now()),
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => {
                 let moved = watched(&mut self.landings, &answer);
                 if moved {
-                    let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                    self.landings_moved(paths, now);
+                    self.landings_moved(paths, now());
                 }
                 return moved;
             }
@@ -1005,7 +1033,10 @@ impl Inputs {
                 self.kept_wants.put_off(&known);
                 self.write_kept_wants(paths);
             }
-            Heard::KeptAnswer(..) | Heard::WantGiven(..) | Heard::WantTaken(..) => {
+            Heard::KeptAnswer(..)
+            | Heard::WantGiven(..)
+            | Heard::UngivenRead
+            | Heard::WantTaken(..) => {
                 return self.kept_want_heard(&heard, paths);
             }
             Heard::StartsMoved => {}
@@ -2119,9 +2150,10 @@ pub(crate) mod tests {
     // The loop's weighing and its making, run as it runs them. A
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
-    // light, and where that brings a row the rows are made with it;
-    // the rest waits for the whole making owed, ahead of the telling,
-    // and what no record told at once reads is left to that alone.
+    // light, and where that brings a row the rows are made with it,
+    // as they are for whatever else may bring one and does; the rest
+    // waits for the whole making owed, ahead of the telling, and what
+    // no record told at once reads is left to that alone.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
         use crate::served::Tier;
@@ -2206,15 +2238,15 @@ pub(crate) mod tests {
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
-                (Tier::Rows, true),
+                (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
              with the rows; one that stops working and folds nothing is made \
-             light, no row moved; one out of reach is made with the rows; and the \
-             whole making owed is made ahead of the telling, the begun session's \
-             drawer with it"
+             light, no row moved; one out of reach, the rows laid the ones \
+             served, has only what is told at once made; and the whole making \
+             owed is made ahead of the telling, the begun session's drawer with it"
         );
         assert_eq!(
             left,
@@ -2225,6 +2257,60 @@ pub(crate) mod tests {
             [&folded, &begun, &away].map(drawn),
             [false; 3],
             "a making of the rows draws no drawer"
+        );
+    }
+
+    // A row left as served while its watch is paced is as old as the
+    // pace in how it stands. The launcher opening asks its watch anew
+    // with no pace, which is told what it held back and then what the
+    // loop makes on hearing it (main.rs's `openings_for_the_shell`):
+    // that making must be the whole one owed, or the row stood as it
+    // was until something else moved.
+    #[test]
+    fn a_watch_asked_anew_with_no_pace_has_a_row_left_as_served_made_as_it_stands() {
+        use crate::served::Tier;
+
+        let paths = paths_in(&std::env::temp_dir().join("agents-laid-then-unpaced"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let mut served = crate::served::Served::default();
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        // How much the making a batch calls for makes, a watch next
+        // told so long on, whether it moved the session's row, and
+        // whether a whole making stays owed after it.
+        let mut turn = |said: Vec<Heard>, (after, told_in): (u64, u64)| {
+            let at = (start + Duration::from_millis(after), ms);
+            floor.paced(Some(Duration::from_millis(told_in)));
+            inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
+            let moved = served.take(inputs.made_by(&mut floor, &served));
+            let row = moved.changed.iter().any(|one| one["key"] == "row:agents:P");
+            Some((floor.tier(), row, floor.owed().is_some()))
+        };
+        let session = |state: Option<&str>| {
+            let mut session = json!({"key": "session:P", "standing": "running",
+                "here": true, "presence": {"addresses": ["P"]}});
+            if let Some(state) = state {
+                session["state"] = json!(state);
+            }
+            vec![Heard::Sessions(json!({"changed": [session]}))]
+        };
+        let first = turn(session(None), (0, 10_000));
+        // Its machine lost, eight seconds short of the watch's telling.
+        let lost = turn(session(Some("unreachable")), (2000, 8000));
+        let opened = turn(vec![Heard::Unpaced], (2500, 0));
+        assert_eq!(
+            (first, lost, opened),
+            (
+                Some((Tier::Whole, true, false)),
+                Some((Tier::Laid, false, true)),
+                Some((Tier::Whole, true, false)),
+            ),
+            "the first making whole; a session out of reach, its row the one served, \
+             has only what is told at once made, its row left and the whole making \
+             owed; and the watch asked anew with no pace has that made at its turn, \
+             the row as it now stands"
         );
     }
 
@@ -2471,7 +2557,8 @@ pub(crate) mod tests {
             Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
-            Heard::WantTaken(String::new(), String::new()),
+            Heard::UngivenRead,
+            Heard::WantTaken(String::new(), String::new(), None),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),
@@ -3054,9 +3141,9 @@ pub(crate) mod tests {
 
     /// His answer kept for SKIFF's session is let go once the node has
     /// listed that session ended by choice for six minutes: its ask,
-    /// which its last word still names, is served again saying its
-    /// session ended. One whose end nobody chose may be back, and
-    /// keeps the answer, its ask off his list.
+    /// which its last word still names, goes, and a record of the
+    /// answer stands saying its session ended. One whose end nobody
+    /// chose may be back, and keeps the answer, its ask off his list.
     #[test]
     fn an_answer_kept_for_a_session_listed_ended_by_choice_is_let_go_six_minutes_on() {
         let asked = skiff_asking()["presence"]["wants"].clone();
@@ -3081,15 +3168,63 @@ pub(crate) mod tests {
             let said = Heard::Sessions(json!({"changed": [last]}));
             let _ = heard_at(&mut inputs, &paths, said, later);
             let _ = fs::remove_dir_all(&folder);
-            let why = skiff_want(&inputs, later).map(|want| want["answerRefused"].clone());
-            (hidden, why)
+            let records = inputs.kept_wants.ungiven().records();
+            let why = records.first().map(|one| one["answerRefused"].clone());
+            (hidden, skiff_want(&inputs, later).is_none(), why)
         };
         assert_eq!(
             (says(chosen), says(unchosen)),
-            ((true, Some(json!("its session ended"))), (true, None)),
+            (
+                (true, true, Some(json!("its session ended"))),
+                (true, true, None)
+            ),
             "an answer kept for a session listed ended, by choice and not, as (whether \
-             its ask was off his list once he answered, what the ask says six minutes \
-             on of why the answer wasn't given)"
+             its ask was off his list once he answered, whether it is six minutes on, \
+             what a record of the answer says then of why it wasn't given)"
+        );
+    }
+
+    /// An answer of his that reached nobody is served by every making
+    /// as a record of its own kind, under its key, until he clears it:
+    /// the loop is then told, and the next making, a light one too,
+    /// serves it no more.
+    #[test]
+    fn an_answer_that_reached_nobody_is_served_until_he_clears_it() {
+        let folder = std::env::temp_dir().join(format!("agents-ungiven-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let why = "no session goes by YAWL";
+        let want = "question@2026-12-15T12:00:00.000Z";
+        let answer = json!({"want": want, "value": "ebb", "unreached": why});
+        let kept = Heard::KeptAnswer("YAWL".to_owned(), answer, NOON);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON);
+        let key = format!("answer-ungiven:agents:YAWL:{want}:{NOON}");
+        let mut served = crate::served::Served::default();
+        served.take(inputs.made_as(u128::try_from(NOON + 1).unwrap_or(0)));
+        let shown = served
+            .get(&key)
+            .map(|one| (one["kind"].clone(), one["answerRefused"].clone()));
+        let records = inputs.kept_wants.ungiven();
+        let cleared = records.cleared(std::slice::from_ref(&key)).ok();
+        let moved = inputs.hear(Heard::UngivenRead, &paths);
+        let light = inputs.made_light(u128::try_from(NOON + 2).unwrap_or(0), &served);
+        let gone = light.map(|made| {
+            served.take(made);
+            served.get(&key).is_none()
+        });
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (shown, cleared, moved, gone),
+            (
+                Some((json!("answer-ungiven"), json!(why))),
+                Some(1),
+                true,
+                Some(true)
+            ),
+            "an answer that reached nobody, as (the kind and why a making serves under \
+             its key, how many his clearing took, whether the loop makes the rows \
+             again, whether a light making then serves it no more)"
         );
     }
 
@@ -3339,7 +3474,7 @@ pub(crate) mod tests {
             1,
             "his answer wasn't handed as its session said the ask again"
         );
-        let steer = wants::answer_of(&give[0].ask, std::slice::from_ref(&give[0].record), 0);
+        let steer = wants::handed_of(&give[0].ask, &give[0].record, 0);
         let steer = steer
             .expect("an answer")
             .expect("one the ask as said now takes");
@@ -4230,7 +4365,8 @@ pub(crate) mod tests {
             assert_eq!(
                 give.iter().map(|one| &one.ask).collect::<Vec<_>>(),
                 vec![&json!({"ask": "answer", "address": "SKIFF", "value": "ebb",
-                    "want": "question@2026-12-15T12:00:00.000Z"})],
+                    "want": "question@2026-12-15T12:00:00.000Z",
+                    "talk": crate::receipts::minted(at)})],
                 "{stood}: his answer wasn't handed the node, once, as he gave it"
             );
             let _ = heard(
@@ -4250,6 +4386,48 @@ pub(crate) mod tests {
             inputs.kept_wants.to_give(at),
             Vec::new(),
             "an answer the node took was handed it again"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// An answer the node took and its session then turned back marks
+    /// its ask through the loop (wants/kept/turned.rs): the node's
+    /// taking tells the keep which talk the answer named, the talk's
+    /// failed line is read as the rows are next made, and the ask is
+    /// served saying so, the journal's line said by the same making.
+    #[test]
+    fn an_answer_its_session_turned_back_marks_the_ask_served() {
+        let folder = std::env::temp_dir().join(format!("agents-turned-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let mut inputs = Inputs::default();
+        let asking = |changed: i64| {
+            let mut record = skiff_asking();
+            record["changed"] = json!(changed);
+            Heard::Sessions(json!({"records": [record]}))
+        };
+        let _ = heard(&mut inputs, asking(1), NOON);
+        let want = "question@2026-12-15T12:00:00.000Z";
+        let talk = "answer-1797336001000-1";
+        let took = Heard::WantTaken("SKIFF".to_owned(), want.to_owned(), Some(talk.to_owned()));
+        let _ = heard(&mut inputs, took, NOON + 1_000);
+        assert_eq!(
+            skiff_want(&inputs, NOON + 1_000).map(|one| one["turnedBack"].clone()),
+            Some(Value::Null),
+            "an ask whose answer the node took, with no word of its session, says it was \
+             turned back, or is served no more"
+        );
+        let why = "raised again since";
+        let talks = Heard::Talks(json!({"records": [{"key": format!("talk:SKIFF/{talk}"),
+            "address": "SKIFF", "id": talk, "lines": [{"stage": "failed", "why": why}]}]}));
+        let _ = heard(&mut inputs, talks, NOON + 2_000);
+        let _ = heard(&mut inputs, asking(2), NOON + 3_000);
+        let marked = skiff_want(&inputs, NOON + 3_000).map(|one| one["turnedBack"].clone());
+        assert_eq!(
+            marked.as_ref().map(|mark| (&mark["why"], &mark["times"])),
+            Some((&json!(why), &json!(1))),
+            "an answer its session turned back didn't mark the ask served: {marked:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }

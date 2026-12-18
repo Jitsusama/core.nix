@@ -75,11 +75,17 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   loop goes ahead, and so does a loop that waits on a file or a
   process, a retry of a fetch that failed (`until git fetch; do sleep
   5; done`, or a fetch followed by `&& break`), a fetch of each thing
-  a `for` list names, a fetch from a folder on disk, and a fetch the
+  a `for` list names, a fetch from a folder on disk, a read of
+  nothing but refs no sense watches (one outside `refs/heads` and
+  `refs/pull`, named whole, as `refs/judged/main` is), and a fetch the
   loop reaches only past a test of its own (after `||`, after a test
   in brackets and `&&`, or in the body of an `if`), as a loop that
   watches a file on its machine and fetches only a commit its checkout
-  lacks does. It reads a
+  lacks does. So does a read whose own loop waits on a sense with
+  `mycelium sensed --wait`, whatever else that loop sleeps on: on
+  2026-12-17 one cell's watch of main was refused three times for the
+  pause it took where that wait failed. Whether the loop reads what the
+  sense printed before it fetches isn't judged. It reads a
   command substitution inside double quotes and the script handed to
   `bash -c`, which the other checks here drop as data. A loop in a
   script file is not read.

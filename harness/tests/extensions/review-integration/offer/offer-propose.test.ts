@@ -39,7 +39,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** The hosted repo the checkout maps onto, as a provider would claim it. */
-const world: RepoLocator = { key: "elsewhere:quay/wharf" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 /** A body that satisfies the PR section conventions. */
 const BODY = composePrBody({
@@ -125,7 +125,7 @@ function recordingProvider(
 							provider: "elsewhere",
 							repo: request.repo,
 							id: "1",
-							label: "quay/wharf#1",
+							label: "quay/world#1",
 						},
 						title: request.title,
 						body: request.body,
@@ -305,11 +305,11 @@ describe("proposing through the tool", () => {
 
 		// Five refusals in three sessions in a day on one machine: ready
 		// asked for the remark, which nothing had said was wanted.
-		it("is told the remark ready will ask for, by its head", async () => {
+		it("is told the why ready will ask for, and the call that gives it", async () => {
 			registerReviewProvider(keepingRemarks(HEAVY, `abc1234${"0".repeat(33)}`));
 
 			expect(JSON.stringify(await offer(proposal))).toContain(
-				'\\n   Marking it ready is refused at this size until a remark on the change (review_say comment) opens \\"Size at abc1234: \\" and says in one line why its tests, comments and documents need to outweigh its program; or cut them down first. The commit named is its head now, and a later head wants the remark at its own.',
+				"\\n   Marking it ready at this size asks why: give comment on that call (review_offer ready), one line of why its tests, comments and documents need to outweigh its program, which is said on the change as a remark at its head then; or cut them down first.",
 			);
 		});
 
@@ -351,7 +351,7 @@ describe("proposing through the tool", () => {
 
 			const answer = JSON.stringify(await offer(proposal));
 
-			expect(answer).toContain("quay/wharf#1");
+			expect(answer).toContain("quay/world#1");
 			expect(answer).toContain("size: 20 program, 100 test");
 			expect(answer).not.toContain(ASKED);
 		});
@@ -645,7 +645,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
 		);
 		const { provider, asked } = recordingProvider();
 		registerReviewProvider(provider);
@@ -675,7 +675,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
 		);
 		const { provider, asked } = recordingProvider();
 		registerReviewProvider(provider);
@@ -718,7 +718,7 @@ describe("proposing before our own council has read it", () => {
 			packageConfigPath(),
 			JSON.stringify({
 				sections: {
-					review: { own: [{ repo: "quay/wharf", paths: ["home/corner"] }] },
+					review: { own: [{ repo: "quay/world", paths: ["home/corner"] }] },
 				},
 			}),
 		);
@@ -740,7 +740,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
 		);
 		const { provider, asked } = recordingProvider({
 			reviewersAt: "creation",

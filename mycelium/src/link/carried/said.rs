@@ -50,6 +50,8 @@ pub enum Newer {
     Stops,
     /// An ask that a room's starts be stopped, resumed or listed.
     StartsOf,
+    /// Such an ask that names the machine whose starts they are.
+    StartsNamed,
     /// An ask for a session's entries.
     Entries,
     /// A run's input, a piece a line.
@@ -64,6 +66,11 @@ pub enum Newer {
     /// it as what its machine says of itself moves
     /// ([`super::moved`]).
     MachineMoved,
+    /// An ask of the own sessions of the machine the link reaches.
+    Sessions,
+    /// An ask that the machine the link reaches let go the trees a
+    /// carry left there.
+    Settles,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
@@ -114,12 +121,15 @@ impl Carries {
             uses,
             stops,
             starts_of,
+            starts_named,
             entries,
             feeds,
             entries_as,
             chemosense,
             regrows,
             machine_moved,
+            sessions,
+            settles,
         } = request
         else {
             return None;
@@ -142,12 +152,15 @@ impl Carries {
             (Newer::Uses, *uses),
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
+            (Newer::StartsNamed, *starts_named),
             (Newer::Entries, *entries),
             (Newer::Feeds, *feeds),
             (Newer::EntriesAs, *entries_as),
             (Newer::Chemosense, *chemosense),
             (Newer::Regrows, *regrows),
             (Newer::MachineMoved, *machine_moved),
+            (Newer::Sessions, *sessions),
+            (Newer::Settles, *settles),
         ]);
         Some((machine, said))
     }
@@ -188,6 +201,11 @@ impl Carries {
                  regrow: ask it there"
             ));
         }
+        // Told in words of this ask's own, which say what its asker
+        // does.
+        if matches!(carried.0, Carried::Settle { .. }) && !self.0.contains(&Newer::Settles) {
+            return Err(crate::link::settle::link_from_before(machine));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
@@ -213,11 +231,22 @@ impl Carries {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)
             }
             Carried::Uses { .. } => (Newer::Uses, crate::wire::uses::AN_OLDER_LINK_CARRIES_NO),
+            Carried::Sessions => (
+                Newer::Sessions,
+                crate::link::stands::sessions_here::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
+            // A link from before a machine was named reads no such
+            // line, so it is handed the ask that names none alone.
+            Carried::StartsOf(of) if of.machine.is_some() => (
+                Newer::StartsNamed,
+                crate::starts_of::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
+            | Carried::Settle { .. }
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }

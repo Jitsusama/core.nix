@@ -772,6 +772,59 @@ than something you run `drop` for beforehand and then cannot see
 what you dropped. Remarks are shown against the code they point
 at, from the diff already fetched to judge degradation.
 
+## A Review From a Machine the Host Refuses
+
+An owner on a host may list the addresses its repositories
+answer, and a machine made for the work, as a cloud one, has an
+address of its own that is on no such list. Every call it makes
+of that owner's changes is refused with the right sign-in, and
+the refusal now says so (`lib/core/exec/machine-refused.ts`):
+asking again from that machine can't help. On 17 December two
+reviews the person had asked for were written on such a machine
+and posted by another session's hand at home. The person, that
+day: "how many times do I need to say that cloud machines need
+the same level of access?!"
+
+`review_draft publish` on such a change sends the review to the
+person's own machine instead (`tools/draft-at-home.ts`,
+`lib/core/review/posting/home/`). The call names the commit the review
+read as `head`, by its whole name, since nothing here can read
+the change's head. The plan is compiled here without the diff,
+as one review of a verdict, a summary and line remarks, and is
+held to the same prose and workings gates and the same publish
+gate. The session's node is then asked for the act
+`review-post` on the machine that made this one, with the
+change's page as the act's one word and the draft, as JSON, on
+its standard input. A strict session asks no act: it is told to
+hand its review to the session that asked for the work.
+
+Whether the review is posted is judged on the person's machine,
+by the program the act runs (`scripts/pi-review-at-home.ts`),
+from what the host says of the change with their sign-in and
+what that machine keeps. Nothing the asking session says of
+itself lets a post go. It posts only where the change is open
+and still at that commit, and its author is on that machine's
+`review.posting.authors` list, within the entry's repositories
+and paths and, for an entry with `whenAsked`, while the host
+says the person is asked to review it; or the person's
+arrangement with the author says post. Their bidding to be
+shown a review first, or declining one, holds it. One review
+goes on a change at a head by this road, and where this road
+approved a change, a later approval or request for changes is
+posted only where the host says the person is asked again. A
+remark whose line is not in the diff goes into the summary
+there. What was posted is a line in that machine's own record
+(`posted-for-machines.jsonl`, in the review state folder).
+
+A review that is not posted leaves the draft whole, and its
+refusal says the machine, the cause and a way on. One held
+because nothing lets a post go is sent to the person's steward
+(`mesh_send` to `person`), which posts it from a machine the
+host answers; no row is laid for the person and no word is
+asked of them. Only the review goes by this road: a reply, a
+resolution, a reaction and every read of the change still ask
+the host from the refused machine, and are refused there.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1014,10 +1067,14 @@ repositories it names, each by its whole key
 and `paths` to changes whose every touched path, a moved file's
 old place too, lies in or under one of its folders; a change
 that strays outside, or shows no paths, is not covered, and its
-refusal says so. An entry that doesn't read, or that names a
-key other than these three, is reported and dropped, never read
-as wider than it was written, and a refusal names what was
-dropped.
+refusal says so. `whenAsked`, set true, holds an entry to a
+change its host says the person is asked to review now; it is
+read where a review is posted from the person's own machine for
+a machine the host refuses (below), and a session's own review
+tools, which read no review request, read the entry without it.
+An entry that doesn't read, or that names a key other than
+these four, is reported and dropped, never read as wider than
+it was written, and a refusal names what was dropped.
 
 ### What a Repo Says Before a Merge
 
@@ -1063,11 +1120,28 @@ who names a command the merge runs, so it is read narrowly
   runs outside it, and a fenced command can write the refs and
   objects the file is read from; a reload onto a tree is refused
   there for the same reason. Such a merge says why no gate ran.
-- As the checkout last fetched that branch: the branch is not
-  fetched, only the file itself where a clone keeps no file it
-  hasn't checked out. Each sentence that says what was read names
-  the commit, so a checkout behind the commit that names the gate
-  shows as one.
+- Believed only as origin has it now. A fenced command, one of
+  another session that shares the clone too, can write the clone's
+  refs and objects: a commit that holds the file, and the clone's
+  copy of origin's branch at it. So that copy says only whether a
+  file is there to ask about. Where it shows one, origin is asked
+  which branch is its own and where it stands, and the file is read
+  at that commit, the branch fetched first where the clone lacks
+  it; where origin's branch holds none there, none is run, and the
+  merge says so. Where origin can't be asked or fetched, nothing
+  merges: a gate skipped whenever it can't be read guards nothing.
+  The fetch has two minutes, since one stopped part way keeps
+  nothing.
+- With each object held to its name. Git hashes no object again
+  as it reads one, so a pack, a loose file or a replacement written
+  into the clone could answer the commit origin named with other
+  bytes. Each object on the way from the commit to the file is read
+  once and hashed by the merge itself, replacements not followed,
+  and one whose bytes aren't its name's refuses the merge.
+- With nothing asked of origin where the clone's copy shows no
+  file: the branch is not fetched, and the sentence that says none
+  ran names the commit last fetched, so a checkout behind the
+  commit that names the gate shows as one.
 
 A file there that names no gate that can be read refuses the merge,
 naming the file, the commit and the branch to mend it on. It came of
@@ -1081,8 +1155,9 @@ the commit it merged at or the word that a queue took it: "No merge
 gate is named for `github:Jitsusama/core.nix` in this machine's
 config, and none was read from the repository (...), so none ran.",
 the brackets holding why: the branch as last fetched holds no such
-file, the folder is another repo's checkout or none, or the session
-is fenced. Its details carry `mergeGate: "none"`. Where the host
+file, origin's branch holds none though the clone's copy shows one,
+the folder is another repo's checkout or none, or the session is
+fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
 "Required status check ... is expected"), the refusal says which
 status, on which head, and why no gate ran that might have earned
@@ -1212,8 +1287,27 @@ would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
-guards the base, so it is read once more after the merge is
-approved, and one that moved meanwhile is refused too.
+guards the base but in the moment it merges, so it is read once
+more after the merge is approved, and one that moved meanwhile is
+refused too.
+
+GitHub does guard the base in that moment, and refuses a merge
+whose base took another commit just then ("Base branch was
+modified"). That no is not passed on at once: the head is held to
+its gate again, as at the merge's start, and the merge is asked
+again, three askings in all (`tools/offer-merge-again.ts`). So a
+yes still standing at the host is taken, a base that moved a path
+of the change's has the gate read the head again, and a head that
+moved, or one its gate now refuses, ends the merge with that
+refusal, said after why the merge was not asked again. The person
+is not asked again, since their yes was to the head, which the
+host is held to at every asking. A merge that then goes through
+says how often its host refused it first, and its details carry
+`askedAgain`; after a third such no the host's words are passed
+on with the count, and the word to merge again as it stands. Any
+other no of the host's is passed on at the first. It came of
+17 December, when a merge refused so went through seconds later,
+asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the
@@ -1278,8 +1372,19 @@ review state's `runs-from/<node>/*.json`: the files of that
 machine's `review/runs`, on local disk. The harness only reads it,
 and only when this machine's ledger has no council for the change;
 a unit outside the harness fills it. A refusal names the mirrors it
-asked and any it couldn't read. Whatever fills the folder is
-trusted as this machine's own ledger is.
+asked, each with the age of its newest file (`kestrel (newest file
+9 min old)`, or `no file`), and any it couldn't read
+(`mirrored-ledgers.ts`). Where it names a council as missing it
+says too that a round run on another machine counts once its mirror
+carries it: a session whose round ran there asks again once that
+mirror's newest file is no older than the round, and runs no second
+council. On 17 December a move to ready was refused on one machine
+five minutes after another had written a council at the change's
+head, and nothing in the refusal said the mirror was behind. The age
+is the file's time of writing as this machine's disk has it: the
+other machine's where the copy keeps times, the copy's where it
+doesn't. Whatever fills the folder is trusted as this machine's own
+ledger is.
 
 ### A Change the Checkout Doesn't Hold
 

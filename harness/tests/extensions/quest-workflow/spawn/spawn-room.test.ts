@@ -13,7 +13,6 @@ import {
 	heldWords,
 	type MakeRoomFolder,
 	makeFolderThrough,
-	roomLaneFor,
 	type ShareQuest,
 	type StartOnNode,
 	spawnHeld,
@@ -21,6 +20,7 @@ import {
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import type { DeclaredFence } from "../../../../lib/internal/fence/fence-declaration.ts";
 import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/first-words.ts";
+import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
 import { type NodeStart, startedFrom } from "../../../../lib/mesh/node.ts";
 import type { Need } from "../../../../lib/mesh/placement.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";

@@ -38,6 +38,7 @@ use crate::wire::{
 
 pub mod chemosense;
 mod run_asked;
+mod settle;
 mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
@@ -223,8 +224,8 @@ pub(super) enum Asked {
     /// Keep the record of a stop the person said in that machine's
     /// stops folder, or drop one there.
     Stops(crate::stop_kept::Act),
-    /// Stop, resume or list that machine's agents' starts.
-    StartsOf(crate::wire::StartsAct),
+    /// Stop, resume or list agents' starts, that machine's or one's it names.
+    StartsOf(crate::starts_of::Of),
     /// Say whether the arrival of `session` a carry of this machine
     /// asked there, held there as `held` where this machine kept
     /// that, began no session there.
@@ -247,6 +248,14 @@ pub(super) enum Asked {
     Stands { sessions: Vec<String> },
     /// Say what each of `sessions` uses there, by its id.
     Uses { sessions: Vec<String> },
+    /// Say its own sessions, as its node says them to another's.
+    Sessions,
+    /// Let go there the trees a carry left of `session`, which runs
+    /// here, or the one `tree` alone.
+    Settle {
+        session: String,
+        tree: Option<String>,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -914,11 +923,11 @@ impl Asks {
     pub async fn starts_of(
         &self,
         machine: &str,
-        act: crate::wire::StartsAct,
+        of: impl Into<crate::starts_of::Of>,
     ) -> Result<Reply, Unsent> {
         // Said so no way takes a rest of it until this is answered.
         let _asked = self.at_rest().asked_of(machine);
-        let (_, answered) = self.put(machine, Asked::StartsOf(act), Some(ANSWERED_WITHIN))?;
+        let (_, answered) = self.put(machine, Asked::StartsOf(of.into()), Some(ANSWERED_WITHIN))?;
         let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
         answered.ok_or_else(|| Unsent {
             why: format!("the link to {machine} dropped before it answered"),
@@ -1988,21 +1997,6 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
     }
 }
 
-/// Asks this machine's node at `node` how the take of the build
-/// `here` runs went, for the other end of a link, and answers as it
-/// does.
-pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stood { machine: here })
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
-        Err(error) => Err(format!("the ask of its node stopped: {error}")),
-    }
-}
-
 /// Hands the carry `asked`, which a program on the machine that made
 /// this one asks of its seat ([`Request::CarryAsked`]), to this
 /// machine's node at `node`, which judges for itself who hands it,
@@ -2189,30 +2183,6 @@ pub(super) async fn starts_of(
         },
     };
     Ok(Response::StartsOf(Answered { machine, ended }))
-}
-
-/// Hands the other end's ask how each of `sessions` stands here to
-/// this machine's node at `node`, as any asker at its socket asks
-/// it, and answers what the node says. A node that couldn't be
-/// reached, or went before it answered, is said so: neither says
-/// how a session stands.
-pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Stands(sessions))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             how the sessions stand: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of how the sessions stand: \
-             {error}"
-        )),
-    }
 }
 
 /// Hands a take the other end, `from`, asks of `here` to this machine's

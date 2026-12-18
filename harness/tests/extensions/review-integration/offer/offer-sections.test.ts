@@ -37,7 +37,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "elsewhere:quay/wharf" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const CAN_AUTHOR: AuthoringCapabilities = {
 	propose: true,
@@ -82,7 +82,7 @@ function recordingProvider(
 	const proposed: { body: string; title?: string }[] = [];
 	const edited: (string | undefined)[] = [];
 	const existing: Change = {
-		ref: { provider: "elsewhere", repo: world, id: "7", label: "quay/wharf#7" },
+		ref: { provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
 		title: "Merge Short Commit Ids",
 		body: current,
 		state: "open",
@@ -101,7 +101,7 @@ function recordingProvider(
 			provider: "elsewhere",
 			repo: world,
 			id: input,
-			label: `quay/wharf#${input}`,
+			label: `quay/world#${input}`,
 		}),
 		capabilities: { authoring: CAN_AUTHOR },
 		facets: {

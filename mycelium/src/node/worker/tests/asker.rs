@@ -461,13 +461,13 @@ async fn a_process_in_a_hold_says_a_line_as_its_holds_session() {
     // a worker's session may not say.
     let (_, again) = asked(client_with(&machine, &holdings), saying).await;
     assert!(refuses(&again, "said already"), "said twice: {again}");
-    let (held, holds) = line("7WRKR3", "hold");
-    let (_, refused) = asked(client_with(&machine, &holdings), holds).await;
+    let (turned, pivots) = line("7WRKR3", "pivot");
+    let (_, refused) = asked(client_with(&machine, &holdings), pivots).await;
     assert!(
-        refuses(&refused, "a worker can't say a hold"),
+        refuses(&refused, "a worker can't say a pivot"),
         "no more than its session says: {refused}"
     );
-    assert!(machine.store.message(&held).is_none(), "and none is kept");
+    assert!(machine.store.message(&turned).is_none(), "and none is kept");
 
     // Asked on the connection that holds the presence, which goes on.
     let (own, saying) = line("7WRKR3", "fyi");

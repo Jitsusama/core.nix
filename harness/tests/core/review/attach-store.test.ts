@@ -14,7 +14,7 @@ import { at } from "../../support/at.ts";
 function change(label: string, id = label): ChangeRef {
 	return {
 		provider: "github",
-		repo: { key: "github:Harbour/wharf" },
+		repo: { key: "github:Harbour/world" },
 		id,
 		label,
 	};
@@ -42,13 +42,13 @@ describe("attachments belong to the session that made them", () => {
 		const theirs = createAttachmentStore(root, "session-b");
 
 		await mine.attach(change("Jitsusama/agentic-harness.pi#447"));
-		await theirs.attach(change("quay/wharf#976478"));
+		await theirs.attach(change("quay/world#976478"));
 
 		expect((await mine.list()).map((a) => a.change.label)).toEqual([
 			"Jitsusama/agentic-harness.pi#447",
 		]);
 		expect((await theirs.list()).map((a) => a.change.label)).toEqual([
-			"quay/wharf#976478",
+			"quay/world#976478",
 		]);
 	});
 
@@ -57,16 +57,16 @@ describe("attachments belong to the session that made them", () => {
 		// one must not detach in the other.
 		const mine = createAttachmentStore(root, "session-a");
 		const theirs = createAttachmentStore(root, "session-b");
-		await mine.attach(change("quay/wharf#1"));
-		await theirs.attach(change("quay/wharf#1"));
+		await mine.attach(change("quay/world#1"));
+		await theirs.attach(change("quay/world#1"));
 
 		expect(
-			await theirs.detach("quay/wharf#1"),
+			await theirs.detach("quay/world#1"),
 			"session-b detaches the change it attached",
 		).toBe(true);
 
 		expect((await mine.list()).map((a) => a.change.label)).toEqual([
-			"quay/wharf#1",
+			"quay/world#1",
 		]);
 		expect(await theirs.list()).toEqual([]);
 	});
@@ -74,14 +74,14 @@ describe("attachments belong to the session that made them", () => {
 	it("will not detach a change another session attached", async () => {
 		const mine = createAttachmentStore(root, "session-a");
 		const theirs = createAttachmentStore(root, "session-b");
-		await theirs.attach(change("quay/wharf#2"));
+		await theirs.attach(change("quay/world#2"));
 
 		expect(
-			await mine.detach("quay/wharf#2"),
+			await mine.detach("quay/world#2"),
 			"session-a cannot detach a change only session-b attached",
 		).toBe(false);
 		expect((await theirs.list()).map((a) => a.change.label)).toEqual([
-			"quay/wharf#2",
+			"quay/world#2",
 		]);
 	});
 
@@ -90,7 +90,7 @@ describe("attachments belong to the session that made them", () => {
 		// inheriting them is the same bug wearing a hat: a fresh session
 		// would act on whatever the last one happened to leave.
 		await createAttachmentStore(root, "session-old").attach(
-			change("quay/wharf#3"),
+			change("quay/world#3"),
 		);
 
 		expect(await createAttachmentStore(root, "session-new").list()).toEqual([]);
@@ -115,17 +115,17 @@ describe("createAttachmentStore", () => {
 	});
 
 	it("reads an attached change back whole", async () => {
-		await store.attach(change("Harbour/wharf#1"));
+		await store.attach(change("Harbour/world#1"));
 
 		const attached = await store.list();
 
 		expect(attached).toHaveLength(1);
-		expect(attached[0]?.change).toEqual(change("Harbour/wharf#1"));
+		expect(attached[0]?.change).toEqual(change("Harbour/world#1"));
 		expect(attached[0]?.attachedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 	});
 
 	it("survives a restart, because a fresh store reads the same disk", async () => {
-		await store.attach(change("Harbour/wharf#1"));
+		await store.attach(change("Harbour/world#1"));
 
 		const reopened = createAttachmentStore(root, "one-session");
 
@@ -133,26 +133,26 @@ describe("createAttachmentStore", () => {
 	});
 
 	it("lists the most recently attached change first", async () => {
-		await store.attach(change("Harbour/wharf#1"));
-		await store.attach(change("Harbour/wharf#2"));
+		await store.attach(change("Harbour/world#1"));
+		await store.attach(change("Harbour/world#2"));
 
 		const labels = (await store.list()).map((a) => a.change.label);
 
-		expect(labels).toEqual(["Harbour/wharf#2", "Harbour/wharf#1"]);
+		expect(labels).toEqual(["Harbour/world#2", "Harbour/world#1"]);
 	});
 
 	it("does not duplicate a change attached twice", async () => {
-		await store.attach(change("Harbour/wharf#1"));
-		await store.attach(change("Harbour/wharf#1"));
+		await store.attach(change("Harbour/world#1"));
+		await store.attach(change("Harbour/world#1"));
 
 		expect(await store.list()).toHaveLength(1);
 	});
 
 	it("detaches a change by label and says it did", async () => {
-		await store.attach(change("Harbour/wharf#1"));
+		await store.attach(change("Harbour/world#1"));
 
 		expect(
-			await store.detach("Harbour/wharf#1"),
+			await store.detach("Harbour/world#1"),
 			"detaching an attached change says it did",
 		).toBe(true);
 		expect(await store.list()).toEqual([]);
@@ -160,14 +160,14 @@ describe("createAttachmentStore", () => {
 
 	it("reports detaching something that was never attached", async () => {
 		expect(
-			await store.detach("Harbour/wharf#9"),
+			await store.detach("Harbour/world#9"),
 			"detaching a change never attached says it did not",
 		).toBe(false);
 	});
 
 	it("keeps changes whose labels differ only by characters a path cannot hold", async () => {
-		await store.attach(change("quay/wharf!2000970", "a"));
-		await store.attach(change("quay/wharf#2000970", "b"));
+		await store.attach(change("quay/world!2000970", "a"));
+		await store.attach(change("quay/world#2000970", "b"));
 
 		expect(await store.list()).toHaveLength(2);
 	});
@@ -190,16 +190,16 @@ describe("a fork keeps what the session it came from was working on", () => {
 
 	it("carries the parent's attachments into the fork", async () => {
 		const parent = createAttachmentStore(root, "session-a");
-		await parent.attach(change("wharf#1"));
-		await parent.attach(change("wharf#2"));
+		await parent.attach(change("world#1"));
+		await parent.attach(change("world#2"));
 
 		const carried = await inheritAttachments(root, "session-a", "session-b");
 
 		const fork = createAttachmentStore(root, "session-b");
 		expect(carried).toBe(2);
 		expect((await fork.list()).map((one) => one.change.label)).toEqual([
-			"wharf#2",
-			"wharf#1",
+			"world#2",
+			"world#1",
 		]);
 	});
 
@@ -207,12 +207,12 @@ describe("a fork keeps what the session it came from was working on", () => {
 		// A fork is a copy, not a move. The session forked from is still
 		// there and still working on what it was working on.
 		const parent = createAttachmentStore(root, "session-a");
-		await parent.attach(change("wharf#1"));
+		await parent.attach(change("world#1"));
 
 		await inheritAttachments(root, "session-a", "session-b");
 
 		expect((await parent.list()).map((one) => one.change.label)).toEqual([
-			"wharf#1",
+			"world#1",
 		]);
 	});
 
@@ -226,11 +226,11 @@ describe("a fork keeps what the session it came from was working on", () => {
 		// the fork does not, so the loop reaches a write either way and
 		// the case cannot pass by returning early.
 		const parent = createAttachmentStore(root, "session-a");
-		await parent.attach(change("wharf#1"));
-		await parent.attach(change("wharf#3"));
+		await parent.attach(change("world#1"));
+		await parent.attach(change("world#3"));
 		const fork = createAttachmentStore(root, "session-b");
-		await fork.attach(change("wharf#1"));
-		await fork.attach(change("wharf#2"));
+		await fork.attach(change("world#1"));
+		await fork.attach(change("world#2"));
 
 		const carried = await inheritAttachments(root, "session-a", "session-b");
 
@@ -238,9 +238,9 @@ describe("a fork keeps what the session it came from was working on", () => {
 		// one change it did not already hold underneath both.
 		expect(carried).toBe(1);
 		expect((await fork.list()).map((one) => one.change.label)).toEqual([
-			"wharf#2",
-			"wharf#1",
-			"wharf#3",
+			"world#2",
+			"world#1",
+			"world#3",
 		]);
 	});
 
@@ -257,7 +257,7 @@ describe("a fork keeps what the session it came from was working on", () => {
 		// collides with itself, is a way to lose an attachment rather
 		// than a way to keep one.
 		const mine = createAttachmentStore(root, "session-a");
-		await mine.attach(change("wharf#1"));
+		await mine.attach(change("world#1"));
 
 		const carried = await inheritAttachments(root, "session-a", "session-a");
 

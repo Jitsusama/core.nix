@@ -140,14 +140,13 @@ impl Starters {
 
     /// What the cell `address` is told where it asks this node to end
     /// the session held as `held` on `machine` and the book doesn't
-    /// name it that hold's starter: who ends the hold from here. The
-    /// book names another, never said to a cell that isn't it, or
-    /// names none, and then no starter is left for the cell to ask,
-    /// nor any whose end could be proved. Where it names another the
-    /// words say when that starter ends it, since it is refused too
-    /// while more than one session claims the hold, and say it of
-    /// every such hold alike: a cell that isn't the starter is told
-    /// nothing of who claims this one.
+    /// name it that hold's starter: what the cell can do now, which is
+    /// to tell the hold's session to end its own or to end the hypha,
+    /// and who else ends the hold. The book names another, never said
+    /// to a cell that isn't it, or names none, and then only the
+    /// person is left. The words are the same of every such hold: a
+    /// cell that isn't the starter is told nothing of who claims this
+    /// one.
     /// `by_book` says no session shows the hold there, so where it is
     /// said to be is where the book says it was started.
     #[must_use]
@@ -157,21 +156,21 @@ impl Starters {
         address: &str,
         by_book: bool,
     ) -> String {
-        let stands = if by_book {
-            "was started, by this node's book, on"
-        } else {
-            "is held on"
+        let (named, also) = match self.of(machine, held) {
+            Some(_) => (
+                format!("doesn't name {address} its starter"),
+                "its starter or the person ends",
+            ),
+            None => ("names no starter of it".to_owned(), "the person ends"),
         };
-        let named = match self.of(machine, held) {
-            Some(_) => {
-                "who did, nor is its end proved where both run: only the person ends it from \
-                 here, or its starter where no other session there claims it"
-            }
-            None => "no starter of it: only the person ends it from here",
+        let stands = if by_book {
+            format!("This node's book says {held} was started on {machine}, and {named}")
+        } else {
+            format!("{held} is held on {machine}, and this node's book {named}")
         };
         format!(
-            "{held} {stands} {machine}, and {address} didn't start it through this node, whose \
-             book names {named}"
+            "{stands}: tell its session to end its own, or end the hypha, whose end ends its \
+             holds; {also} it too"
         )
     }
 }

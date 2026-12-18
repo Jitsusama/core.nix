@@ -1464,13 +1464,15 @@ FOCUSED = """() => {
   const on = document.activeElement;
   return on.id || on.classList[0] || on.localName;
 }"""
-# Each stop Tab makes from the page's top at rest, in reading order, the map's scale after it.
+# Each stop Tab makes from the page's top at rest, in reading order, the map's two scales
+# after it: of the view's steps, and of the day.
 STOPS = [
     "skip",
     "way-home",
     "way-keys",
     "web",
     "scale",
+    "day",
     "needs",
     "trouble",
     "near-way",
@@ -4052,7 +4054,8 @@ KEYED = """async (key) => {
   return [handled, performance.now() - began,
     Number(document.querySelector("#lines").dataset.paintMs)];
 }"""
-# The keys a cost is taken over, which walk the cursor and so paint every line again.
+# The keys a cost is taken over, which walk the cursor: each is a drawing at rest, which a
+# day's web paints every line again for and a painted web lays its kept layers for.
 PACED = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
 # The most a key may take to be drawn, as the web-design skill's checks.md holds an
 # interface to, in milliseconds: held to the quickest of the keys pressed, since a shared
@@ -4115,6 +4118,85 @@ def test_a_thousand_cells_are_laid_out_in_slices_and_drawn_within_their_bound(
         assert timed["frames"] >= FRAMES_MEANWHILE, (
             f"the page drew {timed['frames']} frames while it laid a thousand cells out"
         )
+
+
+# What a web past the size the page keeps an element a mark for shows of itself: how many
+# of its marks are elements, which cell the one held is, whether it is told as a list, and
+# how much of the canvas holds ink, the marks being painted there with the lines.
+PAINTED_READ = """() => {
+  const canvas = document.querySelector("#lines");
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const pen = copy.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(canvas, 0, 0);
+  const { data } = pen.getImageData(0, 0, copy.width, copy.height);
+  let inked = 0;
+  for (let at = 3; at < data.length; at += 4) {
+    inked += data[at] > 200 ? 1 : 0;
+  }
+  const held = [...document.querySelectorAll("#cells [data-key]")];
+  const box = held[0]?.getBoundingClientRect();
+  return {
+    elements: held.length,
+    here: held[0]?.dataset.key ?? "",
+    role: document.querySelector("#web").getAttribute("role"),
+    of: Number(held[0]?.getAttribute("aria-setsize") ?? 0),
+    at: box ? [box.x + box.width / 2, box.y + box.height / 2] : [],
+    inked,
+  };
+}"""
+# The fewest px of the canvas a thousand marks ink solidly: a mark at work alone is a disc
+# of thirty or more, and half of them are at work.
+PAINTED_PX = 10_000
+
+
+def test_a_thousand_cells_are_painted_and_the_keys_and_a_press_still_open_one(
+    browser: Browser, thousand_served: Served
+) -> None:
+    marks = THOUSAND + len(RECEPTORS) + 3
+    with visiting(browser, home(thousand_served)) as tab:
+        tab.first(lambda page: at_rest(page, marks, THOUSAND_MS))
+        page = tab.page
+        bare = page.evaluate(PAINTED_READ)
+        assert bare["elements"] == 0, f"{bare['elements']} marks were elements with none held"
+        assert bare["role"] == "group", f"a map holding no mark was told as a {bare['role']}"
+        assert bare["inked"] >= PAINTED_PX, f"the canvas held {bare['inked']} px of ink"
+        web = page.locator("#web")
+        web.focus()
+        page.keyboard.press("ArrowRight")
+        expect(page.locator("#cells [data-here]"), "the keys took no mark").to_have_count(1)
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        first = page.evaluate(PAINTED_READ)
+        assert [first["elements"], first["role"], first["of"]] == [1, "listbox", marks], (
+            f"the held mark was told as {first}"
+        )
+        page.keyboard.press("Enter")
+        goes_in(page, first["here"].removeprefix("c:"))
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        inside = page.evaluate(PAINTED_READ)
+        assert inside["elements"] == 1, f"{inside['elements']} marks were elements, in on a cell"
+        assert inside["inked"] >= PAINTED_PX, f"in on a cell the canvas held {inside['inked']} px"
+        page.keyboard.press("Enter")
+        is_shut(page)
+        # The keys move on, so the mark they were on is painted and no element: a pointer
+        # over it is shown a hand, and a press there opens it.
+        page.keyboard.press("ArrowRight")
+        here = page.locator("#cells [data-here]")
+        expect(here, "the keys moved to no mark").not_to_have_attribute("data-key", first["here"])
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        page.mouse.move(*first["at"])
+        expect(web, "a painted mark under the pointer showed no hand").to_have_attribute(
+            "data-pointed", "", timeout=SOON_MS
+        )
+        page.mouse.click(*first["at"])
+        goes_in(page, first["here"].removeprefix("c:"))
 
 
 # Words a record may hold that would be markup were they written as it: a title that is a
@@ -4370,7 +4452,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured cost
-# when this line was last set, 85 files, 679.9 KB (696,251 bytes) and 261 elements, and over it the
+# when this line was last set, 102 files, 744.9 KB (762,744 bytes) and 275 elements, and over it the
 # room local-sites/AGENTS.md (The map holds room) gives the map, four files, 8 KB and 16 elements.
 # The files are the page, its six sheets, its icon and its 56 modules, the three faces, the theme's
 # two sheets, and the kit's two sheets and ten modules, two of them the rows and the walk every
@@ -4413,8 +4495,28 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # keys. Talk's line and his words shown back took it to 84 files, 670.4 KB and 255 elements. A
 # question waiting between two cells, drawn as a ring with its words, on a main grown since, took
 # it to 85 files, 679.9 KB and 261 elements: what is read and drawn of a wait (waits.ts), its ink,
-# and its words in the modules that open a cell, describe a mark and lay a row's asides.
-BUDGET = Budget(files=89, kilobytes=688, elements=277)
+# and its words in the modules that open a cell, describe a mark and lay a row's asides. A cap on
+# each cell that landed work on the reading's day, on a main grown since, took it to 87 files,
+# 686.5 KB and 261 elements: what is counted and capped of its landings (landed.ts), the cap's ink,
+# and its words in the modules that describe a mark and open a cell. A bud on each cell made in
+# the last ten minutes took it to 88 files, 689.5 KB and 261 elements: what is grown and worn of a
+# mark (buds.ts), the bud's ink, and its words in the modules that describe a mark and open a cell.
+# A web past 400 marks painted, so that Return is answered within three frames at ten thousand
+# cells where it took a second, took it to 95 files, 715.9 KB and 266 elements: the marks painted
+# (dots.ts), the layers kept and laid (layer.ts, painted.ts), what is lit (lit.ts), a pointer
+# answered by where the marks stand (pointed.ts), the names and an element's making in modules of
+# their own, the stage having no line to spare (labels.ts, made.ts), and five elements the inks
+# are read from. A page of fewer marks is sent them too, and uses none of it. Two chevrons on each
+# tie into a cell overloaded took it to 96 files, 721.1 KB and 266 elements: what is read and drawn
+# of a strain (strains.ts), its chevrons in the painters, and its words in the modules that
+# describe a mark and open a cell. The day played back took it to 102 files, 744.9 KB and 275
+# elements, 6 files, 23.8 KB and 9 elements more: the scale of the day and its sheet (day.ts,
+# day.css), what is read of the day's talk and of a moment in it (talked.ts, past.ts), the one ask
+# of the node (once.ts), the moment kept and drawn (playing.ts), 4.2 KB in the modules that place,
+# key and say it, the scale's three elements and a row in the list of keys. All of it is sent with
+# the page though he may never leave now: the scale answers the first press with no file to wait
+# for.
+BUDGET = Budget(files=106, kilobytes=753, elements=291)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

@@ -11,10 +11,25 @@
  * node answers no ask for those words: there that part is said in one
  * line as what is so, never as a read that failed, and the rest of
  * what waits stands (KP0L6A, 16 December).
+ *
+ * The to-dos sessions say in their presences are read from the node
+ * too, on every machine alike (lib/mesh/person-to-dos.ts), less those
+ * the person's word stands on: one given in a pi window, kept in a
+ * file here (lib/mesh/to-dos-put-off.ts), or one the desktop's to-do
+ * daemon tells of, where this machine has one
+ * (lib/mesh/to-do-desk.ts). A machine with no such daemon lists them
+ * all the same.
+ *
+ * The same list of the node's sessions says which of them it holds
+ * only a relayed record of: an ask of such a session is answered on
+ * the machine it runs on, so it is read as answered there and holds
+ * no answer to give here (lib/mesh/relayed-sessions.ts).
  */
 
 import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { questAddress } from "../../../lib/mesh/address.ts";
 import {
@@ -29,11 +44,28 @@ import {
 } from "../../../lib/mesh/needs.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import {
+	type PersonToDo,
+	toDosListed,
+} from "../../../lib/mesh/person-to-dos.ts";
+import {
+	answeredElsewhere,
+	relayedSessions,
+} from "../../../lib/mesh/relayed-sessions.ts";
+import {
 	SAID_COMMAND,
 	type SaidTo,
 	saidFrom,
 	unreadSaid,
 } from "../../../lib/mesh/said-to.ts";
+import { SESSIONS_COMMAND } from "../../../lib/mesh/sessions-listed.ts";
+import {
+	type AskDesk,
+	type Desk,
+	deskAt,
+	deskRead,
+	deskTells,
+} from "../../../lib/mesh/to-do-desk.ts";
+import { wordStands, wordsKept } from "../../../lib/mesh/to-dos-put-off.ts";
 import {
 	everyWaitingOff,
 	verdictsFile,
@@ -103,13 +135,47 @@ export type LooksRead = Read<{ readonly looks: readonly Look[] }>;
 export type AsksRead = Read<{ readonly asks: readonly WaitingItem[] }>;
 
 /**
+ * The to-dos sessions have waiting on the person, ready first, or why
+ * they couldn't be read.
+ */
+export type ToDosRead = Read<{
+	readonly toDos: readonly PersonToDo[];
+	/** How many more the person's word stands on, done or put off. */
+	readonly answered: number;
+	/** What this machine's to-do daemon tells of each, where one answers. */
+	readonly desk?: Desk;
+}>;
+
+/** Where the person's word on a to-do is kept and given on this machine. */
+export interface ToDosAt {
+	/** The file their word given in a pi window is kept in. */
+	readonly words?: string;
+	/** What asks this machine's to-do daemon, where it may have one. */
+	readonly desk?: AskDesk;
+}
+
+/**
+ * Where this machine keeps the person's word on a to-do given in a pi
+ * window, under the harness's own state, and what asks its to-do
+ * daemon, which answers nothing on a machine with none.
+ */
+export function toDosHere(env: NodeJS.ProcessEnv = process.env): ToDosAt {
+	return {
+		words: join(stateDir("to-dos"), "words.json"),
+		desk: deskAt(env),
+	};
+}
+
+/**
  * What waits on the person: the cells' wants, his look list, what he
- * said, and, where it was asked for, what the quests have waiting.
+ * said, the to-dos sessions say, and, where it was asked for, what the
+ * quests have waiting.
  */
 export interface WhatWaits {
 	readonly needs: NeedsRead;
 	readonly looks: LooksRead;
 	readonly said: SaidRead;
+	readonly toDos?: ToDosRead;
 	readonly asks?: AsksRead;
 }
 
@@ -133,6 +199,7 @@ export function whollyRead(waits: WhatWaits): boolean {
 		waits.needs.ok &&
 		waits.looks.ok &&
 		(waits.said.ok || saidElsewhere(waits.said)) &&
+		(waits.toDos?.ok ?? true) &&
 		(waits.asks?.ok ?? true)
 	);
 }
@@ -247,6 +314,73 @@ export async function saidRead(
 	};
 }
 
+/** The node's list of its sessions as it printed it, or why it gave none. */
+type SessionsRead = Read<{ readonly stdout: string }>;
+
+/**
+ * The to-dos every session says it has waiting on the person, in the
+ * node's list of its sessions as `sessions` read it, less those their
+ * word stands on: in the file `at` names, or as this machine's to-do daemon tells
+ * it. No daemon, or one that answers nothing, takes none off the list
+ * and fails nothing.
+ */
+async function toDosRead(
+	sessions: Promise<SessionsRead>,
+	at: ToDosAt = {},
+): Promise<ToDosRead> {
+	const [read, desk] = await Promise.all([
+		sessions,
+		at.desk ? deskRead(at.desk).catch(() => undefined) : undefined,
+	]);
+	if (!read.ok) return read;
+	const listed = toDosListed(read.stdout);
+	if (listed === undefined) {
+		return {
+			ok: false,
+			reason: unreadReason("sessions", read.stdout.slice(0, MOST_REFUSAL)),
+		};
+	}
+	// A file that can't be read hides nothing: every to-do is listed.
+	const kept = at.words === undefined ? undefined : wordsKept(at.words);
+	const toDos = listed.filter((one) => {
+		const told = deskTells(desk, one);
+		if (told?.done || told?.putOff) return false;
+		return !(kept && wordStands(kept, one.key, one.toDo));
+	});
+	return {
+		ok: true,
+		toDos,
+		answered: listed.length - toDos.length,
+		...(desk ? { desk } : {}),
+	};
+}
+
+/**
+ * `needs`, each ask of a session the node holds only a relayed record
+ * of said as answered on that session's machine. Where the node's
+ * sessions can't be read, every ask stands as it was listed.
+ */
+function elsewhereSaid(needs: NeedsRead, sessions: SessionsRead): NeedsRead {
+	if (!needs.ok || !sessions.ok) return needs;
+	const relayed = relayedSessions(sessions.stdout);
+	return relayed === undefined
+		? needs
+		: { ok: true, needs: answeredElsewhere(needs.needs, relayed) };
+}
+
+/**
+ * `toDos` without those `asks` lists already: a to-do of a session on
+ * this machine is in its quest's file here too, and is said once.
+ */
+function besideAsks(toDos: ToDosRead, asks: AsksRead | undefined): ToDosRead {
+	if (!toDos.ok || !asks?.ok) return toDos;
+	const filed = new Set(asks.asks.map((ask) => `${ask.quest}:${ask.id}`));
+	return {
+		...toDos,
+		toDos: toDos.toDos.filter((one) => !filed.has(one.key)),
+	};
+}
+
 /**
  * Read the looks standing in `folder`: none when there is no folder yet,
  * and a failure when this session keeps none or it can't be read, so an
@@ -274,8 +408,9 @@ export async function looksRead(
 
 /**
  * Read what waits on the person: the cells' wants, the looks in
- * `looks`, what he said, and, given `asks`, what the quests have
- * waiting. `env` says whether this machine names a worker socket.
+ * `looks`, what he said, the to-dos sessions say, and, given `asks`,
+ * what the quests have waiting. `env` says whether this machine names
+ * a worker socket, and `toDos` where his word on a to-do is kept here.
  */
 export async function whatWaits(
 	exec: ExtensionAPI["exec"],
@@ -284,17 +419,24 @@ export async function whatWaits(
 	signal?: AbortSignal,
 	asks?: AsksFrom,
 	env: NodeJS.ProcessEnv = process.env,
+	toDos: ToDosAt = {},
 ): Promise<WhatWaits> {
-	const [needs, said, standing, asked] = await Promise.all([
-		needsRead(exec, signal),
+	// The node's sessions are read once, for the to-dos they say and for
+	// which of them the node holds only a relayed record of.
+	const cells = needsRead(exec, signal);
+	const sessions = myceliumSays(exec, SESSIONS_COMMAND, signal);
+	const [needs, said, standing, asked, toDo] = await Promise.all([
+		cells,
 		saidRead(exec, now, signal, env),
 		looksRead(looks),
 		asks ? asksRead(asks) : undefined,
+		toDosRead(sessions, toDos),
 	]);
 	return {
-		needs,
+		needs: elsewhereSaid(needs, await sessions),
 		looks: standing,
 		said,
+		toDos: besideAsks(toDo, asked),
 		...(asked ? { asks: asked } : {}),
 	};
 }
@@ -344,11 +486,50 @@ export function waitingRecords(waits: WhatWaits): readonly unknown[] {
 			type: "said",
 			...said,
 		})),
+		...(waits.toDos?.ok ? waits.toDos.toDos : []).map(
+			({ toDo: { raisedAt: _since, ...toDo }, ...whose }) => ({
+				type: "to-do",
+				...toDo,
+				...whose,
+			}),
+		),
 		...(waits.asks?.ok ? waits.asks.asks : []).map((ask) => ({
 			type: "ask",
 			...ask,
 		})),
 	];
+}
+
+/**
+ * One to-do a session has waiting on the person, on a line: what it
+ * is, whose, and how long ago its session first raised it, which is
+ * said only of one that says when. The minutes are how long the to-do
+ * takes, and are said so, apart from how long it has stood.
+ */
+export function toDoLine(one: PersonToDo, now: number): string {
+	const { toDo } = one;
+	const where = one.saidOn ? ` on ${one.saidOn}` : "";
+	const waited =
+		one.since === undefined
+			? ""
+			: `, raised ${lastedText(now - Date.parse(one.since))} ago`;
+	const later =
+		toDo.when && toDo.when.trim().toLowerCase() !== "now" ? toDo.when : "later";
+	const when = toDo.ready ? "now" : later;
+	return `${toDo.title} for ${questAddress(toDo.quest)}, said by ${one.saidBy}${where}${waited} (${when}, takes ${toDo.minutes} min)`;
+}
+
+/** The to-dos sessions say, as a session reads them. */
+function toDosText(toDos: ToDosRead, now: number): string[] {
+	if (!toDos.ok) return [`The to-dos couldn't be read: ${toDos.reason}.`];
+	const more =
+		toDos.answered > 0
+			? [
+					`${toDos.answered} more left off: the person's word, done or put off, stands on ${toDos.answered === 1 ? "it" : "each"} until its session says it anew.`,
+				]
+			: [];
+	if (toDos.toDos.length === 0) return ["None.", ...more];
+	return [...toDos.toDos.map((one) => `- ${toDoLine(one, now)}`), ...more];
 }
 
 /** One thing a quest has waiting on the person, on a line. */
@@ -392,10 +573,18 @@ export function saidLine(said: SaidTo, now: number): string {
  * One cell's want of the person, on a line. It says how long the ask
  * has waited only where the node's line says when the ask began: a
  * line that doesn't says no wait at all, never the age of its session,
- * which would tell the person they kept it waiting for days.
+ * which would tell the person they kept it waiting for days. An ask
+ * of a session the node holds only a relayed record of says the
+ * machine it is answered on, and, `unopened`, that this machine goes
+ * to no window of it.
  */
-export function needLine(need: Need, now: number): string {
-	const where = need.machine ? ` on ${need.machine}` : "";
+export function needLine(need: Need, now: number, unopened = false): string {
+	const elsewhere =
+		need.answeredOn === undefined
+			? ""
+			: ` needs your answer · on ${need.answeredOn}${unopened ? ", not opened from here" : ""}:`;
+	const where =
+		need.machine && need.answeredOn === undefined ? ` on ${need.machine}` : "";
 	const waited =
 		need.askedSince === undefined
 			? ""
@@ -406,7 +595,7 @@ export function needLine(need: Need, now: number): string {
 	const asks = need.asks.startsWith(LOOK_SAID)
 		? `shows you a look, ${need.asks.slice(LOOK_SAID.length)}`
 		: need.asks || "needs you";
-	return `${need.name}${where}${waited}: ${asks}${about}`;
+	return `${need.name}${where}${waited}:${elsewhere} ${asks}${about}`;
 }
 
 /** One look on the person's list, on a line. */
@@ -444,6 +633,14 @@ export function whatWaitsText(waits: WhatWaits, now: number): string {
 						: waits.said.said.map((one) => `- ${saidLine(one, now)}`)
 					: [`What the person said couldn't be read: ${waits.said.reason}.`]),
 			];
+	const toDos =
+		waits.toDos === undefined
+			? []
+			: [
+					"",
+					"To-dos sessions have waiting on the person, ready first (each says its session, how long ago that session first raised it, and how long it takes):",
+					...toDosText(waits.toDos, now),
+				];
 	const asks =
 		waits.asks === undefined
 			? []
@@ -465,6 +662,7 @@ export function whatWaitsText(waits: WhatWaits, now: number): string {
 		"The person's look list, newest first:",
 		...looks,
 		...said,
+		...toDos,
 		...asks,
 	].join("\n");
 }

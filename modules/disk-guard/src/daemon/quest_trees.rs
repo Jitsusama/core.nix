@@ -26,8 +26,10 @@ pub(super) struct Trees {
     /// Each entry a finished or an idle quest lists that is no tree
     /// to clear by, as its README spells it.
     pub(super) refused: BTreeSet<PathBuf>,
-    /// Why each folder of sessions' records that wouldn't list
-    /// didn't: its source's every going quest is among the lived.
+    /// Why what says which sessions go on wouldn't read whole, the
+    /// first folder of each source that didn't, its sessions'
+    /// records, its hosts' rosters or its markers: that source's
+    /// every going quest is among the lived.
     pub(super) unlisted: Vec<String>,
 }
 
@@ -197,13 +199,14 @@ pub(super) fn spent_trees(
 /// source of `config` says, since a record is of no one source. A
 /// held tree is held to the folders walked and searched as a lived
 /// one is: a record that named a home folder, or the root, would
-/// keep every build beneath it. A build is its checkout's, as a
-/// finished tree's is.
+/// keep every build beneath it. Where the records don't read whole
+/// any tree may be held, and each build and root is kept so. A
+/// build is its checkout's, as a finished tree's is.
 pub(super) fn mark_lived(
     config: &Config,
     offers: &mut [Offer],
     lived: &[(PathBuf, f64)],
-    held: &[PathBuf],
+    held: &Held,
 ) {
     let longest = config.sources.values().filter_map(|source| match source {
         Source::Workspaces { session_keeps, .. } => Some(session_keeps.0.as_secs_f64()),
@@ -212,7 +215,12 @@ pub(super) fn mark_lived(
     let longest = longest.reduce(f64::max);
     let searched = fence(config, true);
     let fenced = |tree: &PathBuf| crate::workspaces::kept_under(tree, &searched);
-    let held = held.iter().filter_map(fenced);
+    let any = longest.filter(|_| held.is_err());
+    let held = held
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(fenced);
     let held = held.filter_map(|tree| Some((tree, longest?)));
     let trees: Vec<(PathBuf, f64)> = lived.iter().cloned().chain(held).collect();
     for offer in offers {
@@ -223,7 +231,8 @@ pub(super) fn mark_lived(
             _ => continue,
         };
         let keeps = trees.iter().filter(|(tree, _)| place.starts_with(tree));
-        candidate.session_keeps = keeps.map(|(_, keeps)| *keeps).reduce(f64::max);
+        let keeps = keeps.map(|(_, keeps)| *keeps).chain(any);
+        candidate.session_keeps = keeps.reduce(f64::max);
     }
 }
 
@@ -259,19 +268,33 @@ fn roots(config: &Config, roots_too: bool) -> impl Iterator<Item = &PathBuf> {
     roots.flatten()
 }
 
+/// The trees a broker's records name a holder of, or why the
+/// records don't read whole, where any tree may be held
+/// (`workspaces::held_trees`).
+pub(super) type Held = Result<Vec<PathBuf>, String>;
+
+/// Whether `dir` lies in a tree of `held`, as it may wherever any
+/// tree may be held.
+pub(super) fn holds(held: &Held, dir: &Path) -> bool {
+    let within = |held: &Vec<PathBuf>| held.iter().any(|tree| dir.starts_with(tree));
+    held.as_ref().map_or(true, within)
+}
+
 /// The trees a broker's record names a holder of still `running`, which
 /// nothing finishes while it holds them: on 12 November a session merged
 /// its branch and went on in the tree its broker recorded it holding, and
 /// twice the guard took the tree's packages within the half hour after.
 /// Each is named as it resolves, which is how a build's checkout is: a
 /// record that spelled its tree through a link held no build, and a
-/// finished quest's listing spent what its holder still ran in.
+/// finished quest's listing spent what its holder still ran in. Why
+/// the first source's records that don't read whole don't, in their
+/// place: a record unread is of no one source, and may name any tree.
 pub(super) fn held_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
     parks: &Parked,
-) -> Vec<PathBuf> {
-    config
+) -> Held {
+    let recorded = config
         .sources
         .iter()
         .filter_map(|(name, source)| match source {
@@ -281,14 +304,15 @@ pub(super) fn held_trees(
                 ..
             } => Some((records, rosters, parks.get(name))),
             _ => None,
-        })
-        .flat_map(|(records, rosters, parks)| {
-            let none = Parks::default();
-            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
-            crate::workspaces::held_trees(records, resting, running)
-        })
-        .map(|tree| crate::survey::resolved(&tree))
-        .collect()
+        });
+    let mut held = Vec::new();
+    for (records, rosters, parks) in recorded {
+        let none = Parks::default();
+        let resting = (rosters.as_deref(), parks.unwrap_or(&none));
+        let trees = crate::workspaces::held_trees(records, resting, running)?;
+        held.extend(trees.into_iter().map(|tree| crate::survey::resolved(&tree)));
+    }
+    Ok(held)
 }
 
 /// What the markers of parked sessions say, by the workspaces source

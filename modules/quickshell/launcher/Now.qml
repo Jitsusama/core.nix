@@ -26,6 +26,7 @@ import "../Kept.js" as Kept
 import "../Marks.js" as Marks
 import "../When.js" as When
 import "Ago.js" as Ago
+import "AskChanged.js" as AskChanged
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
@@ -805,8 +806,15 @@ Provider {
         // under its name, wrapping at its own punctuation (Drawer.qml).
         const identifier = (id, value, under) => Object.assign(fact(id, value),
             { identifies: true }, under ? { words: true } : {});
+        // One back under his word says why and when he gave it, before
+        // its other facts: it is what tells this row from the one he
+        // answered (WaitingWord.js).
+        const back = each.back ?? null;
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
+            fact("back", NeedsYou.backWhy(back, say)),
+            fact(back?.how === "done" ? "saidDone" : "putOff",
+                back === null ? "" : say.clock(back.at)),
             fact("due", owner.due),
             fact("set-for", owner.setFor),
             fact("takes", typeof each.minutes === "number"
@@ -3626,7 +3634,9 @@ Provider {
     // talkTo), then Go To. One parked is woken by any of them, its window
     // showing it come back, as a key typed there would; Deal With It and
     // Talk wake it once what they say is in its inbox, which it reads as
-    // it starts (Sessions.talk).
+    // it starts (Sessions.talk). One that asks a question or a yes and serves no
+    // answers is the one row whose Return goes to its session: its panel stands
+    // until he answers it there, so it can't have moved past it (madeWantRow).
     // Each is kept while Agents' row for it, what it asked, its title,
     // whether it's parked, its answers and its want's kind are the same,
     // the kind deciding Talk (talkTo), as Agents keeps its own row while
@@ -3659,7 +3669,7 @@ Provider {
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
-                before.wordsCut, before.sameAsk, put],
+                before.wordsCut, before.sameAsk, put, before.changed.whole],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -3707,9 +3717,10 @@ Provider {
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
             [made, asked, resting, session.title, one.known, JSON.stringify(answers),
-                one.whole, seconds],
+                one.whole, seconds, one.changedAfterPersonsWord],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
-                note: asked, whole: TalkAnswers.whole(one), seconds }));
+                note: asked, whole: TalkAnswers.whole(one), seconds },
+                gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord })));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -3736,6 +3747,16 @@ Provider {
         // the row when it changes).
         const known = beside?.known ?? Sessions.wantKnown(address);
         const session = () => provider.wantsNow[address] ?? madeFrom;
+        // One that asks a question or a yes and serves no answers is settled in its
+        // session's window alone, as a guard's panel is, which takes no answer from
+        // outside it: its row says so and its Return goes to that window, where it
+        // stepped in and said nothing of where it's answered (VV0WMB, 2026-12-17).
+        // Parked, it runs no panel, and one asked beside its session's first says no
+        // kind of its own, so each keeps the row it had.
+        const there = !beside && asking(madeFrom);
+        // Raised changed after a word of his reached its session, it says so in place
+        // of what its side said (changedSaid).
+        const changed = before?.changed ?? changedSaid(null);
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
             name: Words.name(`verb:on:waiting:${id}`),
@@ -3744,8 +3765,18 @@ Provider {
             side: madeFrom.title,
             later: true
         });
+        // One answered in its window alone that no window could be opened for is an ask
+        // he can reach by no road: counted and journalled, its row staying as it is.
+        const goes = () => {
+            const went = Sessions.wakeToGo(resting, session());
+            if (there && !went)
+                provider.askUnreached(address);
+            return went;
+        };
         const inside = () => [
-            thing(Object.assign(named("deal"), {
+            // None on one answered in its window: its line, laid in the prompt
+            // unsubmitted, lay under a panel that can't show it.
+            there ? null : thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
                 run: () => {
                     // The node wakes one parked once its words are in.
@@ -3756,13 +3787,18 @@ Provider {
                     Sessions.goTo(session());
                 }
             })),
+            // Go To first on one answered in its window, as its Return is.
+            there ? thing(Object.assign(named("go"), {
+                key: `verb:on:waiting:go:${key}`,
+                run: goes
+            })) : null,
             // The page of the cell that asks, after dealing with it and
             // ahead of the ways to reach it (VQWU3R, 2026-12-15).
             ...provider.itsCell(address, madeFrom.title),
             talkTo(session()),
-            thing(Object.assign(named("go"), {
+            there ? null : thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
-                run: () => Sessions.wakeToGo(resting, session())
+                run: goes
             })),
             putOffWant(address, key, known)
         ].filter(row => row !== null);
@@ -3778,8 +3814,27 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }, beside ? { note: beside.note } : {}));
+        }, there ? {
+            side: changed.there || waitingSaid("answerThere", {}),
+            verb: Words.verb("verb:on:waiting:go"),
+            stays: false,
+            run: goes
+        } : changed.side !== "" ? { side: changed.side } : {},
+        beside ? { note: beside.note } : {}));
         return row;
+    }
+    // How many times his Return on an ask answered in its window alone could open no
+    // window for it, an ask before him that he can reach by no road, which the hour's
+    // watch counts from the line said here: by its address and how long it has stood,
+    // where its presence says since when.
+    property int asksUnreached: 0
+    function askUnreached(address) {
+        asksUnreached += 1;
+        const since = Date.parse(String(wantsNow[address]?.presence?.wants?.since ?? ""));
+        console.info(`Now: an ask he could reach by no road: ${Presented.quoted(address)}`
+            + " is answered in its window alone, and no window could be opened for it"
+            + (Number.isFinite(since)
+                ? `; it has stood ${Math.round((Date.now() - since) / 1000)} s` : ""));
     }
 
     // What a session asks Joel while its machine's link is being made again
@@ -3982,7 +4037,7 @@ Provider {
             // One he has answered, the node having put it, says so and that its session
             // is yet to take it, in place of how many answers it has (askAnswered).
             side: put ? said.answeredWaiting ?? ""
-                : before.side || (count === 0 ? said.answerOwn ?? ""
+                : before.side || before.changed.side || (count === 0 ? said.answerOwn ?? ""
                 : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
@@ -4001,6 +4056,8 @@ Provider {
                         })), before.whole === "" ? []
                             : [fact("answeredBefore", before.whole)],
                         answers.own ? typedFact(before) : [],
+                        before.changed.whole === "" ? []
+                            : [fact("changedAfter", before.changed.whole)],
                         [fact("session", madeFrom.title)])
                 };
             },
@@ -4171,6 +4228,7 @@ Provider {
     // unknown is held as changed, since a yes is only ever to the same thing asked.
     function gaveBefore(record) {
         const said = Words.of("on:waiting").said ?? {};
+        const changed = changedSaid(record);
         const clock = (record?.answeredAt ?? null) === null ? ""
             : forYouSaid(Date.now()).clock(record.answeredAt);
         const why = typeof record?.answerRefused === "string"
@@ -4184,11 +4242,25 @@ Provider {
                 words: typed, wordsCut: typed === "" ? null
                     : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
                 sameAsk: typeof record.answerRefusedBy === "string"
-                    && !["", "reworded"].includes(record.answerRefusedBy.trim()) };
+                    && !["", "reworded"].includes(record.answerRefusedBy.trim()), changed };
         }
         const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
         return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
-            words: "", wordsCut: null, sameAsk: false };
+            words: "", wordsCut: null, sameAsk: false, changed };
+    }
+    // What a want says of being one its session raised in place of another, saying
+    // something else after a word of his reached it: a line he typed there, a pick or
+    // his key (`changedAfterPersonsWord`, the agents daemon's wants.rs: when it came). He has
+    // reason to think the ask done, so its row says it changed (VV0WMB's ruling,
+    // 2026-12-17): at its `side`, at the side of one answered in its window alone
+    // (`there`) and `whole` in its drawer, the moment said as For You says every
+    // moment. Each is "" where the want says no such time, as nearly every want does.
+    function changedSaid(record) {
+        const said = Words.of("on:waiting").said ?? {};
+        const clock = forYouSaid(Date.now()).clock;
+        return { side: AskChanged.said(record, said.changedAfter, clock),
+            there: AskChanged.said(record, said.changedAfterThere, clock),
+            whole: AskChanged.said(record, said.changedAfterWhole, clock) };
     }
     // His words of an answer let go (gaveBefore's), on one line, as a side and a
     // drawer's line say them.

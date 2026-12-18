@@ -148,7 +148,7 @@ it("turns a wheel's notch into the same step whichever way the browser counts it
 
 it("clears the ground under the head's words once closer, and nothing at the whole web", () => {
   assert.deepEqual(clearedAt(DESK, WHOLE), []);
-  const [head, scale, ...rest] = clearedAt(DESK, { z: 2, dx: -700, dy: -400 });
+  const [head, scale, day, ...rest] = clearedAt(DESK, { z: 2, dx: -700, dy: -400 });
   const keep = keepOf(DESK);
   assert.deepEqual(head, { x0: -120, y0: -120, x1: keep.x1, y1: keep.y1 });
   // The scale of the view's steps: 30 px wide at the window's right edge, 192 tall, ending
@@ -162,6 +162,12 @@ it("clears the ground under the head's words once closer, and nothing at the who
       y1: DESK.height - 64 + 26,
     },
     "and under the scale of the view's steps, which the web is moved under once closer",
+  );
+  // The scale of the day, its twin at the left edge: as wide, as tall at a day's end.
+  assert.deepEqual(
+    day,
+    { x0: -120, y0: DESK.height - 64 - 192 - 26, x1: 30 + 26, y1: DESK.height - 64 + 26 },
+    "and under the scale of the day at the other edge",
   );
   assert.deepEqual(rest, []);
 });
@@ -181,8 +187,11 @@ it("clears only the corner the head's ink takes, and the mark's line, where the 
   assert.deepEqual(line, { x0: -120, y0: -120, x1: 1560, y1: 84 }, "a soft edge past its foot");
   assert.deepEqual(
     rest,
-    [{ x0: 1440 - 56, y0: 900 - 282, x1: 1560, y1: 900 - 38 }],
-    "and the scale of the view's steps, at a desk",
+    [
+      { x0: 1440 - 56, y0: 900 - 282, x1: 1560, y1: 900 - 38 },
+      { x0: -120, y0: 900 - 282, x1: 56, y1: 900 - 38 },
+    ],
+    "and the scale of the view's steps and the scale of the day, at a desk",
   );
   const phone: Frame = { ...measured, width: 390, phone: true };
   assert.deepEqual(clearedAt(phone, { z: 2, dx: 0, dy: 0 }), [

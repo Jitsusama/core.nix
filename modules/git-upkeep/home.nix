@@ -19,7 +19,9 @@
 #     reads."/dev/nvme0n1" = "50M";
 #   };
 #
-# and one that names none gets the command and no job.
+# and one that names none gets the command and no job. `unless` names
+# further programs git mustn't start beside, each asked as upkeep.sh
+# says, for what only that machine knows is at work.
 #
 # Which roots are kept and which only named follows what an agent's
 # fenced command can write, since git reads a repository's own config
@@ -59,6 +61,20 @@
 # well hold the turn for. A night systemd so ended is the sign to
 # look at them again.
 #
+# On a Mac it is a launchd agent, started once a night at 03:09 with
+# everything the account runs ahead of it, at the lowest priority for
+# the processor and the disk. A Mac has no night-shift, no slice of
+# Joel's apps and no memory pressure of the job's own to stop git by,
+# so the disk's owner ruled on 17 December 2026 what stands in for
+# them: the night's run starts only once no call of Joel's is on and no
+# build is (once-free.sh asks every twenty minutes until 05:49, nine
+# times, and a-build-is-on.sh says what a build is), asks both again
+# before git starts in each repository, and is stopped by TERM an hour
+# after it started, which it says in its line. A night the bars held
+# is passed by, and says so, and so is one launchd starts over twenty
+# minutes late, as at the waking of a Mac that slept through 03:09. ~/Library/Logs/git-upkeep.log says how
+# each night went, a failed one in a line that opens «failed run:».
+#
 # journalctl --user -u night-shift-git-upkeep says how each night went,
 # and ~/.local/state/git-upkeep/lines keeps the last sixty runs' lines,
 # in a folder an agent's fenced command can write, so the journal is the
@@ -77,7 +93,33 @@ let
   settings = config.jitsusama.git-upkeep;
   upkeep = pkgs.callPackage ./package.nix { };
   mayStart = pkgs.callPackage ./package.nix { program = "may-start"; };
+  aBuildIsOn = pkgs.callPackage ./package.nix { program = "a-build-is-on"; };
+  onceFree = pkgs.callPackage ./package.nix { program = "once-free"; };
+  unkept = pkgs.callPackage ./package.nix { program = "unkept"; };
+  # What says a Mac's unkept nights into its own log, under the job's
+  # name, where health follows a Mac's day.
+  saysUnkept = pkgs.callPackage ./says-unkept.nix { };
   aCallIsOn = pkgs.callPackage ../calls/package.nix { };
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
+  named = settings.keep ++ settings.name != [ ];
+  # What git doesn't start beside on a Mac: a call, a build, and what
+  # the machine adds.
+  macBars = [
+    (lib.getExe aCallIsOn)
+    (lib.getExe aBuildIsOn)
+  ]
+  ++ settings.unless;
+  unless = lib.concatMap (bar: [
+    "--unless"
+    bar
+  ]);
+  # The roots as the program is told them, kept then named.
+  roots =
+    told "keep" settings.keep
+    ++ lib.throwIf (keptToo != [ ]) ''
+      jitsusama.git-upkeep.name: ${lib.concatStringsSep ", " keptToo} lies in a root to keep, whose
+      listing reaches it first, so git would run in what was only to be named.
+    '' (told "name" settings.name);
   # The roots to name that lie in one to keep. The kept root's listing
   # walks into such a root first and keeps what it holds, so one is
   # refused; a kept repository under a named root is the use, and stays.
@@ -147,11 +189,95 @@ in
         it reads from it a second. The job starts only where each is there.
       '';
     };
+    unless = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [ ];
+      description = ''
+        Further programs git mustn't start beside, each by its whole path
+        and taking no word: asked before git starts in a repository, and
+        on a Mac before the night's run starts, one lets it only by
+        ending 1, as a-call-is-on does where no call is on.
+      '';
+    };
   };
 
   config = lib.mkMerge [
     { home.packages = [ upkeep ]; }
-    (lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && settings.keep ++ settings.name != [ ]) {
+    (lib.mkIf (isDarwin && named) {
+      launchd.agents.git-upkeep = {
+        enable = true;
+        config =
+          let
+            # Where a Mac keeps an account's logs, there before the job is.
+            log = "${config.home.homeDirectory}/Library/Logs/git-upkeep.log";
+          in
+          {
+            ProgramArguments = [
+              (lib.getExe onceFree)
+              # When the agent below is due, which once-free holds a
+              # late start to.
+              "03:09"
+              "9"
+              "1200"
+            ]
+            ++ macBars
+            ++ [
+              "--then"
+              "${pkgs.coreutils}/bin/timeout"
+              "--kill-after=2m"
+              "1h"
+              (lib.getExe upkeep)
+            ]
+            ++ unless macBars
+            ++ [
+              (lib.getExe pkgs.git)
+              "${config.xdg.stateHome}/git-upkeep"
+            ]
+            ++ roots;
+            StartCalendarInterval = [
+              {
+                Hour = 3;
+                Minute = 9;
+              }
+            ];
+            ProcessType = "Background";
+            LowPriorityIO = true;
+            Nice = 19;
+            StandardOutPath = log;
+            StandardErrorPath = log;
+          };
+      };
+
+      # Nothing else reads that log, so a job that failed or was barred
+      # night after night would go unsaid: each morning, once the night
+      # is over (its last try starts at 05:49 and runs an hour at most),
+      # the log is read, and the last three nights the job ran with
+      # none finished are said as an error in the Mac's own log, where
+      # health keeps the day. unkept.sh says what counts as a night and why one a sleep
+      # passed by counts for nothing.
+      launchd.agents.git-upkeep-unkept = {
+        enable = true;
+        config = {
+          ProgramArguments = [
+            (lib.getExe unkept)
+            "${config.home.homeDirectory}/Library/Logs/git-upkeep.log"
+            "${saysUnkept}/libexec/git-upkeep"
+          ];
+          StartCalendarInterval = [
+            {
+              Hour = 7;
+              Minute = 39;
+            }
+          ];
+          ProcessType = "Background";
+          LowPriorityIO = true;
+          Nice = 19;
+          StandardOutPath = "${config.home.homeDirectory}/Library/Logs/git-upkeep-unkept.log";
+          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/git-upkeep-unkept.log";
+        };
+      };
+    })
+    (lib.mkIf (isLinux && named) {
       jitsusama.night-shift.jobs.git-upkeep = {
         description = "Run git's own clean-up in the account's repositories";
         command = [
@@ -160,14 +286,13 @@ in
           "chunks-given-back.service"
           "--then"
           (lib.getExe upkeep)
+        ]
+        ++ unless settings.unless
+        ++ [
           (lib.getExe pkgs.git)
           "${config.xdg.stateHome}/git-upkeep"
         ]
-        ++ told "keep" settings.keep
-        ++ lib.throwIf (keptToo != [ ]) ''
-          jitsusama.git-upkeep.name: ${lib.concatStringsSep ", " keptToo} lies in a root to keep, whose
-          listing reaches it first, so git would run in what was only to be named.
-        '' (told "name" settings.name);
+        ++ roots;
         # Minutes a machine moves where another of its timers starts on
         # one of them.
         hours = lib.mkDefault "01:00-05:59";

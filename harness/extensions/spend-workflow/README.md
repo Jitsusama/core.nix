@@ -22,7 +22,12 @@ rebuilt ledger hears each session's latest day only.
 ## What It Answers
 
 The `spend` tool reports the overall total, or spend grouped by repo,
-hypha, model, day, session or kind. Grouped by budget it quotes
+hypha, document, model, day, session, kind, thinking level or role.
+By role it says what each kind of work cost and on which model: the
+role each session was started under, then each role with each model
+that answered under it (see
+[The Role a Session Was Started Under](#the-role-a-session-was-started-under)).
+Grouped by budget it quotes
 spend-watch's bill alone, since only spend-watch reads which budget each
 turn drew on; `/budget` says how the session's budget stands. Each slice carries its turn count and
 its cost per turn, which is the figure worth watching: cost per turn is
@@ -76,7 +81,11 @@ cells a cell started in the last whole UTC day, by the hyphae the
 machine keeps and by its own record of tellings, and how many of them
 came after their maker was told its work had outgrown one cell
 (`scripts/splits-on-sign.ts`, which prints the same for any day with
-`--day`).
+`--day`), and then that day's overlaps between cells: the hyphae whose
+sessions a harness told they share it and whether each said what it
+holds, who found each overlap a cell settled, and how long a telling
+stood before its cell said (`scripts/overlaps-day.ts`, with `--day`
+too; `extensions/mesh-workflow/notes/overlaps.md` says what it reads).
 
 ## What the Spend Delivered
 
@@ -273,6 +282,68 @@ at the store's top behind a link is passed by, and no folder deeper
 than one is listed. A pass over a store that stands and can't be listed
 fails, saying why; the audit reads such a store as holding no logs.
 
+### The Role a Session Was Started Under
+
+A session may be started on a role in a model's place: a name for the
+kind of work it is for, which its machine resolves to a model. pi
+writes what a new session was started on as its log's first
+`model_change`, and a role there is a model of the provider `role`, so
+the log already says it. A pass keeps it on the session's row of the
+ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
+`lib/ledger/role.ts`):
+
+- **Read from the log's head, once.** After its logs are read, a pass
+  reads the first lines of each log whose session's row holds no word
+  of a role: up to the first `model_change`, or the first answer where
+  one comes before any. What they say is kept and never changed, so a
+  log is read for it once. A log that says neither yet is read again
+  by the next pass, and so is one with a line before them that will
+  not read, which may have been the start itself.
+- **No further than the head.** A head is a log's first 64 KiB, read
+  four at a time, and pi writes what a session was started on within
+  the first of them. A log that has not said by the end of its head
+  was started under no role, so no pass reads a log whole for this.
+- **Three things a row can say.** A role's name; the empty string for
+  a session started under none, as one a person opens on a model by
+  name is; and null where no log was read for it. Spend by role says
+  `no role` for the last two alike. On a machine where no session was
+  started on a role, every slice says `no role`.
+- **Not read by the scan of a log's turns.** A scan carries on from
+  where the last pass stopped and never meets the head again, and an
+  idle pi runs passes on the harness it started with. So a session
+  whose log's head an older harness read, or that ended before this
+  was kept, still gets its role from the first pass of a harness that
+  keeps it, while its log is on disk.
+- **A log that continues another's says its history's role.** A rolled
+  log and a fork open with the entries of the log they continue, its
+  first `model_change` among them. A turn both logs hold is in the
+  ledger once, under whichever log gave it first, and both say one
+  role, so spend by role counts it once and under that role.
+- **On the session's row, in either shape.** The column is added where
+  a ledger lacks it, as a turn's later facts are, and the ledger's
+  shape number does not move. A session's row is never shed, so turns
+  rolled into a row a day still read under their session's role.
+
+Where it stops:
+
+- A copy started on another role than its history's is counted under
+  its history's role, its own turns too.
+- A log whose history held an answer before any `model_change`, as a
+  pi from before the start was written leaves it, and named a role
+  later, rolls into a log that opens on that role. Its own turns are
+  counted under it, and its history's under none.
+- A ledger that can't take the roles fails the pass, as one that can't
+  take a turn does. What the logs gave stands, and the next pass reads
+  the roles again.
+- A session whose log is gone before any pass read its head stays
+  under `no role`.
+- A ledger numbered, or taken back, by a harness from before this
+  loses its roles. They are read again from the logs still on disk.
+- What a fleet's subagents spent, the bill spend-watch states and what
+  other machines' sessions took are not cut by role.
+- A session started under no role is not sorted into one by what it
+  did.
+
 ### Keeping It Current
 
 The `spend` tool indexes before it answers, but readers outside pi (the
@@ -414,7 +485,7 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **Turns past sixty days** are rolled: one row a day, session, model,
   kind and quest stands for them in `turns`, their tokens and cost
   summed and `rolled` saying how many turns it is. Totals and spend by
-  model, session, kind, day, repo and quest read as they did. What
+  model, session, kind, day, repo, quest and role read as they did. What
   goes is the turn itself: a rolled row has no document, thinking
   level, run or cache facts, so spend by document or thinking level
   shows it in the unnamed slice, and `misses`, `cycles`, `runs` and
@@ -481,19 +552,76 @@ call past thirty days or a turn past sixty (asked of each reader on
   the kernel's count of sectors over every drive that is a device of
   its own ([`drives.ts`](drives.ts)), so what else writes meanwhile
   counts against it. The run reads the count at each chunk of
-  100,000 rowids and each index, with what the new file holds
+  100,000 rowids and each index, between the reads of the new
+  file's check and once after it, with what the new file holds
   written out first, since the count lags what the kernel still
   holds; it ends itself past the cap, and where the machine stops
-  saying. Before the backup it adds what is left to write, the new
-  file's size twice over, and ends there if that would pass the cap.
+  saying. Before the backup it adds what putting the new file in is
+  weighed to write, and ends there if that would pass the cap.
   What can pass it: one ask's worth, which is a chunk, an index
-  whole, or the gigabyte of pages a table holds until it is whole;
-  and what the filesystem writes of its own for the backup. It is
-  refused with no cap, and on a machine that doesn't count what its
-  drives write. A run that ends before the ledger changed has
-  written up to its cap for nothing, and the script ends 3. Nothing
-  sheds by itself: writing the ledger anew is worth its bytes only
-  when enough of it is old, and that line is not drawn yet.
+  whole, one read of the check, or the gigabyte of pages a table
+  holds until it is whole; and a backup that takes more than it was
+  weighed at. It is refused with no cap, and on a machine that
+  doesn't count what its drives write. A run that ends before the
+  ledger changed has written up to its cap for nothing, and the
+  script ends 3.
+- **What putting the file in is weighed at** is what this machine's
+  drives wrote for the last one, over that file's size, and never
+  less than twice the file, which is its log and then the file. At
+  home on 17 December 2026 the drives wrote 4.1 times the file and in
+  a lab 2.03, for a cause not known; a run that weighed it at twice
+  would have passed a cap of 24 GB unnoticed. A run that wrote the
+  ledger anew keeps the file's bytes and what the drives wrote, from
+  the last ask before the backup to the run's end, in
+  `ledger-put-in.json`, and says them as `putIn` in its record. Where
+  none is kept it is weighed at five times the file. What else the
+  machine wrote in that time is in the figure, so a busy night's
+  reads high and holds the next run to more caution.
+- **By night, with nobody watching**:
+  `node scripts/shed-ledger.ts --night [--minutes N] [--dir FOLDER]`,
+  which nothing in the harness starts: a machine's timer does, where
+  one is laid. It takes no cap and reads no sums. It begins only
+  where all of these hold, and says which did not:
+  - no night's try was begun in the twenty hours before, as
+    `ledger-night.json` says, or in twice that for each try in a row
+    that began and left the ledger as it was, up to 27 days: what
+    ended one may end the next the same way, having written as much.
+    A try is noted as such a one before it begins, so a run that is
+    killed counts; one that shed the ledger sets the count to none,
+    and one that wrote nothing, since it was refused or a pass held
+    the lease, spent no try. A note from a time still to come holds
+    nothing off;
+  - the shedding is reckoned to give back 4 GiB or more, the line
+    the disk's owner ruled a rebuild worth its writes at;
+  - the drives are reckoned to write no more than its cap: the new
+    file, and putting it in at what this machine's last one took. A
+    run that would build its file and end at the last ask is not
+    begun, and says `over`; a run by hand under a larger cap is
+    then the way, and its figure is what the next night weighs by.
+
+  What it is reckoned to give back is the ledger's free pages and
+  the rows old enough to take, each at what a row of its table took
+  with its index entries: at home 651 bytes a turn, 462 a tool call,
+  347 an inner call and 176 a dropped call's mark, and in a ledger
+  whose sessions are numbers, as a lab's made one measured, 400, 298,
+  197 and 107. It reads low, since a ledger written anew also packs
+  the pages it keeps, which at home was about a gigabyte of the four
+  and a half given back. Its cap is five and a half times what the
+  ledger is reckoned to keep and 6 GB beside, and it may take an
+  hour unless told: the hour is asked between the run's steps, so
+  one statement that hangs is ended by whatever started the run.
+  It ends and rests by the same stops as a run by hand. It ends 0
+  where it shed the ledger or rightly began nothing, which a pass
+  holding the lease is; 3 where it was refused or began and the
+  ledger is as it was; and 1 where it threw, which says nothing of
+  the ledger: its record says whether it was shed. That record is
+  `ledger-shed-night.json`, not the `ledger-shed.json` a run by
+  hand keeps: an install from before the ledger was shed by writing
+  it anew reads a record of that name with `tables` in it as leave
+  to shed in place each day. A run that is killed prints nothing;
+  `ledger-night.json` then says a try began, and the new file it
+  left beside the ledger is counted as room by the next run, which
+  removes it.
 - **What it writes** is about three times what the ledger keeps: the
   new file, the log and the file, each in order, and the indexes'
   sort files, beside the ledger. A table's key is a hash its rows
@@ -503,9 +631,12 @@ call past thirty days or a turn past sixty (asked of each reader on
   times.
 - **`--agree`** reads the ledger's sums on either side: the whole,
   and spend by model, day, session, kind, repo and hypha, with the
-  rows old enough to take. It ends 1 where a sum came apart by a cent
-  or a turn. `--dir FOLDER` sheds a ledger in another folder, as a
-  copy of one is.
+  rows old enough to take. Each side is read with the keepers' lease
+  held, so no pass writes the ledger between a read and the run;
+  where the run never held it, both sides are one read of the ledger
+  as it stands. It
+  ends 1 where a sum came apart by a cent or a turn. `--dir FOLDER`
+  sheds a ledger in another folder, as a copy of one is.
 - **It refuses** without room beside the ledger for three times what
   the ledger keeps and 256 MiB, saying the figure, and leaves the
   ledger to a pass that holds the keepers' lease.
@@ -524,7 +655,8 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **`ledger-shed.json`** says the last run: the times shed before,
   each table's rows, the file and log before and after, what the
   ledger kept, the room, the cap, what the drives wrote
-  and which drives were counted, how long the ledger was held, the
+  and which drives were counted, how long the ledger was held, what
+  putting the new file in took, the
   process's peak memory and bytes written, its rests, the stops as
   last read, and `overBound` where the ledger keeps more than 4 GiB
   once shed. A run refused or failed since adds `refused` or
@@ -541,6 +673,102 @@ call past thirty days or a turn past sixty (asked of each reader on
   `refused`. A carry no pass has written for two days is let go. On
   14 November 2026, before this, one pass read 1,210 MB whole to take
   in 29.9 MB of new lines.
+
+### Numbering Its Sessions
+
+Shed whole, a ledger made in a lab from home's counts still kept
+4,779,659,264 bytes, over the bound of 4 GiB for the file and its log.
+What is left is the shape: a session's id of 67 characters stands in
+every row and every session index of the four large tables, and a
+dropped call's mark is a row of its own. One change of shape takes
+both out ([`number.ts`](number.ts), over the ledger's own `number.ts`
+and `numbered.ts`):
+
+- **Nothing runs it by itself.** No session, start or timer changes
+  a ledger's shape, and opening a ledger never does. One command does,
+  by hand: `node scripts/number-ledger.ts --cap BYTES [--minutes N]
+  [--dir FOLDER] [--agree]`. A ledger made new stays in the first
+  shape.
+- **Not on a machine the person works at until its disk's owner
+  says.** No session runs it on the laptop or the Mac, at any cap,
+  before that machine's disk owner has given a cap for it by the sha
+  it runs. It is for a ledger a whole shedding leaves over its bound.
+- **What changes.** A row of `turns`, `tool_calls`, `inner_calls` and
+  `dropped_calls` holds the number of its session's row in `sessions`
+  in place of the id. A dropped call's mark stands on its call's row,
+  and in a row of its own only where the ledger holds no such call
+  under the same session. `served_account` is a number naming a row
+  of `accounts`. One index on a turn's session and time stands for
+  the two the first shape kept. No row is shed and none is lost.
+- **Every old name still reads true.** The rows live in `turn_rows`,
+  `tool_call_rows`, `inner_call_rows` and `dropped_rows`, and each old
+  name is a view that gives every old column, the session's id and
+  the account as their text. So every report, every `.sql` here and
+  every query put to the `spend` tool reads as it did, on any harness.
+  On a made ledger of 1.27 million rows the reports took between 0.9
+  and 1.4 times as long through the views.
+- **A harness from before is refused, not misled.** The ledger says
+  its shape as its `user_version`: nought as first made, one numbered.
+  A session on a harness from before the change holds the ledger open
+  and writes the first shape: each such write is refused by a trigger
+  with a sentence that says so, the row staying in the session's log,
+  where a current harness reads it. It reads true through the old
+  names meanwhile. Opening the ledger anew, such a harness fails on
+  SQLite's own words, `views may not be indexed`, before it makes
+  anything. So run it once the machine's sessions run a harness that
+  holds this. A shape number past one is refused by this harness,
+  unread and unwritten, with a sentence of its own.
+- **A store writes either shape.** It reads the shape before each
+  batch, so a session that held the ledger open while it was numbered,
+  or taken back, goes on writing.
+- **A session with no row gains one.** A row that names a session the
+  ledger had no row for gets a bare one, since a number must name a
+  row; a count of `sessions` rises by those, and going back keeps
+  them.
+- **A session's role goes with its row**, into the numbered shape and
+  back out of it, where the ledger numbered holds the column.
+- **Written anew, as a shedding is**, into `ledger.db.numbered`
+  beside the ledger and put in its place by SQLite's backup, under the
+  same terms ([`anew.ts`](anew.ts)): the cap on what the drives may
+  write, room for three times what the ledger keeps, the keepers'
+  lease, the machine's stops and rests. See Shedding What Is Old for
+  each.
+- **Checked before the ledger changes.** The new file must sum to the
+  same cost over the same turns, hold as many tool calls, inner calls
+  and dropped marks, and pass `quick_check`; the ledger's tables must
+  still be made as they were and the four large ones hold no row more.
+  Otherwise the new file is removed and the ledger is as it was.
+  `--agree` reads every sum on either side as well and ends 1 where
+  one came apart. It ends 3 where the ledger was not changed, and 4
+  where the run threw, with what threw and no record.
+- **What the check can't tell.** With the ledger held, the run sees a
+  table made otherwise and a row more in a large table. It doesn't
+  see a row changed where it lay (a fact filled on a turn, a mark put
+  on a call's row) or a row written to a small table after its copy.
+  The keepers' lease keeps a current harness's passes off for the
+  whole run; a write that goes round the lease in that time can be
+  lost. A shedding has the same gap.
+- **A run killed** leaves the ledger as it was where it had not yet
+  been put in, and `ledger.db.numbered` beside it, which the next run
+  removes: remove it by hand where the next run is refused for room.
+  Killed after the new file went in, it leaves no record, and the
+  ledger's `user_version` says its shape.
+- **The way back** is `node scripts/number-ledger.ts --back --cap
+  BYTES`: the numbered ledger written anew in the first shape, row for
+  row, a turn, a call and an inner call by its rowid, on the same
+  terms. It asks room for nine times what the numbered ledger keeps,
+  since the first shape is the larger. A run that numbered a ledger
+  prints that command. No copy of the old ledger is kept: the disk's
+  owner asks for one before a run where it wants one.
+- **A shedding reads a numbered ledger's own tables**, and leaves
+  what it would leave of the first shape. One thing differs: a
+  dropped call's mark goes with its call, however young the mark, and
+  a log read whole again gives the mark back as a row of its own.
+- **`ledger-numbered.json`** says the last run that began: the shape
+  the ledger stands in, whether it was a way back, the rows written
+  anew, and what a shedding's record says of its terms. A run refused
+  since adds `refused` and keeps the rest; one left to a pass that
+  holds the lease writes nothing.
 
 ## Other Machines' Sessions
 
@@ -644,6 +872,10 @@ defines for itself:
 - `compaction_moments`: how each summary was written, whether a
   request was stopped for it, whether the run resumed and how quickly.
 
+A role is not a column of these: join `sessions` on `session_id` and
+read its `role`, the empty string for a session started under none
+and null where no log was read for it.
+
 The query runs on a read-only connection, so it cannot change the
 ledger whatever it says. An answer past 5,000 rows is refused rather
 than cut, since a cut answer reads as a whole one; aggregate it or add
@@ -716,6 +948,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `indexer.ts`: walking pi's session directories incrementally;
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
+- `roles.ts`: the role each session was started under, read from the
+  head of its log once a pass has read the logs.
 - `report.ts`: pure formatting, tested without loading pi.
 - `grouping.ts`: what the tool groups by and the word each is said
   by: the ledger keeps a hypha under `quest`, the tool's `by` says
@@ -732,9 +966,15 @@ dependency, and it is DuckDB doing the retrospecting either way.
   current and registers `/budget`, over
   `lib/internal/spend/spend-watch-budgets.ts` and
   `lib/internal/spend/claude-plan.ts`.
-- `shed.ts`: one run of the ledger's shedding, its room, lease,
-  capture and record; `shed-stops.ts`: what pauses it on its machine;
-  `shed-said.ts`: what a report says of it.
+- `shed.ts`: one run of the ledger's shedding and its record, and
+  the night's run with what it holds before it begins;
+  `shed-stops.ts`: what pauses it on its machine; `shed-said.ts`:
+  what a report says of it.
+- `number.ts`: one run of the change of the ledger's shape, its
+  sessions as numbers, and its record.
+- `anew.ts`: the terms both are held to, since each writes the
+  ledger anew: the cap, the room, the lease, the stops and rests,
+  and what putting the new file in is weighed at.
 - `bound.ts`: what the keeper's pass does to keep the ledger's folder
   within a bound; `shrink.ts` decides when the ledger's file is
   rewritten without its free pages and says what that did, over the

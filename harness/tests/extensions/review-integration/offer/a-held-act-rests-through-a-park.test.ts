@@ -148,7 +148,7 @@ describe("an act held for the person's word, as its session parks", () => {
 		);
 		expect(taken, "the pick that woke it was taken by nothing").toBe(true);
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringMatching(/closing Harbour\/wharf#74.*do it now/su),
+			content: expect.stringMatching(/closing Harbour\/world#74.*do it now/su),
 		});
 		expect(await offer(74, "close")).not.toContain("wrote this change");
 	});
@@ -175,7 +175,7 @@ describe("an act held for the person's word, as its session parks", () => {
 		);
 		expect(taken, "the pick that woke it was taken by nothing").toBe(true);
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringMatching(/closing Harbour\/wharf#75.*do it now/su),
+			content: expect.stringMatching(/closing Harbour\/world#75.*do it now/su),
 		});
 		// The start that follows keeps their yes and raises nothing.
 		await start();

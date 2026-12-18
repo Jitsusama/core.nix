@@ -4,9 +4,9 @@
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
 //! kept, so a worker says to a peer by address or to a group of the
-//! mesh's, never the machine's, a whole kind named alone or the
-//! receptors' network, hears the groups its presence lists and what
-//! the machine's says, and steers nothing. It sprouts a lane below its
+//! mesh's, never the receptors' network and to the machine's only a
+//! hold or its end, hears the groups its presence lists and what
+//! the machine's says, and pivots nothing. It sprouts a lane below its
 //! hold ([`sprout`]), borrows a builder of the machine that made it
 //! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
 //! the session the kernel's word names, and reads its machine's cells
@@ -207,10 +207,8 @@ impl Holdings {
     }
 }
 
-/// Serves one client of the worker socket: a presence and what it sends,
-/// or a watch, as its first line asks. A client of any account but the
-/// one it `answers`, or one the kernel won't name a process for, is
-/// refused.
+/// Serves one client of the worker socket, as the kernel names it
+/// ([`serve_named`]).
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
@@ -218,24 +216,60 @@ pub(super) async fn serve<S: Store>(
     holdings: Holdings,
 ) {
     let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
+    serve_named(stream, shared, answers, holdings, its).await;
+}
+
+/// Serves one client of the worker socket, which the kernel names
+/// `its`, by its account and its process. A client of an account the
+/// machine's declaration names for programs is served that account's
+/// two asks ([`socket::Program`]), and one of the account the socket
+/// `answers` as a session's process is ([`serve_session`]). One of
+/// any other account, or one the kernel won't name a process for, is
+/// refused.
+async fn serve_named<S: Store>(
+    stream: UnixStream,
+    shared: Shared<S>,
+    answers: socket::Answers,
+    holdings: Holdings,
+    its: Option<(u32, Option<i32>)>,
+) {
     let (reading, mut writing) = stream.into_split();
-    let pid = match socket::client(answers.uid, its) {
-        Ok(pid) => pid,
+    let lines = BufReader::new(reading).lines();
+    if let Some(program) = socket::Program::of(&shared, answers.uid, its) {
+        return program.keep(&shared, lines, writing).await;
+    }
+    match socket::client(answers.uid, its) {
+        Ok(pid) => serve_session(shared, answers, holdings, pid, (lines, writing)).await,
+        // A client that hung up already hears nothing either way.
         Err(why) => {
-            // A client that hung up already hears nothing either way.
             let _ = write(&mut writing, &Reply::Err(why.to_owned())).await;
-            return;
         }
-    };
+    }
+}
+
+/// Serves the process `pid` of the account the socket answers: a
+/// presence and what it sends, or a watch, as its first line asks.
+/// One that asks as a program is refused, since no session says as
+/// one ([`socket::no_session_as_a_program`]).
+async fn serve_session<S: Store>(
+    shared: Shared<S>,
+    answers: socket::Answers,
+    holdings: Holdings,
+    pid: i32,
+    (mut lines, mut writing): (tokio::io::Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+) {
     // When it started, read before it says anything, so a process that
     // later takes its number isn't read as it ([`reads`]).
     let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
-    let mut lines = BufReader::new(reading).lines();
     let Some(line) = shared.at_start.next(&mut lines, &before_read::WORKER).await else {
         return;
     };
     if let Some(read) = reads::First::of(&line) {
         return reads::keep(read, &shared, client, lines, writing).await;
+    }
+    if let Some(why) = socket::no_session_as_a_program(&line, &shared.machine) {
+        let _ = write(&mut writing, &Reply::Err(why)).await;
+        return;
     }
     match asks::opening(line) {
         Ok(Asked::Presence { presence }) => {
@@ -280,13 +314,12 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
+        Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
-        Ok(Asked::Chemosense(asking)) => {
-            hyphae::chemosense::answer(&shared, client, asking, writing).await;
-        }
+        Ok(Asked::Chemosense(asking)) => chemosense::answer(&shared, client, asking, writing).await,
         Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
@@ -301,10 +334,8 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
-        Ok(Asked::Lend(asked)) => {
-            let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
-            let _ = write(&mut writing, &reply).await;
-        }
+        Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
+        Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
         Ok(
             Asked::Send { .. }
             | Asked::End { .. }
@@ -433,6 +464,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
+                    Ok(Asked::Settle(_)) => Err(own::settle::OPENS.to_owned()),
                     Ok(
                         Asked::Sprout(_)
                         | Asked::Regrow(_)
@@ -446,6 +478,9 @@ impl<S: Store> Present<'_, S> {
                     ),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
+                    Ok(Asked::StartsOf(_)) => {
+                        Err("a machine's starts are asked on a connection of their own".to_owned())
                     }
                     Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
@@ -671,12 +706,14 @@ mod socket;
 mod sprout;
 mod standing;
 pub(super) mod stands;
+mod starts_of;
 mod unheld;
 mod unlike;
 mod unsaid;
 mod wanted;
 mod went;
 
+use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};

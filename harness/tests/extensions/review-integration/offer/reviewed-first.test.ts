@@ -25,7 +25,7 @@ import {
 } from "../../../../lib/core/review/index.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
-const REPO = "github:Harbour/wharf";
+const REPO = "github:Harbour/world";
 
 /** How many remote branches a range asks about, as the gate has it. */
 const BRANCHES_ASKED = 300;

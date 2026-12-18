@@ -36,9 +36,9 @@ const everywhere = (more: object = {}) =>
  * lays itself, and before it, so this one is found first.
  */
 const numbered = (pull: number, account: number) => {
-	const plain = answered(pull)[`Harbour/wharf/pulls/${pull}`]?.stdout ?? "{}";
+	const plain = answered(pull)[`Harbour/world/pulls/${pull}`]?.stdout ?? "{}";
 	return {
-		[`wharf/pulls/${pull}`]: {
+		[`world/pulls/${pull}`]: {
 			stdout: JSON.stringify({
 				...JSON.parse(plain),
 				user: { login: "morgan", id: account },

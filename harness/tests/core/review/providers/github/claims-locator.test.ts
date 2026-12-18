@@ -31,9 +31,9 @@ const STANDING_IN = {
 
 /** A checkout of something else entirely. */
 const SOMEWHERE_ELSE = {
-	key: "github:Harbour/wharf",
+	key: "github:Harbour/world",
 	remoteUrl: "https://github.com/Harbour/wharf.git",
-	localPath: "/Users/someone/wharf",
+	localPath: "/Users/someone/world",
 };
 
 const FORMS = [

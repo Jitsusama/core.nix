@@ -13,12 +13,23 @@
  * remote. What is no poll is left alone: a fetch with no loop, a loop
  * that waits on a file or a process, a retry of a fetch that failed
  * (the fetch alone decides when the loop ends), a fetch of each thing
- * a list names, a fetch from a folder on disk, and a fetch the loop
+ * a list names, a fetch from a folder on disk, a read of nothing but
+ * refs no sense watches (a sense watches a branch or a pull request,
+ * so a ref outside `refs/heads` and `refs/pull` has none to be sent
+ * to), and a fetch the loop
  * reaches only past a test of its own: after `||`, after a test in
  * brackets, or in the body of an `if`. That last was read as a poll
  * until the day the guard reached a cloud machine, when a cell's loop
  * that read a file on its own machine each minute, and fetched only
  * where the file named a commit its checkout lacked, was refused.
+ *
+ * Nor is a read whose own loop waits on a sense, with `mycelium sensed
+ * --wait`: that loop took the road the refusal names, and its sleep is
+ * the pause it takes where the wait itself failed. Three times that
+ * same day one cell's watch of main was refused for such a pause,
+ * though each round waited on a sense and fetched only once it moved.
+ * Whether the loop reads what the sense printed before it fetches is
+ * not judged, so one that fetches when the time passes too goes ahead.
  *
  * The command is read with its heredocs and quoted data taken out, as
  * the other shell habits read it, with two things kept that they drop:
@@ -171,6 +182,32 @@ function loops(text: string): string[] {
 	return found;
 }
 
+/**
+ * The loop of `loop` that `at` stands in: the innermost that opens
+ * before it and has not closed by it, or `loop` whole.
+ */
+function loopAround(loop: string, at: number): string {
+	const open: number[] = [];
+	for (const mark of loop.matchAll(LOOP_WORD)) {
+		const word = mark[1] ?? "";
+		const from = mark.index + mark[0].length - word.length;
+		if (word !== "done") {
+			open.push(from);
+			continue;
+		}
+		const start = open.pop();
+		// Loops close innermost first, so the first to span it is its own.
+		if (start !== undefined && start <= at && at < from) {
+			return loop.slice(start, from + word.length);
+		}
+	}
+	const unclosed = open.filter((start) => start <= at).pop();
+	return unclosed === undefined ? loop : loop.slice(unclosed);
+}
+
+/** A wait on a sense: `mycelium sensed` given a time to wait. */
+const SENSE_WAIT = /(?<![\w.-])mycelium\s+sensed\b[^;&|\n`]*\s--wait(?=[\s=])/;
+
 /** A wait a loop rests in: a sleep, or a read that gives up after a time. */
 const WAIT =
 	/(?<![\w./-])(?:sleep\s+\S|read\b[^;&|\n]*\s-[A-Za-z]*t(?=[\s\d]))/;
@@ -191,6 +228,31 @@ const LOOP_TESTS_IT = /(?:\buntil|\bwhile\s+!)\s+(?:timeout\s+\S+\s+)?$/;
 /** What follows a command whose own success ends the loop. */
 const ITS_SUCCESS_ENDS_IT =
 	/^\s*(?:&&\s*|;\s*then\s+)(?:break|exit|return)\b|^\s*[;\n]\s*do\b/;
+
+/** A ref named whole among what git is given, with what it is fetched as. */
+const WHOLE_REF = /^\+?(refs\/[^\s:]+)(?::\S*)?$/;
+
+/** A ref a sense can watch, or a pattern that may take one in. */
+const SENSED_REF = /^refs\/(?:heads|pull)\/|\*/;
+
+/** Where what git is given ends and a redirect of its output begins. */
+const REDIRECT = /^\d*[<>]/;
+
+/**
+ * Whether all `asked` of a remote, the words after its name, is refs
+ * no sense watches: at least one, each named whole.
+ */
+function unsensed(asked: readonly string[]): boolean {
+	const end = asked.findIndex((word) => REDIRECT.test(word));
+	const refs = end === -1 ? asked : asked.slice(0, end);
+	return (
+		refs.length > 0 &&
+		refs.every((word) => {
+			const ref = WHOLE_REF.exec(word)?.[1];
+			return ref !== undefined && !SENSED_REF.test(ref);
+		})
+	);
+}
 
 /** What stands before a command the shell runs only past a test. */
 const PAST_A_TEST = /(?:\|\||\]\s*&&)\s*$/;
@@ -217,8 +279,9 @@ function inAnIfsBody(before: string): boolean {
 /**
  * Whether one read of a remote, found in `loop`, is the loop's poll:
  * not when it reads a folder on disk, something the loop's list names
- * anew each round, is reached only past a test of the loop's own, or
- * is retried until it works and nothing more.
+ * anew each round, nothing but refs no sense watches, is reached only
+ * past a test of the loop's own, stands in a loop that waits on a
+ * sense, or is retried until it works and nothing more.
  */
 function polls(
 	loop: string,
@@ -226,8 +289,11 @@ function polls(
 	each: readonly string[],
 ): boolean {
 	const [whole, before = "", verb = "", given = ""] = read;
-	const place = given.split(/\s+/).find((word) => word && !/^-/.test(word));
+	const [place, ...asked] = given
+		.split(/\s+/)
+		.filter((word) => word && !/^-/.test(word));
 	if (place && ON_DISK.test(place)) return false;
+	if (unsensed(asked)) return false;
 	const said = `${before} ${given}`;
 	if (each.some((name) => new RegExp(`\\$\\{?${name}\\b`).test(said))) {
 		return false;
@@ -235,6 +301,7 @@ function polls(
 	const at = read.index ?? 0;
 	const led = loop.slice(0, at);
 	if (PAST_A_TEST.test(led) || inAnIfsBody(led)) return false;
+	if (SENSE_WAIT.test(loopAround(loop, at))) return false;
 	const rest = loop.slice(at + whole.length);
 	// A listing asked for its exit code waits for a branch to be there.
 	const waitsOnIt = verb === "ls-remote" && /\s--exit-code\b/.test(given);

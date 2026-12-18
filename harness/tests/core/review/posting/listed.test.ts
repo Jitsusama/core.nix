@@ -16,10 +16,10 @@ const OWN_UNREAD =
 describe("reading the repositories the person lists as their own", () => {
 	it("keeps each name, and none where the section names none", () => {
 		expect(
-			parseReviewSection({ own: ["Jitsusama/widgets", "github:quay/wharf"] }),
+			parseReviewSection({ own: ["Jitsusama/widgets", "github:quay/world"] }),
 		).toEqual({
 			config: {
-				own: [{ repo: "Jitsusama/widgets" }, { repo: "github:quay/wharf" }],
+				own: [{ repo: "Jitsusama/widgets" }, { repo: "github:quay/world" }],
 			},
 			problems: [],
 		});
@@ -29,12 +29,12 @@ describe("reading the repositories the person lists as their own", () => {
 	it("keeps one narrowed to paths, beside one listed whole", () => {
 		expect(
 			parseReviewSection({
-				own: [{ repo: "quay/wharf", paths: ["home/corner/"] }, "me/mine"],
+				own: [{ repo: "quay/world", paths: ["home/corner/"] }, "me/mine"],
 			}),
 		).toEqual({
 			config: {
 				own: [
-					{ repo: "quay/wharf", paths: ["home/corner/"] },
+					{ repo: "quay/world", paths: ["home/corner/"] },
 					{ repo: "me/mine" },
 				],
 			},
@@ -44,13 +44,13 @@ describe("reading the repositories the person lists as their own", () => {
 
 	it.each([
 		["no repository", { paths: ["home/corner"] }],
-		["no paths, which would be the whole of it unsaid", { repo: "quay/wharf" }],
-		["an empty list of paths", { repo: "quay/wharf", paths: [] }],
-		["a path that is no name", { repo: "quay/wharf", paths: ["home", ""] }],
-		["a key it doesn't take", { repo: "quay/wharf", path: ["home/corner"] }],
+		["no paths, which would be the whole of it unsaid", { repo: "quay/world" }],
+		["an empty list of paths", { repo: "quay/world", paths: [] }],
+		["a path that is no name", { repo: "quay/world", paths: ["home", ""] }],
+		["a key it doesn't take", { repo: "quay/world", path: ["home/corner"] }],
 		[
 			"a key it doesn't take beside its paths",
-			{ repo: "quay/wharf", paths: ["home/corner"], branches: ["main"] },
+			{ repo: "quay/world", paths: ["home/corner"], branches: ["main"] },
 		],
 	])("reads no list at all where an entry has %s", (_what, entry) => {
 		expect(parseReviewSection({ own: ["me/mine", entry] })).toEqual({
@@ -60,11 +60,11 @@ describe("reading the repositories the person lists as their own", () => {
 	});
 
 	it("refuses a list that is none, or holds what is no name, rather than reading part of it", () => {
-		expect(parseReviewSection({ own: "quay/wharf" })).toEqual({
+		expect(parseReviewSection({ own: "quay/world" })).toEqual({
 			config: {},
 			problems: [OWN_UNREAD],
 		});
-		expect(parseReviewSection({ own: ["quay/wharf", ""] })).toEqual({
+		expect(parseReviewSection({ own: ["quay/world", ""] })).toEqual({
 			config: {},
 			problems: [OWN_UNREAD],
 		});
@@ -77,7 +77,7 @@ describe("reading the authors whose changes are posted on", () => {
 			{ author: "robin" },
 			{
 				author: "sasha",
-				repos: ["quay/wharf"],
+				repos: ["quay/world"],
 				paths: ["areas/platforms/their-project"],
 			},
 		]);
@@ -87,7 +87,7 @@ describe("reading the authors whose changes are posted on", () => {
 			{ author: "robin" },
 			{
 				author: "sasha",
-				repos: ["quay/wharf"],
+				repos: ["quay/world"],
 				paths: ["areas/platforms/their-project"],
 			},
 		]);
@@ -99,7 +99,7 @@ describe("reading the authors whose changes are posted on", () => {
 
 	it("refuses an entry with no author, saying which", () => {
 		const { config, problems } = read([
-			{ repos: ["quay/wharf"] },
+			{ repos: ["quay/world"] },
 			{ author: " " },
 		]);
 
@@ -127,15 +127,37 @@ describe("reading the authors whose changes are posted on", () => {
 
 	it("drops an entry that names a key it doesn't take, rather than reading it without it", () => {
 		const { config, problems } = read([
-			{ author: "sasha", repo: ["quay/wharf"] },
+			{ author: "sasha", repo: ["quay/world"] },
 			{ author: "jules", Paths: ["areas/platforms/their-project"] },
 			{ author: "robin" },
 		]);
 
 		expect(config.posting).toEqual([{ author: "robin" }]);
 		expect(problems).toEqual([
-			'review.posting.authors[0] has "repo", which is no key an entry takes (author, repos, paths), so the entry is dropped rather than read without it.',
-			'review.posting.authors[1] has "Paths", which is no key an entry takes (author, repos, paths), so the entry is dropped rather than read without it.',
+			'review.posting.authors[0] has "repo", which is no key an entry takes (author, repos, paths, whenAsked), so the entry is dropped rather than read without it.',
+			'review.posting.authors[1] has "Paths", which is no key an entry takes (author, repos, paths, whenAsked), so the entry is dropped rather than read without it.',
+		]);
+	});
+
+	it("keeps an entry that holds only when the person is asked, and one that says it holds always", () => {
+		const { config, problems } = read([
+			{ author: "robin", whenAsked: true },
+			{ author: "sasha", whenAsked: false },
+		]);
+
+		expect(problems).toEqual([]);
+		expect(config.posting).toEqual([
+			{ author: "robin", whenAsked: true },
+			{ author: "sasha" },
+		]);
+	});
+
+	it("drops an entry whose asking is no true or false, rather than reading it as holding always", () => {
+		const { config, problems } = read([{ author: "robin", whenAsked: "yes" }]);
+
+		expect(config.posting).toBeUndefined();
+		expect(problems).toEqual([
+			'review.posting.authors[0] has "whenAsked" that is not true or false, so the entry is dropped rather than read as holding on any change.',
 		]);
 	});
 

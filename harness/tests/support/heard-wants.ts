@@ -6,11 +6,18 @@
  * would answer it. And a process's wants of a test's own making, for
  * the tests of the rows a session holds for its person's word, with
  * such a row as its session says it. And a case's session bound with
- * no screen of pi's, as its host binds one, until the case ends.
+ * no screen of pi's, as its host binds one, until the case ends, with
+ * the context a gate is handed there.
  */
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
+import {
+	createEventBus,
+	type ExtensionContext,
+	initTheme,
+	type Theme,
+} from "@earendil-works/pi-coding-agent";
 import { onTestFinished } from "vitest";
+import { type Giver, givenBy } from "../../lib/internal/session/given-by.ts";
 import {
 	boundWithNoScreen,
 	forgetNoScreen,
@@ -39,6 +46,26 @@ export type StandingWant = Extract<WantEvent, { since: string }>;
 export function bindNoScreen(): void {
 	boundWithNoScreen();
 	onTestFinished(() => forgetNoScreen());
+}
+
+/** A theme that colours nothing, so a line reads as its writer wrote it. */
+const PLAIN = {
+	fg: (_role: string, text: string) => text,
+	bold: (text: string) => text,
+} as unknown as Theme;
+
+/**
+ * The context a gate is handed in a session with no interface, as a
+ * host binds one with no screen, with `more` beside: prose a gate
+ * lays is laid with pi's own theme for markdown.
+ */
+export function screenlessCtx(more: object = {}): ExtensionContext {
+	initTheme();
+	return {
+		hasUI: false,
+		ui: { theme: PLAIN },
+		...more,
+	} as unknown as ExtensionContext;
 }
 
 /**
@@ -90,21 +117,28 @@ export function standingWant(heard: readonly WantEvent[]): StandingWant {
 	return last;
 }
 
+/** Who gives an answer the node vouched the person gave at a window of their own. */
+export const AT_HIS_WINDOW: Giver = { asked: { surface: "launcher" } };
+
 /**
  * Answer the want standing among `heard` as its reader would, naming
  * the raising it read: what became of the answer, as the want's ask
- * says it.
+ * says it. Given `by` the person at a window of their own, where no
+ * other giver is named.
  */
 export function answerStanding(
 	heard: readonly WantEvent[],
 	given: GivenAnswer,
+	by: Giver = AT_HIS_WINDOW,
 ): Took {
 	const want = standingWant(heard);
-	return answerWant(
-		wantId(want.kind, want.since),
-		given,
-		undefined,
-		want.ask?.raised,
+	return givenBy(by, () =>
+		answerWant(
+			wantId(want.kind, want.since),
+			given,
+			undefined,
+			want.ask?.raised,
+		),
 	);
 }
 
@@ -113,6 +147,18 @@ export function forgetHeard(): void {
 	closeEveryPanel();
 	forgetWants();
 	forgetNoScreen();
+}
+
+/**
+ * The running case's session bound with no screen of pi's and heard,
+ * nothing of it left once the case ends: the wants it says, and the
+ * context a gate is handed there, with `more` beside.
+ */
+export function hearNoScreen(more: object = {}) {
+	const heard = hearWants();
+	bindNoScreen();
+	onTestFinished(() => forgetHeard());
+	return { heard, ctx: screenlessCtx(more) };
 }
 
 /**

@@ -21,7 +21,6 @@ import {
 	saidStanding,
 } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
-import { sessionRealmName } from "../../../lib/internal/machine/realm.ts";
 import {
 	buildAliasIndex,
 	lookupAliasDetail,
@@ -79,8 +78,10 @@ import {
 } from "../lookup.ts";
 import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
+import { realmMadeIn } from "../sessions/realm-at-birth.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
+import { DOCUMENTS_LISTED } from "./document.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
 
@@ -116,7 +117,6 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
-import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -298,13 +298,10 @@ export async function create(
 		signal,
 	);
 
-	// The realm it was made in, so a reader across realms can tell: its
-	// parent's when the parent has one, since that is where a reader
-	// looks for it, else the session's.
-	const realm =
-		(parent !== null
-			? index.quests.get(parent)?.doc.frontMatter.realm
-			: undefined) ?? sessionRealmName();
+	// The realm it was made in, so a reader across realms can tell, its
+	// parent's when the parent has one, and how that realm came
+	// (../sessions/realm-at-birth.ts).
+	const { realm, said: realmCame } = await realmMadeIn(index, parent, ctx);
 	// Each asks the session's node of its start, so together: neither
 	// waits out the other's time where a start is still going.
 	const [asker, split] = await Promise.all([
@@ -312,6 +309,7 @@ export async function create(
 		splitAtBirth(state.questId, ctx),
 	]);
 	const said = {
+		...realmCame,
 		...(born.name ? { budget: born.name } : {}),
 		...asker,
 		...split,
@@ -598,8 +596,7 @@ function renderShow(
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
 	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
-	const ties = tiesSaid(fm);
-	if (ties) lines.push(`  ties: ${ties}`);
+	if (projection.ties) lines.push(`  ties: ${projection.ties}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {
@@ -628,7 +625,7 @@ function renderShow(
 	}
 	if (projection.documents.length > 0) {
 		lines.push("");
-		lines.push("Documents:");
+		lines.push(DOCUMENTS_LISTED);
 		for (const d of projection.documents) {
 			const title = d.title ?? "(untitled)";
 			lines.push(`  - ${d.id} (${d.kind}, ${d.stage}): ${title}`);

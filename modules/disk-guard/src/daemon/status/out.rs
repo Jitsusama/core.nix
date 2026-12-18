@@ -227,8 +227,7 @@ impl Out {
     /// folder is one no longer, as a warning. An automount that
     /// lets a folder go answers so after minutes, and a disk no
     /// other folder of the guard's is found on then leaves what
-    /// it watches, with no line of its own where no failure of
-    /// it is open: said to have answered, the last word of that
+    /// it watches: said to have answered, the last word of that
     /// folder read as a disk that was back. A folder the last
     /// watch found none at didn't go: a source names folders
     /// many a machine has none of, and such a look answers as

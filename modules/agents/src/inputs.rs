@@ -879,21 +879,29 @@ impl Inputs {
     /// redial rides no longer (`Session::rides`), so the rows are made again
     /// then though nothing else moved; none while none rides.
     pub fn rides_end(&self, now: i64) -> Option<Duration> {
-        self.sessions
-            .records()
-            .filter_map(|(_, one)| Session(one).rides_for(now, self.reached_of(Session(one))))
+        self.out_of_reach()
+            .filter_map(|one| one.rides_for(now, self.reached_of(one)))
             .min()
     }
 
     /// Whether a want that rode as the rows were made rides no longer at `ms`.
     fn ride_ended(&self, ms: i64) -> bool {
-        self.sessions
-            .records()
-            .map(|(_, one)| Session(one))
-            .any(|one| {
-                let reached = self.reached_of(one);
-                one.rides(self.made_at, reached) && !one.rides(ms, reached)
-            })
+        self.out_of_reach().any(|one| {
+            let reached = self.reached_of(one);
+            one.rides(self.made_at, reached) && !one.rides(ms, reached)
+        })
+    }
+
+    /// The sessions whose machine is out of reach, the only ones a
+    /// want rides for (ride.rs's `rides`). Asked before when each was
+    /// last heard in reach, which is found by its address, read of
+    /// its presence: found for every session at every turn of the
+    /// loop, once as it weighs and once as it waits, that was 4.7%
+    /// of the loop's work on the laptop at rest, 165 turns a minute
+    /// (perf, 2026-12-17).
+    fn out_of_reach(&self) -> impl Iterator<Item = Session<'_>> {
+        let all = self.sessions.records().map(|(_, one)| Session(one));
+        all.filter(|one| !one.reachable())
     }
 
     /// When `session` was last heard in reach, or none where it never was.
@@ -1046,12 +1054,20 @@ impl Inputs {
     /// (`served_drawn.rs`), the rows with what is told at once where it's
     /// of the rows, and else only what is told at once. A light one
     /// that finds a row to come, which `served` lacks, gives way to one
-    /// of the rows, and the floor is told so.
+    /// of the rows, and one of the rows that finds each row laid
+    /// served and each served laid gives way to what is told at once
+    /// alone; the floor is told of either.
     pub fn made_by(&self, floor: &mut Floor, served: &Served) -> served::Made {
         let now_ms = clock::now_ms();
         match floor.tier() {
             Tier::Whole => self.made_drawing(now_ms, served.drawn()),
-            Tier::Rows => self.made_rows(now_ms),
+            // A row that reads otherwise is told a paced watch at its
+            // pace, by the whole making owed: only one to come or one
+            // gone is made the rows for.
+            Tier::Rows | Tier::Laid => self
+                .made_light_unless(now_ms, |rows| served.differs(rows))
+                .inspect(|_| floor.made_laid())
+                .unwrap_or_else(|| self.made_rows(now_ms)),
             Tier::Light => self.made_light(now_ms, served).unwrap_or_else(|| {
                 floor.made_rows();
                 self.made_rows(now_ms)
@@ -1125,10 +1141,20 @@ impl Inputs {
     /// for, folds it once it only waits, and its orchestration's first
     /// fold is a row to come.
     pub fn made_light(&self, now_ms: u128, served: &Served) -> Option<served::Made> {
+        self.made_light_unless(now_ms, |rows| served.lacks(rows))
+    }
+
+    /// The same, and none where `other` says the rows the tree lays,
+    /// named as the rows name themselves, call for a making of them.
+    fn made_light_unless(
+        &self,
+        now_ms: u128,
+        other: impl FnOnce(&[String]) -> bool,
+    ) -> Option<served::Made> {
         let sessions = self.in_order();
         self.laying(now_ms, |by| {
             let (rows, orchestrating) = row::laid(&sessions, by);
-            if served.lacks(&rows) {
+            if other(&rows) {
                 return None;
             }
             let mut reopens = self.reopens();
@@ -1219,7 +1245,7 @@ impl Inputs {
         let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
-            .with_wants(self.kept_wants.standing(wants))
+            .with_wants(self.kept_wants.served(wants))
             .with_starts(self.starts.records())
     }
 
@@ -2040,6 +2066,69 @@ mod tests {
             "of the same inputs it reads as the whole one did; a session begun has \
              its row by it, with only rows and what is told at once, and no drawer; \
              and the whole making after it draws that and moves no row"
+        );
+    }
+
+    // A paced watch is told at once only of a record new to it
+    // (daemon-serve's change.rs), so a making of the rows whose rows
+    // are the ones served told it nothing sooner: 8 to 16 a minute at
+    // rest, about 17 ms each (journal, 2026-12-17).
+    #[test]
+    fn the_rows_are_made_only_as_one_comes_or_goes() {
+        use std::time::Instant;
+
+        use crate::floor::{Lift, Moved};
+
+        let mut inputs = inputs();
+        let (mut served, mut floor) = (served::Served::default(), Floor::default());
+        let start = Instant::now();
+        // The making the floor lets run for what may bring a row,
+        // so long after the first, a watch next told ten seconds on:
+        // how much it made, the rows it moved and the rows gone.
+        let mut made = |inputs: &Inputs, after: u64| {
+            floor.paced(Some(Duration::from_secs(10)));
+            floor.makes(Moved::Rows, Lift::None, start + Duration::from_secs(after));
+            let moved = served.take(inputs.made_by(&mut floor, &served));
+            let keys = moved.changed.iter().filter_map(|one| one["key"].as_str());
+            let rows = |keys: &mut dyn Iterator<Item = &str>| -> Vec<String> {
+                let rows = keys.filter(|key| key.starts_with("row:"));
+                rows.map(str::to_owned).collect()
+            };
+            let gone = rows(&mut moved.gone.iter().map(String::as_str));
+            (floor.tier(), rows(&mut { keys }), gone)
+        };
+        let first = made(&inputs, 0).0;
+        let session = |address: &str, standing: &str| {
+            json!({"key": format!("session:{}", address.to_lowercase()), "standing": standing,
+                "here": true, "presence": {"addresses": [address], "session": "s"}})
+        };
+        inputs
+            .sessions
+            .took(&json!({"changed": [session("O", "parked")]}));
+        let same = made(&inputs, 2);
+        inputs
+            .sessions
+            .took(&json!({"changed": [session("N", "running")]}));
+        let begun = made(&inputs, 4);
+        inputs.sessions.took(&json!({"gone": ["session:n"]}));
+        let gone = made(&inputs, 6);
+        let rows = |rows: &[&str]| rows.iter().map(|one| (*one).to_owned()).collect();
+        assert_eq!(
+            (first, same, begun, gone),
+            (
+                Tier::Whole,
+                (Tier::Laid, Vec::new(), Vec::new()),
+                (
+                    Tier::Rows,
+                    rows(&["row:agents:N", "row:agents:O"]),
+                    Vec::new()
+                ),
+                (Tier::Rows, Vec::new(), rows(&["row:agents:N"])),
+            ),
+            "the first making is whole; a session that stands otherwise, its rows the \
+             ones served, has only what is told at once made, and no row moves; one \
+             begun has the rows made, its own and the one left as served with it; \
+             and one gone has them made, its row let go"
         );
     }
 

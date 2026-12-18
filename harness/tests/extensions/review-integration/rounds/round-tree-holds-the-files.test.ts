@@ -101,7 +101,7 @@ function announceLayer(refused?: string, refusing?: Error): TreeRequest[] {
 				return {
 					identity,
 					path: `/trees/${identity.key}`,
-					providerId: "wharf",
+					providerId: "world",
 				};
 			},
 			release() {

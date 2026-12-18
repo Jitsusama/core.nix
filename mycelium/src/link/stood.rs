@@ -35,11 +35,14 @@
 //! refuses one past them, to be asked again. A refusal is said in
 //! the log once a link, since whoever judges a build asks often.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::membership::Pinned;
-use super::{Dialled, End, Housed, starts};
+use super::{Dialled, End, Housed};
+use crate::client::Client;
 use crate::store::Store;
+use crate::wire::{Reply, Request};
 
 /// How many asks of how this machine's take went an end has with its
 /// node at once: whoever judges a build asks one at a time, and a
@@ -48,6 +51,21 @@ use crate::store::Store;
 /// machine's addresses move ([`super::moved`]). One refused for
 /// want of room is answered, which is all that node asks for.
 pub(super) const AT_ONCE: usize = 2;
+
+/// Asks this machine's node at `node` how the take of the build
+/// `here` runs went, for the other end of a link, and answers as it
+/// does.
+async fn stood_here(node: PathBuf, here: String) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        Client::connect(&node)?.ask(&Request::Stood { machine: here })
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
+        Err(error) => Err(format!("the ask of its node stopped: {error}")),
+    }
+}
 
 /// What an end keeps of the asks of how its machine's take went.
 pub(super) struct Turns {
@@ -202,7 +220,7 @@ impl<S: Store> End<S> {
         };
         let (answering, here) = (self.answering.clone(), here.clone());
         tokio::spawn(async move {
-            let reply = starts::stood(node, here).await;
+            let reply = stood_here(node, here).await;
             // Its turn is another ask's once the node has answered.
             drop(turn);
             // A link that dropped meanwhile has nobody to answer.

@@ -88,7 +88,7 @@ async fn person_ends(machine: &Shared<Memory>, dir: &Path, id: &str) {
     .expect("its group is written");
     let mut person = machine.clone();
     person.client = i32::try_from(std::process::id()).ok();
-    let ended = person.end(id, None).await;
+    let ended = person.end(id).await;
     assert!(
         !record(machine, id).exists(),
         "the person's end took {id} away: {ended:?}"
@@ -324,7 +324,7 @@ async fn an_end_another_machines_node_asks_for_a_starter_leaves_what_the_hold_sp
         unfenced: None,
         sprouted_from: None,
     }));
-    let ended = terns.end_start("b0b0d1ce", "tern", "KESTRL", None).await;
+    let ended = terns.end_start("b0b0d1ce", "tern", "KESTRL").await;
     assert!(
         !record(&machine, "b0b0d1ce").exists(),
         "the control: tern's end for its starter took b0b0d1ce away: {ended:?}"

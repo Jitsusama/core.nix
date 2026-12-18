@@ -33,7 +33,13 @@
  * ahead of such parts and lays them once they have landed
  * (scratch-late-parts.ts), as a node sends them: a pi-carry that
  * says `scratchParts` alone reads its parts as it comes on, and
- * would call ones still on their way missing. Whatever else the
+ * would call ones still on their way missing. And `sessionParent`,
+ * that an arrival here starts its session on a rolled log and lays
+ * the whole log that follows it (parent-laid.ts): a machine a
+ * session leaves rolls its log only for one that says so
+ * ({@link sessionParentSaid}), since a pi-carry older than the key
+ * would place the rolled log and leave the whole one where it
+ * landed, read by nothing. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -85,6 +91,7 @@ export function takesSaid(
 		wants: true,
 		scratchParts: true,
 		scratchPartsAwaited: true,
+		sessionParent: true,
 	});
 }
 
@@ -149,6 +156,16 @@ export function scratchPartsSaid(said: string | undefined): boolean {
  */
 export function scratchPartsAwaitedSaid(said: string | undefined): boolean {
 	return saysYes(said, "scratchPartsAwaited");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival starts a session on a rolled log and lays the whole log
+ * that follows it: read as {@link scratchPartsSaid} reads its word,
+ * and no more vouched for.
+ */
+export function sessionParentSaid(said: string | undefined): boolean {
+	return saysYes(said, "sessionParent");
 }
 
 /** Whether `said` is a line this reader reads whose `key` is true. */

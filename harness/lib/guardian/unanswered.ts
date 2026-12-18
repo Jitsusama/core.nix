@@ -49,7 +49,7 @@
  * panel stands as before.
  */
 
-import { callSignal } from "../core/exec/index.ts";
+import { callSignal, onCallEnded } from "../core/exec/index.ts";
 import { sessionEnv, sessionSlot } from "../core/session/index.ts";
 import {
 	isAway,
@@ -61,7 +61,13 @@ import {
 import { sessionWants } from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
+import {
+	type StandingAsk,
+	type Stood,
+	stood,
+} from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
+import { keptToWindow } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 
 /** How long an approval panel stands with nobody seen before it is taken back. */
@@ -140,25 +146,7 @@ const HAPPENED: Record<Cause, string> = {
 		"asked the person, and this session took it back while its panel stood",
 };
 
-/** An approval panel standing in a session, as its session names it. */
-export interface StandingAsk {
-	/** What the panel asks a yes for, which takes it back. */
-	readonly title: string;
-	/** The guard that asks, where one does. */
-	readonly guard?: string;
-}
-
-/** A panel standing, and what takes it down for its session. */
-interface Stood {
-	readonly ask: StandingAsk;
-	/** Take it back, answering whether that took it down. */
-	readonly takeBack: () => boolean;
-}
-
-/** The panels standing in this session, in the order they were asked. */
-function stood(): Stood[] {
-	return sessionSlot<Stood[]>("pi:approval-standing", undefined, () => []);
-}
+export type { StandingAsk };
 
 /** Each approval panel standing in this session, in the order asked. */
 export function standingAsks(): readonly StandingAsk[] {
@@ -297,6 +285,8 @@ export function askInTime(asking: Asking): AskInTime {
 		const closing = new AbortController();
 		const taken: { cause?: Cause } = {};
 		let settled = false;
+		// When the panel had the screen, for the entry of its taking back.
+		let since: number | undefined;
 		const takeBack = (cause: Cause): boolean => {
 			if (settled || taken.cause !== undefined) return false;
 			taken.cause = cause;
@@ -306,12 +296,16 @@ export function askInTime(asking: Asking): AskInTime {
 		};
 		const callStopped = (): void => void takeBack("stopped");
 		call?.addEventListener("abort", callStopped, { once: true });
+		// A call that ends with its panel standing, as a script ended at
+		// its limit does, fires no signal and leaves nobody to answer.
+		const unhearEnd = onCallEnded(callStopped);
 		// Read here, as the wants are: what takes it back may run later.
 		const standing = stood();
 		const self: Stood = {
 			ask: {
 				title: asking.title,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				since: Date.now(),
 			},
 			takeBack: () => takeBack("withdrawn"),
 		};
@@ -375,10 +369,15 @@ export function askInTime(asking: Asking): AskInTime {
 		try {
 			const answer = await show({
 				signal: closing.signal,
+				// Listed above and followed here, where the cause is known.
+				listed: true,
+				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				...(keptToWindow(asking.guard ?? "") ? { atWindow: true } : {}),
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},
 				shown: () => {
+					since ??= Date.now();
 					if (timed && nobodySince(known)) takeBack("nobody");
 					else waitFor(TAKEN_BACK_AFTER_MS);
 				},
@@ -393,9 +392,10 @@ export function askInTime(asking: Asking): AskInTime {
 			stopListening();
 			settleOnReturn?.();
 			call?.removeEventListener("abort", callStopped);
+			unhearEnd?.();
 			leave();
 		}
-		return { takenBack: refusalFor(asking, taken.cause) };
+		return { takenBack: refusalFor(asking, taken.cause, since) };
 	};
 }
 
@@ -413,21 +413,31 @@ function seenFromTimer(): number | undefined {
 	}
 }
 
-/** Why the call is refused, with the report that it was. */
-function refusalFor(asking: Asking, cause: Cause): string {
+/**
+ * Why the call is refused, with the one report that it was: a
+ * guard's is drawn as it was, and that of a gate naming no guard,
+ * which was never drawn, is kept to be counted. `since` is when its
+ * panel had the screen, where it had: the report then says how long
+ * it stood and the road it came down by, since the panel leaves this
+ * entry to its asker (lib/ui/panel/panel-answered.ts).
+ */
+function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 	if (cause === "away" || cause === "gone") {
 		const held = asking.heldAway();
 		if (held !== undefined) return held;
 	}
-	if (asking.guard !== undefined) {
-		const markdown = asking.body?.();
-		reportGuard({
-			guard: asking.guard,
-			kind: "unanswered",
-			title: `${asking.title}${REPORTED[cause]}`,
-			...(markdown ? { body: markdown } : {}),
-		});
-	}
+	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
+	const road = cause === "stopped" ? "stop" : "closer";
+	reportGuard({
+		guard: asking.guard ?? "",
+		kind: "unanswered",
+		title: `${asking.title}${REPORTED[cause]}`,
+		...(markdown ? { body: markdown } : {}),
+		...(asking.guard === undefined ? { counted: true as const } : {}),
+		...(since !== undefined
+			? { answered: { road, waitedMs: Date.now() - since } as const }
+			: {}),
+	});
 	return takenBackReason(asking, cause);
 }
 

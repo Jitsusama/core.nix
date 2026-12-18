@@ -21,6 +21,14 @@
  * override, so a guard that is wrong about a write cannot corner it.
  * That is where the quest's write gates sit, since most of what they
  * refused since June was work that was fine.
+ *
+ * Six guards say `atWindow`: the production cloud guard, Slack's, the
+ * mail and calendar guard, which can't tell a mail from a calendar
+ * change, and the review tools' three. A yes to one can't be put back
+ * or goes out in the person's name, so each is answered at its
+ * session's window alone until real picks from the person's list have
+ * been read raw (DM2UB0 8a7f24f4 and a25df92a, 17 December 2026).
+ * Taking the line off a guard opens its row there.
  */
 
 import { declareGuard, type GuardDeclaration } from "../../guardian/policy.ts";
@@ -59,7 +67,7 @@ export const GUARDS = {
 		name: "history-destructive",
 		class: "safety",
 		description:
-			"Sets aside what reset --hard, checkout -- ., branch -D and clean -f throw away, then lets them run, and what a restore or a forced switch does; leases a bare force push",
+			"Sets aside what reset --hard, checkout -- ., branch -D and clean -f throw away, then lets them run, and what a restore or a forced switch does; leases a bare force push; refuses gc, prune and repack in a store several trees share",
 		defaultMode: "redirect",
 		groups: ["git"],
 	}),
@@ -251,6 +259,7 @@ export const GUARDS = {
 		description: "Shows what review_offer is about to do to a change",
 		defaultMode: "redirect",
 		groups: ["review"],
+		atWindow: true,
 	}),
 	reviewSay: declare({
 		name: "review-say",
@@ -258,6 +267,7 @@ export const GUARDS = {
 		description: "Shows a reply, comment or resolution before it posts",
 		defaultMode: "redirect",
 		groups: ["review"],
+		atWindow: true,
 	}),
 	reviewPublish: declare({
 		name: "review-publish",
@@ -265,6 +275,7 @@ export const GUARDS = {
 		description: "Shows a drafted review before it publishes",
 		defaultMode: "redirect",
 		groups: ["review"],
+		atWindow: true,
 	}),
 	slack: declare({
 		name: "slack",
@@ -275,6 +286,7 @@ export const GUARDS = {
 		// A message there goes out in Joel's name, so each one needs his yes
 		// at the screen, and no setting turns that off (item 234).
 		pinned: true,
+		atWindow: true,
 	}),
 	google: declare({
 		name: "google",
@@ -282,6 +294,7 @@ export const GUARDS = {
 		description: "Asks before mail is sent or the calendar changes",
 		defaultMode: "block",
 		groups: ["send"],
+		atWindow: true,
 	}),
 	// Agents outside the fence hold the person's own cloud sign-in, which
 	// may change or delete production projects, so a delete or an access
@@ -297,6 +310,7 @@ export const GUARDS = {
 		defaultMode: "block",
 		groups: ["shell"],
 		pinned: true,
+		atWindow: true,
 	}),
 	// Only a hold's sender may otherwise end it, so this one asks: the
 	// agent says it has the person's word, and only the person can say so.

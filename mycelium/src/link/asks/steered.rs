@@ -74,14 +74,11 @@ pub(in crate::link) struct Unmarked {
 /// ([`Steer::crossed`]).
 fn taken(address: &str, said: &Value, from: Crossed) -> Result<(Steer, Named), String> {
     let steer = Steer::crossed(address, said, from)?;
-    // Only the node where both sessions run proves who ordered a carry,
-    // so none arrives from another machine.
+    // No session orders another's carry, and the line that says one
+    // is written by the node its session runs on, so none arrives
+    // from another machine.
     if said.get("act").and_then(Value::as_str) == Some(ordered::ACT) {
-        return Err(
-            "a carry is ordered only on the machine its session runs on, where \
-                        its orchestrator is proved"
-                .to_owned(),
-        );
+        return Err(crate::carry::by_no_order(&steer.address));
     }
     if steer::claims_the_person(said) && !from.checked {
         return Err(
@@ -158,11 +155,12 @@ impl<S: Store> End<S> {
             steer,
             checked,
             surface,
+            on,
         } = frame
         else {
             return Ok(());
         };
-        let reply = self.steered(&address, &steer, checked, surface).await;
+        let reply = self.steered(&address, &steer, checked, surface, on).await;
         send(writing, &Frame::Started { ask, reply }).await
     }
 
@@ -186,12 +184,17 @@ impl<S: Store> End<S> {
     /// which no mark was laid is refused and nothing of it written,
     /// since unmarked its session would read a page's words as the
     /// person's own line.
+    ///
+    /// A steer whose frame names the machine its session lives `on`
+    /// is none for this machine: nothing of it is written here and
+    /// it is refused in words (`passed_on.rs`).
     async fn steered(
         &mut self,
         address: &str,
         said: &Value,
         checked: bool,
         surface: Option<String>,
+        on: Option<Value>,
     ) -> Result<Response, String> {
         let here = self.here.clone();
         let makers = self.homed.made && self.proven;
@@ -199,6 +202,9 @@ impl<S: Store> End<S> {
             return Err(format!("{here} carries no steers over this link"));
         }
         let (steer, named) = taken(address, said, Crossed { checked, makers })?;
+        if let Some(on) = on {
+            return Err(self.passes_none_on(&steer, &on));
+        }
         let persons = steer::claims_the_person(said);
         let surface = surface.filter(|word| persons && Sprout::is_a_surface(word));
         let marked = checked && makers && self.marked(&steer, &named, surface.clone()).await;
@@ -346,11 +352,11 @@ mod tests {
             assert_eq!(
                 following.deliver("SAK9FZ", &ordered, Crossed::seen(checked)),
                 Err(
-                    "a carry is ordered only on the machine its session runs on, where its \
-                     orchestrator is proved"
+                    "a session carries only itself, so SAK9FZ is carried at no other \
+                     session's order: tell it to carry itself"
                         .to_owned()
                 ),
-                "the far end can't prove who ordered it, checked or not"
+                "no session orders another's carry, checked or not"
             );
         }
         assert_eq!(held(dir.path(), "SAK9FZ"), Vec::<String>::new());

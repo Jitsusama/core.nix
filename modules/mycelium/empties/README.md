@@ -4,13 +4,14 @@ Moves the sessions of one machine made for agents onto another, four at a
 time unless said, by the node's own carry, so the machine left holds none
 and whatever stops machines may stop it. It runs on the machine that made
 both, in the person's login or a unit of theirs, and asks the first
-`mycelium` on its path. Asked of a worker's node it judges nothing and
-ends 78.
+`mycelium` on its path. It judges the sessions of the machine left by
+the word of that machine's own node, and where it has no word of them
+to judge by, it judges nothing and ends 78.
 
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the seven parts below from its  |
+|                 | where it stops; it reads the eight parts below from its  |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -25,8 +26,12 @@ ends 78.
 | `a-quest.sh`    | its part that takes the sessions of one quest as the one |
 |                 | carry the node makes of them: those gathered, what is    |
 |                 | said and kept of each, and a carry made in part          |
+| `gives.sh`      | its part that gives a quest to the landing machine: with |
+|                 | a second's wait, then waited for beside the others where |
+|                 | that machine doesn't hold it by then                     |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
-|                 | scratch its session's own pi laid since                  |
+|                 | scratch its session's own pi laid since, and of a        |
+|                 | session's whole log laid since where it landed           |
 | `cordons.sh`    | its part that cordons the machine left before anything   |
 |                 | is asked of it, lifts that where a run is called off,    |
 |                 | and takes back an order that stands                      |
@@ -48,8 +53,12 @@ moves the sessions of one quest together,
 failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
 it makes of a scratch laid late,
 `../tests/empties-a-machine-cordons.sh` to how it cordons the machine
-left and `../tests/empties-a-machine-stands.sh` to what it makes of an
-order that stands, each on
+left, `../tests/empties-a-machine-stands.sh` to what it makes of an
+order that stands, `../tests/empties-a-machine-ended.sh` to what it
+makes of a session whose quest ended,
+`../tests/empties-a-machine-gives.sh` to how it gives a quest before
+it asks its carry and `../tests/empties-a-machine-whole.sh` to whose
+word it judges that machine's sessions by, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -64,7 +73,10 @@ For each session: `mycelium share QUEST --to MACHINE
 carry QUEST --to MACHINE --why WORDS --stands 1200` asks the carry, which
 costs the session no turn, and `mycelium sessions -o json` is read each second for
 two minutes, then each five seconds, once a look for every carry out,
-until the session stands on the landing machine and on no other. Where a
+until the session stands on the landing machine and on no other. Each
+such read is of two lists, the answer the machine left gives of its own
+sessions (`mycelium sessions --on MACHINE -o json`) first, wherever the
+run judges by that machine's own word (What It Never Does). Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. The landing machine writes that file
 as the arrival starts too, saying only that it is under way (`arriving`),
@@ -86,7 +98,33 @@ as a carry not read back does; a file that says nothing of a scratch is
 said so, and the move stands. Four carries are out at once unless said
 (`--at-once`, 1 to 16), each looked at beside the others, and one more is
 asked only once one came in: read back, refused by its session, or
-stopped at its bound. Its
+stopped at its bound.
+
+A quest's giving is asked with a second's wait first. One the landing
+machine holds by then has its carry asked at once. One it doesn't hold
+yet is waited for, two minutes, beside the others: the next quest is
+given and its carry asked meanwhile, and the carry of the one waited
+for is asked as its wait ends with the quest held. The sessions of a
+gift waited for count with the carries out, so no more sessions are
+given or out at once than `--at-once` says. A gift the landing machine
+holds more files of as a wait ends is waited for once more, fifteen
+waits at the most; one it holds no more of is passed over as a quest
+that wasn't given. A gift still waited for as the asking stops is told
+to end, and its sessions are said left, not asked. A gift whose wait
+was ended from outside, so that it left no answer, is passed over as a
+quest that wasn't given, and the run goes on. The answer of a gift
+waited for is kept, while the run lasts, in a folder of the run's own
+under the login's runtime folder (`$XDG_RUNTIME_DIR`), or under the
+state folder where the login has none. The harness's fence lays that
+runtime folder empty for a command it fences, where the pi that fenced
+it was started with the folder named, so such a command can't write an
+answer; one in no fence can. Known wrong: so can one fenced by a pi
+started without that folder named; a gift waited for is asked of
+`mycelium share` twice, a gift whose wait ended is taken up only at
+the next look at the carries out, and one told to end may be made all
+the same.
+
+Its
 last lines count the sessions moved, those read back whole by an arrival's
 file apart from those read back by the list alone, how many of those it
 was to move it asked a carry of, how many of them refused it themselves, of
@@ -111,6 +149,15 @@ rest are asked again as the run next goes round, the ones it took
 standing on the landing machine by then. A carry whose answer names an
 address the run asked no carry of stops the asking, since nothing here
 reads that one back.
+
+A quest that ended is shared no longer by the machine that asks, so its
+giving ends saying so, in its answer's own word (`reason`, `ended`), and
+it is given to no machine. Its session isn't passed over: the carry is
+asked with no gift, which the machine left makes on its own word, and the
+session is read back by the list alone and counted so, since no arrival's
+file comes of a quest shared no longer. One not read on the landing
+machine stops the run at 1 as any carry not read back does. A giving that
+fails for any other reason passes its session over.
 
 ## What Bars a Release
 
@@ -140,6 +187,12 @@ between. A release is decided from that file, runs later.
   scratch is what an older harness writes, and what a session with no
   scratch to bring leaves too, so it is read as neither. A whole scratch
   is no path, and is counted apart from the paths.
+- **A quest that ended keeps no row once its session landed.** Its end
+  takes its scratch away where it ended, so none was there to stay, and a
+  row a person must end would keep the machine from a release for nothing.
+  Until the list has the session on the landing machine its own file on
+  the machine left is the only copy: one not read there is kept whole, as
+  any session not read back.
 - **A why it writes opens with a word of its own.** `stayed:` before what
   an arrival's file or this program says of a path, `not told:` where
   nothing says what stayed. A path's why is a session's words, and so can
@@ -176,6 +229,22 @@ between. A release is decided from that file, runs later.
   a file that holds 4,096 rows takes none, said once. It trusts the
   arrival's word: it reads no archive back on the machine the session
   stands on, so a word written there by anything else ends the row too.
+- **The row of a whole log laid since is ended the same way.** A
+  session leaves with its file rolled down to what it still reads, and
+  the log that file was rolled from, its whole log, follows it. Until
+  that log is laid where the session landed, its arrival's file names
+  the log's file (`LOG.jsonl.parent`, gzipped or not) among what stayed
+  and is needed and says the same file under `parent`, so a row is kept
+  of it as of any path. Once it is laid the file says `parentLaid`, the
+  time, and names it among what stayed no more. As each run starts, a row that
+  stands whose path is such a file is ended where its session's arrival,
+  found as a scratch's is, says it came whole, names that file as its
+  `parent` and says a time it was laid, held to the row as a late
+  laying's is: the run appends a row whose why is `laid: beside its
+  session's file on MACHINE at` and that time, and says `ends the row of
+  ADDRESS's whole log that stayed on MACHINE (PATH): its arrival on
+  MACHINE says it was laid there at TIME`. A dry run says `would end the row of` and
+  appends none.
 - **The run's end says which it is.** `MACHINE is not to be released: N
   paths that may be needed and all of M sessions' scratch stayed there, of`
   and the sessions, four named at the most, where this run kept a row, a
@@ -241,8 +310,9 @@ between. A release is decided from that file, runs later.
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and the person may sit down at a session while the
   ones before it move, and from a list read once its quest
-  was given, which may take two minutes. A session passed over at the third
-  leaves its quest given to the landing machine.
+  was given, which may take minutes where its gift was waited for. A
+  session passed over at the third leaves its quest given to the
+  landing machine.
 - **It asks last those the person spoke to, and passes over none for
   it.** A session at rest moves whether they spoke to it or not: one they
   spoke to inside a day, one whose word of when can't be read and, asked
@@ -317,9 +387,7 @@ between. A release is decided from that file, runs later.
   is said so, and the order of its quest is taken back then: so is one
   that put a question to the person since, where the landing machine
   doesn't say it lays that again. Known wrong: one that took the order
-  up is judged no more and leaves all the same, and no look is made
-  while the run gives a quest, two minutes at the most, so a question
-  put to the person in that time goes unjudged. One whose time passed is
+  up is judged no more and leaves all the same. One whose time passed is
   said to have refused and is asked anew as the run next goes round. An
   order that still stands as the run ends is taken back
   (`mycelium carry QUEST --to MACHINE --withdrawn`), a quest once, so no
@@ -357,24 +425,56 @@ between. A release is decided from that file, runs later.
   again. Over a half with none out, the session is passed over as one a
   minute may free, the machine is read again before the next, and where
   the last time round leaves one so, the run ends 75.
-- **It judges nothing by a worker's node.** A worker's node is told some
+- **It judges a machine's sessions by the word of that machine's own
+  node.** A node is told another machine's sessions cut to what routing
+  reads, so what says whether one may be moved (a terminal joined to
+  it, when the person spoke to it, what it has standing to them) is
+  whole on its own machine alone. Once both machines read fit, and
+  before anything is cordoned, the run asks the machine left of its own
+  sessions through the node (`mycelium sessions --on MACHINE`), and
+  from then on asks it anew each time it reads the list, the answer
+  laid in place of what the node was told of that machine's sessions.
+  The answer says a carry without why it was refused, so a refusal is
+  said with the why the node was told of that same carry, and where it
+  was told of none, as `why it refused is in its own record on
+  MACHINE`. Where that machine refuses the ask or is out of reach, the
+  run says `nothing is judged, and MACHINE is left as it is:` and the
+  node's own line, and ends 78, dry or not, with no list of sessions
+  read and nothing cordoned, given or carried. One that answered as the
+  run began and answers no more is asked nothing more, and the run ends
+  69 as for a list that can't be read.
+- **It judges by the list of the node it asks only where that list is
+  whole.** The ask ends 69 where the machine left was asked nothing, a
+  node on the way to it being from before this ask. The node of a
+  machine nobody made is told each session whole: the run says `judges
+  MACHINE's sessions by the list of this node, which is told each
+  whole: MACHINE's node is from before it answers of its own sessions`
+  and judges by that list. A worker's node is told some
   sessions of other machines cut short: one its own sessions don't work
   with is told without `wanting` or when the person spoke, and one on a
   quest kept from it without `wants` either. Judged from that, a session
   holding a question for the person reads as holding none, and would be
-  carried onto a machine that lays none of it again. So the run first
+  carried onto a machine that lays none of it again. So there the run
   reads whose node it asks: the node's own machine is the first its list
   of machines names, and its line says which machine made it (`made_by`)
   where the node reads one for itself. Where it says one, the run says
-  `MACHINE was made by MAKER, so nothing is judged here: a worker is told
-  some sessions without what they hold for the person; run this on MAKER`
-  and ends 78, dry or not, with no list of sessions read and nothing
-  cordoned, given or carried. A maker said in a word that is no machine's
-  name is said as `another machine`, and where to run as `the machine that
+  `LEFT's node is from before it answers of its own sessions and
+  MACHINE, a worker, is told them cut short, so nothing is judged here;
+  run this on MAKER` and ends 78, dry or not, with no list of sessions
+  read and nothing cordoned, given or carried. Where a maker is said in
+  a word that is no machine's name, it says to run on `the machine that
   made it`. The two machines the run names are not read for it: the one
   left may be the node's own, and a machine's line may say no maker. A
   worker whose node reads no maker for itself says none, and its run is
-  judged.
+  judged. The ask ends 64 where the `mycelium` on the run's path is
+  itself from before this ask and takes no such word. The run reads
+  a 64 of this one ask alone as that, and goes as it does at 69, naming
+  that build in the place of the machine left's node: `this machine's
+  mycelium is from before it asks a machine of its own sessions` where
+  it judges by its own list, and `this machine's mycelium is from
+  before it asks a machine of its own sessions and MACHINE, a worker,
+  is told them cut short, so nothing is judged here; run this on MAKER`
+  at a worker's node.
 - **It takes neither machine on trust.** Both must be ready. The landing
   one must say `arrives_fenced`, and the one left that or the unit its
   sessions leave by (`leaves_by`), as the machine a person works at does,

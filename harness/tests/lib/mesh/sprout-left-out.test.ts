@@ -181,19 +181,20 @@ describe("the id a sprout names for its session's hypha", () => {
 
 	// A start names no id for words whose seed never reaches its
 	// session: a node leaves out the seed of words past the most it
-	// hands on, which a session's reader would take, and the reader
-	// drops a link past the longest it reads. Each row says whether
-	// the start names an id, then whether the reader keeps one, and
-	// no row names one the reader drops.
+	// hands on, which is the most a session's reader takes, and the
+	// reader drops a link past the longest it reads. Each row says
+	// whether the start names an id, then whether the reader keeps
+	// one, and no row names one the reader drops.
 	it.each([
-		["words to the most a node hands on", "w".repeat(4000), true, true],
 		[
-			"words past it, which its reader would take",
+			"a cell's brief, past what a node once handed on",
 			"w".repeat(4001),
-			false,
+			true,
 			true,
 		],
-		["words to the most once trimmed", ` ${"w".repeat(4000)} `, true, true],
+		["words to the most a node hands on", "w".repeat(16_384), true, true],
+		["words past it, which its reader drops", "w".repeat(16_385), false, false],
+		["words to the most once trimmed", ` ${"w".repeat(16_384)} `, true, true],
 		[
 			"a link to the longest read",
 			`https://tern.example/${"a".repeat(1979)}`,
@@ -220,11 +221,26 @@ describe("the id a sprout names for its session's hypha", () => {
 				JSON.stringify({ v: 1, [key]: words, quest_as: ID }),
 			);
 
-			expect(seedReaches(words)).toBe(reaches);
+			expect(seedReaches(words, "worker")).toBe(reaches);
 			expect(seed?.under).toBe(read ? ID : undefined);
 			expect(reaches && !read, "names an id its reader drops").toBe(false);
 		},
 	);
+
+	// A person's machine follows main when it is switched, not within
+	// the hour: on 17 December 2026 the laptop's node still left out
+	// the seed of words past 4000, ten hours after main's held 16384,
+	// and a start naming an id there said an address nothing stood as.
+	it("is named at a node's own socket only for words a node from before a brief's bound hands on", () => {
+		const reaches = (["own", "worker"] as const).map((at) =>
+			[4000, 4001].map((units) => seedReaches("w".repeat(units), at)),
+		);
+
+		expect(reaches).toEqual([
+			[true, false],
+			[true, true],
+		]);
+	});
 
 	it("is not asked again where the node refused the start for another reason", async () => {
 		const { run, asked } = inTurn([

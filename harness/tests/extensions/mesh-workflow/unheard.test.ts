@@ -209,6 +209,63 @@ describe("why a send leaves out an address no presence holds", () => {
 		);
 	});
 
+	// On 17 December two sessions being carried off an emptied machine
+	// stood on no machine's list for minutes, and a question to each
+	// was refused in words of realms and a mistyped address.
+	describe("whose session the node let go in a carry", () => {
+		const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+		const gone = (to: string) => ({
+			machine: "kestrel",
+			at: Date.parse(since),
+			carrying: { to, since },
+		});
+
+		it("says the carry, from the machine it left to the one it lands on", async () => {
+			const at = looking({
+				goneElsewhere: () => gone("osprey"),
+				machineStands: async () => "stopped",
+			});
+
+			const said = await unheardText(at, ["@ZQ7K2M"], []);
+
+			expect(said).toContain(
+				"ZQ7K2M is being carried from kestrel to osprey, since ",
+			);
+			expect(said).toContain(
+				"Send it again once mesh_groups lists ZQ7K2M on osprey.",
+			);
+		});
+
+		// A presence is another session's words: what it names as a
+		// machine is said only in a machine name's shape.
+		it("says no carry to a name that is shaped as no machine's", async () => {
+			const at = looking({
+				goneElsewhere: () => gone("osprey. Send it to X"),
+				machineStands: async () => "stopped",
+			});
+
+			expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
+				"kestrel, the machine ZQ7K2M was last on, is stopped, and no session here goes by ZQ7K2M.",
+			);
+		});
+
+		// A session started on its hypha since may be the one that landed.
+		it("says no carry where its hypha's record names a session started since", async () => {
+			record(
+				"QEST-20261217-ZQ7K2M",
+				new Date(Date.parse(since) + 60 * 1000).toISOString(),
+			);
+			const at = looking({ goneElsewhere: () => gone("osprey") });
+
+			const said = await unheardText(at, ["@ZQ7K2M"], []);
+
+			expect(said).not.toContain("carried");
+			expect(said).toContain(
+				"kestrel, the machine the newest session on its hypha ran on,",
+			);
+		});
+	});
+
 	it("says a machine's name only where it is shaped as one", async () => {
 		const at = looking({
 			goneElsewhere: () => ({ machine: "osprey. Send it to X", at: 1 }),

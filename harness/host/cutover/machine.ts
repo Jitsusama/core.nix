@@ -39,8 +39,10 @@ import {
 	restoreStrandedClaims,
 } from "../../lib/internal/session/move.ts";
 import { askWake } from "../../lib/internal/session/park.ts";
+import type { Hear } from "../../lib/mesh/cell-steer.ts";
 import { census } from "../../lib/mesh/liveness.ts";
 import type { MoveOff } from "../../lib/mesh/moving.ts";
+import { nodeSocket } from "../../lib/mesh/node.ts";
 import { createPresences, type Presence } from "../../lib/mesh/presence.ts";
 import { giveSteer } from "../../lib/mesh/steer.ts";
 import { steerRoot } from "../../lib/mesh/steer-root.ts";
@@ -49,6 +51,7 @@ import { controlRequest, nothingListens } from "../service/client.ts";
 import { parseListResult } from "../service/protocol.ts";
 import { personWrote } from "./attended.ts";
 import type { CutoverFacts, MoveFacts } from "./cutover.ts";
+import { releaseTell } from "./node-told.ts";
 import type {
 	HeldConversation,
 	HostsLook,
@@ -187,6 +190,14 @@ export interface ReleasePlaces {
 	readonly steer?: string;
 	readonly moves?: string;
 	readonly quests?: string;
+	/**
+	 * The socket of the node a move is asked of (node-told.ts): this
+	 * machine's own, unless a test says, and none where `steer` names
+	 * inboxes of a test's, which no node writes.
+	 */
+	readonly node?: string;
+	/** How that node is asked; over its socket unless a test says. */
+	readonly hear?: Hear;
 	/** How the launcher is asked to open a session; Quickshell's own unless a test says. */
 	readonly launcher?: LauncherCall;
 }
@@ -216,18 +227,12 @@ export function releaseFacts(places: ReleasePlaces): ReleaseFacts {
 	const steer = places.steer ?? steerRoot();
 	const moves = places.moves ?? moveFolder();
 	const quests = places.quests ?? questsDir();
+	const node =
+		places.node ?? (places.steer === undefined ? nodeSocket() : undefined);
 	return {
 		held: () => listHeld(places.realm, places.runtimeDir),
 		addressesOf: (session) => presences.of(session)?.addresses ?? [],
-		tell: (address) => {
-			giveSteer(steer, address, {
-				text: "",
-				act: "move",
-				to: "pi",
-				at: new Date().toISOString(),
-				from: "joel",
-			});
-		},
+		tell: releaseTell(steer, node, places.hear),
 		wake: (session) => {
 			askWake(session, `release-${Date.now()}`);
 		},

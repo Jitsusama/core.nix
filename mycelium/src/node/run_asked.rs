@@ -14,6 +14,10 @@
 //! or the count is wrong; an asker that hangs up before the end was
 //! said stops it too, as one that hangs up, or says anything more,
 //! after it does any run.
+//!
+//! A node asked to stop ends each run it tells of with one last
+//! line, which says so ([`Hears`]), before it lets the asker's
+//! socket go.
 
 use std::collections::VecDeque;
 
@@ -21,6 +25,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
+use super::stopping::Hears;
 use super::{Shared, refused, run_at_commit, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
@@ -31,41 +36,52 @@ use crate::wire::{By, Ran, Reply, Response, Run};
 /// Runs what a client asks, writing where it runs and then what it says as
 /// it goes, each line written before the next is taken, so a client that
 /// reads slowly slows the run. A client that hangs up, or says anything
-/// more, stops it.
+/// more, stops it, and so does the node's own stop, which its asker is
+/// told.
 pub(super) async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,
     lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
     writing: OwnedWriteHalf,
 ) {
+    // Heard from before anything is placed, so a stop that begins
+    // meanwhile waits for what this run's asker is written.
+    let mut stops = shared.hears_stop(&asked);
     // An ask of a run laid before runs nothing: it is answered of
     // this machine's own, or passed to the machine it names.
     if asked.ran.is_some() {
-        return told(shared.ran(asked).await, lines, writing).await;
+        let running = stops.unless_stopped(Box::pin(shared.ran(asked))).await;
+        return told(running, lines, writing, stops).await;
     }
     // A laying is read before the road a fed run or one at a commit
     // takes, so one that says either too is refused on neither.
     let mut asked = asked;
     if let Err(why) = super::laid_run::named(&mut asked) {
-        return told(Err(why), lines, writing).await;
+        return told(Err(why), lines, writing, stops).await;
     }
     if asked.fed.is_some() {
-        return hand_on_fed(shared, asked, lines.into_inner(), writing).await;
+        return hand_on_fed(shared, asked, lines.into_inner(), writing, stops).await;
     }
     // A machine it names whose link this node let rest is dialled
     // before the run is placed.
-    shared.dialled_for(&asked.work, "a run names it").await;
-    told(shared.run(asked).await, lines, writing).await;
+    let placing = Box::pin(async {
+        shared.dialled_for(&asked.work, "a run names it").await;
+        shared.run(asked).await
+    });
+    let running = stops.unless_stopped(placing).await;
+    told(running, lines, writing, stops).await;
 }
 
 /// Writes to a run's asker what `running` says of it: where it runs
 /// and then what it says as it goes, each line written before the
 /// next is taken, or why it doesn't run. An asker that hangs up, or
-/// says anything more on `lines`, stops it.
+/// says anything more on `lines`, stops it; so does the node's stop,
+/// as `stops` hears it, which its asker is told as the run's end.
 pub(super) async fn told(
     running: Result<(String, mpsc::Receiver<Ran>), String>,
     mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
     mut writing: OwnedWriteHalf,
+    mut stops: Hears,
 ) {
     let (machine, mut said) = match running {
         Ok(running) => running,
@@ -92,6 +108,11 @@ pub(super) async fn told(
             }
             // Dropping what it says stops the run.
             _ = lines.next_line() => return,
+            // An asker that hung up hears nothing either way.
+            () = stops.stop() => {
+                let _ = write(&mut writing, &Ran::Failed(stops.why())).await;
+                return;
+            }
         }
     }
 }
@@ -230,12 +251,14 @@ impl<S: Store> Shared<S> {
 }
 
 /// Runs what a client asks with input, as [`hand_on_run`] runs any
-/// other, feeding it what the client says after its ask.
+/// other, feeding it what the client says after its ask; the node's
+/// stop, as `stops` hears it, stops it and is told as its end.
 async fn hand_on_fed<S: Store>(
     shared: &Shared<S>,
     mut asked: Run,
     mut reading: BufReader<OwnedReadHalf>,
     mut writing: OwnedWriteHalf,
+    mut stops: Hears,
 ) {
     let mut counted = match named(&mut asked) {
         Ok(counted) => Some(counted),
@@ -245,13 +268,16 @@ async fn hand_on_fed<S: Store>(
             return;
         }
     };
-    shared.dialled_for(&asked.work, "a run names it").await;
     let (feeder, pieces) = fed::pieces();
     let input = Input {
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
     };
-    let (machine, said) = match shared.run_counted(asked, Some(input)).await {
+    let placing = Box::pin(async {
+        shared.dialled_for(&asked.work, "a run names it").await;
+        shared.run_counted(asked, Some(input)).await
+    });
+    let (machine, said) = match stops.unless_stopped(placing).await {
         Ok(running) => running,
         Err(why) => {
             let _ = write(&mut writing, &Reply::Err(why)).await;
@@ -277,6 +303,7 @@ async fn hand_on_fed<S: Store>(
             // read, so a hang-up heard next finds it gone on.
             biased;
             () = &mut telling => return,
+            () = stops.stop() => break stops.why(),
             on = feeder.reserve(), if feeds && !ahead.is_empty() => {
                 // A run that ended is fed no more, and what it said
                 // last is still told.

@@ -1,7 +1,8 @@
 //! By which of this machine's records the end of a link reaches a
 //! quest it asks for ([`Reach`]), and the one that is no mark of a
 //! quest given: this machine's own book of starts, which its node
-//! reads for the hold the asking session runs in.
+//! reads for the hold the asking session runs in, or for the session
+//! alone where its node proved one that runs in no hold.
 //!
 //! A session on a worker of this machine, on a machine it made, on a
 //! machine beside it or on any other its link proved is read a quest
@@ -33,11 +34,11 @@ use crate::unlike::Kind;
 use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
 
 impl Answering {
-    /// It, counting in the file `kept` each quest it refuses an end
-    /// that doesn't reach it: a session on this machine reads any
-    /// quest it holds, so each is a difference this machine makes
-    /// ([`Kind::LinkQuestRead`]). With none it counts nothing, as an
-    /// end told no folder of its machine's own.
+    /// It, counting in the file `kept` each quest this machine holds
+    /// that it refuses an end that doesn't reach it: a session on
+    /// this machine reads any quest it holds, so each is a difference
+    /// this machine makes ([`Kind::LinkQuestRead`]). With none it
+    /// counts nothing, as an end told no folder of its machine's own.
     pub(in crate::link) fn counting(&self, kept: Option<PathBuf>) -> Self {
         Self {
             unlike: kept,
@@ -47,30 +48,55 @@ impl Answering {
 
     /// Says `line` on the log as any is said ([`Self::tell`]), of an
     /// ask that was judged and went as `went`, counted first where
-    /// the other end was refused the quest for not reaching it. One
-    /// this machine's node refused or didn't answer is refused any
-    /// session so, and counted as nothing.
-    pub(super) fn tell_judged(&self, line: String, went: &Went) {
+    /// the other end was refused the quest for not reaching it and
+    /// `held` says this machine holds a record of it ([`held_here`]).
+    /// One this machine's node refused or didn't answer is refused
+    /// any session so, and counted as nothing; so is one held on
+    /// another machine alone, which a session here is read none of
+    /// either, or an end that asks every machine for a quest would be
+    /// counted on each of them.
+    pub(super) fn tell_judged(&self, line: String, went: &Went, held: (&Path, &str)) {
         let unreached = matches!(
             went,
             Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) | Went::Unread(_)
         );
-        if unreached && let Some(kept) = &self.unlike {
+        if unreached
+            && let Some(kept) = &self.unlike
+            && held_here(held.0, held.1)
+        {
             crate::unlike::count_in(kept, Kind::LinkQuestRead, None);
         }
         self.tell(line, went);
     }
 }
 
+/// Whether the store `quests` holds a record of the quest asked for
+/// as `quest`, by its id or by the tag its id ends in: a folder so
+/// named. The refusal's words never say which, so only the count
+/// does, and it names no quest.
+fn held_here(quests: &Path, quest: &str) -> bool {
+    if is_quest(quest) {
+        return quests.join(quest).is_dir();
+    }
+    let ends_in =
+        |name: &str| is_quest(name) && name.rsplit_once('-').is_some_and(|(_, tag)| tag == quest);
+    is_tag(quest)
+        && std::fs::read_dir(quests).is_ok_and(|mut records| {
+            records.any(|record| {
+                record.is_ok_and(|record| record.file_name().to_str().is_some_and(ends_in))
+            })
+        })
+}
+
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone)]
 pub(in crate::link) enum Reach {
     /// By what this machine gave it ([`reaches`]): its worker, or a
-    /// machine it made, whose ask names no hold.
+    /// machine it made, whose ask names no hold and no session.
     Given,
     /// By what the machine that made this one said the other was
     /// given or reaches ([`reaches_beside`]): a machine beside it
-    /// whose ask names no hold.
+    /// whose ask names no hold and no session.
     Beside,
     /// By what the machine that made this one said, as
     /// [`Self::Beside`], and else by this machine's book of starts,
@@ -301,7 +327,9 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// the node at `node` says of its book of starts that the hold reads
 /// so, and the quest doesn't keep its documents home ([`kept_home`]),
 /// which is read as kept where its README can't be. The hold asked of
-/// is the one the reader's grew below, where its node says one. A
+/// is the one the reader's grew below, where its node says one; of
+/// a reader that says a session and no hold, as a conversation a pi
+/// host runs, the book is asked of the session alone. A
 /// tag comes here only where this machine's node answered no one
 /// hypha by it ([`super::tagged`]), so it is read as a hypha held
 /// nowhere here is, and no folder named as a tag is shaped is read
@@ -314,9 +342,9 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// error of this kind: [`Unreached::NotAsHere`] with the node's
 /// reason where its book reads the hold as none it started, or as
 /// one started strict; [`Unreached::ByMarks`] where the reader names
-/// no hold or the id is no quest's and no tag; [`Unreached::KeptHome`]
-/// where the node says yes and the quest keeps its documents home,
-/// or is named by a tag; and
+/// no hold and no session, or the id is no quest's and no tag;
+/// [`Unreached::KeptHome`] where the node says yes and the quest
+/// keeps its documents home, or is named by a tag; and
 /// [`Unreached::NoWord`] where the node refused the ask, as a node
 /// from before it does, or said a word this build doesn't know.
 fn reads_as_here(
@@ -327,16 +355,13 @@ fn reads_as_here(
     quest: &str,
 ) -> io::Result<Result<(), Unreached>> {
     let other = &between.other;
-    let Some(held) = reader.hold() else {
-        return Ok(Err(Unreached::ByMarks));
-    };
-    if !is_quest(quest) && !is_tag(quest) {
+    if !reader.judged() || (!is_quest(quest) && !is_tag(quest)) {
         return Ok(Err(Unreached::ByMarks));
     }
     let unsaid = format!("its node didn't say whether a hold of {other}'s reads as here");
     let ask = Request::ReadsAsHere(ReadsAsHere {
         machine: other.clone(),
-        held: held.to_owned(),
+        held: reader.hold().unwrap_or_default().to_owned(),
         session: reader.session.clone(),
     });
     let unread = |why: &str| Unreached::NoWord(format!("{unsaid}: {why}"));

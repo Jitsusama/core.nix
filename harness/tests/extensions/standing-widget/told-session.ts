@@ -205,7 +205,7 @@ export function loaded(
 		/** The run under way ends. */
 		ends: () => fire("agent_end", { messages: [] }),
 		/** What a request holding `messages` is sent. */
-		sends: (messages: unknown[]) => fire("context", { messages }),
+		sends: (messages: unknown[]) => fire("context_with_system", { messages }),
 		/** A turn of the run under way ends, and the next begins. */
 		turn: async () => {
 			await answered();

@@ -130,17 +130,34 @@ git's config sets under `merge.text`, by which git would start a program for
 a file both sides moved, or for one both wrote where a head and main meet at
 more than one commit, or make no merge of it; and a line in the repository's
 own `info/attributes` that says how a file merges (`merge`, `binary` or
-`conflict-marker-size`, or a mark the list makes of its own), which git
+`conflict-marker-size`, a `diff` set with no driver named or unset, by
+which a merge weighs a renamed file as text or not, or a mark the list
+makes of its own), which git
 reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
-line there that says nothing of a merge, as one naming how a file is shown
-or filtered, refuses nothing. What is not pinned stays the
+line there that says nothing of a merge, as one naming a driver a file is
+shown by or a filter, refuses nothing: a merge reads no key of a driver
+so named, so one the config says is no text hides no renamed file from
+it. The refusal names the line. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which leave the repository's own config and
-its `info/attributes` read: so it is made only where a plain merge is, and
-where that config names no driver for a file nothing marks (`merge.default`)
-(`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
+its `info/attributes` read: so it is made only where a plain merge is,
+which is asked where those words are handed over and refused apart from
+any fault of the join's file, naming the one thing to take out, or, where
+it couldn't be read, what kept it from being read, which is mended while
+the join's file stays, and
+with two pins more than the run has, the driver for a file nothing marks
+(`merge.default`) and no merge that makes each file anew by its filters
+(`merge.renormalize`), either of which would start a program of the
+repository's. Neither key is read, so no way of writing one gets by. A
+run's own clone sets neither, so what makes git here join the two
+otherwise than a run did is what neither pins: a config git reads here,
+as where it has git find no renamed file, or another git. Such a join is
+refused as naming a tree git doesn't make here, or one where git makes
+none, apart from a fault of its file: with that cause, the command that
+names each place that sets it, and the file taken out only where nothing
+does (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
 the settings the plain merge pins, set otherwise in the tree's git, said
@@ -281,6 +298,71 @@ where the no couldn't be written, which is said after the refusal. An asker
 inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
+
+A later ask of a head whose status is a yes that names its main reads
+that main back, and keeps the yes with nothing built or weighed where
+main has since moved no path the head moves, or only pages among them
+that git joins clean (`tools/merge-net/src/ready/pull/still.rs`). A page
+here ends in `.md`, still stands on main, is none of `AGENTS.md`,
+`AGENTS.override.md`, `CLAUDE.md` and `SKILL.md`, is not
+`docs/glossary.md`, lies under no folder named `tests`, and is named by
+no line of code in what the head and main make joined: a quoted path
+after `include_str`, `include_bytes` or `readFile` that leads to it from
+the naming file's folder, or a path written out from the tree's top,
+from a folder above the naming file, or from that file's folder by `./`
+or `..` (`tools/merge-net/src/ready/pull/still/page.rs`). A page in a
+crate or under `harness/` is one, where a yes that stands past a move of
+main within one ask takes neither. A path main holds as the head's merge
+base did is no move. The yes is said in one line with both mains and the
+pages, kept as any answer is, and the status is left naming the main the
+head was weighed at. It comes after the refusals that cost nothing: a
+head main holds, one that crosses main, a pull request held, a file on
+the person's side nobody read; and a critical finding a round left since
+still refuses. Anything else has the head weighed as before, told which
+path it was or what else.
+
+A kept yes is let go, and the head weighed, where main has since moved
+a judge, whatever the head moves: a path
+`harness/scripts/judged-by-main.txt` names, read from main's copy, or
+one of merge-net's own lists, `tools/merge-net/must-run.txt`,
+`tools/merge-net/his-side.txt`, a `.json` in
+`tools/merge-net/quarantine/` or a `.pi/merge-gate*.json`
+(`tools/merge-net/src/ready/pull/still/judge.rs`).
+A pass made before such a move met another judge than the one its head
+lands under.
+Where main's list of judges can't say, a head that moves a path under
+`harness/` is let go where the list may hide a judge among main's
+moves, and no other head is.
+A head that moves a path under `mycelium/` or `modules/mycelium/`, and
+no other head, is let go too where main has since moved what the
+crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
+`mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
+`mycelium/scripts/writers-gate-address.sh`,
+`mycelium/scripts/writers-gate-watched.sh`,
+`mycelium/scripts/writers-gate-held.sh` or
+`tools/merge-net/left-to-the-gate.txt`.
+A head that adds a script to one of those gates adds it to that list.
+
+What that gives up: the status is taken at its word, and any login that
+may push can write one, so a yes written with no ask stands here too.
+The checks that judge the whole tree are not built, as they are at every
+merge a head is weighed for: a held count whose room other merges took
+since the yes is crossed by the head that stands on it, and the net says
+so after. A page a program reads by a path the search can't see, one
+built from parts or a folder read whole, lands joined and unread until
+main's own run, and one revert cures it.
+Main's other moves are asked nothing unless they judge, a lock or the
+flake's own file among them.
+A move under `tests/rules/` alone lets no yes go, since a held figure
+moves with every fold and a stop there would let go nearly every kept
+yes: main's own run says a red there after the merge, and one revert
+cures it.
+Nor does a move of merge-net's own source, though a newer `ready` may
+refuse what an older one passed: it moves many times a day, a head that
+moves it merges with no other merge under way, and one revert cures a
+yes the newer tool would have refused.
+A yes of any age stands, and a pull request made a draft since the yes
+isn't marked ready again.
 
 A head that moves a file under `mycelium/` merges on its writers' gate as
 well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
@@ -778,7 +860,14 @@ README doesn't count, and a line its owner ends with a `?` of its own, as
 unread, counts all the same. Such a head wants a commit status named
 `his-side/read`, a yes,
 which a reader writes with `merge-net his-side-read SHA ID`, the commit by
-its forty hex digits and the id of the message that says it was read. The
+its forty hex digits and the id of the message that says it was read; with
+`--no` the reader writes its no, which takes a yes on that commit back. A
+his-side reader is a session outside the fence, named by the session that
+holds the say on what reaches the person; a writer asks one by a need put
+to the mesh about "his-side read" with the head's whole name, and
+`merge-net needs` says so of a head that will be asked, while its gate
+runs. A reader inside the fence says its yes by question to one outside
+it, who writes it. The
 yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files
@@ -786,11 +875,18 @@ since the commit read left it, the read stands no more, whether the head
 is behind that main or took it in and kept its own side, and the head that
 holds main's move is read. The
 newest commit that bears a status speaks, so a reader's no on a later
-commit isn't passed over. The refusal names the files and the command, and
+commit isn't passed over, and every status of a commit is asked for, a
+page after another. The refusal names the files and the command and says
+who a reader is, and
 `ready` says `his-side: asked` with the count of files, and the commit a
-yes stands on where one does. Nothing is asked of a head that moves no
+yes stands on where one does, with who wrote it and its id. Nothing is
+asked of a head that moves no
 listed file, nor of one whose every commit over
-main undoes a merge main holds by exactly what that merge changed. A head
+main undoes a merge main holds by exactly what that merge changed: a
+landing, a merge on main's own line of first parents. A merge that took
+main into a branch which later landed is in main too, and undoing it would
+drop main's changes, so such a head is read; so is the revert of a landing
+that was squashed, which is no merge. A head
 that adds lines to the list is asked nothing; one that strikes or changes
 a line is asked a read as for a listed file, since the file the line named
 is asked of no more once it lands. The list is held to the tree where a
@@ -798,8 +894,27 @@ head moves it or a file on it: a line the head adds, or whose file it takes
 away, must name a path the head holds, or end with a `~` of its own that
 marks it as still to come, and the head is refused with the lines that
 wouldn't.
-Statuses that can't be read are no yes. What this gives up: a head made
-again on a newer main is a new commit and is read again, and a checkout
+Statuses that can't be read are no yes.
+
+A head made again on a newer main, stacked anew or squashed is a new
+commit with none of its own under it, so no status is found for it. Its
+yes is carried to it with `merge-net his-side-read NEW ID --carried OLD`,
+both commits by their forty hex digits, which anyone may run and the tool
+holds: the yes is written on the new head, saying the id and the commit it
+was carried from, only where the old head's own newest status is a yes,
+the listed files the new head moves are those the old one moved, each the
+same in both, and main has moved none of them since the old head left it.
+Otherwise it is refused with which of those fails, and the head is read
+again. Git must hold the old head, which it does where it was fetched
+(`tools/merge-net/src/ready/pull/his_side/carry.rs`).
+
+What this gives up: a carry is asked by hand, since nothing but GitHub's
+own record of a push names the commit a head was before; the files are
+told by the list as main has it now, so a file listed after the read,
+which the head moves, is covered by a yes that was never asked of it; no
+more than ten
+commits are asked of GitHub, newest first, and a head with more is told
+that none of those bears a read, and a checkout
 whose origin isn't the watched repository reads no status, so such a head
 gets no yes there (`tools/merge-net/src/ready/pull/his_side.rs`).
 

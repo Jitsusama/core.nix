@@ -103,18 +103,31 @@ word that the steer's line says the person typed it. A session reads
 `typed` as the person's own say, and a process of their account can
 arrange what tells a process as the person's login: it writes a unit
 that their service manager then starts as one declared. So a sprout
-says `typed_here` only from a session the person signed in to at the
-machine's own screen and keys: its asker's control group is the
-scope the machine made for that login, outside the tree of their
-service manager, and the record the machine keeps of that login,
-which no process of the account writes, names the console of the
-machine it sits at, says it is a person's and says it came from no
-other machine. A sprout
-that says it from a service, from a scope below that manager, as a
-window the person opened runs in, from a login made over a link or
-by the clock, on a machine that reads no control groups, or where
-either can't be read is refused as one whose login the node can't
-see, and starts nothing. Known wrong: a process that runs commands
+says `typed_here` in two ways and no other. From a session the
+person signed in to at the machine's own screen and keys: its
+asker's control group is the scope the machine made for that login,
+outside the tree of their service manager, and the record the
+machine keeps of that login, which no process of the account writes,
+names the console of the machine it sits at, says it is a person's
+and says it came from no other machine. Or as the program the node
+proves asks for the surface the sprout names (`surface`, The
+Socket): the one program this machine declares as proving its
+surfaces, in the unit declared for it, where the node sees it run as
+the person's login, a login that a machine no person works on never
+has. A surface with a prompt of its own asks so, since none runs in
+the scope of a login at the machine's own screen and keys, and the
+program says it only of such a surface. This second way is the
+proof a steer's `typed` stands on. Known wrong: this way holds
+against habit and mistake alone, not against a process of their
+account that no fence holds: such a one can set itself in that unit
+and run that program, or ask that program as a surface does. A
+sprout that says it from any other service, from a scope below that
+manager, as a window the person opened runs in, from a login made
+over a link or by the clock, naming as its surface the command's
+own word (`command`) or one the node doesn't prove, on a machine
+that reads no control groups, or where either can't be read is
+refused as one whose login the node can't see, and starts nothing.
+Known wrong: a process that runs commands
 inside such a login's own scope, as a terminal multiplexer's server
 started there does, says it from that scope. The mark is
 taken back where the start began nothing on this machine: one

@@ -1,0 +1,105 @@
+/**
+ * The words a close held for the person's word says of why the hypha
+ * is read as theirs.
+ *
+ * They sit beside the seal (`../verbs/seal-asked.ts`) and not in it:
+ * that file reads who a hypha is whose and holds its close, and is
+ * kept under the length a file may reach without saying why. What
+ * a hypha that stays open with no row is told sits here too.
+ */
+
+import { saidSeal } from "../../../lib/core/quest/said.ts";
+import type { AfterAsk } from "../../../lib/internal/quest/sessions/only-answered.ts";
+
+/** Why a hypha is held as the person's: how its refusal opens, and its row's «since». */
+export interface HeldAsTheirs {
+	readonly opens: (named: string) => string;
+	readonly since: string;
+}
+
+/**
+ * When a line was written, to the second, as a row and a record say
+ * it in place of the line's words, which neither shows.
+ */
+export function stampOf(at: number | undefined): string {
+	return at === undefined
+		? "at a time its log doesn't say"
+		: `at ${new Date(at).toISOString().slice(0, 19)}Z`;
+}
+
+/**
+ * Why a hypha is held as the person's by what its sessions' logs say
+ * of them, `by`, or nothing where they say nothing. Where only words
+ * said after a session asked them something hold it, the refusal and
+ * the row say so and the second of the newest such line: a row for
+ * words that only answered costs them one press, and is counted by
+ * that sentence (VV0WMB's ruling, 17 December).
+ */
+export function heldByLine(
+	by: "wrote" | "unread" | AfterAsk | undefined,
+): HeldAsTheirs | undefined {
+	if (by === undefined) return undefined;
+	if (typeof by === "string") return HELD_AS_THEIRS[by];
+	const when = stampOf(by.afterAsk);
+	return {
+		opens: (named) =>
+			`${HELD_AS_THEIRS.wrote.opens(named)} after it asked them something, in a line written ${when}`,
+		since: `${HELD_AS_THEIRS.wrote.since} after it asked you something, ${when}`,
+	};
+}
+
+/**
+ * How nobody's hypha is named to the session that would close it:
+ * `named` stays open, with no row. With `onIt` false no node was asked.
+ */
+export function namesNobody(
+	named: string,
+	action: "conclude" | "retire",
+	onIt: boolean,
+): string {
+	const node = onIt
+		? "its node doesn't say they asked its start"
+		: "no node was asked whether they asked its start, since this session is none of its own";
+	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in its sessions, and ${node}. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${saidSeal(action)} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
+}
+
+/**
+ * What the session that would close `named` is told where the person
+ * may have written in a session of it whose log this machine can't
+ * read: it stays open, with no row. On 17 December such a row had
+ * rung them for 1 of 85 open hyphae cells asked for on one worker
+ * machine, over a log nobody there could read, and a maybe is no
+ * reason to ask them (VV0WMB's ruling that day). The log's reader is
+ * the machine that keeps it, so the close is asked there.
+ */
+export function maybeTheirs(
+	named: string,
+	action: "conclude" | "retire",
+): string {
+	return `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them. Ask a cell on the machine that keeps that session's log to ${saidSeal(action)} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+}
+
+/**
+ * Why a hypha is held as the person's: how the refusal that holds
+ * `named` opens, and what its row says after its own «since».
+ */
+export const HELD_AS_THEIRS = {
+	asked: {
+		opens: (named: string) => `The person asked for ${named}`,
+		since: "you asked for this hypha",
+	},
+	start: {
+		opens: (named: string) =>
+			`The person may have asked for ${named}: its record names no asker, and this session's node names no cell as the one that asked its start`,
+		since: "you may have asked for it",
+	},
+	unread: {
+		opens: (named: string) =>
+			`The person may have written in a session of ${named}: one of its sessions has no log this machine can read`,
+		since: "you may have written in one of its sessions",
+	},
+	wrote: {
+		opens: (named: string) => `The person wrote in the session of ${named}`,
+		since: "you wrote in its session",
+	},
+} as const;

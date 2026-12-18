@@ -87,11 +87,15 @@ async fn a_sprout_that_asks_for_a_fence_other_than_the_strict_one_is_refused_who
 
 /// Who skiff's book of starts says asked its newest start, once
 /// skiff, asked by an agent in the agent fence, has answered a
-/// sprout that says `fence` where one is given.
+/// sprout from the cell HARBOR that says `fence` where one is given.
 async fn booked_as_asked_by(fence: Option<&str>) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = forking_skiff(dir.path(), &[], By::Agent(Kind::Fence));
-    let sprouting = skiff.sprouted_within(asking_for(dir.path(), fence), Duration::from_millis(20));
+    let asked = Sprout {
+        from: Some("HARBOR".to_owned()),
+        ..asking_for(dir.path(), fence)
+    };
+    let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
     let answered = tokio::time::timeout(PATIENCE, sprouting).await;
     assert!(
         answered.is_ok(),

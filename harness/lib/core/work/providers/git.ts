@@ -6,13 +6,14 @@
  * worktree beside the state directory, detached at a commit for a
  * snapshot or on its branch for a worktree.
  *
- * It deliberately does not clone. A repo known only by a remote is
- * refused with the remote named, because a clone of an unasked-for
- * repo can be enormous and quietly spending ten minutes on one is a
- * surprising thing for a tool to do on its own. Saying what is
- * needed leaves the choice with whoever knows how big it is; a
- * downstream provider that knows a particular repo can serve it
- * without asking.
+ * It deliberately does not clone. A repo asked for with no checkout
+ * named is cut from the one the machine keeps of it, proven by its
+ * origin (`../kept-checkout.ts`); one kept nowhere is refused with
+ * its clone and the call that then works, because a clone of an
+ * unasked-for repo can be enormous and quietly spending ten minutes
+ * on one is a surprising thing for a tool to do on its own. That
+ * leaves the choice with whoever knows how big it is; a downstream
+ * provider that knows a particular repo can serve it without asking.
  */
 
 import { readdirSync, realpathSync } from "node:fs";
@@ -20,12 +21,16 @@ import { statfs } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { displayPath } from "../../../ui/path.ts";
 import { type Exec, run } from "../../exec/index.ts";
-import { withoutCredentials } from "../../remote/index.ts";
 import { fullRefRefusal } from "../author.ts";
 import { folderStands } from "../being-cut.ts";
 import type { TreeProvider } from "../broker.ts";
 import { ownReal, wayRefused } from "../confined.ts";
 import { FETCHED_LATELY_MS, refreshStart } from "../fresh-start.ts";
+import {
+	type RepositoryHome,
+	unplacedRefusal,
+	withKeptCheckout,
+} from "../kept-checkout.ts";
 import { dropMergedBranch } from "../merged-branch.ts";
 import { oddCheckoutIn, pathsGitReadsFor } from "../odd-checkout.ts";
 import { oddLockIn, oddLockWords } from "../odd-entries.ts";
@@ -488,7 +493,14 @@ export function createGitTreeProvider(deps: {
 	 * there removes. Nothing is asked, and they go, where none is given.
 	 */
 	standsIn?: (folders: readonly string[]) => Promise<boolean>;
+	/**
+	 * The folders the machine's settings name as homes of repositories,
+	 * where a checkout is looked for when an ask names none. Asked only
+	 * then, and none where it isn't given.
+	 */
+	homes?: () => readonly RepositoryHome[];
 }): TreeProvider {
+	const homes = () => deps.homes?.() ?? [];
 	const subvolumes = deps.subvolumes ?? onBtrfs;
 	const root = rootKeeper(deps.stateDir);
 	const top = deps.confined;
@@ -512,16 +524,9 @@ export function createGitTreeProvider(deps: {
 
 		async ensure(request, options) {
 			const exec = execOf(options?.signal);
-			const source = treeSource(request.repo);
-			if (source.kind === "unknown") {
-				throw new Error(
-					`Nothing is known about where ${request.repo.key} lives, locally or by remote, so there is nowhere to cut a tree from.`,
-				);
-			}
-			if (source.kind === "clone") {
-				throw new Error(
-					`${request.repo.key} is known only as ${withoutCredentials(source.remoteUrl)}, and cloning a repo you did not ask for can take a very long time. Clone it yourself, or register a provider that knows this repo.`,
-				);
+			const source = treeSource(withKeptCheckout(request.repo, homes));
+			if (source.kind !== "checkout") {
+				throw new Error(unplacedRefusal(request, homes()));
 			}
 
 			const path = join(deps.stateDir, treeIdentity(request).key);
@@ -629,7 +634,7 @@ export function createGitTreeProvider(deps: {
 						path,
 						standing,
 						request.intent,
-						request.repo.localPath,
+						source.path,
 						await commonDirOf(exec, source.path),
 					),
 				);

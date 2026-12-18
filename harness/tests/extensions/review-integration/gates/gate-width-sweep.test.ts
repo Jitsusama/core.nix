@@ -66,7 +66,7 @@ const GATES: [string, () => Parameters<typeof gateLines>[0]][] = [
 		"edit",
 		() =>
 			editPanel({
-				label: "quay/wharf#2000980 · elsewhere",
+				label: "quay/world#2000980 · elsewhere",
 				edits: {
 					body: { action: "set", value: BODY },
 					labels: { action: "add", value: ["risky", "needs-a-second-look"] },
@@ -77,7 +77,7 @@ const GATES: [string, () => Parameters<typeof gateLines>[0]][] = [
 		"close",
 		() =>
 			closePanel({
-				label: "quay/wharf#2000980 · elsewhere",
+				label: "quay/world#2000980 · elsewhere",
 				comment: BODY,
 			}),
 	],
@@ -92,7 +92,7 @@ const GATES: [string, () => Parameters<typeof gateLines>[0]][] = [
 					comments: [],
 					itemIds: [],
 				},
-				"quay/wharf#2000980 · elsewhere",
+				"quay/world#2000980 · elsewhere",
 			),
 	],
 ];

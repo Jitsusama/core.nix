@@ -203,13 +203,23 @@ name.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by
-  hand keeps none for the boot, so one tried beside the machine's own
-  writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own. Its status is another
-  matter: a guard tried by hand writes the account's where the
-  account's own does, on a Mac whatever the environment says while
-  macOS names the account's folder, unless its config leaves
-  `status_file` off.
+  hand keeps none for the boot and, unless its config leaves
+  `status_file` off, writes its status as `status.json`
+  in the folder named, where the machine's guard so tried listens too,
+  at `socket`: so one tried beside the machine's own writes nothing
+  where that one reads and takes no socket of its. No command reads a
+  status there, which is on a disk and so outlasts the boot, and no
+  account's guard asks a socket there: a machine's guard so tried is
+  spoken for by none, and takes the store's disk up by its own
+  judgement beside the one that runs. An account's guard so tried
+  still asks the machine's own, as the account's own does, so its asks
+  are that guard's to do and share its turn with the account's own.
+  The guard's own folder named by hand is a trial like any other. The
+  socket is opened to every account by its name, so the machine's
+  guard is tried only in a folder no other account can write; one
+  whose socket can't be bound, as where the folder's path is too long
+  for a socket's name, fails at its start, naming the socket. A state
+  moved by the environment alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -522,22 +532,77 @@ name.
   the log say so, by the folder and why, as of records that won't
   list; the others keep with no line. A guard that finds no folder
   of hyphae beside a record unread so says, for that survey, that
-  the folder was lost, on an account that never made one too. Known
-  and left: a host's roster and a broker's record the same fault
-  keeps from being read still read as holding nothing.
+  the folder was lost, on an account that never made one too. A
+  host's roster the same fault keeps from being read says nothing
+  likewise, as does a folder of rosters that is there and won't
+  list: a conversation whose host restarted lives by its roster
+  alone, so no tree is idle or nobody's, any hypha may be worked
+  on, every hypha going is lived on, and each tree a broker's
+  record names is held, until the rosters read
+  (`workspaces::hosted_in`). A broker's record unread so, or a
+  folder of them that is there and won't list, may name any tree
+  and a holder that runs: until they read no tree is nobody's, no
+  tree's build is finished whatever its hypha or its branch says,
+  and every build and store root keeps as one a live session works
+  beside (`workspaces::held_trees`), which the same line of the log
+  says by the records' folder: at the next survey it names that
+  folder and, of each source's sessions' records, rosters and
+  markers, the first unread, with why, and says of all alike that
+  builds are kept as a live session's until it reads. A folder of either that is a link to one that
+  is gone is there and won't list, and a file of either that a
+  fault that stays keeps unread makes its folder read short by
+  the file's name, where a torn one is left out. A snapshot such
+  a record names is kept as any tree is. Known and left: a finished
+  hypha's tree first found spent while the records don't read has
+  its own pass then, which takes nothing, and its build waits for
+  the disk's next upkeep once they read. So does the build of a
+  tree taken up and left again within a stop whose looks read no
+  record: found spent before the stop, it stays as found, where
+  dropped every tree spent before would be walked again once the
+  files read.
   The same fault at the
   folder's listing reads no marker at all, as does any that fails
   it, at its start or part way, a link to a folder that is gone
-  among them: a daemon then holds what its readings before held
-  for as long as the listing fails, and the five minutes a woken
+  among them. A listing so short reached no marker and says
+  nothing of who is parked, and a parked session lives by its
+  marker alone: a guard started while the folder wouldn't list,
+  with no reading before it, read each as ended. So until the
+  folder lists no tree is idle or nobody's, any hypha may be
+  worked on, every hypha going is lived on and each tree a
+  broker's record names is held (`workspaces::resting`), as with
+  rosters that don't read, and the log's line of what won't read
+  names the markers' folder and why where the source's sessions'
+  records read, once, and once more at the survey after it lists.
+  What a look found spent before such a reading stays as found
+  through it, each tree still there: dropped, every tree nobody
+  holds or an idle hypha lists read as ended anew once the folder
+  listed, and was walked again for a listing that failed one look.
+  A daemon keeps besides what its readings before held
+  for as long as the listing fails, so the five minutes a woken
   session's hold lingers count from the first whole reading that
   finds its marker gone (`parks::Lingering`). Known and left: no
-  week ends what is held so, and no line says it is, beyond the
-  survey's count of markers that told less; and a reading with
-  none before it holds nothing, so a session parked while the
-  listing fails, any session of a guard started under the fault,
-  and every session at an account's command keep what a guard
-  that read no marker kept. What
+  week ends what is held so, and a fault that stays, a file where
+  the folder goes say, holds until a hand mends it. A folder of
+  markers, of sessions' records, of rosters, of brokers' records
+  or of hyphae that lies past a link to one that is gone, as
+  under a state folder kept on a volume that isn't mounted, is
+  there as that link is and won't list (`parks::there`): read as
+  no folder, it said nobody parked, no session living and no tree
+  held. One under a folder that is there, or under none, is no
+  folder still, since nothing tells that from a machine the
+  harness never ran on. Known and left: a volume's mount point
+  left standing empty while the volume isn't mounted is a folder
+  that is there, so what lay under it reads as no folder. A
+  roster, a session's record and a broker's record are opened as
+  a marker is, once, through no link and waited on by nobody, and
+  read no further than 4 MiB (`workspaces::whole`): a pipe left
+  in any of the three folders stopped the guard at that step with
+  nothing in its log. What stands there that is a link, to
+  something or to nothing, a pipe, a socket, longer or unreadable
+  says nothing anybody can read, so its folder reads short by the
+  entry's name until a hand takes it away, under whatever name
+  among the sessions' and the brokers' records, which are read
+  by every name; a folder left there holds nothing, as before. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
@@ -1496,7 +1561,23 @@ name.
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed as a writer found with no record is,
   once every disk it has a file open on has room, rather than
-  left stopped with nothing ever thawing it. A freeze's or a thaw's
+  left stopped with nothing ever thawing it. A guard out of open files
+  can't list such a writer's files, or say which disk one lies on:
+  where a fault of the moment keeps it from them, none it read is on
+  a disk still short and a disk watched is short, the writer stays
+  frozen where it is until they read, which the log warns of as it
+  begins and a day on (`unrecorded::holds_on`), and its files are
+  asked for again a minute on, not at each step; read as having none
+  open, it was thawed onto the disk it was frozen for. With room on
+  every disk watched it is thawed, wherever the file lies. Known and
+  left: a file whose own filesystem answers so for good holds its
+  writer for as long as a watched disk is short, until its owner
+  thaws it; and the line keeps the fault the hold began with for its
+  day. Known and left: a freeze asks the
+  same of a writer that runs, takes one whose files won't read as on
+  no disk for that step, and asks again at the next; and a pass told
+  which other disks a thaw waits on is told those that read. A freeze's
+  or a thaw's
   journal line the disk refuses goes in the log instead and the step
   goes on, as a pass's lines do, so a thaw keeps every writer it left
   frozen. A step that changes what's frozen saves at once, and any save
@@ -3038,8 +3119,17 @@ name.
   where the last watch found one is warned of as a folder no
   longer, and not said to have answered: where no other
   folder of the guard's lies on its disk, that disk is watched
-  no longer from that step, and with no failure of it open it
-  goes with no line of its own. A folder the last watch found
+  no longer from that step, which a plain line of the log says
+  where no failure of it is open: a folder removed or moved to
+  another disk takes its disk out of the watch as readily, and
+  unsaid, the disk stopped being measured, forecast and cleared
+  with nothing to tell when (`watching::says`). Where another
+  disk answers at its place by then and is watched there, the
+  line says that in place of that no folder lies on it; and a
+  disk watched again at a place whose disk was said to go is
+  said to be, once, so the log never ends on a disk watched no
+  longer that the status shows. A folder the last
+  watch found
   none at didn't go, and its look answers as any does. Held as
   out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
@@ -3892,7 +3982,39 @@ name.
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is or a newer change takes its
   place, a writer still frozen told before that change, since a
-  freeze is told only at the step that makes it. What stands to be told now, once
+  freeze is told only at the step that makes it. A notice its person
+  put away isn't shown again until the guard has something else to
+  tell: until what it is about changes, or its urgency does. What a
+  notice is about is its summary and what its words ask of them (to
+  delete something, to read the journal, or nothing yet), read off
+  those words, or which freeze it tells, since each freeze is told
+  whatever was put away. On a disk left critically full it came back
+  at each finished pass, with nothing changed but the pass's figures.
+  Everything put away stays so until a notice is withdrawn, through
+  other notices shown since, so a disk that goes between two states
+  brings neither back once each was put away. The guard listens for
+  the notification server's word that a notice closed
+  (`NotificationClosed`, from the server's name alone) and takes it
+  in at each step and all the while a telling waits for its answer,
+  since a connection left with more of them unread than it queues
+  reads no answer either. A close read before the answer to a
+  replacing is of the notice replaced; a notice that lapsed, or that
+  the server closed for another cause, is shown anew at the next
+  telling, and one withdrawn is over, so the same is shown at the
+  next cause. A bus that won't have the guard listen still shows its
+  notices, as before. Known and left: what was put away is kept by
+  the running guard and its connection alone, so a guard started
+  again, or a session bus dialled afresh, shows what stands once
+  more; a critical ask put away stays away however the figures
+  worsen, until what it asks or the band changes; every pass that
+  failed asks one thing, to read the journal, so another failure
+  after one put away isn't shown; a notice left to lapse on a
+  desktop that closes none is replaced in place as before; and a
+  Mac's guard can't hear one put away, so it tells as before. The
+  journal says once, by its summary, that a notice was put away and
+  isn't shown again until there is something else to tell, since a
+  notice that stops coming otherwise reads as a guard that stopped
+  telling. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
@@ -4121,7 +4243,11 @@ the power and weighs each new look against it.
 - A Linux machine with no battery is on mains whatever its supplies read. A desktop's
   USB port that can give power shows as a supply of the system's, offline for good, and
   read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
-  reads as off the charger with no battery, since `pmset` says so itself.
+  reads as off the charger with no battery, since `pmset` says so itself. A Mac's
+  reading gives `pmset` five seconds and then kills it, as its desktop's commands are:
+  asked with no bound, one that wedges would hold the step and every pass with it.
+  Known and left: one the kill can't end holds the step until the kernel lets it go,
+  and a step that also asks whether power is being saved may wait ten seconds.
 - One look that reads the charger come or gone is doubted until the next agrees. Gone,
   because a dock or a USB supply settling its contract anew reads so for a moment, and
   that look stopped a count or a deduplication under way, the deduplication to begin

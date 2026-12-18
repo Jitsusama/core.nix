@@ -25,7 +25,11 @@ import {
 } from "../../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
+import {
+	type MergeEndings,
+	mergingBackend,
+	panelChange,
+} from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -36,7 +40,7 @@ import {
 const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
-const KEY = "delta:quay/wharf";
+const KEY = "delta:quay/world";
 /**
  * Where these merges are asked from unless a case names its own: a
  * path that is no folder, so what the answer says of the repository's
@@ -50,7 +54,7 @@ const UNDO =
 	"revert deadbeefcafe on main, with -m 1 where it is a merge commit";
 /** What every merge here says of the person's machines: its host is one never asked. */
 const RUNS_YET =
-	"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/wharf is on a host that is never asked what their machines hold of it.";
+	"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it.";
 
 /** What a merge says after it for the person: what undoes it, then where it runs. */
 const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}. ${RUNS_YET}`;
@@ -59,11 +63,11 @@ const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}. $
 const TOLD_LATER =
 	"The person is told when it lands, with your line and what undoes it.";
 
-/** A backend whose merge ends as `ending` says, keeping what each was asked with. */
-function backend(ending: "merged" | "enqueued") {
+/** A backend whose merges end as `endings` says, keeping what each was asked with. */
+function backend(endings: MergeEndings) {
 	return mergingBackend(
 		panelChange(AT, "### 🌐 Situation\n\nIt did not.\n"),
-		ending,
+		endings,
 	);
 }
 
@@ -147,7 +151,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		expect(merges, "it merged").toHaveLength(1);
 		expect(text).toBe(
-			`✔ quay/wharf#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
 		);
 		expect(details).toEqual({
 			ok: true,
@@ -167,7 +171,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 		const { text } = await merged();
 
 		expect(text).toBe(
-			`✔ quay/wharf#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
 		);
 	});
 
@@ -176,12 +180,12 @@ describe("a merge where this machine names no gate for the repo", () => {
 		// where a repo is checked out, and names no gate at all.
 		const { provider } = backend("merged");
 		registerReviewProvider(provider);
-		reviewIs({ repos: [{ match: KEY, path: "/wharf/src/wharf" }] });
+		reviewIs({ repos: [{ match: KEY, path: "/world/src/world" }] });
 
 		const { text } = await merged();
 
 		expect(text).toBe(
-			`✔ quay/wharf#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
 		);
 	});
 
@@ -193,7 +197,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		expect(merges, "it was handed to the queue").toHaveLength(1);
 		expect(text).toBe(
-			`▷ quay/wharf#438 enqueued. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
+			`▷ quay/world#438 enqueued. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
 		);
 		expect(details).toEqual({
 			ok: true,
@@ -203,6 +207,26 @@ describe("a merge where this machine names no gate for the repo", () => {
 		});
 	});
 
+	it("asks again a merge its host refuses because the base moved as it merged, with no gate to hold the head to", async () => {
+		const { provider, merges } = backend((asked) =>
+			asked === 1
+				? {
+						refused:
+							"merging pull request 438 failed: gh: Base branch was modified. Review and try the merge again. (HTTP 405)",
+					}
+				: "merged",
+		);
+		registerReviewProvider(provider);
+
+		const { text, details } = await merged();
+
+		expect(merges, "it merged at the second asking").toHaveLength(1);
+		expect(text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because its base moved as it merged, so the merge was asked again. ${UNGATED} ${UNDONE}`,
+		);
+		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
+	});
+
 	it("says none ran before that it let go of a change it was attached to", async () => {
 		const { provider } = backend("merged");
 		registerReviewProvider(provider);
@@ -210,7 +234,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 		const { text, details } = await merged({}, { attached: true });
 
 		expect(text).toBe(
-			`✔ quay/wharf#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE} Detached, since it is no longer what you are working on.`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE} Detached, since it is no longer what you are working on.`,
 		);
 		expect(details).toMatchObject({ detached: true, mergeGate: "none" });
 	});
@@ -224,7 +248,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 		const { text } = await merged({}, { ctx: turningBack() });
 
 		expect(merges, "turned back, nothing merged").toEqual([]);
-		expect(text).toContain(`⊘ ${UNGATED}\n\n▶ quay/wharf#438`);
+		expect(text).toContain(`⊘ ${UNGATED}\n\n▶ quay/world#438`);
 	});
 });
 
@@ -244,7 +268,7 @@ describe("a merge handed to another, where the repo's gate would refuse", () => 
 
 		const { text, details } = await merged({ handed: true });
 
-		expect(text).toContain("quay/wharf#438 handed to whoever merges it");
+		expect(text).toContain("quay/world#438 handed to whoever merges it");
 		expect(text).not.toContain("gate");
 		expect(details).toEqual({ ok: true, merged: false, handed: true });
 		expect(edits, "the line was written").toHaveLength(1);
@@ -281,7 +305,7 @@ describe("a merge that says nothing of a gate", () => {
 
 		expect(merges, "the gate let it through").toEqual([{ expectedHead: AT }]);
 		expect(said.text).toBe(
-			`✔ quay/wharf#438 merged at deadbeefcafe. ${UNDONE}`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNDONE}`,
 		);
 		expect(said.details).toEqual({
 			ok: true,
@@ -307,7 +331,7 @@ describe("a merge that says nothing of a gate", () => {
 
 		expect(merges, "the gate let it through").toEqual([{ expectedHead: AT }]);
 		expect(said.text).toBe(
-			`▷ quay/wharf#438 enqueued. It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
+			`▷ quay/world#438 enqueued. It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
 		);
 		expect(said.details).toEqual({ ok: true, merged: false, enqueued: true });
 	});
@@ -326,7 +350,7 @@ describe("a merge that says nothing of a gate", () => {
 		}
 
 		expect(merges, "turned back, nothing merged").toEqual([]);
-		expect(text).toContain("▶ quay/wharf#438");
+		expect(text).toContain("▶ quay/world#438");
 		expect(text).not.toContain("No merge gate");
 	});
 

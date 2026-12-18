@@ -340,7 +340,7 @@ async function want(
 			const units = made.said.startsWith("changes/") ? ` ${CHANGE_UNITS}` : "";
 			return refused(
 				record.state === "refused"
-					? `Not taken: the node refused ${made.said}${why}. Nothing is wanted of it now.${units}${refusedWayOn([record], at.peer.stewardedBy, " ")}`
+					? `Not taken: the node refused ${made.said}${why}. Nothing is wanted of it now.${units}${refusedWayOn([record], " ")}`
 					: `Not taken: the node has ended ${made.said}${why}, so it says no more of it. Nothing is wanted of it now.`,
 			);
 		}
@@ -421,7 +421,7 @@ async function read(
 	readNow(sensing.state, records, true);
 	const passed = passedOver(tray.passed ?? 0);
 	return answer(
-		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}${refusedWayOn(records, at.peer.stewardedBy)}`,
+		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}${refusedWayOn(records)}`,
 		{ senses, records },
 	);
 }

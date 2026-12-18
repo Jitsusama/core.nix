@@ -16,7 +16,6 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import {
 	resetUnanswered,
@@ -27,6 +26,7 @@ import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
 import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
 import { announceJobHost, jobStopReason } from "../../../lib/jobs/index.ts";
 import { until } from "../../support/until.ts";
+import { declareApproval } from "../guardian/declared-approval.ts";
 
 const GUARD = "t-job-panel";
 const TITLE = "Send message to #ops";
@@ -42,12 +42,7 @@ const disposers: (() => void)[] = [];
 beforeEach(() => {
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
 	setGuardReportSink(() => {});
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
-	});
+	declareApproval(GUARD);
 });
 
 afterEach(() => {
@@ -131,7 +126,9 @@ describe("a script that asked the person a yes and moved to the background", () 
 		call.abort();
 
 		expect(rowStands(), "the job still asks").toBe(true);
-		expect(standingAsks()).toEqual([{ title: TITLE, guard: GUARD }]);
+		expect(standingAsks()).toEqual([
+			{ title: TITLE, guard: GUARD, since: expect.any(Number) },
+		]);
 	});
 
 	it("loses both the second its job is stopped", async () => {

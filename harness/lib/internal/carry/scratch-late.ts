@@ -105,13 +105,7 @@ import {
 	recordRead,
 	scratchSaid,
 } from "./arrival-record.ts";
-import {
-	doneFileOf,
-	type Handover,
-	handoverOf,
-	readHandover,
-	sizeIn,
-} from "./handover.ts";
+import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
@@ -239,11 +233,9 @@ function awaitedBy(
 	) {
 		return undefined;
 	}
-	const dir = handoverOf(workspaces, under, from);
-	const handover = readHandover(doneFileOf(dir, session));
-	if (handover?.session !== session || handover.quest !== under) {
-		return undefined;
-	}
+	const done = doneOf(workspaces, under, from, session);
+	if (done === undefined) return undefined;
+	const { dir, handover } = done;
 	const scratch = join(workspaces, under);
 	if (inParts) {
 		const parts = partsNamedIn(handover);
@@ -466,12 +458,16 @@ const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
  * where the record or the word home couldn't be written, each said
  * on stderr; and what an asking that is wrong gets, with its line.
  * An archive the scratch was laid whole from is then taken away, or
- * kept, with a line of its own (scratch-taken.ts).
+ * kept, with a line of its own (scratch-taken.ts). `before` is what
+ * a laying ahead of this one, of the session's parent
+ * (parent-late.ts), couldn't write or say home: said on stderr with
+ * the rest, and counted as they are.
  */
 export function laysAsked(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
 	at: { readonly workspaces: string; readonly room: boolean },
+	before: readonly string[] = [],
 ): never {
 	const { session, ...others } = values;
 	const more = Object.values(others).some((word) => word !== undefined);
@@ -505,6 +501,7 @@ export function laysAsked(
 				: { kind: "archive", session, taken: false, why: took.why },
 	].filter((line) => line !== undefined);
 	const unsaid = [
+		...before,
 		...(did === undefined
 			? []
 			: did.did === "home"
@@ -677,13 +674,14 @@ async function within(asked: Promise<void>, forMs: number): Promise<void> {
 
 /**
  * One pi's look for its sessions' late archives: answers, as a run
- * of `session` begins, what that run is told and the time it is told
- * of, or nothing. The arrival's record is read once for each session
- * the pi runs and again as an asking ends; the archive is looked for
- * at each run until it is asked for, which is once; and the run is
- * held {@link HELD_FOR_MS} at the most, `heldMs` where said, for an
+ * of `session` begins or goes on to another turn, what that run is
+ * told and the time it is told of, or nothing. The arrival's record
+ * is read once for each session the pi runs and again as an asking
+ * ends; the archive is looked for at each look until it is asked
+ * for, which is once; and the run is held {@link HELD_FOR_MS} at the
+ * most, `heldMs` where said, the look's own before the pi's, for an
  * asking under way that lays an archive or says a word home; the
- * first run to go on past that while one is laid is told so, with
+ * first look to go on past that while one is laid is told so, with
  * no time. `told` says whether the session's log already holds the
  * telling of a time. An archive the scratch was laid whole from is asked for the
  * same way, to be taken away, which holds no run: it tells one
@@ -705,11 +703,12 @@ export function lateArchives(at: {
 }): (
 	session: string,
 	told: (at: string) => boolean,
+	heldMs?: number,
 ) => Promise<{ readonly said: string; readonly at?: string } | undefined> {
 	const lays = at.lays ?? laysByName;
 	let looked: string | undefined;
 	let watched: Watched | undefined;
-	return async (session, told) => {
+	return async (session, told, heldMs) => {
 		try {
 			if (looked !== session) {
 				looked = session;
@@ -738,7 +737,7 @@ export function lateArchives(at: {
 				watch.laying = asked.then(ended, ended);
 			}
 			if (watch.laying !== undefined && watch.held) {
-				await within(watch.laying, at.heldMs ?? HELD_FOR_MS);
+				await within(watch.laying, heldMs ?? at.heldMs ?? HELD_FOR_MS);
 				if (watch.laying !== undefined) {
 					const { untold } = watch;
 					watch.untold = undefined;

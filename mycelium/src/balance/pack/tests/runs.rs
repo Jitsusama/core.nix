@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Machine, lacking, machine, pack, pressed};
+use super::{Machine, lacking, machine, pack, pressed, refusing};
 
 mod laden;
 
@@ -40,6 +40,55 @@ fn a_machine_that_takes_runs_alone_is_weighed_and_goes_first_when_idle() {
         (&pack["emptiest_first"], &pack["fewer"]),
         (&json!(["tern", "wren", "osprey", "skiff"]), &json!(2)),
         "holding no session each leads those that could go, and both may go together"
+    );
+}
+
+/// `machine` declaring that it takes runs alone, under the key a
+/// machine says so by, beside what `machine` declares already.
+fn alone(mut machine: Machine) -> Machine {
+    use crate::declared::{Effect, Taint};
+    let declared = machine.declared.get_or_insert_with(Default::default);
+    declared.taints.push(Taint {
+        key: "runs-alone".to_owned(),
+        effect: Effect::Never,
+        why: "kept for runs by its own word".to_owned(),
+    });
+    machine
+}
+
+/// Osprey and skiff take sessions; tern declares that it takes runs
+/// alone and wren says so beside what a session there would lack.
+#[test]
+fn a_machine_that_declares_it_takes_runs_alone_is_weighed_as_one_that_lacks() {
+    let sessions = [
+        machine("osprey", 0, 0.0, 40, 2),
+        machine("skiff", 0, 0.0, 40, 3),
+    ];
+    let beside = |tern: Machine, wren: Machine| {
+        let [osprey, skiff] = sessions.clone();
+        pack(&[osprey, skiff, tern, wren])
+    };
+    let idle = |name: &str| machine(name, 0, 0.0, 40, 0);
+    let said = beside(alone(idle("tern")), alone(lacking(idle("wren"))));
+    assert_eq!(
+        (said.get("refusing"), &said["weighed"], &said["verdict"]),
+        (
+            None,
+            &json!(["osprey", "skiff", "tern", "wren"]),
+            &json!("one_fewer")
+        ),
+        "runs go to each still, so both are weighed and neither is named apart"
+    );
+    assert_eq!(
+        said["emptiest_first"],
+        json!(["tern", "wren", "osprey", "skiff"]),
+        "holding no session each leads those that could go"
+    );
+    let held = beside(alone(refusing(idle("tern"))), lacking(idle("wren")));
+    assert_eq!(
+        (&held["refusing"], &held["weighed"]),
+        (&json!(["tern"]), &json!(["osprey", "skiff", "wren"])),
+        "tern refuses by a key of its own too, so nothing goes there"
     );
 }
 

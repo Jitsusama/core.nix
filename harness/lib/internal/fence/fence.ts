@@ -93,7 +93,7 @@ import { boundConfigHome, within } from "./fence-config-home.ts";
 import { DEV_SETTINGS, type DevCopies } from "./fence-dev.ts";
 import { DISK, type Disk } from "./fence-disk.ts";
 import { DOCKER_CONFIG, dockerArgs } from "./fence-docker.ts";
-import { GCLOUD_DOOR } from "./fence-gcloud-door.ts";
+import { doorArgs, type MachineDoor, socketsElsewhere } from "./fence-doors.ts";
 import {
 	GCLOUD_KEY,
 	GCLOUD_KNOWN_HOSTS,
@@ -248,21 +248,6 @@ const JOBS_BROKER = "daemons/jobs-broker.sock";
 /** Where the system's SSH settings are, which the fence's copy stands in for. */
 export const SYSTEM_SSH_CONFIG = "/etc/ssh/ssh_config";
 
-/** Name lookups' socket, which every fence reaches. */
-const NAME_LOOKUPS = "/run/nscd/socket";
-
-/**
- * Sockets outside the runtime folder `place` may reach: name lookups,
- * and a room's gcloud door (`fence-gcloud-door.ts`), where none is laid
- * passed over by landrun's --ignore-missing. A language server's fence
- * never reaches the door, since the door acts as the person; the strict
- * fence draws its own sockets (`strict-rules.ts`), and it is not among
- * them; a run laying the nest hides it (`fence-nest.ts`).
- */
-function socketsElsewhere(place: FencePlace): readonly string[] {
-	return place.served ? [NAME_LOOKUPS] : [NAME_LOOKUPS, GCLOUD_DOOR];
-}
-
 /**
  * What must never be reachable inside, as paths from the runtime folder
  * (a trailing `*` for any name it begins) or absolute. The fence lets
@@ -368,6 +353,8 @@ export interface FencePlace extends Worktrees {
 	readonly runtimeDir: string | undefined;
 	/** Drawn for a language server: of `LET_THROUGH`, only Nix's door. */
 	readonly served?: boolean;
+	/** The doors the machine lays, each at its name (`fence-doors.ts`). */
+	readonly doors?: readonly MachineDoor[];
 	/** Where quests' scratch folders live, and this session's quest's own. */
 	readonly scratch?: OwnFolders;
 	/**
@@ -624,8 +611,8 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 	if (place.runtimeDir) {
 		args.push("--perms", "0700", "--tmpfs", place.runtimeDir);
 		// Straight after the emptying, so every door laid below goes over
-		// a grant that would reach it.
-		args.push(...granted);
+		// a grant that would reach it, and over a machine's door.
+		args.push(...granted, ...doorArgs(place, disk));
 		// Read-only, which a connect doesn't need written: bound writable,
 		// the proxy's folder could be emptied and a command listen in the
 		// proxy's place for every other session's signing (JMJ7J4).

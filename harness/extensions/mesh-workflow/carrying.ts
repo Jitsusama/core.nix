@@ -96,12 +96,14 @@ import {
 } from "../../lib/internal/carry/notes.ts";
 import {
 	alongTaken,
+	type StartedIn,
 	startGoesFor,
 	type Taken,
 	type TreeLeft,
 	tellOfLeft,
 	treesTakenBy,
 } from "../../lib/internal/carry/quest-trees-along.ts";
+import { rollsFor } from "../../lib/internal/carry/rolls-here.ts";
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
 	type Going,
@@ -169,7 +171,7 @@ export type CarriedContext = Pick<
 >;
 
 /** Where carrying looks, given in tests. */
-export interface CarryingPlaces extends StandsFrom {
+export interface CarryingPlaces extends StandsFrom, Pick<StartedIn, "reads"> {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
 	readonly trees?: string;
@@ -697,7 +699,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, ...leavingFrom(places), reads: places.reads },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);
@@ -779,6 +781,7 @@ async function carryWatched(
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
 		...partsFor(going, thisMachine()),
+		...rollsFor(sessions, going.to, going.takes),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
 		pinned: keptSnapshots(),
 		fence: fenceKindOf(places.env ?? process.env),

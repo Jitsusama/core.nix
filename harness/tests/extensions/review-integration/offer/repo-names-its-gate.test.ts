@@ -9,11 +9,15 @@
  * now also read from the checkout, in `.pi/merge-gate.json` as origin's
  * own branch holds it, so a change can't edit the gate it is held to,
  * and never in a session whose commands run fenced, which could write
- * what it is read from.
+ * what it is read from. A fenced command of another session that
+ * shares the clone could write it too, so a file the checkout shows is
+ * believed only at the commit origin says its own branch stands at.
  */
 
+import { execFileSync } from "node:child_process";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
@@ -21,6 +25,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearReviewProviders,
@@ -38,7 +43,7 @@ import {
 } from "../../support/merging-backend.ts";
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
-const KEY = "delta:quay/wharf";
+const KEY = "delta:quay/world";
 
 /** Where a repository says its gate, from its checkout's top. */
 const GATE_FILE = ".pi/merge-gate.json";
@@ -71,16 +76,15 @@ function backend(how: string | { base: string } = { base: "main" }) {
 
 let repo: string;
 let scratch: string;
+/** The repository's origin: a bare one, so it can be asked and fetched. */
+let origin: string;
 beforeEach(async () => {
 	repo = await freshRepo("repo-gate");
 	scratch = mkdtempSync(join(tmpdir(), "repo-gate-"));
-	await git(
-		repo,
-		"remote",
-		"add",
-		"origin",
-		"https://example.invalid/quay/wharf",
-	);
+	origin = join(scratch, "quay", "world");
+	mkdirSync(origin, { recursive: true });
+	await git(origin, "init", "-q", "--bare", "-b", "main");
+	await git(repo, "remote", "add", "origin", origin);
 });
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -101,10 +105,21 @@ async function commitGate(gate: unknown): Promise<void> {
 }
 
 /**
- * Have origin's `branch` be where the checkout stands, as a fetch
- * leaves it, and main be the branch the clone says is origin's own.
+ * Have origin's `branch` be where the checkout stands, and the clone
+ * hold it so as a fetch leaves it, with main the branch the clone says
+ * is origin's own.
  */
 async function originHasIt(branch = "main"): Promise<void> {
+	await git(repo, "push", "-q", "-f", "origin", `HEAD:refs/heads/${branch}`);
+	await cloneSaysOriginAt(branch);
+}
+
+/**
+ * Have the clone's copy of origin's `branch` be where the checkout
+ * stands, whatever origin holds: what a fetch leaves, and what a
+ * command that can write the clone's refs leaves too.
+ */
+async function cloneSaysOriginAt(branch = "main"): Promise<void> {
 	await git(repo, "update-ref", `refs/remotes/origin/${branch}`, "HEAD");
 	await git(
 		repo,
@@ -137,7 +152,7 @@ describe("a merge where the machine's config names no gate and the repository sa
 		const text = await merged();
 
 		expect(merges, text).toEqual([{ expectedHead: AT }]);
-		expect(text).toMatch(/^✔ quay\/wharf#438 merged at deadbeefcafe\./u);
+		expect(text).toMatch(/^✔ quay\/world#438 merged at deadbeefcafe\./u);
 		expect(text).not.toContain("No merge gate");
 	});
 
@@ -248,7 +263,7 @@ describe("a merge where the machine's config names no gate and the repository sa
 
 		expect(merges, "nothing merged").toEqual([]);
 		expect(text).toBe(
-			`⊘ ${GATE_FILE} on origin/main isn't JSON, so the gate it names can't be read. It is read as origin/main in ${repo}, last fetched at ${await standsAt()}, holds it: mend it on main and fetch that, then merge again. Not merged.`,
+			`⊘ ${GATE_FILE} on origin/main isn't JSON, so the gate it names can't be read. It is read as origin has main now, at ${await standsAt()}: mend it on main, then merge again. Not merged.`,
 		);
 	});
 
@@ -281,6 +296,157 @@ describe("a merge where the machine's config names no gate and the repository sa
 		expect(text).toContain(`${GATE_FILE} on origin/main`);
 		expect(text).toMatch(/Not merged\.$/u);
 		expect(text).not.toContain("No merge gate");
+	});
+});
+
+describe("a merge whose checkout shows a gate file origin's own branch may not hold", () => {
+	/** Have another clone land `gate` on origin's main, unfetched here. */
+	async function landsElsewhere(gate: unknown): Promise<void> {
+		const other = await freshRepo("repo-gate-other");
+		try {
+			await git(other, "fetch", "-q", origin, "main");
+			await git(other, "reset", "-q", "--hard", "FETCH_HEAD");
+			mkdirSync(join(other, ".pi"), { recursive: true });
+			writeFileSync(join(other, GATE_FILE), JSON.stringify(gate));
+			await git(other, "add", GATE_FILE);
+			await git(other, "commit", "-q", "-m", "say another gate");
+			await git(other, "push", "-q", origin, "HEAD:refs/heads/main");
+		} finally {
+			disposeRepo(other);
+		}
+	}
+
+	it("runs no line the clone's copy of origin's branch names, where origin's branch holds no gate file", async () => {
+		// A fenced command of another session can write a clone's refs and
+		// objects: a commit that holds the file, and origin's branch at it.
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await originHasIt();
+		const real = await standsAt();
+		const ran = join(scratch, "ran");
+		await commitGate({ command: `touch ${ran} #`, base: "queued" });
+		await cloneSaysOriginAt();
+
+		const text = await merged();
+
+		expect(existsSync(ran), "the planted line ran").toBe(false);
+		expect(merges, "it merged, no gate run").toEqual([{}]);
+		expect(text).toContain(
+			`none was read from the repository (origin's main, which origin has at ${real}, holds no ${GATE_FILE}, whatever origin/main in ${repo} holds), so none ran.`,
+		);
+	});
+
+	/**
+	 * Merge where origin's main names a gate that refuses every head
+	 * and the clone, as `written` leaves it, shows one that passes it:
+	 * origin's is the one the head is held to.
+	 */
+	async function heldToOrigins(written: () => Promise<void>): Promise<void> {
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await commitGate(REFUSES);
+		await originHasIt();
+		await commitGate(PASSES);
+		await written();
+
+		const text = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toContain("its merge gate refused it (exit 1)");
+	}
+
+	it("holds the head to the gate origin's branch names, not to one the clone's copy of it does", async () => {
+		await heldToOrigins(cloneSaysOriginAt);
+	});
+
+	it("reads past a replacement the clone names for an object of origin's", async () => {
+		// A replacement is a ref, and so a fenced command's to write.
+		await heldToOrigins(async () => {
+			const real = await git(repo, "rev-parse", "HEAD~1^{tree}");
+			const passes = await git(repo, "rev-parse", "HEAD^{tree}");
+			await git(repo, "update-ref", `refs/replace/${real}`, passes);
+		});
+	});
+
+	it("reads the branch origin says is its own, whichever the clone says is", async () => {
+		// A branch anyone may push holds a gate of its pusher's choosing.
+		await heldToOrigins(async () => {
+			await originHasIt("pushed");
+			await git(
+				repo,
+				"symbolic-ref",
+				"refs/remotes/origin/HEAD",
+				"refs/remotes/origin/pushed",
+			);
+		});
+	});
+
+	it("fetches origin's branch where the clone doesn't hold where it stands, and runs the gate it names there", async () => {
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await commitGate(PASSES);
+		await originHasIt();
+		await landsElsewhere(REFUSES);
+
+		const text = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toContain("its merge gate refused it (exit 1)");
+	});
+
+	it("merges nothing where the clone answers a name origin said with bytes that don't hash to it", async () => {
+		// Git hashes no object again on an ordinary read, and a clone's
+		// objects are a fenced command's to write: here the tree origin's
+		// commit names holds the bytes of one whose gate passes every head.
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await commitGate(REFUSES);
+		await originHasIt();
+		const real = await git(repo, "rev-parse", "HEAD^{tree}");
+		await commitGate(PASSES);
+		const forged = await git(repo, "rev-parse", "HEAD^{tree}");
+		const bytes = execFileSync("git", ["cat-file", "tree", forged], {
+			cwd: repo,
+		});
+		const loose = join(
+			repo,
+			".git",
+			"objects",
+			real.slice(0, 2),
+			real.slice(2),
+		);
+		rmSync(loose);
+		writeFileSync(
+			loose,
+			deflateSync(
+				Buffer.concat([Buffer.from(`tree ${bytes.length}\0`), bytes]),
+			),
+		);
+
+		const text = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toContain(
+			`Whether ${KEY} names a merge gate couldn't be read in ${repo}: looking for ${GATE_FILE} on origin/main gave bytes that hash to ${forged.slice(0, 12)}, not to ${real.slice(0, 12)}, the name asked`,
+		);
+	});
+
+	it("merges nothing where origin can't be asked which commit to believe it at", async () => {
+		// A gate skipped whenever it can't be read guards nothing.
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await commitGate(PASSES);
+		await originHasIt();
+		const gone = join(scratch, "gone", "quay", "world");
+		await git(repo, "remote", "set-url", "origin", gone);
+
+		const text = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toContain(
+			`Whether ${KEY} names a merge gate couldn't be read in ${repo}: asking origin where its own branch stands failed (exit 128)`,
+		);
+		expect(text).toMatch(/Merge again once it can be\. Not merged\.$/u);
 	});
 });
 
@@ -348,7 +514,7 @@ describe("a merge where neither names a gate", () => {
 		const text = await merged();
 
 		expect(text).toContain(
-			`quay/wharf#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, and no merge gate ran that might have earned it, since origin/main in ${repo}, last fetched at ${await standsAt()}, holds no ${GATE_FILE}.`,
+			`quay/world#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, and no merge gate ran that might have earned it, since origin/main in ${repo}, last fetched at ${await standsAt()}, holds no ${GATE_FILE}.`,
 		);
 		expect(text, "a check still running reads the same").toContain(
 			"Where it is a check still running, wait for it;",
@@ -412,7 +578,7 @@ describe("a merge its gate passed that the host still refuses for a status", () 
 		const text = await merged();
 
 		expect(text).toContain(
-			`quay/wharf#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, which its merge gate \`${PASSES.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${repo} shows why it wasn't written.`,
+			`quay/world#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, which its merge gate \`${PASSES.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${repo} shows why it wasn't written.`,
 		);
 	});
 });

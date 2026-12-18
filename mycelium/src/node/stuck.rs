@@ -45,19 +45,43 @@
 //! ([`crate::store::stuck`]), each judgement takes it from the
 //! reading it judged, and the session's record says it whole, words
 //! this build knows nothing of among them.
+//!
+//! That reading holds what an end of a link in this node's own
+//! process heard. The end of a link the other machine dialled runs
+//! apart, as SSH starts it, and what it hears is in its own memory,
+//! so it says all of it to this node with how its lines fared
+//! ([`crate::wire::Fared`]), and the book keeps that by the machine
+//! that said it, in memory alone ([`Shared::end_says_stuck`]). A
+//! session's record says it where neither this node nor an end in
+//! its process says a word of the session, and only of a session
+//! that machine's presence says. Such a word holds while its end
+//! keeps saying it: it is let go once the end has said nothing of
+//! the sessions stuck for as long as its word of a line held back
+//! counts ([`SAID_WITHIN`]), so it goes with a link that ended and
+//! with an end that says its lines and nothing of the sessions, as
+//! one from before this does; and what was said of a session is
+//! let go as that session reads out of reach.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
+use tokio::time::Instant;
 
 use super::ended::every::{Ending, Stood};
+use super::nowhere::SAID_WITHIN;
 use super::{ENDS_SETTLE, Shared, ended, json_of, shown_since};
 use crate::carry::kept;
 use crate::record::stuck::{Stuck, Why};
 use crate::record::{Session, State};
 use crate::store::stuck::Said;
 use crate::store::{Presence, Reading, Store};
+use crate::wire;
+
+/// What the ends of links that run apart from this node said, by
+/// each link's far machine: when its end last said what that
+/// machine's sessions are stuck on, and all it said then.
+type Apart = BTreeMap<String, (Instant, wire::Stuck)>;
 
 /// The sessions said to be stuck, as a session's record tells it.
 #[derive(Default)]
@@ -80,6 +104,9 @@ pub(super) struct Book {
     /// word said again for the same cause on the same line as it
     /// was first held.
     own: Mutex<HashMap<String, Stuck>>,
+    /// What the end of each link that runs apart from this node
+    /// last said its far machine says of that machine's sessions.
+    apart: Mutex<Apart>,
 }
 
 impl Book {
@@ -198,16 +225,74 @@ impl Book {
         moved
     }
 
+    /// What the ends of links apart said, by far machine.
+    fn apart(&self) -> MutexGuard<'_, Apart> {
+        self.apart.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps `said` as all that `machine` says its sessions are
+    /// stuck on, as the end of a link with it that runs apart from
+    /// this node said at `now`, in place of all that end said
+    /// before, and answers whether what is kept differs. One that
+    /// names no session keeps nothing of the machine.
+    fn say_apart(&self, machine: &str, said: wire::Stuck, now: Instant) -> bool {
+        let mut kept = self.apart();
+        if said.is_empty() {
+            return kept.remove(machine).is_some();
+        }
+        let moved = (kept.get(machine)).is_none_or(|(_, before)| *before != said);
+        kept.insert(machine.to_owned(), (now, said));
+        moved
+    }
+
+    /// Lets go what each end apart said that has said nothing of
+    /// the sessions stuck for [`SAID_WITHIN`] by `now`, and answers
+    /// whether any went.
+    fn lapse_apart(&self, now: Instant) -> bool {
+        let mut kept = self.apart();
+        let before = kept.len();
+        kept.retain(|_, (said, _)| now.saturating_duration_since(*said) < SAID_WITHIN);
+        kept.len() != before
+    }
+
+    /// Lets go what an end apart said of each session `reading`
+    /// holds out of reach, and answers whether any went: a word
+    /// from before a session went is not read once it is in reach
+    /// again.
+    fn unreached_apart(&self, reading: &Reading) -> bool {
+        let mut kept = self.apart();
+        let mut went = false;
+        for presence in &reading.presences {
+            let (Some(machine), Some(_)) = (&presence.elsewhere, presence.unreachable_since) else {
+                continue;
+            };
+            let said = kept.get_mut(machine);
+            went |= said.is_some_and(|(_, said)| said.remove(&presence.session).is_some());
+        }
+        went
+    }
+
     /// What `session`'s record says it is stuck on: what this node
     /// finds of it ([`Self::of`]), and where it finds nothing of one
     /// that runs on another machine, what that machine's node said,
-    /// whole.
+    /// whole: as an end in this node's process heard it, or else as
+    /// the end of a link with that machine that runs apart said it,
+    /// which is read of no session out of reach.
     pub(super) fn shown(&self, session: &Session) -> Option<Value> {
         if let Some(stuck) = self.of(session) {
             return Some(json_of(&stuck));
         }
         let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
-        heard.get(&session.id).map(|said| Value::clone(said))
+        if let Some(said) = heard.get(&session.id) {
+            return Some(Value::clone(said));
+        }
+        drop(heard);
+        if session.state == State::Unreachable {
+            return None;
+        }
+        let apart = self.apart();
+        let (_, said) = apart.get(&session.machine)?;
+        said.get(&session.id).cloned()
     }
 
     /// The sessions this node's last look found stuck, and each the
@@ -269,10 +354,33 @@ impl<S: Store> Shared<S> {
     pub(super) fn heard_judged(&self, reading: &Reading, sessions: impl FnOnce() -> Vec<Session>) {
         self.ends.heard(reading.whole && !reading.left_out);
         let (said, unsaid) = self.stuck.hear_own(reading);
-        if self.stuck.hear(reading) || said {
+        let far = self.stuck.hear(reading) | self.stuck.unreached_apart(reading);
+        if far || said {
             self.said.sessions_moved();
         }
         self.say_stuck(&unsaid, sessions);
+    }
+
+    /// Takes what the end of a link with `machine` that runs apart
+    /// from this node says that machine's sessions are stuck on, in
+    /// place of all it said before, and tells the watches of the
+    /// sessions where that moved. None is a word that says nothing
+    /// of them, which leaves what the end said last to lapse. Its
+    /// caller has proved who says it that link's end.
+    pub(super) fn end_says_stuck(&self, machine: &str, said: Option<wire::Stuck>) {
+        let moved = said.is_some_and(|said| self.stuck.say_apart(machine, said, Instant::now()));
+        if moved {
+            self.said.sessions_moved();
+        }
+    }
+
+    /// Lets go what each end apart said of the sessions stuck that
+    /// it has not said again within [`SAID_WITHIN`], and tells the
+    /// watches of the sessions where any went.
+    pub(super) fn lapse_stuck(&self) {
+        if self.stuck.lapse_apart(Instant::now()) {
+            self.said.sessions_moved();
+        }
     }
 
     /// Says to the store what each session is stuck on as its record
