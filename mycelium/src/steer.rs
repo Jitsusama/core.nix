@@ -37,10 +37,12 @@ use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use marked::{Named, Written, sum};
 pub use node_lays::{BULK, TAKES, TAKES_UNSAID};
+pub use turns::ask_no_turn;
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
-/// `now` sends words into the turn under way, rather than after it, and
+/// `now` sends words into the turn under way, rather than after it,
+/// `no_turn` has them read with the next and take none ([`turns`]), and
 /// `by` and `why` say who ordered an orchestrator's carry and for what,
 /// `by` alone the program that wrote a steer from the machine
 /// ([`MACHINE`]), and `takes` and `bulk` what the node that tells an
@@ -48,9 +50,9 @@ pub use waking::wake;
 /// `raised` is written beside them ([`answering::keep_showing`]), and
 /// who asked, which only the node lays, once it proved it
 /// ([`Steer::asked_by`]).
-const FIELDS: [&str; 15] = [
+const FIELDS: [&str; 16] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
-    TAKES, BULK,
+    TAKES, BULK, "no_turn",
 ];
 
 /// The stages that end a talk; after one, nothing more is followed.

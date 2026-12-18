@@ -128,7 +128,10 @@ fn is_steer(path: &Path) -> bool {
 
 impl Wakes {
     /// Whether the steer `body` wakes the program. One that isn't a JSON
-    /// object, as the mesh sets aside, doesn't.
+    /// object, as the mesh sets aside, doesn't. Nor do words that ask
+    /// no turn ([`crate::steer::ask_no_turn`]), whatever the rule says
+    /// of words: a rule has no word for them, and they lie in the inbox
+    /// until something else wakes the program.
     fn wake(&self, body: &[u8]) -> bool {
         let Ok(serde_json::Value::Object(steer)) = serde_json::from_slice(body) else {
             return false;
@@ -138,7 +141,7 @@ impl Wakes {
             .and_then(serde_json::Value::as_str)
             .map_or("", str::trim);
         match steer.get("act").and_then(serde_json::Value::as_str) {
-            None => self.talk && !text.is_empty(),
+            None => self.talk && !text.is_empty() && !crate::steer::ask_no_turn(&steer),
             Some("resume") if !text.is_empty() => self.resume_with_words,
             Some(act) => self.acts.iter().any(|one| one == act),
         }
