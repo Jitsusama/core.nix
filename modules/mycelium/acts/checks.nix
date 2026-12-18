@@ -308,6 +308,22 @@ let
       wrong
       ;
   };
+  # The check of an act that is told its asker, with the machine it
+  # reads (checks-told.nix).
+  told = import ./checks-told.nix {
+    inherit
+      act
+      acts
+      bareNixos
+      holds
+      lines
+      own
+      refusedOnly
+      said
+      self
+      tool
+      ;
+  };
 in
 onLinux {
   # On NixOS each act a machine names for root is a unit that runs the act's one
@@ -728,6 +744,9 @@ onLinux {
         ]
         && !(unfed 16777216)
       );
+
+  # What an act that is told its asker says and hands on, said beside it.
+  inherit (told) mycelium-tells-only-the-acts-that-say-asker;
 
   # What an act that reaches hosts writes and is told, said beside it.
   inherit (kept) mycelium-lays-what-a-reaching-act-writes-and-is-told;

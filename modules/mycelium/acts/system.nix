@@ -49,7 +49,11 @@
 # (`takes.path`), judged by its letters and handed on the same way.
 # One may be fed
 # its asker's input too, as its command's standard input, to the most
-# bytes the act names (`takes.input`). And one that must
+# bytes the act names (`takes.input`). One that acts on what is its
+# asker's own, as that session's window, is told who asks (`asker`):
+# the node hands the command the address it proved of the asking
+# session as its one last word, and such an act takes no word of the
+# asker's, so no session names another in its own place. And one that must
 # reach the network names the hosts it reaches (`reaches`) and what
 # of the account's home it sees (`sees`): on NixOS its command then
 # runs with no network but a way out to those hosts alone (reach.py
@@ -301,6 +305,27 @@ in
                   command reads an empty input and its node refuses
                   an ask that says input follows. A node from before
                   the word runs the act for no one.
+                '';
+              };
+              asker = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = ''
+                  Whether the act is told who asks it, for an act the
+                  account does itself: its node then hands the command
+                  the address of the session that asks, letters and
+                  digits alone, as its one last word, through no
+                  shell. The address is a node's word and never the
+                  asker's: the one the node holds of the session it
+                  proved of the asking process, or, where another
+                  machine's link carried the ask, the one that
+                  machine's node said. It says whose thing the
+                  command acts on, not whether the act is let. Such an
+                  act takes no word (`takes.https`), and its node
+                  refuses the person, who is no session, and any ask
+                  no session's address was proved for. A node from
+                  before the word leaves the whole act out, and runs
+                  it for no one.
                 '';
               };
               reaches = lib.mkOption {
@@ -560,9 +585,9 @@ in
                   fenced =
                     if config.reaches != [ ] then reaching else lib.optionalString config.reads "${bwrap} ${fence} ";
                   command = lib.escapeShellArgs config.command;
-                  # The one word an act takes, as the node hands it:
-                  # the program's own first, passed on whole.
-                  word = lib.optionalString (worded config) " \"$1\"";
+                  # The one word an act takes or is told, as the node
+                  # hands it: the program's own first, passed on whole.
+                  word = lib.optionalString (worded config || config.asker) " \"$1\"";
                   # An act that is fed reads what the node feeds it;
                   # any other reads nothing.
                   input = lib.optionalString (config.takes.input == null) " </dev/null";
@@ -614,6 +639,14 @@ in
       {
         assertion = lib.all (act: !worded act || act.as == "account") (lib.attrValues cfg.acts);
         message = "Each act in jitsusama.mycelium.acts that takes a word is one the account does itself: as = \"account\".";
+      }
+      {
+        assertion = lib.all (act: !act.asker || act.as == "account") (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that is told its asker is one the account does itself: as = \"account\".";
+      }
+      {
+        assertion = lib.all (act: !act.asker || !worded act) (lib.attrValues cfg.acts);
+        message = "No act in jitsusama.mycelium.acts is told its asker and takes a word too: its command is handed one word.";
       }
       {
         assertion = lib.all (act: lib.all rooted act.takes.path) (lib.attrValues cfg.acts);
@@ -708,10 +741,12 @@ in
     # word may be on go so too: left out, the node takes no word for
     # the act, and an empty list would run it for no ask. The folders
     # a word may be under go as the hosts do. And the most input it
-    # is fed: left out, the node feeds the act nothing. The seconds
-    # since the person's line go as the seconds between runs do: left
-    # out, the node holds the act to no line. The most runs such a
-    # line lets go so too: left out, the node counts none.
+    # is fed: left out, the node feeds the act nothing. And
+    # whether it is told its asker: left out, the node tells it
+    # nothing, and a node from before the word reads the row still. The
+    # seconds since the person's line go as the seconds between runs
+    # do: left out, the node holds the act to no line. The most runs
+    # such a line lets go so too: left out, the node counts none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -726,6 +761,7 @@ in
           // lib.optionalAttrs (act.takes.path != [ ]) { inherit (act.takes) path; }
           // lib.optionalAttrs (act.takes.input != null) { inherit (act.takes) input; };
       }
+      // lib.optionalAttrs act.asker { asker = true; }
       // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
       // lib.optionalAttrs (act.mostALine != null) { most_a_line = act.mostALine; }
     ) cfg.acts;
