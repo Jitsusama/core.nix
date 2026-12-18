@@ -28,7 +28,8 @@
 #           writer hears in a minute what the checks took thirteen
 #           to say. The two share the run's cores, a quarter told
 #           to the checks and the rest to the gate, as said where
-#           they are counted, below
+#           they are counted, below; the checks' builds are named
+#           sixteen cores where the room told the run fewer
 #   needs   `merge-net needs`; each VM test it names to run whole is
 #           run whole, one after another
 #   merged  only where origin's main has moved harness/ since the
@@ -276,6 +277,37 @@ if [[ $hold =~ ^[1-9][0-9]*$ ]] && ((hold >= 4)); then
   checks_cores=$((hold / 4))
   beside_checks=$((hold - checks_cores))
 fi
+# The width of the checks' builds. A room tells a held run's nix how
+# much it may build at once (NIX_CONFIG, its cores and max-jobs, the
+# last of each being the one nix reads), from what the runs before it
+# left of the machine and eight cores at least: a run let in to a
+# full machine is told cores 4 and max-jobs 2, whatever it asked. On
+# 18 December 2026 the checks of two runs told that took 1,281 and
+# 1,438 s beside a gate of about 700 s, main moved under both, and
+# each paid a whole run again; a run told sixteen cores of builds
+# took 820 s, and one told 32 took 955 s. So a run told fewer than
+# sixteen names its checks sixteen, four builds of four cores each:
+# eight cores past the room's count on a full machine, for the build
+# minutes, which the room's keeper has priced. A run told sixteen or
+# more keeps it, a run told nothing is named nothing, and the gate
+# keeps what the room told it, since the measure is of the checks.
+CHECKS_BUILD_CORES=4
+CHECKS_BUILDS_AT_ONCE=4
+room_cores=$(sed -n 's/^ *cores *= *\([1-9][0-9]*\) *$/\1/p' <<< "${NIX_CONFIG-}" | tail -n 1)
+room_builds=$(sed -n 's/^ *max-jobs *= *\([1-9][0-9]*\) *$/\1/p' <<< "${NIX_CONFIG-}" | tail -n 1)
+checks_nix=''
+if [[ -z $room_cores || -z $room_builds ]]; then
+  said "builds: the room told nix no width, so the checks' builds are named none"
+elif ((room_cores * room_builds < CHECKS_BUILD_CORES * CHECKS_BUILDS_AT_ONCE)); then
+  named="cores $CHECKS_BUILD_CORES max-jobs $CHECKS_BUILDS_AT_ONCE"
+  checks_nix="NIX_CONFIG=$NIX_CONFIG"$'\n'"cores = $CHECKS_BUILD_CORES"
+  checks_nix+=$'\n'"max-jobs = $CHECKS_BUILDS_AT_ONCE"
+  said "builds: the room told nix cores $room_cores max-jobs $room_builds," \
+    "so the checks' builds are named $named"
+else
+  said "builds: the room told nix cores $room_cores max-jobs $room_builds," \
+    "which the checks' builds keep"
+fi
 # The gate, as its run `$1`, at what git makes of the main `$2` and
 # the head. Its end is the gate's own. It is told its share of the
 # run's cores while the checks run beside it, and nothing once they
@@ -317,7 +349,7 @@ gate_main=$main
 gate 1 "$gate_main" &
 gating=$!
 step two env ${checks_cores:+"CHANGED_CHECKS_CORES=$checks_cores"} \
-  nix-offload there --changed --here &
+  ${checks_nix:+"$checks_nix"} nix-offload there --changed --here &
 checking=$!
 wait "$gating"
 gated=$?

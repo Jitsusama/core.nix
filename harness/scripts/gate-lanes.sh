@@ -32,13 +32,15 @@
 # is held to the cores the gate has (gate_lanes_allot), a file of the
 # unit tests or of the rest weighed at one core and a file of
 # test:host at two, so the gate asks no more of its cores at once
-# than there are: the unit tests and the rest take four files each,
-# test:host what that leaves, and the unit tests what is left after
-# it, a file for each two cores at most, where the head's
-# vitest.config.ts reads the count a gate names (PI_UNIT_WORKERS),
-# and four where it doesn't, as every run of them had until then: on
-# 17 December one gate's unit tests ran 1,300 s on four workers while
-# twelve of the room's sixteen cores stood idle. A room of fewer than
+# than there are: the rest takes four files, the unit tests a
+# quarter of the cores and never fewer than four, test:host a file
+# for each two of what that leaves, and the unit tests what
+# test:host could not use, a file for each two cores at most. The
+# unit tests are named a count only where the head's
+# vitest.config.ts reads one (PI_UNIT_WORKERS), and run four where
+# it doesn't, as every run of them had until then: on 17 December
+# one gate's unit tests ran 1,300 s on four workers while twelve of
+# the room's sixteen cores stood idle. A room of fewer than
 # GATE_LANES_FEWEST_CORES runs them in turn, as before, and so does a
 # head whose lent-check-run.sh names no lane, as one cut before this
 # is: its check would run whole in each.
@@ -115,16 +117,28 @@ GATE_LANE_HOST_FILE_CORES=2
 # The one word that puts the unit lane's count back to four: `wider`
 # has the gate name it more where the room has the cores and the
 # head's config reads the count, and any other word never does. It
-# stands at four since 18 December 2026: within the hour that twelve
-# at once reached main, one host case timed out in test:host on four
-# heads' gates, and each paid a whole gate again. The lanes then
-# counted every file as one core, so twelve, four and sixteen filled
-# a hold of 32 that test:host's sixteen filled alone, and the kernel
-# stalled the run in seven of each ten tenths of a second. The sum
-# (gate_lanes_allot) now leaves the unit lane only cores no other
-# lane was given, under either word; the word goes back to `wider`
-# when the lanes' owner says so.
-GATE_UNIT_WORKERS=four
+# stood at four for some hours of 18 December 2026: within the hour
+# that twelve at once reached main, one host case timed out in
+# test:host on four heads' gates, and each paid a whole gate again.
+# The lanes then counted every file as one core, so twelve, four and
+# sixteen filled a hold of 32 that test:host's sixteen filled alone,
+# and the kernel stalled the run in seven of each ten tenths of a
+# second. The sum (gate_lanes_allot) now holds what the lanes ask to
+# the gate's cores under either word, so the wider lane asks nothing
+# past them.
+GATE_UNIT_WORKERS=wider
+
+# The share of a gate's cores its unit lane claims before test:host
+# takes its own, where the lane is named a count: a quarter. At four
+# files the unit tests were the gate's length on a head that reaches
+# every file, 1,156 and 1,182 s on 18 December 2026 beside a
+# test:host of 709 s, and those runs met a main that had moved under
+# them. test:host took 595 s at sixteen files and 850 s at eight, so
+# it loses little by the files a quarter costs it: a gate given 36
+# cores runs ten, four and eleven where it ran four, four and
+# fourteen. A third would leave test:host three files on sixteen
+# cores; a quarter leaves a room that small as it was.
+GATE_LANE_UNIT_SHARE=4
 
 # The one word that has the rest lane run test:host's files again
 # beside it: `once` leaves them to a test:host the host lane started,
@@ -234,11 +248,13 @@ gate_lane_starts() {
 # 96 ran sixteen files in turn, in 595 s where eight took 850 s on 18
 # December. A count the gate's shell names (PI_HOST_WORKERS) holds
 # the process files of both those lanes to it. Where the gate names
-# the unit lane a count (gate_lane_widens), that is what the others
-# then leave: a file for each two cores at most, and never past
+# the unit lane a count (gate_lane_widens), the lane claims its share
+# of CORES first (GATE_LANE_UNIT_SHARE), test:host takes its files
+# from what is then left, and the unit lane has what test:host could
+# not use besides: a file for each two cores at most, and never past
 # GATE_LANE_UNIT_MOST.
 gate_lanes_allot() {
-  local cores=$1 most=8 named=${PI_HOST_WORKERS:-} left machine
+  local cores=$1 most=8 named=${PI_HOST_WORKERS:-} left machine claim
   machine=$(nproc --all 2> /dev/null) || machine=$cores
   [[ $machine =~ ^[1-9][0-9]*$ ]] || machine=$cores
   if ((machine >= 64)); then most=16; fi
@@ -246,10 +262,15 @@ gate_lanes_allot() {
   gate_lane_rest=$GATE_LANE_REST_WORKERS
   [[ $named =~ ^[1-9][0-9]*$ ]] || named=$most
   if ((gate_lane_rest > named)); then gate_lane_rest=$named; fi
+  gate_lane_widens
+  if [[ -n $gate_lane_wider ]]; then
+    claim=$((cores / GATE_LANE_UNIT_SHARE))
+    if ((claim > GATE_LANE_UNIT_MOST)); then claim=$GATE_LANE_UNIT_MOST; fi
+    if ((claim > gate_lane_unit)); then gate_lane_unit=$claim; fi
+  fi
   gate_lane_host=$(((cores - gate_lane_unit - gate_lane_rest) / GATE_LANE_HOST_FILE_CORES))
   if ((gate_lane_host > most)); then gate_lane_host=$most; fi
   if ((gate_lane_host > named)); then gate_lane_host=$named; fi
-  gate_lane_widens
   if [[ -n $gate_lane_wider ]]; then
     left=$((cores - gate_lane_host * GATE_LANE_HOST_FILE_CORES - gate_lane_rest))
     if ((left > cores / 2)); then left=$((cores / 2)); fi

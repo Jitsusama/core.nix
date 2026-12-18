@@ -2,8 +2,9 @@
 # hgate-run.sh's stand-in, as the main of a machine in laid-run.sh's
 # cases holds it. It writes down the main it was told and whether it
 # was told to weigh a merged tree, a line each run, in $FAKE_SAID/gate,
-# and the cores it was told are its own, or `untold`, in
-# $FAKE_SAID/gate-cores;
+# the cores it was told are its own, or `untold`, in
+# $FAKE_SAID/gate-cores, and what nix was told for it, on one line,
+# in $FAKE_SAID/gate-nix;
 # leaves a result in its folder's out; does what the case has the run
 # of its number do (FAKE_GATE_DOES_<n>, a landing on main, as a run
 # main moves under); and ends as the case says that run ends
@@ -14,6 +15,7 @@ said=${FAKE_SAID:?}
 mkdir -p "$folder/out" || exit 1
 echo "main ${MAIN_SHA:-none} merged ${MERGED:-no}" >> "$said/gate"
 echo "${HARNESS_GATE_CORES:-untold}" >> "$said/gate-cores"
+echo "${NIX_CONFIG:-untold}" | paste -s -d ';' >> "$said/gate-nix"
 count=$(wc -l < "$said/gate") || exit 1
 count=$((count))
 echo "stopped: the stand-in's run $count" > "$folder/out/result.txt"
