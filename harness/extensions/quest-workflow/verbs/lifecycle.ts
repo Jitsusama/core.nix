@@ -63,7 +63,6 @@ import {
 	loadQuest,
 	prunePhantomSessionsOnLoaded,
 	reconcileSessionMembership,
-	releaseSessionOnShutdown,
 	setLeftOnPurpose,
 	setUnfocusedOnPurpose,
 	unfocusDocument,
@@ -80,6 +79,7 @@ import { startedWith, trackSession } from "../session-registry.ts";
 import { askerAtBirth } from "../sessions/asker-at-birth.ts";
 import { realmMadeIn } from "../sessions/realm-at-birth.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
+import { releaseAtEnd } from "../sessions/start-awaited.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { DOCUMENTS_LISTED } from "./document.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
@@ -430,7 +430,7 @@ function trackOnQuest(
 			...captureSessionIdentity(),
 			...startedWith(),
 		},
-		() => releaseSessionOnShutdown(state, sid),
+		() => releaseAtEnd(state, sid, sessionFile),
 	);
 }
 

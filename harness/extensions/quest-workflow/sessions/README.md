@@ -11,6 +11,11 @@ of every session is here.
   a process gone.
 - `signal-stamp.ts`: how a record learns that a terminal, the machine
   or a host took its session away rather than a quit.
+- `start-awaited.ts`: a session that ends for its own start to
+  follow (a seat starting again for a harness laid) is left listed
+  on its hypha as it stands and named in a file of this machine's;
+  its start takes the file, and the next session to start here
+  detaches one whose start never came.
 - `restore.ts`: the sessions lost and worth offering back, and the
   launcher's restore file, carried and released sessions included.
 - `reopen.ts`: reopening lost sessions and waiting for each to check

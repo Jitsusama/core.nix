@@ -34,6 +34,7 @@ import {
 	PARK_ASK,
 	PARK_UNDONE,
 	PARKING,
+	RESTART_ASK,
 } from "../../../lib/internal/session/park.ts";
 import { handKind } from "../../../lib/roles/index.ts";
 import { count } from "../../../lib/ui/count.ts";
@@ -54,7 +55,6 @@ import {
 	prunePhantomSessionsOnLoaded,
 	questsAStartKnows,
 	reconcileSessionMembership,
-	releaseSessionOnShutdown,
 	resolveStartup,
 	type StartupResolution,
 	sayFirstWords,
@@ -80,6 +80,13 @@ import { laneEndsWithSession } from "../sessions/lane-ends.ts";
 import { retireUntouchedAtQuit } from "../sessions/seeded-hypha-end.ts";
 import { shareOnceStarted } from "../sessions/shared-at-start.ts";
 import { hushReplayedSprout, startSprouted } from "../sessions/sprout-start.ts";
+import {
+	releaseAtEnd,
+	releaseStartsThatNeverCame,
+	restartAsked,
+	restartOver,
+	startCame,
+} from "../sessions/start-awaited.ts";
 import type { QuestState } from "../state.ts";
 import {
 	currentSessionId,
@@ -157,7 +164,7 @@ export function recordHere(
 			...captureSessionIdentity(),
 			...startedWith(),
 		},
-		() => releaseSessionOnShutdown(state, sid),
+		() => releaseAtEnd(state, sid, sessionFile),
 	);
 	if (state.questId && pi.events) saySessionQuest(pi.events, state.questId);
 	return sid;
@@ -214,9 +221,10 @@ export function followSessionLife(
 			stopHostStamp?.();
 			if (hosted()) {
 				const session = currentSessionId(ctx, undefined);
+				const log = sessionLogOf(ctx);
 				if (session)
 					stopHostStamp = followHostStamps(pi.events, session, () =>
-						releaseSessionOnShutdown(state, session),
+						releaseAtEnd(state, session, log),
 					);
 			}
 			// A quest out of the layout is skipped from the index. The faults
@@ -253,6 +261,15 @@ export function followSessionLife(
 			// once start is done (resources_discover, below).
 			firstWords = sayFirstWords(pi, ctx, currentSessionId(ctx, undefined));
 			if (state.questId) settleOnLoadedQuest(state, pi, ctx);
+			// After the attach, which wrote this process over the one that
+			// left: the start an end awaited has come, and one that never
+			// came, of any session here, is detached (start-awaited.ts).
+			const came = currentSessionId(ctx, undefined);
+			if (came) {
+				const { instanceId } = captureSessionIdentity(came);
+				startCame(came, state.questDir, instanceId);
+			}
+			releaseStartsThatNeverCame();
 			// Record every tab a person could want back, quest or not, so a
 			// later restart can reconstruct what was open together, and say
 			// its quest: the first turn's note then says who stewards it.
@@ -342,8 +359,13 @@ export function followSessionLife(
 	});
 	// Taken back, its park never ends it: a later shutdown is what it says.
 	pi.events?.on(PARK_UNDONE, (data: unknown) => {
-		if (isParkUndone(data) && data.session === parking) parking = undefined;
+		if (!isParkUndone(data)) return;
+		if (data.session === parking) parking = undefined;
+		// Nor does it end for a start to follow (start-awaited.ts).
+		restartOver(data.session);
 	});
+	// One that ends for its own start is not detached at that end.
+	pi.events?.on(RESTART_ASK, restartAsked);
 	// One whose quest has ended ends instead, even woken to (ends-with-quest.ts).
 	pi.events?.on(PARK_ASK, (data: unknown) =>
 		refuseParkOnceEnded(data, running, () => questHasEnded(state)),
@@ -411,8 +433,9 @@ export function followSessionLife(
 		// Mark this session detached on the loaded quest so its
 		// liveness reads correctly after the process exits. Only when
 		// something ended, for the same reason as the record: a reload
-		// keeps the session running in this process.
-		if (sid && ended) releaseSessionOnShutdown(state, sid);
+		// keeps the session running in this process. Nor is one that ends
+		// for its own start to follow, which is awaited instead.
+		if (sid && ended) releaseAtEnd(state, sid, sessionLogOf(ctx));
 		// A quit takes the hypha its sprout made where nothing was written
 		// under it and a cell asked its start (seeded-hypha-end.ts).
 		if (sid && ended === "quit") await retireUntouchedAtQuit(state, ctx, sid);
