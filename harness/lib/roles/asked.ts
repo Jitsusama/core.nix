@@ -1,5 +1,5 @@
 /**
- * What a start's own words say of its effort.
+ * What a start's own words say of its model and its effort.
  *
  * A role's table names an effort, and so may the start: `--thinking
  * low`, or `role/find:low`. The start's word is the caller's and wins;
@@ -23,6 +23,11 @@ function flagged(argv: readonly string[], flag: string): string | undefined {
 		else if (word.startsWith(`${flag}=`)) value = word.slice(flag.length + 1);
 	}
 	return value;
+}
+
+/** Whether the start itself named a model, as `--model`. */
+export function modelAsked(argv: readonly string[]): boolean {
+	return flagged(argv, "--model") !== undefined;
 }
 
 /**

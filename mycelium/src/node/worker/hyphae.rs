@@ -349,7 +349,7 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
     if let Some(lender) = shared
         .lends_from
         .clone()
-        .filter(|_| ledger::is_quest(quest) || tagged::is_tag(quest))
+        .filter(|_| ledger::is_quest(quest) || tagged::is_tag_or_document(quest))
     {
         return elsewhere(shared, (&lender, by.into()), quest, Some(OPEN)).await;
     }
@@ -390,10 +390,10 @@ enum Hung {
 /// folder out for a fault of the disk under it: nothing then says
 /// whether this node holds the quest, so no machine is asked for it.
 async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hung>, String> {
-    // A word shaped as no quest's id, and as no tag one ends in,
-    // is one no machine reaches anything by, so none hears it:
-    // this node refuses it as it always did.
-    if !ledger::is_quest(quest) && !tagged::is_tag(quest) {
+    // A word shaped as no quest's id, as no tag one ends in and
+    // as no document's id, is one no machine reaches anything by,
+    // so none hears it: this node refuses it as it always did.
+    if !ledger::is_quest(quest) && !tagged::is_tag_or_document(quest) {
         return Ok(None);
     }
     let hung = match shared.lends_from.clone() {

@@ -1,6 +1,8 @@
 //! A session's scratch parts sent by the bulk road, as a carry asks
 //! its machine's node to send them and asks how each fared, and as
-//! the node answers of the parts its own done file names.
+//! the node answers of the parts its own done file names; and the
+//! word the landing end says to its machine's node once the last
+//! of them landed.
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +37,38 @@ impl BulkAsked {
     #[must_use]
     pub fn bounded(&self) -> bool {
         [&self.quest, &self.session, &self.to]
+            .into_iter()
+            .all(|name| crate::bulk::lines::is_name(name))
+    }
+}
+
+/// The session whose parts all landed and the machine they came
+/// from: what the landing end of a bulk stream says to its own
+/// machine's node ([`super::Request::BulkLanded`]), and nothing
+/// else. Each of the three is a plain name as [`BulkAsked`]'s are,
+/// refused whole where one isn't ([`Self::bounded`]), and a key
+/// this build doesn't know is no word. Nobody who says it is
+/// believed: it tells the node when to read the done file its
+/// machine holds and the folder the parts lie in, and the node asks
+/// that session's lay only where it reads every part whole itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BulkLanded {
+    /// The quest the session works on, by its id.
+    pub quest: String,
+    /// The session, by its id.
+    pub session: String,
+    /// The machine its parts came from, by the name its handover
+    /// is kept under.
+    pub from: String,
+}
+
+impl BulkLanded {
+    /// Whether the word keeps its bounds: each of its three a plain
+    /// name.
+    #[must_use]
+    pub fn bounded(&self) -> bool {
+        [&self.quest, &self.session, &self.from]
             .into_iter()
             .all(|name| crate::bulk::lines::is_name(name))
     }

@@ -93,6 +93,7 @@ keyed, and costs its ask that word alone.
 | `{"RegrowFor": {"from", "session", "by", "asker"?}}` | `"Regrew"` as a `"Regrow"` answers it, of a session here that the node of the machine `from` asks regrown, to the end of its link with `from` alone, or an `Err` saying why none was (below) |
 | `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
 | `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
+| `{"BulkLanded": {"quest", "session", "from"}}` | `"Noted"` where this node, reading for itself that every part the done file it holds from `from` names of `session`'s scratch lies whole, asks that session's lay as a laid run on its own machine; an `Err` where it reads otherwise. The landing end of a bulk stream says it as a last part lands ([A Landing Told to Its Node](the-bulk-road.md#a-landing-told-to-its-node)) |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, to whoever asks, nothing kept: answered for a harness from before this (A Node Tells a Session to Carry Itself) |
 | `"Orchestrating"` | `{"Orchestrating": {}}`, to whoever asks, as of a session that orchestrates none |
@@ -2305,6 +2306,38 @@ node built before the word, and where a node hears a word in no shape
 it knows. The kernel counts `at` back from its clock, so a clock set
 moves it by as much and it is no name for a boot; a count is its
 interface's own, so one made again since the boot begins at nought.
+Its `agents_slice` is what the kernel counts of the control group
+`agents.slice` under its account's manager, which every session its
+node holds runs in a scope of: `at`, when it was read, which is when
+the machine was measured; `cpu_usec`, the processor time the group
+has used since it began, in microseconds; and `memory_bytes`, the
+memory it uses now, the files it has read among them. Each count is
+as the kernel says it, so a rate is made of two readings. It is
+absent from a node from before the key; where the machine keeps no
+such group, as on macOS and where its node runs under no account's
+manager; where the group says either count as none; and where a node
+hears a word in no shape it knows.
+Its `disk_uses` is what holds the disk of its account's home, and
+any other its disk guard counts, as that guard last counted them: a
+node walks no disk, and reads at each measure the one file the
+machine's guard keeps its counts in, 4 MiB of it at the most. `at`
+is when the oldest count read ended, which may be a day old or more.
+`parts` is each part by `name`, the one word of 1 to 32 lowercase
+letters its class declares, with its `bytes`: the bytes only that
+part's classes hold, summed over every disk counted. Last is `rest`:
+what the counted classes that name no part hold, with what more than
+one class holds, counted once. What a class holds that something
+outside every class holds too is in no part, and nothing no class
+counted is in one. A record holds 16 parts at the most, `rest`
+among them: of a machine that declares more, the 15 that hold most
+are said and the others are counted into `rest`, as is a part
+declared under a name in another shape. `whole` is `false` where a
+count was cut at its bound, so a part's bytes are at least that
+many. It is absent from a node from before the key; from a machine
+whose guard keeps no such count or whose file is past reading; where
+no counted class declares a part; and where a node hears a word in
+no shape it knows, with no part or more than 16, or with a part
+under a name in another shape.
 Its `node` is what its node of the realm itself takes of it, as that
 node counts once a minute of its one process, its threads with it:
 `since`, the second the node started; `seconds`, how many the rates
@@ -4033,8 +4066,9 @@ later line unless it is read so again. Where each of the two
 machines is named in 64 bytes or fewer, the line and its newline are
 so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
-`accelerators`, `attended`,
+`accelerators`, `agents_slice`, `attended`,
 `beside`, `booted`, `built_from`, `declared`, `disk_band`,
+`disk_uses`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`, `runs_listed`,
@@ -10095,15 +10129,27 @@ no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
 a turn ends only as it is looked at, so one whose minute is up, or
 whose session is done with it, is no start that waits. And no
-session of that id was ever present here, by
+session of that id was present here since the arrival's start in
+`held` was asked, as its book of starts keeps that, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
-ended has its later work here. Nor did this node carry the session
-on from here, by its record of carries: since the arrival's start
-in `held` was asked, as its book of starts keeps that, and else
-within a day. A session that leaves for a carry is let go as its
-hold ends and is kept among those that left only once that carry
-is done, so between the two that record alone says it ran here.
+ended has its later work here. Each is read by when the session
+last said anything here. What it last said before that start was
+asked is of an earlier stay, which a session that left here and is
+carried back had, and says nothing of this arrival. One that says
+no time, or a time that doesn't read, is a no; and where the ask
+names no hold, or the book keeps no start of it, so is any of the
+three, whenever it was kept. Both times are read off this
+machine's one clock. A KNOWN WRONG: where that clock was set back
+between the start being asked and what the session it began next
+says, that session reads as the earlier stay, the answer is yes,
+and it could be started on both machines. Nor did this node carry
+the session on from here, by its record of carries: since the
+arrival's start in `held` was asked, as its book of starts keeps
+that, and else within a day. A session that leaves for a carry is
+let go as its hold ends and is kept among those that left only
+once that carry is done, so between the two that record alone
+says it ran here.
 Anything else fails saying which,
 `MACHINE can't say that arrival began no session: WHY`, and is no
 yes; a node that can't read what it keeps says no. Of a hold that

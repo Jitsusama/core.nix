@@ -822,8 +822,8 @@ pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// one that waits ([`waits_behind`]), the machine in reach or out
     /// of it. What this store reads of the session from then on is
     /// what `machine` said, though the node's own folders leave a word
-    /// that moved only its `at`, by under five minutes, out of the
-    /// session's file.
+    /// that moved only its `at` and what it says of its run, by under
+    /// five minutes, out of the session's file.
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         self.put_presence_stuck(session, machine, body, None)
     }
@@ -854,7 +854,7 @@ pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     fn say_stuck(&self, session: &str, stuck: Option<&Value>);
 
     /// Says again that a session `machine` carries still stands, so a copy
-    /// no node keeps saying so can be judged gone.
+    /// no node keeps saying so can be judged gone, writing what its file lacks.
     fn keep_presence(&self, session: &str, machine: &str) -> io::Result<()>;
 
     /// Keeps the presence of a session that runs on `machine` but marks it

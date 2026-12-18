@@ -264,7 +264,10 @@ function strictPaths(place: SandboxPlace): StrictPaths {
 		"/dev/shm",
 	];
 	const sockets = [
-		"/run/nscd/socket",
+		// Name lookups' socket leads out of a network namespace, to a
+		// resolver that asks the network, so a command the machine's
+		// grants close the network to is let through to none.
+		...(place.grants?.network === false ? [] : ["/run/nscd/socket"]),
 		...nixSockets(place),
 		...(place.workerSocket ? [workerSocketRule(place.workerSocket)] : []),
 	];

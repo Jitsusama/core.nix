@@ -651,8 +651,10 @@ in
                 Marks, each the path of a file whose being there says the
                 machine holds no session now, as whatever fills a machine with
                 sessions or keeps it for runs alone lays one: while any is there
-                the machine's runs are its own again. None for a machine that
-                always holds sessions.
+                the machine's runs are its own again. Name only paths the
+                sessions' account can't write, since a session that could lay one
+                would free the machine. None for a machine that always holds
+                sessions.
               '';
             };
             says = lib.mkOption {
@@ -679,7 +681,8 @@ in
         saying that the machine holds sessions and what `says`, until a
         mark `unless` names is there; and
         `changed-checks --here` evaluates nothing there either. A pass kept
-        for the commit is still said again. Null leaves the machine one whose
+        for the commit is still said again. On a machine that sends its runs
+        away it changes nothing. Null leaves the machine one whose
         changed-checks runs evaluate beside whatever it holds, four at once:
         on 18 December 2026 two of them took a machine holding 74 sessions to
         a load of 99.5, at 15.8 and 19.9 processors.

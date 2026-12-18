@@ -331,7 +331,14 @@ shipped and tested.
   process, so the hypha's own record and the stop are read again
   once it has answered. A live hypha's `tree-release`, and a
   forced one, hand over `say` alone, and the built-in provider
-  reads neither. `tree-adopt`'s
+  reads neither. Once its provider has answered, a `tree-release`
+  looks at the tree's folder before the hypha's record goes
+  (`verbs/tree-ended.ts`): where it still stands the tree is
+  refused as not released, its record kept for a second release to
+  name it by and the release noted as blocked, and the answer says
+  what the folder holds at its top and which provider to tell. A
+  hypha's pruning at its end still takes the provider's answer as
+  the tree gone. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -454,6 +461,22 @@ shipped and tested.
   session's model and thinking level, so it never falls to
   whatever pi's default says. A `command` the call gives, or an
   agent a realm starts in pi's place, keeps its own.
+- **On its kind's model**: an `inoculate` that says the `kind` of
+  work it hands over, one of `mesh_sprout`'s eight, and names no
+  model starts a fresh pi on the kind's role (`--model role/find`),
+  at its table's effort unless the call names `thinking`
+  (`verbs/spawn-model.ts`). It does so only where the pi starts on
+  this machine, this session's own pi holds the role as a model and
+  can ask a model this machine's table names for it;
+  on another machine, where the session is one taken up again, or
+  where a realm starts another agent in pi's place, it runs as the
+  line above says, and the answer says why the kind chose nothing.
+  A word that is no kind, or a kind beside `command`, opens nothing.
+- **Handed its kind**: a session a node sprouted reads the kind of
+  work its seed hands over as its start takes the seed, says it on
+  the session's bus and waits for whoever moves the session onto
+  the kind's model, before the sprout's words go
+  (`lib/roles/handed.ts`, `wiring/session.ts`).
   The same cases as reopen-sessions' leave it out, and so do
   another terminal or layout, any other command and another
   machine; a launcher that doesn't take it leaves the window to
@@ -1227,11 +1250,18 @@ while it waits its turn leaves without running.
   closes on a worker machine its node is asked once more who
   asked the session's start, and it is held as theirs where the
   node may say they did or gives no answer: the stricter of the
-  two readings. And a hypha a cell asked for is held as theirs
-  where a line of their own stands in the log of the session
-  that closes it, so work they took up after it was made is not
-  closed without them. The logs of the hypha's other sessions
-  are read for one too
+  two readings. A line of theirs in a session a cell asked for
+  does not make that cell's work their ask: the line is what is
+  theirs, and it is delivered once the run it began ends on a
+  finished reply. So a hypha a cell asked for is held as theirs
+  by the session that closes it only where the newest line they
+  typed there has no finished reply (its run failed, was cut
+  short or never began), and the row says so
+  (`lib/internal/session/line-unanswered.ts`); a session's own
+  end by `mesh_end` holds for the same, by the one judge of
+  whose a hypha's work is (`lib/mesh/whose-work.ts`). The logs
+  of the hypha's other sessions are read without how each reply
+  ended, so a line of their own in one holds the close as before
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
   README. A line that only answered what its session asked them

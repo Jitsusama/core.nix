@@ -4,7 +4,9 @@
 //! does for one asked by id, and asks the node by it; a tag no quest
 //! here ends in is refused as an id held nowhere here is; and what
 //! the node says of a tag two ids end in is told only to a session
-//! read as here.
+//! read as here. The id of a document a quest's record names is a
+//! word of the same kind: the end asks its node which quest names
+//! it, and judges and asks by that quest's id.
 
 use super::*;
 use crate::wire::ReadsAs;
@@ -33,29 +35,38 @@ const HELD: [&str; 4] = [
 const TWICE: &str = "skiff holds 2 hyphae whose ids end in -TWICE1: QEST-20261116-TWICE1, \
                      QEST-20261201-TWICE1. Ask for the one meant by its whole id";
 
+/// A node serving `socket` whose book reads every hold as one here,
+/// and which answers a quest asked for, and whether a document was
+/// named with it, as `held` says.
+fn holding_node(
+    socket: &Path,
+    held: impl Fn(&str, bool) -> Reply + Send + Sync + 'static,
+) -> mpsc::UnboundedReceiver<Request> {
+    let (_opened, open) = watch::channel(true);
+    node(socket, open, move |asked| match asked {
+        Request::ReadsAsHere(_) => Ok(Response::ReadsAsHere(ReadsAs::Yes)),
+        Request::Hypha {
+            quest, document, ..
+        } => held(quest, document.is_some()),
+        other => panic!("a link asks its node for a quest or of a hold: {other:?}"),
+    })
+}
+
 /// A node serving `socket` whose index holds [`HELD`] and whose book
 /// reads every hold as one here: it answers a quest asked by an id
 /// it holds, or by a tag one of them alone ends in, with the record
 /// that says the id and `words` where a document is named, and
 /// refuses any other as its index does.
 fn indexing_node(socket: &Path, words: &'static str) -> mpsc::UnboundedReceiver<Request> {
-    let (_opened, open) = watch::channel(true);
-    node(socket, open, move |asked| {
-        let (quest, document) = match asked {
-            Request::ReadsAsHere(_) => return Ok(Response::ReadsAsHere(ReadsAs::Yes)),
-            Request::Hypha {
-                quest, document, ..
-            } => (quest, document),
-            other => panic!("a link asks its node for a quest or of a hold: {other:?}"),
-        };
+    holding_node(socket, move |quest, documented| {
         let ends = format!("-{quest}");
         let named: Vec<&str> = (HELD.iter().copied())
-            .filter(|id| *id == quest.as_str() || id.ends_with(&ends))
+            .filter(|id| *id == quest || id.ends_with(&ends))
             .collect();
         match named.as_slice() {
             [id] => Ok(Response::Hypha(Box::new(Hypha {
                 record: json!({"id": id}),
-                document: document.as_ref().map(|_| Document::Said(words.to_owned())),
+                document: documented.then(|| Document::Said(words.to_owned())),
             }))),
             [] => Err("this node holds no such hypha".to_owned()),
             _ => Err(TWICE.to_owned()),
@@ -214,5 +225,122 @@ async fn a_tag_two_quests_end_in_is_told_so_only_to_a_session_read_as_here() {
         next(&mut answers).await,
         Err(UNREACHED.to_owned()),
         "any other end is told what it is told of a quest it doesn't reach"
+    );
+}
+
+/// The id of the plan the record of the quest given to tern names.
+const GIVEN_PLAN: &str = "PLAN-20261116-HOVERS";
+
+/// The id of a plan the record of a quest tern was never given names.
+const STRANGER_PLAN: &str = "PLAN-20261116-STRAYS";
+
+/// The id of a plan no quest of the node's names.
+const ABSENT_PLAN: &str = "PLAN-20261116-ABSENT";
+
+/// The record the node holds of the quest `id`, naming `plan`.
+fn naming(id: &str, plan: &str) -> serde_json::Value {
+    json!({"id": id, "documents": [{"name": format!("plans/{plan}.md"), "size": 12}]})
+}
+
+/// The node's answer for the quest `id` whose record names `plan`,
+/// with `words` as the document asked.
+fn answer_naming(id: &str, plan: &str, words: &str) -> Response {
+    Response::Hypha(Box::new(Hypha {
+        record: naming(id, plan),
+        document: Some(Document::Said(words.to_owned())),
+    }))
+}
+
+/// A node serving `socket` whose index holds the quest given to tern
+/// and one it was never given, each naming a plan, and whose book
+/// reads every hold as one here: it answers a quest asked by its id,
+/// or by the id of the plan its record names, with that record and
+/// `words` where a document is named, and refuses any other as its
+/// index does.
+fn documenting_node(socket: &Path, words: &'static str) -> mpsc::UnboundedReceiver<Request> {
+    holding_node(socket, move |quest, documented| {
+        let held = [(GIVEN, GIVEN_PLAN), (STRANGER, STRANGER_PLAN)];
+        let named = (held.iter().copied()).find(|(id, plan)| *id == quest || *plan == quest);
+        match named {
+            Some((id, plan)) => Ok(Response::Hypha(Box::new(Hypha {
+                record: naming(id, plan),
+                document: documented.then(|| Document::Said(words.to_owned())),
+            }))),
+            None => Err("this node holds no such hypha".to_owned()),
+        }
+    })
+}
+
+// A builder handed only a plan's id read nothing of it from another
+// machine: a document's id says neither its quest nor the day that
+// quest began, so an end that asked by one was refused as one asking
+// by an id shaped as none's.
+#[tokio::test]
+async fn a_quest_asked_by_a_documents_id_is_judged_and_answered_by_the_id_its_node_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = documenting_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    let asked = (GIVEN_PLAN, Some(PLAN), "5e551011");
+    ask(&answering, hands, asked, &replies);
+    assert_eq!(
+        written(&answering, &mut answers).await,
+        Ok(answer_naming(GIVEN, GIVEN_PLAN, "what the plan says")),
+        "the quest tern was given is answered by its plan's id, the record saying its own"
+    );
+    let heard = [asks.recv().await, asks.recv().await].map(|heard| json!(heard));
+    assert_eq!(
+        heard,
+        [handed(GIVEN_PLAN, None), handed(GIVEN, Some(PLAN))],
+        "the node is asked the record by the plan's id, and then the document by the quest's"
+    );
+
+    // One tern doesn't reach is refused as it is by its id, and the
+    // node is asked no more than which quest names the document.
+    let asked = (STRANGER_PLAN, Some(PLAN), "5e551011");
+    ask(&answering, hands, asked, &replies);
+    assert_eq!(
+        next(&mut answers).await,
+        Err(UNREACHED.to_owned()),
+        "a quest it doesn't reach is refused by its plan's id as by its own"
+    );
+    assert_eq!(
+        (json!(asks.recv().await), asks.try_recv().is_err()),
+        (handed(STRANGER_PLAN, None), true),
+        "and the node is asked nothing of that quest but its record by the plan's id"
+    );
+}
+
+#[tokio::test]
+async fn a_session_read_as_here_reads_a_quest_held_here_by_a_documents_id() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let _asks = documenting_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = (socket.as_path(), &places);
+
+    ask_held(&answering, hands, (STRANGER_PLAN, Some(PLAN)), &replies);
+    assert_eq!(
+        written(&answering, &mut answers).await,
+        Ok(answer_naming(STRANGER, STRANGER_PLAN, "what the plan says")),
+        "a quest tern was never given is read to a session read as here, by its plan's id"
+    );
+
+    // A document's id no quest here names is a quest held nowhere
+    // here: the words by which the asking node goes on to the
+    // machines beside.
+    ask_held(&answering, hands, (ABSENT_PLAN, None), &replies);
+    assert_eq!(
+        next(&mut answers).await,
+        Err(format!(
+            "skiff's node answers tern no document of {ABSENT_PLAN}: it holds none of it, or \
+             the hypha keeps its documents home. Its open view is answered to any cell: \
+             `mycelium hyphae show {ABSENT_PLAN} --open`"
+        )),
+        "a document's id named nowhere here is refused as an id held nowhere here is"
     );
 }
