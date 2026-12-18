@@ -11,7 +11,17 @@
 //! dialled asks where it is refused for what it says, a run a worker
 //! machine beside asks where that machine is proved, and a quest
 //! where it is judged ([`crate::link::hyphae`]).
+//!
+//! A run is counted once for each ask that differs ([`Alike`]):
+//! one the same end asks again alike is refused and said in the log
+//! as ever, and counted no more on that link. The count says what a
+//! session on a worker machine is refused that another is given,
+//! and a caller that asks again what it was refused meets one such
+//! difference however often it asks: counted at each, one worker's
+//! loop read as a pain of the machine that refused it.
 
+use std::collections::HashSet;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::PathBuf;
 
 use crate::gate;
@@ -51,6 +61,36 @@ const fn gated(why: gate::Refused) -> Option<Kind> {
         gate::Refused::Unlisted | gate::Refused::Program => Some(Kind::LinkStart),
         gate::Refused::NotGiven => Some(Kind::LinkGate),
         _ => None,
+    }
+}
+
+/// How many differing runs an end keeps as counted: a kind is at
+/// its bar at three in a day, so a link's worker asks far fewer
+/// that differ, and one that asks runs made at random has an end
+/// keep this many digests and no more.
+const MOST_COUNTED: usize = 64;
+
+/// The runs an end refused the other and counted, each by a digest
+/// of what it asked and why it was refused. It is its link's own,
+/// so the link after this one counts each once more.
+#[derive(Default)]
+pub(in crate::link) struct Alike(HashSet<u64>);
+
+impl Alike {
+    /// Whether `run`, refused for `why`, is counted: where this end
+    /// counted none alike in its command, its folder, the command
+    /// it is fed for, its act, the word that act is asked with and
+    /// why it is refused. One past
+    /// [`MOST_COUNTED`] that differ is kept nowhere, and so counted
+    /// each time it is asked, as every refusal was before any was
+    /// kept.
+    fn counts(&mut self, run: &Run, why: &str) -> bool {
+        let fed = run.fed.as_ref().map(|fed| &fed.command);
+        let act = run.act.as_ref().map(|act| (&act.name, &act.with));
+        let mut alike = DefaultHasher::new();
+        (&run.command, &run.folder, fed, act, why).hash(&mut alike);
+        let alike = alike.finish();
+        !self.0.contains(&alike) && (self.0.len() >= MOST_COUNTED || self.0.insert(alike))
     }
 }
 
@@ -99,27 +139,31 @@ impl<S: Store> End<S> {
     /// a worker it dialled, asked, for `why`, and counts it where it
     /// is fed its asker's input or names a folder: a machine made for
     /// the person runs either for any session. One refused since this
-    /// link reaches no node is refused whoever asks it.
-    pub(in crate::link) fn refused_its_worker(&self, machine: &str, why: &str, run: &Run) {
+    /// link reaches no node is refused whoever asks it, and one this
+    /// end counted alike is counted no more ([`Alike`]).
+    pub(in crate::link) fn refused_its_worker(&mut self, machine: &str, why: &str, run: &Run) {
         said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
         if (run.fed.is_some() || run.folder.is_some())
+            && self.runs.counted.counts(run, why)
             && let Some(kept) = self.unlike_kept()
         {
             crate::unlike::count_in(&kept, Kind::LinkRun, None);
         }
     }
 
-    /// Says in the log that this end refused, for `why`, the run that
+    /// Says in the log that this end refused, for `why`, the `run` that
     /// `machine`, a worker machine beside this one, asked, and counts
     /// it where the end is proved to be that machine and this link
     /// reaches a node: the machine that made both is run the same
     /// here, fed, in a folder it names or under no quest. One refused
     /// an end nothing proved, or since this link reaches no node, is
-    /// refused whoever asks it.
-    pub(in crate::link) fn refused_beside(&self, machine: &str, why: &str) {
+    /// refused whoever asks it, and one this end counted alike is
+    /// counted no more ([`Alike`]).
+    pub(in crate::link) fn refused_beside(&mut self, machine: &str, why: &str, run: &Run) {
         said!("run: refused a run {machine}, a sibling room, asked: {why}");
         if self.hears_a_proven_sibling()
             && self.node.is_some()
+            && self.runs.counted.counts(run, why)
             && let Some(kept) = self.unlike_kept()
         {
             crate::unlike::count_in(&kept, Kind::LinkRun, None);

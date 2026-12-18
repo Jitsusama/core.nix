@@ -207,7 +207,8 @@ folder for each thing asked.
   ask is which kind, and the counting
   of one as it is refused, a start refused where gates are answered
   by why it was, and a run refused a worker this machine dialled or
-  a worker machine beside; the count itself is the crate's
+  a worker machine beside, once for each ask that differs, by a set
+  that is its link's own; the count itself is the crate's
   `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
