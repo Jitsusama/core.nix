@@ -25,6 +25,25 @@ function rankOf(row) {
     return Number.isFinite(rank) ? rank : UNRANKED;
 }
 
+// What a session's machine is said as in a line the shell words itself, from
+// the agents daemon's row for it: what its node calls the machine
+// (`row.called`, modules/agents/src/called.rs), which the daemon serves only
+// where that is said in place of `machine`, the machine's whole name; else
+// that whole name, as for a session the daemon serves no row of.
+function machineSaid(row, machine) {
+    const called = row?.called;
+    return typeof called === "string" && called !== "" ? called : String(machine ?? "");
+}
+
+// What's said of a session elsewhere: `words`, the vocabulary's line, with its machine as
+// the daemon's `row` of the session says it is called (machineSaid) and `why`, each filled
+// as text, so a name's `$&` is only that.
+function elsewhereSaid(words, row, machine, why) {
+    return String(words ?? "")
+        .replace("{machine}", () => machineSaid(row, machine))
+        .replace("{why}", () => String(why ?? ""));
+}
+
 // The acts a running session offers, by their vocabulary's ids, in the
 // order every kind keeps (docs/design.md, the order of actions): what
 // leaves it as it is before what changes it, and what ends it last. Every

@@ -238,7 +238,7 @@ fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stoo
         &shared,
         Some(at_node),
         keeping,
-        (told, reads),
+        (told, reads, Held::default()),
         (starts, Said::default()),
         presses,
         None,

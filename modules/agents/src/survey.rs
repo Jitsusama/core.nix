@@ -16,6 +16,7 @@
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -143,8 +144,9 @@ pub struct Survey<'a> {
     /// are trusted to leave out for having spent nothing and whom they
     /// name each cell by (`spend_book.rs`).
     pub spans: crate::spend_spans::Book<'a>,
-    /// How many landings a cell made today, by its address.
-    pub landed: &'a dyn Fn(&str) -> usize,
+    /// Landed's records as its place lists them (landed.rs), which a
+    /// page's Landed lists its own of; read when a page first asks.
+    pub landings: &'a dyn Fn() -> Arc<Vec<Value>>,
     /// The acts an orchestration has today, by its lead's address, as
     /// its row in the tree offers them.
     pub acts_of: &'a dyn Fn(&str) -> Vec<Value>,
@@ -190,6 +192,13 @@ impl<'a> Survey<'a> {
     #[must_use]
     pub fn found_by<'n>(&'n self, name: &'n str) -> Option<&'n str> {
         self.names().found_by(name)
+    }
+
+    /// What the machine going by `name` is called where it is said
+    /// whole since another goes by that name too.
+    #[must_use]
+    pub fn shared(&self, name: &str) -> Option<&str> {
+        self.names().shared(name)
     }
 
     fn names(&self) -> &Called {
@@ -746,7 +755,7 @@ pub(crate) mod fixture {
                 holds: &self.holds,
                 spend_seen: super::SpendSeen::Read,
                 spans: crate::spend_spans::Book::bare(Some(self.spend())),
-                landed: &landed,
+                landings: &landings,
                 acts_of: &no_acts,
                 closed: &[],
                 busy_shares: &self.busy_shares,
@@ -765,12 +774,16 @@ pub(crate) mod fixture {
         Vec::new()
     }
 
-    /// How many landings each cell made today.
-    fn landed(address: &str) -> usize {
-        match address {
-            "REEF02" | "TIDE01" | "LAMP02" => 1,
-            _ => 0,
-        }
+    /// Landed's records: three cells landed one thing each today.
+    fn landings() -> std::sync::Arc<Vec<Value>> {
+        let day = crate::clock::date_of(NOW);
+        let landed = |address: &str| {
+            let key = format!("{}-1", address.to_ascii_lowercase());
+            serde_json::json!({"key": format!("landed:agents:{key}"), "kind": "landed",
+                "landed": {"key": key, "at": NOW, "name": format!("Landed by {address}"),
+                    "url": "", "day": day, "session": {"address": address}}})
+        };
+        std::sync::Arc::new(["REEF02", "TIDE01", "LAMP02"].map(landed).to_vec())
     }
 
     #[test]

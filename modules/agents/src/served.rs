@@ -484,6 +484,7 @@ mod tests {
             mark: "agent",
             mark_hue: "program",
             hue: "program",
+            called: String::new(),
             side: side.to_owned(),
             side_items: vec![Item {
                 said: side.to_owned(),
@@ -504,6 +505,7 @@ mod tests {
             talk: None,
             on_map: None,
             carries_home: None,
+            home_called: String::new(),
             ranked: Ranked {
                 note: String::new(),
                 side: side.to_owned(),

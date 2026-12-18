@@ -406,6 +406,7 @@
     "launcher/Pressed.js"
     "launcher/ReadyRows.js"
     "launcher/StartsStopped.js"
+    "launcher/WatchedAhead.js"
   ];
   "launcher/NameOrWords.js" = [ "Fuzzy.js" ];
   "launcher/Nearby.js" = [ "launcher/Order.js" ];
@@ -588,7 +589,10 @@
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
-  "launcher/Sprouting.js" = [ "launcher/Presented.js" ];
+  "launcher/Sprouting.js" = [
+    "launcher/Openings.js"
+    "launcher/Presented.js"
+  ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];
   "launcher/Subnets.js" = [
     "launcher/Addresses.js"

@@ -71,6 +71,14 @@ function capitals(address) {
     return String(address ?? "").toUpperCase();
 }
 
+// What `one`'s machine is called, `{ called }`, where the agents daemon's
+// answer to its start said so (Openings.calledAs keeps it), and nothing
+// where it didn't: kept beside `machine`, the whole name every match reads,
+// so a start watched again and a cell left say the machine as Agents does.
+function called(one) {
+    return typeof one?.called === "string" && one.called !== "" ? { called: one.called } : {};
+}
+
 // Whether `one` is a cell left as it's kept, as a file read back may not be.
 function whole(one) {
     return one !== null && typeof one === "object" && typeof one.address === "string"
@@ -94,8 +102,9 @@ function failed(one) {
 // `kept` with `one` left too, the last of them, in place of an earlier one
 // at its address; the same list for one that names no cell.
 function left(kept, one) {
-    const made = { address: String(one?.address ?? ""), title: String(one?.title ?? ""),
-        machine: String(one?.machine ?? ""), at: Number(one?.at) };
+    const made = Object.assign({ address: String(one?.address ?? ""),
+        title: String(one?.title ?? ""), machine: String(one?.machine ?? ""),
+        at: Number(one?.at) }, called(one));
     const cell = one?.far === true ? Object.assign(made, { far: true }) : made;
     return whole(cell) ? without(kept, cell.address).concat([cell]) : kept;
 }
@@ -300,7 +309,7 @@ function answered(kept, at, end, now) {
         folder: one.folder, on: one.on };
     if (how?.started === true) {
         return how.held === "" ? rest : rest.concat([Object.assign(asking,
-            { held: String(how.held), machine: String(how.machine ?? "") })]);
+            { held: String(how.held), machine: String(how.machine ?? "") }, called(how))]);
     }
     if (typeof said !== "string" || said === "") {
         return rest;
@@ -323,9 +332,9 @@ function ended(kept, at) {
 function watched(kept, now, watching) {
     const coming = one => begun(one) && !failed(one) && typeof one.held === "string"
         && one.held !== "" && !watching.some(each => each.asked === one.asked);
-    return kept.filter(coming).map(one => ({ key: one.key, held: one.held,
+    return kept.filter(coming).map(one => Object.assign({ key: one.key, held: one.held,
         machine: one.machine, since: now, asked: one.asked, keys: -1, words: one.words,
-        on: one.on }));
+        on: one.on }, called(one)));
 }
 
 // What For You holds of `kept`, the oldest first: each cell left and each

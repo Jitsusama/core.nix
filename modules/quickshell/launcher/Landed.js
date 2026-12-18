@@ -247,6 +247,21 @@ function journalled(name, wrote, answer, said) {
         + `not, so whether the review was taken back isn't known: ${row}`;
 }
 
+// A landing's record by its own `key`, which a page's row of it steps to (`landing/<key>`,
+// modules/agents/src/its_landings.rs): among `own`, the records of Agents' place by key,
+// which holds the last day's, else among `day`, those of the day he is in; null where
+// neither holds it, as for an older landing whose day he hasn't opened.
+function recordOf(key, own, day) {
+    return own[`landed:agents:${key}`]
+        ?? Object.values(day).find(one => one?.kind === "landed" && one.landed?.key === key)
+        ?? null;
+}
+
+// Whether `record` is one of Agents' own place rather than a day's, by its key.
+function ofOwnPlace(record) {
+    return String(record?.key ?? "").startsWith("landed:agents:");
+}
+
 // What For You holds of the landings, of `held`, the daemon's records by key: each `try`
 // it serves (landed.rs), in the order `ordered` puts them, as the landing it names and when
 // he read it, null while it waits in To Try. One naming a landing that isn't held is left

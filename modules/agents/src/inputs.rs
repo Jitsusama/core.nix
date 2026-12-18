@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
-use crate::called::Called;
+use crate::called::{self, Called};
 use crate::carried::Carried;
 use crate::cell_spend;
 use crate::cells;
@@ -217,6 +217,10 @@ pub struct Inputs {
     /// The node's machines and what the agents hold of this one, which
     /// only the mycelium's places read.
     pub measured: crate::measured::Measured,
+    /// What each machine is called, for an answer made off the loop
+    /// (called.rs's `Held`): held anew as a telling of the machines
+    /// moves a name (sources.rs), and at no other time.
+    pub named: called::Held,
     /// The to-do daemon's `to-do` records.
     pub to_dos: Held,
     /// The windows daemon's `window` records.

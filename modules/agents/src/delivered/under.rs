@@ -192,9 +192,13 @@ pub(super) fn row(
     }
     let row = if whole {
         let (live, merged) = (count(under, "live"), count(under, "merged"));
-        saying(row, sided(spoken, live, merged, count(under, "open")))
+        saying(
+            row,
+            sided(spoken, live, merged, count(under, "open")),
+            Vec::new(),
+        )
     } else {
-        floored(spoken, row, count(under, "live"))
+        floored(spoken, row, count(under, "live"), Vec::new())
     };
     row.with("drawer", drawer(spoken, quest, under, (&title, sharing)))
         .made()

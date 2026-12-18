@@ -131,36 +131,48 @@ function served(place) {
 // The places the launcher serves itself, each by what holds it: a
 // collection of the launcher's, by its source's name, or one of Agents'
 // own rows. The queue is the source named for its jobs, and Spec is
-// Agents' own row over cadence's axes, as Agents lists it today.
+// Agents' own row over cadence's axes, as Agents lists it today. Machine
+// is no collection but the place of that name, which the launcher finds by
+// its id as it does a collection whole and which no source changes.
 const OURS = byWord({
     asked: { collection: "asked" },
+    computer: { place: "computer" },
     landed: { own: "landed" },
     queue: { collection: "jobs" },
     receptors: { collection: "receptors" },
+    runs: { collection: "runs" },
     spec: { own: "spec" },
     spend: { collection: "spend" },
     start: { own: "start" }
 });
 
 // The things of the launcher's a place names by an id of theirs, each by
-// the collection that holds them and what the id is called there.
+// the collection that holds them and what the id is called there. A
+// landing is held by no collection: it is one of Landed's own rows, by
+// its key.
 const OURS_BY = byWord({
     budget: { collection: "spend", names: "budget" },
+    landing: { names: "landing" },
     quest: { collection: "quests", names: "quest" },
     repository: { collection: "code", names: "repository" }
 });
 
 // Where in the launcher a `to` it serves itself leads: `{ collection }`
 // for one of its collections, with the `quest`, `repository` or `budget`
-// the place names where it names one, or `{ own }` for one of Agents' own
-// rows; null for a place that isn't the launcher's.
+// the place names where it names one, `{ landing }` for one of Landed's
+// rows by its key, `{ place }` for a place of its own, or `{ own }` for
+// one of Agents' own rows; null for a place that isn't the launcher's.
 function ours(place) {
     const parts = partsOf(place);
     if (parts.length === 1 && parts[0] in OURS) {
         return Object.assign({}, OURS[parts[0]]);
     }
     const by = parts.length === 2 && parts[1] !== "" ? OURS_BY[parts[0]] : undefined;
-    return by === undefined ? null : { collection: by.collection, [by.names]: unpart(parts[1]) };
+    if (by === undefined) {
+        return null;
+    }
+    const one = { [by.names]: unpart(parts[1]) };
+    return by.collection === undefined ? one : Object.assign({ collection: by.collection }, one);
 }
 
 // Each collection of the launcher's that holds a place it serves itself,
@@ -369,31 +381,6 @@ function opened(rows) {
     return places;
 }
 
-// Which of the places held lately is let go once they're too many, "" for
-// none: never one watched `now`, the longest since held first. And none
-// while a place is watched `ahead`: every other place kept is one he was
-// in (`passedBy`), so a rest alone costs him none of them, and the place
-// watched ahead is kept one past the most until the rest moves or a step
-// takes it.
-function letGo(lately, now, ahead) {
-    if (ahead !== "") {
-        return "";
-    }
-    return lately.find(place => !now.includes(place)) ?? "";
-}
-
-// Whether the place watched ahead until now, `was`, is let go with all it
-// holds as the watch moves to `ahead`: one no step holds (`wanted`) and
-// none held before (`kept`). Its watch is let go then, so what it holds
-// goes stale unseen. Kept, it read as a place held from a step before:
-// a later rest began no watch of it, and the step drew rows as old as
-// his last pass over its row, the selection on one of them, with today's
-// coming a round trip on. A closed orchestration's At Rest was missed so,
-// under the row the selection stood on (a gate's desktop test, 2026-12-16).
-function passedBy(was, ahead, wanted, kept) {
-    return was !== "" && was !== ahead && !kept && !wanted.includes(was);
-}
-
 // The place a row's step leads to, which is watched ahead of that step
 // while the selection rests on the row (MyceliumPlaces.qml's `ahead`): what
 // the row `watches`, and "" for one that steps nowhere. By Return or by l
@@ -401,17 +388,6 @@ function passedBy(was, ahead, wanted, kept) {
 // step l takes, which filled as late as any (B3QV1X, d22b478b).
 function rested(row) {
     return String(row?.watches ?? "");
-}
-
-// Which place is watched ahead as the selection rests on a row that steps
-// to `rests`, "" for none. One whose rows are `held` from before, kept among
-// the places held lately, needs none: a step into it draws them at once and
-// its own watch brings them up to now. The one watched `ahead` already stays
-// so though its rows have come, since the launcher says the rest again as
-// the row under it is made again, and a watch let go then would be asked
-// anew at the step (B3QV1X, c228b58e).
-function aheadOf(rests, ahead, held) {
-    return rests === ahead || !held ? rests : "";
 }
 
 // A place as the journal names it: its first part, which is a word of the

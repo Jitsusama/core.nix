@@ -353,7 +353,8 @@ in
   # A step of Agents goes where the place its row names says: a watch of the
   # daemon's rows under the row, a door to another thing's page, or a place of
   # the launcher's own, and every step the seam's rows serve is one of them, as
-  # modules/quickshell/tests/mycelium.qml holds launcher/Mycelium.js to it in
+  # modules/quickshell/tests/mycelium.qml holds launcher/Mycelium.js, and
+  # launcher/WatchedAhead.js for which place is watched ahead, to it in
   # Qt's own engine, over modules/agents/contract/places.json.
   a-step-of-agents-goes-where-its-place-says =
     let
@@ -364,7 +365,10 @@ in
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../agents/contract/places.json} places.json
       cp ${../mycelium-link/places.txt} places.txt
-      ${copied [ "launcher/Mycelium.js" ]}
+      ${copied [
+        "launcher/Mycelium.js"
+        "launcher/WatchedAhead.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}

@@ -63,6 +63,40 @@ QtObject {
                     + `not "${want}"`);
         }
 
+        // «lives on …» and where a session elsewhere is said a machine by the
+        // provider's name for it, which its row says by what its node calls it.
+        const machinesSaid = [
+            [{ called: "gull" }, "provider-k4t2-1700000001", "gull"],
+            [{}, "heron", "heron"],
+            [{ called: "" }, "heron", "heron"],
+            [{ called: 7 }, "heron", "heron"],
+            [undefined, "heron", "heron"],
+            [null, undefined, ""]
+        ];
+        for (const [row, machine, want] of machinesSaid) {
+            const got = SessionRow.machineSaid(row, machine);
+            if (got !== want)
+                failures.push(`the machine of a row ${JSON.stringify(row)} on ${machine} is said `
+                    + `"${got}", not "${want}"`);
+        }
+
+        // The whole line, as Agents says it of a session elsewhere: the machine by
+        // what its row says it is called, and both it and the why as text, a name
+        // holding what a replacement reads as a pattern being only a name.
+        const lines = [
+            [{ called: "gull" }, "provider-k4t2-1700000001", "it restarted",
+                "Tides lives on gull: it restarted"],
+            [undefined, "heron", undefined, "Tides lives on heron: "],
+            [{ called: "US$&$'" }, "provider-k4t2-1700000001", "$`",
+                "Tides lives on US$&$': $`"]
+        ];
+        for (const [row, machine, why, want] of lines) {
+            const got = SessionRow.elsewhereSaid("Tides lives on {machine}: {why}", row, machine,
+                why);
+            if (got !== want)
+                failures.push(`a session elsewhere is said "${got}", not "${want}"`);
+        }
+
         // A row a session is behind but isn't its own, as a landing's,
         // offers Talk and Go To of its acts, in their order, and none that
         // steers or ends it: Go To only where it has a window, and one

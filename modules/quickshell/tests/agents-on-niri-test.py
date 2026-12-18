@@ -3676,6 +3676,29 @@ def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
     shell.close_launcher()
 
 
+def on_to_the_launchers_machine(shell: Shell, paged: list[str]) -> None:
+    """From Machine's Cells, Return to this machine's page and on through its Machine row.
+
+    The page of the machine he is at leads on to the launcher's own Machine: the row stood
+    as a line that led nowhere wherever the shell lent no place for it. The page stays held
+    under Machine, for Ctrl+O to come back to.
+    """
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["held"] == paged)
+    shell.normal()
+    shell.launcher_until(lambda shown: "Machine" in shown["rows"])
+    shell.down_to("Machine")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (
+            shown["path"][-1:] == ["Machine"]
+            and "Cells" in shown["rows"]
+            and shown["held"][: len(paged)] == paged
+            and shown["held"] != paged
+        )
+    )
+
+
 def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) -> None:
     """Machine holds Cells, a door to this machine's page in Agents that loses no place.
 
@@ -3753,6 +3776,7 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     shell.normal()
     shell.send_key("ctrl-t")
     shell.launcher_until(back_on_cells)
+    on_to_the_launchers_machine(shell, ["agents", "Machines", name])
     shell.close_launcher()
 
 
@@ -3793,6 +3817,18 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
     said = shell.said_since(since)[0]
     assert "walked on from 1 of 2 steps held" in said, said
     assert "shown again after an act" not in said, said
+    # The cell's page lists the landing under its own Landed, and its row there steps in
+    # to what Landed's own row of it holds: the page counted it and led to every cell's.
+    paged = ["agents", "Cells", "Paused Quest"]
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["held"] == paged)
+    shell.normal()
+    shell.down_to("Landed")
+    shell.step_in()
+    shell.launcher_until(lambda shown: TRY_FIRST in shown["rows"])
+    shell.down_to(TRY_FIRST)
+    shell.step_in("tab")
+    shell.launcher_until(lambda shown: shown["held"][:3] == paged and "Its Cell" in shown["rows"])
     shell.close_launcher()
 
 

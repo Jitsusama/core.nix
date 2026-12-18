@@ -324,7 +324,8 @@ impl Pace {
 /// shell hears it, and its told before that's answered, until the shell
 /// says it told Joel its end (starts.rs), so neither a restart of the
 /// shell nor one of this daemon ends it untold or tells it twice. The
-/// loop is told each change, to serve the starts' records anew. A press
+/// loop is told each change, to serve the starts' records anew, a start's
+/// answer and its kept end saying its machine as `called` (called.rs). A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
 /// says a key of his made it ([`pressed_on`]), as a page's where the
@@ -342,7 +343,7 @@ pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
-    (told, reads): (mpsc::Sender<Heard>, Reads),
+    (told, reads, called): (mpsc::Sender<Heard>, Reads, crate::called::Held),
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
     line: Option<Vec<String>>,
@@ -451,10 +452,10 @@ pub fn sprouts_for_the_shell(
                 let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
             }
             let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
-            if let Some(token) = &token {
-                let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
-            }
-            Some(answer)
+            Some(called.started(answer, |answer| {
+                let ended = |token: &str| keep(&|kept: &mut Starts| kept.ended(token, answer));
+                let _ = token.as_deref().map(ended);
+            }))
         }),
     );
     shared.slow(&SLOW);

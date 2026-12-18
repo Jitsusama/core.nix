@@ -139,6 +139,31 @@ QtObject {
         Expect.same("started with no holder id says no id",
             Sprouting.ended({ sprouted: { machine: "kestrel" } }, said),
             { started: true, machine: "kestrel", held: "" });
+        // Every row of Agents said a cloud machine by what its node calls it, and a
+        // start's own line said the provider's name for it.
+        const far = Sprouting.ended({ sprouted: { machine: "provider-k4t2-1700000001",
+            held: "h1", called: "gull" } }, said);
+        Expect.same("started on a machine the daemon says is called something keeps both"
+            + " names, and one whose called name is no name keeps the whole one alone",
+            [far, Sprouting.ended({ sprouted: { machine: "kestrel", held: "h1", called: "" } },
+                said), Sprouting.ended({ sprouted: { machine: "kestrel", held: "h1",
+                called: 7 } }, said)],
+            [{ started: true, machine: "provider-k4t2-1700000001", held: "h1", called: "gull" },
+                { started: true, machine: "kestrel", held: "h1" },
+                { started: true, machine: "kestrel", held: "h1" }]);
+        Expect.same("what the act says names it as called, and the journal by its whole name",
+            [Sprouting.told(far, said), Sprouting.journalled(far)],
+            ["started on gull", "new work started on \"provider-k4t2-1700000001\""]);
+        const openedFar = Openings.opening(far, "a", { words: "w", letters: 3, keys: 7, at: 200 },
+            55200);
+        const watchedFar = Openings.watching([], far, { key: "a", asked: 200 }, 900);
+        Expect.same("an opening, one watched late and one left unpromised each carry what it"
+            + " is called beside the whole name they are matched by",
+            [[openedFar.machine, openedFar.called], [watchedFar.machine, watchedFar.called],
+                Openings.unpromised([openedFar]).map(each => [each.how.machine, each.how.called]),
+                Openings.machineSaid(openedFar), Openings.machineSaid({ machine: "kestrel" })],
+            [["provider-k4t2-1700000001", "gull"], ["provider-k4t2-1700000001", "gull"],
+                [["provider-k4t2-1700000001", "gull"]], "gull", "kestrel"]);
         Expect.same("refused, in the node's or the daemon's words",
             Sprouting.ended({ id: "ask-3", error: { code: "unsprouted",
                 message: "only the launcher starts new work here" } }, said),

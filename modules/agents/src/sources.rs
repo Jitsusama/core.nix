@@ -1204,7 +1204,13 @@ impl Inputs {
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
             Heard::CarriesStand(stood) => return self.carries_stand(&stood),
-            Heard::Measured(told) => return self.measured.hear(told, Instant::now()),
+            Heard::Measured(told) => {
+                let renamed = self.measured.hear(told, Instant::now());
+                if renamed {
+                    self.named.hold(self.measured.called());
+                }
+                return renamed;
+            }
             Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
             Heard::Windows(answer) => return watched(&mut self.windows, &answer),
             Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
@@ -2873,6 +2879,13 @@ pub(crate) mod tests {
             inputs.hear(told(&json!("petrel"), 0.1), &paths),
             "a machine first told with what it is called made no row again"
         );
+        let named = inputs.named.clone();
+        let started = || named.onto(json!({"sprouted": {"machine": "tern"}}));
+        assert_eq!(
+            started()["sprouted"]["called"],
+            "petrel",
+            "and an answer made off the loop says the name from that telling on"
+        );
         assert!(
             !inputs.hear(told(&json!("petrel"), 0.9), &paths),
             "a measure that moved no name made the rows again"
@@ -2880,6 +2893,11 @@ pub(crate) mod tests {
         assert!(
             inputs.hear(told(&Value::Null, 0.9), &paths),
             "a name its node says no more made no row again"
+        );
+        assert_eq!(
+            started()["sprouted"]["called"],
+            Value::Null,
+            "and an answer says it no more"
         );
         let stood = Told::Stands(daemon_serve::watch::Stood::Answers, 0);
         assert!(

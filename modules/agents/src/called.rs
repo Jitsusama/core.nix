@@ -19,10 +19,18 @@
 //!
 //! Words the node wrote itself, as why a carry waits, are passed on as
 //! it wrote them and name a machine as the node does.
+//!
+//! The shell words some lines of its own from a record of this daemon's
+//! that names a machine: where a session elsewhere lives, where new
+//! work started, where a quest is carried home to. Each such record says `called`
+//! beside its `machine` where the machine is said as something else, so
+//! the shell says the same name the rows do and still matches by the
+//! whole one. A record with no `called` names a machine said whole.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The longest a name a person can say is, as the node holds one.
 const LONGEST: usize = 64;
@@ -144,12 +152,77 @@ impl Called {
         }
         self.alike.get(name).map(String::as_str)
     }
+
+    /// What the machine going by `name` is called where it is said
+    /// whole all the same, since another goes by that name too: what
+    /// its page says of it, so a whole name where he knows a short one
+    /// says why.
+    #[must_use]
+    pub fn shared(&self, name: &str) -> Option<&str> {
+        self.alike.get(name).map(String::as_str)
+    }
+
+    /// What the machine going by `name` is called, where that is said
+    /// in place of its whole name: what a record says as `called`
+    /// beside its `machine`.
+    #[must_use]
+    pub fn other(&self, name: &str) -> Option<&str> {
+        self.said.get(name).map(String::as_str)
+    }
+}
+
+/// The answer that names the machine something happened on, in words
+/// the shell says: new work started.
+const NAMING: &str = "sprouted";
+
+/// What each machine is said as, as the daemon last heard them called:
+/// held for the answers made off its loop, which are given the moment
+/// the node answers and wait on no making. It is held anew as a
+/// telling of the machines moves a name (sources.rs), so an answer is
+/// never behind the rows.
+#[derive(Clone, Debug, Default)]
+pub struct Held(Arc<Mutex<Called>>);
+
+impl Held {
+    /// Holds `called` as what every answer from now says.
+    pub fn hold(&self, called: Called) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = called;
+    }
+
+    /// `answer` saying what the machine it names is `called`, beside
+    /// its `machine`, where that machine is said as something else. The
+    /// word is the daemon's alone: a `called` the node's answer came
+    /// with is taken out, since nothing held it to what a row can say
+    /// or to naming one machine. Any other answer is given back as it
+    /// came.
+    #[must_use]
+    pub fn onto(&self, mut answer: Value) -> Value {
+        let Some(named) = answer.get_mut(NAMING).and_then(Value::as_object_mut) else {
+            return answer;
+        };
+        named.remove("called");
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let machine = named.get("machine").and_then(Value::as_str);
+        let called = machine.and_then(|name| held.other(name)).map(str::to_owned);
+        if let Some(called) = called {
+            named.insert("called".to_owned(), json!(called));
+        }
+        answer
+    }
+
+    /// The answer to new work as the shell is given it, having had
+    /// `keep` keep the very same: what a shell that starts again is
+    /// told of a start says its machine as the answer did.
+    #[must_use]
+    pub fn started(&self, answer: Value, keep: impl FnOnce(&Value)) -> Value {
+        let answer = self.onto(answer);
+        keep(&answer);
+        answer
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn machine(name: &str, called: &Value) -> Value {
@@ -246,6 +319,64 @@ mod tests {
             [called.found_by("tern"), called.found_by("skiff")],
             [Some("tern"), None],
             "and one called exactly its whole name has no second name to be found by"
+        );
+    }
+
+    // The shell said «started on» and where an act went by the whole
+    // name of a machine every row says by its short one.
+    #[test]
+    fn an_answer_naming_a_machine_says_what_it_is_called_only_where_that_is_another_name() {
+        let machines = [
+            machine("provider-k4t2-1700000001", &json!("gull")),
+            machine("heron", &Value::Null),
+        ];
+        let held = Held::default();
+        let started = json!({"sprouted": {"machine": "provider-k4t2-1700000001", "held": "h-1"}});
+        assert_eq!(
+            held.onto(started.clone()),
+            started,
+            "before any machine is read an answer is given as it came"
+        );
+        held.hold(Called::among(&machines.iter().collect::<Vec<_>>()));
+        assert_eq!(
+            held.onto(started.clone())["sprouted"],
+            json!({"machine": "provider-k4t2-1700000001", "held": "h-1", "called": "gull"}),
+            "work started keeps the whole name and says the short one beside it"
+        );
+        let whole = [
+            json!({"sprouted": {"machine": "heron"}}),
+            json!({"sprouted": {"machine": "wren"}}),
+            json!({"steered": {"machine": "provider-k4t2-1700000001"}}),
+            json!({"error": {"code": "refused", "message": "no"}}),
+            json!({"kept": "TIDE01"}),
+        ];
+        assert_eq!(
+            whole.clone().map(|answer| held.onto(answer)),
+            whole,
+            "a machine said whole, one the node lists no more, an answer no line of the \
+             shell's is worded from and one naming no machine are given as they came"
+        );
+        let nodes = [
+            json!({"sprouted": {"machine": "heron", "called": "gull"}}),
+            json!({"sprouted": {"machine": "provider-k4t2-1700000001", "called": "{quest}"}}),
+        ];
+        assert_eq!(
+            nodes.map(|answer| held.onto(answer)["sprouted"]["called"].clone()),
+            [Value::Null, json!("gull")],
+            "what a node's answer calls a machine is never passed on: the word is the \
+             daemon's, held to what a row can say"
+        );
+        // The start kept for a shell that starts again says it too.
+        let mut kept = crate::starts::Starts::default();
+        kept.begun("t-1", 7);
+        let answer = held.started(started, |answer| kept.ended("t-1", answer));
+        assert_eq!(
+            (
+                answer["sprouted"]["called"].clone(),
+                kept.records()[0]["start"]["ended"]["sprouted"]["called"].clone(),
+            ),
+            (json!("gull"), json!("gull")),
+            "the answer and the start kept of it say the machine alike"
         );
     }
 
@@ -358,6 +489,58 @@ mod tests {
             ],
             "each is still found by the name its row doesn't say, and one with no \
              second name needs no second word"
+        );
+    }
+
+    // A whole name where he knows a short one read as a fault until its
+    // page said why.
+    #[test]
+    fn a_machine_said_whole_since_another_goes_by_its_name_says_so() {
+        let alike = crate::contract::inputs_but(|realm| {
+            realm["machine"]["heron"]["declared"]["called"] = json!("gull");
+            realm["machine"]["osprey"]["declared"]["called"] = json!("Gull");
+        });
+        let told = |name: &str| {
+            let (place, drawn) = (format!("machine/{name}"), format!("drawer:machine:{name}"));
+            let page = crate::contract::made_of(&alike, &place, &[&drawn]);
+            let row = page.get(&format!("row:{place}:called"));
+            let row =
+                row.map(|record| (record["row"]["side"].clone(), record["row"]["acts"].clone()));
+            let drawer = &page[&drawn]["drawer"];
+            let folded = drawer["nerd"].as_array().into_iter().flatten();
+            let folded = folded.filter(|fact| fact["name"] == "Called").count();
+            (
+                row,
+                drawer["title"].clone(),
+                drawer["facts"][0].clone(),
+                folded,
+            )
+        };
+        let why = "another goes by it too";
+        assert_eq!(
+            told("heron"),
+            (
+                Some((
+                    json!([{"said": "gull"}, {"said": why}]),
+                    json!([{"key": "verb:copy", "copy": "gull"}])
+                )),
+                json!("heron"),
+                json!({"name": "Called", "said": format!("gull \u{b7} {why}")}),
+                0
+            ),
+            "its page says what it is called and why that isn't said, Return copying \
+             the name alone, and its drawer says it first, not folded with what names it"
+        );
+        assert_eq!(
+            told("osprey").0.map(|(side, _)| side),
+            Some(json!([{"said": "Gull"}, {"said": why}])),
+            "and so does the other, as its own node calls it"
+        );
+        let (row, title, first, _) = told("tern");
+        assert_eq!(
+            (row, title, first["name"] == "Called"),
+            (None, json!("petrel"), false),
+            "a machine said as it is called has nothing to explain"
         );
     }
 }

@@ -22,6 +22,11 @@
 //! the file leaves out, the row says so in words, since the mark would
 //! promise a count that never comes. Either way its drawer says why.
 //!
+//! Each change the row counts as live is one of its acts, named as its
+//! drawer names it, which opens the change's page: a count of changes
+//! led to none of them. A change the measure gives no page of has no
+//! act, and a quest it says nothing of has none at all.
+//!
 //! Right under it a second row, Under It, says the same of the hyphae
 //! under the quest, and Delivered's drawer what a landing cost over the
 //! two together (`under.rs`).
@@ -67,6 +72,14 @@ const TITLE: usize = 80;
 
 /// How many letters of a change's `ref` are said.
 const REF: usize = 48;
+
+/// How many letters of a change's page's address are served: one longer
+/// is no address a host gives.
+const LINK: usize = 2048;
+
+/// The act that opens a change's page, by the words Landed's own row of
+/// one says it in.
+const CHANGE: &str = "verb:agents:landed:change";
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -337,33 +350,59 @@ fn sided(spoken: &Spoken, live: usize, merged: usize, open: usize) -> Vec<String
     side
 }
 
+/// The acts that open the changes `row` lists as live, the newest first
+/// and `NAMED` at the most, each named as the drawer names its change.
+/// Only a change whose page the measure gives by a secure address has
+/// one: no act opens what isn't a page.
+fn opening(spoken: &Spoken, row: &Value) -> Vec<Value> {
+    let mut live: Vec<&Value> = changes(row, "live").iter().collect();
+    live.sort_by_key(|change| std::cmp::Reverse(change["at"].as_i64().unwrap_or(0)));
+    let paged = live.into_iter().filter_map(|change| {
+        let page = change["url"].as_str().filter(|page| is_a_page(page))?;
+        // Which change it opens is said at its side: an act's name is
+        // also the verb the foot says, which stays the vocabulary's.
+        Some(json!({"key": CHANGE, "side": named(spoken, change), "open": page}))
+    });
+    paged.take(NAMED).collect()
+}
+
+/// Whether `link` is a page an act may open: a secure address in one
+/// piece, of `LINK` letters at the most. Whoever wrote it, a session
+/// or the measure, wrote it elsewhere.
+pub(crate) fn is_a_page(link: &str) -> bool {
+    let whole = !link
+        .chars()
+        .any(|letter| letter.is_control() || letter.is_whitespace());
+    link.starts_with("https://") && link.len() <= LINK && whole
+}
+
 /// `row` saying the counts of `side`, the first kept longest, with all
-/// of them to copy.
-fn saying(row: Row, side: Vec<String>) -> Row {
+/// of them to copy, then the acts `more`.
+fn saying(row: Row, side: Vec<String>, more: Vec<Value>) -> Row {
     let copy = Spoken::dotted(&side);
     let keeps = (1..=3).rev();
     let side = side
         .into_iter()
         .zip(keeps)
         .map(|(said, keep)| kept(said, keep));
-    row.side(side.collect()).acts(vec![
-        json!({"key": "verb:copy", "copy": copy}),
-        page::peek(),
-    ])
+    let acts = [json!({"key": "verb:copy", "copy": copy}), page::peek()];
+    row.side(side.collect())
+        .acts(acts.into_iter().chain(more).collect())
 }
 
 /// `row` saying what is in hand of counts not read whole: where one or
 /// more is known live, that many as a floor, since a figure in hand is
 /// never hidden behind the mark, and the unread mark where none is.
 /// Those merged and open are left to its drawer, where one not known
-/// may be either. A floor is no count to copy.
-fn floored(spoken: &Spoken, row: Row, live: usize) -> Row {
+/// may be either. A floor is no count to copy. The acts `more` follow.
+fn floored(spoken: &Spoken, row: Row, live: usize, more: Vec<Value>) -> Row {
     let says = if live == 0 {
         spoken.unread()
     } else {
         counted(spoken, "liveAtLeast", live)
     };
-    row.side(vec![said(says)]).acts(vec![page::peek()])
+    let acts = std::iter::once(page::peek()).chain(more);
+    row.side(vec![said(says)]).acts(acts.collect())
 }
 
 /// Why a row says no count of its cell's quest: what it says in a
@@ -536,10 +575,11 @@ fn own(
         Ok(quest) => quest,
         Err(unsaid) => return unsaid.row(spoken, row, &title),
     };
+    let opens = opening(spoken, quest.row);
     let row = if quest.whole() {
-        saying(row, quest.side(spoken))
+        saying(row, quest.side(spoken), opens)
     } else {
-        floored(spoken, row, changes(quest.row, "live").len())
+        floored(spoken, row, changes(quest.row, "live").len(), opens)
     };
     let costs = under::landing(quest, sharing);
     row.with("drawer", quest.drawer(spoken, &title, costs))

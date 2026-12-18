@@ -425,6 +425,22 @@ QtObject {
         if (shown(read) !== shown(meant))
             failures.push(`a landing taken back and read since is one line of History and no ${
                 ""}row of To Try: gave ${shown(read)}, meant ${shown(meant)}`);
+        // A page's row of a landing steps to it by its own key (the seam's
+        // `landing/<key>`): found in Agents' place, which holds the last day's, else in
+        // the day he is in, and nowhere else, so an older one's row holds no step.
+        const key = "s-tide01 kelp#41 2026-12-14T11:10:00Z";
+        const near = landing(`landed:agents:${key}`, 1, { key });
+        const older = landing("landed:2026-11-07:s-tide01 kelp#12", 1, { key: "s-tide01 kelp#12" });
+        const found = [Landed.recordOf(key, heldBy([near]), {}),
+            Landed.recordOf("s-tide01 kelp#12", heldBy([near]), heldBy([older])),
+            Landed.recordOf("s-tide01 kelp#12", heldBy([near]), {}),
+            Landed.recordOf(key, {}, heldBy([trying("landed:x", 1, null)]))];
+        const places = found.map(one => one === null ? null
+            : [one.landed.key, Landed.ofOwnPlace(one)]);
+        const where = [[key, true], ["s-tide01 kelp#12", false], null, null];
+        if (shown(places) !== shown(where))
+            failures.push(`a landing is found by its own key in Agents' place, else in the ${
+                ""}day he is in, and not where neither holds it: gave ${shown(places)}`);
         const odd = sifted(heldBy([landing("landed:odd", 1, { read: null }),
             trying("landed:odd", 1, undefined)]));
         if (shown(odd) !== shown([[], []]))

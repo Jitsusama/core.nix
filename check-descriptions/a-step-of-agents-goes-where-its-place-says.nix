@@ -1,5 +1,6 @@
 ''
-  A step of Agents goes where the place its row names says, by launcher/Mycelium.js alone: a
+  A step of Agents goes where the place its row names says, by launcher/Mycelium.js, and by
+  launcher/WatchedAhead.js for which place is watched ahead of a step and which is let go: a
   place the agents daemon serves (the top, Cells, a lens and what it folds, Networks and a
   heading's rest, Machines with Idle and Out of Reach, a cell's, network's or machine's page,
   Health and its links, Footprint by machine and by disk) is a watch of its rows under the row;

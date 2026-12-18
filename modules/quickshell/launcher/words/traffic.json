@@ -35,6 +35,14 @@
       "term": "Network/connection"
     },
     {
+      "id": "traffic:footprint",
+      "in": "traffic",
+      "name": "Footprint",
+      "term": "Agents/footprint",
+      "verb": "more",
+      "glyph": "processor"
+    },
+    {
       "id": "traffic:range",
       "in": "traffic",
       "name": "Range"

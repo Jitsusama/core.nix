@@ -83,9 +83,14 @@ fn a_quest_read_whole_says_what_is_live_what_is_merged_and_what_is_open() {
             &json!([
                 {"key": "verb:copy", "copy": "2 live \u{b7} 1 merged, not live \u{b7} 1 open"},
                 {"key": "verb:details", "step": "drawer"},
+                {"key": "verb:agents:landed:change", "side": "reef#41 \u{b7} Chart the Channel",
+                    "open": "https://example.test/reef#41"},
+                {"key": "verb:agents:landed:change", "side": "reef#38",
+                    "open": "https://example.test/reef#38"},
             ]),
         ),
-        "a figure under AI Spend: the counts, the first kept longest, copied whole"
+        "a figure under AI Spend: the counts, the first kept longest, copied whole, then \
+         each live change, the newest first, which opens its page"
     );
     assert_eq!(
         (&row["drawer"]["title"], facts(&row)),
@@ -174,7 +179,11 @@ fn none_live_is_said_only_of_a_quest_read_whole_and_one_short_says_a_floor() {
     assert_eq!(
         (&short["acts"], facts(&short)),
         (
-            &json!([{"key": "verb:details", "step": "drawer"}]),
+            &json!([
+                {"key": "verb:details", "step": "drawer"},
+                {"key": "verb:agents:landed:change", "side": "reef#41",
+                    "open": "https://example.test/reef#41"},
+            ]),
             vec![
                 ("Merged, Not Known", "reef#50"),
                 ("Live", "reef#41"),
@@ -191,7 +200,57 @@ fn none_live_is_said_only_of_a_quest_read_whole_and_one_short_says_a_floor() {
                 ("Counted Over", "the last seven days, as of 2026-12-14"),
             ]
         ),
-        "a floor is not copied, and its drawer says what is known and what isn't"
+        "a floor is not copied, the one known live still opens, and its drawer says what \
+         is known and what isn't"
+    );
+}
+
+// Delivered counted a cell's live changes and its drawer named them, and
+// nothing on the page led to one.
+#[test]
+fn only_a_live_change_with_a_page_is_an_act_and_a_quest_with_none_has_no_door() {
+    let opens = |row: &Value| -> Vec<(String, String)> {
+        let acts = row["acts"].as_array().expect("its acts").iter();
+        let opens = acts.filter(|act| act["key"] == "verb:agents:landed:change");
+        let text = |act: &Value, field: &str| act[field].as_str().unwrap_or("").to_owned();
+        opens
+            .inspect(|act| assert_eq!(act.get("name"), None, "an act's name is its verb"))
+            .map(|act| (text(act, "side"), text(act, "open")))
+            .collect()
+    };
+    let mut unpaged = change("reef#39", 4, None);
+    unpaged["url"] = json!("http://example.test/reef#39");
+    let mut split = change("reef#40", 5, None);
+    split["url"] = json!("https://example.test/reef 40");
+    let mut pageless = change("reef#37", 6, None);
+    pageless.as_object_mut().expect("a change").remove("url");
+    let row = delivered(file(json!({
+        "live": [unpaged, split, pageless, change("reef#41", 3, None)],
+        "merged": [change("reef#44", 1, None)],
+    })));
+    assert_eq!(
+        opens(&row),
+        [(
+            "reef#41".to_owned(),
+            "https://example.test/reef#41".to_owned()
+        )],
+        "a change merged and not live, and one whose page is no secure address in one \
+         piece or isn't given, open nothing"
+    );
+    let many: Vec<Value> = (0..15)
+        .map(|hours| change(&format!("reef#{hours}"), hours, None))
+        .collect();
+    let row = delivered(file(json!({"live": many})));
+    assert_eq!(
+        (opens(&row).len(), opens(&row)[0].0.as_str()),
+        (12, "reef#0"),
+        "twelve are acts at the most, the newest first, as its drawer names them"
+    );
+    let unnamed = delivered_but(|realm| realm["missions"]["rows"] = json!([]));
+    assert_eq!(
+        (opens(&delivered(file(json!({})))), opens(&unnamed)),
+        (Vec::new(), Vec::new()),
+        "a quest with nothing live, and one the measure says nothing of, lead nowhere"
     );
 }
 

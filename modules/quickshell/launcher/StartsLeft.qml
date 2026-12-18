@@ -252,7 +252,7 @@ Scope {
             name: Openings.cellSaid(one.address, one.title),
             glyph: Theme.glyph.agent,
             hue: out ? "muted" : "action",
-            side: out ? machineSaid("away", one) : there || one.machine,
+            side: out ? machineSaid("away", one) : there || Openings.machineSaid(one),
             forYou: { kind: "look", source: "sessions" },
             returns: goes,
             verbs: () => [goes, clear]
@@ -274,7 +274,7 @@ Scope {
     }
     function machineSaid(key, one) {
         return Openings.filled(Words.of("agents:machine").said ?? {}, key,
-            { machine: one.machine });
+            { machine: Openings.machineSaid(one) });
     }
     // Goes to the cell left `one`. Where nobody is found there, one whose
     // machine can't be reached is said so and stays, since it may be there

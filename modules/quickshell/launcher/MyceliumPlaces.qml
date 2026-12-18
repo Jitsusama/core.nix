@@ -17,6 +17,7 @@ import "Mycelium.js" as Mycelium
 import "Pressed.js" as Pressed
 import "ReadyRows.js" as Ready
 import "StartsStopped.js" as StartsStopped
+import "WatchedAhead.js" as WatchedAhead
 import "../Fuzzy.js" as Fuzzy
 
 Scope {
@@ -509,7 +510,7 @@ Scope {
     // begins no watch, and lets go the one a rest inside Agents left standing. And only a
     // place none of whose records is held (`keeps`): one kept from a step before draws them
     // as it's stepped into and asks no drawer ahead, since only a place shown asks any, so
-    // a rest on its row begins no watch either (Mycelium.aheadOf; B3QV1X, c228b58e). It is
+    // a rest on its row begins no watch either (WatchedAhead.aheadOf; B3QV1X, c228b58e). It is
     // let go as the steps change or he leaves Agents for home, whatever rests next: kept
     // until the next rest, it stayed watched through a step into another place and through
     // typing at home, for as long as no row rested (a council, 2026-12-16). Retired once
@@ -525,14 +526,14 @@ Scope {
             watchAhead("");
     }
     // Moves the watch ahead to `place`, "" for none, and lets the place it leaves go with
-    // all it holds where no step holds it or held it before (Mycelium.passedBy): its
+    // all it holds where no step holds it or held it before (WatchedAhead.passedBy): its
     // watch ends here, and what it held would be drawn, as old as it then is, by a step
     // taken later. Cells is kept whatever is held, its search asked on its connection.
     function watchAhead(place) {
         const was = ahead;
         ahead = place;
         const kept = steppedInto[was] === true || was === "cells";
-        if (was in watched && Mycelium.passedBy(was, place, wanted, kept))
+        if (was in watched && WatchedAhead.passedBy(was, place, wanted, kept))
             forget(was);
     }
     // Whether any record of a place is held, its headline as much as a row: a place that
@@ -546,7 +547,7 @@ Scope {
             drawerOut = String(restsOn.drawerKey ?? "");
         const rests = inside ? Mycelium.rested(restsOn) : "";
         const rested = restsOn === null ? ahead
-            : Mycelium.aheadOf(rests, ahead, keeps(rests));
+            : WatchedAhead.aheadOf(rests, ahead, keeps(rests));
         if (rested === ahead)
             return;
         watchAhead(rested);
@@ -657,7 +658,7 @@ Scope {
         // Cells is kept whatever is held, as its search is asked on its connection.
         const kept = now.concat(["cells"]);
         while (heldLately.length > keptMost) {
-            const left = Mycelium.letGo(heldLately, kept, ahead);
+            const left = WatchedAhead.letGo(heldLately, kept, ahead);
             if (left === "")
                 break;
             forget(left);

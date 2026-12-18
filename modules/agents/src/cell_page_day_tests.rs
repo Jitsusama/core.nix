@@ -90,13 +90,17 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
         (&runs["side"], &runs["acts"], &runs["drawer"]),
         (
             &json!([{"said": "$1.86"}]),
-            &json!([copies("$1.86"), peek]),
+            &json!([
+                {"key": "verb:more", "step": "rows", "to": "runs"},
+                copies("$1.86"),
+                peek
+            ]),
             &json!({"title": "Its Runs", "facts": [{"name": "Its Runs", "said": format!(
                 "fleets $1.20 \u{b7} councils $0.66 \u{b7} {GOING}"
             )}]}),
         ),
-        "its runs say what they cost together, and their drawer each kind, costliest \
-         first, then the known wrong"
+        "its runs say what they cost together and lead to the runs, and their drawer \
+         each kind, costliest first, then the known wrong"
     );
     assert_eq!(
         (&turn["side"], &turn["acts"], &turn["drawer"]["facts"]),
@@ -120,6 +124,13 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
         [(json!("none"), Value::Null), (json!("none"), json!(GOING))],
         "a day that says it spent under a cent and started no run says none of each, \
          its runs still saying what none leaves out"
+    );
+    let runs = &three(&none, "LAMP01")[1];
+    let steps = runs["acts"].as_array().expect("its acts").iter();
+    assert_eq!(
+        steps.filter(|act| act["step"] == "rows").count(),
+        0,
+        "runs that say none lead to no run: the row stays a figure"
     );
     let mut shared = near(day());
     shared.sharing = true;

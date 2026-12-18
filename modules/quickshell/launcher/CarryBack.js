@@ -120,7 +120,7 @@ function carry(served, said, shell) {
             : ended(answer, said);
         if (end.done) {
             answered = true;
-            const where = landed(answer, said);
+            const where = landed(answer, said, served.ask);
             if (where !== "") {
                 shell.says?.([[row.name ?? "", where]]);
             }
@@ -137,20 +137,34 @@ function carry(served, said, shell) {
 }
 
 // Where a carry that ended carried went, in `said`'s words, naming the machine the node says
-// its sessions started on; "" where it names none or the words have none for it.
-function landed(answer, said) {
+// its sessions started on; "" where it names none or the words have none for it. Where that
+// is the machine the ask `home` named, it is said as the row said it before the press
+// (`called`), so one press doesn't name one machine two ways.
+function landed(answer, said, home) {
     const machine = answer?.carried?.machine;
-    return typeof machine === "string" && MACHINE.test(machine)
-        ? String(said.carried ?? "").replace("{machine}", machine) : "";
+    if (typeof machine !== "string" || !MACHINE.test(machine)) {
+        return "";
+    }
+    const called = home?.to === machine ? calledOf(home) : "";
+    return String(said.carried ?? "").replace("{machine}", () => called || machine);
+}
+
+// What the machine a served carry names is called, where the daemon served that beside the
+// ask (`called`, row.rs's act); "" where it served none, the machine being said whole.
+function calledOf(served) {
+    return typeof served?.called === "string" ? served.called : "";
 }
 
 // What a carry's row says beside its name, so what Joel presses is what goes: the quest and
 // the machine the ask rebuilt from `served` names, in `said`'s words; "" for anything but a
-// carry, which is never sent.
+// carry, which is never sent. The machine is said as its node calls it where the daemon
+// served that beside the ask (`called`, row.rs's act), as every row of Agents says it; the
+// ask sent names it whole. Each is filled as text, so a name's `$&` is only that.
 function sends(served, said) {
     const ask = asked(served);
-    return ask === null ? ""
-        : String(said.sends ?? "").replace("{quest}", ask.quest).replace("{machine}", ask.to);
+    return ask === null ? "" : String(said.sends ?? "")
+        .replace("{quest}", () => ask.quest)
+        .replace("{machine}", () => calledOf(served) || ask.to);
 }
 
 // The ask a session's row was served with its act `key` (modules/agents/src/row.rs's act), or

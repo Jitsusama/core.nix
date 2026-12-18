@@ -53,6 +53,7 @@ use terminal_kit::{Exit, Failure, Help};
 use agents::acts;
 use agents::arrangement::{Arrangement, Still};
 use agents::asks;
+use agents::called::Held;
 use agents::clock;
 use agents::feedback::{self, Landings};
 use agents::floor::Floor;
@@ -619,9 +620,10 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let routes = Routes::default();
-    let landings = Landings::default();
-    let (wants, rehearsals) = (Wants::default(), Wants::default());
+    // Who may hear a line, and what each machine is called for the
+    // answer that names one in the shell's words: new work started.
+    let (routes, called) = (Routes::default(), Held::default());
+    let (landings, wants, rehearsals) = (Landings::default(), Wants::default(), Wants::default());
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
@@ -640,7 +642,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         &shared,
         args.node.clone(),
         keeps.0.clone(),
-        (to.clone(), reads),
+        (to.clone(), reads, called.clone()),
         (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed).rehearsing(rehearsals.clone(), wants.clone()),
         args.void.clone(),
@@ -676,6 +678,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     };
     follow_files(&paths, to.clone())?;
     let mut inputs = started(words, &paths, keeps);
+    inputs.named = called;
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
     // Shared for reading, so a search is answered beside the loop as it

@@ -266,6 +266,12 @@ ShellRoot {
             said = keys;
         }
 
+        // The test of the row a door asked the cursor to rest on, or none.
+        property var landing: null
+        function landingOn(wanted) {
+            landing = wanted;
+        }
+
         function steadyId(row) {
             return row.key;
         }
@@ -302,6 +308,9 @@ ShellRoot {
         }
         function machineWalk(name) {
             return stepped(["row:mycelium:machines", `machine:${name}`]);
+        }
+        function footprintWalk() {
+            return stepped(["row:mycelium:footprint"]);
         }
         function networkCellsWalk(name) {
             return stepped(["row:mycelium:networks", `network:${name}`,
@@ -481,6 +490,8 @@ ShellRoot {
             machineUnanswered();
         else if (waiting === "Machine's door gone")
             machineIdle();
+        else if (waiting === "Traffic's door")
+            traffic();
         else if (waiting === "the budgets' doors")
             budgets();
         else if (waiting === "Budgets left")
@@ -998,6 +1009,56 @@ ShellRoot {
         Expect.same("a budget an earlier answer found cells on is stepped into for its "
             + "door, which stands unread", [root.planRow.actsOnly,
                 root.planRow.targets()[1]?.side], [false, "\u2026"]);
+        Expect.same("out of Network, Footprint isn't watched and Traffic's rows stand alone",
+            [watching().filter(watch => watch.includes("footprint")),
+                keys(doors.withTrafficDoor([{ key: "in" }]))], [[], ["in"]]);
+        theLauncher.held = [{ row: { key: "category:network", category: { id: "network" } } }];
+        wait("Traffic's door");
+    }
+
+    // In Network: Footprint is watched, and Traffic holds Footprint last,
+    // saying what every machine's cells carry as Footprint's Traffic says
+    // it, which opens Footprint with the cursor on that row. Traffic in
+    // Network led nowhere: what the machines' cells carry was found only
+    // from Agents' top.
+    function traffic() {
+        const door = doors.trafficDoor();
+        if (door === null)
+            return;
+        Expect.same("in Network, Footprint is watched",
+            watching().filter(watch => watch.includes("footprint")), ["row of footprint"]);
+        Expect.same("Traffic's door is named for the place it opens and worded as its verb, "
+            + "a door that changes nothing, under a gap",
+            [door.key, door.wordsId, door.name, door.verb, door.lands, door.changes, door.gap],
+            ["traffic:footprint", "traffic:footprint", "Footprint", "more", true, false, true]);
+        Expect.same("it says Footprint's Traffic as Footprint says it", door.side,
+            "43.5 GB a day");
+        Expect.same("it comes after Traffic's own rows, made once for what it says however "
+            + "often Traffic asks for its rows",
+            [keys(doors.withTrafficDoor([{ key: "in" }, { key: "out" }])),
+                doors.trafficDoor() === door],
+            [["in", "out", "traffic:footprint"], true]);
+        theLauncher.tagsBack = [];
+        const went = door.run();
+        const rests = () => ["row:footprint:traffic", "row:footprint:disk"]
+            .map(key => theLauncher.landing?.({ key: key }) ?? null);
+        Expect.same("it opens Footprint by a walk that ends in its part of Agents' top, and "
+            + "asks the cursor onto Footprint's Traffic and no other row",
+            [theLauncher.walked?.trail, theLauncher.walked?.onto?.key, went, rests()],
+            [["collection:agents"], "row:mycelium:footprint", true, [true, false]]);
+        door.returns.run();
+        Expect.same("Return through it keeps where it was pressed",
+            [door.returns.key, door.returns.through, theLauncher.tagsBack.map(one => one.here)],
+            ["traffic:footprint:door", true, ["where it was pressed"]]);
+        theLauncher.tagsBack = [];
+        theLauncher.landing = null;
+        theLauncher.said = null;
+        theAgents.read = false;
+        Expect.same("before Agents' top is read it stays where it was pressed, asks the "
+            + "cursor nowhere and says Agents is unread",
+            [door.run(), theLauncher.landing, theLauncher.said?.[0]?.[1]],
+            [false, null, doors.unreached]);
+        theAgents.read = true;
         // Budgets as Agents lists it: a row of its own that says it is.
         theLauncher.held = [{ row: { key: "agents:budgets", doorBudget: "" } }];
         wait("the budgets' doors");

@@ -116,6 +116,9 @@ Provider {
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
     onSpecChanged: places.lentMoved()
+    // A page's row of a landing stands on Landed's own, held as the daemon tells it.
+    onLandedMovesChanged: Qt.callLater(places.lentCame)
+    onLandedDayMovesChanged: Qt.callLater(places.lentCame)
     // A closed orchestrator served no act holds only its talks, and is a line while it
     // has none (MyceliumPlaces.qml's beneath): it's made again as its talks come or go.
     onTalksMovesChanged: places.underMoved()
@@ -385,10 +388,18 @@ Provider {
     // launcher's (Mycelium.ours): one of Agents' own, another collection's
     // whole row, or the row that collection has for one thing by its id, as
     // its own place serves it; null where the launcher holds none, as for
-    // a quest ended, which Quests lists only once it's searched for.
+    // a quest ended, which Quests lists only once it's searched for. A
+    // landing is one of Landed's own rows, held only while it is of the
+    // last day or of the day he is in: what a page's row of it holds is
+    // read as it's stepped into, so it is made no sooner than Landed's is.
     function lentTo(ours) {
         if (ours.own !== undefined)
             return ({ landed: landed, start: startNewWork, spec: spec })[ours.own] ?? null;
+        if (ours.landing !== undefined)
+            return landingRecord(ours.landing) === null ? null
+                : { verbs: () => landingRow(ours.landing)?.verbs?.() ?? [] };
+        if (ours.place !== undefined)
+            return provider.launcher?.resolved?.(ours.place) ?? null;
         const held = source(ours.collection);
         if (ours.quest !== undefined)
             return held?.served?.rowAt(`row:quests:${ours.quest}`) ?? null;
@@ -1057,10 +1068,13 @@ Provider {
         return said;
     }
 
-    // What's said of a session elsewhere, in the vocabulary's words.
+    // What's said of a session elsewhere, in the vocabulary's words, its
+    // machine by what the daemon's row of the session says it is called
+    // (SessionRow.machineSaid), as that row's own note says it.
     function elsewhere(key, session, why) {
-        return String((Words.of("agents:machine").said ?? {})[key] ?? "")
-            .replace("{machine}", session.machine).replace("{why}", why ?? "");
+        const row = rowsKind?.held?.[`row:agents:${session.address}`]?.row;
+        return SessionRow.elsewhereSaid((Words.of("agents:machine").said ?? {})[key], row,
+            session.machine, why);
     }
 
     // Says why a Go To, a reopen or a start Joel pressed opened nothing, by
@@ -2220,6 +2234,13 @@ Provider {
     function cellWalk(address, name) {
         return places.cellWalk(address, name);
     }
+    // The row a walk takes to Footprint, as Traffic's door in Network asks
+    // it (Doors.qml): its part of the top, which the walk ends in. None
+    // where the daemon serves no Footprint, or the top isn't read yet.
+    function footprintWalk() {
+        const part = places.partRow("footprint");
+        return part === null ? [] : [part];
+    }
     function machineWalk(name) {
         return places.pageWalk("machines", `machine/${Mycelium.part(name)}`, {
             key: `machine:${name}`,
@@ -2275,7 +2296,10 @@ Provider {
         }
         const ours = Mycelium.ours(place);
         if (ours !== null) {
-            const lands = lentTo(ours);
+            // A landing and the launcher's Machine are stepped to from a page's row
+            // alone: a link names neither, so none opens on what isn't a row here.
+            const linked = ours.landing === undefined && ours.place === undefined;
+            const lands = linked ? lentTo(ours) : null;
             return lands === null ? null
                 : { collection: ours.collection, rows: [], lands };
         }
@@ -3695,7 +3719,7 @@ Provider {
     // notice, its session named by its address and what it's for where it's
     // up (footName).
     function said(one, word) {
-        const text = Openings.filled(sproutWords(), word, { machine: one.machine,
+        const text = Openings.filled(sproutWords(), word, { machine: Openings.machineSaid(one),
             cell: one.session
                 ? Openings.cellSaid(one.session.address, footName(one.session)) : "",
             minutes: String(openingPatience.watch / 60000) });
@@ -3729,8 +3753,9 @@ Provider {
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             console.info(`launcher: new work held ${heldSaid(one)} is up${late}; left for Go To`);
             upNoticed(one.session.address, said(one, Openings.upWord(one)));
-            startsLeft.left({ address: one.session.address, title: footName(one.session),
-                machine: one.machine, at: Date.now(), far: one.session.here === false });
+            startsLeft.left(Openings.calledAs({ address: one.session.address,
+                title: footName(one.session), machine: one.machine, at: Date.now(),
+                far: one.session.here === false }, one));
             ended(Openings.SAID);
             return;
         }
@@ -4071,9 +4096,17 @@ Provider {
     function landingRecord(key) {
         void landedMoves;
         void landedDayMoves;
-        const own = (rowsKind?.held ?? {})[`landed:agents:${key}`];
-        return own ?? Object.values(landedDayKind?.held ?? {})
-            .find(one => one?.kind === "landed" && one.landed?.key === key) ?? null;
+        return Landed.recordOf(key, rowsKind?.held ?? {}, landedDayKind?.held ?? {});
+    }
+    // A landing's own row by its key, as Landed or its day lists it and kept
+    // as that list keeps it, so a page's row of it holds the very acts; null
+    // for one the shell holds no record of.
+    function landingRow(key) {
+        const record = landingRecord(key);
+        if (!record?.landed)
+            return null;
+        return landedKept(String(Calendars.today ?? ""),
+            Landed.ofOwnPlace(record) ? landedKeeping : landedDayKeeping)(record.landed);
     }
     // The landings listed where Joel is: the day he's in, else the newest.
     readonly property var landingsNear: landedDayIn === "" ? landings : landingsOn(landedDayIn)

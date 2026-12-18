@@ -259,13 +259,17 @@ impl Keeping {
 }
 
 /// Of `answer`, the daemon's to a sprout, only what the shell tells: the
-/// machine and holder's id of one started, or the code and words of one
-/// that wasn't.
+/// machine and holder's id of one started, with what that machine is
+/// called where the answer says so (called.rs), or the code and words of
+/// one that wasn't.
 fn told_of_an_end(answer: &Value) -> Value {
     let mut kept = json!({});
     if let Some(begun) = answer.get("sprouted") {
         kept["sprouted"] =
             json!({"machine": words(&begun["machine"]), "held": words(&begun["held"])});
+        if begun["called"].is_string() {
+            kept["sprouted"]["called"] = words(&begun["called"]);
+        }
     }
     if let Some(error) = answer.get("error") {
         kept["error"] = json!({"code": words(&error["code"]), "message": words(&error["message"])});
@@ -414,6 +418,13 @@ mod tests {
         starts.write(&path).unwrap();
         let mut found = Starts::read(&path, NOW);
         assert_eq!(found.records()[0]["start"]["ended"], answer);
+        // What its machine is called is the shell's to say, so stays.
+        let mut called = Starts::default();
+        called.begun("a-2", NOW);
+        let named = json!({"sprouted": {"machine": "provider-heron", "held": "h2",
+            "called": "heron"}});
+        called.ended("a-2", &named);
+        assert_eq!(called.records()[0]["start"]["ended"], named);
         found.told(&["a-1".to_owned()]);
         found.write(&path).unwrap();
         assert_eq!(Starts::read(&path, NOW).records(), Vec::<Value>::new());

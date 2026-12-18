@@ -1,7 +1,9 @@
 //! One machine's page (the place `machine/<name>`): the parts that apply
 //! to a machine in the one order (Cells, Networks, Machines, Spend,
 //! Footprint, Health, Landed), each a row whose figures stand under it,
-//! then what names it, then its acts. Its cells are a lens, another
+//! then what names it, then its acts. Landed lists its cells' landings,
+//! each a door to its row in Landed, and the page of the machine he is
+//! at has a door to the launcher's own Machine. Its cells are a lens, another
 //! module's place; the networks it feeds and the machines it links to are
 //! lists as long as the realm, so each is a place of its own
 //! (`machine/<name>/networks`, `machine/<name>/machines`) and the page
@@ -20,6 +22,7 @@
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
+use crate::its_landings::Its;
 use crate::machine_uses::DiskUses;
 use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
@@ -36,6 +39,10 @@ use crate::traffic;
 /// The commit a machine runs, as short as a person reads one.
 const SHORT_COMMIT: usize = 7;
 
+/// The launcher's own Machine, the place of the machine he is at, by
+/// the id its vocabulary names it and the shell knows the place by.
+const COMPUTER: &str = "computer";
+
 /// What a machine's drawer is keyed by, before its name.
 pub const DRAWER: &str = "drawer:machine:";
 
@@ -50,7 +57,8 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     rows.extend(page.spent());
     rows.extend(page.footprint());
     rows.extend(page.health());
-    rows.push(page.landed());
+    rows.extend(page.landed());
+    rows.extend(page.computer());
     rows.extend(page.names());
     rows.extend(page.acts());
     let side = machines_place::side_of(survey, page.machine);
@@ -74,7 +82,27 @@ pub fn drawer(survey: &Survey, name: &str, realm: &str) -> Option<Value> {
     let made = place(survey, name)?;
     // Titled as its row is named; its whole name is the fact Name,
     // folded with what names it, as on its page.
-    Some(page::drawer(&key, page.said(), &eyebrow, &made))
+    let drawer = page::drawer(&key, page.said(), &eyebrow, &made);
+    Some(first(drawer, &survey.spoken.name(CALLED)))
+}
+
+/// The word for what a machine is called, where its page says it.
+const CALLED: &str = "agents:called";
+
+/// `drawer` with the fact `name` of what names its thing moved to the
+/// first of its facts. What a machine is called, where that isn't its
+/// title, is why the title is a name nobody reads: it is what he opened
+/// the drawer to learn, so it isn't folded away with the rest.
+fn first(mut drawer: Value, name: &str) -> Value {
+    let drawn = &mut drawer["drawer"];
+    let found = drawn["nerd"].as_array_mut().and_then(|folded| {
+        let at = folded.iter().position(|fact| fact["name"] == name)?;
+        Some(folded.remove(at))
+    });
+    if let (Some(fact), Some(facts)) = (found, drawn["facts"].as_array_mut()) {
+        facts.insert(0, fact);
+    }
+    drawer
 }
 
 /// The networks a machine's cells are in (`machine/<name>/networks`).
@@ -720,36 +748,45 @@ impl<'s, 'a> Page<'s, 'a> {
         rows
     }
 
-    fn landed(&self) -> Row {
-        let landed: usize = self
-            .cells
-            .iter()
-            .map(|cell| (self.survey.landed)(cell.address))
-            .sum();
-        let side = if landed == 0 {
-            self.none()
-        } else {
-            let count = self.spoken.whole(landed);
-            vec![said(
-                self.spoken.say("agents/todayCount", &[("count", &count)]),
-            )]
-        };
-        // Its landings are Landed's to list; nothing stands under this row.
-        self.part("landed").side(side).acts(Vec::new())
+    /// Landed: how many of its cells' landings landed today, and under
+    /// it each of them, a door to its row in Landed (`its_landings.rs`).
+    fn landed(&self) -> Vec<Row> {
+        let records = (self.survey.landings)();
+        let its = Its::of_cells(&records, self.survey.now, &self.cells);
+        let today = its.today_said(self.spoken);
+        let side = today.map_or_else(|| self.none(), |count| vec![said(count)]);
+        its.under(self.spoken, &self.place, self.part("landed").side(side))
     }
 
-    /// What names it: its name whole and its system.
+    /// On the page of the machine he is at, the launcher's own Machine:
+    /// what this machine is set to and how its parts stand is there, and
+    /// nothing of another machine is, so no other page has the row.
+    fn computer(&self) -> Option<Row> {
+        let here = self.machine["here"] == true;
+        let mark = (COMPUTER, page::MACHINE);
+        let row = page::marked_part(self.spoken, &self.place, COMPUTER, mark);
+        here.then(|| row.acts(vec![page::step_to(COMPUTER)]))
+    }
+
+    /// What names it: its name whole, what it is called where another
+    /// goes by that too and so it is said whole, and its system.
     fn names(&self) -> Vec<Row> {
         let spoken = self.spoken;
         let text = |field: &str| self.machine[field].as_str().unwrap_or_default().to_owned();
         let name = figure(&self.place, "name", &spoken.name("agents:name"), self.name)
             .after_a_gap()
             .with("identifies", true);
+        let called = self.survey.shared(self.name).map(|called| {
+            let why = spoken.word("agents:called/shared");
+            Row::new(&self.place, "called", "figure", &spoken.name(CALLED))
+                .side(vec![said(called), said(&why)])
+                .acts(vec![json!({"key": "verb:copy", "copy": called})])
+        });
         let system = Spoken::dotted(&[text("os"), text("arch")]);
         let system_name = spoken.name("machines:system");
         let system =
             (!system.is_empty()).then(|| figure(&self.place, "system", &system_name, &system));
-        std::iter::once(name).chain(system).collect()
+        std::iter::once(name).chain(called).chain(system).collect()
     }
 
     /// Its acts as Machines has them: starting a session there and
@@ -827,6 +864,34 @@ mod tests {
     use super::*;
     use crate::rent::Rent;
     use crate::survey::fixture::{NOW, Read, names};
+
+    // What this machine is set to and how its parts stand is the
+    // launcher's Machine, which its page in Agents never led to.
+    #[test]
+    fn only_the_page_of_the_machine_he_is_at_leads_to_the_launchers_machine() {
+        let door = |name: &str| {
+            let place = format!("machine/{name}");
+            let made = crate::contract::made(&place, &[]);
+            made.get(&format!("row:{place}:computer"))
+                .map(|record| record["row"].clone())
+        };
+        let here = door("harbour").expect("this machine's page has the row");
+        assert_eq!(
+            (&here["name"], &here["kind"], &here["glyph"], &here["acts"]),
+            (
+                &json!("Machine"),
+                &json!("part"),
+                &json!("computer"),
+                &json!([{"key": "verb:more", "step": "rows", "to": "computer"}]),
+            ),
+            "named and marked as the launcher's own place, and a step in to it"
+        );
+        assert_eq!(
+            (door("heron"), door("skiff")),
+            (None, None),
+            "another machine's page has no such row: that place says nothing of it"
+        );
+    }
 
     #[test]
     fn no_page_is_made_of_a_machine_the_node_doesnt_list() {

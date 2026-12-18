@@ -1824,12 +1824,19 @@ works the same way everywhere.
   the agents', the machine's for a machine and what is measured of one.
 - **Every figure is a door.** A row that names another thing goes to
   that thing in its own place, by Return or Tab, and Ctrl+O comes back:
-  a cell to its machine, its networks, its hypha, its tree in Code and
-  its budget; a machine to the cells it holds and the networks it feeds;
-  a budget to the cells that draw on it; a check of Health to the place
+  a cell to its machine, its networks, its hypha, its tree in Code, its
+  budget, the cell that started it, its runs, its own landings and each
+  change of its hypha that is live; a machine to the cells it holds,
+  the networks it feeds and its cells' landings, and the one he is at
+  to the launcher's Machine; a network to its cells' landings; a budget
+  to the cells that draw on it; Traffic in Network to what every
+  machine's cells carry, in Footprint; a check of Health to the place
   that holds what it judges, which is why a check goes by that place's
-  name. A thing is drawn the same wherever it is met, so a cell's row in
-  a network's list is its row in Cells. Return on a cell is its ask
+  name. A row whose far end isn't there, as the tree of a cell with
+  none or the starter of one he started himself, stays a figure: no
+  door is offered that leads nowhere. A thing is drawn the same wherever
+  it is met, so a cell's row in a network's list is its row in Cells.
+  Return on a cell is its ask
   where it asks, answered where it is; else Go To, which raises its own
   window on this desk, else has the ostiole he used last show it, else
   opens one. The Void's Return opens the talk line.
@@ -1844,8 +1851,11 @@ works the same way everywhere.
   typing it still finds the machine and the cells on it. Two machines
   called alike each go by their whole name, since two rows that read
   the same are one row he can't tell apart, and the word they share
-  still finds them both. A machine the node lists no more is said as
-  it was named: what it was called went with it.
+  still finds them both. Each one's page and drawer then say what it
+  is called and that another goes by it too, the drawer first of all,
+  so a whole name where he knows a short one never reads as a fault.
+  A machine the node lists no more is said as it was named: what it
+  was called went with it.
 - **A cell's row says what is wrong first.** One past 80% of its context
   says how full first ("84% full · moving · $4.20"), its mark in the
   warning's hue, the

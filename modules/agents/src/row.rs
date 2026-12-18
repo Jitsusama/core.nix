@@ -162,6 +162,11 @@ pub struct Row {
     pub side: String,
     pub side_items: Vec<Item>,
     pub note: String,
+    /// What the machine it is on is called (called.rs), where that is
+    /// said in place of its whole name: the shell words its own lines
+    /// of a session elsewhere from it, and matches by the whole name.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub called: String,
     /// What it asks Joel, on one line: its line, or where that is held
     /// back, draws nothing or is none, its whole ask cut as a line is
     /// (`asked_and_noted`), which its drawer says as prose where its
@@ -210,6 +215,11 @@ pub struct Row {
     /// the shell ask the node (`act`).
     #[serde(skip)]
     pub carries_home: Option<(String, String)>,
+    /// What this machine is called, where its Carry Home names it and
+    /// that is another name than its whole one: what the act's line
+    /// says beside the ask, which names it whole (`act`).
+    #[serde(skip)]
+    pub home_called: String,
     pub ranked: Ranked,
 }
 
@@ -466,6 +476,10 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let stands = session.stands(known.joel_can, known.jobs);
     let (asked, note) = asked_and_noted(session, asks, &title, words);
     let noted = noted(session, &note, asks, (words, known.called));
+    // Only a session elsewhere has a line of the shell's name its
+    // machine, so one here reads what no machine is called.
+    let called = (!session.here()).then(|| (known.called)(session.machine()));
+    let called = called.filter(|called| called != session.machine());
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
         String::new()
@@ -528,6 +542,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         side: said_of(&items),
         side_items: items,
         note: noted.clone(),
+        called: called.unwrap_or_default(),
         asked,
         depth: place.depth,
         orchestrates: place.orchestrates,
@@ -553,6 +568,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         leaves: leaves(session, known, words),
         talk: None,
         on_map: placed,
+        home_called: home_called(carries_home.as_ref(), known),
         carries_home,
         ranked: Ranked {
             note: joined(&[&under, &noted]),
@@ -588,15 +604,20 @@ impl Row {
     /// daemon, asked it, steers nothing (acts.rs's `steer_of`). Its
     /// session's address rides beside the ask, which the shell never
     /// sends: it names the row that reads as carrying, the session's own
-    /// wherever the act was pressed.
+    /// wherever the act was pressed. So does `called`, what this machine
+    /// is called where that is another name, for the act's line alone:
+    /// the ask sent names the machine whole.
     pub fn act(&self, id: &str) -> Value {
         if let Some(open) = self.on_map.as_ref().filter(|_| id == "map") {
             return json!({"key": "verb:agent:map", "open": open});
         }
         let address = self.key.trim_start_matches("agent:");
         if let Some((quest, home)) = self.carries_home.as_ref().filter(|_| id == "carry") {
-            return json!({"key": "verb:agent:carry",
-                "ask": {"ask": "carry", "quest": quest, "to": home, "address": address}});
+            let mut ask = json!({"ask": "carry", "quest": quest, "to": home, "address": address});
+            if !self.home_called.is_empty() {
+                ask["called"] = json!(self.home_called);
+            }
+            return json!({"key": "verb:agent:carry", "ask": ask});
         }
         let mut act = json!({"key": format!("verb:agent:{id}"),
             "ask": {"ask": id, "address": address}});
@@ -642,6 +663,15 @@ fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)
     let (quest, home) = (session.quest(), home?);
     (!session.here() && session.reachable() && quest_shaped(quest) && machine_shaped(home))
         .then(|| (quest.to_owned(), home.to_owned()))
+}
+
+/// What this machine is called, where a carry home names it and its
+/// node calls it by another name than its whole one; else nothing.
+fn home_called(carries: Option<&(String, String)>, known: &Known) -> String {
+    carries
+        .map(|(_, home)| ((known.called)(home), home))
+        .filter(|(called, home)| called != *home)
+        .map_or_else(String::new, |(called, _)| called)
 }
 
 /// Whether `id` is shaped as a quest's id, whole or bare, as the shell
@@ -1230,6 +1260,19 @@ mod tests {
             "skiff, out of reach",
             "a machine is said by what its node calls it, never its whole name"
         );
+        let served = |record: &Value| {
+            let row = made(record, Place::default(), &given());
+            serde_json::to_value(row).expect("a row")["called"].clone()
+        };
+        far["machine"] = json!("skiff");
+        let whole = served(&far);
+        far["machine"] = json!("provider-skiff");
+        assert_eq!(
+            (served(&far), whole),
+            (json!("skiff"), Value::Null),
+            "and its row says what it is called for the shell's own lines, only where \
+             that isn't its whole name"
+        );
         far["state"] = json!("idle");
         assert_eq!(noted(&far), "on skiff \u{b7} Keep the reef whole");
         record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
@@ -1817,6 +1860,18 @@ mod tests {
                     "address": "P"}}),
             "its ask is the node's own, the quest and this machine, for the shell to send, \
              beside the session whose row it marks"
+        );
+        // Carry Home's line said this machine by its provider's name
+        // where every row says it as its node calls it.
+        let called = Given {
+            home: Some("provider-skiff"),
+            ..given()
+        };
+        assert_eq!(
+            made(&record, Place::default(), &called).act("carry")["ask"],
+            json!({"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "provider-skiff",
+                "address": "P", "called": "skiff"}),
+            "the ask names this machine whole, and what it is called rides beside it"
         );
         assert_eq!(
             acts(&record, &given()),

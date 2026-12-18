@@ -68,6 +68,10 @@ pub struct Realm<'a> {
     /// What each machine is said as (called.rs), read of them all when
     /// first asked for.
     called: OnceCell<Called>,
+    /// Landed's records, read when a page first lists a thing's
+    /// landings: every page and drawer made of one realm lists from the
+    /// one reading.
+    landed: OnceCell<std::sync::Arc<Vec<serde_json::Value>>>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -133,8 +137,16 @@ impl<'a> Realm<'a> {
             quiet: OnceCell::new(),
             top: OnceCell::new(),
             called: OnceCell::new(),
+            landed: OnceCell::new(),
             found,
         }
+    }
+
+    /// Landed's records as this realm reads them, once for all it
+    /// makes (`its_landings.rs`).
+    pub fn landed(&self) -> std::sync::Arc<Vec<serde_json::Value>> {
+        let landed = self.landed.get_or_init(|| self.inputs.landed().0);
+        std::sync::Arc::clone(landed)
     }
 
     /// What the machine going by `name` is said as: the name its node

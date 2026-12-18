@@ -1,4 +1,5 @@
 {
+  "categories": [{ "glyph": "computer", "id": "computer", "name": "Machine" }],
   "things": [
     {
       "ask": "which cell?",
@@ -1615,6 +1616,14 @@
       "said": {
         "silent": "count stopped coming",
         "stopped": "record stopped coming"
+      }
+    },
+    {
+      "id": "agents:called",
+      "in": "agents",
+      "name": "Called",
+      "said": {
+        "shared": "another goes by it too"
       }
     },
     {

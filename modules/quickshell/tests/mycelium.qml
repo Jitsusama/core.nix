@@ -1,7 +1,7 @@
 // Where a step of Agents goes, by the place its row names, run in Qt's
 // own JavaScript engine, the one the shell runs it in. The
 // `a-step-of-agents-goes-where-its-place-says` check copies
-// modules/quickshell/launcher/Mycelium.js, tests/lib/Expect.js and the
+// modules/quickshell/launcher/Mycelium.js and WatchedAhead.js, tests/lib/Expect.js and the
 // seam's own rows (modules/agents/contract/places.json) beside this file
 // and runs it offscreen. Every step the fixture serves is taken one of
 // the three ways the seam names, so a place the daemon gains that the
@@ -9,6 +9,7 @@
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Mycelium.js" as Mycelium
+import "launcher/WatchedAhead.js" as WatchedAhead
 
 QtObject {
     Component.onCompleted: Expect.run(cases)
@@ -64,10 +65,22 @@ QtObject {
         Expect.same("the queue is the collection named for its jobs", Mycelium.ours("queue"),
             { collection: "jobs" });
         Expect.same("Spec is Agents' own row", Mycelium.ours("spec"), { own: "spec" });
+        Expect.same("a cell's runs lead to the launcher's Runs, a collection",
+            Mycelium.ours("runs"), { collection: "runs" });
+        Expect.same("this machine's page leads to the launcher's Machine, a place and no"
+            + " collection", Mycelium.ours("computer"), { place: "computer" });
+        Expect.same("a landing is one of Landed's rows by its key, as it was written, held by"
+            + " no collection",
+            Mycelium.ours("landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"),
+            { landing: "s-tide01 kelp#41 2026-12-14T11:10:00Z" });
+        Expect.same("a landing with no key, or with more than a key, is no place",
+            [Mycelium.ours("landing"), Mycelium.ours("landing/"), Mycelium.ours("landing/a/b")],
+            [null, null, null]);
         Expect.same("a collection whole names no one thing, and a quest does",
-            ["spend", "spec", "quest/QEST-20261203-TIDE01", "budget/proxy", "repository/kelp"]
+            ["spend", "spec", "runs", "computer", "quest/QEST-20261203-TIDE01", "budget/proxy",
+                "repository/kelp", "landing/k"]
                 .map(place => Mycelium.oneOf(Mycelium.ours(place))),
-            [false, false, true, true, true]);
+            [false, false, false, false, true, true, true, true]);
         Expect.same("a quest is found in Quests by its id",
             Mycelium.ours("quest/QEST-20261203-TIDE01"),
             { collection: "quests", quest: "QEST-20261203-TIDE01" });
@@ -80,7 +93,7 @@ QtObject {
         Expect.same("nor is a quest with no id", Mycelium.ours("quest/"), null);
         Expect.same("every collection a place of the launcher's is held by, each once",
             Mycelium.lenders().slice().sort(),
-            ["asked", "code", "jobs", "quests", "receptors", "spend"]);
+            ["asked", "code", "jobs", "quests", "receptors", "runs", "spend"]);
         // Rows whose step holds only what the launcher has for them, each kept with
         // whether it was made a line, as one served no act that holds what Agents lists
         // under it and one that stands on the launcher's own row: those whose making no
@@ -248,7 +261,7 @@ QtObject {
             + " of one kept from before, and keeps the one it began though its rows came",
             [["machines", "", false], ["machines", "", true], ["machines", "machines", true],
                 ["health", "machines", true], ["health", "machines", false],
-                ["", "machines", false]].map(one => Mycelium.aheadOf(one[0], one[1], one[2])),
+                ["", "machines", false]].map(one => WatchedAhead.aheadOf(one[0], one[1], one[2])),
             ["machines", "", "machines", "", "health", ""]);
         Expect.same("a step says where its rows stood as it was taken",
             [[true, true], [true, false], [false, false], [false, true]]
@@ -293,24 +306,24 @@ QtObject {
         const lately = ["networks", "machines", "cell/TIDE01", "health"];
         Expect.same("the longest since held goes first; never one watched now; none where"
             + " all are; and none while a place is watched ahead, among them or not",
-            [Mycelium.letGo(lately, [], ""),
-                Mycelium.letGo(lately, ["networks"], ""),
-                Mycelium.letGo(lately, ["networks", "machines"], ""),
-                Mycelium.letGo(lately, lately, ""),
-                Mycelium.letGo(lately, ["cell/TIDE01"], "cell/TIDE01"),
-                Mycelium.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
+            [WatchedAhead.letGo(lately, [], ""),
+                WatchedAhead.letGo(lately, ["networks"], ""),
+                WatchedAhead.letGo(lately, ["networks", "machines"], ""),
+                WatchedAhead.letGo(lately, lately, ""),
+                WatchedAhead.letGo(lately, ["cell/TIDE01"], "cell/TIDE01"),
+                WatchedAhead.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
             ["networks", "machines", "cell/TIDE01", "", "", ""]);
         // Which place watched ahead is let go with all it holds as the watch moves off it.
         const heldNow = ["mycelium", "networks"];
         Expect.same("a place the watch ahead leaves is let go with what it holds: for another"
             + " place or for none; not while it stays the one watched, where a step holds it"
             + " now or held it before, nor where none was watched",
-            [Mycelium.passedBy("cell/TIDE01", "cell/REEF02", heldNow, false),
-                Mycelium.passedBy("cell/TIDE01", "", heldNow, false),
-                Mycelium.passedBy("cell/TIDE01", "cell/TIDE01", heldNow, false),
-                Mycelium.passedBy("networks", "", heldNow, false),
-                Mycelium.passedBy("machines", "", heldNow, true),
-                Mycelium.passedBy("", "machines", heldNow, false)],
+            [WatchedAhead.passedBy("cell/TIDE01", "cell/REEF02", heldNow, false),
+                WatchedAhead.passedBy("cell/TIDE01", "", heldNow, false),
+                WatchedAhead.passedBy("cell/TIDE01", "cell/TIDE01", heldNow, false),
+                WatchedAhead.passedBy("networks", "", heldNow, false),
+                WatchedAhead.passedBy("machines", "", heldNow, true),
+                WatchedAhead.passedBy("", "machines", heldNow, false)],
             [true, true, false, false, false, false]);
         // What the launcher shows, as the daemon is told it (the seam's `shown`).
         const out = "drawer:cell:TIDE01";
