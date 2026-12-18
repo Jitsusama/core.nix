@@ -203,9 +203,9 @@ struct Settings {
     ceiling: Option<(String, u64)>,
     /// The slices whose wait on memory brings that ceiling down.
     spare: Vec<String>,
-    /// The cgroup whose every piece of work keeps a page cache of its own,
-    /// and the cache each is allowed, in bytes (src/cache.rs).
-    cache_ceiling: Option<(String, u64)>,
+    /// Each cgroup whose every piece of work keeps a page cache of its
+    /// own, and the cache each is allowed there, in bytes (src/cache.rs).
+    cache_ceiling: Vec<(String, u64)>,
     /// Where those ceilings are listed, and where a hand lifts them.
     cache_ceilings: Option<PathBuf>,
     calls: Option<PathBuf>,
@@ -3101,7 +3101,7 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
             "--cache-ceiling" => {
-                settings.cache_ceiling = Some(cache_ceiling_from(&value()?)?);
+                settings.cache_ceiling.push(cache_ceiling_from(&value()?)?);
             }
             "--cache-ceilings" => settings.cache_ceilings = Some(PathBuf::from(value()?)),
             "--calls" => settings.calls = Some(PathBuf::from(value()?)),
@@ -3170,7 +3170,7 @@ fn unset() -> Settings {
         evaluators: Vec::new(),
         ceiling: None,
         spare: Vec::new(),
-        cache_ceiling: None,
+        cache_ceiling: Vec::new(),
         cache_ceilings: None,
         calls: None,
         test_call: None,
@@ -3271,9 +3271,26 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
     }
     // A ceiling listed nowhere is one a stop can't lift, and a list alone
     // would name nothing.
-    if settings.cache_ceiling.is_some() != settings.cache_ceilings.is_some() {
+    if settings.cache_ceiling.is_empty() == settings.cache_ceilings.is_some() {
         return Err(wrongly(
             "--cache-ceiling holds each piece of work's cache, and --cache-ceilings lists them",
+        ));
+    }
+    // A unit under two of them would be given two ceilings, one written
+    // over the other at each look.
+    let held: Vec<&Path> = settings
+        .cache_ceiling
+        .iter()
+        .map(|(cgroup, _)| Path::new(cgroup.as_str()))
+        .collect();
+    let twice = held.iter().enumerate().any(|(at, cgroup)| {
+        held.iter()
+            .enumerate()
+            .any(|(other, under)| at != other && cgroup.starts_with(under))
+    });
+    if twice {
+        return Err(wrongly(
+            "--cache-ceiling names each cgroup once, and none inside another it names",
         ));
     }
     Ok(settings)
@@ -3357,30 +3374,36 @@ fn lift_cache_ceilings(cgroup: &str, folder: &str) -> Result<(), Failure> {
 /// that cgroup hold pieces, and are none themselves, where the sorter
 /// ranks work into tiers. What it gives back says whether the ceilings
 /// are still looked at.
-fn hold_caches(root: &Path, settings: &Settings) -> Option<cache::Tender> {
-    let (Some((cgroup, allowed)), Some(folder)) =
-        (&settings.cache_ceiling, &settings.cache_ceilings)
-    else {
-        return None;
+fn hold_caches(root: &Path, settings: &Settings) -> Vec<cache::Tender> {
+    let Some(folder) = &settings.cache_ceilings else {
+        return Vec::new();
     };
-    let slice = cgroup.rsplit('/').next().unwrap_or(cgroup);
     let ranked = settings.tiers.is_some() && settings.parents.is_some();
-    let tiers = if ranked {
-        settings
-            .tier_order
-            .names()
-            .chain([tiers::UNRANKED])
-            .filter_map(|tier| tiers::slice_for(slice, tier))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let places = cache::Places {
-        base: root.join(cgroup),
-        tiers,
-        folder: folder.clone(),
-    };
-    Some(cache::watch(places, *allowed))
+    settings
+        .cache_ceiling
+        .iter()
+        .map(|(cgroup, allowed)| {
+            let slice = cgroup.rsplit('/').next().unwrap_or(cgroup);
+            // Named for each cgroup's own slice, so only the one work is
+            // ranked under has any: a slice beside it holds no tier's.
+            let tiers = if ranked {
+                settings
+                    .tier_order
+                    .names()
+                    .chain([tiers::UNRANKED])
+                    .filter_map(|tier| tiers::slice_for(slice, tier))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let places = cache::Places {
+                base: root.join(cgroup),
+                tiers,
+                folder: folder.clone(),
+            };
+            cache::watch(places, *allowed)
+        })
+        .collect()
 }
 
 /// `--ceiling`'s value, a slice and the ceiling it declares as a
@@ -3528,8 +3551,30 @@ mod settings_tests {
         .expect("a cgroup, its cache and where they're listed");
         assert_eq!(
             got.cache_ceiling,
-            Some(("jobs.slice/jobs-work.slice".to_owned(), 4096 << 20))
+            [("jobs.slice/jobs-work.slice".to_owned(), 4096 << 20)]
         );
+        let both = parsed(
+            "--cache-ceiling jobs.slice/jobs-work.slice=4096 --cache-ceiling \
+             background.slice=2048 --cache-ceilings /run/user/1/sorter",
+        )
+        .expect("two cgroups, each with a cache of its own");
+        assert_eq!(
+            both.cache_ceiling,
+            [
+                ("jobs.slice/jobs-work.slice".to_owned(), 4096 << 20),
+                ("background.slice".to_owned(), 2048 << 20)
+            ]
+        );
+        for twice in [
+            "--cache-ceiling background.slice=4096 --cache-ceiling background.slice=2048",
+            "--cache-ceiling jobs.slice=4096 --cache-ceiling jobs.slice/jobs-work.slice=2048",
+            "--cache-ceiling jobs.slice/jobs-work.slice=4096 --cache-ceiling jobs.slice=2048",
+        ] {
+            assert!(
+                parsed(&format!("{twice} --cache-ceilings /run/x")).is_err(),
+                "{twice} was taken, where a unit would be given two ceilings"
+            );
+        }
         assert_eq!(
             got.cache_ceilings.as_deref(),
             Some(Path::new("/run/user/1/sorter"))
@@ -4364,7 +4409,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         eprintln!("{line}");
     }
     ask_for_idle_cache(&root, settings, lists);
-    let tender = hold_caches(&root, settings);
+    let tenders = hold_caches(&root, settings);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()
@@ -4409,7 +4454,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         }
         // A ceiling nobody moves is a program held in swap: ending here has
         // the unit lift every one listed and start the sorter again.
-        cache::looked_at(tender.as_ref(), Instant::now())?;
+        cache::looked_at(&tenders, Instant::now())?;
         let now = uptime_ticks().ok_or("can't read /proc/uptime")?;
         let alive = sorter.sort(&under, &sends, now, settings);
         let returns = &mut sorter.returns;

@@ -76,6 +76,19 @@
 //! ago, or it has gone, the sorter ends failed, so its unit lifts what is
 //! listed and starts it again.
 //!
+//! `--cache-ceiling` may name more than one cgroup, each with a cache of
+//! its own: a machine holds the units of its background slice as it holds
+//! agents' work, since a walk's cache comes out of the rest whoever
+//! walks. On 18 December a toolchain's nightly walk there put 5.3 GiB of
+//! file pages into that slice in seventy seconds, under its own unit's
+//! `memory.max` and nothing else, and a fixed ceiling low enough to hold
+//! the walk would hold its nightly evaluation's own memory with no swap
+//! to go to, which the following ceiling here doesn't. Each cgroup named
+//! has a thread and a list of its own, the list named for the cgroup's
+//! slice ([`list_of`]), so a ceiling's write that waits on the kernel
+//! holds up no other cgroup's looks, and a stop lifts each cgroup's list
+//! by itself. The hand's file is one, and lifts them all.
+//!
 //! The list lies where any program of the account can write, so a line of
 //! it is believed only where a piece would be ([`placed`]): a stop lifts
 //! no ceiling of jobs' own, of the cgroup the pieces are under or of a
@@ -128,7 +141,9 @@ pub const OFF_FOR: Duration = Duration::from_secs(3600);
 /// ceiling for [`OFF_FOR`].
 pub const OFF: &str = "cache-ceilings-off";
 
-/// The file there that lists each unit whose ceiling is the sorter's.
+/// What opens the name of each file there that lists the units whose
+/// ceilings are the sorter's, one file for each cgroup it holds pieces
+/// under ([`list_of`]).
 const LISTED: &str = "cache-ceilings";
 
 /// How long ago the last look may have ended before the sorter ends
@@ -451,12 +466,21 @@ fn placed(cgroup: &Path, base: &Path) -> bool {
     }
 }
 
-/// The cgroups the list in `folder` names, one a line, leaving out a
-/// line that names no place a piece under `base` would be ([`placed`]);
-/// none where there's no list.
+/// The name of the list kept for the pieces under the cgroup at `base`:
+/// `cache-ceilings.` and its slice's name, as
+/// `cache-ceilings.jobs-work.slice`, so each cgroup held has a list no
+/// other's thread writes.
+fn list_of(base: &Path) -> String {
+    let slice = base.file_name().map(|name| name.to_string_lossy());
+    format!("{LISTED}.{}", slice.unwrap_or_default())
+}
+
+/// The cgroups the list in `folder` for `base` names, one a line, leaving
+/// out a line that names no place a piece under `base` would be
+/// ([`placed`]); none where there's no list.
 pub fn listed(folder: &Path, base: &Path) -> Vec<PathBuf> {
     // No list there is no ceiling given yet, as before a sorter's first look.
-    fs::read_to_string(folder.join(LISTED))
+    fs::read_to_string(folder.join(list_of(base)))
         .unwrap_or_default()
         .lines()
         .map(PathBuf::from)
@@ -464,18 +488,19 @@ pub fn listed(folder: &Path, base: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Writes the list in `folder`, whole by rename, so a stop never reads
-/// half of one.
-fn list(folder: &Path, cgroups: &[PathBuf]) -> io::Result<()> {
+/// Writes the list in `folder` for `base`, whole by rename, so a stop
+/// never reads half of one.
+fn list(folder: &Path, base: &Path, cgroups: &[PathBuf]) -> io::Result<()> {
     fs::create_dir_all(folder)?;
-    let writing = folder.join(format!("{LISTED}.writing"));
+    let named = list_of(base);
+    let writing = folder.join(format!("{named}.writing"));
     let mut text = String::new();
     for cgroup in cgroups {
         text.push_str(&cgroup.to_string_lossy());
         text.push('\n');
     }
     fs::write(&writing, text)?;
-    fs::rename(writing, folder.join(LISTED))
+    fs::rename(writing, folder.join(named))
 }
 
 /// Writes what `act` says into the `memory.high` of the unit's `cgroup`.
@@ -543,11 +568,13 @@ pub struct Places {
     pub folder: PathBuf,
 }
 
-/// That the ceilings are still looked at at `now`, where a `tender` was
-/// started to: else why they aren't, which ends the sorter.
-pub fn looked_at(tender: Option<&Tender>, now: Instant) -> Result<(), String> {
-    tender
-        .and_then(|tender| tender.stopped(now))
+/// That the ceilings are still looked at at `now`, by each of the
+/// `tenders` started to, one for each cgroup held: else why the first
+/// that isn't isn't, which ends the sorter.
+pub fn looked_at(tenders: &[Tender], now: Instant) -> Result<(), String> {
+    tenders
+        .iter()
+        .find_map(|tender| tender.stopped(now))
         .map_or(Ok(()), Err)
 }
 
@@ -633,7 +660,7 @@ pub fn watch(places: Places, allowed: u64) -> Tender {
                 .filter_map(|(unit, cgroup)| ceilings.ours(&unit).then_some(cgroup))
                 .collect();
             if cgroups != written {
-                match list(&folder, &cgroups) {
+                match list(&folder, &base, &cgroups) {
                     Ok(()) => written = cgroups,
                     Err(error) => {
                         if !std::mem::replace(&mut failed, true) {
@@ -1039,7 +1066,7 @@ mod tests {
         let gone = base.join("work-3-4.scope");
         fs::create_dir_all(&there).unwrap();
         fs::write(there.join("memory.high"), "5368709120\n").unwrap();
-        list(&folder, &[there.clone(), gone]).unwrap();
+        list(&folder, &base, &[there.clone(), gone]).unwrap();
         assert_eq!(lift_listed(&folder, &base), (1, 2));
         assert_eq!(
             fs::read_to_string(there.join("memory.high")).unwrap(),
@@ -1072,7 +1099,7 @@ mod tests {
         }
         let mut named = others.to_vec();
         named.push(piece.clone());
-        list(&folder, &named).unwrap();
+        list(&folder, &base, &named).unwrap();
         assert_eq!(lift_listed(&folder, &base), (1, 1));
         let highs: Vec<String> = named
             .iter()
@@ -1114,10 +1141,11 @@ mod tests {
             said.contains("their last look ended 61 s ago") && said.contains("ending"),
             "it said {said:?}"
         );
-        assert_eq!(looked_at(Some(&tender), looked), Ok(()));
-        assert_eq!(looked_at(None, looked + STALE * 2), Ok(()));
+        let tenders = [tender];
+        assert_eq!(looked_at(&tenders, looked), Ok(()));
+        assert_eq!(looked_at(&[], looked + STALE * 2), Ok(()));
         assert_eq!(
-            looked_at(Some(&tender), looked + STALE * 2).map_err(|_| "ended"),
+            looked_at(&tenders, looked + STALE * 2).map_err(|_| "ended"),
             Err("ended")
         );
         drop(let_go);
@@ -1172,12 +1200,20 @@ mod tests {
             under.join("jobs-work-first.slice/jobs-work-first-qest1.slice"),
             under.join("work-1-2.scope"),
         ];
-        list(&folder, &cgroups).unwrap();
+        list(&folder, under, &cgroups).unwrap();
         assert_eq!(listed(&folder, under), cgroups);
+        // Another cgroup's list is its own: neither reads the other's.
+        let beside = Path::new("/sys/fs/cgroup/background.slice");
+        assert_eq!(listed(&folder, beside), Vec::<PathBuf>::new());
+        let walk = [beside.join("walk.service")];
+        list(&folder, beside, &walk).unwrap();
+        assert_eq!(listed(&folder, beside), walk);
+        assert_eq!(listed(&folder, under), cgroups);
+        assert!(folder.join("cache-ceilings.background.slice").is_file());
         // A cgroup elsewhere, one reached by stepping back out, a folder
         // that is no unit's, a name with no folder and an empty line.
         fs::write(
-            folder.join(LISTED),
+            folder.join("cache-ceilings.jobs-work.slice"),
             "/sys/fs/cgroup/jobs.slice/jobs-work.slice/work-1-2.scope\n\n\
              /sys/fs/cgroup/app.slice/kitty-1-2.scope\n\
              /sys/fs/cgroup/jobs.slice/jobs-work.slice/../../app.slice/kitty-1-2.scope\n\
