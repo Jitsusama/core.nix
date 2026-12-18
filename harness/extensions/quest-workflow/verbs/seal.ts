@@ -22,10 +22,10 @@ import {
 	recordStructuralOp,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { gitToGiveBack } from "../../../lib/internal/quest/workspace/carried-git.ts";
 import {
 	carriedTo,
 	type GiveBackGit,
-	gitToGiveBack,
 	givenBack,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
