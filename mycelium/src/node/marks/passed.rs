@@ -16,6 +16,10 @@
 //!   its name. One that dialled here is vouched nothing;
 //! - that machine's node said it saw the person's own login make
 //!   the pick, which says it is theirs;
+//! - that machine's node proved which of the person's surfaces
+//!   made it, and the frame bears the word. A login is told there
+//!   by less than a surface is, so a pick that bears none, as a
+//!   bare command's does, is turned back to the desk's row;
 //! - it is a pick and no more: one of the choices the session's
 //!   ask shows now, under the raising the pick names, or `seen` of
 //!   a look it shows now. Words of the person's own stay on the
@@ -33,7 +37,7 @@
 //!
 //! The session's mark bears no surface: the surface that made the
 //! pick is another machine's, and a mark has no word for whose. The
-//! log says it, once for each pick vouched.
+//! log says it, in the one line of each pick vouched.
 
 use serde_json::{Map, Value};
 
@@ -130,9 +134,9 @@ impl<S: Store> Shared<S> {
         let passed = self.vouched(&asked).await;
         match &passed {
             Ok(_) => {
-                let by = asked.surface.as_deref();
-                let by = by.map_or_else(String::new, |surface| format!(" by its {surface}"));
-                said!("relayed pick vouched: made on {from}{by}, for {address} on {on}");
+                // None is vouched that bears no surface.
+                let by = asked.surface.as_deref().unwrap_or_default();
+                said!("relayed pick vouched: made on {from} by its {by}, for {address} on {on}");
             }
             Err(why) => {
                 let what = match passed_nowhere(why) {
@@ -177,6 +181,12 @@ impl<S: Store> Shared<S> {
             return Err(format!(
                 "{from}'s node didn't say it saw the person's own login make this pick, so \
                  {here} passes it on to nobody: answer on {on}"
+            ));
+        }
+        if asked.surface.is_none() {
+            return Err(format!(
+                "{from}'s node didn't say which surface of the person's made this pick, so \
+                 {here} passes it on to nobody: pick it on the desk's row, or answer on {on}"
             ));
         }
         let bare = (asked.steer.keys()).all(|word| PICK_SAYS.contains(&word.as_str()));
