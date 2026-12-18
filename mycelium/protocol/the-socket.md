@@ -14048,7 +14048,12 @@ number for each act so declared, kept beside the time of that line,
 in memory alone, and gone with the line, so a newer line to a
 session begins each of its counts at none, a session that spent its
 line keeps no other session from the act, and a node that started
-again holds neither line nor count. It is judged where the act is
+again holds neither line nor count. The word that keys went to a
+cell (`Keyed`) bears no key and comes every few seconds for as long
+as the person types, so one that follows the line kept for its cell
+on that machine by less than fifteen seconds is more of that line
+and keeps its counts, and one that follows by fifteen or more
+begins a line. It is judged where the act is
 declared, last of what the row holds an ask to, twice: where the
 line is spent the ask is refused and the act is held as running for
 no one; and as the act begins the run is counted, in one step with
