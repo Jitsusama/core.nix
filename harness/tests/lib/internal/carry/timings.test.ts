@@ -25,6 +25,7 @@ import {
 	stopwatch,
 	timedAct,
 	timedAs,
+	withLoaded,
 } from "../../../../lib/internal/carry/timings.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -399,6 +400,44 @@ describe("timing an act of a carry", () => {
 			appendTiming(ARRIVAL, { at: START, ms: 1, steps: [] }, env),
 		).not.toThrow();
 	});
+});
+
+describe("an act's time with its program's own start counted", () => {
+	/** An act begun at 1,000 that took 60 ms over two steps. */
+	const timed = {
+		at: 1_060,
+		ms: 60,
+		steps: [
+			{ step: "wait", ms: 1 },
+			{ step: "place", ms: 59 },
+		],
+	};
+
+	it("says first how long the program took to load, from its process's start to the act's", () => {
+		expect(withLoaded(timed, 960).steps).toEqual([
+			{ step: "loaded", ms: 960 },
+			{ step: "wait", ms: 1 },
+			{ step: "place", ms: 59 },
+		]);
+	});
+
+	it("counts it in the whole, which stays the sum of its steps, finished when it was", () => {
+		expect(withLoaded(timed, 960)).toMatchObject({ at: 1_060, ms: 1_020 });
+	});
+
+	it("keeps the step an act failed at", () => {
+		expect(withLoaded({ ...timed, failed: "wait" }, 960).failed).toBe("wait");
+	});
+
+	it.each([-5, Number.NaN, Number.POSITIVE_INFINITY])(
+		"says no time for a running time of %s, which no process has",
+		(loaded) => {
+			expect(withLoaded(timed, loaded)).toMatchObject({
+				ms: 60,
+				steps: [{ step: "loaded", ms: 0 }, ...timed.steps],
+			});
+		},
+	);
 });
 
 describe("an act's time as a file of a carry says it", () => {

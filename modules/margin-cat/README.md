@@ -331,7 +331,13 @@ rake of its forepaw takes the pile in; and the bag goes on, in under
 before its bag is on, the row waits where it lay, never drawn by her
 with no run of its seen (Joel, 2026-12-15: "i hate how he just appears
 when the kitty picks a spot"), and it sets off from there
-(`Letters.lays`).
+(`Letters.lays`). It's her setting off that it packs at, not her seat
+being said: where niri lays her window out anew under her as she plays,
+or as she sits through a slow frame, her seat is said elsewhere a while
+before she goes, and the row lingers as it lay (`Grounds.lingers`, by
+her screen's `walking`; until 2026-12-18 it packed at that word and
+sprang off over the screen's top beside a cat who played on and was
+seated again where she was).
 
 Where her way there is all along level tops and over the gaps between,
 it runs after her in sight (Joel, 2026-12-16: "the puppy, when moving

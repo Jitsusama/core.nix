@@ -17,12 +17,9 @@
 # It judges the sessions of the machine left by that machine's own
 # node's word of them, asked through the node (`mycelium sessions
 # --on`), since a node is told another machine's sessions cut short.
-# Where that machine refuses or is out of reach it judges nothing and
-# ends 78. Where its node, or this machine's mycelium, is from before
-# that ask, the node of a machine nobody made judges by its own list,
-# which is told each whole, and a worker's node judges nothing: it
-# says which machine made the node's own and to run there, and ends
-# 78 (judges.sh).
+# Where that machine refuses or is out of reach, or its node or this
+# machine's mycelium is from before that ask, it judges nothing and
+# ends 78, on any node (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), waited
@@ -260,11 +257,9 @@ EXIT
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
   78    the machine left's own node can't be asked of its
-        sessions, and the line says why; or it, or this
-        machine's mycelium, is from before that ask and
-        the node asked is a worker's, which is told some
-        sessions cut short, and the line says where to
-        run: nothing is judged
+        sessions, or that node or the `mycelium` on the
+        run's path is from before that ask; the line
+        says which, and nothing is judged
 EOF
 }
 
@@ -483,8 +478,8 @@ if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77
 fi
-# Whose word that machine's sessions are judged by, or the run's end.
-asked_there "$machines"
+# That machine's own node answers of its sessions, or the run ends.
+asked_there
 lands_now
 if [[ "$taken" == unlisted ]]; then
 	unlisted=1

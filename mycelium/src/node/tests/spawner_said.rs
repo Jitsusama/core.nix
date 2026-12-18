@@ -29,11 +29,11 @@ async fn refused_saying(session: &str) -> (String, Vec<String>) {
     asks_below_spawner(&socket, P7102, P7101);
     let refused = ask(
         socket.clone(),
-        Request::Spawned {
+        Request::Spawned(crate::wire::Spawned {
             pid: P7102,
             started: started_at(P7101) + 1,
             session: session.to_owned(),
-        },
+        }),
     )
     .await
     .expect_err("a refusal, since a command below the host is no host");
