@@ -35,6 +35,15 @@ import type {
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { questsRootNow } from "../config.ts";
 
+/** The folder, in the room's work folder, that a folder is moved into before it is taken. */
+export const ASIDE = ".lanes-ended";
+
+/** The folder, beside that one, that a folder holding more than a capture keeps is set aside in. */
+export const OVER_ASIDE = ".lanes-aside";
+
+/** The folder, beside those two, that the git work of a folder set aside is kept in. */
+export const KEPT = ".lanes-kept";
+
 /** The file that keeps which sessions asked for which folders back, beside the list. */
 export const ASKED_BACK = "sweep-lanes-back.json";
 
@@ -49,46 +58,52 @@ export interface KeptSight {
 }
 
 /**
- * Where this realm keeps the record of the hypha the folder `name`
- * was named for, by the short id its name opens with; nothing where
- * its records read whole and it keeps none. It throws where they
- * can't be read: a keep named or taken then would go with no line
- * in a Journey this machine may well keep.
+ * Where this realm keeps each hypha's record, by the short id a
+ * folder made for it is named with, in lower case: read once for a
+ * pass, since each reading walks every record. It throws where the
+ * records can't be read: a keep named or taken then would go with
+ * no line in a Journey this machine may well keep.
  */
-async function recordNamedFor(
-	name: string,
+async function recordsByTag(
 	questsRoot: () => Promise<string>,
-): Promise<string | undefined> {
+): Promise<Map<string, string>> {
 	const root = await questsRoot();
 	const unread = whyQuestsUnread(root);
 	if (unread !== undefined) throw new Error(unread);
-	const [tag] = name.split("-");
+	const records = new Map<string, string>();
 	for (const store of storesOf(root)) {
 		for (const { dir, doc } of discoverQuests(store).index.quests.values()) {
-			if (doc.frontMatter.id.toLowerCase().endsWith(`-${tag}`)) return dir;
+			const tag = doc.frontMatter.id.toLowerCase().split("-").at(-1) ?? "";
+			if (!records.has(tag)) records.set(tag, dir);
 		}
 	}
-	return undefined;
+	return records;
 }
 
 /**
  * What a pass over `trees` does with what outlasts a folder set
- * aside: the keeps in `kept`, and the rows of who asked a folder
- * back. `places` are the folders a pass moves a session's folder to.
+ * aside: the keeps in the room's `work` folder, and the rows of who
+ * asked a folder back. The two folders a pass moves a session's
+ * folder to, and the keeps' own, are named here and nowhere a caller
+ * could name one short.
  */
 export function keptHere(
 	trees: string,
-	places: readonly string[],
-	kept: string,
+	work: string,
 	sight: KeptSight = {},
 ): (standsDown: LanesPassAsk["standsDown"]) => Promise<KeptPassed> {
+	const places = [join(work, OVER_ASIDE), join(work, ASIDE)];
+	const kept = join(work, KEPT);
 	return async (standsDown) => {
+		let records: Promise<Map<string, string>> | undefined;
 		const keeps = await keepsGo({
 			kept,
 			lies: (name) => places.map((place) => join(place, name)).find(liesAt),
 			journal: sight.journal ?? appendJourneyByPath,
-			recordOf: (name) =>
-				recordNamedFor(name, sight.questsRoot ?? questsRootNow),
+			recordOf: async (name) => {
+				records ??= recordsByTag(sight.questsRoot ?? questsRootNow);
+				return (await records).get(name.split("-")[0] ?? "");
+			},
 			standsDown,
 			now: sight.now ?? Date.now,
 		});
