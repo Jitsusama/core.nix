@@ -685,9 +685,12 @@ impl<S: Store> End<S> {
         }
         // A keep let go of amid its writing, as that of a link
         // taken over is, left it going: it is waited out, so no
-        // older record lands on the one this writes.
-        if let Some(older) = self.held_back.keeping.take() {
+        // older record lands on the one this writes. Waited where
+        // it is kept and let go of only once it has ended, so one
+        // let go of amid this wait leaves it for the next.
+        if let Some(older) = self.held_back.keeping.as_mut() {
             let _ = older.await;
+            self.held_back.keeping = None;
         }
         let Some(ids) = self.held_back.to_keep() else {
             return;
