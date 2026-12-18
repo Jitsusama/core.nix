@@ -124,7 +124,15 @@ machine names to its node (`provesKeys`). Where the machine names none,
 or that program says nothing, a session elsewhere is vouched only by a
 line sent it from here. The node holds what it saw in memory alone, so after
 it starts again every such act is refused until they next write to its
-asker. A line lets its session ask every act held so for those seconds,
+asker. The seconds end early as the person goes away: while the
+machine's away mark (`jitsusama.mycelium.hereMark`) says away, the node
+refuses a session whose newest line is no newer than the mark, the line
+that sent them away among them, in words that tell the session to say so
+in its reply, and keeps nothing to run at their return. A line they
+write after the away word lets its session ask, and a machine that names
+no mark, or whose file holds no word, holds the act by its seconds
+alone, so those are no more than the desktop takes to call the person
+idle. A line lets its session ask every act held so for those seconds,
 not the one thing the line was about, so name few; and the proof holds
 against habit and mistake, not against a process of the person's own
 account that no fence holds. A node from before the word leaves the

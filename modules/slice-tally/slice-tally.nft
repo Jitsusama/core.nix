@@ -1,0 +1,90 @@
+# The slice tally: what each slice's programs sent and received, and each scope's or
+# unit's in a slice, counted at the firewall by the control group of the socket a packet
+# belongs to. The kernel counts a control group's processor time, memory and disk, and
+# nothing of its network: systemd's own counting needs a program laid on the group by
+# root, which an account's manager can't lay, and an agent's session is a scope of one.
+# A packet leaving carries its socket, and for one arriving the kernel finds the socket
+# it is bound for, so both are counted to the group that socket was opened in.
+#
+# A group is known here by its depth alone, which no account's name or number changes:
+# the fourth is a slice of an account's own manager, as
+# user.slice/user-1000.slice/user@1000.service/agents.slice is, and the fifth a scope or
+# a unit in one, as an agent's session is. A socket opened in a group shallower than
+# that is counted in neither, and one in a deeper group counts to its fourth and fifth.
+#
+# Each group has an element in each set it has sent or received by, made by its first
+# such packet and holding the packets and bytes since. An element is never renewed, so
+# what is left of its ten years says when it was made, and the reader says the earliest
+# of a group's as since when its counts run: until then it had sent and received nothing
+# this table saw. The reader takes out the elements of a group that has ended. A
+# firewall reload makes the table afresh, and every count with it.
+#
+# Both hooks come before the firewall's own rules, so a packet those then drop is
+# counted too: the figure is what reached or left a group's sockets as far as this
+# table, not what the firewall let through. A program that moves itself to another
+# group is counted there from then on.
+#
+# The bytes are IP packets' lengths, as the tally's are (modules/tally), and the links
+# that never leave the machine are told apart as it tells them: what a group sends to a
+# program beside it, as an agent's session sends each model call to the machine's relay,
+# is counted as here, never as traffic on the line. Not counted: a packet with no
+# socket here, as one forwarded for a container or a virtual machine is, and one the
+# kernel answers itself.
+# Nothing here drops, marks or delays a packet: each chain accepts everything.
+
+set sent4 {
+  typeof socket cgroupv2 level 4; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set sent5 {
+  typeof socket cgroupv2 level 5; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set received4 {
+  typeof socket cgroupv2 level 4; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set received5 {
+  typeof socket cgroupv2 level 5; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set sent_here4 {
+  typeof socket cgroupv2 level 4; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set sent_here5 {
+  typeof socket cgroupv2 level 5; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set received_here4 {
+  typeof socket cgroupv2 level 4; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+set received_here5 {
+  typeof socket cgroupv2 level 5; size 65535;
+  flags dynamic, timeout; timeout 3650d; counter;
+}
+
+chain leaving {
+  type filter hook output priority -400; policy accept;
+  oifname { "lo", "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } goto out_here
+  add @sent4 { socket cgroupv2 level 4 }
+  add @sent5 { socket cgroupv2 level 5 }
+}
+
+chain out_here {
+  add @sent_here4 { socket cgroupv2 level 4 }
+  add @sent_here5 { socket cgroupv2 level 5 }
+}
+
+chain arriving {
+  type filter hook input priority -400; policy accept;
+  iifname { "lo", "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } goto in_here
+  add @received4 { socket cgroupv2 level 4 }
+  add @received5 { socket cgroupv2 level 5 }
+}
+
+chain in_here {
+  add @received_here4 { socket cgroupv2 level 4 }
+  add @received_here5 { socket cgroupv2 level 5 }
+}

@@ -390,8 +390,7 @@ mod tests {
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {
         // With the drawer of the one cell holding an answer he hasn't
-        // read, so the shell draws its lead and its `reads` from the
-        // same file.
+        // read, so the shell draws its lead from the same file.
         contract::holds(super::PLACE, &["drawer:cell:KELP01"]);
     }
 
@@ -758,3 +757,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "cells_place_afar_tests.rs"]
+mod afar_tests;

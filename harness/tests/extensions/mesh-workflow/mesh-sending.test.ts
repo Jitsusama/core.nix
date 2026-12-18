@@ -16,6 +16,7 @@ import { shortId } from "../../../lib/mesh/message.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import {
+	endedFrom,
 	fixture,
 	fromElsewhere,
 	goneFrom,
@@ -387,7 +388,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("still refuses an address the node has kept as gone for minutes since it last spoke", async () => {
+	it("writes to an address the node has kept as gone for minutes since it last spoke, and says it is kept", async () => {
 		const now = Date.now();
 		spokeAt("ZQ7K2M", now - 4 * 60 * 1000);
 		goneFrom("room-a", "ZQ7K2M", now - 3 * 60 * 1000);
@@ -395,9 +396,8 @@ describe("sending", () => {
 
 		const answer = await send(tools, "zq7k2m", "fyi", "the seat's line");
 
-		// Refused as before, in what the node's record of its going says.
 		expect(answer).toContain(
-			"the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or",
+			"the machine ZQ7K2M was last on, tells of no session by that address here. No record says its cell ended, so this is written and kept",
 		);
 	});
 
@@ -590,17 +590,17 @@ describe("sending", () => {
 		);
 	});
 
-	// A quest above whose session is gone for good is better said as
-	// nobody than waited on, so only its words speak for it.
-	it("still refuses the hypha above its own where that has no presence and hasn't spoken", async () => {
+	// A quest above whose session shows no presence may only be out of
+	// this machine's sight, so it is written to and said as kept.
+	it("writes to the hypha above its own where that has no presence and hasn't spoken, and says it is kept", async () => {
 		onQuest();
 		const { tools } = await startSession();
 
 		const above = await send(tools, "5gv2ah", "fyi", "the seat's line");
 
-		// Its record knows it, so it is said as it stands and not as nobody's.
+		// Its record knows it and says no end of it.
 		expect(above).toContain(
-			"Not sent: no session goes by 5GV2AH, and no record here names the machine it was on. Its hypha QEST-20261021-5GV2AH «QEST-20261021-5GV2AH» is growing with no other live cell on it:",
+			"no session goes by 5GV2AH, and no record here names the machine it was on. No record says its cell ended, so this is written and kept",
 		);
 	});
 
@@ -664,7 +664,7 @@ describe("sending", () => {
 		const asked = {
 			id: spokeAt("ZQ7K2M", now - 10 * 60 * 1000, { intent: "question" }),
 		};
-		goneFrom("room-a", "ZQ7K2M", now - 5 * 60 * 1000);
+		endedFrom("room-a", "ZQ7K2M", now - 5 * 60 * 1000);
 
 		const alone = await tools
 			.get("mesh_send")
@@ -677,10 +677,10 @@ describe("sending", () => {
 		});
 
 		expect(alone?.content[0]?.text).toContain(
-			"Not sent: no session answers to ZQ7K2M now: it was told from room-a, which no longer tells of it",
+			"Not sent: room-a, the machine ZQ7K2M was last on, said at",
 		);
 		expect(shared?.content[0]?.text).toContain(
-			"Not written to @ZQ7K2M: no session answers to ZQ7K2M now",
+			"Not written to @ZQ7K2M: room-a, the machine ZQ7K2M was last on,",
 		);
 		expect(shared?.content[0]?.text).toContain("It goes to P9R1KI;");
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
@@ -698,7 +698,7 @@ describe("sending", () => {
 		});
 		expect(neither?.content[0]?.text).toContain("NOPE00");
 		expect(neither?.content[0]?.text).toContain(
-			"And no session answers to ZQ7K2M now",
+			"And room-a, the machine ZQ7K2M was last on,",
 		);
 		expect(neither?.content[0]?.text).toMatch(/^Not sent: /);
 		expect(
@@ -733,7 +733,7 @@ describe("sending", () => {
 
 	it.each([
 		[119_999, "It is written to ZQ7K2M, which sent what this answers"],
-		[120_000, "Not sent: no session answers to ZQ7K2M now"],
+		[120_000, "Not sent: room-a, the machine ZQ7K2M was last on,"],
 	])("holds an asker gone to two minutes kept: %i ms", async (kept, says) => {
 		fixture.paths = { ...fixture.paths, claims: join(fixture.root, "claims") };
 		mkdirSync(join(fixture.root, "claims"));
@@ -744,7 +744,7 @@ describe("sending", () => {
 		const asked = spokeAt("ZQ7K2M", now - 2 * 60 * 60 * 1000, {
 			intent: "question",
 		});
-		goneFrom("room-a", "ZQ7K2M", now - kept);
+		endedFrom("room-a", "ZQ7K2M", now - kept);
 
 		const sent = await clockHeldAt(now, async () =>
 			tools

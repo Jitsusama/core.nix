@@ -138,11 +138,19 @@ function lingers(home, laid, now) {
 // floor), and once more the turn after she `bore` it, set down where
 // her window rests: niri's slide ends between two frames, so the last
 // she's borne is short of it (a real niri, 2026-12-18: by 148 px and 88
-// down, the puppy left in the air behind her). Null where she isn't, or
-// the row isn't hers.
-function borne(now, hers, bore) {
-    const rides = hers && Boolean((now.borne || bore) && now.place);
-    return rides ? { x: now.place.x, y: now.place.y } : null;
+// down, the puppy left in the air behind her). It keeps the `lead` it
+// had of her as her ride began (what she last `bore`, null before it),
+// drawn `at` her seat and she strolled off it, so it goes as far as
+// she goes and no further: borne to her place it leapt that lead in
+// one frame, past her window's edge (a real niri, 2026-12-18: 120 px,
+// the letter out of sight and the bag cut in half). Null where she
+// isn't, or the row isn't hers.
+function borne(now, hers, bore, at) {
+    if (!(hers && (now.borne || bore) && now.place)) {
+        return null;
+    }
+    const lead = bore ? bore.lead : at.x - now.place.x;
+    return { x: now.place.x + lead, y: now.place.y, lead };
 }
 
 // What the ledge makes of the ground under a row that's up, drawn `on`

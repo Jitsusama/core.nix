@@ -171,7 +171,7 @@ pub(super) fn ending(held: &Path, one: &Held) -> bool {
 /// taken away, as a folder that holds something, or the mark can't
 /// be made after, as where another was laid there meanwhile, nothing
 /// is kept by it.
-fn mark_kept(mark: &Path, session: &str) -> std::io::Result<bool> {
+pub(super) fn mark_kept(mark: &Path, session: &str) -> std::io::Result<bool> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Write as _;
     let stood = match fs::remove_file(mark) {
@@ -308,7 +308,9 @@ impl Holdings {
     /// judge of what presents nothing count the holds nothing presented in
     /// and settle what it keeps ([`Self::sees_unnamed`], [`Self::settle`]),
     /// then weighs again each record only parked sessions raised
-    /// ([`Self::weighs_parked_again`]). One look is made at a time
+    /// ([`Self::weighs_parked_again`]). What a hold's holder couldn't
+    /// start is told once what the look lets go is
+    /// ([`Self::tell_unstarted`]). One look is made at a time
     /// ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         let looking = self.looking();
@@ -326,7 +328,9 @@ impl Holdings {
         if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
             self.let_go_stood(shared, standing);
         }
+        self.tell_unstarted(shared);
         self.regrows_still(shared);
+        super::own::first::looked(shared);
         self.settle(shared);
         self.weighs_parked_again(shared);
     }

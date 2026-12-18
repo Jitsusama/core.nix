@@ -189,7 +189,7 @@ export interface PostingFacts {
 	 * as the host names them, in any case (`review.posting.own`).
 	 */
 	own?: readonly string[];
-	/** Its repository's key, such as `github:Harbour/world`. */
+	/** Its repository's key, such as `github:Harbour/wharf`. */
 	repo: string;
 	/**
 	 * The paths it touches, both places of a file it moves, read only

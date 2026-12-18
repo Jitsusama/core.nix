@@ -1,9 +1,7 @@
 //! Links whose way in turned this machine away, as SSH does when the other
-//! machine doesn't take this one's key. Such a link isn't dialled again
-//! until someone says it may be: dialling it again, however seldom, only
-//! fails again, and every failure is a refused login that the other
-//! machine, and whoever watches it, sees. Nothing on this machine can tell
-//! when the other starts taking its key, so no wait of ours would be right.
+//! machine doesn't take this one's key. Such a link is dialled seldom, once
+//! its refusal stood the span the node was told or [`AGAIN_AFTER`]: each
+//! try that fails is a refused login the other machine's watcher sees.
 //!
 //! A refusal is remembered in the node's state by the words that dial the
 //! link, so a node started again doesn't dial it either, while a link whose
@@ -38,6 +36,10 @@ const LINE_READ: usize = LINE_MOST + "\r\n".len();
 
 /// How often a node looks whether a refusal it keeps was withdrawn.
 pub const LOOK_EVERY: Duration = Duration::from_secs(60);
+
+/// How long a refusal stands on a node told no span of its own: no link
+/// then waits for good on a record that nothing reaches in to remove.
+pub const AGAIN_AFTER: Duration = Duration::from_secs(3600);
 
 /// What a way in says when the other machine turns this one away, rather
 /// than being out of reach. SSH's: a key it doesn't take, a host key that
@@ -619,11 +621,8 @@ pub struct Refusals {
     pub folder: Option<PathBuf>,
     /// How often a refusal kept there is looked for.
     pub look_every: Duration,
-    /// How long a refusal stands before its link is dialled once more,
-    /// if it lapses at all. A machine whose links go only to machines
-    /// like it, whose keys are let in as they are made, as a machine's go
-    /// to other machines, sets it: there a refusal may only say a key not
-    /// let in yet, and no person watches the failed login another try is.
+    /// How long a refusal stands before its link is dialled once more;
+    /// none, as a case may build these, has it stand until withdrawn.
     pub again_after: Option<Duration>,
     /// Which of the node's ways in carries each machine, one for the
     /// node, as every copy of these refusals shares it.
@@ -668,12 +667,11 @@ impl Refusals {
     }
 
     /// These refusals, each lapsing once it has stood `secs` seconds, or
-    /// standing until withdrawn where none are named
-    /// ([`Self::again_after`]).
+    /// [`AGAIN_AFTER`] where none are named.
     #[must_use]
     pub fn lapsing(self, secs: Option<u64>) -> Self {
         Self {
-            again_after: secs.map(Duration::from_secs),
+            again_after: Some(secs.map_or(AGAIN_AFTER, Duration::from_secs)),
             ..self
         }
     }
@@ -943,6 +941,8 @@ async fn read_past_line(said: &mut BufReader<impl AsyncRead + Unpin>) -> io::Res
     }
 }
 
+#[cfg(test)]
+mod lapses;
 #[cfg(test)]
 mod ran_out;
 

@@ -235,6 +235,9 @@ describe("what a machine keeps, under the strict profile", () => {
 					? "passes"
 					: "refused";
 			expect(ran(`echo '[x]' >> ${store}/config`)).toBe("refused");
+			// What sends git outside to settings elsewhere, and any new name.
+			expect(ran(`echo /tmp > ${store}/commondir`)).toBe("refused");
+			expect(ran(`touch ${store}/any-name`)).toBe("refused");
 			expect(ran(`touch ${store}/hooks/pre-commit`)).toBe("refused");
 			expect(ran(`touch ${store}/config.worktree`)).toBe("refused");
 			expect(ran(`echo '[x]' >> ${settings}`)).toBe("refused");

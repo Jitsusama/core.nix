@@ -1,0 +1,7 @@
+{
+	"name": "ASK_WITHIN_MS",
+	"where": "lib/internal/carry/lands-here.ts",
+	"number": 8000,
+	"unit": "ms",
+	"why": "How long an ask of what a machine would refuse reads that machine before it says nothing of the trees it hasn't reached: under the ten seconds the node that asks gives it, so its line is said before it is ended."
+}

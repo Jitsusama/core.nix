@@ -111,7 +111,12 @@ const PLAIN_MOST: usize = 64;
 const SAID_MOST: usize = 16 << 10;
 
 /// The most bytes read of the file, well past what the most kept hold.
-const FILE_MOST: u64 = 8 << 20;
+pub(crate) const FILE_MOST: u64 = 8 << 20;
+
+/// How the journal names a session that gives no address with an
+/// address's shape: every such session reads the same, so these words
+/// say of no two to-dos that one session said them.
+pub(crate) const NAMELESS: &str = "a session that goes by no address";
 
 /// One to-do as it was last said, and since when no session says it.
 struct Kept {
@@ -525,6 +530,12 @@ impl Book {
                     if let Some(id) = &done.id {
                         one["done"]["id"] = json!(id);
                     }
+                    if let Some(known) = &done.known {
+                        one["done"]["known"] = json!(known);
+                    }
+                    if done.borne {
+                        one["done"]["borne"] = json!(true);
+                    }
                 }
                 if let Some(mark) = &kept.turned {
                     one["turned"] = turned::written(mark);
@@ -617,7 +628,7 @@ fn plain(text: &str) -> bool {
 
 /// A to-do as the journal names it: by its id and its hypha's, each
 /// only where it is a plain name.
-fn to_do(item: &Value) -> String {
+pub(crate) fn to_do(item: &Value) -> String {
     let id = match &item["id"] {
         Value::String(id) if plain(id) => format!("the to-do {id}"),
         Value::Number(id) => format!("the to-do {id}"),
@@ -632,16 +643,16 @@ fn to_do(item: &Value) -> String {
 
 /// The session that said an item as the journal names it: by its
 /// address, where that has an address's shape.
-fn session(item: &Value) -> String {
+pub(crate) fn session(item: &Value) -> String {
     match item["owner"]["address"].as_str().filter(|one| shaped(one)) {
         Some(address) => format!("the session {address}"),
-        None => "a session that goes by no address".to_owned(),
+        None => NAMELESS.to_owned(),
     }
 }
 
 /// The file's text, none where there is no file; an error where it
 /// can't be read, is no file, or is past [`FILE_MOST`].
-fn text_of(path: &Path) -> io::Result<Option<String>> {
+pub(crate) fn text_of(path: &Path) -> io::Result<Option<String>> {
     let file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -705,6 +716,7 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
     }
     let flag = |name: &str| done.get(name).and_then(Value::as_bool).unwrap_or(false);
     let id = done.get("id").and_then(Value::as_str);
+    let known = done.get("known").and_then(Value::as_str);
     Some(Answered {
         id: id.filter(|id| id.len() <= PLAIN_MOST).map(str::to_owned),
         key: key.to_owned(),
@@ -714,13 +726,17 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         at: done.get("at")?.as_u64()?,
         owed: flag("owed"),
         rests: flag("rests"),
+        known: known
+            .filter(|known| names(known, NAME_MOST))
+            .map(str::to_owned),
+        borne: flag("borne"),
     })
 }
 
 /// Writes `text` to `path` for this account alone, through a file made
 /// anew beside it and a rename, so no reader sees half and nothing left
 /// under the name it writes by is written through.
-fn written(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn written(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }

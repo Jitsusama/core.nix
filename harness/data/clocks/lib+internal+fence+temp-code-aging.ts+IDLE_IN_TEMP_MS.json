@@ -1,0 +1,7 @@
+{
+	"name": "IDLE_IN_TEMP_MS",
+	"where": "lib/internal/fence/temp-code-aging.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How long a file jiti compiled may lie in the temporary folder's cache neither read nor written before a pass takes it. Seven days, as the compile cache in pi's state is kept, since a tree or an install a pi still starts from is read within the week and one that is gone is read never; where the mount moves no read time a file in use goes a week after it was written, which costs the next pi to load it one compile."
+}

@@ -4,6 +4,10 @@
   "AgentSources.qml"
   "Away.qml"
   "GivingBack.js"
+  # What a session this machine only hears of is offered, where words typed for one
+  # stay and when its next ask rings, read by Sessions.qml, Launcher.qml, TalkLine.qml
+  # and the launcher's Agents and Machine.
+  "HeardOf.js"
   # How a listing of what is held here ended, read by Sessions.qml.
   "HeldListing.js"
   # Which ostiole a Go To turns to a cell, read by Sessions.qml.
@@ -22,6 +26,9 @@
   "SessionTalks.js"
   "SessionStarts.js"
   "SessionWindows.js"
+  # Who holds the hypha a start names, as the harness's decider says, read by
+  # Sessions.qml.
+  "StartHolder.js"
   # What a start's row draws of its realm and leaves its pi, read by Sessions.qml.
   "StartRealm.js"
   "TalkAsks.js"
@@ -46,6 +53,8 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # When a to-do's notice is given, read by WaitingOnYou.qml.
+  "WaitingRises.js"
   "WaitingWord.js"
   # What a start moved of an ask that went by the bell, read by Sessions.qml.
   "WantMoves.js"

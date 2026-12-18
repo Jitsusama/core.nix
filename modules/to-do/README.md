@@ -6,7 +6,7 @@ done or ready by itself by running its check and hearing its signal, and
 answers over `$XDG_RUNTIME_DIR/daemons/to-do.sock` in version 1 of the
 shell's [daemon interface][daemons]. [`src/main.rs`][main] says what it
 reads and when, [`src/stream.rs`][stream] what each record holds, and
-[`src/interface.rs`][interface] its kinds and its two asks of its own.
+[`src/interface.rs`][interface] its kinds and the asks of its own.
 
 Given a mycelium node's socket (`--node`), it also lists the to-dos that
 sessions on other machines say of themselves, beside this machine's
@@ -57,11 +57,14 @@ His done on a to-do a session elsewhere said is kept beside it in that
 file, as `done`: `of`, who said the to-do; `raised` and `said`, the
 saying he answered; `at`, when he gave it, in milliseconds; `owed`,
 whether it is still to be handed to its session; `rests`, whether
-it waits for a session that has ended; and `id`, the name its send
+it waits for a session that has ended; `id`, the name its send
 bore, while it is handed over and its session has said nothing of it
-([Taken or Turned Back](#taken-or-turned-back)). It is his word again
-as the daemon starts, so a row he answered stays answered through every
-start. That a session turned his done back is kept beside the to-do
+([Taken or Turned Back](#taken-or-turned-back)); `known`, how its
+to-do was known done as he gave it, where it said; and `borne`, there
+and true where it was borne on to that saying
+([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
+It is his word again as the daemon starts, so a row he answered stays
+answered through every start. That a session turned his done back is kept beside the to-do
 too, as `turned`: `of`; `raised`, when its session raised it; `asked`,
 what it asked of him then; `at` and `last`, when it was first and last
 turned back, in milliseconds; `why`, the session's own; and `times`.
@@ -115,6 +118,17 @@ A to-do's record is `to-do:<hypha>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
 
+No ask is answered before the daemon's first telling: its socket is
+held from the start and nothing is taken from it until the records
+stand. So a watch opened as the daemon starts waits, and holds every
+standing to-do once answered; answered sooner it held none, and a
+surface took each to-do told after for a new one.
+
+`rose` is on the record of a to-do, the folder's or a far one, while
+its `state` is `now`, and says why it came to wait on him
+([Why a To-Do Rose](#why-a-to-do-rose)). A record that bears none is no
+rising: its row stood before the daemon kept why.
+
 `far` is true on the record of a to-do a session on another machine
 said, whoever that is, and on no record of the folder's.
 
@@ -147,7 +161,9 @@ of the launcher's words, so it is there with or without `acts`.
 reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
 out where the node names none. The to-do waits on him again meanwhile,
-and its `done` act sends the done anew.
+and its `done` act sends the done anew. One whose done was borne on
+to a saying he never pressed bears `owed` too and stays done
+([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
 
 `turnedBack` is on the record of such a to-do once its session turned
 a done of his back, for as long as the to-do is raised as it was then
@@ -173,7 +189,10 @@ error ([`src/acts.rs`][acts]).
   beside the to-do in the file `--far` names, where one is given. Each
   is told only of that one's to-do and only of that saying of it: its session
   counts each time it says the to-do anew (`item.said`), and one said
-  anew waits on him again. A session that gives no count says 0 each
+  anew waits on him again, but for one whose done no session is known
+  to have taken
+  ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
+  A session that gives no count says 0 each
   time, so one it says anew in the same words reads as the saying
   before. A done is told only while the to-do still says the words it
   was given on, ready or not. A done is handed to its session through
@@ -331,6 +350,137 @@ drew, tells its session nothing.
 The journal is told of each word handed over and of each given up on.
 A session never told asks the person itself.
 
+## Why a To-Do Rose
+
+A surface that rings as a to-do comes to wait on him had to remember
+what it rang for, and to guess from two tellings why a row was back.
+The daemon tells every record and reads his word on each, so it says
+why itself ([`src/rose.rs`][rose]), and a surface rings for a rising it
+finds unspent and remembers nothing. A rising is a to-do coming to
+`now`. Its record bears `rose` for as long as it stays there:
+
+- `at`: text, a token of that rising, read by equality alone.
+- `why`: one word of the table below.
+- `changed`: with `changed` alone, what of its ask reads otherwise,
+  among `title`, `steps`, `at`, `deadline` and `done`.
+- `from`: the record key it was told under before: with `renamed`,
+  and with `again` where it was renamed under his word.
+- `spent`: true once a surface said the rising noticed, and on every
+  `renamed`; absent otherwise.
+
+| `why`        | The to-do                                             |
+| ------------ | ----------------------------------------------------- |
+| `new`        | is first told, or first ready after its owner held it |
+| `again`      | is said again after it was done or he put it off      |
+| `changed`    | asks otherwise than under his done or his put-off     |
+| `renamed`    | is one told before, under another id; the same to-do  |
+| `ready`      | stood under now before, and is ready again            |
+| `back`       | asks the same, his put-off on it taken back           |
+| `owed`       | waits again, his done on it a minute unsent           |
+| `turnedBack` | had his done turned back by its session               |
+
+`again` is a folder's to-do raised anew (another `raisedAt`) after his
+done, his put-off or a done the daemon found, a far one said again
+after its session took his done or raised at another time after his
+put-off, and one renamed under his done or his put-off, which sheds
+his word with its key: its session said it again, and `from` names
+the key it had. `back` is also a far to-do he put off that its session
+says again under another count, raised when it was and asking the
+same, since his put-off is told only of the saying it was given on; a
+start that forgets that put-off is no rising, as below.
+`turnedBack` is said as its session turns a done back, each time, and
+never for the mark of an earlier turning that still stands on the
+record. `rose` does not move while the row stays under now, whatever
+else its record comes to say, but for a done turned back on a row
+already there, which is a rising of its own.
+
+A to-do renamed, one the same session says under another id, raised
+when the one that left was and asking the same, is the same to-do. It
+keeps a rising no surface noticed yet, as it was, so no notice is lost
+to a rename; with a rising noticed, or none, it says `renamed`, spent.
+A key another session takes is the same to-do only where it is raised
+when it was and asks the same, as a session that took up its hypha
+says it; otherwise, and where a session elsewhere takes a key of the
+folder's or the folder one of theirs, it is another, and rises `new`.
+
+`{"ask": "noticed", "item", "at"}` is a surface's word that it noticed
+the rising `at` of the to-do `item`, by a notice it gave or one it
+withheld. It is answered `{"noticed": true}`, and the record says
+`spent` from then; said again, it is answered the same. It is refused
+`bad-ask` where either is said in no words, `unknown-item` where no
+to-do is told under the key, and `changed` where the record bears
+another rising by now, or none: the surface reads the record again.
+What else the ask says, as `of` and `said`, is not read.
+
+The book is each to-do as it was last told, kept in the file `--rose`
+names and read as the daemon starts, so a row that stood under now as
+the daemon stopped rises for no start, and no notice is spent by one;
+without the flag it stands in memory alone. A to-do told no longer is
+kept, 512 of them at the most, so one that comes back raised when it
+was and asking the same keeps the rising it had.
+
+What a start of the daemon alone makes of a to-do is never a rising
+([`src/rose/start.rs`][start]), so the record can be the one keeper of
+a to-do's bell. A start tells some rows otherwise for a while:
+
+- One made ready by a check is held until that check first ends, and a
+  done owed its session is late only a minute after. A row the book
+  has under now, told after a start as not there yet with nothing of
+  its ask or his word moved, stays in the book as it was until it is
+  told under now again, or told otherwise.
+- His put-off on a far to-do is kept in the daemon's memory alone, so
+  a start tells that to-do under now until a surface that keeps the
+  put-off gives it anew. A far to-do the book has put off, told after
+  a start under now with no word of his and nothing else of it moved,
+  stays in the book as it was and its record bears no `rose`, until
+  it is told put off again, or told otherwise.
+- Where no book is read, what is told first stood before it, and one
+  a check makes ready is held then. It stood before the book all the
+  same: it bears no `rose` as that check's first end brings it under
+  now. One whose check first says it waits rises `new` once it passes.
+
+The file is this account's alone, and nothing read back from it is
+taken on trust: one cut short, of another version, or holding an entry
+the daemon would not write (a name that would end a line of the
+journal's, a `why` that is none of the eight) is no book, and the
+journal is told so once. A book that can't be written stands in
+memory, is tried again at each telling, and the journal is told once
+as it fails and once as it is written again; one past the 8 MiB a
+start reads back is not written.
+
+The journal is told of each to-do of the folder's as it is listed and
+as it leaves, in the words a far one's lines open and close with
+([`src/far/kept.rs`][kept]), so one reader counts both. One listed is
+`the to-do <id> of <hypha>, said by the session <address> on this
+machine, is listed`. One that leaves is `the to-do <id> of <hypha> left
+the list: the session <address>, which said it, has it in this
+machine's folder of to-dos no longer`. Each is one line, at level 6.
+
+At most 512 such lines in a run of the daemon, and then one that says
+no more are told. A to-do kept in the book through a start is not
+listed again by it.
+
+What it does not do:
+
+- It brings no row back and keeps none away: his word and the to-do's
+  own saying do that. It only names why.
+- A to-do that stood as the daemon first kept a book, or as it starts
+  with a book it can't read, bears no `rose` until it next rises.
+- A far to-do he put off, whose put-off no surface gives anew after a
+  start, stands under now with no `rose` until its ask moves or it is
+  raised again: the daemon can't tell that from a row that stood.
+- The book is believed whatever its age: after a spell unwritable, or
+  a switch back to a generation from before the book and forward
+  again, each to-do that came meanwhile rises `new` at the start, and
+  a rising noticed since the file's last write is unspent again.
+  Removing the file first makes every row stand quiet.
+- Two to-dos of one session alike in when they were raised and what
+  they ask, one leaving as the other is first told, are one renamed to
+  it. A session that goes by no address has none read as renamed.
+- A to-do that is listed and leaves between two tellings is never
+  said, and a file of the folder's that can't be read for one telling
+  has each of its to-dos said to leave and to be listed again.
+
 ## Retries
 
 His done on a to-do a session on another machine said is handed to that
@@ -361,7 +511,9 @@ the daemon sends again by itself:
 The sending ends once it is handed over, from when its session's word
 on it is awaited ([Taken or Turned Back](#taken-or-turned-back)), once
 he puts the to-do off, once that session
-says that saying of the to-do no longer or words it otherwise, or, where
+says that saying of the to-do no longer or words it otherwise (one said
+again asking the same is sent the done for that saying,
+[A Done Stands Through a Saying](#a-done-stands-through-a-saying)), or, where
 no file is given to keep it in (`--far`), as the daemon starts again.
 One that ends by what its
 session says is his word no longer, and the journal is told: where its
@@ -395,8 +547,8 @@ What it does not do:
 - A done on a to-do whose session has ended is sent nowhere until that
   session runs again or another has its hypha loaded, never to one
   whose presence says no `toDosHeld`, and never where
-  its own then says the to-do anew or words it otherwise, which ends
-  it as it ends any.
+  its own then says the to-do anew asking otherwise or words it
+  otherwise, which ends it as it ends any.
 - A session that says another's hypha as the one it has loaded is sent
   his done on that hypha's to-do: its harness tells it of a to-do it
   doesn't hold, and nothing is settled there.
@@ -411,6 +563,54 @@ What it does not do:
   that saying. A session that says another's address has his done put
   in that other's inbox, where it changes nothing unless that other owns
   a to-do of the key at that count.
+
+## A Done Stands Through a Saying
+
+A done of his is not undone by a raising alone (DM2UB0, 2026-12-18).
+His done is given on one saying of a far to-do, and a later saying of
+it brought its row back whatever had become of the done: a session
+that never heard it had only to say its to-do again. So while no
+session is known to have taken his done, a to-do said again asking the
+same of him stays done ([`src/acts/borne.rs`][borne]): the done is his
+word on the saying said now and is sent anew for it, and the journal
+is told one line of it, which opens `the done given on "<hypha>:<id>"`
+and says that it `stands though` a session says that to-do.
+
+- Not known taken: still owed, resting, or handed over with no word
+  of its session's yet. One handed over is borne on only while the
+  to-do says it waits since when it did as he answered (`raisedAt`,
+  which a to-do keeps while it stands in its session's list): one
+  that left the list and was raised again waits on him, since its
+  session may have taken his done in between.
+- Asking the same: its title, its steps, the time it is for, its
+  deadline and how it is known done. Why it waits, how long it takes
+  and whether it is ready may read otherwise. One that asks otherwise
+  waits on him again, his done ended as before.
+- By whom: the session that said it, under another count; or another
+  session that says the to-do next, which is then sent the done by its
+  own address, unless a word of his already stands on that session's
+  to-do or it gives no address and name.
+- A done borne on never brings its row back, however long it is
+  unsent: he pressed nothing for that saying, so nothing of it comes
+  back to him for being untold. Its record bears `owed` once it is a
+  minute unsent, as any done's does, with the to-do still `done`, so a
+  done that reached no session is never read as plain done. It is sent
+  on with the waits any done has.
+- One its session took, or that was handed over before a send bore an
+  id, is not borne on: said again after that, the to-do is a new ask
+  and its row waits on him.
+
+What it does not do:
+
+- A to-do of the folder's is unchanged: marked done, it waits on him
+  again once its `raisedAt` is another, since nothing tells its session
+  his done.
+- A done its session turned back stands turned back, also where it
+  was turned back for crossing the saying said now on its way and that
+  word was heard before the saying.
+- When a to-do was raised is not kept through a start of the daemon,
+  so a done handed over before the start is not borne on after it.
+- The row that returns says nothing of why.
 
 ## Taken or Turned Back
 
@@ -465,6 +665,7 @@ What it does not do:
 
 [daemons]: ../../docs/daemons.md
 [turned]: src/acts/turned.rs
+[borne]: src/acts/borne.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
@@ -478,4 +679,6 @@ What it does not do:
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs
+[rose]: src/rose.rs
+[start]: src/rose/start.rs
 [left]: src/history/left.rs

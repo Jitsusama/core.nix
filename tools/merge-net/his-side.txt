@@ -28,6 +28,7 @@ modules/agents/src/seen.rs
 # What is served as a row and when; what rings; their mark and put-off;
 # whom a typed line reaches; what they said of a landing.
 modules/agents/src/served.rs
+modules/agents/src/kinds.rs
 modules/agents/src/sources.rs
 modules/agents/src/joels.rs
 modules/agents/src/joels/
@@ -86,6 +87,7 @@ modules/quickshell/WantsLeft.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
+modules/quickshell/WaitingRises.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

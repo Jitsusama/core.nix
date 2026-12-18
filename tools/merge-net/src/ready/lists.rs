@@ -83,7 +83,11 @@
 //! `MERGE_GATE_PASSED`.
 //! The script judges a head by main's rule alone, so its yes of a head
 //! that moves the rule or the script is no reading of that move, and
-//! `ready` says so beside the yes.
+//! `ready` says so beside the yes. The rule sums what the pages hold
+//! by a reader it runs from main's tree (`mycelium/nix/pages.sh`), so
+//! a move of that reader is read by the yes no more than the rule's
+//! is, and is said the same way: until 18 December a head that
+//! loosened it was told a bare yes.
 //!
 //! The two lists of this repository's own that only shrink are held
 //! beside it, by the rows a head changes in them (`lists/rows.rs`).
@@ -102,9 +106,10 @@ const JUDGED: &str = "mycelium/";
 /// The script that judges them, from the top of the tree.
 const PROGRAM: &str = "mycelium/scripts/merge-gate.sh";
 
-/// The rule the script judges by, and the script: a head that moves
-/// either is judged by main's copy of both, and its move by neither.
-const RULE: [&str; 2] = ["mycelium/nix/counts.sh", PROGRAM];
+/// The rule the script judges by, the reader of pages that rule runs,
+/// and the script: a head that moves one is judged by main's copy of
+/// each, and its move by none.
+const RULE: [&str; 3] = ["mycelium/nix/counts.sh", "mycelium/nix/pages.sh", PROGRAM];
 
 /// How each line the script says of its own opens.
 const OPENS: &str = "merge-gate: ";

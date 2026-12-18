@@ -75,7 +75,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(posts()).toBe(1);
 		expect(written()).toEqual([
 			{
-				change: "Harbour/world#3101",
+				change: "Harbour/wharf#3101",
 				url: link(3101),
 				what: "review",
 				landed: 1,
@@ -95,7 +95,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(await says()).toContain("replied to T1");
 		expect(written()).toEqual([
 			{
-				change: "Harbour/world#3102",
+				change: "Harbour/wharf#3102",
 				url: link(3102),
 				what: "remark",
 				landed: 1,

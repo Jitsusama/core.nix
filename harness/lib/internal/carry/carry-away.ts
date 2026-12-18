@@ -95,6 +95,7 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
+import { packedAfter } from "./scratch-ahead-packed.ts";
 import { wentThenLeft } from "./scratch-packed.ts";
 import { archivesOf, type Lays, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
@@ -110,6 +111,7 @@ import {
 	startAt,
 } from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
+import type { TellsFirst } from "./stays-unsaid.ts";
 import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
 import {
@@ -128,7 +130,7 @@ import {
 import { withinShare } from "./within-share.ts";
 
 /** What is carried, and where. */
-export interface Carrying extends StandingCarried, Lays {
+export interface Carrying extends StandingCarried, Lays, TellsFirst {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;
@@ -296,7 +298,8 @@ async function carryAll(
 	const { into, home, session } = carrying;
 	const exec = ownSettingsAsideOnRoom(carrying.exec, carrying.room);
 	const watch = carrying.watch ?? stopwatch(Date);
-	// The file first, so one refused takes no tree's time.
+	// The file first, so one refused takes no tree's time; after the
+	// trees where what it must hold is read as they pack (`tellsFirst`).
 	const largest = carrying.largestFile ?? SHARE_TAKES;
 	const { file } = session;
 	const pins = pinsOf(carrying.pinned ?? [], into, home, session.id);
@@ -307,12 +310,14 @@ async function carryAll(
 	const paths = heldOnce(carrying.trees, home);
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
-	const log =
-		file === undefined
-			? undefined
-			: await watch.step("session", () =>
-					logBeside(file, stage.folder, largest, carrying),
-				);
+	const logged = async () => {
+		await carrying.tellsFirst?.();
+		if (file === undefined) return undefined;
+		return watch.step("session", () =>
+			logBeside(file, stage.folder, largest, carrying),
+		);
+	};
+	const early = carrying.tellsFirst ? undefined : await logged();
 	const start = placedBy(carrying.start, carrying.placed);
 	const trees = await stageTrees(
 		exec,
@@ -341,6 +346,7 @@ async function carryAll(
 		const untried = last.filter((one) => !trees.includes(one));
 		throw new CarryNotWhole([...trees, ...untried]);
 	}
+	const log = carrying.tellsFirst ? await logged() : early;
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
 	);
@@ -350,8 +356,12 @@ async function carryAll(
 	const scratch =
 		carrying.scratch === undefined
 			? undefined
-			: await watch.step("scratch", () =>
-					packedWhole(carrying, stage.folder, tried),
+			: await watch.step(
+					"scratch",
+					async () =>
+						// What changed since a pass sent ahead, where one stands.
+						(await packedAfter(carrying, stage.folder, tried)) ??
+						packedWhole(carrying, stage.folder, tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,

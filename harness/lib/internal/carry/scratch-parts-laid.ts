@@ -102,6 +102,13 @@ export interface PartsLaying {
 	readonly from: string;
 	/** The quest's scratch folder here. */
 	readonly scratch: string;
+	/**
+	 * The folder they are laid into, where that is not the scratch
+	 * itself: a pass ahead's own (scratch-ahead-laid.ts), whose files
+	 * whoever lays it flushes to the disk once, after them all, since
+	 * a pass cut short is sent again.
+	 */
+	readonly into?: string;
 	/** This machine's clock, in milliseconds. */
 	readonly now: number;
 	/** A part's entries; {@link PART_BOUNDS}' unless a test names its own. */
@@ -215,7 +222,11 @@ export function partsBeside(
  */
 export function layParts(laying: PartsLaying): ScratchLaid {
 	const stood = stoodIn(laying.record, laying.parts);
-	const synced = (laying.synced ?? diskSynced()) || undefined;
+	// A pass ahead's files are flushed by whoever lays it, after them all.
+	const synced =
+		laying.into === undefined
+			? (laying.synced ?? diskSynced()) || undefined
+			: undefined;
 	const hand = handOn(laying, stood.stands, synced);
 	const kept = [...stood.kept];
 	let ended: Stayed | undefined;
@@ -243,18 +254,20 @@ interface Hand {
 /**
  * The scratch of `laying` to lay parts into from where `from` says
  * an earlier laying stood, each part made sure of by `synced`, or
- * each file flushed as it is laid where there is none.
+ * each file flushed as it is laid where there is none; neither
+ * where they are laid into a folder of a pass ahead's own.
  */
 function handOn(
 	laying: PartsLaying,
 	from: Stands | undefined,
 	synced: Synced | undefined,
 ): Hand {
+	const flushed = synced === undefined && laying.into === undefined;
 	const into = layingInto(
 		{
-			scratch: laying.scratch,
+			scratch: laying.into ?? laying.scratch,
 			now: laying.now,
-			...(synced === undefined && { durable: true as const }),
+			...(flushed && { durable: true as const }),
 			bounds: {
 				...BOUNDS,
 				archiveBytes: Number.POSITIVE_INFINITY,

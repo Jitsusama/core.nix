@@ -1,7 +1,8 @@
 /**
  * What the tests of a send to an address no presence holds share: a
  * hypha's record in the fixture's folder, which makes its tag a
- * cell's, and a live cell on a hypha.
+ * cell's, a live cell on a hypha, and a node's record that a session
+ * went with what its last presence said.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,10 +10,40 @@ import { join } from "node:path";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
 import { fixture } from "./mesh.ts";
 
+/**
+ * The node's record that osprey's session `s-gone`, going by ZQ7K2M,
+ * went five minutes before `now`, past the grace a presence that
+ * blinks is given, with what its last presence said beside its
+ * addresses.
+ */
+export function letGo(now: number, said: Record<string, unknown> = {}) {
+	const claims = join(fixture.root, "claims");
+	fixture.paths = { ...fixture.paths, claims };
+	mkdirSync(claims, { recursive: true });
+	writeFileSync(
+		join(claims, "osprey.gone"),
+		JSON.stringify({
+			"s-gone": {
+				at: now - 5 * 60 * 1000,
+				presence: {
+					addresses: ["ZQ7K2M", "0A1B2C3D"],
+					machine: "osprey",
+					...said,
+				},
+			},
+		}),
+	);
+}
+
 /** The hypha an address is the tag of, as its record lies in the folder. */
 export function hypha(
 	id: string,
-	over: { status?: string; machine?: string; title?: string } = {},
+	over: {
+		status?: string;
+		machine?: string;
+		title?: string;
+		asker?: string;
+	} = {},
 ) {
 	const sessions =
 		over.machine === undefined
@@ -41,6 +72,7 @@ export function hypha(
 			"started: 2026-12-17",
 			"updated: 2026-12-17",
 			...sessions,
+			...(over.asker === undefined ? [] : [`asker: ${over.asker}`]),
 			"---",
 			`# ${over.title ?? "Count the Sends Refused"}`,
 			"",

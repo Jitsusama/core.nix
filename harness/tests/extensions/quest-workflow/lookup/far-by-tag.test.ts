@@ -147,7 +147,7 @@ describe("a far hypha asked for by a tag the session holds no long id for", () =
 		const answer = refused(
 			await readFar(
 				session,
-				{ action: "sessions", id: TAG },
+				{ action: "expand", id: TAG },
 				NONE,
 				ask,
 				undefined,

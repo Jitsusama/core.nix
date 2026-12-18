@@ -311,43 +311,40 @@ function edged(lies, top, tiles) {
 // as Hops.heads takes it, its `perch` the ground it stands on: a row
 // of her column, a top of another, or the floor (Grounds.floor). She
 // climbs a column's side because she has claws, and a dog goes round:
-// it sprang a window's height straight up beside the side, one drawing
-// all the way, a thing hoisted on a wire, and fell as far the same (a
-// real niri, 2026-12-17; Joel, 2026-12-16 19:24Z: "the puppy is not
-// racing across the screen"). So where its own ground and hers both
+// it sprang a window's height beside the side, a thing hoisted on a
+// wire (a real niri, 2026-12-17; Joel, 2026-12-16 19:24Z: "the puppy is
+// not racing across the screen"). So where its own ground and hers both
 // reach the same edge of the screen, each over its own end, along
 // level tops or in its one bound (edged()), it waits RUNS short of
 // that end, runs out over the edge at its level and in at hers, never
-// out by one edge and in by the other. Down to another column's lower
-// row it hops yet, forward off its top's end. It gives what
+// out by one edge and in by the other, up or down. It gives what
 // Hops.heads does: the `side` the pile lies on next, that edge's; the
 // `puppy` as it's counted from her seat; and its `legs`, the end it
-// `leaves` by, its way `out` and its run in to the bag's place. Of two
-// edges it takes the nearer. Null where neither serves: it hops.
+// `leaves` by, its way `out` and its run in to the bag's place, by the
+// nearer of two edges. Null where neither serves: it hops.
 function rounds(lies, at, puppy, around) {
     const perch = around.perch;
     const apart = Boolean(lies && puppy && at.seat && at.column && around.tiles && perch)
         && Math.abs(perch.top - at.column.top) >= 1;
-    const stacked = apart && Math.abs(perch.left - at.column.left) < 1
-        && Math.abs(perch.width - at.column.width) < 1;
-    const goes = stacked || (apart && at.column.top < perch.top);
-    const round = side => {
-        const { next, out: off, x, lifted } = Hops.counted(lies, at, puppy, side);
+    const round = (side, ground, stood) => {
+        const counted = Hops.counted(lies, at, puppy, side);
+        const { next, out: off } = counted;
+        const { x, lifted } = stood ?? counted;
         if (!next || next.ends < Letters.REACH || next.closed.ends) {
             return null;
         }
         const edge = next.ends + next.screen.ends;
         // Where its own ground ends on that side, no further than the edge.
-        const ends = Math.min(edge, off(side > 0 ? perch.left + perch.width : perch.left));
+        const ends = Math.min(edge, off(side > 0 ? ground.left + ground.width : ground.left));
         const reach = (top, from) => (edge - from <= Rounds.LEAPS + 0.5
             ? { gaps: [{ from, to: edge }].filter(gap => gap.to - gap.from >= 1) }
             : edged(Object.assign({}, next, { ends: from,
                 screen: Object.assign({}, next.screen, { ends: edge - from }) }),
             top, around.tiles));
-        const [his, hers] = [reach(perch.top, ends), reach(at.column.top, next.ends)];
+        const [his, hers] = [reach(ground.top, ends), reach(at.column.top, next.ends)];
         const end = Math.floor(ends - Letters.SQUARE);
         // On its own top yet: come to hers, it has no way round left.
-        const on = Math.abs(lifted - (at.column.top - perch.top) / next.pixel) < 1;
+        const on = Math.abs(lifted - (at.column.top - ground.top) / next.pixel) < 1;
         if (his === null || hers === null || x > end || !on) {
             return null;
         }
@@ -359,8 +356,28 @@ function rounds(lies, at, puppy, around) {
                 { runs: Mail.OVER, up: 0, bound: hers.bound, from: Math.round(edge),
                     gaps: hers.gaps.map(gap => ({ from: gap.from, to: gap.to })) }] };
     };
-    const ways = goes ? [round(1), round(-1)].filter(way => way !== null) : [];
-    return ways.sort((one, other) => one.far - other.far)[0] ?? null;
+    // Up from a ground that reaches no edge it drops forward off its end, down the gap
+    // there as a hop falls (Hops.sinks), and goes round from the floor (E6N55C,
+    // 2026-12-18: "he never springs up a window's height; up is always by going round").
+    const drops = side => {
+        const stands = Hops.counted(lies, at, puppy, side);
+        const { x, lifted } = stands;
+        const sunk = Hops.sinks(stands, at, around, side);
+        const on = sunk && round(side, around.floor, sunk.under);
+        return on ? { side, far: 2 * on.far + sunk.end - x + sunk.under.x,
+            puppy: Object.assign({}, on.puppy, { x, lifted }),
+            legs: [{ runs: sunk.end, up: lifted, gaps: [], falls: true }, sunk.fall]
+                .concat(on.legs) } : null;
+    };
+    const nearer = ways => ways.filter(Boolean)
+        .sort((one, other) => one.far - other.far)[0] ?? null;
+    // Dropped already, as it waits for her there, its ground is the floor.
+    const low = apart && around.floor ? Hops.counted(lies, at, puppy, 1) : null;
+    const floored = low !== null && Math.abs(low.lifted
+        - (at.column.top - around.floor.top) / low.next.pixel) < 1;
+    const base = floored ? around.floor : perch;
+    return apart ? nearer([round(1, base), round(-1, base)])
+        ?? (floored ? null : nearer([drops(1), drops(-1)])) : null;
 }
 
 // Its way after her in sight where her way climbs (Hops.heads), round

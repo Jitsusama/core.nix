@@ -4,21 +4,26 @@ import {
 	mkdtemp,
 	readdir,
 	readFile,
+	realpath,
 	rm,
+	symlink,
 	writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cameBackIn, SAYS_IT } from "../../../host/service/came-back.ts";
 import {
 	conversationBase,
 	conversationLaunch,
 	EXIT_TO_RESTART,
 	exitStatusOf,
+	goesAfter,
 	HostMisconfigured,
 	hostPackageDir,
 	nameViewerTerminal,
 	restartingByExit,
+	sayHostCameBack,
 	sayHostRuns,
 	startHostProgram,
 	startupQuestions,
@@ -311,6 +316,69 @@ describe("sayHostRuns", () => {
 
 		expect(sayHostRuns(tree, 4100)).toBeUndefined();
 		expect(await readdir(dir)).toEqual(["agentic-harness.pi"]);
+	});
+});
+
+describe("a realm's two hosts", () => {
+	const background = {
+		key: "work-background",
+		owner: { pid: 4100, startedAt: 1 },
+	};
+	const env = (): NodeJS.ProcessEnv => ({
+		MYCELIUM_REALM: "work",
+		XDG_RUNTIME_DIR: join(dir, "run"),
+	});
+
+	/** An install whose current names `two`, a version that says what it came back on. */
+	async function installed(): Promise<{ one: string; two: string }> {
+		const install = join(await realpath(dir), "install");
+		const one = join(install, "versions", "one");
+		const two = join(install, "versions", "two");
+		for (const [root, body] of [
+			[one, "1"],
+			[two, "2"],
+		] as const) {
+			await mkdir(join(root, "scripts"), { recursive: true });
+			await mkdir(join(root, dirname(SAYS_IT)), { recursive: true });
+			await writeFile(join(root, "scripts", "pi-host.ts"), `// ${body}\n`);
+			await writeFile(join(root, SAYS_IT), "export {};\n");
+		}
+		await symlink(two, join(install, "current"));
+		await mkdir(join(dir, "run", "pi-host"), { recursive: true });
+		return { one, two };
+	}
+
+	it("have the attended host go after what the background host said it came back on", async () => {
+		const { one, two } = await installed();
+		const report = vi.fn();
+		const after = goesAfter("attended", env(), one);
+
+		sayHostCameBack(background, env(), report, one);
+		expect(
+			await after?.(),
+			"the background host said the version the install left",
+		).toContain(
+			"the background host has not yet come back on the new host code: nothing listens at",
+		);
+
+		sayHostCameBack(background, env(), report, two);
+		expect(
+			cameBackIn(join(dir, "run", "pi-host", "work-background.came-back")),
+		).toEqual({ host: background, root: two });
+		expect(report).not.toHaveBeenCalled();
+	});
+
+	it("have the background host go after none", () => {
+		expect(goesAfter("background", env(), dir)).toBeUndefined();
+	});
+
+	it("report a word that can't be written, and serve on", () => {
+		const report = vi.fn();
+		// No pi-host folder beside which to say it.
+		sayHostCameBack(background, env(), report, dir);
+		expect(String(report.mock.calls[0]?.[0])).toBe(
+			"Error: pi-host: couldn't say which version it came back on",
+		);
 	});
 });
 

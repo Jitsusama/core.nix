@@ -13,6 +13,7 @@ import "WaitingAfar.js" as Afar
 import "WaitingWord.js" as Word
 import "NeedsYou.js" as NeedsYou
 import "far-record.js" as FarRecord
+import "folder-to-do.js" as FolderToDo
 import "Expect.js" as Expect
 
 QtObject {
@@ -25,12 +26,7 @@ QtObject {
 
     // One to-do of the folder's, as mesh_wait writes it: `more` laid over
     // what it says.
-    function folder(more) {
-        return Object.assign({ v: 2, id: "cable", quest: "QEST-20261101-AAAAAA",
-            title: "Swap the cable", why: "Only he can.", minutes: 2, ready: true,
-            steps: ["Unplug it", "Plug the new one in"], raisedAt: "2026-12-16T18:00:00.000Z",
-            doneWhen: { by: "person" } }, more);
-    }
+    readonly property var folder: FolderToDo.said
     // A row of For You, as WaitingOnYou.qml gives one to be tended.
     function row(item) {
         const far = item.far !== undefined;
@@ -221,9 +217,10 @@ QtObject {
             Word.owes(rings.memory, anew[0].id, folder({})), false);
 
         // (d): its ask changed under the raising his done was given on
-        // (VV0WMB, 2026-12-17). A new ask of him: it rings once where
-        // its time has come, and is silent while that is still to come
-        // or it names none.
+        // (VV0WMB, 2026-12-17). A new ask of him, so it rings once,
+        // whether the time it is for has come, is still to come or is
+        // none (DM2UB0, 2026-12-18: a done row that returns asking
+        // otherwise is given one notice).
         const timedDone = Waiting.settle({}, folder({ at: "2026-12-17T04:30:00Z" }), "done", at);
         const due = drawn([folder({ at: "2026-12-17T04:30:00Z", steps: ["Call first"] })],
             timedDone).map(row);
@@ -231,16 +228,17 @@ QtObject {
             due.map(one => one.item.back),
             [{ how: "done", at, anew: false, changed: ["steps"] }]);
         const dueRings = tended(begun.memory, due, [], whole, at + hour);
-        expect("with its time come it rings once",
-            [dueRings.lines, Word.owes(dueRings.memory, due[0].id, due[0].item)],
-            [[`${cable} waits again, asking otherwise than the person's done was given on: its`
-                + " steps (d), its time has come, so it rings once"], true]);
         const untimed = drawn([folder({ steps: ["Call first"] })], done).map(row);
-        expect("with its time still to come, or none named, it is silent",
-            [tended(begun.memory, due, [], whole, at + 60 * 1000),
-                tended(begun.memory, untimed, [], whole, at + hour)].map(one => one.lines),
-            [0, 1].map(() => [`${cable} waits again, asking otherwise than the person's done was`
-                + " given on: its steps (b), silent"]));
+        const early = [tended(begun.memory, due, [], whole, at + 60 * 1000),
+            tended(begun.memory, untimed, [], whole, at + hour)];
+        expect("it is owed a bell with its time come, still to come, or none named",
+            [Word.owes(dueRings.memory, due[0].id, due[0].item),
+                Word.owes(early[0].memory, due[0].id, due[0].item),
+                Word.owes(early[1].memory, untimed[0].id, untimed[0].item)], [true, true, true]);
+        expect("and the journal is told so of each",
+            [dueRings].concat(early).map(one => one.lines),
+            [0, 1, 2].map(() => [`${cable} waits again, asking otherwise than the person's done`
+                + " was given on: its steps (d), a changed ask, so it rings once"]));
         // A put-off he gives on a done that came back by its ask is
         // the later of his two words, so it is his word: read past, his
         // press would be taken and the row stay where it was.
@@ -277,17 +275,18 @@ QtObject {
                 + " since the person's done was given on it (a), a new ask, so it rings once"]);
         // A far one's return is lettered as the folder's is, so its
         // done is held to the same bell: asking otherwise, it rings
-        // once where its time has come, and is silent before.
+        // once, its time come or not.
         const farTimed = Afar.served({ [record({}).key]:
             record({ at: "2026-12-17T04:30:00Z" }) });
         const farAsks = Afar.weighed({ now: [], later: [] }, [], farTimed, words);
         const farDue = farAsks.now.concat(farAsks.later).map(row);
-        expect("a far one whose ask changed since his done rings once where its time has come",
+        expect("a far one whose ask changed since his done rings once, its time come or not",
             [at + hour, at + 60 * 1000].map(when =>
                 tended(begun.memory, farDue, [], whole, when).lines),
-            ["(d), its time has come, so it rings once", "(b), silent"].map(rings =>
+            [0, 1].map(() =>
                 ["a to-do QEST-20261215-KTT752:sign of the session KTT752 waits again, asking"
-                    + ` otherwise than the person's done was given on: its time ${rings}`]));
+                    + " otherwise than the person's done was given on: its time (d), a changed"
+                    + " ask, so it rings once"]));
         // A far one whose session turned his done back rings once, for
         // the first turning back the daemon's mark names: he believes
         // it ended, and a row back in silence would hold its session on
@@ -347,26 +346,25 @@ QtObject {
                 + " nothing",
                 turnsSaid(1, 0, 0, 0)],
                 false]);
-        // A changed ask is a new ask, owed its own bell where its time
-        // has come: the turning's bell is for his answer let go, and a
-        // turning that rings nothing, or rang already, pays none of it.
+        // A changed ask is a new ask, owed its own bell: the turning's
+        // bell is for his answer let go, and a turning that rings
+        // nothing, or rang already, pays none of it.
         const asksAt = { at: "2026-12-17T04:30:00Z" };
         const asksSaid = "asking otherwise than the person's done was given on: its time";
-        const dueRung = "(d), its time has come, so it rings once";
+        const dueRung = "(d), a changed ask, so it rings once";
         const sameMark = turning("2026-12-17T04:10:00.000Z", "2026-12-17T04:10:00.000Z", 1);
         const askedAfter = [asksAt, { at: "2026-12-17T09:00:00Z" }].map(more =>
             tended(turnRung, turnedRows(sameMark, words, more), [], whole, at + 2 * hour));
-        expect("one whose turning rang, asking otherwise after, rings once where its time has"
-            + " come and is silent before, and no turning more is counted",
+        expect("one whose turning rang, asking otherwise after, rings once, its time come or"
+            + " not, and no turning more is counted",
             askedAfter.map(one => [one.lines, one.memory.back[signId].owed]),
-            [[[`${signName} still waits, ${asksSaid} ${dueRung}`], true],
-                [[`${signName} still waits, ${asksSaid} (b), silent`], false]]);
+            [0, 1].map(() => [[`${signName} still waits, ${asksSaid} ${dueRung}`], true]));
         const twiceAsks = tended(turnLeft.memory, turnedRows(turning("2026-12-17T04:10:00.000Z",
             "2026-12-17T07:00:00.000Z", 2), farDoneAgain, asksAt), [], whole, at + 4 * hour);
         const unreadAsks = tended(begun.memory, turnedRows({ last: "2026-12-17T04:10:00.000Z",
             times: 1 }, words, asksAt), [], whole, at + hour);
-        expect("one turned back again, or with no first time read, whose ask changed and time"
-            + " has come rings once for that ask, its turning counted",
+        expect("one turned back again, or with no first time read, whose ask changed rings once"
+            + " for that ask, its turning counted",
             [twiceAsks, unreadAsks].map(one => [one.lines, one.memory.back[signId].owed]),
             [[[`${signName} waits again, ${asksSaid} ${dueRung}`,
                 turnsSaid(2, 1, 1, 0)],
@@ -375,20 +373,16 @@ QtObject {
                     turnsSaid(1, 0, 0, 0)],
                     true]]);
         // Both at one weighing are one row at one moment, so one bell,
-        // told as the turning and counted as both; a changed ask
-        // whose time hasn't come is owed none to count.
+        // told as the turning and counted as both, the ask's time come
+        // or not.
         const bothAt = [asksAt, { at: "2026-12-17T09:00:00Z" }].map(more =>
             tended(begun.memory, turnedRows(sameMark, words, more), [], whole, at + hour));
         expect("a first turning and a changed ask found at once ring once, as the turning, and"
-            + " are counted as one where the ask's time has come",
+            + " are counted as one",
             bothAt.map(one => [one.lines, one.memory.back[signId].owed, one.memory.turns]),
-            [[[`${turnedSaid} (e), its first turning back, so it rings once`,
-                "dones turned back by their sessions: 1; owed a bell: 1; turned back again: 0;"
-                    + " a turning and a changed ask rung as one: 1"],
-                true, { all: 1, owed: 1, again: 0, both: 1 }],
-                [[`${turnedSaid} (e), its first turning back, so it rings once`,
-                    turnsSaid(1, 1, 0, 0)],
-                    true, { all: 1, owed: 1, again: 0, both: 0 }]]);
+            [0, 1].map(() => [[`${turnedSaid} (e), its first turning back, so it rings once`,
+                turnsSaid(1, 1, 0, 1)],
+                true, { all: 1, owed: 1, again: 0, both: 1 }]));
         // One back under his done for a changed ask, whose session then
         // turns that same done back: its first turning, which rings.
         const askedFirst = tended(begun.memory, farDue, [], whole, at + 60 * 1000);
@@ -462,6 +456,8 @@ QtObject {
             backUnreadDone: "what it asked when you said done can't be read",
             backUnreadPutOff: "what it asked when you put it off can't be read",
             backTurned: "its session turned your done back",
+            backTurnedChanged: "its session turned your done back, and {changed} changed"
+                + " since you said done",
             askTitle: "its title", askSteps: "its steps", askAt: "its time",
             askDeadline: "its deadline", askDone: "how it's known done",
             askAnd: "{all} and {last}" };
@@ -502,6 +498,19 @@ QtObject {
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h",
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h"
                     + " \u00b7 it costs $& more"]);
+        // One back for both, its done turned back and its ask changed since,
+        // rings once as the turning (WaitingWord.js), so its note is where
+        // he reads that what it asks changed too.
+        const both = Object.assign(turnedBack("it moved", 1), { changed: ["steps", "at"] });
+        expect("one turned back whose ask changed since says both, and what changed by name",
+            [NeedsYou.backWhy(both, phrases),
+                NeedsYou.note(folder({ back: both }), phrases, told),
+                NeedsYou.backWhy(Object.assign({}, both, { anew: true, changed: [] }), phrases)],
+            ["its session turned your done back, and its steps and its time changed since"
+                + " you said done",
+                "back \u00b7 its session turned your done back, and its steps and its time"
+                    + " changed since you said done \u00b7 waiting 15 h \u00b7 it moved",
+                "its session turned your done back"]);
         expect("without its turning weighed it is (b), and as (e) the journal is told how often"
             + " and none of the why",
             [Word.letter({ back: turnedBack("its own words", 1) }, at),

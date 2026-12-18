@@ -77,7 +77,7 @@ const KEYED: &str = "to-do:";
 pub fn named(names: &Names) -> Option<String> {
     match names {
         Names::Want(key) if key.starts_with(KEYED) => Some(key.clone()),
-        Names::Want(_) | Names::Look(_) => None,
+        Names::Want(_) | Names::Approval(_) | Names::Look(_) => None,
     }
 }
 
@@ -176,6 +176,7 @@ fn row(
         told: told(item),
         names: Some((Names::Want(key.clone()), saying.filter(|count| *count > 0))),
         left: 0,
+        back: None,
     };
     let at = cells::instant(item["raisedAt"].as_str().unwrap_or(""));
     let waited = at.as_deref().and_then(|at| cells::waited(at, now));
