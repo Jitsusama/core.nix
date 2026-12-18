@@ -1,7 +1,7 @@
 /**
  * Escape reaches a tree provider through the quest tool.
  *
- * Cutting a tree is minutes on a big repo, and a sparse World cut is
+ * Cutting a tree is minutes on a big repo, and a sparse Wharf cut is
  * longer, so a quest verb that kept the tool's signal to itself left
  * a person waiting on a cut nothing they pressed could end. The
  * provider contract carries the signal; these check the verbs hand it

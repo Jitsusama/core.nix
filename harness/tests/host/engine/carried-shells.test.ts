@@ -635,7 +635,7 @@ describe("carried shells", () => {
 				expect(said).toEqual([expect.stringMatching(/its time limit passed/)]);
 			});
 
-			// On 1 December two World pushes, 11th and 16th in the machine's
+			// On 1 December two Wharf pushes, 11th and 16th in the machine's
 			// queue, were stopped here at their 1600 s having never run.
 			it("spends none of its limit while it waits its turn, and counts it from the turn", async () => {
 				const began = join(stateDir, "j1.began");
