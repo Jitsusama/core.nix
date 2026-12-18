@@ -280,28 +280,34 @@ describe("sweepRuntimeCompiled", () => {
 	it("walks once an hour, as its stamp says, whichever process asks", async () => {
 		entry(`${V24}/0a1b2c3d`, 2 * DAY);
 		const now = Date.now();
-		expect(await runtimeCompiledDue(folder, now)).toBe(true);
+		expect(await runtimeCompiledDue(folder, now), "never swept").toBe(true);
 		expect(await sweepRuntimeCompiled(folder, { now })).toMatchObject({
 			removed: 1,
 		});
 		const later = entry(`${V24}/1a1b2c3d`, 2 * DAY);
 
-		expect(await runtimeCompiledDue(folder, now + HOUR - 1)).toBe(false);
+		expect(
+			await runtimeCompiledDue(folder, now + HOUR - 1),
+			"a pass began within the hour",
+		).toBe(false);
 		expect(
 			await sweepRuntimeCompiled(folder, { now: now + HOUR - 1 }),
 		).toMatchObject({ walked: false, why: "held-off" });
-		expect(existsSync(later)).toBe(true);
+		expect(existsSync(later), `${later} stays until the hour is up`).toBe(true);
 
-		expect(await runtimeCompiledDue(folder, now + HOUR)).toBe(true);
+		expect(await runtimeCompiledDue(folder, now + HOUR), "the hour is up").toBe(
+			true,
+		);
 		expect(
 			await sweepRuntimeCompiled(folder, { now: now + HOUR }),
 		).toMatchObject({ walked: true, removed: 1 });
 	});
 
 	it("says no pass is due where no cache stands", async () => {
-		expect(await runtimeCompiledDue(join(base, "none"), Date.now())).toBe(
-			false,
-		);
+		expect(
+			await runtimeCompiledDue(join(base, "none"), Date.now()),
+			"nothing to sweep",
+		).toBe(false);
 	});
 
 	it("stops at the most a pass takes, and says in its stamp what it took and what is left", async () => {

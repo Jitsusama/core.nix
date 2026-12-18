@@ -71,7 +71,8 @@ would miss what another binds over it.
   removed, no folder below a version's entered, and a cache that is
   a link or another account's is left whole. A miss costs a compile,
   never a start. One pass runs on a machine at a time, by a hold in
-  the folder, an hour after the last began, 500,000 entries or 4 GiB
+  the folder (which a folder with no room for it is walked without),
+  an hour after the last began, 500,000 entries or 4 GiB
   at the most, in a process of its own that a session starts as a
   run of its ends (`scripts/age-compiled-code.ts`), on a machine
   with a pi host or without: no start walks the cache.

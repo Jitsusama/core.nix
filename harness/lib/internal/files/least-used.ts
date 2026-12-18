@@ -25,7 +25,10 @@
  *
  * One pass runs on a machine at a time: a pass holds the folder by a
  * file in it, made only where none stands, and a hold an hour old was
- * left by a pass that died and is taken over. A pass is due the
+ * left by a pass that died and is taken over. Where the file system
+ * has no room for that one file the pass walks unheld, since a full
+ * folder is the one most owed a pass, and two passes at once take
+ * nothing either would have left. A pass is due the
  * rule's time after the last began, as its stamp in the folder says,
  * and takes a bounded amount (pass.ts): a cache far past its bound
  * drains over several. The stamp keeps what the last pass took and
@@ -136,6 +139,9 @@ function ownFolder(path: string): Walked | undefined {
 	}
 }
 
+/** What making a file fails with where the file system has no room. */
+const NO_ROOM: ReadonlySet<string> = new Set(["ENOSPC", "EDQUOT"]);
+
 /** The stamp of the pass over the compiled code kept in `folder`. */
 export function leastUsedStamp(folder: string): string {
 	return join(folder, STAMP);
@@ -159,7 +165,8 @@ export async function leastUsedDue(
  * Hold `folder` for one pass: what lets the hold go, or nothing where
  * another pass holds it. A hold older than an hour was left by a pass
  * that died, and is taken over by one caller alone, since a second
- * finds nothing to rename.
+ * finds nothing to rename. Where the file system has no room for the
+ * hold, the pass goes on with none to let go.
  */
 function heldFor(folder: string, now: number): (() => void) | undefined {
 	const hold = join(folder, HOLD);
@@ -176,7 +183,9 @@ function heldFor(folder: string, now: number): (() => void) | undefined {
 				}
 			};
 		} catch (error) {
-			if (errnoOf(error) !== "EEXIST" || !first) return undefined;
+			const errno = errnoOf(error);
+			if (errno !== undefined && NO_ROOM.has(errno)) return () => undefined;
+			if (errno !== "EEXIST" || !first) return undefined;
 		}
 		try {
 			if (now - lstatSync(hold).mtimeMs < TAKEN_UP_AFTER_MS) return undefined;

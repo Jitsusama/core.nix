@@ -95,7 +95,9 @@ describe("ageLeastUsed", () => {
 		file("a", 2 * DAY);
 		const now = Date.now();
 
-		expect(await leastUsedDue(folder, now, HOUR)).toBe(true);
+		expect(await leastUsedDue(folder, now, HOUR), "never passed over").toBe(
+			true,
+		);
 		const did = await ageLeastUsed(folder, RULE, now);
 
 		expect(existsSync(join(folder, ".aging")), "the hold is let go").toBe(
@@ -104,7 +106,10 @@ describe("ageLeastUsed", () => {
 		expect(
 			JSON.parse(readFileSync(leastUsedStamp(folder), "utf8")),
 		).toMatchObject({ began: now, removed: did.removed, left: 0 });
-		expect(await leastUsedDue(folder, now + HOUR - 1, HOUR)).toBe(false);
+		expect(
+			await leastUsedDue(folder, now + HOUR - 1, HOUR),
+			"a pass began within the hour",
+		).toBe(false);
 	});
 });
 

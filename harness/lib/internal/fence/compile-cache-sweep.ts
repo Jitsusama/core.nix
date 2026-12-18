@@ -8,9 +8,9 @@
  * entry for each file of each tree it loads. The runtime folder is
  * memory every session of the login shares, and full, nothing can
  * write there: on 18 December 2026 one cloud machine's cache held
- * 14.5 GB in 2,378,721 entries of one version, some nine hundred
- * thousand of them written inside a day, where a machine made that
- * morning held 37 MB.
+ * 14.5 GB in 2,378,721 entries of one version, none of them four
+ * days unused and some nine hundred thousand read or written inside
+ * one, where a machine made that morning held 37 MB.
  *
  * The rule: an entry neither read nor written for a day goes, and
  * while the entries hold more than an eighth of the file system the
@@ -34,8 +34,8 @@
  * whole (files/least-used.ts). One pass runs on a machine at a time,
  * an hour after the last began, and takes 500,000 entries or 4 GiB at
  * the most: in memory a removal waits on no disk, and a pass an hour
- * must outrun what the busiest machine wrote, thirty-eight thousand
- * entries an hour. It runs in a process of its own that a session
+ * must outrun what that machine took in, some thirty-eight thousand
+ * entries an hour by its day's count. It runs in a process of its own that a session
  * starts as a run of its ends (scripts/age-compiled-code.ts), on a
  * machine with a pi host or without one, and never in a start's way:
  * until 18 December only a host's start swept, on its own thread, so

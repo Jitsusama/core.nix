@@ -108,8 +108,8 @@ What it adds:
   machine that is itself the fence a session's commands compile
   there too, an entry for each file of each tree: one cloud
   machine's held 14.5 GB in 2,378,721 entries, some nine hundred
-  thousand written inside a day, and a runtime folder that fills
-  takes no write from anything. The same process that passes over
+  thousand read or written inside a day, and a runtime folder that
+  fills takes no write from anything. The same process that passes over
   the temporary folder's cache passes over this one, so it is swept
   on every machine a session's run ends on, with a pi host or
   without, and no start walks it. An entry neither read nor written

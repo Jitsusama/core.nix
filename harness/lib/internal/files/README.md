@@ -37,8 +37,9 @@ without being led out of it.
   files the rule names, in the folder and, where the rule says so,
   the folders one level down, each of which goes once nothing is
   left in it. It follows and removes no link, holds the folder so one
-  pass runs at a time, stamps what it took and left, and says it in
-  one line. The temporary folder's cache and the runtime folder's go
+  pass runs at a time (unheld only where the file system has no room
+  for the hold, when the pass is most owed), stamps what it took and
+  left, and says it in one line. The temporary folder's cache and the runtime folder's go
   by it (`fence/temp-code-aging.ts`, `fence/compile-cache-sweep.ts`).
 - **`move-file.ts`**: a file or a link moved whole, by rename, or by a
   copy renamed in beside its new place where a rename can't cross, as
