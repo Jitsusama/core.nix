@@ -60,6 +60,16 @@ in
         touch $out
       '';
 
+  # A hosted pi lets go of a session it switched away from though work begun
+  # there keeps its extension context, as a background command keeps it.
+  pi-hosted-lets-go-of-sessions-it-left =
+    pkgs.runCommandLocal "pi-hosted-lets-go-of-sessions-it-left" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings --expose-gc \
+          ${./tests/pi-hosted-lets-go-of-sessions-it-left.mjs} ${hostedPi}/lib/node_modules/${folder}
+        touch $out
+      '';
+
   # A hosted pi keeps a copy of each patch it applied, since a running
   # host's copies are what cadence reads before it tells a miss fixed.
   pi-hosted-keeps-the-patches-it-applied =
