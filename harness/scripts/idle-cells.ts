@@ -46,6 +46,8 @@ import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import { closedAsks } from "./asks-of-realm.ts";
 import {
+	type AfterCompaction,
+	afterCompactionOf,
 	cacheLines,
 	dollars,
 	type Lay,
@@ -170,6 +172,8 @@ export interface Sums {
 	};
 	/** First calls after a restart, by the harness laid, the costliest lay first. */
 	readonly afterRestart: readonly Lay[];
+	/** Wakes after the cell summed its context up as it rested. */
+	readonly afterCompaction: AfterCompaction;
 	/**
 	 * Cold wakes after five minutes or more of rest on a cache the cell
 	 * had last written to be kept five minutes, by cell, the costliest
@@ -396,6 +400,7 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 			firstMedian: median(called.map(first)) ?? null,
 		},
 		afterRestart: laysOf(cells.flatMap((cell) => cell.restarts)),
+		afterCompaction: afterCompactionOf(cells),
 		shortKept: shortKeptOf(cells),
 		by,
 	};
@@ -431,7 +436,7 @@ export function formatIdleCells(count: IdleCells): string {
 		`- **Wakes that came to nothing:** ${s.nothing.wakes} runs called no tool, for ${dollars(s.nothing.cost)}; ${s.waited.wakes} more only set a wait again, for ${dollars(s.waited.cost)}.`,
 		`- **Wakes not meant for the cell:** ${s.notMeant.wakes}, begun by a mesh message that was context only, sent to more than it and answering nothing, for ${dollars(s.notMeant.cost)}.`,
 		suspendedLine(s.suspended),
-		...cacheLines(s.afterRestart, s.shortKept),
+		...cacheLines(s.afterRestart, s.shortKept, s.afterCompaction),
 		...(count.days ?? []).map(({ day, sum }) => daysLine(day, sum)),
 		"",
 		"| Woken by | Wakes | Their runs cost |",

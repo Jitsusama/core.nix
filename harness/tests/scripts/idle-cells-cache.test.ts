@@ -75,6 +75,16 @@ function restarted(
 	});
 }
 
+/** What a session writes as it sums its context up, at `clock`. */
+function summedUp(clock: string): string {
+	return JSON.stringify({
+		type: "compaction",
+		id: `k${clock}`,
+		summary: "what stood",
+		timestamp: on(clock),
+	});
+}
+
 /** Count `lines` as one log's day. */
 function counted(lines: readonly string[]): LogDay {
 	const count = new LogCount(DAY);
@@ -111,6 +121,22 @@ const NO_LAYS = [
 	// Past the hour the cache was kept, the rest is why it read cold.
 	restarted("11:00:00", "/nix/store/4-harness-0.1.0-1ate0000"),
 	call("12:00:00", { read: 0, write: 100_000, hour: 100_000, cost: 2 }),
+];
+
+/** A day in which a session summed its context up before a restart, and before two wakes. */
+const SUMMED = [
+	call("09:45:00", { write: 1000, hour: 1000 }),
+	summedUp("09:50:00"),
+	restarted("10:00:00", "/nix/store/6-harness-0.1.0-5ummed00"),
+	call("10:00:30", { read: 0, write: 100_000, hour: 100_000, cost: 2 }),
+	// The summary is written by now: this restart's call is the lay's.
+	restarted("10:20:00", "/nix/store/6-harness-0.1.0-5ummed00"),
+	call("10:20:30", { read: 100_000, cost: 0.1 }),
+	summedUp("10:25:00"),
+	call("12:30:00", { read: 0, write: 100_000, hour: 100_000, cost: 3 }),
+	// Another session of its hypha had written the same summary.
+	summedUp("12:40:00"),
+	call("12:50:00", { read: 100_000, write: 10, hour: 10, cost: 0.2 }),
 ];
 
 /** A day on a harness that keeps the cache five minutes, then one that keeps it an hour. */
@@ -152,6 +178,27 @@ describe("what a log says of the cache a call found", () => {
 			counted(NO_LAYS).restarts,
 			"one that stayed, one onto a folder and one after an hour's rest",
 		).toEqual([]);
+	});
+
+	it("says a first call that came after the session summed its context up", () => {
+		const day = counted(SUMMED);
+		expect(
+			day.restarts,
+			"the restart after a compaction says so; the one after its summary was written doesn't",
+		).toEqual([
+			{ laid: "5ummed00", read: "none", cost: 2, compacted: true },
+			{ laid: "5ummed00", read: "warm", cost: 0.1 },
+		]);
+		expect(
+			day.wakes.map((wake) => [wake.warm, wake.compacted]),
+			"the day's first wake and the one after the summary was written followed no compaction",
+		).toEqual([
+			[true, undefined],
+			[false, true],
+			[true, undefined],
+			[false, true],
+			[true, true],
+		]);
 	});
 
 	it("says a wake whose cell last wrote a cache kept five minutes", () => {
@@ -224,6 +271,33 @@ describe("the cache summed over a machine's cells", () => {
 		);
 	});
 
+	it("says wakes after a compaction apart, and leaves their restarts out of the lay's", () => {
+		const summed = idleCells({
+			day: DAY,
+			now: NOW,
+			machine: "kestrel",
+			logs: new Map([["summed", counted(SUMMED)]]),
+			live: [{ session: "summed", address: "SKIFF", state: "listening" }],
+		});
+		expect(summed.sums.afterRestart).toEqual([
+			{
+				laid: "5ummed00",
+				restarts: 1,
+				unread: { wakes: 0, cost: 0 },
+				part: { wakes: 0, cost: 0 },
+				warm: { wakes: 1, cost: 0.1 },
+			},
+		]);
+		expect(summed.sums.afterCompaction).toEqual({
+			wakes: 3,
+			cold: { wakes: 2, cost: 5 },
+			restarts: 1,
+		});
+		expect(formatIdleCells(summed)).toContain(
+			"- **After a compaction at rest:** 3 wakes came after their cell summed its context up as it rested, so their first calls wrote the summary to the prompt cache whatever the rest. 2 read under half of their prompt cached, for $5.00. 1 first call after a restart onto a newly laid harness followed one too, and is left out of that line.",
+		);
+	});
+
 	it("says how many lays its table leaves out", () => {
 		const nine = Array.from({ length: 9 }, (_, lay) => [
 			restarted(`1${lay}:00:00`, `/nix/store/5-harness-0.1.0-lay0000${lay}`),
@@ -258,8 +332,14 @@ describe("the cache summed over a machine's cells", () => {
 			live: [],
 		});
 		expect([quiet.sums.afterRestart, quiet.sums.shortKept]).toEqual([[], []]);
+		expect(quiet.sums.afterCompaction).toEqual({
+			wakes: 0,
+			cold: { wakes: 0, cost: 0 },
+			restarts: 0,
+		});
 		const section = formatIdleCells(quiet);
 		expect(section).not.toContain("After a restart");
+		expect(section).not.toContain("After a compaction");
 		expect(section).not.toContain("kept five minutes");
 		expect(section).not.toContain("Harness laid");
 	});
