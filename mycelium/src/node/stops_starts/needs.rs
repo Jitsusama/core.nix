@@ -163,8 +163,8 @@ impl Asks {
     /// How many machines asked started for the placers' lists are
     /// held against them at `now`: those under way, and those that
     /// ended well inside [`FORGOTTEN_AFTER`] that aren't `done`
-    /// with, by a list that names one or its reading stopped again.
-    /// One done with, or older, is let go.
+    /// with, by a list that names one. One done with, or older, is
+    /// let go; one that reads stopped again is not.
     pub(super) fn unlisted(&self, now: Instant, done: impl Fn(&str) -> bool) -> usize {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.unlisted.retain(|machine, ended| {

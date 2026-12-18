@@ -14,9 +14,13 @@
 //! The machines the node started for the lists that no list names,
 //! with those it is asking, may be one in [`UNLISTED_ONE_IN`] of
 //! those listed, one at the least, and no more ([`Lists::spare`]).
-//! Each is held against that until a list names it or it reads
-//! stopped again ([`Lists::done_with`]), and for an hour at the
-//! most ([`super::needs::Asks::unlisted`]), in memory alone.
+//! Each is held against that until a list names it, and for an
+//! hour at the most ([`super::needs::Asks::unlisted`]), in memory
+//! alone. One a look stopped again is held all the same: let go as
+//! it stops it would make way for the next, and the tenth would
+//! stand idle for as long as the placers' word stayed short. So at
+//! the worst a tenth of those listed are started in an hour for a
+//! listing that takes none of them up.
 //!
 //! The lists are those of the other machines this node holds, each
 //! taken as a look takes it ([`RunsListed::reached`]): a node that
@@ -28,7 +32,7 @@ use tokio::time::Instant;
 
 use super::needs::Asks;
 use crate::balance::Pack;
-use crate::facts::{self, Readiness, RunsListed};
+use crate::facts::{self, RunsListed};
 
 /// How many machines must be listed for each one that may stand
 /// started and named by no list: ten, so a listing that takes none
@@ -43,8 +47,6 @@ pub(super) struct Lists<'a> {
     named: BTreeSet<&'a str>,
     /// How many the reading says are listed.
     listed: usize,
-    /// The other machines this node holds.
-    others: &'a [facts::Machine],
 }
 
 impl<'a> Lists<'a> {
@@ -57,25 +59,12 @@ impl<'a> Lists<'a> {
         let named = RunsListed::reached(others).flat_map(each).collect();
         let listed = held.listed.unwrap_or(0);
         let listed = usize::try_from(listed).unwrap_or(usize::MAX);
-        let lists = Self {
-            named,
-            listed,
-            others,
-        };
-        Some(lists)
+        Some(Self { named, listed })
     }
 
     /// Whether a list names `machine`.
     pub(super) fn name(&self, machine: &str) -> bool {
         self.named.contains(machine)
-    }
-
-    /// Whether `machine`, started for the lists, is held against
-    /// them no longer: a list names it, or it reads stopped again.
-    fn done_with(&self, machine: &str) -> bool {
-        let stopped = |one: &facts::Machine| one.state == Readiness::Stopped;
-        let its = |one: &&facts::Machine| one.name == machine;
-        self.name(machine) || self.others.iter().filter(its).any(stopped)
     }
 
     /// How many more machines may be asked started for the lists at
@@ -84,7 +73,7 @@ impl<'a> Lists<'a> {
     /// where a look's start is `settling`, which no list is known
     /// to name.
     pub(super) fn spare(&self, asks: &Asks, now: Instant, settling: bool) -> usize {
-        let unlisted = asks.unlisted(now, |one| self.done_with(one));
+        let unlisted = asks.unlisted(now, |one| self.name(one));
         let unlisted = unlisted.saturating_add(usize::from(settling));
         let may = self.listed.div_ceil(UNLISTED_ONE_IN).max(1);
         may.saturating_sub(unlisted)
