@@ -3567,7 +3567,8 @@ outlast them, - being the one way back out of a step such as a filter
 (VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
 colon, giving way after it and still before - up: Clear It and an ask's
 Save It for Later, each marked `lasts` in its words, since taking a row
-out is what its rows stand there for beside opening them. At 1440 by 900 its foot read "- up · : commands ·
+out is what its rows stand there for beside opening them. At 1440 by
+900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
 Joel called its rows "not removable". The ss that saves a row for later
 outlasts the colon as well and gives way just before that d
