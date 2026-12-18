@@ -34,7 +34,7 @@ title, episode, genre, app, and how far through, playing or paused
 (`net.now-playing/1`); an app that says nothing of it reads as nothing
 playing. Its screen doesn't change.
 
-A lock's history is its own log, newest first and by its own clock: each
+A lock's history is its own log, its ten newest by its own clock: each
 lock or unlock asked, by code, fingerprint or Bluetooth and by whom, and
 each turn by hand or by itself (`net.lock-history/1`). It answers who
 opened the door and when, even while nothing of net's listened.

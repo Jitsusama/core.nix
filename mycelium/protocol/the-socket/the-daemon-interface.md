@@ -324,7 +324,11 @@ message is heard when it was sent and never changes. The node holds
 each message's `at` in UTC to the millisecond, as
 `2026-11-16T17:00:00.000Z`, whatever offset or precision it came with,
 so the order of the words is the order sent; an `at` that is no time
-is held as when the node heard it. The `team` kind
+is held as when the node heard it. A `get` of `message:<id>` keys is
+answered of the messages it names alone, each as the node holds it,
+whether or not it is among its group's latest 100: the node makes no
+record of any other message for it and keeps none once it has
+answered, and a message it holds nothing of is left out. The `team` kind
 holds each orchestrator's team, keyed by its address in upper case,
 as is `within`, so a client matches a session's `orchestrated_by`
 without regard to case: the living sessions answering to it as

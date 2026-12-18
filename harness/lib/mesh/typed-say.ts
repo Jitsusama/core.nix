@@ -36,7 +36,7 @@
  * Any other line ends nothing: the row stands as it was.
  */
 
-import { saysPlainYes } from "../core/review/posting/plain-yes.ts";
+import { meant, saysPlainYes } from "../core/review/posting/plain-yes.ts";
 
 /** What a session keeps of the person's typed word on its hold. */
 export interface TypedSay {
@@ -125,7 +125,8 @@ const ONLY_ASSENT = new RegExp(
  * Whether the plain yes `typed` is words of assent alone, with no
  * saying that tells a session to act («go ahead», «proceed», «do
  * it»): to a session resting on its ask, such a saying may mean
- * carry on.
+ * carry on. A word is read through one slip of the fingers, as
+ * `saysPlainYes` reads it: «yees» is a yes, «procede» is «proceed».
  */
 function onlyAssents(typed: string): boolean {
 	return typed
@@ -134,7 +135,10 @@ function onlyAssents(typed: string): boolean {
 			line
 				.toLowerCase()
 				.replace(/[^a-z]+/gu, " ")
-				.trim(),
+				.trim()
+				.split(" ")
+				.map(meant)
+				.join(" "),
 		)
 		.filter((line) => line !== "")
 		.every((line) => ONLY_ASSENT.test(line));

@@ -481,6 +481,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Settle { .. }
         | Frame::LayAhead(_)
         | Frame::SettleLanded(_)
+        | Frame::Moves { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::Carry { .. }

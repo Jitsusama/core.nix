@@ -105,6 +105,341 @@ onLinux {
         && !(service ? MemoryMax)
         && (service.TimeoutStartSec or null) == "30min"
       );
+  # The hour's timer starts in a minute of its own, to the second: one
+  # minute of each hour, which is not ten past and which no other timer
+  # the account installs ever starts in, with no more than a second for
+  # systemd to move the start in and no delay drawn at random. At ten past
+  # the account's five- and ten-minute timers and the list of open work
+  # start with it: on 18 December at 19:10 UTC ten other units started
+  # within 15 ms of the hour, the hour ran at its 512 MiB high mark, and
+  # Joel's apps stalled 13 ms in that minute, against under a quarter of
+  # a millisecond in the ten-pasts read before it. The start is held to
+  # the second so the laptop's memory rows compare from one hour to the
+  # next. A timer that starts in every minute is left out, since no minute
+  # is free of it, as is one with no calendar, which starts by the boot's
+  # clock. A calendar is read as systemd reads its minute, whatever its
+  # hour or day, so a timer that starts in that minute once a day counts;
+  # one this can't read is said, never passed over. It reads the example
+  # laptop's timers, so one a machine's own repository adds goes unread.
+  # Stand-in timers, each wrong one way, must each be refused in its own
+  # words, and ones right in each way allowed must each pass.
+  cadence-hour-starts-in-a-minute-of-its-own =
+    let
+      # The calendars systemd reads as a time on the hour.
+      onTheHour = [
+        "hourly"
+        "daily"
+        "weekly"
+        "monthly"
+        "quarterly"
+        "semiannually"
+        "yearly"
+        "annually"
+      ];
+      whole = lib.range 0 59;
+      # A minute as written, or null for what is none.
+      minute =
+        text:
+        let
+          read = if builtins.match "[0-9]{1,2}" text == null then null else lib.toIntBase10 text;
+        in
+        if read != null && read > 59 then null else read;
+      # The minutes one entry of a minute's list names: a minute, or a
+      # range of them, alone or with a step, which repeats a lone minute
+      # to the hour's end and a range to its own. Null for one systemd
+      # wouldn't read, a star with a step among them.
+      entry =
+        item:
+        let
+          stepped = lib.splitString "/" item;
+          span = lib.splitString ".." (lib.head stepped);
+          steps = lib.length stepped == 2;
+          first = minute (lib.head span);
+          step = if steps then minute (lib.last stepped) else 1;
+          last =
+            if lib.length span == 2 then
+              minute (lib.last span)
+            else if steps then
+              59
+            else
+              first;
+        in
+        if item == "*" then
+          whole
+        else if
+          lib.length stepped > 2
+          || lib.length span > 2
+          || lib.elem null [
+            first
+            step
+            last
+          ]
+          || step == 0
+        then
+          null
+        else
+          lib.filter (one: lib.mod (one - first) step == 0) (lib.range first last);
+      # The minutes of the hour one calendar starts a timer in, or null
+      # for one this can't read: its time is the word holding a colon,
+      # and its minute the second part of that.
+      minutes =
+        calendar:
+        let
+          times = lib.filter (lib.hasInfix ":") (lib.splitString " " calendar);
+          parts = lib.splitString ":" (lib.last times);
+          entries = map entry (lib.splitString "," (lib.elemAt parts 1));
+        in
+        if lib.elem calendar onTheHour then
+          [ 0 ]
+        else if calendar == "minutely" then
+          whole
+        else if lib.length times != 1 || lib.elem null entries then
+          null
+        else
+          lib.unique (lib.concatLists entries);
+      # Every minute a timer's calendars start it in, none for a timer
+      # with no calendar, or null where one of them can't be read.
+      startsIn =
+        timer:
+        let
+          each = map minutes (lib.toList (timer.Timer.OnCalendar or [ ]));
+        in
+        if lib.elem null each then null else lib.unique (lib.concatLists each);
+      # The spans that leave systemd a second or less to move a start in,
+      # as core writes them.
+      toTheSecond = [
+        "1us"
+        "1ms"
+        "1s"
+      ];
+      problemsOf =
+        timers:
+        let
+          # A target given as one name, not a list, installs it as well.
+          installed = lib.filterAttrs (
+            _: timer:
+            lib.concatMap (key: lib.toList (timer.Install.${key} or [ ])) [
+              "WantedBy"
+              "RequiredBy"
+            ] != [ ]
+          ) timers;
+          hour = installed.cadence-hour;
+          own = startsIn hour;
+          others = lib.mapAttrs (_: startsIn) (lib.removeAttrs installed [ "cadence-hour" ]);
+          said = timer: builtins.toJSON (timer.Timer.OnCalendar or null);
+          shared = lib.filterAttrs (
+            _: theirs: theirs != null && theirs != whole && lib.any (one: lib.elem one own) theirs
+          ) others;
+          moved = lib.filter (key: hour.Timer ? ${key}) [
+            "RandomizedDelaySec"
+            "RandomizedOffsetSec"
+            "FixedRandomDelay"
+          ];
+        in
+        if !(installed ? cadence-hour) then
+          [ "no installed timer starts cadence-hour, so the hour is never measured" ]
+        else if own == null then
+          [ "cadence-hour's calendar ${said hour} is one this check can't read" ]
+        else
+          lib.optional (lib.length own != 1) (
+            "cadence-hour starts in ${toString (lib.length own)} minutes of the hour, not one, "
+            + "so the hour is measured more than once or never"
+          )
+          ++ lib.optional (lib.elem 10 own) (
+            "cadence-hour starts at ten past, with the crowd of five- and ten-minute timers that "
+            + "stalled Joel's apps 13 ms in one minute on 18 December"
+          )
+          ++ lib.mapAttrsToList (
+            name: _:
+            "cadence-hour starts in a minute ${name} starts in too (${said installed.${name}}), "
+            + "so the two take memory at once while Joel works"
+          ) shared
+          ++ lib.mapAttrsToList (
+            name: _:
+            "${name}'s calendar ${said installed.${name}} is one this check can't read, "
+            + "so it may start with cadence-hour unseen"
+          ) (lib.filterAttrs (_: theirs: theirs == null) others)
+          ++ lib.optional (!lib.elem (hour.Timer.AccuracySec or null) toTheSecond) (
+            "cadence-hour's AccuracySec ${builtins.toJSON (hour.Timer.AccuracySec or null)} lets "
+            + "systemd move its start by more than a second, so the laptop's memory rows no "
+            + "longer compare from one hour to the next"
+          )
+          ++ map (
+            key: "cadence-hour's ${key} moves its start at random, so no two hours' rows compare"
+          ) moved;
+      at = calendar: {
+        Timer.OnCalendar = calendar;
+        Install.WantedBy = [ "timers.target" ];
+      };
+      hourAt =
+        calendar:
+        lib.recursiveUpdate (at calendar) {
+          Timer.AccuracySec = "1s";
+        };
+      # The hour at thirteen past, its Timer section holding `timer` too.
+      hourWith = timer: lib.recursiveUpdate (hourAt "*:13") { Timer = timer; };
+      timers = {
+        cadence-hour = hourAt "*-*-* *:13:00";
+        cadence = at "*:02/5";
+        cadence-day = at "*-*-* 18:00:00";
+        every-minute = at "*:*:10";
+      };
+      # Each stand-in, wrong one way, and words its refusal must hold.
+      refused = {
+        "the hour at ten past" = {
+          timers = timers // {
+            cadence-hour = hourAt "*-*-* *:10:00";
+          };
+          says = "cadence-hour starts at ten past";
+        };
+        "the hour in a minute the tick's step reaches" = {
+          timers = timers // {
+            cadence-hour = hourAt "*:12";
+          };
+          says = "a minute cadence starts in too (\"*:02/5\")";
+        };
+        "the hour in a minute another module's timer starts in" = {
+          timers = timers // {
+            open-work = at "*:13";
+          };
+          says = "a minute open-work starts in too";
+        };
+        "a timer that starts in its minute once a day, in another zone" = {
+          timers = timers // {
+            daily-read = at "Mon..Fri *-*-* 06:13 UTC";
+          };
+          says = "a minute daily-read starts in too";
+        };
+        "a range with a step, and a list, that each reach its minute" = {
+          timers = timers // {
+            ranged = at "*:01..20/6";
+            listed = at "*-*-* 05,11:03,13:00";
+            missing = at "*:01..12/6";
+          };
+          says = "a minute ranged starts in too";
+          also = [ "a minute listed starts in too" ];
+          unsaid = [ "missing" ];
+        };
+        "one of a timer's two calendars in its minute" = {
+          timers = timers // {
+            twice = at [
+              "*:40"
+              "*:13"
+            ];
+          };
+          says = "a minute twice starts in too";
+        };
+        "the hour on the hour by a shorthand, with the day's read" = {
+          timers = timers // {
+            cadence-hour = hourAt "hourly";
+          };
+          says = "a minute cadence-day starts in too";
+        };
+        "the hour in two minutes" = {
+          timers = timers // {
+            cadence-hour = hourAt "*:13,43";
+          };
+          says = "starts in 2 minutes of the hour";
+        };
+        "the hour in every minute" = {
+          timers = timers // {
+            cadence-hour = hourAt "*:*:00";
+          };
+          says = "starts in 60 minutes of the hour";
+        };
+        "the hour with no calendar" = {
+          timers = timers // {
+            cadence-hour = hourWith {
+              OnCalendar = [ ];
+              OnBootSec = "1h";
+            };
+          };
+          says = "starts in 0 minutes of the hour";
+        };
+        "the hour's calendar one systemd wouldn't read" = {
+          timers = timers // {
+            cadence-hour = hourAt "*:*/13";
+          };
+          says = "cadence-hour's calendar \"*:*/13\" is one this check can't read";
+        };
+        "another's calendar no reading takes" = {
+          timers = timers // {
+            odd = at "*:61";
+            odder = at "thirteen past";
+          };
+          says = "odd's calendar \"*:61\" is one this check can't read";
+          also = [ "odder's calendar \"thirteen past\" is one this check can't read" ];
+        };
+        "half a minute for systemd to move the start in" = {
+          timers = timers // {
+            cadence-hour = hourWith { AccuracySec = "30s"; };
+          };
+          says = "cadence-hour's AccuracySec \"30s\" lets systemd move its start";
+        };
+        "systemd's own minute to move the start in" = {
+          timers = timers // {
+            cadence-hour = at "*:13";
+          };
+          says = "cadence-hour's AccuracySec null lets systemd move its start";
+        };
+        "a start delayed at random" = {
+          timers = timers // {
+            cadence-hour = hourWith { RandomizedDelaySec = "5min"; };
+          };
+          says = "cadence-hour's RandomizedDelaySec moves its start at random";
+        };
+        "no installed timer for the hour" = {
+          timers = timers // {
+            cadence-hour = lib.removeAttrs (hourAt "*:13") [ "Install" ];
+          };
+          says = "no installed timer starts cadence-hour";
+        };
+      };
+      # Each stand-in right in a way the check allows, which it must pass.
+      accepted = {
+        "timers as they should be" = timers;
+        "a timer in its minute that nothing installs" = timers // {
+          resting = lib.removeAttrs (at "*:13") [ "Install" ];
+        };
+        "timers in every minute, by a star and by a shorthand" = timers // {
+          starred = at "*:*:00";
+          short = at "minutely";
+        };
+        "a timer with no calendar" = timers // {
+          booted = lib.recursiveUpdate (at [ ]) { Timer.OnBootSec = "13min"; };
+        };
+        "timers at its hour and its second, in other minutes" = timers // {
+          hourly = at "13:00";
+          seconds = at "*:14:13";
+          ranged = at "*:14..59";
+          stepped = at "*:03/20";
+        };
+        "the hour held to a microsecond, in another minute of its own" = timers // {
+          cadence-hour = hourWith {
+            OnCalendar = "*:11";
+            AccuracySec = "1us";
+          };
+        };
+      };
+      unrefused = lib.attrNames (
+        lib.filterAttrs (
+          _: case:
+          let
+            said = problemsOf case.timers;
+          in
+          !lib.all (says: lib.any (lib.hasInfix says) said) ([ case.says ] ++ case.also or [ ])
+          || lib.any (unsaid: lib.any (lib.hasInfix unsaid) said) (case.unsaid or [ ])
+        ) refused
+      );
+      overrefused = lib.attrNames (lib.filterAttrs (_: timers: problemsOf timers != [ ]) accepted);
+      problems =
+        problemsOf exampleLaptop.config.home-manager.users.joel.systemd.user.timers
+        ++ map (name: "the check no longer refuses ${name}") unrefused
+        ++ map (name: "the check refuses ${name}, which it should pass") overrefused;
+    in
+    holds "cadence-hour-starts-in-a-minute-of-its-own" (lib.concatStringsSep "; " problems) (
+      problems == [ ]
+    );
   # The hour's unit is told of the file of work named for sessions, which
   # holds each session's address and its work's words as the account
   # names them, and names none until one is named: without the line the

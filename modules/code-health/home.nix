@@ -20,7 +20,7 @@
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
-# `cadence hour` reads it at ten past, the same figures each hour until
+# `cadence hour` reads it at thirteen past, the same figures each hour until
 # the next day's read. A read keeps about two thirds of a core busy for a
 # minute and a half, so it's made once a day and none is started while a
 # call is on in the account (see the timer). It runs before `cadence

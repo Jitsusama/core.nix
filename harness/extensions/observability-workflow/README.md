@@ -135,8 +135,10 @@ from real data rather than by re-parsing CLI args.
   taken home and summed by home's count. The same run then
   writes the machine's waits on one named cell or machine,
   over the seven days ending with that day, to
-  `counts/<day>/waits-on-one.json`, and the asks that reached
+  `counts/<day>/waits-on-one.json`, the asks that reached
   the person on that day to `counts/<day>/asks-reached.json`,
+  and the strains its sessions sensed of themselves that day
+  to `counts/<day>/strains-sensed.json`,
   where a run asked from another machine reads them, and
   says beside the sums which of those it offered, written or
   left out (`idle-day/<day>.offered`). A session keeps the

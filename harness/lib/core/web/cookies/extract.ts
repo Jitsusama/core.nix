@@ -20,6 +20,7 @@ import {
 	KeyringSetupNeeded,
 	StaleKeyError,
 } from "./setup.ts";
+import { type Resolves, reachesThisMachine } from "./this-machine.ts";
 
 /** Microseconds between 1601-01-01 and 1970-01-01. */
 const CHROME_EPOCH_OFFSET = 11644473600n * 1_000_000n;
@@ -283,10 +284,18 @@ const SAMESITE_MAP: Record<number, "Strict" | "Lax" | "None" | undefined> = {
  * hasn't been set up, the profile can't be found, or decryption
  * fails. `into` names the folder the cookie file is copied into, for
  * a reader that has no sealed one ({@link copiedAside}).
+ *
+ * None is returned for a page this machine itself serves, or whose
+ * name this machine's resolver gives no address for, and the cookie
+ * file is not read for one: a server there may take a cookie as
+ * proof that the browser is the person's own (`this-machine.ts`).
+ * `resolves` gives a name's addresses, for a case that has no
+ * resolver to ask.
  */
 export async function getCookiesForUrl(
 	url: string,
 	into?: string,
+	resolves?: Resolves,
 ): Promise<PuppeteerCookie[]> {
 	const dbPath = findCookiesDb();
 	if (!dbPath) return [];
@@ -295,6 +304,7 @@ export async function getCookiesForUrl(
 	if (!keys.v10 && !keys.v11) return [];
 
 	const parsed = new URL(url);
+	if (await reachesThisMachine(parsed.hostname, resolves)) return [];
 	const hostKeys = cookieHostKeys(parsed.hostname);
 
 	const rows = await queryCookies(dbPath, hostKeys, into);

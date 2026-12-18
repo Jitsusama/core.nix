@@ -444,14 +444,15 @@ async fn a_carry_is_out_of_the_count_only_by_a_mark_that_reads() {
         json!({"carry": "s-wren:then", "session": "s-wren", "at": at}),
         json!({"carry": "s-tern:then", "session": "s-tern", "at": at, "back_at": 7}),
         json!({"carry": "s-heron:then", "session": "s-heron", "at": at, "back_at": ""}),
+        json!({"carry": "s-kite:then", "session": "s-kite", "at": at, "back_at": "soon"}),
     ];
     let written = lines.map(|line| format!("{line}\n")).concat();
     fs::write(left_unwhole(dir.path()), written).expect("the carries written down");
     let machine = skiff_settling(dir.path(), LACKS_TWO);
     assert_eq!(
         machine.counts_carried_unwhole(),
-        Some(3),
-        "the one marked back is out of the count, and the three not marked are in it"
+        Some(4),
+        "the one marked back is out of the count, and the four not marked are in it"
     );
 }
 

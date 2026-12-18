@@ -267,6 +267,9 @@ describe("a commit read against the machine's list", () => {
 			expect(objection, written).toEqual({
 				refusal: expect.stringContaining(`finds no folder at ${dir}`),
 			});
+			expect(objection, written).toEqual({
+				refusal: expect.stringContaining("git -C /the/whole/folder commit"),
+			});
 		}
 	});
 
@@ -499,7 +502,7 @@ describe("a commit read against the machine's list", () => {
 		);
 
 		expect(objection).toEqual({
-			refusal: expect.stringContaining("git -C FOLDER commit"),
+			refusal: expect.stringContaining("git -C /the/whole/folder commit"),
 		});
 		expect(asked).toEqual([]);
 	});

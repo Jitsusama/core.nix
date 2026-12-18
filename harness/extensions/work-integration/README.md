@@ -647,6 +647,33 @@ the trunk's lines are the merge's own whatever the tree holds and
 whichever parent comes first. Its way on is the branch's own commits
 replayed onto the trunk, with no merge among them.
 
+## A Push the Remote's Host Never Took Up
+
+A host may refuse a connection before a word is said on it, or
+answer a push's first ask with a status of its own breaking. Git
+then ends at once, having sent nothing. On 18 December 2026 a
+host's older front turned away about half the new connections from
+an address some sixty machines left by, and answered others 503,
+while its status page read all operational: five pushes were
+refused in two sessions within four minutes, and one went on its
+fourth asking.
+
+Where git's own push ends so (`lib/core/work/unreached.ts`: a
+connection refused over https or ssh, or a first ask answered 502,
+503 or 504), `work push` makes the same push again after one, two,
+four and eight seconds, five tries in all. The answer says at which
+try it went and how many the host turned away. Turned away every
+time, the refusal says that nothing reached the remote and that
+neither the branch nor the sign-in is at fault, then git's last
+words. A try that ends any other way is the last and is said as it
+ended.
+
+A connection that timed out is not tried again, since each try of
+one may cost minutes. Nor is a push that broke with its commits on
+their way, which git says as an RPC that failed, since the remote
+may hold them. A push its road or the person's own machine carried
+is theirs to try.
+
 ## A Snapshot the Host Refuses This Machine
 
 A snapshot is cut from a checkout this machine keeps, and a commit
@@ -2612,6 +2639,48 @@ whole», since a hypha left out would read as nobody's. An entry
 named with a dot is the machine's own, as where carries stage,
 and is counted nowhere. No folder is weighed: the spend tool's
 disk report does that on asking.
+
+After those passes the runner makes the one over hyphae's temporary
+folders, where a machine keeps them apart from the scratches, as a
+cloud room does (`scripts/pi-sweep-temps.ts`,
+`lib/internal/quest/workspace/temps-swept.ts`). A hypha's goes with
+its seal on the machine that seals it, or at its node's ask of its
+scratch, so one of a hypha sealed from another machine whose scratch
+here was gone, or made again after, stood for good: on 18 December
+2026 one cloud machine held 93 of them, 57.5 GiB. The pass takes a
+hypha's where its record here says it is sealed, no session of it
+runs, may run or is parked here by the records of every realm, a
+park's marker of any boot and the node's word, nothing stands in a
+tree its record names whose folder is here, whichever machine the
+record says, no carry of it from this machine is owed
+a settle, and nothing in it was written within a day; the taking is
+the one the node's ask makes (`lib/internal/carry/shed-ended.ts`),
+which reads the record again, keeps it for a process that works in
+it or in its scratch, and writes its going in the machine's record
+first. A folder of a hypha that is not sealed, or that no record
+here names, is never taken, and a hypha any realm's store says is
+under way is read as under way. Each folder is judged just before
+it goes, and what stands the sweep down is asked before each. Where
+the hyphae can't all be read, a realm may go unnamed, the run is
+told no store the scratches lie in (`PI_QUEST_WORKSPACES`), where a
+carry's record is read, or the node gives no word, it takes none and
+says «temporary folders: this machine took none, since WHY; a pass
+once THAT judges them.» A machine's first pass that would take one
+lists each with its bytes and takes none, by a mark of its own
+beside that record (`.listed-by-sweep`), which a pass that stood
+down before it judged every folder doesn't leave. Each folder taken
+is said
+as «temporary folders: PATH, of hypha ID, autolysed: taken, N
+bytes.», each sealed hypha's that stays as «temporary folders:
+PATH, of hypha ID, autolysed: stays.» with why and
+what lifts it, and the pass ends on one line of counts: taken and
+their bytes, sealed and left, of a hypha under way, of a hypha no
+record here names, and what is no hypha's folder. No link is
+followed: the folder of them and each hypha's are read only where
+each is a folder itself. `--temp-folders` makes the pass alone and
+`--temp-folders=list`, or the flag with a word after it that is no
+flag, says what it would take and changes nothing; the list doesn't
+ask what works in a folder, which the taking asks as it goes.
 
 A run reads the hold once, as it sights, and goes by that reading:
 a file removed a moment later ends the hold at the next run, not

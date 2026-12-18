@@ -22,8 +22,9 @@ The harness mesh's messages and presence, carried between machines:
   `HYPH` with `mycelium rename`, on a machine no machine made, where
   no session lives on it: its record, scratch, ledger and marks there
   go by the new id at once, what its record says of the old id is
-  rewritten, each machine that shares it takes the rename at its
-  link's next look, and the old id finds it too.
+  rewritten but in the files a machine keeps under its own name, as
+  a day's journal is, each machine that shares it takes the rename
+  at its link's next look, and the old id finds it too.
 - A quest carried with `mycelium carry --to`
   goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
@@ -1304,6 +1305,11 @@ The harness mesh's messages and presence, carried between machines:
   for it: one line of how many there were, how many software began,
   the middle and the slowest with its slowest step, and how many
   landed whole, then a line a move; nothing where there were none.
+  A session on a worker machine, whose own folders hold none, asks
+  its node at the worker socket, which asks the machine that made
+  it and prints that machine's lines; where that machine can't be
+  asked it prints its own node's and says so in one sentence beside
+  them.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start

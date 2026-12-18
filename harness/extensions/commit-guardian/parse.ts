@@ -7,6 +7,8 @@
 import { resolve } from "node:path";
 import { effectiveCwd } from "../../lib/command/cwd.ts";
 import { tokenize } from "../../lib/command/tokenize.ts";
+import type { SimpleCommand } from "../../lib/command/types.ts";
+import { staticValue, variablesBefore } from "../../lib/command/variables.ts";
 import {
 	commitCwd,
 	findGitCommand,
@@ -51,11 +53,24 @@ const TAKES_NEXT = /^(?:--message|--file|-[A-Za-z]*[mF])$/;
 /** A commit's short flags that hold `a`, which stages every tracked change. */
 const STAGES_ALL = /^-[A-Za-z]*a[A-Za-z]*$/;
 
+/** What a word that runs a command holds: a substitution's opening, of either kind. */
+const RUNS_SOMETHING = /[`(]/;
+
+/**
+ * Whether `command` can stage nothing: a `cd`, or one that only sets
+ * variables to words that run nothing.
+ */
+function stagesNothing(command: SimpleCommand): boolean {
+	if (command.argv.length > 0) return command.argv[0]?.text === "cd";
+	return command.assignments.every(({ text }) => !RUNS_SOMETHING.test(text));
+}
+
 /**
  * The pathspecs whose every change a commit stages as it is made: none,
  * naming the whole tree, where it stages all, names a path of its own
  * or follows another command in its call, which may have staged
- * anything. Undefined for a commit of what is staged before the call,
+ * anything. A `cd` before it stages nothing, nor does a variable set
+ * to plain words. Undefined for a commit of what is staged before the call,
  * which a reader reads from the index alone. A word it can't place
  * counts as a path, so the reading errs toward the whole tree.
  */
@@ -64,7 +79,7 @@ export function commitStages(command: string): readonly string[] | undefined {
 	const commit = findGitCommand(line, "commit");
 	if (!commit) return undefined;
 	const before = line.commands.slice(0, line.commands.indexOf(commit));
-	if (before.some((earlier) => earlier.argv[0]?.text !== "cd")) return [];
+	if (!before.every(stagesNothing)) return [];
 	const argv = commit.argv.map((word) => word.text);
 	for (let i = argv.indexOf("commit") + 1; i < argv.length; i++) {
 		const word = argv[i] ?? "";
@@ -80,8 +95,12 @@ export function commitStages(command: string): readonly string[] | undefined {
 /**
  * The directory a commit runs in: the session's directory moved by
  * any `cd` before it, then by each `git -C` it carries, as git applies
- * them. Undefined when a `cd` cannot be resolved, so a reader judges
- * every tree rather than guessing one.
+ * them. A folder written with a variable the call set to plain words
+ * before the commit, or with a tilde, is read as the shell fills it
+ * (`lib/command/variables.ts`). Undefined when a `cd` cannot be
+ * resolved, so a reader judges every tree rather than guessing one.
+ * A `-C` that can't be is kept as it is written, which names no
+ * folder, so a reader can say which word stopped it.
  */
 export function commitDirectory(
 	command: string,
@@ -93,15 +112,18 @@ export function commitDirectory(
 	const cwd = effectiveCwd(line, base, commit.span.start);
 	if (!("dir" in cwd)) return undefined;
 	let dir = cwd.dir;
+	const known = variablesBefore(line, commit.span.start);
+	const named = (word: string): string =>
+		staticValue(word, known) ?? unquote(word);
 	const argv = commit.argv.map((word) => word.text);
 	for (let i = 1; i < argv.length; i++) {
 		const token = argv[i] ?? "";
 		if (!token.startsWith("-")) break;
 		if (token === "-C" && argv[i + 1] !== undefined) {
-			dir = resolve(dir, unquote(argv[i + 1] ?? ""));
+			dir = resolve(dir, named(argv[i + 1] ?? ""));
 			i++;
 		} else if (token.startsWith("-C")) {
-			dir = resolve(dir, unquote(token.slice(2)));
+			dir = resolve(dir, named(token.slice(2)));
 		} else if (token === "-c") {
 			i++;
 		}

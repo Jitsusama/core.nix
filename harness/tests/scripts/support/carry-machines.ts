@@ -7,7 +7,7 @@
 
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import {
@@ -97,6 +97,17 @@ export async function leavingAndArriving(
 	return { cache, from, to: machineIn(made, "arriving", cache) };
 }
 
+/** Where pi keeps the log of `session`, which {@link leavingWith} started in `home`'s tree. */
+export const leavingLog = (home: string, session: string): string =>
+	join(
+		home,
+		".pi",
+		"agent",
+		"sessions",
+		"--src-app--",
+		`2026-11-07T20-00-00-000Z_${session}.jsonl`,
+	);
+
 /**
  * The leaving machine: the session `session` of `quest`, which nobody
  * closed and no pi runs, holding a tree with a commit no remote has and
@@ -133,10 +144,10 @@ export async function leavingWith(
 		providerId: "git",
 		sessions: [session],
 	});
-	const sessions = join(one.home, ".pi", "agent", "sessions", "--src-app--");
-	mkdirSync(sessions, { recursive: true });
+	const log = leavingLog(one.home, session);
+	mkdirSync(dirname(log), { recursive: true });
 	writeFileSync(
-		join(sessions, `2026-11-07T20-00-00-000Z_${session}.jsonl`),
+		log,
 		`${JSON.stringify({ type: "session", id: session, cwd: tree })}\n`,
 	);
 	return { ...one, origin, head };

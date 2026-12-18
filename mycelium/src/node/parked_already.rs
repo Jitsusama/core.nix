@@ -102,10 +102,10 @@ impl<S: Store> Shared<S> {
             let id = wake.file_stem()?.to_str()?;
             steer::its_holder_among(id, &hold::held(wake.parent()?))
         };
-        // Turns end only as they are looked at, so one its session is
-        // done with would hold its place until another holder asked.
-        // They are passed only where one is held, since passing them
-        // gives none a place that had none.
+        // A turn whose hold lives ends only as the turns are looked
+        // at, so one its session is done with would hold its place
+        // until another holder asked. They are passed only where one
+        // is held, since passing them gives none a place that had none.
         let coming_back = || {
             let mut inner = self.lock();
             if inner.turns.holds(&session.id) {

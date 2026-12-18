@@ -1,0 +1,7 @@
+{
+	"name": "FIRST_WAIT_MS",
+	"where": "lib/core/work/unreached.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How long a push its remote's host never took up waits before its second try; each of the three tries after waits twice as long as the one before, fifteen seconds in all. Long enough that a host turning away a share of what comes from one address has let some of it pass, and short enough that a push turned away five times is said within a quarter of a minute."
+}

@@ -144,6 +144,18 @@ pub trait Holds: Send + Sync + 'static {
     fn read_records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
         self.records(kind)
     }
+    /// The records of `kind` a get of `keys`, each a key of that
+    /// kind, reads in its turn once [`Holds::ready`] has made ready
+    /// what they share: each it holds under one of them, as
+    /// [`read_records`](Holds::read_records) would hold it there,
+    /// and whatever others of the kind it read them with, or none
+    /// for a kind it doesn't hold. Every record of the kind, unless
+    /// it says: a kind of many that makes a record by its key says,
+    /// so a get that names a few makes and holds nothing of the
+    /// others.
+    fn records_of(&self, kind: &str, _keys: &[&str]) -> Option<BTreeMap<String, Record>> {
+        self.read_records(kind)
+    }
 }
 
 /// `records` in the order `kind`'s are listed: by key, or newest first
@@ -720,11 +732,19 @@ fn got(holds: &impl Holds, keys: &[String]) -> Vec<Value> {
         .filter_map(|key| {
             let (kind, _) = key.split_once(':')?;
             if !by_kind.contains_key(kind) {
-                by_kind.insert(kind, holds.read_records(kind)?);
+                by_kind.insert(kind, got_of(holds, kind, keys)?);
             }
             by_kind.get(kind)?.get(key).map(Record::value)
         })
         .collect()
+}
+
+/// The records of `kind` a get of `keys` reads, asked for by those
+/// of `keys` that are the kind's own.
+fn got_of(holds: &impl Holds, kind: &str, keys: &[String]) -> Option<BTreeMap<String, Record>> {
+    let of_kind = |key: &&str| key.split_once(':').is_some_and(|(of, _)| of == kind);
+    let named: Vec<&str> = keys.iter().map(String::as_str).filter(of_kind).collect();
+    holds.records_of(kind, &named)
 }
 
 /// How long since `begun`, in milliseconds, as an answer's `took`.

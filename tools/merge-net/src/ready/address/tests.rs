@@ -137,7 +137,7 @@ fn a_head_whose_merges_alone_bear_another_address_is_told_to_write_it_with_no_su
         said,
         "the commits 19d3faf73563 brings past main, 3 of them, bear in 1 of their \
          author's and committer's fields another address than main's own, or none, each \
-         in a merge among them, 1 of them: a merge bears the address of whoever made it, \
+         in a merge among its 1 merge(s): a merge bears the address of whoever made it, \
          and one a host makes when asked to bring a branch up from its base bears the \
          host's; main's own is the one most of the last 200 commits under origin's main \
          that are not merges bear, and `git log --format='%h %ae %ce' \
@@ -160,7 +160,7 @@ fn a_head_whose_merges_alone_bear_another_address_is_told_to_write_it_with_no_su
         .expect_err("a head with two merges under another address may merge");
     assert!(
         two.contains("5 of them, bear in 3 of their")
-            && two.contains("each in a merge among them, 2 of them:"),
+            && two.contains("each in a merge among its 2 merge(s):"),
         "two merges that bear another address in three fields weren't counted so: {two}"
     );
 }

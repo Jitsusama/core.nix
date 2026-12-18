@@ -24,7 +24,11 @@ import {
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { offerShellEnvironment } from "../../../lib/internal/shell/environment.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
-import { reportsFromHere, shippedGuards } from "./guarded.ts";
+import {
+	refusedIn as refused,
+	reportsFromHere,
+	sentIn as sent,
+} from "./guarded.ts";
 
 /** The repository whose git folder keeps a linked tree. */
 let store: string;
@@ -56,79 +60,6 @@ beforeEach(() => {
 	// A mode one case switched holds for no other.
 	restoreSessionModes({});
 	reports = reportsFromHere();
-});
-
-/** A screen that fails the test where anything is put on it. */
-const noPanel = new Proxy(
-	{},
-	{
-		get(_, name) {
-			throw new Error(`the person was asked, through ui.${String(name)}`);
-		},
-	},
-);
-
-/**
- * How a session's bash call of `command` in `cwd` fares with the
- * history guards as they ship, the person at the screen: what it is
- * refused with, if it is, and the line as it would then run.
- */
-async function sent(command: string, cwd: string) {
-	const input = { command };
-	const event = { type: "tool_call", toolName: "bash", input };
-	for (const guard of shippedGuards()) {
-		const answer = await guard(
-			{ ...event, toolCallId: "upkeep" },
-			{ hasUI: true, cwd, ui: noPanel },
-		);
-		if (answer?.block) return { refusal: answer.reason ?? "", ran: "" };
-	}
-	return { ran: input.command };
-}
-
-/** What `command` is refused with in `cwd`, or nothing where it runs as written. */
-async function refused(
-	command: string,
-	cwd: string,
-): Promise<string | undefined> {
-	const { refusal, ran } = await sent(command, cwd);
-	if (refusal !== undefined) return refusal;
-	expect(ran, "the line is left as written").toBe(command);
-	return undefined;
-}
-
-describe("the history a fetch leaves for every tree", () => {
-	it.each([
-		". $TMPDIR/env; cd $C; git fetch -q --depth 400 origin main 2>/dev/null; git log -1",
-		'git -C "$tree" fetch --depth=1 origin main',
-		"timeout 30 git fetch --shallow-since=yesterday",
-		"git fetch origin --shallow-exclude old",
-		"git pull --update-shallow",
-		"git submodule update --init --depth 1",
-		"(git fetch --depth=2 origin main)",
-		"git fetch-pack --depth=2 origin main",
-		"git fetch --deepen 5",
-		"git clone --depth=1 origin scratch",
-		"git clone --shallow-submodules origin scratch",
-		"git -c protocol.version=2 fetch '--depth=1' origin main",
-	])("refuses the whole line twice without asking: %s", async (command) => {
-		const first = await refused(command, tree);
-		expect(first).toContain("git fetch origin main");
-		expect(await refused(command, tree)).toBe(first);
-	});
-
-	it.each([
-		"git fetch --unshallow origin main",
-		"git fetch origin main && git log -1",
-		"git submodule update --init",
-		"git fetch -- origin --depth",
-		"git fetch origin main # --depth=4",
-		"git clone --reject-shallow origin scratch",
-		"git fetch origin main; git pack-objects --depth=50 pack",
-		"echo 'git fetch --depth 400 origin main'",
-	])("leaves %s alone", async (command) => {
-		expect(await refused(command, tree)).toBeUndefined();
-	});
 });
 
 const UPKEEP = [

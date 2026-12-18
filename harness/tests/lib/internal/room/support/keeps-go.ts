@@ -2,8 +2,8 @@
  * What the tests of a keep's going share: a folder set aside whose
  * git work is kept beside its hypha's record, that folder's going as
  * the pass that takes it tells its keep, a pass over the keeps at a
- * time with the lines its Journeys took, a day of a machine's
- * running after a pass names them, and the mark a pass left.
+ * time with the lines its Journeys took, a day of hourly passes
+ * after a pass names them, and the mark a pass left.
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

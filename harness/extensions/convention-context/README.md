@@ -231,14 +231,19 @@ said and its second reply left out can still be read. The log
 and the model keep both replies: nothing a request has sent is
 taken back.
 
-Until the second reply is written no tool runs: each call is
-refused with a line saying the turn is for writing the reply
-again. An ask nobody wrote may change words and nothing else,
+Until the second reply is written the session calls no tool:
+each call it makes is refused with a line saying the turn is for
+writing the reply again. A call another tool made is never
+refused: a script or a background job the session started
+earlier is no part of that turn, and on 18 December one's calls
+were refused and its job died. An ask nobody wrote may change words and nothing else,
 and on 18 December one session, asked to write its reply again,
 went back to work, nine tool calls and a session started among
 them, before any reply. A line of the person's or a peer's
 message that reaches the session meanwhile makes the run theirs
-to answer, and its tools run again.
+to answer, and its tools run again. The reply that follows
+answers them, so it takes no draft's place: the draft is shown
+before it.
 
 A second reply takes its draft's place when it has at least half
 the draft's words; on the replays none had under nine tenths. A
@@ -282,11 +287,14 @@ kept such a closing line; one kept its asks and dropped the
 label.
 
 The switch is
-`~/.local/state/pi/agentic-harness.pi/convention-context/read-again`,
-and not `reread` beside it, its first name: a harness from before
-the turn was held to writing reads that file, so a line there
-would switch the pass on, as it then was, in any session that
-still runs one. It is read as the reply note's is: each line a session's id, or `all`,
+`~/.local/state/pi/agentic-harness.pi/convention-context/read-again-3`,
+its third name. A session goes on running the harness it started
+on, so a line in a file an older harness reads switches the pass
+on there as it then was: one that reads `reread` could go back
+to work in the turn the ask gave, and one that reads `read-again`
+asks a hosted conversation and refuses the calls of a script
+under way. The name changes with each mend no session should run
+the pass without. It is read as the reply note's is: each line a session's id, or `all`,
 then the name the ask calls its reader by, a `-` leaving a
 session out. It is read when each run starts, and a line for the
 session that names no reader is passed over and said once on

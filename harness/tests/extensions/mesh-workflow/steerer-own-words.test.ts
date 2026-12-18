@@ -66,7 +66,10 @@ describe("the person's own words, answered from away to an ask that offers no an
 		const text = one.sent[0]?.text ?? "";
 		expect(text.endsWith(`\n\n${WORDS}`), text).toBe(true);
 		expect(isOthersSteerText(text), "read as the person's own").toBe(false);
-		expect(one.sent[0]?.how, "idle, they start its turn").toBeUndefined();
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(one.sent[0]?.how, "idle, they start its turn").toEqual({
+			deliverAs: "followUp",
+		});
 		expect(one.told, "nothing said lost").toEqual([]);
 	});
 

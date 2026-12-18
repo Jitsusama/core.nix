@@ -21,7 +21,9 @@
  * that comes after.
  *
  * No record is written where the letting-go didn't run: asked
- * wrongly, handed nothing, or with no carry of the session here.
+ * wrongly, handed nothing, with no carry of the session here, or
+ * while an arrival of the session is under way here
+ * (settle-arrive-apart.ts).
  * Whatever becomes of the record, the asking ends with the
  * letting-go's own code.
  */
@@ -32,6 +34,7 @@ import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { ownHandover } from "./left-own-handover.ts";
 import type { LandingHanded, RecordLine, ScratchShed } from "./left-record.ts";
 import { messageOf } from "./message.ts";
+import { shedApart } from "./settle-arrive-apart.ts";
 import {
 	type Carried,
 	type CarryAsked,
@@ -169,7 +172,7 @@ export async function landedAsked(
 	self: number,
 ): Promise<void> {
 	if (landed !== true) return;
-	const ways = waysHere(self);
+	const ways = shedApart(waysHere(self));
 	const workspaces = questWorkspacesRoot();
 	await answeredOut((say) =>
 		landedRecorded(positionals, values, say, ways, (ran) =>

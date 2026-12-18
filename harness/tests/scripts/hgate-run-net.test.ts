@@ -12,8 +12,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when the
 // script it runs, its stand-in gate, the gate that one stands in
-// for and the script starts by its name, or one of the three a case
+// for and the script starts by its name, or one of the four a case
 // lays on its main as they stand, changes alone.
+import "../../scripts/gate-lists.sh";
 import "../../scripts/gate-objects.sh";
 import "../../scripts/gate-store-kept.sh";
 import "../../scripts/hgate-run.sh";
@@ -173,6 +174,7 @@ describe("hgate-run.sh as a net since the judged main", SLOW, () => {
 		const on = await telling({
 			...own("judged-main.sh"),
 			...own("gate-objects.sh"),
+			...own("gate-lists.sh"),
 			...own("gate-store-kept.sh"),
 		});
 		const judged = await git(on.checkout, "rev-parse", "HEAD");

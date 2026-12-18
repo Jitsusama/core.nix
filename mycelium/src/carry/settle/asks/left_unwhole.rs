@@ -73,7 +73,7 @@ struct Left {
     at: String,
     /// When its session was seen back here, where it was and isn't
     /// seen elsewhere since.
-    back: Option<String>,
+    back: Option<jiff::Timestamp>,
 }
 
 /// What a line names the time its carry's session was seen back by.
@@ -92,15 +92,15 @@ pub enum Sighted {
 
 impl Left {
     /// The carry `line` keeps, by its id; none where it names no
-    /// carry, no session or no time. A mark that doesn't read as
-    /// when it was laid is no mark, and the carry is counted.
+    /// carry, no session or no time. A mark that reads as no time
+    /// is no mark, and the carry is counted.
     fn read(line: &str) -> Option<(String, Self)> {
         let line: Value = serde_json::from_str(line).ok()?;
         let said = |name: &str| line[name].as_str().filter(|said| !said.is_empty());
         let left = Self {
             session: said("session")?.to_owned(),
             at: said("at")?.to_owned(),
-            back: said(BACK_AT).map(str::to_owned),
+            back: said(BACK_AT).and_then(|back| back.parse().ok()),
         };
         Some((said("carry")?.to_owned(), left))
     }
@@ -109,7 +109,7 @@ impl Left {
     fn line(&self, carry: &str) -> String {
         let mut line = json!({"carry": carry, "session": self.session, "at": self.at});
         if let Some(back) = &self.back {
-            line[BACK_AT] = Value::from(back.as_str());
+            line[BACK_AT] = Value::from(back.to_string());
         }
         format!("{line}\n")
     }
@@ -241,7 +241,7 @@ impl LeftUnwhole {
     /// log, once, that it did: the carry let go is known nowhere
     /// after.
     fn gives_way(&mut self) -> bool {
-        let marked = |(carry, left): (&String, &Left)| Some((left.back.clone()?, carry.clone()));
+        let marked = |(carry, left): (&String, &Left)| Some((left.back?, carry.clone()));
         let Some((_, longest)) = self.carries.iter().filter_map(marked).min() else {
             return false;
         };
@@ -265,7 +265,7 @@ impl LeftUnwhole {
         let mut moved = false;
         for (carry, left) in &mut self.carries {
             let back = match (seen(carry, &left.session), &left.back) {
-                (Sighted::Back, None) => Some(now.to_string()),
+                (Sighted::Back, None) => Some(now),
                 (Sighted::Away, Some(_)) => None,
                 _ => continue,
             };
@@ -620,6 +620,72 @@ mod tests {
                 &json!({"carry": found[1].id, "session": "s-257", "at": now.to_string()})
             ),
             "those held in their place among them"
+        );
+    }
+
+    // A mark is when its carry's session was seen back, so one
+    // that reads as no time is no mark: its carry is counted, as a
+    // hand's word in the file would otherwise take one out of the
+    // count for good.
+    #[test]
+    fn a_mark_that_reads_as_no_time_is_no_mark() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let at = jiff::Timestamp::now().to_string();
+        let line = |session: &str, back: Value| {
+            let carry = format!("{session}:then");
+            json!({"carry": carry, "session": session, "at": at, BACK_AT: back}).to_string()
+        };
+        let written = [
+            line("s-quay", json!(at)),
+            line("s-wren", json!("soon")),
+            line("s-tern", json!("2026-13-41T00:00:00Z")),
+            line("s-heron", json!(true)),
+        ];
+        fs::write(&file, written.join("\n") + "\n").expect("the file");
+        let left = LeftUnwhole::read(file);
+        assert_eq!(left.sessions().count(), 4, "each line's carry is held");
+        assert_eq!(
+            left.counted(),
+            3,
+            "and only the one marked by a time is out of the count"
+        );
+    }
+
+    // The carry that gives way is the one marked back the longest
+    // by when it was marked, however each time is written: one
+    // written to the second is earlier than one written half a
+    // second on, though its letters sort after.
+    #[test]
+    fn marks_give_way_by_when_they_were_laid_and_not_by_how_each_is_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let at = jiff::Timestamp::now().to_string();
+        let line = |one: usize, back: Option<&str>| {
+            let (carry, session) = (format!("s-{one}:then"), format!("s-{one}"));
+            let mut line = json!({"carry": carry, "session": session, "at": at});
+            if let Some(back) = back {
+                line[BACK_AT] = json!(back);
+            }
+            line.to_string()
+        };
+        let mut written: Vec<String> = (2..KEPT_MOST).map(|one| line(one, None)).collect();
+        written.push(line(0, Some("2026-11-15T10:00:05Z")));
+        written.push(line(1, Some("2026-11-15T10:00:05.5Z")));
+        fs::write(&file, written.join("\n") + "\n").expect("the file");
+        let mut left = LeftUnwhole::read(file);
+        assert_eq!(
+            left.counted(),
+            KEPT_MOST - 2,
+            "two of the most kept are marked"
+        );
+        assert!(
+            left.add(&carry_of("s-found", 1), jiff::Timestamp::now()),
+            "a carry not held is added past the most kept"
+        );
+        assert!(
+            !left.holds("s-0:then") && left.holds("s-1:then"),
+            "the one marked earlier gave way, and the one marked after it is held"
         );
     }
 }

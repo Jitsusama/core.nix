@@ -115,7 +115,9 @@ input pipeline or screen. No unit or running host is installed yet.
   One before then does nothing, since the start resumes what is held;
   one once it stops is refused, saying the next start takes the
   conversation up, so the window that asked says so. The stop waits
-  out any wake already resuming before it parks.
+  out any wake already resuming before it parks. A restart's stop
+  draws on each window the sentence `wayBack` kept as the restart was
+  asked for, and says each of its steps in the journal (way-back.ts).
   Start first sets the package's stale-rejection net, logging under
   the host's state folder, so one conversation's reload leftovers never
   end the host and its other conversations.
@@ -362,10 +364,12 @@ input pipeline or screen. No unit or running host is installed yet.
   never ran: the restart's own line names the heap, as in
   `Restarting once every conversation settled, as its heap holds 2073
   of the 4144 MB V8 allows, past half`, with the moved install after
-  it where a heap rule restarts it. Only once
+  it where a heap rule restarts it. After that line and before it
+  asks for the restart, the host says its way back (way-back.ts).
+  Only once
   systemctl has queued it does the stop tell
   each viewer `restarting`, just before it closes on them, so a
-  refused restart says nothing. A unit file systemd hasn't reloaded
+  refused restart says nothing to any viewer. A unit file systemd hasn't reloaded
   yet asks nothing, since a restart would start the old one. A Mac's
   host is a launchd job (its parent launchd, its XPC_SERVICE_NAME a
   Label naming a pi host), which no systemctl restarts: under the same
@@ -420,6 +424,32 @@ input pipeline or screen. No unit or running host is installed yet.
   since no host on that version would say it. A background host from
   before this module says nothing until its own restart, and holds
   the attended one until then. A background host waits on none.
+- way-back.ts: what a host says before it restarts itself, so that
+  what it ends is known to come back before it goes. On 18 December a
+  session quit to take a new harness and could not start again, with
+  nothing written first of what it held. After the restart's own line
+  the journal says how many conversations the host holds (busy, idle,
+  parked, in a process of its own, held but not running); that each is
+  parked as the host stops and taken up again as the next host starts, from
+  its hold in the roster, whose file it names; and that if the next
+  host doesn't start every hold stays there, naming each session file,
+  which plain pi opens by hand only once its entry is out of the
+  roster. A conversation that cannot come back is named with why and
+  counted: one whose session file is gone, which the next start drops,
+  and one the host runs with no entry on the roster. One this host
+  could not resume as it started is named apart, since the next start
+  tries it again. Then each step is a line as it begins, opening
+  `Restart step:`: the ask to systemd and its queueing, or a Mac's stop
+  to exit, a refusal, and in the stop itself (serve.ts) the windows
+  told, the conversations parked, the roster let go and the end. Each
+  attached viewer reads the count, the way back and those that cannot
+  in one sentence, drawn on its window just before `restarting`, on the
+  output frame a rolled child's notice uses, so the protocol gains
+  nothing. A restart refused, or queued and never run, drops the
+  sentence, and a stop no restart asked for says no step. What only
+  the stop or the next start can find is said there: a park out of
+  time, a start refused for its configuration, a signal that keeps a
+  Mac's host down.
 - quiet.ts: the probes a host's restart waits on, from the unit's
   PI_HOST_RESTART_WAITS_ON, a JSON list of `{ "while", "run" }`. A
   probe exiting 1 is clear, as a-call-is-on and a-meeting-is-near

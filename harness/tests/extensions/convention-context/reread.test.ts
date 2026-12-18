@@ -215,6 +215,19 @@ class Session {
 		});
 	}
 
+	/**
+	 * A script the session started earlier calls a tool: pi names the
+	 * call that made it, and keeps neither in the log.
+	 */
+	scriptCalls(): unknown {
+		return this.#fire("tool_call", {
+			toolName: "read",
+			toolCallId: "t0/1",
+			parentToolCallId: "t0",
+			input: {},
+		});
+	}
+
 	/** A tool's result, or what it was refused with, enters the log. */
 	results(): void {
 		this.#append({ type: "message", message: { role: "toolResult" } });
@@ -366,6 +379,15 @@ describe("while a reply is written again", () => {
 		expect(session.calls()).toEqual(REFUSED);
 	});
 
+	it("a script under way since before the ask calls its tools", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+
+		expect(session.scriptCalls()).toBeUndefined();
+		expect(session.calls()).toEqual(REFUSED);
+	});
+
 	it("a tool runs again once the second reply is written", () => {
 		const session = underWay();
 		session.answers(LONG);
@@ -455,6 +477,19 @@ describe("a draft held back that nothing took the place of", () => {
 		session.settle();
 
 		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+	});
+
+	it("is shown after all when the next reply answers a peer's message that came since", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+		session.hearsPeer();
+		session.answers(SECOND);
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([]);
+		session.settle();
+		expect(session.kept(KEPT_ENTRY)).toHaveLength(1);
 	});
 
 	it("is shown after all when the run goes on for another reason", () => {
@@ -574,17 +609,20 @@ describe("a line the person typed while a run was under way", () => {
 });
 
 describe("a reply left as it was", () => {
-	it("is any where only the switch's first file, which older harnesses read, names the session", () => {
-		const first = join(dirname(rereadSwitch()), "reread");
-		mkdirSync(dirname(first), { recursive: true });
-		writeFileSync(first, "all Ada\n");
-		const session = new Session();
-		session.line();
-		session.answers(LONG);
+	it.each(["reread", "read-again"])(
+		"is any where only %s, a name of the switch that older harnesses read, names the session",
+		(name) => {
+			const earlier = join(dirname(rereadSwitch()), name);
+			mkdirSync(dirname(earlier), { recursive: true });
+			writeFileSync(earlier, "all Ada\n");
+			const session = new Session();
+			session.line();
+			session.answers(LONG);
 
-		expect(session.ends()).toEqual({});
-		expect(session.draws(LONG)).toBe(LONG);
-	});
+			expect(session.ends()).toEqual({});
+			expect(session.draws(LONG)).toBe(LONG);
+		},
+	);
 
 	it("is any in a session no switch names", () => {
 		switchSays("s2 Ada\n");

@@ -347,6 +347,22 @@ fn changed_on_osprey_too(machine: &Machine) {
     held.keep().expect("osprey's change kept");
 }
 
+/// Holds that tern, once it and skiff talk over a link begun again,
+/// holds `last`, the README skiff wrote last, and that skiff's end
+/// told nobody the machine changed one.
+fn takes_homes_untold(skiff: &Machine, tern: &Machine, last: &str) {
+    let (held, told) = held_once_begun_again(skiff, tern);
+    assert_eq!(
+        held,
+        Some(as_tern_holds(skiff, tern, last)),
+        "tern holds the README skiff wrote last"
+    );
+    assert!(
+        told.is_empty(),
+        "and nobody is told it changed one: {told:?}"
+    );
+}
+
 /// What skiff's log says of a file counted past the count a reader
 /// named, past the file, the hypha, the worker and the counts.
 const SAID_PAST: &str = "this machine lost count of it, so its copy is counted past what the \
@@ -375,16 +391,7 @@ const SAID_UNKEPT: &str = "couldn't be kept here before this machine's copy is s
 #[test]
 fn a_reader_under_a_count_of_homes_gone_back_takes_homes_copy() {
     let (skiff, tern, last) = under_a_count_gone_back();
-    let (held, told) = held_once_begun_again(&skiff, &tern);
-    assert_eq!(
-        held,
-        Some(as_tern_holds(&skiff, &tern, &last)),
-        "tern holds the README skiff wrote last"
-    );
-    assert!(
-        told.is_empty(),
-        "and nobody is told it changed one: {told:?}"
-    );
+    takes_homes_untold(&skiff, &tern, &last);
 }
 
 // Only home counts its own changes, and a reader writes none of the
@@ -412,16 +419,7 @@ fn a_count_of_homes_gone_back_is_counted_past_the_one_a_reader_names() {
 fn a_reader_whose_link_ends_before_it_takes_homes_copy_takes_it_on_the_next() {
     let (skiff, tern, last) = under_a_count_gone_back();
     ends_as_skiff_counts(&skiff, &tern);
-    let (held, told) = held_once_begun_again(&skiff, &tern);
-    assert_eq!(
-        held,
-        Some(as_tern_holds(&skiff, &tern, &last)),
-        "tern holds the README skiff wrote last"
-    );
-    assert!(
-        told.is_empty(),
-        "and nobody is told it changed one: {told:?}"
-    );
+    takes_homes_untold(&skiff, &tern, &last);
 }
 
 // A reader's version that names a change of its own may hold what
@@ -532,16 +530,7 @@ fn a_reader_naming_a_third_machines_count_that_home_holds_takes_homes_copy() {
     let (skiff, tern, last) = under_a_count_gone_back();
     changed_on_osprey_too(&skiff);
     changed_on_osprey_too(&tern);
-    let (held, told) = held_once_begun_again(&skiff, &tern);
-    assert_eq!(
-        held,
-        Some(as_tern_holds(&skiff, &tern, &last)),
-        "tern holds the README skiff wrote last"
-    );
-    assert!(
-        told.is_empty(),
-        "and nobody is told it changed one: {told:?}"
-    );
+    takes_homes_untold(&skiff, &tern, &last);
 }
 
 // The same bytes under a higher count of home's are home's own copy,

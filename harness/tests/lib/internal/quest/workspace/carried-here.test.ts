@@ -9,13 +9,10 @@
 import {
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	realpathSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnExec } from "../../../../../lib/core/exec/index.ts";
@@ -26,6 +23,7 @@ import {
 	wouldStand,
 } from "../../../../../lib/internal/quest/workspace/carried-here.ts";
 import { CARRIED } from "../../../../../lib/internal/work-records.ts";
+import { scratchFolder } from "../../../../support/firings-scratch.ts";
 import {
 	disposeRepo,
 	freshRepo,
@@ -48,12 +46,14 @@ const RAN: GiveBackGit = {
 	fenced: false,
 };
 
+const scratch = scratchFolder("carried-here-");
 let root = "";
 let origin = "";
 let records = "";
 
 beforeEach(async () => {
-	root = realpathSync(mkdtempSync(join(tmpdir(), "carried-here-")));
+	// As the disk has it, which is how git names a worktree's folder.
+	root = realpathSync(scratch());
 	records = join(root, "cut");
 	mkdirSync(records);
 	origin = await freshRepo("origin");
@@ -61,7 +61,6 @@ beforeEach(async () => {
 
 afterEach(() => {
 	disposeRepo(origin);
-	rmSync(root, { recursive: true, force: true });
 });
 
 /** File the tree at `path` as an arrival does, in the folder that stands there. */

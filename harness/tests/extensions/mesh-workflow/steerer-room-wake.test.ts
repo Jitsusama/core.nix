@@ -86,7 +86,8 @@ describe("a room's wake", () => {
 		await one.look();
 		one.stop();
 
-		expect(one.sent, "a turn of its own").toEqual([undefined]);
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(one.sent, "a turn of its own").toEqual([{ deliverAs: "followUp" }]);
 		expect(passedIn(log)).toEqual([]);
 	});
 

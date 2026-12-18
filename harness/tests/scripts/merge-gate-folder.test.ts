@@ -75,7 +75,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			...judgedOnMain(),
 			"scripts/lent-check-run.sh": CHECK,
 			"scripts/pi-host.ts": "export const host = 1;\n",
-			"scripts/judged-by-main.txt": `${PKG}/scripts/**\n`,
+			"scripts/lanes-decided-by-main.txt": `${PKG}/scripts/**\n`,
 		};
 		await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
 		for (const [file, text] of Object.entries(files)) {
@@ -479,8 +479,8 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 
 		// The same gates, handed down what merge-gate.sh itself hands,
 		// where the check the head carries moves origin's main to a commit
-		// the head doesn't hold, of a script main's gate judges by.
-		it("ends 1, writing none, where main takes a script its gate judges by that the head doesn't hold while its gates run", {
+		// the head doesn't hold, of a script that decides what a lane runs.
+		it("ends 1, writing none, where main takes a script that decides what a lane runs, which the head doesn't hold, while its gates run", {
 			timeout: 60_000,
 		}, async () => {
 			const on = await judging();

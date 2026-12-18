@@ -5,15 +5,7 @@
  * pass over them, shared by the files those cases are told in.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { spawnExec } from "../../../../lib/core/exec/index.ts";
@@ -33,6 +25,7 @@ import type { NestedProcess } from "../../../../lib/internal/process/nested.ts";
 import { MACHINES_OWN } from "../../../../lib/internal/process/pid-namespace.ts";
 import type { TickFacts } from "../../../../lib/internal/process-ticks.ts";
 import { CARRIED } from "../../../../lib/internal/work-records.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 /** The session each case's tree was carried for. */
@@ -73,8 +66,10 @@ export let ran: string[][] = [];
 
 /** Makes each case of the file that calls it a machine of its own, and clears it after. */
 export function carriedPassRig(): void {
+	const scratch = scratchFolder("carried-swept-");
 	beforeEach(async () => {
-		root = realpathSync(mkdtempSync(join(tmpdir(), "carried-swept-")));
+		// As the disk has it, which is how git names a worktree's folder.
+		root = realpathSync(scratch());
 		records = join(root, "cut");
 		mkdirSync(records);
 		checkout = await freshRepo("checkout");
@@ -85,7 +80,6 @@ export function carriedPassRig(): void {
 
 	afterEach(() => {
 		disposeRepo(checkout);
-		rmSync(root, { recursive: true, force: true });
 	});
 }
 
@@ -112,6 +106,27 @@ export function filed(
 			sessions,
 			arrived: { stood: standsAs(path), carries: ["a-carry"] },
 			...more,
+		}),
+	);
+	return recordAt(key);
+}
+
+/**
+ * File the tree at `path` as the work tool does too, under a name of
+ * that tool's own, held by `sessions`.
+ */
+export function twinFiled(
+	path: string,
+	sessions: readonly string[] = [SESSION],
+): string {
+	const key = "worktree-app";
+	writeFileSync(
+		recordAt(key),
+		JSON.stringify({
+			identity: { key, shareable: false },
+			path,
+			providerId: "git-worktree",
+			sessions,
 		}),
 	);
 	return recordAt(key);

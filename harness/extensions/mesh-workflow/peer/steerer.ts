@@ -85,6 +85,7 @@ import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
 import { tookWake } from "./room-wake.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
+import { type Brought, createHanded } from "./steer-handed.ts";
 import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { toldInWords } from "./to-do-cleared.ts";
@@ -179,6 +180,7 @@ export function createSteerer(m: MeshState) {
 	let answering: (() => void) | undefined;
 	/** Words that ask no turn, handed over with none (no-turn.ts). */
 	const noTurn = createNoTurn(m);
+	const handed = createHanded(m);
 	/** Stop answering, so a reload's next steerer answers alone. */
 	const stopAnswering = () => {
 		answering?.();
@@ -209,23 +211,23 @@ export function createSteerer(m: MeshState) {
 	/**
 	 * The person's words from outside the window, as their own message:
 	 * a turn when idle, otherwise as steerDelivery says for a steer: into
-	 * the run under way for the person's talk, else once that run ends. A
+	 * the run under way for the person's talk, else once that run ends
+	 * (steer-handed.ts, which gives `brought` back where pi takes none). A
 	 * look's answer comes with no steer, and waits for the run to end.
 	 * Talk read into the run is said as a typed line is, and waits as one
-	 * does until pi reads it or the run settles, so a call that can move to the
-	 * background moves rather than hold it, running or started since
-	 * (lib/jobs).
+	 * does until pi reads it or the run settles, so a call that can move
+	 * to the background moves, running or started since (lib/jobs).
 	 */
 	const steered = (
 		text: string,
 		idle: boolean,
 		steer?: Pick<Steer, "now" | "text" | "act" | "from">,
+		brought?: Brought,
 	) => {
 		turned = true;
-		const afterRun = idle ? undefined : "followUp";
-		const deliverAs = steer ? steerDelivery(steer, idle) : afterRun;
+		const deliverAs = steer ? steerDelivery(steer, idle) : undefined;
 		if (deliverAs !== "steer") {
-			m.pi.sendUserMessage(text, deliverAs ? { deliverAs } : undefined);
+			handed.hand(text, idle, brought);
 			return;
 		}
 		// Marked before it is sent, so pi's reading it, however soon, clears
@@ -731,7 +733,7 @@ export function createSteerer(m: MeshState) {
 						...(at === undefined ? {} : { at }),
 					});
 				}
-				steered(said, idle, one);
+				steered(said, idle, one, { steer: one, inbox });
 			},
 			setAside: (inbox, names) => {
 				if (!m.ctx?.hasUI) return;

@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	scratchAtSeal,
 	scratchLeftElsewhere,
 	scratchRemoved,
 	scratchStays,
@@ -394,5 +395,68 @@ describe("scratchLeftElsewhere", () => {
 		expect(scratchLeftElsewhere(ID, [ranOn("osprey")], "osprey", env())).toBe(
 			undefined,
 		);
+	});
+});
+
+describe("scratchAtSeal", () => {
+	const SESSION = "01a19111-left";
+
+	it("says each folder with what it holds, and removes neither", () => {
+		const dir = join(root, ID);
+		mkdirSync(join(dir, "tmp"), { recursive: true });
+		writeFileSync(join(dir, "trace.jsonl"), "x");
+
+		expect(scratchAtSeal(ID, nobody, root, undefined)).toEqual({
+			scratch: { path: dir, holds: 2 },
+			temp: { path: join(dir, "tmp"), holds: 0 },
+		});
+		expect(existsSync(join(dir, "trace.jsonl")), `${dir} stands`).toBe(true);
+	});
+
+	it("says a temporary folder that lies apart, and no scratch folder where none stands", () => {
+		const temps = join(root, "quest-temp");
+		mkdirSync(join(temps, ID), { recursive: true });
+		writeFileSync(join(temps, ID, "scrap"), "x");
+
+		expect(scratchAtSeal(ID, nobody, join(root, "workspaces"), temps)).toEqual({
+			scratch: { path: join(root, "workspaces", ID) },
+			temp: { path: join(temps, ID), holds: 1 },
+		});
+	});
+
+	it("says both would stay while something works in one, as the removal leaves them", async () => {
+		const dir = join(root, ID);
+		mkdirSync(dir);
+		const busy = () => [7];
+
+		const read = scratchAtSeal(ID, busy, root, undefined);
+		const removal = await scratchRemoved(ID, undefined, holds(1), root, busy);
+
+		expect(read?.stays).toContain("still works in it");
+		expect(scratchStays(removal ?? ""), "the removal left it too").toBe(true);
+	});
+
+	it("says both would stay for a carry's settle, in the words the removal says", async () => {
+		const dir = join(root, ID);
+		mkdirSync(dir);
+		const owes = () => ({ owed: [{ session: SESSION, trees: 2 }], unread: 0 });
+
+		const read = scratchAtSeal(ID, nobody, root, undefined, owes);
+		const removal = await scratchRemoved(
+			ID,
+			undefined,
+			holds(1),
+			root,
+			nobody,
+			undefined,
+			owes,
+		);
+
+		expect(read?.stays).toContain(`Session ${SESSION} was carried`);
+		expect(removal).toContain(read?.stays ?? "nothing said");
+	});
+
+	it("says nothing of an id that names no scratch folder", () => {
+		expect(scratchAtSeal(null, nobody, root)).toBeUndefined();
 	});
 });

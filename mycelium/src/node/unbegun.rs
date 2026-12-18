@@ -492,11 +492,11 @@ impl<S: Store> Shared<S> {
     }
 
     /// Whether a start of `session` waits its turn here or runs it.
-    /// Turns end only as they are looked at, and once nothing waits
-    /// for one nothing else looks, so a turn its session is done with,
-    /// or whose minute is up, would say for good that a start of it
-    /// waits. They are passed only where one is held, since passing
-    /// them gives none a place that had none.
+    /// A turn whose hold lives ends only as the turns are looked at,
+    /// and once nothing waits for one nothing else looks, so a turn
+    /// its session is done with, or whose minute is up, would say for
+    /// good that a start of it waits. They are passed only where one
+    /// is held, since passing them gives none a place that had none.
     fn waits_its_turn(&self, session: &str) -> bool {
         let mut inner = self.lock();
         if inner.turns.holds(session) {
