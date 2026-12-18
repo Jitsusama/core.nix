@@ -6,7 +6,6 @@
  */
 
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -59,7 +58,7 @@ describe("a scratch's tmp/ brought across to the folder apart", () => {
 		expect(bringTempAcross(from, to)).toEqual([]);
 
 		expect(readlinkSync(join(from, "jiti"))).toBe("/somewhere/jiti");
-		expect(existsSync(join(to, "jiti"))).toBe(false);
+		expect(readdirSync(to)).toEqual([]);
 	});
 
 	it("leaves a name that stands in the folder apart already, both kept", () => {

@@ -340,11 +340,10 @@ export function questTempDir(
 	makeWorkspace(dir, folders);
 	const { tmp, passedOver } = makeQuestTemp(workspaceRoot, questId, tempsRoot);
 	if (tempsRoot) sayApart(questId, tmp, passedOver);
+	// Where it lies apart the `tmp/` takes nothing, so what is found
+	// there was left before it did: one look, as each command starts.
 	const own = questWorkspace(workspaceRoot, questId).tmp;
-	if (tmp !== own && !across.has(tmp)) {
-		across.add(tmp);
-		bringTempAcross(own, tmp);
-	}
+	if (tmp !== own) bringTempAcross(own, tmp);
 	shareJitiCache(tmp, jitiCache);
 	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
 	try {
@@ -362,13 +361,6 @@ export function questTempDir(
 	}
 	return tmp;
 }
-
-/**
- * The folders apart this process has brought across what their quests'
- * scratches still held in `tmp/` (temp-across.ts): once each, since
- * nothing writes there once `TMPDIR` leads apart.
- */
-const across = new Set<string>();
 
 /**
  * What was said of a `TMPDIR` that isn't as it should be, since it last

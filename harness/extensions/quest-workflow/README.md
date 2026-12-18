@@ -907,7 +907,7 @@ while it waits its turn leaves without running.
   account's alone that no group can write, nor any folder above it,
   which conclude and retire remove with the scratch and a carry
   takes nothing of. What the scratch folder's `tmp/` still holds
-  from before the link led there is moved into it, once a process:
+  from before the link led there is moved into it as a command starts:
   what the account made itself, no link, and never over a name that
   stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
