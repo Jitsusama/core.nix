@@ -1214,7 +1214,8 @@ The lines are:
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts names as that hold's
-   starter, which the other end writes
+   starter, or keeps as asking a start relayed there that began it
+   (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
    the machine lent, so its word is kept only of an address the hearing
