@@ -276,18 +276,23 @@ struct Seen {
     ended: bool,
 }
 
-/// One cgroup's `cgroup.events` and `cpu.stat`, none when it went as it
-/// was read.
+/// One cgroup's `cgroup.events` and, once its work has ended, its
+/// `cpu.stat`, none when it went as it was read. One with work in it keeps
+/// no idle clock, so what it used is never looked at: 170 scopes of
+/// running work were each asked it every look.
 fn state(cgroup: &Path) -> Option<(bool, Option<u64>)> {
     // A cgroup removed as it's read has nothing in it to ask.
     let events = fs::read_to_string(cgroup.join("cgroup.events")).ok()?;
+    if !ended(&events) {
+        return Some((false, None));
+    }
     // A cgroup whose processor time can't be read can't be shown idle, so
     // its clock never starts.
     let used = fs::read_to_string(cgroup.join("cpu.stat"))
         .ok()
         .as_deref()
         .and_then(used);
-    Some((ended(&events), used))
+    Some((true, used))
 }
 
 /// Every cgroup under `slice`, at every depth.

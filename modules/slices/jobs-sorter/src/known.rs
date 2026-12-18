@@ -66,14 +66,16 @@ impl Known {
     /// forgotten.
     pub fn look(
         &mut self,
-        found: Vec<(u32, Rc<Path>)>,
+        found: impl IntoIterator<Item = (u32, Rc<Path>)>,
         uptime: u64,
         evaluators: &[Evaluator],
         mut start: impl FnMut(u32) -> Option<u64>,
         mut words: impl FnMut(u32) -> Option<String>,
     ) -> Vec<Seen> {
-        let mut now = HashMap::with_capacity(found.len());
-        let mut seen = Vec::with_capacity(found.len());
+        let found = found.into_iter();
+        let most = found.size_hint().0;
+        let mut now = HashMap::with_capacity(most);
+        let mut seen = Vec::with_capacity(most);
         for (pid, scope) in found {
             if now.contains_key(&pid) {
                 continue;
@@ -148,10 +150,7 @@ mod tests {
         let starts = RefCell::new(Vec::new());
         let lines = RefCell::new(Vec::new());
         let seen = known.look(
-            found
-                .iter()
-                .map(|pid| (*pid, scope("work-1.scope")))
-                .collect(),
+            found.iter().map(|pid| (*pid, scope("work-1.scope"))),
             uptime,
             &[],
             |pid| {

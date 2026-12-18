@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::super::Shared;
 use super::Sensing;
 use crate::declared::Kind;
+use crate::node::worker::stands::says_parked;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wake::Parked;
@@ -36,7 +37,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// read, so a park stands too while the node's own mark says it
     /// kept the session's presence for a hold that is parked now and
     /// whose holder runs ([`super::super::worker::parks::kept_parks`]),
-    /// the session asked at the address that presence goes by. A
+    /// the session asked at the address that presence goes by; and
+    /// before that mark, while the session says it parked in a hold
+    /// the node marked to park ([`parks_owed`]). A
     /// marker is the park's own word, written
     /// before its process ends and cleared by the pi that wakes it, so
     /// a cell is held from then on, whatever its presence still says:
@@ -90,6 +93,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             })
             .collect();
         parks.extend(kept);
+        let owed = parks_owed(&sessions, &parked, &parks, || {
+            super::super::worker::parks::parking(&self.held, &mut listed)
+        });
+        parks.extend(owed);
         for session in &mut sessions {
             let stands =
                 parked.contains(&session.id) && parks.iter().any(|park| park.session == session.id);
@@ -110,4 +117,43 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         self.sensing.rousings.hold(roused.collect(), seq);
         (sessions, held)
     }
+}
+
+/// The parks owed of `sessions` among `parked` that no park of `parks`
+/// holds yet: each whose presence says it parked, woken by the hold
+/// the node names in it ([`says_parked`]), where that hold is among
+/// those `parking` reads as parked or marked to park
+/// ([`super::super::worker::parks::parking`]). A worker's session
+/// parks so: its hold marked, then its park said, and only once it
+/// quits the node's mark of the presence it keeps. Read by the
+/// harness's markers and that mark alone, a gathering between found
+/// no park, let its senses go, and held it by nothing from then on,
+/// as one that sensed nothing. The holds are read only where such a
+/// session stands.
+fn parks_owed(
+    sessions: &[Session],
+    parked: &BTreeSet<String>,
+    parks: &[Parked],
+    parking: impl FnOnce() -> std::collections::HashSet<String>,
+) -> Vec<Parked> {
+    let unheld: Vec<(&Session, &str)> = (sessions.iter())
+        .filter(|session| parked.contains(&session.id))
+        .filter(|session| !parks.iter().any(|park| park.session == session.id))
+        .filter_map(|session| {
+            let wake = session.presence.get("wake")?.as_str()?;
+            says_parked(&session.presence, wake).then_some((session, wake))
+        })
+        .collect();
+    if unheld.is_empty() {
+        return Vec::new();
+    }
+    let parking = parking();
+    (unheld.into_iter())
+        .filter(|(_, wake)| parking.contains(*wake))
+        .map(|(session, wake)| Parked {
+            session: session.id.clone(),
+            addresses: vec![session.address.clone()],
+            wake: wake.into(),
+        })
+        .collect()
 }

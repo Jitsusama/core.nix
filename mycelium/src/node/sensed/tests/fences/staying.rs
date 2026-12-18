@@ -45,7 +45,7 @@ fn asks_of_typed(
     fence: Option<Kind>,
 ) -> (Vec<Value>, Vec<String>) {
     let units: Vec<String> = units.iter().map(|unit| (*unit).to_owned()).collect();
-    let asked = Request::MachineSenses {
+    let asked = Request::MachineSenses(crate::wire::MachineSenses {
         machine: "wren".to_owned(),
         source: "typed".to_owned(),
         fences: (units.iter())
@@ -55,7 +55,7 @@ fn asks_of_typed(
         after: 0,
         ask: 0,
         opened: 0,
-    };
+    });
     match shared.answer(asked) {
         Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
         other => panic!("a worker machine's ask is answered what it senses: {other:?}"),
