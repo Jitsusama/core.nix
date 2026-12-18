@@ -154,7 +154,7 @@ fn merged(commit: &str, main: &str, fields: usize, (commits, merges): (usize, us
     format!(
         "the commits {} brings past main, {commits} of them, bear in {fields} of their \
          author's and committer's fields another address than main's own, or none, each in \
-         a merge among them, {merges} of them: a merge bears the address of whoever made \
+         a merge among its {merges} merge(s): a merge bears the address of whoever made \
          it, and one a host makes when asked to bring a branch up from its base bears the \
          host's; main's own is the one most of the last {READ} commits under origin's main \
          that are not merges bear, and `{}` names each commit's; write the head with no \
