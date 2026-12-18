@@ -259,7 +259,10 @@ pub(crate) fn let_go_before(folder: &Path, day: jiff::civil::Date) {
 }
 
 /// Removes each `<date>.jsonl` file in `folder` from more than `days`
-/// before `day`, leaving anything not named as a day.
+/// before `day`, leaving anything not named as a day and anything so
+/// named that is no plain file, a link or a folder, and says each
+/// that goes with the bytes it held, so the log tells what a node
+/// took off a disk.
 fn let_go_past(folder: &Path, day: jiff::civil::Date, days: i64) {
     let oldest = day.saturating_sub(jiff::Span::new().days(days));
     let Ok(entries) = fs::read_dir(folder) else {
@@ -268,11 +271,16 @@ fn let_go_past(folder: &Path, day: jiff::civil::Date, days: i64) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if named_day(&path).is_some_and(|named| named < oldest)
-            && let Err(error) = fs::remove_file(&path)
-        {
+        // What the entry itself is, never what a link leads to.
+        let plain = entry.metadata().ok().filter(fs::Metadata::is_file);
+        let Some(held) = plain.filter(|_| named_day(&path).is_some_and(|named| named < oldest))
+        else {
+            continue;
+        };
+        match fs::remove_file(&path) {
+            Ok(()) => said!("{} was let go, {} bytes", path.display(), held.len()),
             // An old day left costs disk, never what the day keeps.
-            said!("{} wasn't let go: {error}", path.display());
+            Err(error) => said!("{} wasn't let go: {error}", path.display()),
         }
     }
 }
