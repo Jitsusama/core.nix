@@ -15,6 +15,7 @@ import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { abortedPlanSaid } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanDriftIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
@@ -87,8 +88,9 @@ import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
  * Returns the plan id and its checkbox tallies when items remain
  * open, so conclude can warn rather than silently sealing a quest
  * with work still on its plan. Returns undefined when there is no
- * primary plan, it is unreadable, has no checkboxes, or is fully
- * checked.
+ * primary plan, it is unreadable, is sporulated, has no checkboxes,
+ * or is fully checked. An aborted plan's is said as what it is
+ * (lib/internal/quest/documents/plan-at-close.ts).
  */
 function primaryPlanDrift(
 	state: QuestState,
@@ -562,10 +564,20 @@ export async function sealLoadedQuest(
 	// workspace itself goes at the end, once what it records is read.
 	const reapedScratch = reapQuestScratchDir(state.questDir, state.scratchDir);
 	state.scratchDir = null;
+	// A close over a plan given up says so, why and what came in its
+	// place, in its Journey line and in what the session is answered.
+	const aborted =
+		action === "conclude" && questId
+			? abortedPlanSaid(
+					state.questDir,
+					questId,
+					ownChangesBeside(stateDir("looks")),
+				)
+			: undefined;
 	appendJourneyEntry(
 		state,
 		action === "conclude"
-			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
+			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.${aborted ? ` ${aborted}` : ""}`
 			: `Regressed the hypha: ${params.reason?.trim()}.`,
 	);
 	for (const path of pruned) {
@@ -622,7 +634,9 @@ export async function sealLoadedQuest(
 		}
 	}
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;
-	if (drift) {
+	if (aborted) {
+		message += ` ${aborted} Say that in the reply that tells the person of this close.`;
+	} else if (drift) {
 		const open = drift.total - drift.done;
 		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); autolysed anyway.`;
 	}

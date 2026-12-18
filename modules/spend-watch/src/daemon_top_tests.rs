@@ -2,11 +2,11 @@
 //! Spend split where the account rents, and a session's turns priced
 //! by what the pass learned.
 
-use super::rent_tests::{Quiet, config_at};
+use super::rent_tests::{Quiet, config_at, sampled};
 use super::{Steps, Told, armed, pass};
 use crate::history::History;
 use crate::interface::Hub;
-use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+use crate::logs::{Event, Turn};
 use crate::status::Writer;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
@@ -34,40 +34,17 @@ fn heard(hub: &Arc<Hub>, line: &str) -> Value {
 /// A config that rents one machine at two dollars an hour, sampled a
 /// quarter of an hour apart, under `dir`.
 fn renting(dir: &std::path::Path) -> crate::config::Config {
-    let samples = dir.join("samples.jsonl");
-    let listed = |at: &str| {
-        json!({"at": at, "machines": [
-            {"name": "rent-a", "state": "RUNNING", "shape": "big", "disks": []},
-        ]})
-        .to_string()
-    };
-    let lines = [
-        listed("2026-10-14T14:05:00Z"),
-        listed("2026-10-14T14:20:00Z"),
-    ];
-    std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
-    config_at(dir, json!({"samples": samples, "shapes": {"big": 2.0}}))
+    config_at(
+        dir,
+        json!({"samples": sampled(dir), "shapes": {"big": 2.0}}),
+    )
 }
 
 /// The session's one turn today, of ten dollars at list.
 fn turn() -> Turn {
     Turn {
-        session: SESSION.into(),
-        at: NOW - 600.0,
         model: "opus".into(),
-        provider: "p".into(),
-        kind: Kind::Agent,
-        tokens: Tokens::default(),
-        cost: Cost {
-            total: 10.0,
-            ..Cost::default()
-        },
-        quest: None,
-        budget: None,
-        gap: None,
-        rebuilt: 0.0,
-        rebuilt_cost: 0.0,
-        cause: None,
+        ..crate::collection::over_tests::turn_of(SESSION, NOW - 600.0, 10.0)
     }
 }
 

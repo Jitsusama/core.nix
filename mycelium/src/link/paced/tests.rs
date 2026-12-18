@@ -296,3 +296,47 @@ fn what_the_person_waits_on_goes_at_once_where_a_step_waits_on_the_pace() {
         "a presence going at once is held back"
     );
 }
+
+// Every link of a machine is handed the one body its store keeps of a
+// session, or the one cut its links keep of it, and the links that
+// read it alike send the same of it. A machine of forty links once
+// kept what far ends read of every session forty times over, so that
+// is kept once for them all.
+#[test]
+fn links_that_read_a_body_alike_keep_one_read_of_it() {
+    let (mut tern, mut wren, mut gull) = (Pacing::default(), Pacing::default(), Pacing::default());
+    let footer = json!({"drawn": true});
+    let body = json!({"session": "s", "at": "18:00:01", "step": "a", "footer": footer});
+    let body = Arc::new(body);
+    let ours = tern.read("s", &body, Worker);
+    let theirs = wren.read("s", &body, Worker);
+    assert!(
+        Arc::ptr_eq(&ours, &theirs),
+        "two links that read a body as a worker does kept a read of it each"
+    );
+    assert_eq!(
+        gull.read("s", &body, Whole).get("step"),
+        Some(&json!("a")),
+        "a link that reads it whole was given what a worker reads of it"
+    );
+
+    // The status line is read as said only by a link whose far
+    // end's viewers show the session, so that link's read is its own.
+    wren.watches("s", true);
+    let drawn = wren.read("s", &body, Worker);
+    let plain = tern.read("s", &body, Worker);
+    assert_eq!(
+        (drawn.get(FOOTER), plain.get(FOOTER)),
+        (Some(&footer), Some(&Value::Null)),
+        "a footer is read as said by the link whose viewers show its session, and by no other"
+    );
+
+    // Nothing but the links that hold a read keeps it.
+    let kept = Arc::downgrade(&ours);
+    drop((tern, wren, gull));
+    drop((ours, theirs, drawn, plain));
+    assert!(
+        kept.upgrade().is_none(),
+        "a read no link holds is still kept"
+    );
+}

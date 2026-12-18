@@ -2955,7 +2955,28 @@ other end's, that end holds it from then at the version the settling
 node took it at, said back, so a wait for the quest to reach it reads
 the file held, and what it changes next is a change to that one copy. A
 copy cut short on one end reads as one not yet added to, so it comes
-back whole. A copy beside from an
+back whole.
+
+A machine alone counts its own changes of a file. So a node that hears
+another node, neither having made the other, name its own count of a
+file above the one it holds has lost count of it: its ledger went back,
+or began anew over files its disk holds. The other's copy reads as
+the newer and is taken whole, over whatever this machine wrote since.
+But the journey, the log and a day's journal, whose entries are only
+ever added, are joined instead, by the node that lost count, whichever
+settles files written apart: each entry of either copy is kept once,
+newest first, a log's lines by their times and as many as the harness
+keeps. The joined file is held at a version newer than both, so the
+other node takes it, and the node's log says so each time. Where the
+two can't be joined with nothing lost (text above the first entry that
+only one holds, a copy that ends short of a line's end, or one that is
+no text), and where the other's holds every entry of this machine's,
+the other's is taken whole as any other file is. A README is
+not joined so, since a join could bring back a status or an item the
+later text took out: the other's is taken whole, which is known wrong
+where this machine's is the later.
+
+A copy beside from an
 earlier clash may be the only one of what it holds, so a later copy is
 written over it only where it begins with it, and so holds all it held;
 any other goes beside under a name of its own,
@@ -3191,7 +3212,19 @@ the quest to write or as a seat, as far as the first that doesn't
 say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
-the machine holds each at that version or newer. A git clone and a
+the machine holds each at that version or newer. A worker given a
+session on the quest is held to a README above only for a copy of
+it: one that the ledger of the quest above names the worker as
+holding, by the copy of this machine's that the worker last said
+it held, kept once it names another, is neither waited for nor
+counted where the worker's copy is not this machine's, and is
+named in `above_behind`. A quest above is written by its own session and
+crosses by its own share, and a session reads whichever copy its
+machine holds. A README above that the worker never said it held
+is lacked as any file, and so is each README above for a worker
+given the quest to write. KNOWN WRONG: a copy the worker removed
+after saying it held one is counted as held, and a session that
+arrives there reads the copy its carry brought. A git clone and a
 deletion aren't waited on. It looks as a ledger it reads moves on
 this machine, the quest's own or that of a quest above it, and a
 quarter of a second after its last look where none does or its
@@ -3255,7 +3288,10 @@ the quest was offered:
   how many there are as `cut_there_in_all`: the worker's own writer
   emptied it, and what it writes there next is taken. One it cut
   from a copy this machine has changed since is lacked as any file
-  behind is;
+  behind is. A README above that a worker given a session holds
+  another copy of is left out of `files` and named in
+  `above_behind`, by its key, and a share held so says on stderr
+  which, for the log of whatever asked it;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the

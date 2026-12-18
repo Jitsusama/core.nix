@@ -414,10 +414,10 @@ controls tailored for each device, though of course, they should also be
 cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
-`net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats, TVs, game consoles, printers and locks in the
-record, as `net status` shows the network; `home devices NAME` shows one, its controls
-first, then what it says now, then its entry on the network (`net
+`net home`, where the network's help leads to it; `SKILL.md` teaches it
+to pi. `home` typed bare, or `home devices`, lists each device of the
+house in the record, as `net status` shows the network; `home devices
+NAME` shows one, its controls first, then what it says now, then its entry on the network (`net
 devices NAME`), whose page ends with the line back to its place, so
 each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
@@ -495,13 +495,12 @@ NAME heat 21` does, and a TV's key or app act run as that very line,
 `home devices ID press KEY` or `apps open APP`, through Home's own
 commands with no terminal, so the row does what the command does. One
 device's acts are made one at a time, each starting from the house as
-the act before it left it, and another device's don't wait on them. A TV's power set takes the step
+the act before it left it. A TV's power set takes the step
 `home devices ID power` takes, which asks the TV now and presses its
 power key only while it says it's on, since the key turns it either way,
 then reads it until it stops saying so, under a turn per TV; what the
 record says decides nothing. The daemon keeps what the step came to
-itself, since the kit's ending holds no answer a command writes, and
-journals its line, `net: home: ID: LINE`, so a standby that pressed
+itself and journals its line, `net: home: ID: LINE`, so a standby that pressed
 nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
@@ -534,11 +533,12 @@ read-only. Its tests read net's slice of it, `tests/words.json`, which
 `the-daemons-test-the-launchers-words` holds to the launcher's own.
 
 The socket lends the house's pairings to whatever reaches it. A session
-pi fences reaches it only where its fence binds `%t/daemons`, and the
+pi fences reaches it only where the machine lets net's socket through;
+there a typed act asks it as a row does (`src/home/through.rs`,
+`net.asked/1`), any remote key but power. The
 sites' gate (../local-sites/src/gate.rs) passes a page only `hello`,
 `watch`, `unwatch`, `list`, `get`, `health` and `act`, never `home`. Any
-other program his account runs reaches it as it reaches `home`, which is
-why every act is told.
+program of his account reaches it as `home` does, so every act is told.
 
 Every act is told to a journal with who asked it and how it ended
 (`src/home/told.rs`), since any program his account runs can set the

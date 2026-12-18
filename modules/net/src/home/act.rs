@@ -1,4 +1,5 @@
-//! The asks Home's rows send back to net's daemon (src/home/rows.rs): a
+//! The asks Home's rows send back to net's daemon (src/home/rows.rs), as a
+//! command typed in a fence asks them too (src/home/through.rs): a
 //! change, `{ "ask": "home", "do": "set", "device", "control", "to" }`,
 //! a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`,
 //! or a TV's app opened or closed, `{ "ask": "home", "do": "open", "device",
@@ -46,6 +47,25 @@ const CONTROLS: [&str; 5] = ["mode", "heat", "cool", "power", "bolt"];
 /// of the launcher's own, since a row moves the launcher's cursor, not the
 /// TV's.
 pub const PRESSED: [&str; 4] = ["volume-up", "volume-down", "play", "pause"];
+
+/// The keys an ask may press: the remote's, as a command typed in a fence
+/// asks them of the daemon (through.rs), but its power key, since power is
+/// set, as on or standby, rather than turned over.
+const REMOTE: [&str; 13] = [
+    "volume-up",
+    "volume-down",
+    "mute",
+    "home",
+    "source",
+    "back",
+    "ok",
+    "up",
+    "down",
+    "left",
+    "right",
+    "play",
+    "pause",
+];
 
 /// An act a row asks: a control set to a value, or a key pressed.
 #[derive(Debug, PartialEq, Eq)]
@@ -183,7 +203,7 @@ fn parsed(asked: &Value) -> Option<Asked<'_>> {
         }
         ("press", device) => {
             let key = field("key")?;
-            PRESSED
+            REMOTE
                 .contains(&key)
                 .then_some(Asked::Press { device, key })
         }

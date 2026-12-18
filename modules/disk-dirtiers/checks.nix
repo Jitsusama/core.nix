@@ -13,14 +13,32 @@ onLinux {
   # and command name, most pages first, keeps the name of a cgroup that ended
   # during the count, sums what a cgroup never seen dirtied by command, sums
   # all past the first forty, says beside them who made the index's blocks be
-  # copied where that tracer's counts are given, and fails with no file where
-  # it can't count (tests/dirtiers-test.py), as the program itself, built.
-  # Each tracer is stood in for by its counts as it prints them, since a
-  # build can't trace.
+  # copied where that trace's counts are given, names the syncs' folders to
+  # two hundred and fifty, and fails with no file where it can't count
+  # (tests/dirtiers-test.py), as the program itself, built. The tracer is
+  # stood in for by its counts as it prints them, since a build can't trace.
   disk-dirtiers-are-named-most-first =
     pkgs.runCommandLocal "disk-dirtiers-are-named-most-first" { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/dirtiers-test.py} ${pkgs.callPackage ./package.nix { }}/bin/disk-dirtiers-lay
+        touch $out
+      '';
+
+  # The unit's script runs one tracer over both traces and tells the pages'
+  # counts from the index's by where each stands in what it printed, so a
+  # command named to read as the other kind's count is counted as its own;
+  # where the index can't be traced it counts the pages alone and says so,
+  # and where nothing can be it fails and leaves no file
+  # (tests/as-root-test.py). The tracer is stood in for by a program that
+  # waits to be interrupted and prints made-up counts, since a build can't
+  # trace.
+  disk-dirtiers-count-both-with-one-tracer =
+    pkgs.runCommandLocal "disk-dirtiers-count-both-with-one-tracer"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/as-root-test.py} ${./dirtiers-as-root.sh} \
+          ${pkgs.callPackage ./package.nix { }}/bin/disk-dirtiers-lay \
+          ${./dirtied.bt} ${./index.bt}
         touch $out
       '';
 

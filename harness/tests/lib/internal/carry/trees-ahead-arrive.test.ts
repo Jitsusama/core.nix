@@ -9,6 +9,7 @@
 
 import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { standsAhead } from "../../../../lib/internal/carry/trees-ahead-mark.ts";
@@ -20,7 +21,11 @@ import {
 } from "./support/cut-ahead.ts";
 import { bareOrigin, exec, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
-import { standing, worktreesCarried } from "./support/worktrees-carried.ts";
+import {
+	saidOfTree,
+	standing,
+	worktreesCarried,
+} from "./support/worktrees-carried.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -56,6 +61,60 @@ function making() {
 	return { through, made };
 }
 
+/**
+ * An exec that holds the first git run in the tree `held` until one
+ * has checked the tree `other` out on its branch, and says which
+ * came first: that, or the few seconds it waits at most.
+ */
+function holdingUntilSettled(held: string, other: string) {
+	let settled = () => {};
+	const checkedOut = new Promise<"the other tree settled">((resolve) => {
+		settled = () => resolve("the other tree settled");
+	});
+	let first: Promise<string> | undefined;
+	const through: Exec = async (command, args) => {
+		if (args.includes(held) && first === undefined) {
+			first = Promise.race([
+				checkedOut,
+				later(5000, "nothing else went meanwhile", { ref: false }),
+			]);
+			await first;
+		}
+		const ran = await exec(command, args);
+		if (args.includes(other) && args.includes("checkout")) settled();
+		return ran;
+	};
+	return { through, released: () => first };
+}
+
+/**
+ * An exec that keeps, for each git `marks` names, how many gits
+ * naming the tree `beside` were going as it began, and holds the
+ * first git naming `beside` a moment so that one let through too
+ * soon would meet it.
+ */
+function meeting(beside: string, marks: (args: readonly string[]) => boolean) {
+	const going = new Set<readonly string[]>();
+	const met: number[] = [];
+	let held = false;
+	const through: Exec = async (command, args) => {
+		if (marks(args)) {
+			met.push([...going].filter((one) => one.includes(beside)).length);
+		}
+		going.add(args);
+		try {
+			if (args.includes(beside) && !held) {
+				held = true;
+				await later(300);
+			}
+			return await exec(command, args);
+		} finally {
+			going.delete(args);
+		}
+	};
+	return { through, met };
+}
+
 /** The folder git keeps for the worktree `name` of `checkout`. */
 const entryOf = (checkout: string, name: string) =>
 	join(checkout, ".git", "worktrees", name);
@@ -89,6 +148,66 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 		expect(await git(join(home, TREES, "app-2"), "status", "--porcelain")).toBe(
 			"M README.md",
 		);
+	}, 60_000);
+
+	it("takes each up beside the others, waiting out no tree's turn", async () => {
+		const { from, heads, home } = await cutAheadOf(2);
+		const { through, released } = holdingUntilSettled(
+			join(home, TREES, "app-0"),
+			join(home, TREES, "app-1"),
+		);
+
+		const arrived = await arriveAt(home, from, through);
+
+		expect(await released(), "what the first tree's git waited out").toBe(
+			"the other tree settled",
+		);
+		expect(arrived.whole, "everything came").toBe(true);
+		expect((await standing(home, "app-0")).head).toBe(heads[0]);
+		expect((await standing(home, "app-1")).head).toBe(heads[1]);
+	}, 60_000);
+
+	it("cuts no tree while one cut ahead is taken up or given its commits", async () => {
+		const origin = await bareOrigin(made);
+		const { from, heads, handed } = await carriedWorktrees(origin, 3);
+		const { home } = await arrivingHome(origin);
+		await cuttingAhead(made, home, from).cut(namedAhead(handed).slice(0, 1));
+		const { through, met } = meeting(
+			join(home, TREES, "app-0"),
+			(args) => args.includes("worktree") && args.includes("add"),
+		);
+
+		const arrived = await arriveAt(home, from, through);
+
+		expect(
+			met,
+			"gits in the tree cut ahead, as each of the two was cut",
+		).toEqual([0, 0]);
+		expect(arrived.whole, "everything came").toBe(true);
+		expect((await standing(home, "app-0")).head).toBe(heads[0]);
+	}, 60_000);
+
+	it("takes one that brings other branches up in a turn of its own", async () => {
+		const { from, heads, home } = await cutAheadOf(2);
+		saidOfTree(from, 1, { others: { branches: [] } });
+		const plain = join(home, TREES, "app-0");
+		const { through, met } = meeting(plain, (args) =>
+			args.includes(join(home, TREES, "app-1")),
+		);
+
+		const arrived = await arriveAt(home, from, through);
+
+		expect(arrived.whole, "everything came").toBe(true);
+		expect(
+			met.length,
+			"gits in the tree that brings other branches",
+		).toBeGreaterThan(4);
+		expect(
+			met.filter((beside) => beside > 0),
+			"those of them that began while a git went in the other tree",
+		).toEqual([]);
+		expect((await standing(home, "app-0")).head).toBe(heads[0]);
+		expect((await standing(home, "app-1")).head).toBe(heads[1]);
 	}, 60_000);
 
 	it("takes up those cut ahead and makes the others, where only some were", async () => {

@@ -141,7 +141,7 @@ describe("the table the package ships", () => {
 		);
 		expect(first).toEqual({
 			build: "anthropic/claude-fable-5-2:high",
-			find: "anthropic/claude-opus-5-5:high",
+			find: "openai/gpt-6.3-astra:high",
 			lead: "anthropic/claude-opus-5-5:high",
 			config: "anthropic/claude-opus-5-5:medium",
 			report: "anthropic/claude-opus-5-5:high",
@@ -155,17 +155,24 @@ describe("the table the package ships", () => {
 			const resolved = resolveRole(table, role, only("anthropic"));
 			expect(resolved.candidate?.provider, role).toBe("anthropic");
 		}
+		expect(
+			resolveRole(table, "find", only("anthropic")),
+			"finding falls to Opus and names what it passed",
+		).toMatchObject({
+			candidate: { id: "claude-opus-5-5", level: "high" },
+			passed: ["openai/gpt-6.3-astra:high"],
+		});
 	});
 
-	// Finding names Opus first, since the move up at a compaction reaches
-	// only a session on the Anthropic messages API and finding out is
-	// work that turns to building. Astra stays second, for a machine
-	// that can't ask Opus.
-	it("runs finding on Astra, naming Opus as passed, on a machine with OpenAI's models alone", () => {
+	// Finding names Astra first, which was marked higher at finding out,
+	// and a session started on it is moved up to what building runs on
+	// as one started on Opus is, once its work turns to building: pi's
+	// own summariser, which writes for it, names the kind too.
+	it("runs finding on Astra, passing nothing, on a machine with OpenAI's models alone", () => {
 		expect(resolveRole(table, "find", only("openai"))).toMatchObject({
 			candidate: { provider: "openai", id: "gpt-6.3-astra", level: "high" },
-			rank: 1,
-			passed: ["anthropic/claude-opus-5-5:high"],
+			rank: 0,
+			passed: [],
 		});
 	});
 
