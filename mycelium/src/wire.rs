@@ -944,17 +944,7 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
-    /// Search what this machine's sessions wrote, as the node of the
-    /// linked machine `from` asks for the person, answered
-    /// [`Response::Recalled`] by this machine's reader alone: a node
-    /// asks no other machine on. Only the end of the link to `from`
-    /// is to ask it. The request proves nothing of who asks, so a
-    /// node answers it only where it keeps which machine made it and
-    /// would take a start the same asker relayed in these words as
-    /// that maker's ([`Request::Relayed`]). A machine that keeps no
-    /// maker answers none, so no agents' machine is answered what the
-    /// sessions of the person's own machine wrote. A variant of its own: a
-    /// node too old to know it refuses it whole.
+    /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
     /// of the machine that runs it says them: this machine's, or
