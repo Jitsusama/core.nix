@@ -316,8 +316,9 @@ would miss what another binds over it.
   `.config` leads when it is a link out of the home folder, or where
   a link in the home's `.config` leads. pi reads the commands a push
   runs from its folder there, git outside the fence its settings
-  from its own and nix its plugins from its own, so those three are
-  made before the fence, kept read-only at their real paths as the
+  from its own, nix its plugins from its own and the fence's default
+  the machine's declaration from the node's (`mycelium`), so those
+  four are made before the fence, kept read-only at their real paths as the
   home's `.config` is, and the folders above them pinned, which a
   command inside can then neither move nor remove ("Device or
   resource busy"): ask for that outside the fence. The rest of such
