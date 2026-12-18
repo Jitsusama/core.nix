@@ -44,10 +44,54 @@ pub(super) fn retime(file: &fs::File, at: SystemTime) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::time::{Duration, SystemTime};
+    use std::time::Duration;
 
-    use super::super::Folder;
+    use super::super::{Folder, stamp_at};
+    use super::*;
+
+    // Its own fault: a stamp taken for one given a time alone though
+    // its written time stands, as a file given another owner is, or
+    // though its length, mode, inode or count of names moved with
+    // it, as a file written or replaced is.
+    #[test]
+    fn a_stamp_is_retimed_as_another_only_where_its_written_time_alone_moved() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("one.json"), "{}").expect("laid");
+        let one = (stamp_at(&dir.path().join("one.json")).expect("looked at")).expect("there");
+        let retimed = Stamp {
+            modified: one.modified + 1,
+            changed: one.changed + 1,
+            ..one
+        };
+        assert!(one.retimed_as(&retimed), "its times alone moved");
+        assert!(!one.retimed_as(&one), "nothing moved");
+        let changed = Stamp {
+            changed: one.changed + 1,
+            ..one
+        };
+        assert!(!one.retimed_as(&changed), "its written time stands");
+        let others = [
+            Stamp {
+                len: one.len + 1,
+                ..retimed
+            },
+            Stamp {
+                mode: one.mode ^ 0o100,
+                ..retimed
+            },
+            Stamp {
+                inode: one.inode + 1,
+                ..retimed
+            },
+            Stamp {
+                names: 2,
+                ..retimed
+            },
+        ];
+        for other in others {
+            assert!(!one.retimed_as(&other), "more than its times: {other:?}");
+        }
+    }
 
     // Its own fault: a file given its written time alone, which the
     // system tells a watch of as of a write.

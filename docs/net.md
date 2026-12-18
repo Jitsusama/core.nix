@@ -888,15 +888,24 @@ that folder, one or more; a file with that line where no such path is lets
 no head by either, so a list on a main whose run runs no test weighs nothing.
 That main's `harness` is origin's main's still, or it is a commit origin's
 main was at since the head left it, since which main has moved no path of
-`harness/` that the head moved, those given to the rules alone or to their
-tests among them:
+`harness/` that the head moved, those given to their tests among them, but
+the ones main's list gives to the rules alone:
 on 16 December every landing under `harness/` sent each head waiting beside
 it back for another run, and twelve were passed by hand on a run made with
-an older main. Either way main has moved none of the paths its list names
+an older main. A path given to the rules alone that main moved again since
+the run, and the head moved too, let the run go until 18 December, when a
+head was turned back for a folder's note main moved after its run of eleven
+minutes had passed, main having moved the folder six times meanwhile. Such
+a run now stands, and the yes names each such path and says the rules ran
+before main moved it again and not since. Either way main has moved none of
+the paths its list names
 since the run's main, and the pass beside it is held only to a base that
-main holds. Two things are given up for that, which the net after the merge
-is the first to see: a rule that reads the folder whole and fails only on
-the head's files beside a later landing's, and a judge that is no rule (a
+main holds. Three things are given up for that, which the net after the
+merge is the first to see: a rule that reads the folder whole and fails only
+on the head's files beside a later landing's; a rule that fails only on what
+git makes of the head's copy and main's newer one of a path given to the
+rules alone (two rows for one file, an order, a count), over which no rules
+ran; and a judge that is no rule (a
 script of the gate's, a linter's config) moved between the pass's base and
 the run's main, which never ran against the head. With no such run it is
 refused before any pass is read and told to be made again on main. What

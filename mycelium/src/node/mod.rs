@@ -13604,7 +13604,7 @@ impl<S: Store> Shared<S> {
     /// no link rests by it. Read one after another, as
     /// [`Self::business`] reads its own.
     fn rests(&self) -> crate::wire::Rests {
-        self.rests_at(jiff::Timestamp::now())
+        rests::looked(self.rests_at(jiff::Timestamp::now()), self.shares.as_ref())
     }
 
     /// The machines the carries this node asks of other nodes, and
@@ -67552,9 +67552,9 @@ esac
         );
     }
 
-    /// Waits, no longer than ten seconds, until `done`.
+    /// Waits, no longer than [`PATIENCE`], until `done`.
     async fn eventually(what: &str, done: impl Fn() -> bool) {
-        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        let waited = tokio::time::timeout(PATIENCE, async {
             while !done() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }

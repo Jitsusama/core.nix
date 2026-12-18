@@ -13,11 +13,14 @@ import {
 	renameSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { pidNamespaceHere } from "../../../../lib/internal/process/pid-namespace.ts";
 
 const STAGE = "../../../../lib/internal/carry/stage.ts";
 const HANDOVER = "../../../../lib/internal/carry/handover.ts";
@@ -191,8 +194,17 @@ describe("staging a carry", () => {
 // A start about to take a done file's name away asks this first: a
 // staging folder is judged by whether its owner's done file stands.
 describe("finishing the carries staged for a handover, with no carry of its own", () => {
-	/** A staging folder a carry of `owner` whose process is gone left, holding an earlier done file. */
-	const leftBy = (stage: StageModule, into: string, owner: string) => {
+	/**
+	 * A staging folder a carry of `owner` whose process is gone left,
+	 * holding an earlier done file; `pidSpace` is the pid namespace its
+	 * record names, this process's own unless a case names another.
+	 */
+	const leftBy = (
+		stage: StageModule,
+		into: string,
+		owner: string,
+		pidSpace: string | undefined = pidNamespaceHere(),
+	) => {
 		const left = join(stage.stagingOf(into), "carrying-left");
 		mkdirSync(join(left, ".before"), { recursive: true });
 		writeFileSync(join(left, ".before", `${owner}.done.json`), "earlier\n");
@@ -203,6 +215,7 @@ describe("finishing the carries staged for a handover, with no carry of its own"
 				owner,
 				machine: hostname(),
 				pid: spawnSync(process.execPath, ["-e", ""]).pid,
+				pidSpace,
 				placed: [`${owner}.done.json`, "g.bundle"],
 			}),
 		);
@@ -243,6 +256,77 @@ describe("finishing the carries staged for a handover, with no carry of its own"
 		expect(readdirSync(stage.stagingOf(into)), "staged still").toEqual([]);
 		expect(readdirSync(into)).toEqual(["s-g.done.json"]);
 		expect(readFileSync(join(into, "s-g.done.json"), "utf8")).toBe("earlier\n");
+	});
+
+	// Each pi on a cloud room, and each fenced command, counts its pids
+	// apart: a live carry's pid names nobody to a process outside.
+	it("leaves a carry whose process is counted in another pid namespace, while its record is fresh", async () => {
+		const into = handover();
+		const stage = await copyOfStage();
+		writeFileSync(join(into, "g.bundle"), "carried\n");
+		const left = leftBy(stage, into, "s-g", "pid:[1]");
+
+		stage.finishStaged(into);
+
+		expect(existsSync(left), "its staging folder stands").toBe(true);
+		expect(readdirSync(into), "and what it placed stays").toEqual(["g.bundle"]);
+	});
+
+	it("leaves a carry whose record names no pid namespace, as an older harness wrote it, while it is fresh", async () => {
+		const into = handover();
+		const stage = await copyOfStage();
+		writeFileSync(join(into, "g.bundle"), "carried\n");
+		const left = leftBy(stage, into, "s-g", "");
+		const record = join(left, ".carry.json");
+		const { pidSpace: _none, ...older } = JSON.parse(
+			readFileSync(record, "utf8"),
+		) as Record<string, unknown>;
+		writeFileSync(record, JSON.stringify(older));
+
+		stage.finishStaged(into);
+
+		expect(
+			existsSync(left),
+			"left where this process is in a pid namespace, finished where it is in none",
+		).toBe(pidNamespaceHere() !== undefined);
+	});
+
+	it("finishes a carry of another pid namespace once its record is old", async () => {
+		const into = handover();
+		const stage = await copyOfStage();
+		writeFileSync(join(into, "g.bundle"), "carried\n");
+		const left = leftBy(stage, into, "s-g", "pid:[1]");
+		const old = (Date.now() - stage.STAGED_APART_RUNS_MS - 60_000) / 1000;
+		for (const path of [join(left, ".carry.json"), join(left, ".before"), left])
+			utimesSync(path, old, old);
+
+		stage.finishStaged(into);
+
+		expect(readdirSync(stage.stagingOf(into)), "staged still").toEqual([]);
+		expect(readdirSync(into), "what it replaced is back").toEqual([
+			"s-g.done.json",
+		]);
+	});
+
+	// A carry writes its record as it begins and as it places, with
+	// all its packing between: the record alone would call a long
+	// carry left, and the next would finish it under itself.
+	it("leaves a carry of another pid namespace whose record is old, while a file it stages is written", async () => {
+		const into = handover();
+		const stage = await copyOfStage();
+		writeFileSync(join(into, "g.bundle"), "carried\n");
+		const left = leftBy(stage, into, "s-g", "pid:[1]");
+		const old = (Date.now() - stage.STAGED_APART_RUNS_MS - 60_000) / 1000;
+		for (const path of [join(left, ".carry.json"), join(left, ".before"), left])
+			utimesSync(path, old, old);
+		// Written after: the folder's own time moves with it.
+		writeFileSync(join(left, "next.bundle"), "being packed\n");
+		utimesSync(left, old, old);
+
+		stage.finishStaged(into);
+
+		expect(existsSync(left), "its staging folder stands").toBe(true);
+		expect(readdirSync(into), "and what it placed stays").toEqual(["g.bundle"]);
 	});
 
 	it("reads nothing through a staging folder that is a link", async () => {

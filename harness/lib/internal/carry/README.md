@@ -20,6 +20,14 @@ one of them that lies where no arrival takes a tree and the place
 its carry names it at, `handed-name.ts` for what a tree's files
 and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
+`pack-parked.ts` for a session packed where it lies parked, by its
+node and with no pi started, so that it lands parked,
+`parked-along.ts` for what of its park goes beside its done file and
+what the done file says of it, `pack-parked-asked.ts` for the two
+words that ask the pack, `--parked` and `--hypha`, and
+`park-retired.ts` for the park it left here retired once it stands
+where it went, by `settle --retire`, the last program of its hold,
+which its node tells the park's moment with `--parked-at`,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
@@ -320,7 +328,11 @@ holds, let go once its landing says it holds all of it,
 letting-go to rest on, `settle-scratch-here.ts` for that asking
 by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the
-landing's word it was handed and the archive that word names),
+landing's word it was handed and the archive that word names, and
+`settle-arrive-apart.ts` for the marks that keep a settle and an
+arrival of one session from working this machine at once: a settle
+lets nothing go while an arrival is under way, and an arrival waits
+for a settle to end),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

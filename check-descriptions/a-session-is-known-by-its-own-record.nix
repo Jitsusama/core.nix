@@ -66,6 +66,16 @@
   at most, and what is read for it said as the file a portal there would write, never as its
   portal's, with the cause where none is read, while each line for a portal the launcher
   opened or one typed in his own terminal stays as it was;
+  and while a layer of the shell's holds his keys, the launcher, the talk line, a question
+  of polkit's or the askpass's or the region picker, a new want rings whichever window is
+  beneath, its own or a portal on its cell, the line under its bell naming the layer and
+  that window, and is spared as ever with none up or one come and gone, one from beneath it
+  and the same want reaching again still ringing nothing, an answer of his turned back or
+  let go ringing there too, and its notice standing until the last layer gives the keys
+  back onto its window; and one that comes behind the lock sounds nothing, then or after,
+  says under its sound's line that the lock had his screen, and leaves its notice standing
+  at his return, whichever window is beneath, where unlocked the window that shows it
+  leaves none;
   and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
   he's marked away or his keys are an hour still, silent while notices are held and said apart in the journal, a want

@@ -91,7 +91,7 @@
 # axes and Joel's pains disagree) in review.txt beside the day's, and
 # sends it to no session.
 #
-# Each hour at ten past, `cadence hour` measures what shipped, what broke,
+# Each hour at thirteen past, `cadence hour` measures what shipped, what broke,
 # what slipped and how clean the code is against their targets, names the
 # one biggest drag and files it with its owner in findings.jsonl, says
 # whether last hour's moved, and keeps the card in hour.txt, sent to no
@@ -1009,9 +1009,9 @@ in
       Timer = {
         # At eight past each ten minutes: off the tick every five minutes,
         # which asks the node about its home realm's machines, the path's
-        # samples on the tens and the hour's run at ten past, so a sample
-        # rarely times the node under cadence's own load; a tick slow
-        # under load past three minutes still meets one.
+        # samples at four past and the hour's run at thirteen past, so a
+        # sample rarely times the node under cadence's own load; a tick
+        # slow under load past a minute still meets one.
         OnCalendar = "*:08/10";
         AccuracySec = "30s";
       };
@@ -1083,10 +1083,28 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
     systemd.user.timers.cadence-hour = {
-      Unit.Description = "Measures the hour at ten past each hour";
+      Unit.Description = "Measures the hour at thirteen past each hour";
       Timer = {
-        OnCalendar = "*-*-* *:10:00";
-        AccuracySec = "30s";
+        # Thirteen past, a minute no other timer core gives the account
+        # starts in: at ten past the five- and ten-minute timers and the
+        # list of open work start with it. On 18 December at 19:10 UTC ten other units
+        # started within 15 ms of the hour, the hour ran at its 512 MiB
+        # high mark, and Joel's apps stalled 13 ms in that minute, against
+        # under a quarter of a millisecond in the ten-pasts read before
+        # it. No sooner than ten past: the idle-asked measure counts the
+        # last whole hour that ended `idle::ANSWER_FOR`, ten minutes, ago
+        # or longer, so an hour run before then counts the hour before
+        # last. A fixed minute, never a delay drawn at random, so the
+        # laptop's memory rows compare from one hour to the next.
+        OnCalendar = "*-*-* *:13:00";
+        # A second where cadence's other timers give systemd thirty to
+        # move the start in: with thirty it starts anywhere from :13:00
+        # to :13:30, at a point that changes with each boot, or sooner
+        # once the manager wakes for something else, so the rows of two
+        # hours would compare only to the half minute, and a start at
+        # :13:30 leaves a run of some 21 s nine seconds before the path's
+        # sample at :14:00.
+        AccuracySec = "1s";
       };
       Install.WantedBy = [ "timers.target" ];
     };
@@ -1110,10 +1128,11 @@ in
     systemd.user.timers.cadence = {
       Unit.Description = "Watches the delivery cycle every five minutes";
       Timer = {
-        # Two minutes past each fifth, so it never starts with the hour at
-        # ten past: on 27 November about 25 units started at 16:10:00, the
-        # hour and the tick the two largest, and Joel's apps were held up
-        # most in the five minutes after. The five minutes are counted on
+        # Two minutes past each fifth, so it never starts with the timers
+        # on the fives and tens: on 27 November about 25 units started at
+        # 16:10:00, the tick and the hour, which then ran at ten past, the
+        # two largest, and Joel's apps were held up most in the five
+        # minutes after. The five minutes are counted on
         # by the idle watch (`ANSWERS_WITHIN` and `ONE_STRETCH` in
         # src/idle/told.rs), which reads two ticks running that both see
         # a session under way as one stretch of work, and thirteen

@@ -199,6 +199,21 @@ describe("what a carried session waits on, where it lands", () => {
 		expect(keptIn(dir)).toEqual([QUESTION, BLOCKED]);
 	});
 
+	// Left behind, an ask its person had answered landed waiting on
+	// them again, with no bell, on the machine its session moved to.
+	it("is kept with the mark of the line its person wrote to it, and when it first stood", async () => {
+		const dir = join(folder(made, "state"), "wants");
+		const answered = [
+			{ ...QUESTION, firstSince: hoursAgo(3), writtenTo: hoursAgo(0.5) },
+			{ ...BLOCKED, writtenTo: hoursAgo(2) },
+		];
+		const { from } = await carriedWaiting(answered);
+
+		await arriveKeeping(from, dir);
+
+		expect(keptIn(dir), "it lands reading answered").toEqual(answered);
+	});
+
 	it("is kept as none over what an earlier stay there left standing", async () => {
 		const dir = join(folder(made, "state"), "wants");
 		keeping(dir, [QUESTION]);

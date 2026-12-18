@@ -74,6 +74,28 @@ pub fn unasked(session: &str, why: &str) -> String {
     format!("the lay of {session}'s scratch wasn't asked, so the session's own turn lays it: {why}")
 }
 
+/// Why `here`'s node asks no lay of a session's scratch where the
+/// lay would run strictly fenced, which writes no scratch, so the
+/// run could only fail: `read` where the start of the session's
+/// arrival was read and it, the session's claim or what it was seen
+/// in says strict, and not where the node's book keeps no agent's
+/// start of the arrival and nothing it lists says a looser fence.
+#[must_use]
+pub fn strict(here: &str, read: bool) -> String {
+    let here = short(here, MACHINE);
+    if read {
+        format!(
+            "{here} holds its session strictly fenced, by its arrival's start, its claim or \
+             what it was seen in, and a run so fenced can't write a scratch"
+        )
+    } else {
+        format!(
+            "{here}'s book keeps no agent's start of its arrival and its node lists the \
+             session in no looser fence, and a strictly fenced run can't write a scratch"
+        )
+    }
+}
+
 /// How the laid run that lays a session's scratch stands once its
 /// end was waited for, as the node that asked it reads its record
 /// and the folder its parts landed in.

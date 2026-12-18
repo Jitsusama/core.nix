@@ -40,5 +40,5 @@ before a lay what it costs each running session's cache.
   loads.
 - **`warming-carry.ts`**: an idle session's warming as kept on disk
   while no pi runs it, which a pi host or a live neighbour warms on
-  while the session is parked, and the warms sent for the session's
-  next start to record.
+  while the session is parked, the warms sent for the session's
+  next start to record, and the folder neighbours claim a warm in.
