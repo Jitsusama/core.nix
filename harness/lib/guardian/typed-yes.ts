@@ -46,6 +46,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionSlot } from "../core/session/index.ts";
 import type { WantEvent, WantKind } from "../internal/session/wants.ts";
+import { heldBehind } from "./held-behind.ts";
 import {
 	answerWanted,
 	type HeldAct,
@@ -75,6 +76,12 @@ export interface YesMet {
 	readonly held?: string;
 	/** How many acts still wait on their word, where it took one. */
 	readonly waits?: number;
+	/**
+	 * How many acts' rows the act it took stood behind, where it stood
+	 * behind any: the row they saw was then another act's, one past
+	 * its half day (rows-in-order.ts).
+	 */
+	readonly behind?: number;
 	/** The ask it answered, as its session said it, where it answered one. */
 	readonly asked?: string;
 	/** Why the act could not take it, where it was refused. */
@@ -285,6 +292,7 @@ export function yesTyped(
 		return undefined;
 	}
 	const rose = rowRoseAt(session, one.key);
+	const behind = first === undefined ? 0 : heldBehind(session, first.key);
 	const asked = first === undefined ? undefined : askedSince(session, first);
 	const took = answerWanted(session, true, line, false, asked !== undefined);
 	const taken = took.length > 0 ? first : undefined;
@@ -304,6 +312,7 @@ export function yesTyped(
 			? {}
 			: { held: new Date(rose).toISOString() }),
 		...(taken === undefined ? {} : { waits: waits(heldActs(session)) }),
+		...(taken === undefined || behind === 0 ? {} : { behind }),
 		...(taken !== undefined || asked === undefined ? {} : { asked }),
 		...(taken !== undefined || asked !== undefined
 			? {}

@@ -596,7 +596,9 @@ refusal, said once, sends the session to the person's steward
 with the act, the change, its head and the time of their line,
 and asks them nothing again. Each typed yes that
 met an act held leaves one entry in the session's log,
-`held-act-typed-yes`, saying what it did.
+`held-act-typed-yes`, saying what it did; where the act it took
+stood behind other rows, since the row they saw was past its
+twelve hours, its `behind` says how many.
 
 Our council and our security desk read the first cut the same
 day. Its yes answered all that had been held in twelve hours,

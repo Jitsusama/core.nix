@@ -18,6 +18,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldBehind } from "../../../lib/guardian/held-behind.ts";
 import { keptRowsDir, readKeptRows } from "../../../lib/guardian/kept-rows.ts";
+import { forgetTypedYes, yesTyped } from "../../../lib/guardian/typed-yes.ts";
 import {
 	answerWanted,
 	forgetWanted,
@@ -40,6 +41,7 @@ vi.mock("../../../lib/internal/session/journal.ts", () => ({
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const RERUN = "rerun:a#1";
 const MERGE = "merge:a#1";
 const CLOSE = "close:b#2";
@@ -89,6 +91,7 @@ const settled = () => Promise.resolve();
 
 beforeEach(() => {
 	forgetWanted(SESSION);
+	forgetTypedYes(SESSION);
 	rmSync(keptRowsDir(), { recursive: true, force: true });
 	heardOfPick.length = 0;
 	vi.mocked(sayInJournal).mockClear();
@@ -324,6 +327,35 @@ describe("a yes they type where several acts are held", () => {
 		expect(standing()?.asked).toContain(
 			"1 more act this session holds waits behind this one",
 		);
+	});
+
+	it("is kept as having met the row they saw, with no count of rows it stood behind", () => {
+		const { wants } = rows();
+		holdsRerun(wants, true);
+		holdsMerge(wants, true);
+
+		const met = yesTyped(SESSION, { text: "yes", at: NOON + MINUTE });
+
+		expect(met).toMatchObject({ did: "took", act: RERUN });
+		expect(met).not.toHaveProperty("behind");
+	});
+
+	it("is kept with how many rows its act stood behind, where the row they saw was past its half day", () => {
+		const { wants } = rows();
+		holdsRerun(wants, true);
+		noteWanted(SESSION, MERGE, "merging a#1", NOON + HOUR, {
+			yes: "Merge a#1",
+			typed: true,
+			wants,
+			now: () => NOON + HOUR,
+		});
+
+		const met = yesTyped(SESSION, {
+			text: "yes",
+			at: NOON + 12 * HOUR + MINUTE,
+		});
+
+		expect(met).toMatchObject({ did: "took", act: MERGE, behind: 1 });
 	});
 });
 
