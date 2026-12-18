@@ -234,6 +234,75 @@ describe("resolveReference", () => {
 		expect(!result.resolved && result.message).toMatch(/review\.references/);
 	});
 
+	describe("a number alone that nobody claims", () => {
+		/** A host that takes a number only from a checkout of its own. */
+		const forge = () =>
+			registerReviewProvider(
+				stubProvider({
+					id: "forge",
+					priority: 100,
+					claimRepo: (probe) =>
+						probe.remoteUrls?.some((url) => url.includes("forge.example"))
+							? mirror
+							: null,
+					claimReference: (input, repo) =>
+						repo ? { provider: "forge", repo, id: input, label: input } : null,
+				}),
+			);
+
+		it("is told what names its change where it was asked from no checkout", () => {
+			forge();
+			for (const context of [undefined, { probe: {} }]) {
+				const result = resolveReference("2000970", context);
+				expect(!result.resolved && result.reason).toBe("unclaimed");
+				const message = result.resolved ? "" : result.message;
+				expect(message).toContain("2000970 is a number alone");
+				expect(message).toContain("it was asked from none");
+				expect(message).toContain("its URL or as owner/repo#2000970");
+				expect(message).toContain("name its checkout in the call (repo)");
+			}
+		});
+
+		it("is never told to map a shape or pin a repo, which give it no checkout", () => {
+			forge();
+			for (const input of ["2000970", "#2000970", " 12 "]) {
+				const result = resolveReference(input, { probe: {} });
+				const message = result.resolved ? "" : result.message;
+				expect(message).toMatch(/No review provider recognized/);
+				expect(message).not.toMatch(/review\.(references|repos)/);
+			}
+		});
+
+		it("names the checkout no provider knows as its host's", () => {
+			forge();
+			const result = resolveReference("12", { probe: inWorld });
+			expect(!result.resolved && result.message).toContain(
+				"no provider knows the one at /Users/j/quay/trees/root/src as its host's",
+			);
+		});
+
+		it("says the guard's reason where git wouldn't run in the folder", () => {
+			forge();
+			const result = resolveReference("12", {
+				probe: { refused: "the sandbox doesn't keep it read-only" },
+			});
+			const message = result.resolved ? "" : result.message;
+			expect(message).toContain(
+				"the folder it was asked from can't be read as one",
+			);
+			expect(message).toContain(
+				"because git wouldn't run there: the sandbox doesn't keep it read-only",
+			);
+		});
+
+		it("leaves a shape of the person's own its advice to map it", () => {
+			forge();
+			const result = resolveReference("CHG-12", { probe: {} });
+			expect(!result.resolved && result.message).toMatch(/review\.references/);
+			expect(!result.resolved && result.message).not.toMatch(/number alone/);
+		});
+	});
+
 	it("names a mapped provider that never registered", () => {
 		registerReviewProvider(stubProvider({ id: "github", priority: 100 }));
 		const config: ReviewConfig = {

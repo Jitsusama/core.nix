@@ -183,8 +183,15 @@ describe("resolving a reference", () => {
 		await expect(refused).rejects.toThrow(
 			"because git wouldn't run there: /src/wharf is a repository the sandbox doesn't keep read-only",
 		);
+		// No mapping gives a number its checkout, so none is advised.
+		await expect(refused).rejects.not.toThrow(/review\.references/);
+		await expect(refused).rejects.toThrow(/owner\/repo#123/);
 		// A shape of the person's own still needs its mapping, git or no git.
-		await expect(refused).rejects.toThrow(/review\.references/);
+		const shape = engine.resolve("what is this", "/src/world");
+		await expect(shape).rejects.toThrow(/review\.references/);
+		await expect(shape).rejects.toThrow(
+			"because git wouldn't run there: /src/world is a repository the sandbox doesn't keep read-only",
+		);
 	});
 
 	it("blames no guard for a bare number outside any checkout", async () => {
@@ -192,7 +199,7 @@ describe("resolving a reference", () => {
 			{ when: ["--show-toplevel"], code: 128, stderr: "not a git repository" },
 		]);
 		const unclaimed = engine.resolve("123", "/src/elsewhere");
-		await expect(unclaimed).rejects.toThrow(/review\.references/);
+		await expect(unclaimed).rejects.toThrow(/it was asked from none/);
 		await expect(unclaimed).rejects.not.toThrow(/wouldn't run there/);
 	});
 });
