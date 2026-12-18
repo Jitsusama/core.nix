@@ -16,7 +16,10 @@ use super::asked_of_skiff;
 
 /// A node at `socket` that tells of each line it is asked, as JSON,
 /// and answers each with `answer`.
-fn node_answering(socket: &std::path::Path, answer: &Value) -> mpsc::UnboundedReceiver<Value> {
+pub(super) fn node_answering(
+    socket: &std::path::Path,
+    answer: &Value,
+) -> mpsc::UnboundedReceiver<Value> {
     let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
     let (heard, asks) = mpsc::unbounded_channel();
     let answer = format!("{answer}\n");
@@ -35,7 +38,7 @@ fn node_answering(socket: &std::path::Path, answer: &Value) -> mpsc::UnboundedRe
 
 /// A node at `socket` that tells of each line it is asked, as JSON,
 /// and answers each only once it is handed an answer for it.
-fn node_answering_once_told(
+pub(super) fn node_answering_once_told(
     socket: &std::path::Path,
 ) -> (mpsc::UnboundedReceiver<Value>, mpsc::UnboundedSender<Value>) {
     let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");

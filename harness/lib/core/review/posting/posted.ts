@@ -51,6 +51,8 @@ export type PostedOn =
 			readonly cell?: string;
 			/** Which of their own programs asked, where a node proved one. */
 			readonly surface?: string;
+			/** The word was read from the session's log, which kept it. */
+			readonly kept?: true;
 	  };
 
 /** One post that landed. */

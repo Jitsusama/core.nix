@@ -1,8 +1,9 @@
 //! What the program that writes a session's record says of it to
 //! the journal: that it was asked for, when its first page came
 //! and of what, that one read from another machine came newest
-//! first, when it was read whole, why a node gave none, and
-//! whether the node follows it. The window's entries name the cell
+//! first, when it was read whole, why a node gave none,
+//! whether the node follows it, and that the node said what its
+//! session writes before the log held it. The window's entries name the cell
 //! it shows and say nothing of a record under it, so how long
 //! `:Record` took to show him a page, and how long a session on
 //! another machine took to come whole, could be read from his
@@ -100,6 +101,17 @@ impl Recorded {
         } else {
             let said = "is followed no longer, and the node asked what it gains";
             self.says(Weight::Said, "unfollowed", said);
+        }
+    }
+
+    /// Says that it is read ahead of its log, the first time the
+    /// node says what its session writes now, where `writes`:
+    /// that a message is written no more is said of every
+    /// message, and says nothing of the record.
+    pub fn writes(&mut self, writes: bool) {
+        if writes && self.first("ahead") {
+            let said = format!("is read ahead of its log {}", self.after());
+            self.says(Weight::Said, "ahead", &said);
         }
     }
 
@@ -206,6 +218,16 @@ mod tests {
         recorded.whole();
         let whole = entry("the record of s1 is read whole", "", "whole", false);
         assert_eq!(said(&heard), whole, "that it is read, and no second");
+        recorded.writes(false);
+        recorded.writes(true);
+        recorded.writes(true);
+        let ahead = entry(
+            "the record of s1 is read ahead of its log",
+            "",
+            "ahead",
+            false,
+        );
+        assert_eq!(said(&heard), ahead, "what is written, once it is said");
         assert_eq!(said(&heard), NONE, "nothing said twice");
         gone(&folder);
     }

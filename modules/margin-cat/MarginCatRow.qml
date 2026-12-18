@@ -15,7 +15,6 @@ import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
-import "../Pixels.js" as Pixels
 
 Item {
     id: row
@@ -217,19 +216,13 @@ Item {
         width: row.ledge.wide
         height: row.ledge.wide
 
-        Repeater {
-            model: Pixels.toned(drawn.rows)
-
-            Rectangle {
-                required property var modelData
-
-                x: modelData.x * row.ledge.pixel
-                y: modelData.y * row.ledge.pixel
-                width: modelData.across * row.ledge.pixel
-                height: row.ledge.pixel
-                antialiasing: false
-                color: drawn.tones[modelData.tone] ?? Theme.text
-            }
+        // Kept laid for the drawings it last showed, so the puppy's trot
+        // comes round at no cost and a bag turned anew is the bag laid.
+        PixelCells {
+            rows: drawn.rows
+            tones: drawn.tones
+            other: Theme.text
+            cell: row.ledge.pixel
         }
     }
 }

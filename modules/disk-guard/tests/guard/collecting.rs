@@ -75,9 +75,9 @@ fn tick() -> Tick {
     }
 }
 
-struct Store {
+pub(crate) struct Store {
     _dir: tempfile::TempDir,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 impl Store {
@@ -97,7 +97,7 @@ impl Store {
     /// While `hold-begins` is there, each delete and each expiry leaves the
     /// writers' mark `velocity-hold/disk-writers`, as a build begun beside
     /// a pass does.
-    fn new() -> Store {
+    pub(crate) fn new() -> Store {
         BEGUN.with(|begun| begun.set(None));
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
@@ -260,7 +260,7 @@ impl Store {
     }
 
     /// The `expire` lines logged, each with its policy.
-    fn expired(&self) -> Vec<String> {
+    pub(crate) fn expired(&self) -> Vec<String> {
         self.log()
             .into_iter()
             .filter(|line| line.starts_with("expire"))
@@ -281,7 +281,7 @@ impl Store {
 
     /// A config keeping young garbage as a rebuild cache, as the guard did
     /// by default, so the policy's order can be shown.
-    fn config(&self, filling: &str, nearly_full: &str) -> Config {
+    pub(crate) fn config(&self, filling: &str, nearly_full: &str) -> Config {
         self.config_keeping(
             filling,
             nearly_full,
@@ -323,7 +323,7 @@ impl Store {
         .unwrap()
     }
 
-    fn guard(&self, config: Config) -> Guard {
+    pub(crate) fn guard(&self, config: Config) -> Guard {
         Guard::new(
             crate::unpaced(config),
             &Places {
@@ -352,7 +352,7 @@ impl Store {
     /// time ago is spoken again each second while the guard hears, as a
     /// user daemon's heartbeat does: one lasts a minute by the real
     /// clock, which a loaded builder's waits on a listing outrun.
-    fn spoken_for(
+    pub(crate) fn spoken_for(
         &self,
         guard: &mut Guard,
         ago: Duration,
@@ -379,7 +379,7 @@ impl Store {
     /// daemon whose disk reads `band` asks, and steps the guard once.
     /// Answers the end of the socket its reply comes to, which a case
     /// keeps to its end so the guard's answer finds a reader.
-    fn asked(
+    pub(crate) fn asked(
         &self,
         guard: &mut Guard,
         asking: &mpsc::Sender<(PathBuf, Band, Responder)>,
@@ -410,7 +410,7 @@ impl Store {
     }
 
     /// The journal's lines for passes, oldest first.
-    fn passes(&self) -> Vec<serde_json::Value> {
+    pub(crate) fn passes(&self) -> Vec<serde_json::Value> {
         let journal = fs::read_to_string(self.root.join("state/journal.jsonl")).unwrap_or_default();
         journal
             .lines()
@@ -445,14 +445,14 @@ impl Store {
         self.log().iter().any(|line| line.starts_with("gc "))
     }
 
-    fn log(&self) -> Vec<String> {
+    pub(crate) fn log(&self) -> Vec<String> {
         let log = fs::read_to_string(self.root.join("log")).unwrap_or_default();
         log.lines().map(str::to_owned).collect()
     }
 
     /// Steps `guard` until `done` holds, as the listing runs apart: for
     /// as long as a loaded machine takes to run its few shell stand-ins.
-    fn step_until(&self, guard: &mut Guard, done: impl Fn(&Store) -> bool) {
+    pub(crate) fn step_until(&self, guard: &mut Guard, done: impl Fn(&Store) -> bool) {
         let started = test_pace::Timed::start();
         while !done(self) {
             assert!(
@@ -1801,18 +1801,21 @@ fn a_user_daemon_quiet_for_a_minute_leaves_the_system_to_pass_alone() {
     assert!(store.gc_ran(), "{:?}", store.log());
 }
 
-/// Six system generations: 6 is current, 2 is running, 3 has a boot
-/// entry, 5 and 6 are the newest two, 4 is under a week old and 1 is old.
-fn generations(store: &Store) -> PathBuf {
+/// Seven system generations: 7 is current, 2 is running, 3 has a boot
+/// entry, 6 and 7 are the newest two, 4 and 5 are under a week old and 1
+/// is old. 4 and 5 were made in one second, so in one day whenever a
+/// case runs, and 5 is that day's last.
+pub(crate) fn generations(store: &Store) -> PathBuf {
     let ages = [
         (1, 30.0),
         (2, 29.0),
         (3, 20.0),
         (4, 3.0),
-        (5, 2.0),
-        (6, 1.0),
+        (5, 3.0),
+        (6, 2.0),
+        (7, 1.0),
     ];
-    let system = store.profile("system", &ages, 6);
+    let system = store.profile("system", &ages, 7);
     store.running(2);
     store.entry(3);
     system

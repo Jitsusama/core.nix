@@ -43,6 +43,13 @@ pub(super) struct Shared {
     /// names kept grow only with the sessions ended here, a few hundred
     /// a week.
     seen: Mutex<HashMap<String, Option<Stamp>>>,
+    /// Each presence file a watch heard given a new time and nothing
+    /// else, by its name: the stamp what is kept of it was read at,
+    /// and the stamp it stands at as it was read then, on that word
+    /// ([`Self::vouches`]). Kept until a watch hears of the file
+    /// anything that may be of what it holds ([`Self::altered`]), or
+    /// may have missed that ([`Self::missed`]).
+    vouched: Mutex<HashMap<String, (Stamp, Stamp)>>,
     /// What was told moved since a look last took it, from the first
     /// look that takes it: none before, so a folder nothing reads by
     /// name keeps no names.
@@ -176,13 +183,104 @@ impl Shared {
     /// Says something may have moved that names no file, and moves the
     /// generation: the next look lists the folder whole, and a file a
     /// listing found unnamed is no longer waited on, since what named
-    /// it may be what went unheard.
+    /// it may be what went unheard. No file stands on a watch's word
+    /// of its time any longer ([`Self::vouches`]), since a write in
+    /// place may be what went unheard, so that listing reads each.
     pub(super) fn missed(&self) {
         if let Some(told) = self.told().as_mut() {
             told.anything = true;
             told.unnamed.clear();
         }
+        self.vouched().clear();
         self.moved();
+    }
+
+    /// The files that stand as read on a watch's word of their times.
+    fn vouched(&self) -> MutexGuard<'_, HashMap<String, (Stamp, Stamp)>> {
+        // Each change to it is whole whether or not its thread went on.
+        self.vouched.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The stamp the presence file `name`, read at the stamp `read`,
+    /// stands at as it was read then: `read`, or the one a watch
+    /// last heard it given a time to and nothing else
+    /// ([`Self::vouches`]).
+    pub(super) fn stands_at(&self, name: &str, read: Stamp) -> Stamp {
+        let vouched = self.vouched();
+        let known = vouched.get(name).filter(|(of, _)| *of == read);
+        known.map_or(read, |(_, at)| *at)
+    }
+
+    /// Keeps that the presence file `name`, read at the stamp `read`,
+    /// stands as it was read at the stamp `at`, where it stood so at
+    /// `was` on a watch's word ([`Self::vouches`]); answers whether it
+    /// did. The store itself gave it the time `at` is of, which that
+    /// word then covers as it covered `was`.
+    pub(super) fn vouched_on(&self, name: &str, read: Stamp, was: Stamp, at: Stamp) -> bool {
+        let mut vouched = self.vouched();
+        let stood = vouched.get(name) == Some(&(read, was));
+        if stood {
+            vouched.insert(name.to_owned(), (read, at));
+        }
+        stood
+    }
+
+    /// Says a watch heard the presence file `name` given new times,
+    /// by a word the system says of no write, and finds it at `now`;
+    /// answers whether the file stands as it was read, having kept
+    /// so and kept `now` as seen, naming nothing and moving no
+    /// generation. It does only where a watch stands; where what is
+    /// kept of the file, read at the stamp `read` answers, stood for
+    /// it at the stamp before ([`Self::stands_at`]); where that is
+    /// the stamp a watch last saw the file with, so nothing was
+    /// heard of it since that no look has read; and where `now` is
+    /// that stamp at another written time and nothing else
+    /// ([`Stamp::retimed_as`]). A file it answers no of is the
+    /// caller's to say seen ([`Self::saw`]).
+    ///
+    /// A stamp can't tell a file given a time and then written in
+    /// place to the very length from one given a time alone, where
+    /// both were done before the first word is heard. The write's
+    /// own word comes after and finds what is kept here
+    /// ([`Self::altered`]).
+    pub(super) fn vouches(
+        &self,
+        name: &str,
+        now: Stamp,
+        read: impl FnOnce() -> Option<Stamp>,
+    ) -> bool {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(read) = read() else {
+            return false;
+        };
+        let mut vouched = self.vouched();
+        let known = vouched.get(name).filter(|(of, _)| *of == read);
+        let was = known.map_or(read, |(_, at)| *at);
+        let unheard = seen.get(name).is_none_or(|last| *last == Some(was));
+        let stands = self.watched() && unheard && was.retimed_as(&now);
+        if stands {
+            vouched.insert(name.to_owned(), (read, now));
+            seen.insert(name.to_owned(), Some(now));
+        }
+        stands
+    }
+
+    /// Says a watch heard the presence file `name` made, written,
+    /// renamed or gone, now of `stamp`, as [`Self::saw`] takes it.
+    /// Where the file stood as read on a watch's word of its time
+    /// ([`Self::vouches`]) it does no longer, and the generation
+    /// moves whatever its stamp: the word may be of a write in place
+    /// made before that one was heard, which the stamp seen then
+    /// held already. The file is named before the generation moves,
+    /// so a reading made for the move reads it; where its stamp was
+    /// new, the generation has moved for that already.
+    pub(super) fn altered(&self, name: &str, stamp: Option<Stamp>) {
+        let doubted = self.vouched().remove(name).is_some();
+        let before = self.generation();
+        self.saw(name, stamp);
+        if doubted && self.generation() == before {
+            self.moved();
+        }
     }
 
     /// Names the file `name` for the next look to look at, where a

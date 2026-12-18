@@ -230,15 +230,17 @@
 
   # The empty places' cat is laid in whole pixels of the screen at 1, 1.5 and 2,
   # the margin's cat's own size at each, starting on one, so it's as sharp at
-  # the laptop's fractional scale as at 2, as modules/quickshell/tests/pixels.qml
-  # holds Pixels.js to in Qt's own engine.
+  # the laptop's fractional scale as at 2, and a drawing that changes lays each
+  # of its drawings once however often a walk comes round to it, as
+  # modules/quickshell/tests/pixels.qml holds Pixels.js and PixelCells.qml to in
+  # Qt's own engine.
   the-cat-is-drawn-in-whole-pixels =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "the-cat-is-drawn-in-whole-pixels" { } ''
       cp ${../tests/pixels.qml} pixels.qml
-      ${copied [ "Pixels.js" ]}
+      ${copied [ "PixelCells.qml" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}

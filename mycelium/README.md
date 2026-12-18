@@ -1304,6 +1304,11 @@ The harness mesh's messages and presence, carried between machines:
   for it: one line of how many there were, how many software began,
   the middle and the slowest with its slowest step, and how many
   landed whole, then a line a move; nothing where there were none.
+  A session on a worker machine, whose own folders hold none, asks
+  its node at the worker socket, which asks the machine that made
+  it and prints that machine's lines; where that machine can't be
+  asked it prints its own node's and says so in one sentence beside
+  them.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start
