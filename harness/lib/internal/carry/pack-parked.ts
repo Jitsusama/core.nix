@@ -26,7 +26,9 @@
  * trees no session holds, go only with `--hypha`, which the node
  * gives where its own word says the carry is whole. The pack never
  * judges that itself, since what none held stays with the sessions
- * that stay.
+ * that stay. Whatever else goes, the session's own done file is the
+ * last written, since its node's wait ends on it and looks then for
+ * the hypha's own.
  *
  * It is refused, with nothing written, where no marker of this boot
  * says the session is parked, where the marker read is another
@@ -168,6 +170,8 @@ export async function packParked(packing: PackingParked): Promise<boolean> {
 		carryRest({
 			...packing,
 			here,
+			// Its node's wait ends on its done file, so the hypha's own is written first.
+			last: session,
 			alongOf: (one) =>
 				one === session && along !== undefined
 					? { ...along, scratch, fence: packing.fence }

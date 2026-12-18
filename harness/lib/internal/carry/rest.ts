@@ -152,6 +152,14 @@ export interface CarryingRest {
 	 * carrying itself would give. None for any other.
 	 */
 	readonly alongOf?: (session: string) => RestAlong | undefined;
+	/**
+	 * A resting session carried after the hypha's own trees rather
+	 * than before them, so its done file is the last written: the node
+	 * that packs one where it lies (pack-parked.ts) ends its wait on
+	 * that file, and looks then for the hypha's own. Its trees go with
+	 * it, never under the hypha. None for any other carry.
+	 */
+	readonly last?: string;
 }
 
 /** What {@link CarryingRest.alongOf} gives a resting session's carry. */
@@ -298,8 +306,10 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 		}
 	}
 	const pinned = snapshotsAmong(here.held);
-	for (const session of here.resting) {
-		if (already.includes(session.id) || stayed.has(session.id)) continue;
+	const carries = (session: QuestHere["resting"][number]) =>
+		!already.includes(session.id) && !stayed.has(session.id);
+	// Carries one resting session with the trees it holds, its done file last.
+	const carried = async (session: QuestHere["resting"][number]) => {
 		const trees = here.held
 			.filter((tree) => tree.sessions.includes(session.id))
 			.map((tree) => tree.path)
@@ -337,11 +347,21 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 			// under the quest without it.
 			for (const tree of trees) handled.add(folderNamed(tree, home));
 			refused.push(`session ${session.id}: ${messageOf(error)}`);
-			continue;
+			return;
 		}
 		files.push(away.file);
 		tell(session.id, away.trees);
+	};
+	const last = here.resting.find(
+		(session) => session.id === carrying.last && carries(session),
+	);
+	for (const session of here.resting) {
+		if (session !== last && carries(session)) await carried(session);
 	}
+	// What the session carried last holds goes with it, after these.
+	const waits = new Set(
+		last === undefined ? [] : holds(last.id).map((tree) => tree.path),
+	);
 	const left = [
 		...new Set([
 			...here.trees,
@@ -349,7 +369,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 				.filter((tree) => tree.sessions.some((one) => here.sessions.has(one)))
 				.map((tree) => tree.path),
 		]),
-	].filter(unhandled);
+	].filter((path) => unhandled(path) && !waits.has(path));
 	try {
 		// Only a done file written, or a failure, is timed: with no tree
 		// left, or every tree skipped, nothing will arrive to pair with it.
@@ -376,6 +396,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 		// Its earlier carry was put back; mycelium hears why from the failed line.
 		refused.push(`the hypha's own trees: ${messageOf(error)}`);
 	}
+	if (last !== undefined) await carried(last);
 	say({ kind: "done", files });
 	if (refused.length === 0) return true;
 	say({
