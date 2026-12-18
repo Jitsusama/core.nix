@@ -42,8 +42,14 @@ describe("what mesh_sense says of a machine's node running a build", () => {
 	const says = SENSE_SAYS.description;
 
 	it.each([
-		["one machine", "machines/NODE/NAME on=revision into=revision revision=TIME.."],
-		["any machine a node lists", "machines/NODE on=revision into=revision revision=TIME.."],
+		[
+			"one machine",
+			"machines/NODE/NAME on=revision into=revision revision=TIME..",
+		],
+		[
+			"any machine a node lists",
+			"machines/NODE on=revision into=revision revision=TIME..",
+		],
 	])("shows the want for %s, one the client takes", (_, shown) => {
 		expect(says).toContain(`\`${shown}\``);
 		expect(senseRefusal(filled(shown))).toBeUndefined();
@@ -53,7 +59,9 @@ describe("what mesh_sense says of a machine's node running a build", () => {
 		expect(says).toMatch(
 			/TIME is the merge commit's committer time in UTC to the second, as `2026-12-18T07:18:38Z`/u,
 		);
-		expect(says).toMatch(/exact for builds of main, whose commits' times only rise/u);
+		expect(says).toMatch(
+			/exact for builds of main, whose commits' times only rise/u,
+		);
 		expect(says).toMatch(/not for a node built from a branch/u);
 	});
 
@@ -64,11 +72,15 @@ describe("what mesh_sense says of a machine's node running a build", () => {
 	});
 
 	it("says a node that doesn't take revision refuses the want, and what to do then", () => {
-		expect(says).toMatch(/a node that doesn't yet take `revision` refuses the want/u);
+		expect(says).toMatch(
+			/a node that doesn't yet take `revision` refuses the want/u,
+		);
 		expect(says).toMatch(/`mycelium stood NAME` once, not a loop/u);
 	});
 
 	it("says a machine whose record says no revision is never told of", () => {
-		expect(says).toMatch(/A machine whose record says no `revision` is never told of/u);
+		expect(says).toMatch(
+			/A machine whose record says no `revision` is never told of/u,
+		);
 	});
 });
