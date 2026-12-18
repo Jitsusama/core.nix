@@ -1706,10 +1706,10 @@ while it waits its turn leaves without running.
   a compaction resets it so a changed state is said again.
 - What's on top: a few hyphae the person put first, why in
   their words, and until when, read from
-  `$XDG_STATE_HOME/mission/top.json` (`wiring/on-top.ts`). Nothing
-  here writes it yet: the orchestrator writes it by hand until a
-  `hypha top` action lands, as `{"hyphae": [{"id", "title"}],
-  "why", "until": "YYYY-MM-DD" or null, "at", "by"}`, and every
+  `$XDG_STATE_HOME/mission/top/top.json` (`wiring/on-top.ts`), in
+  a folder the agent fence keeps read-only: the person lays it, or
+  a session in no fence, no tool here yet, as `{"quests": [{"id",
+  "title"}], "why", "until": "YYYY-MM-DD" or null, "at", "by"}`. Every
   session hears it as a standing context at its next turn, so
   telling them costs no turn of its own. It lapses after its
   `until` day, and a file that doesn't parse leaves the last

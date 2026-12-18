@@ -95,6 +95,29 @@ describe("the folders made before a fence is laid", () => {
 		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
 	});
 
+	// Made where no session has opened the store yet, and no stop was
+	// ever made: a folder a command laid there, or a link at its name,
+	// would hold the words pi says in every prompt after, or the
+	// stops it holds every session by.
+	it.each([
+		[
+			"the learned rules' folder",
+			".local/share/pi/agentic-harness.pi/governance",
+		],
+		["the memory store's folder", ".local/state/agentic-harness"],
+		["the folder of what is on top", ".local/state/mission/top"],
+		["the folder of the safe word's stops", ".local/state/pineapple/stops"],
+	])("makes %s too, the person's alone", (_what, folder) => {
+		const at = home();
+		mkdirSync(join(at, ".local"));
+
+		makeFoldersFirst(at);
+
+		const made = statSync(join(at, folder), { throwIfNoEntry: false });
+		expect(made?.isDirectory(), "a folder").toBe(true);
+		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
+	});
+
 	// Made where no portal has run yet: a link a command laid at the
 	// folder's name would be followed by every write the portal makes.
 	it("makes the person's portal's state folder too, the person's alone", () => {

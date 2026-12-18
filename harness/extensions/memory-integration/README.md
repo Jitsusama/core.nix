@@ -209,3 +209,11 @@ the recall contributor and the conclude hook. The shared notes'
 file is `lib/internal/carry/shared-notes.ts`, what a reader has
 judged of it `lib/internal/carry/judged-notes.ts`, and what a
 session says and logs of it is `shared.ts` here.
+
+Since a scope's facts are said to every later session on it, the
+agent fence keeps the store's folder read-only
+(`lib/internal/fence/fence-read-only.ts`): a fenced command, and a
+fenced session's own file tools, are refused a write to it. The
+tools here write it from a fenced session all the same, since they
+run in pi's own process. The shared notes beside a hypha's record
+are not in that folder, and the fence leaves them as they were.

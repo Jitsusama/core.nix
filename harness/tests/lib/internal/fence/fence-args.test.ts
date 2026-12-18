@@ -756,17 +756,17 @@ describe("the fence's arguments", () => {
 			// was, so a command can't move it (fence-pins.ts).
 			"/home/someone/.local/share",
 			"/home/someone/.local/share/direnv",
+			"/home/someone/.local/share/pi",
+			"/home/someone/.local/share/pi/agentic-harness.pi",
 			"/home/someone/.local/state",
 			"/home/someone/.local/state/tec",
 			"/home/someone/.local/state/mission",
-			// Above the clone the delivery watch keeps, and still writable
-			// for the ledger a session's `cadence owe` rewrites beside it.
+			"/home/someone/.local/state/pineapple",
+			// Above the delivery watch's clone, for `cadence owe`'s ledger.
 			"/home/someone/.local/state/cadence",
-			// Above the Mac grants' hidden folder, still writable for
-			// nix-offload's own records.
+			// Above the Mac grants' hidden folder, for nix-offload's records.
 			"/home/someone/.local/state/nix-offload",
-			// Above the kept voices' hidden folder, still writable for the
-			// calls' daemon's own records.
+			// Above the kept voices' hidden folder, for the calls' records.
 			"/home/someone/.local/state/call-transcripts",
 		]);
 	});

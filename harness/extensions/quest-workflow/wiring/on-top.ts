@@ -5,13 +5,20 @@
  * His wish of 11 November 2026 was one command that puts a few things
  * on top and tells every agent. Telling them with a hold would wake
  * each idle session for a turn of its own, about 80 at once, many of
- * them cold. Instead the orchestrator writes `top.json` beside the
- * launcher's other state, and each session reads it as a standing
+ * them cold. Instead `top.json` is laid in a folder of its own beside
+ * the launcher's other state, and each session reads it as a standing
  * context (lib/prompt): frozen into the prompt at its first turn, and
  * said once as a message at its next turn after a change, so no turn
  * is spent on it and no cache is rewritten. A parked session hears it
  * when it wakes. Each session that reads a top leaves its id in a
  * folder named for it, and the count of those is the receipt.
+ *
+ * Every session is told the file's words as his, so the agent fence
+ * keeps its folder read-only (lib/internal/fence/fence-read-only.ts):
+ * he lays it, or a session in no fence at his word. The folder is its
+ * own since the mission folder holds ledgers a fenced command writes;
+ * a `top.json` left in the mission folder itself, where it once lay,
+ * is read no more.
  *
  * The file:
  *
@@ -76,12 +83,12 @@ export interface OnTopPlaces {
 	readonly zone?: string;
 }
 
-/** The file the orchestrator writes, beside the launcher's other state. */
+/** The file the top is laid in, in a folder of its own no fenced command writes. */
 export function onTopFile(
 	env: Readonly<Record<string, string | undefined>> = process.env,
 	home = homedir(),
 ): string {
-	return join(missionFolder(env, home), "top.json");
+	return join(missionFolder(env, home), "top", "top.json");
 }
 
 /** The folder of reads, a folder a top, a file a session. */
