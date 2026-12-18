@@ -10264,6 +10264,22 @@ ShellRoot {
         same("u brings each back where it stood, counted again and out of History",
             [stands(), entry("Read A") !== null, entry("Try the Portal") !== null,
                 kept("Read A"), kept("Try the Portal")], [before, true, true, null, null]);
+        // Saved for later by its name and cleared there, it is History's
+        // and Later's no longer, a link to it walks to History, and u
+        // brings it back to Later.
+        const saveOf = row => Later.saveOf(row, reads(row));
+        saveOf(entry("Read A")).run();
+        const inLater = () => later().find(row => row.name === "Read A") ?? null;
+        const there = reads(inLater()).find(act => act.act === "ending");
+        there.run();
+        const left = [inLater(), clearedSide("Read A"), now.lookPlace("a")?.trail.slice(-1)];
+        there.undo();
+        same("a look saved for later and cleared there leaves Later for History, where a link "
+            + "to it walks, and u brings it back to Later",
+            [there.name, left, inLater() !== null, now.lookPlace("a")?.trail.slice(-1)],
+            ["Clear It", [null, true, ["on:waiting:history"]], true,
+                ["on:waitingOnYou:menu:later"]]);
+        saveOf(inLater()).run();
         // Cleared again and the launcher shut, the look is settled as
         // cleared by him, so the to-do daemon keeps it in History.
         dd("Read A").run();
