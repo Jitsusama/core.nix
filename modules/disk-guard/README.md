@@ -1766,7 +1766,18 @@ name.
   times as long as the last Nix run took, refused or timed out included,
   so deleting takes at most a fifth of the store's time, a rest a
   restart forgets at the cost of one delete; a batch temporary roots
-  hold whole runs no Nix and earns none. Nor does a delete begin short
+  hold whole runs no Nix and earns none. A healthy store gathers
+  besides: once a pass on its disk has had Nix delete anything, which
+  is when Nix reads its links folder, what the routine is offered waits
+  an hour from the pass's end and goes in one delete, a delete Nix
+  refused beginning no such hour, kept meanwhile as for the rest, since a
+  healthy disk wants no room and the rest alone let a delete of seconds
+  bring the next within the minute, five such passes in one hour on 18
+  December, each reading the links folder. The routine is every pass
+  but one reaching for room, an account's ask and a clear, which wait on
+  the rest alone; the store's disk measured in any other band ends the
+  gathering at once, between passes too, and a restart forgets it. Nor
+  does a delete begin short
   of nearly full while another process holds Nix's database for
   writing, as the kernel answers for a write lock on byte 120 of
   `db/db.sqlite-shm` beside the temp roots, since that writer, a build

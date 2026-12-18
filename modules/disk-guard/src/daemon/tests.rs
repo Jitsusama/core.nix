@@ -3,7 +3,7 @@
 //! how long a failed read or a revived path waits, and what each
 //! decision aims its pass at.
 
-use super::deletes::ends_waiting;
+use super::deletes::{ends_waiting, gathered};
 use super::nix_garbage::min_free_again;
 use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
@@ -212,6 +212,18 @@ fn a_give_ups_names_end_only_with_a_try_that_judged_the_batch() {
     ];
     for why in unreached {
         assert!(!kept(why), "a try put off by {why:?} ended them");
+    }
+}
+
+#[test]
+fn every_pass_is_gathered_but_one_that_wants_room_now() {
+    // A reach, an account's ask and a clear each want room at once, and
+    // wait on the rest after the last delete alone.
+    for why in [Why::Upkeep, Why::Garbage, Why::Producers, Why::Ended] {
+        assert!(gathered(why), "a pass for {why:?} deletes within the hour");
+    }
+    for why in [Why::Reach, Why::Collect, Why::Clear] {
+        assert!(!gathered(why), "a pass for {why:?} waits out the hour");
     }
 }
 

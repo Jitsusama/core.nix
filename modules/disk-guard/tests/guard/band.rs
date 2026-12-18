@@ -1,5 +1,6 @@
 use disk_guard::band::{
-    Band, BtrfsSpace, DELETE_PAYS, DeleteRest, PassDeletes, RestBegun, Space, Thresholds,
+    Band, BtrfsSpace, DELETE_PAYS, DeleteRest, HEALTHY_DELETES_GATHER, PassDeletes, RestBegun,
+    Space, Thresholds,
 };
 use disk_guard::config::Bands;
 use disk_guard::units::Size;
@@ -286,6 +287,97 @@ fn the_stores_disk_measured_short_of_nearly_full_ends_a_rest_for_little_between_
     rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 200.0));
     rest.measured(Some(STORE), STORE, Band::Filling);
     assert!(!rest.unpaid(), "filling kept it");
+}
+
+// On 18 December a laptop's guard, its disk healthy all day, made five
+// passes that ran Nix to delete in one hour, four of them within six
+// minutes, each rested only four times a delete of seconds.
+#[test]
+fn a_healthy_stores_routine_deletes_are_gathered_an_hour_from_the_last() {
+    let mut rest = DeleteRest::default();
+    assert!(!rest.gathering(0.0), "gathered before any delete");
+    rest.after(pass_on(STORE, Band::Healthy, Some(4096), 100.0));
+    assert!(!rest.resting(108.0), "the rest itself grew to the hour");
+    assert!(rest.gathering(108.0), "went as the rest ended");
+    let hour = 100.0 + HEALTHY_DELETES_GATHER;
+    assert!(rest.gathering(hour - 0.1), "went within the hour");
+    assert!(!rest.gathering(hour), "held past the hour");
+    // A delete Nix refused read no links: it begins none, and leaves
+    // one begun to end when it would have.
+    let mut refused = DeleteRest::default();
+    refused.after(pass_on(STORE, Band::Healthy, None, 100.0));
+    assert!(!refused.gathering(108.0), "a refused delete began one");
+    rest.after(pass_on(STORE, Band::Healthy, None, 200.0));
+    assert!(rest.gathering(hour - 0.1), "a refused delete ended it");
+    assert!(!rest.gathering(hour), "a refused delete began it anew");
+    // The next delete, once the hour is out, begins the next hour.
+    rest.after(pass_on(STORE, Band::Healthy, Some(4096), hour + 5.0));
+    assert!(rest.gathering(hour + 3600.0), "the next began none");
+}
+
+#[test]
+fn only_a_delete_on_the_stores_own_healthy_disk_begins_the_gathering() {
+    let begun = |pass: PassDeletes| {
+        let mut rest = DeleteRest::default();
+        rest.after(pass);
+        rest.gathering(pass.ended + 60.0)
+    };
+    for band in [Band::Filling, Band::NearlyFull, Band::CriticallyFull] {
+        let pass = pass_on(STORE, band, Some(4096), 100.0);
+        assert!(!begun(pass), "a delete made {band:?} was gathered after");
+    }
+    let elsewhere = pass_on(ELSEWHERE, Band::Healthy, Some(4096), 100.0);
+    assert!(!begun(elsewhere), "another disk's delete began it");
+    let unknown = PassDeletes {
+        store: None,
+        ..pass_on(STORE, Band::Healthy, Some(4096), 100.0)
+    };
+    assert!(!begun(unknown), "a pass with the store unknown began it");
+    let unran = PassDeletes {
+        last: None,
+        ..pass_on(STORE, Band::Healthy, Some(4096), 100.0)
+    };
+    assert!(!begun(unran), "a pass in which Nix ran no delete began it");
+}
+
+#[test]
+fn a_store_no_longer_healthy_gathers_nothing_between_passes_or_after_one() {
+    // A disk past its line has its next delete by the rest alone, as it
+    // had before the gathering, however lately the last healthy one ran.
+    let healthy = || {
+        let mut rest = DeleteRest::default();
+        rest.after(pass_on(STORE, Band::Healthy, Some(4096), 100.0));
+        rest
+    };
+    let mut rest = healthy();
+    for band in [Band::Filling, Band::NearlyFull, Band::CriticallyFull] {
+        rest.measured(Some(STORE), ELSEWHERE, band);
+        assert!(rest.gathering(200.0), "another disk {band:?} ended it");
+        rest.measured(None, STORE, band);
+        assert!(rest.gathering(200.0), "{band:?}, store unknown, ended it");
+    }
+    rest.measured(Some(STORE), STORE, Band::Healthy);
+    assert!(rest.gathering(200.0), "the store measured healthy ended it");
+    for band in [Band::Filling, Band::NearlyFull, Band::CriticallyFull] {
+        let mut rest = healthy();
+        rest.measured(Some(STORE), STORE, band);
+        assert!(!rest.gathering(200.0), "the store {band:?} was gathered");
+        // Healthy again, nothing is gathered until the next delete.
+        rest.measured(Some(STORE), STORE, Band::Healthy);
+        assert!(!rest.gathering(200.0), "gathered again with no delete");
+        let mut rest = healthy();
+        rest.after(pass_on(STORE, band, Some(4096), 150.0));
+        assert!(!rest.gathering(200.0), "a delete made {band:?} kept it");
+    }
+    // A pass elsewhere, or one in which Nix ran no delete, leaves it.
+    let mut rest = healthy();
+    rest.after(pass_on(ELSEWHERE, Band::Filling, Some(4096), 150.0));
+    let unran = PassDeletes {
+        last: None,
+        ..pass_on(STORE, Band::Filling, None, 160.0)
+    };
+    rest.after(unran);
+    assert!(rest.gathering(200.0), "a pass that judged nothing ended it");
 }
 
 // A disk's upkeep can't wait for the charger only where its healthy

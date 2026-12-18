@@ -1543,11 +1543,11 @@ fn a_store_s_garbage_that_gave_way_to_a_hold_goes_once_the_hold_ends() {
         "the garbage's own pass went on under a hold begun beside it: {row}"
     );
     hold_ends(&store, &mark);
-    // An hour on, past the rest its one delete earned, which is four
-    // times as long as the delete took on the machine's own clock. A
-    // busy machine lists a healthy store's garbage no sooner, so only a
-    // pass still due takes the second.
-    step_later(&mut guard, 3600.0, &BUSY);
+    // Past the hour a healthy store gathers from its one delete, which
+    // outlasts the rest that delete earned. A busy machine lists a
+    // healthy store's garbage no sooner, so only a pass still due takes
+    // the second.
+    step_later(&mut guard, gathered_out(&store), &BUSY);
     assert!(
         !second.exists(),
         "garbage a pass left as it gave way wasn't due again once the hold ended: {:?}",
@@ -2833,19 +2833,16 @@ fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
     let older = store.dead("aaa-older", 10.0 * DAY, 8 << 30);
     let newer = store.dead("bbb-newer", 9.0 * DAY, 8 << 30);
     fs::write(store.root.join("delete-slow"), "").unwrap();
-    let mut guard = store.guard(store.config("0%", "0%"));
+    // Filling, where the rest alone spaces them: healthy, the routine's
+    // are gathered for an hour besides.
+    let mut guard = store.guard(store.config("100%", "0%"));
     store.step_until(&mut guard, |_| !older.exists());
     assert!(
         newer.exists(),
         "a pass made a second delete: {:?}",
         store.log()
     );
-    assert!(
-        kept_for(&store)
-            .iter()
-            .any(|why| why.starts_with("Nix's deletes rest")),
-        "the newer wasn't kept for the rest"
-    );
+    assert!(rests(&store) > 0, "the newer wasn't kept for the rest");
     // The delete took at least two seconds, so the next waits eight from
     // its end, and no more than four times the whole pass's length.
     step_later(&mut guard, 6.0, &CALM);
@@ -2855,14 +2852,175 @@ fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
         "deleted again within its rest: {:?}",
         store.log()
     );
-    let pass = store
+    let after = 4.0 * longest_pass(&store) + 3.0;
+    step_later_until(&store, &mut guard, after, &CALM, |_, _| !newer.exists());
+}
+
+/// How long the longest pass the journal holds took, in seconds, which
+/// no delete of it outran.
+fn longest_pass(store: &Store) -> f64 {
+    let seconds = |pass: &serde_json::Value| pass["seconds"].as_f64();
+    store
         .passes()
         .iter()
-        .filter_map(|pass| pass["seconds"].as_f64())
-        .fold(0.0, f64::max);
-    step_later_until(&store, &mut guard, 4.0 * pass + 3.0, &CALM, |_, _| {
-        !newer.exists()
+        .filter_map(seconds)
+        .fold(0.0, f64::max)
+}
+
+/// How many passes the journal holds of the garbage alone.
+fn garbage_passes(store: &Store) -> usize {
+    let alone = |pass: &&serde_json::Value| pass["why"] == "garbage";
+    store.passes().iter().filter(alone).count()
+}
+
+/// The moment, as [`later`] counts them, two seconds past the hour a
+/// healthy store gathers from the end of the last pass the journal holds,
+/// however long the builder took over that pass.
+fn gathered_out(store: &Store) -> f64 {
+    let passes = store.passes();
+    let last = passes.last().expect("no pass ran");
+    let ended = last["at"].as_f64().unwrap() + last["seconds"].as_f64().unwrap();
+    ended - later(0.0) + disk_guard::band::HEALTHY_DELETES_GATHER + 2.0
+}
+
+// On 18 December a laptop's guard, its disk healthy all day, made 33
+// passes that ran Nix to delete in 24 hours, five in one hour and four of
+// those within six minutes, each reading every entry of the links folder.
+#[test]
+fn healthy_a_pass_deletes_once_and_the_routine_gathers_the_next_for_an_hour() {
+    let store = Store::new();
+    let older = store.dead("aaa-older", 10.0 * DAY, 8 << 30);
+    let newer = store.dead("bbb-newer", 9.0 * DAY, 8 << 30);
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("0%", "0%"));
+    store.step_until(&mut guard, |_| !older.exists());
+    assert!(newer.exists(), "a second delete: {:?}", store.log());
+    assert!(rests(&store) > 0, "the newer wasn't kept for the rest");
+    // Past four times the pass's length, where the rest alone ends, and
+    // most of an hour on, the routine leaves it gathered.
+    let (after, out) = (4.0 * longest_pass(&store) + 3.0, gathered_out(&store));
+    for within in [after, out - 60.0] {
+        step_later(&mut guard, within, &CALM);
+        let log = store.log();
+        assert_eq!(deletes(&store), 1, "deleted {within} s on: {log:?}");
+    }
+    step_later_until(&store, &mut guard, out, &CALM, |_, _| !newer.exists());
+    assert_eq!(deletes(&store), 2, "{:?}", store.log());
+}
+
+#[test]
+fn healthy_what_processes_let_go_within_an_hour_of_a_delete_goes_in_one() {
+    let store = Store::new();
+    let free = store.dead("aaa-free", 2.0 * 3600.0, 4096);
+    let held: Vec<PathBuf> = (0..3)
+        .map(|n| store.dead(&format!("bbb-held-{n}"), 2.0 * 3600.0, 4096))
+        .collect();
+    let holder = |n: usize| store.root.join(format!("temproots/{}", 4242 + n));
+    for (n, path) in held.iter().enumerate() {
+        fs::write(holder(n), format!("{}\0", path.display())).unwrap();
+    }
+    let mut guard = store.guard(store.config_as_given("0%", "0%"));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later_until(&store, &mut guard, 1.0, &CALM, |_, _| !free.exists());
+    let (alone, out) = (garbage_passes(&store), gathered_out(&store));
+    // A process ends every ten minutes, each a reason to collect, as on
+    // a machine where builds and evaluations come and go all day.
+    for (n, minutes) in [10.0, 20.0, 30.0].into_iter().enumerate() {
+        fs::remove_file(holder(n)).unwrap();
+        step_later(&mut guard, minutes * 60.0, &BUSY);
+    }
+    let log = store.log();
+    assert_eq!(deletes(&store), 1, "deleted within the hour: {log:?}");
+    let passes = store.passes();
+    assert_eq!(
+        garbage_passes(&store),
+        alone,
+        "a pass came for garbage it could only keep: {passes:?}"
+    );
+    step_later_until(&store, &mut guard, out, &BUSY, |_, _| {
+        held.iter().all(|path| !path.exists())
     });
+    let log = store.log();
+    assert_eq!(deletes(&store), 2, "not gathered into one: {log:?}");
+    assert_eq!(garbage_passes(&store), alone + 1, "{:?}", store.passes());
+}
+
+#[test]
+fn healthy_upkeep_within_an_hour_of_a_delete_leaves_what_it_is_offered_gathered() {
+    // The six-hourly listing brings upkeep at once for what it finds, and
+    // every routine pass is gathered, not the garbage's own alone.
+    let store = Store::new();
+    let built = store.dead("aaa-built", 2.0 * 3600.0, 4096);
+    let holding = store.root.join("temproots/4242");
+    fs::write(&holding, format!("{}\0", built.display())).unwrap();
+    let mut guard = store.guard(store.config_as_given("0%", "0%"));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later(&mut guard, 1.0, &CALM);
+    // Its process ends ten minutes before the next listing is due.
+    fs::remove_file(&holding).unwrap();
+    let ended = 6.0 * 3600.0 - 600.0;
+    step_later_until(&store, &mut guard, ended, &BUSY, |_, _| !built.exists());
+    assert_eq!(deletes(&store), 1, "{:?}", store.log());
+    let out = gathered_out(&store);
+    let found = store.dead("bbb-found", 2.0 * 3600.0, 4096);
+    let listed = 6.0 * 3600.0 + 60.0;
+    step_later_until(&store, &mut guard, listed, &CALM, |store, _| {
+        rests(store) > 0 || !found.exists()
+    });
+    assert!(
+        found.exists(),
+        "upkeep deleted within the hour: {:?}",
+        store.log()
+    );
+    assert_eq!(lists(&store), 2, "{:?}", store.log());
+    step_later_until(&store, &mut guard, out, &CALM, |_, _| !found.exists());
+    assert_eq!(deletes(&store), 2, "{:?}", store.log());
+}
+
+#[test]
+fn healthy_an_accounts_ask_waits_on_the_rest_alone_and_not_the_hour() {
+    // An account asks when its own disk is past its line, whatever the
+    // system's guard measures of the store's, and its pass deletes while
+    // that disk is short of its target: gathered with the routine, it
+    // would wait up to an hour for room it wants now.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 4096);
+    let mark = alive.with_extension("alive");
+    fs::write(&mark, "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let mut config = store.config("0%", "0%");
+    config.bands.target = disk_guard::units::Size::Percent(100.0);
+    let mut guard = store.guard(config);
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    fs::remove_file(&mark).unwrap();
+    // Half an hour from the delete's end: past the hold on a path Nix
+    // called alive, and within the hour the routine is gathered for.
+    let at = Tick {
+        wall: in_rest(&store).wall + disk_guard::band::UNPAID_LONGEST_REST,
+        ..tick()
+    };
+    for _ in 0..10 {
+        guard.step(&at, &CALM).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(alive.exists(), "the routine deleted: {:?}", store.log());
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    let ask = (
+        store.root.join("store"),
+        Band::NearlyFull,
+        Responder::new(theirs),
+    );
+    asking.send(ask).unwrap();
+    for _ in 0..100 {
+        guard.step(&at, &CALM).unwrap();
+        if !alive.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(!alive.exists(), "an ask was gathered: {:?}", store.log());
 }
 
 // On 4 December a laptop's system guard, 95% full, ran 31 passes in two

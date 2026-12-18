@@ -23,7 +23,8 @@ pub(super) struct Spacing {
     /// or another process writes Nix's database.
     pub spaced: bool,
     /// Whether the guard's rest after the last delete still ran as the
-    /// pass began.
+    /// pass began, or a healthy store's routine deletes were gathered
+    /// then and the pass is of the routine.
     pub resting: bool,
     /// Whether they're spaced only as the deletes before took too little
     /// on a nearly full disk.
@@ -53,10 +54,20 @@ pub(super) fn ends_waiting(
     why == Why::Collect && waits && taken.is_empty() && !matches!(end, End::Reached)
 }
 
+/// Whether a pass for `why` is of the routine, whose Nix deletes a
+/// healthy store gathers for an hour after the last, as
+/// [`crate::band::HEALTHY_DELETES_GATHER`] says: every pass but one
+/// reaching for room, an account's ask or a clear, each of which wants
+/// room now and waits on the rest alone.
+pub(super) fn gathered(why: Why) -> bool {
+    !matches!(why, Why::Reach | Why::Collect | Why::Clear)
+}
+
 impl Guard {
     /// How a pass on the watched filesystem `device`, made `band` for
     /// `why` and starting at `tick`, spaces its Nix deletes, or none for a
-    /// filesystem not watched.
+    /// filesystem not watched. A pass of the routine rests too while a
+    /// healthy store's deletes are gathered, as [`gathered`] has it.
     pub(super) fn deletes_on(
         &self,
         tick: &Tick,
@@ -66,7 +77,8 @@ impl Guard {
     ) -> Option<Spacing> {
         let unpaid = self.delete_rest.unpaid();
         let now = tick.wall + self.stepped.elapsed().as_secs_f64();
-        let resting = self.delete_rest.resting(now);
+        let gathering = gathered(why) && self.delete_rest.gathering(now);
+        let resting = self.delete_rest.resting(now) || gathering;
         self.watched.get(&device).map(|watched| {
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);

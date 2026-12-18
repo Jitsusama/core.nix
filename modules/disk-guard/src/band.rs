@@ -65,6 +65,19 @@ pub const DELETE_REST: f64 = 4.0;
 /// would otherwise hold the next off for two hours, on a disk 95% full.
 pub const UNPAID_LONGEST_REST: f64 = 1800.0;
 
+/// How long what a healthy store's routine passes are offered is gathered
+/// after a pass there in which Nix deleted anything, so it goes in one
+/// delete and Nix reads its links folder once for it. A delete Nix
+/// refused read no links, and begins none. A healthy disk wants no
+/// room, and [`DELETE_REST`] alone lets a delete of seconds bring the
+/// next within the minute: on 18 December a laptop's guard, its disk
+/// healthy all day, made 33 such passes in 24 hours, five of them in one
+/// hour and four of those within six minutes, one freeing nothing in 3 s.
+/// Only the routine is held so: a pass reaching for room, an account's
+/// ask and a clear go by the rest alone, and a store disk measured in any
+/// other band gathers nothing.
+pub const HEALTHY_DELETES_GATHER: f64 = 3600.0;
+
 /// Whether the store's deletes on a nearly full disk rest for little after
 /// a pass on the store's disk, the `unpaid` [`spaces_deletes`] takes: from
 /// whether they did before, `was`, the band that disk `measured` as the
@@ -101,14 +114,16 @@ pub fn rest_begins(was: bool, unpaid: bool) -> bool {
 }
 
 /// How the store's Nix deletes rest, as the guard keeps it across passes:
-/// until when the rest after the last delete runs, and whether that
-/// rest is for deletes that take too little nearly full. Kept apart from
+/// until when the rest after the last delete runs, whether that
+/// rest is for deletes that take too little nearly full, and until when
+/// a healthy store's routine deletes are gathered. Kept apart from
 /// the guard so whose pass judges it, and when it's said, have tests of
 /// their own.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DeleteRest {
     until: Option<f64>,
     unpaid: bool,
+    gathers: Option<f64>,
 }
 
 /// What one pass's Nix deletes came to, as [`DeleteRest::after`] judges
@@ -151,14 +166,29 @@ impl DeleteRest {
         self.until.is_some_and(|until| now < until)
     }
 
+    /// Whether what a healthy store's routine passes are offered is still
+    /// gathered at `now`, [`HEALTHY_DELETES_GATHER`] from the end of the
+    /// last pass there in which Nix deleted anything.
+    pub fn gathering(&self, now: f64) -> bool {
+        self.gathers.is_some_and(|until| now < until)
+    }
+
     /// The disk `device` measured `band`, between passes too: on the
     /// store's disk, `store`, any band but nearly full ends a rest for
     /// little, so a disk that dips and fills again with no pass meanwhile
-    /// doesn't arrive at nearly full already resting. Another disk's band
-    /// says nothing of the store's garbage.
+    /// doesn't arrive at nearly full already resting, and any band but
+    /// healthy ends the gathering, so a store that is filling has its
+    /// next delete by the rest alone. Another disk's band says nothing of
+    /// the store's garbage.
     pub fn measured(&mut self, store: Option<u64>, device: u64, band: Band) {
-        if store == Some(device) && band != Band::NearlyFull {
+        if store != Some(device) {
+            return;
+        }
+        if band != Band::NearlyFull {
             self.unpaid = false;
+        }
+        if band != Band::Healthy {
+            self.gathers = None;
         }
     }
 
@@ -173,12 +203,21 @@ impl DeleteRest {
     /// back again. Gives the rest for little as it begins, which the guard
     /// says once, as [`rest_begins`] has it. A pass in which Nix ran no
     /// delete judges nothing, whatever went meanwhile, so no rest for little
-    /// begins unsaid; the store's band between passes still ends one.
+    /// begins unsaid; the store's band between passes still ends one. A
+    /// pass on the store's disk, healthy as it began, gathers what the
+    /// routine is offered from its end where Nix deleted anything, which
+    /// is when it reads its links, and leaves a gathering as it was where
+    /// Nix refused the delete; in any other band it ends the gathering.
     pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
         let took = pass.last?;
         let was = self.unpaid;
         if pass.store == Some(pass.device) {
             self.unpaid = unpaid_after(was, pass.band, pass.listed);
+            if pass.band != Band::Healthy {
+                self.gathers = None;
+            } else if pass.listed.is_some() {
+                self.gathers = Some(pass.ended + HEALTHY_DELETES_GATHER);
+            }
         }
         let rest = delete_rest(took, self.unpaid);
         let until = pass.ended + rest;
