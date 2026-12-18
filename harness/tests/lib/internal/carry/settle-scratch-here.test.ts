@@ -185,6 +185,14 @@ describe("what standard input hands a settle", () => {
 		);
 	});
 
+	it("is read whole where its arrival is the most a node hands, with the machine's name around it", async () => {
+		// A node holds the arrival alone to 256 KiB, and names the machine beside it.
+		const arrival = JSON.stringify("x".repeat(256 * 1024 - 2));
+		const whole = `{"on":"${"m".repeat(253)}","arrival":${arrival}}`;
+
+		expect(await handedOn(input([whole]))).toBe(whole);
+	});
+
 	it.each([
 		["holds more than is read", () => input(["x".repeat(HANDED_MOST), "x"])],
 		["is a terminal", () => Object.assign(input(["{}"]), { isTTY: true })],
