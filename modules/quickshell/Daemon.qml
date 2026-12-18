@@ -41,6 +41,15 @@ pragma ComponentBehavior: Bound
 // output. One that ends is started again on the same backoff as a socket
 // that refuses, and what it says on its standard error goes to the
 // shell's journal, which is why such a daemon says no secret there.
+//
+// A record its client turns away (`turnsAway`) is never held, and one held
+// that comes to be turned away is let go as one gone is, so nothing reading
+// `held` meets it; `turnedAway` names each, for the client's own journal.
+// An answer's own handler is still given it as the daemon said it.
+//
+// Long because it is one connection's whole life: what it asks, what it
+// holds of the answers and how it comes back after a gap each read the
+// others' state, so split, each part would reach into the rest.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -208,6 +217,14 @@ Scope {
     // held and not in the answer, is let go as answersWhole lets one go;
     // every other is kept. Null when answersWhole says it for every key.
     property var answersWholeFor: null
+    // Which records it turns away, as its client says of each: a function
+    // given a record as it would be held, a change laid over what was, and
+    // saying true of one never to be held, as the watches of the agents
+    // daemon's wants say of one bearing a rehearsal's mark (Rehearsals.js).
+    // Null turns none away. For a daemon that says each record whole: with
+    // `changesDiffer`, a later change to one turned away has nothing held
+    // to be laid over, and would be held as the few fields it said.
+    property var turnsAway: null
     // Whether the watch of its kind has been answered once, so a kind with
     // no records is known to hold none, rather than not yet said.
     property bool answered: false
@@ -249,6 +266,11 @@ Scope {
     // hears what a daemon tells beyond its records, as the passwords
     // daemon tells a watch what its last check found.
     signal told(var answer)
+    // Said of each record turned away, whole as it would have been held,
+    // once `held` and its readers have what the message left, whether or
+    // not it was held before: a client says it in its own words, and how
+    // often.
+    signal turnedAway(var record)
 
     // The answers still awaited, by id, each a function given the answer.
     property var awaited: ({})
@@ -353,6 +375,7 @@ Scope {
         const comparing = Hearing.listening() ? KeyTimes.now() : -1;
         const changed = [];
         const dropped = [];
+        const away = [];
         for (const record of records ?? []) {
             if (typeof record?.key !== "string")
                 continue;
@@ -367,6 +390,15 @@ Scope {
             const now = changes && changesDiffer && holds
                 ? Mending.mended(held[record.key], record, Mending.deepOf(deep ?? {}, record))
                 : record;
+            // One its client turns away is held no longer, and never anew.
+            if (turnsAway !== null && turnsAway(now)) {
+                if (holds) {
+                    delete held[record.key];
+                    dropped.push(record.key);
+                }
+                away.push(now);
+                continue;
+            }
             if (holds && alike(held[record.key], now))
                 continue;
             held[record.key] = now;
@@ -381,10 +413,12 @@ Scope {
         // Up to here it compared and held; what follows is its readers'.
         if (comparing >= 0)
             Hearing.noted("comparing", notedAs, comparing, KeyTimes.now());
-        if (changed.length === 0 && dropped.length === 0)
-            return;
-        revision += 1;
-        heard(changed, dropped);
+        if (changed.length > 0 || dropped.length > 0) {
+            revision += 1;
+            heard(changed, dropped);
+        }
+        for (const record of away)
+            turnedAway(record);
     }
 
     // Whether two records say the same, field by field and item by item,

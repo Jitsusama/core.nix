@@ -84,8 +84,11 @@
 //! - `ahead_weighed.rs`: the disk read before a pass ahead is laid,
 //!   and the lay refused where one part more would take it past the
 //!   line its keeper holds it under.
+//! - `ahead_let_go.rs`: a hypha held here for a pass ahead alone,
+//!   let go once the pass is dropped.
 
 mod ahead_kept;
+mod ahead_let_go;
 mod ahead_unfollowed;
 mod ahead_weighed;
 mod arrival_said;

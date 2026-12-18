@@ -247,17 +247,17 @@ QtObject {
         // Side on and turned to her, never square on to him for longer
         // than the one drawing of a turn (Joel, 2026-12-15: "he just
         // starees at me").
-        const facing = all.filter(on => on.stands.puppy.pose === Mail.DRAWN.turned);
+        const facing = all.filter(on => on.stands.puppy.pose === Mail.DRAWN.faced);
         const veer = Mail.DRAWN.veers.none;
         expect("to his seat he turns about, trots out past it, and turns to her as he sits, "
-            + "square on for one drawing of each turn and never held",
+            + "stood square on for one drawing of each turn, never held and never sat",
             [sits.slice(0, 7), sits.slice(7, -5).every(pose => pose.endsWith(">")
                 && Mail.DRAWN.trots.includes(pose.slice(0, -1))), sits.slice(-5),
                 facing.map(on => Math.round(on.ms / Trots.TICK)), Mail.DRAWN.sits,
                 Ledge.posed(during("wags").concat(during("looks")))],
             [["puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA", "puppyStanding",
-                veer, "puppyWaiting", `${veer}>`], true,
-                [`${veer}>`, "puppyWaiting", veer, "puppySettling", "puppyOffering"], [5, 5],
+                veer, "puppyFacing", `${veer}>`], true,
+                [`${veer}>`, "puppyFacing>", veer, "puppySettling", "puppyOffering"], [5, 5],
                 "puppyOffering", ["puppyOfferingWag", "puppyLookingUp", "puppyOffering"]]);
         expect("and there he sits, his bag beside him, for as long as a letter lies",
             one.done, { side: 1, lie: [14], shut: null,
@@ -410,7 +410,7 @@ QtObject {
             + "a pixel a frame out to his seat and two a drawing with a letter; "
             + "round to her two, two and one on, and down; with a letter in his jaws and "
             + "with his bag on the same",
-            [turns(Ledge.plan(Mail.bare(), 3, false), Mail.DRAWN.turned),
+            [turns(Ledge.plan(Mail.bare(), 3, false), Mail.DRAWN.faced),
                 turns(Ledge.plan(Mail.bare(), 1, true), Mail.DRAWN.fronts),
                 turns(leaving, Mail.DRAWN.abouts)],
             [[[[0, -1, -1, -1, -1, 0], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],

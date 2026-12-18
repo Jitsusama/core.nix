@@ -16,6 +16,14 @@
 //! answer, and as of when. It is read ahead of any machine beside,
 //! which may hold a newer copy, and nothing says how much newer the
 //! quest is where it is whole.
+//!
+//! A session on a machine beside reads what this node kept too,
+//! through the end of a link, which is answered a quest this node's
+//! index holds none of from it ([`for_a_link`]) and a recall of it
+//! among the node's own records ([`sensed`]). The record so
+//! answered says the machine it was kept of ([`KEPT_OF`]), and the
+//! node whose session asked says such an answer as that machine's
+//! copy, counts it and keeps none of it ([`of_a_copy`]).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -27,10 +35,16 @@ use super::super::super::hyphae::kept::Keep;
 use super::view_of_a_copy::COPY_AFTER;
 use crate::link::starts::chemosense::Sought;
 use crate::store::Store;
-use crate::wire::{Document, Hypha, Kept, OneSaid};
+use crate::wire::{Chemosense, Document, Hypha, Kept, OneSaid};
 
 /// The key a quest's record is known by, less its id.
 const KEYED: &str = "hypha:";
+
+/// The word of a quest's record that names the machine the node
+/// that answered it kept it of: said by a node answering the end
+/// of a link of what it kept, and by no machine of a quest it
+/// holds.
+const KEPT_OF: &str = "keptOf";
 
 /// The file under the node's own folder that keeps its count of
 /// the reads it answered from a copy and refused for want of one.
@@ -99,6 +113,11 @@ pub(super) async fn keep<S: Store>(
     else {
         return;
     };
+    // What that machine itself kept of another is no word of its
+    // own to keep a copy of.
+    if answer.record.get(KEPT_OF).is_some() {
+        return;
+    }
     let id = id.to_owned();
     let laid = match (&answer.document, document) {
         (Some(Document::Said(text)), Some(name)) => {
@@ -137,12 +156,59 @@ pub(super) async fn kept<S: Store>(
     Some((shared.machine.clone(), answer))
 }
 
+/// What this node kept of the quest `quest` names, for `by`, the
+/// end of a link asking for a session on its machine: as [`kept`]
+/// reads it, its record saying the machine it was kept of
+/// ([`KEPT_OF`]), so the node that asked says it as a copy. The
+/// link judged who reads it before it asked, by the README kept.
+pub(super) async fn for_a_link<S: Store>(
+    shared: &Shared<S>,
+    by: &str,
+    quest: &str,
+    document: Option<&str>,
+) -> Option<Hypha> {
+    let lender = shared.lends_from.as_ref()?;
+    let mut answer = store(shared)?.read(by, quest, document).await?;
+    let record = answer.record.as_object_mut()?;
+    record.insert(KEPT_OF.to_owned(), lender.to_string().into());
+    Some(answer)
+}
+
+/// Whether `read`, a quest as the machine it names answered it, is
+/// read of a copy: this machine answered of what it kept, or a
+/// machine beside says it kept the record of another ([`KEPT_OF`]),
+/// which is counted as a read answered from that machine's copy.
+/// What the machine this node hangs from answered is its own word,
+/// whatever its record says.
+pub(super) async fn of_a_copy<S: Store>(shared: &Shared<S>, read: &(String, Hypha)) -> bool {
+    let (from, answer) = read;
+    if *from == shared.machine {
+        return true;
+    }
+    let said = answer.record.get(KEPT_OF);
+    let kept = said.is_some_and(serde_json::Value::is_string)
+        && shared.lends_from.as_deref() != Some(from.as_str());
+    if kept {
+        counts(shared).read(from).await;
+    }
+    kept
+}
+
 /// Which of the quests this node kept say the words `sought` names,
 /// for its asker, as the node says it of its own records: asked
 /// where the machine it hangs from said nothing to the same words.
 /// None where it keeps none, or what it kept can't be read now.
 pub(super) async fn chemosensed<S: Store>(shared: &Shared<S>, sought: &Sought) -> Option<OneSaid> {
-    let (by, asked) = (sought.by.clone(), sought.asked.clone());
+    sensed(shared, sought.by.clone(), sought.asked.clone()).await
+}
+
+/// Which of the quests this node kept say the words `asked` names,
+/// for the asker `by` ([`chemosensed`]).
+pub(super) async fn sensed<S: Store>(
+    shared: &Shared<S>,
+    by: String,
+    asked: Chemosense,
+) -> Option<OneSaid> {
     store(shared)?.chemosensed(by, asked).await
 }
 

@@ -89,7 +89,11 @@ What `../stops_starts.rs` keeps in files of their own:
   the mark and how seldom, which of them are asked started and
   in what order, how many may stand started by the mark, counted
   from the provider's answer alone, and that a machine so
-  started is dialled and filled while the node keeps its way.
+  started is dialled and filled while the node keeps its way;
+  that a look which keeps such a way on no answer asks for one,
+  that an ask ends as it is let go, by a panic too, what the log
+  is told of the machines the provider passed over, and what
+  stops a machine the mark started.
 - `listing.rs`: which machines the realm's placers list, as a
   start at need reads them where a reading asks at once for
   what the lists lack: that a started machine is out until a

@@ -25,7 +25,14 @@ Before that, three guards read the commit:
   after a push
   it is mended only by rewording commits already signed. A commit
   that stages as it is made has every change in the tree read, and
-  every commit a call makes is read. A read git refuses, or a
+  every commit a call makes is read. One that concludes a merge of
+  a commit a public remote already holds, by the branches the tree
+  keeps of that remote, is read for what the join writes or
+  changes: a line or a path that stands unchanged in the tree taken
+  in is that tree's own, and is not read. A merge it can't judge so
+  is read as any commit is. Those branches are the tree's own
+  record, which a command run there can write, so this is no proof
+  the remote holds them. A read git refuses, or a
   folder that isn't there, refuses the commit too, naming the read:
   a commit half read is not made. Its reads start no file monitor,
   and what a commit takes is read only where no fenced command

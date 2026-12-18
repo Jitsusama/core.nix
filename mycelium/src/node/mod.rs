@@ -10121,7 +10121,7 @@ impl<S: Store> Shared<S> {
             .collect()
     }
 
-    /// Settles each carry ordered from here that is due (`settle::due`),
+    /// Settles each carry ordered from here that is due (`Settler::due`),
     /// off the node's loop, and only one whose settling came to nothing
     /// that stands yet (`settle::stands_at`), each session's newest carry
     /// alone (`settle::newest_each`). One asked of before is taken as
@@ -10157,7 +10157,7 @@ impl<S: Store> Shared<S> {
             // A line that stands is never asked again, so settle() needn't
             // read the file to say so.
             let stands = said.is_some_and(|said| settle::stands_at(said, now));
-            if !stands && settle::due(&carry, &state, &self.machine, now) {
+            if !stands && settler.due(&carry, &state, &self.machine, now) {
                 let node = self.clone();
                 let address = carry.said("address").to_owned();
                 settler.settle(&carry, move |told| {

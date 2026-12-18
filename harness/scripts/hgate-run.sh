@@ -72,7 +72,9 @@
 # scripts/both-moved-by-tests.txt gives one to the tests that reach
 # it (a file a test imports: `by-tests PATH`). Over the paths the
 # second names, once the rules have passed, the run runs every test
-# that reaches one, as said where it does, below. It ends as they
+# that reaches one, as said where it does, below; where it names
+# none of them, the result says on a line opening `related: ` that
+# no test was owed a run. It ends as they
 # did where one failed, 90 where they judged less than they were
 # given, and its line is left only where
 # they passed, holding then a line before its last, `tests N rc=0`,
@@ -1001,6 +1003,12 @@ fi
 # both moved one of each: vitest says which files ran and not which
 # path led to each. The report is written beside the tree's own
 # code, as the rules' log is.
+#
+# Where the rules passed and the list gives the tests no path both
+# moved, the run runs none and says so, on a line that opens
+# `related: ` as every word of this step does. Until 18 December it
+# said nothing there, and a result with no such line read the same
+# whether no test was owed or the run never came to this step.
 if [[ -n $MERGED ]]; then
   line=../out/merged-${weighed:0:8}.log
   rm -f "$line"
@@ -1131,6 +1139,11 @@ if [[ -n $MERGED ]]; then
         tested=${#passed[@]}
       fi
     fi
+  elif [[ $worst == 0 ]] && grep -q "^merged-rules: passed: " ../out/rules.log; then
+    # The rules passed and no path is the tests': said, so a reader of
+    # the result tells a run that owed no test from one that never
+    # came this far, which says nothing opening `related: `.
+    say "related: main's rules passed and no path both moved is one main's scripts/both-moved-by-tests.txt gives to the tests that reach it, so no test was owed a run over what git made of the two and none ran"
   fi
   after=$(gate_sum)
   awk '/^merged-rules: /{said[n++]=substr($0,1,300)} END{for(i=(n>40?n-40:0);i<n;i++)print said[i]}' ../out/rules.log > "$T/said"

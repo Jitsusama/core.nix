@@ -52,13 +52,23 @@ function stuckSaid(session) {
     return stuck !== null && typeof stuck === "object" && !Array.isArray(stuck) ? { stuck } : {};
 }
 
+// That a node says a session was started as a rehearsal, as its record says
+// it at its top level (`rehearsal`, written only where true; mycelium's
+// daemon interface), as a field to lay on its entry, or none: the node's
+// word from its own book, never the session's of itself, which Sessions.qml
+// reads beside the mark on its presence's want (Rehearsals.js).
+function rehearsalSaid(session) {
+    return session.rehearsal === true ? { rehearsal: true } : {};
+}
+
 // Where one of the node's records goes, as `sorted` says, and what it is
 // there: `{ into, entry }`, `into` one of live, resting or ending, or
 // null for one passed over. The node says how each stands (its
 // `standing`), from the park markers and the boot it watches itself, so
 // the shell no longer reads either: running, parked or closed this boot,
 // and nothing for one passed over. One running or parked says what its
-// node says it is stuck on, where it says so (stuckSaid).
+// node says it is stuck on, where it says so (stuckSaid), and that it was
+// started as a rehearsal (rehearsalSaid).
 function placed(key, session) {
     const id = String(session.id ?? key.replace(SESSION_KEY, ""));
     const presence = session.presence ? going(session.presence) : null;
@@ -82,7 +92,7 @@ function placed(key, session) {
             file: id, presence, window: session.window ?? null, held: session.held ?? null,
             attach: there && out ? null : session.attach ?? null
         }, there ? { machine: String(session.machine), here: false, reachable: !out } : {},
-            stuckSaid(session)) };
+            stuckSaid(session), rehearsalSaid(session)) };
     }
     if (session.standing === "closed") {
         return { into: "ending", entry: { file: id, presence, window: null, held: null, changed } };
@@ -96,14 +106,15 @@ function placed(key, session) {
     // its viewer; without them a hosted one here had none to open it by.
     if (session.here !== false) {
         return { into: "live", entry: Object.assign({ file: id, presence, window,
-            held: session.held ?? null, attach: session.attach ?? null }, stuckSaid(session)) };
+            held: session.held ?? null, attach: session.attach ?? null }, stuckSaid(session),
+            rehearsalSaid(session)) };
     }
     return { into: "live", entry: Object.assign({
         file: id, presence, window, held: null,
         machine: String(session.machine), here: false,
         attach: out ? null : session.attach ?? null,
         reachable: !out, changed
-    }, stuckSaid(session)) };
+    }, stuckSaid(session), rehearsalSaid(session)) };
 }
 
 // The node's records of pi's sessions, by key, sorted: `live`, those

@@ -57,8 +57,7 @@ async function steeredSession() {
 }
 
 describe("a session a cell holds", () => {
-	// any time: a session first looks at its inbox three seconds after it
-	// starts, and each of the six waits below may take its ten.
+	// any time: each of the six waits below may take its ten.
 	it("is paused, saying which cell's steer holds it, until the person's pause takes it over for good", {
 		timeout: 70_000,
 	}, async () => {
@@ -107,8 +106,7 @@ describe("a session a cell holds", () => {
 
 	// A paused session is idle, so it parks, and words for it start it
 	// again: until 6 December that start had lost the pause.
-	// any time: the inbox's first look, three seconds on, and four waits
-	// of up to ten.
+	// any time: four waits of up to ten.
 	it("stays paused by its person through a park and the start that wakes it, until the person's own words", {
 		timeout: 50_000,
 	}, async () => {
@@ -146,8 +144,7 @@ describe("a session a cell holds", () => {
 		expect(own()?.state).not.toBe("paused");
 	});
 
-	// any time: the inbox's first look, three seconds on, and two waits
-	// of up to ten.
+	// any time: two waits of up to ten.
 	it("runs on another's words that end a cell's hold, as a user's message", {
 		timeout: 30_000,
 	}, async () => {

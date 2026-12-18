@@ -28,6 +28,8 @@ export interface FirstPromptSlot {
 	words?: string;
 	/** Its node vouched those words as ones the person typed. */
 	theirs?: true;
+	/** Who is told once it is on its way no longer, each once. */
+	waiting?: Set<() => void>;
 }
 
 /**
@@ -85,5 +87,41 @@ export function noteOpenedTheirs(session: SessionRef): void {
  */
 export function firstPromptHandedOn(): void {
 	if (!hosted()) return;
-	firstPromptSlot().ran = true;
+	firstPromptOver(firstPromptSlot());
+}
+
+/**
+ * `current`'s first prompt is on its way no longer: a run started, or
+ * its host handed it to pi. Whoever waited on that is told, each once
+ * and in the order they began to wait; one that throws costs none
+ * after it its word, nor whoever says the prompt is over its own step.
+ */
+export function firstPromptOver(current: FirstPromptSlot): void {
+	current.ran = true;
+	const waiting = current.waiting;
+	if (waiting === undefined) return;
+	delete current.waiting;
+	for (const told of waiting) {
+		try {
+			told();
+		} catch {
+			// A waiter gone with a reload, or one whose own step failed: the
+			// run that began, or the host's open, goes on without it.
+		}
+	}
+}
+
+/**
+ * Has `told` called once `current`'s first prompt is on its way no
+ * longer ({@link firstPromptOver}); answers what stops it waiting.
+ */
+export function awaitFirstPromptOver(
+	current: FirstPromptSlot,
+	told: () => void,
+): () => void {
+	current.waiting ??= new Set();
+	current.waiting.add(told);
+	return () => {
+		current.waiting?.delete(told);
+	};
 }
