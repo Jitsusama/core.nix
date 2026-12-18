@@ -39,5 +39,7 @@
   program would refuse on every word or a made machine at its boot; and a make passes each
   metadata file package.nix names after the startup script, a provider naming none passing none,
   makes nothing while one isn't there, and package.nix refuses one under a key the provider writes
-  itself or whose key or path holds a comma, = or space
+  itself or whose key or path holds a comma, = or space; and a machine made for one purpose is told
+  why in its metadata and keeps that word with its place, where no hand on the cloud's account
+  writes it after, one made to seat sessions keeping none
 ''

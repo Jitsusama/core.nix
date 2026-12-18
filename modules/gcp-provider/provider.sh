@@ -1469,6 +1469,14 @@ make_machine() {
     leaves_said=${kept_said}
   }
   ! is_room "${shape}" || : >"${dir}/room"
+  # What the machine was made for is kept here too, as the make was
+  # told it, and never read back from the cloud: an instance's metadata
+  # is written by whoever holds the project's account, a machine made
+  # to seat sessions among them, so only this record says which
+  # machines this provider made without seats, to whoever must tell
+  # one from a machine that says so of itself. A machine made to seat
+  # keeps none.
+  [[ -z "${no_seats}" ]] || printf '%s\n' "${no_seats}" >"${dir}/no-seats"
   # Until the create says when it began, the end is taken an hour late,
   # as a place keeping none is, since the VM's end counts from then. The
   # person's keeps none, since it ends only at his release, and an end
