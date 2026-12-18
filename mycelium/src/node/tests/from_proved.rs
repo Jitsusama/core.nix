@@ -1,0 +1,136 @@
+//! A line that says its sender was proved. A line's `from` is what
+//! the process that asked the send said, and a program that is no
+//! session says a line under a session's name: both read alike. So
+//! the node writes `from_proved` into a line it was asked to send
+//! by the session the line names, proved as the asker of an act is,
+//! and hands the key to a reader only for a line it wrote it into
+//! or took it with over a link. A line that lacks the key goes as
+//! it always did.
+
+use super::*;
+use crate::group::Pattern;
+use crate::record::Message;
+
+/// The key a node writes into a line whose sender it proved.
+const KEY: &str = "from_proved";
+
+/// What the node at `socket` sends as it is asked to say a line to
+/// WCJQSG under the name `from`.
+async fn says(socket: &Path, from: &str) -> Message {
+    let line = json!({"from": from, "groups": ["peer.wcjqsg"], "text": "merged"});
+    let asked: Request = serde_json::from_value(json!({"Send": line})).expect("a send");
+    let answered = ask(socket.to_owned(), asked).await;
+    let Ok(Response::Sent(sent)) = answered else {
+        panic!("the line is sent: {answered:?}");
+    };
+    *sent
+}
+
+/// The lines to a peer the node at `socket` lists.
+async fn listed_lines(socket: &Path) -> Vec<Message> {
+    let asked = Request::Messages {
+        groups: Pattern::new("peer.*").expect("a valid pattern"),
+        limit: 10,
+    };
+    let answered = ask(socket.to_owned(), asked).await;
+    let Ok(Response::Messages(all)) = answered else {
+        panic!("the node lists its messages: {answered:?}");
+    };
+    all
+}
+
+// HARBOR's session runs below its own pi, which the node proves as
+// it proves who asks to end a hold. A line that process says as
+// HARBOR is kept saying so. The same process under another
+// session's name, and a process of the person's login under
+// HARBOR's, are sent as they always were, and say nothing of it.
+#[tokio::test]
+async fn a_line_is_kept_as_proved_only_when_its_named_sessions_own_process_says_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+
+    asks_below(&socket, P7003);
+    let own = says(&socket, "HARBOR").await;
+    assert_eq!(
+        own.rest.get(KEY),
+        Some(&json!(true)),
+        "as its watchers hear it: {own:?}"
+    );
+    let kept = store.message(&own.id).expect("the line is in the store");
+    assert_eq!(kept.get(KEY), Some(&json!(true)), "as it is kept: {kept}");
+
+    let anothers = says(&socket, "OSPHT4").await;
+    assert_eq!(
+        (anothers.from.as_str(), anothers.rest.get(KEY)),
+        ("OSPHT4", None),
+        "HARBOR's process is not the session OSPHT4 names: {anothers:?}"
+    );
+    let kept = store
+        .message(&anothers.id)
+        .expect("it is sent all the same");
+    assert_eq!(kept.get(KEY), None, "and kept without it: {kept}");
+
+    asks_as_the_person(&socket);
+    let programs = says(&socket, "HARBOR").await;
+    assert_eq!(
+        (programs.from.as_str(), programs.rest.get(KEY)),
+        ("HARBOR", None),
+        "a process below no session says as HARBOR unproved: {programs:?}"
+    );
+}
+
+// The key is worth what only a node can write. A session's account
+// writes the mesh's folder on a machine where it runs as the
+// person, so a line laid there that says the key is one the node
+// never proved: a reader of the node is handed it without the key,
+// beside one the node did prove, which keeps it.
+#[tokio::test]
+async fn a_line_laid_in_the_store_saying_it_was_proved_is_handed_on_without_the_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    asks_below(&socket, P7003);
+    let own = says(&socket, "HARBOR").await;
+
+    let draft = Draft {
+        from: "OSPHT4".to_owned(),
+        groups: vec![Group::new("peer.wcjqsg").expect("a valid group")],
+        intent: Some(Intent::Fyi),
+        text: "laid by hand".to_owned(),
+        re: None,
+        realm: None,
+        proposes: false,
+    };
+    let (laid, mut body) = mesh::written(&draft, 1);
+    body[KEY] = json!(true);
+    store.send_here(&laid, body);
+
+    let read = async || {
+        let lines = listed_lines(&socket).await;
+        let of = |id: &str| lines.iter().find(|one| one.id == id).cloned();
+        (of(&laid), of(&own.id))
+    };
+    let (mut by_hand, mut proved) = read().await;
+    for _ in 0..200 {
+        if by_hand.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        (by_hand, proved) = read().await;
+    }
+    let by_hand = by_hand.expect("the node reads the line laid in its store");
+    assert_eq!(
+        by_hand.rest.get(KEY),
+        None,
+        "a key the node never wrote reached a reader: {by_hand:?}"
+    );
+    let proved = proved.expect("the node lists the line it sent");
+    assert_eq!(
+        proved.rest.get(KEY),
+        Some(&json!(true)),
+        "the one it proved keeps it: {proved:?}"
+    );
+}

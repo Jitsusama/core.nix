@@ -24347,6 +24347,8 @@ mod tests {
     mod nowhere;
     // And a line that would reach nobody, judged as it is said.
     mod no_further;
+    // And a line that says its sender was proved.
+    mod from_proved;
     // And a line a program says, and a send read as it always was.
     mod program;
     mod send_read;
