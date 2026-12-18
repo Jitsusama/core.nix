@@ -51,3 +51,12 @@ reached are a place's, told in its machines' config.
   work has ended: only the one a spawn made for that session, only
   after its capture is kept in the hypha's record, never from under a
   living session or a tree one holds, and said in the hypha's Journey.
+  For the machine's sweep it moves the folder aside whole first.
+- **`lanes-listed.ts`**: how a lane's folder is judged from what
+  the node and the harness's records say of the sessions that began
+  in it (an ended session's, a living one's or not known, never by
+  its age), and its line in a list.
+- **`lanes-pass.ts`**: one pass of the machine's sweep over every
+  lane's folder under a room's trees: the list, the take of an ended
+  session's that nobody stands in, the one line to a living session
+  of its own, and the settling of what a pass cut short left.

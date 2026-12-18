@@ -187,7 +187,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
         units = map (shape: [ [ "work" ] ] ++ shape) grammar.units ++ [ [ [ "work-near" ] ] ];
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       nearAlone = home {
         mycelium = opening [ "calendar/work-near" ];
@@ -464,7 +464,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
       said = {
         units = map (shape: [ [ "work" ] ] ++ shape) grammar.units;
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       round = (services sensing).sense-reader-mail;
       started = lib.splitString " " (toString round.Service.ExecStart);

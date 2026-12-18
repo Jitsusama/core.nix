@@ -188,6 +188,8 @@ export interface OwnEnding {
 	typed?(since: string): void;
 	/** Add a line to its quest's Journey; whether it was written. */
 	journal(line: string): boolean;
+	/** Whether its quest's Journey holds `line` already. */
+	counted?(line: string): boolean;
 	/** Close this session once its turn is over, saying who asked. */
 	close(by: string): void;
 	/** Take back a close still to come, since it carries on. */

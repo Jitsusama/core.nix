@@ -34,10 +34,30 @@
 # It completes in zsh with the terminal kit's script (completion.nix),
 # which asks the portal itself on each Tab: its options, and where a
 # cell is named each cell the node holds, by its address beside its name.
-{ lib, pkgs, ... }:
+#
+# The machine's node takes the portal's word that Joel's keys went to a
+# cell, and from no other program, by the link the system keeps to the
+# account's packages (modules/mycelium's provesKeys, as the agents' daemon
+# is named for provesSurfaces). Only root writes that link, and the switch
+# that moves it moves the program at once. A home that no system holds has
+# no such link and names none, so its node takes that word from nobody;
+# and a Mac names none, since its node takes that word from no program.
+{
+  config,
+  lib,
+  options,
+  osConfig ? { },
+  pkgs,
+  ...
+}:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
   portal = pkgs.callPackage ./package.nix { };
+  # The link the system keeps to the portal's program for the account.
+  link = "/etc/profiles/per-user/${config.home.username}/bin/${portal.meta.mainProgram}";
+  # Whether this account's mycelium takes what says where his keys go:
+  # one may be imported that doesn't, or none.
+  says = (options.jitsusama.mycelium or { }) ? provesKeys;
 in
 {
   imports = [ ../keys/home.nix ];
@@ -65,10 +85,19 @@ in
 
   # What the map takes of each: the float's words for a verb are the
   # portal's alone.
-  jitsusama.keys.portal = map (each: {
-    inherit (each) chord does;
-    when = each.when or "";
-    act = each.act or "";
-    group = each.group or "";
-  }) key;
+  # The second is said as a default, so a machine that names its own, or
+  # null to take that word from nobody, has its say with no clash.
+  jitsusama = {
+    keys.portal = map (each: {
+      inherit (each) chord does;
+      when = each.when or "";
+      act = each.act or "";
+      group = each.group or "";
+    }) key;
+  }
+  // lib.optionalAttrs says {
+    mycelium.provesKeys = lib.mkIf (
+      pkgs.stdenv.hostPlatform.isLinux && (osConfig.home-manager.useUserPackages or false)
+    ) (lib.mkDefault { program = link; });
+  };
 }

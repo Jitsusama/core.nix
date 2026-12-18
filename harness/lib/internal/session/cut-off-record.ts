@@ -29,6 +29,26 @@ export interface CutJob {
 	readonly label: string;
 }
 
+/**
+ * An approval a call of the session stood waiting on as it was cut
+ * off: the panel was up, the person had not answered, and the call
+ * had not failed.
+ */
+export interface CutWait {
+	/** The guard that asked, where one did. */
+	readonly guard?: string;
+	/** What the panel asked a yes for. */
+	readonly title: string;
+	/**
+	 * The sum of the act asked, where its gate summed one
+	 * (lib/guardian/asked-already.ts): the same act asked again by
+	 * the session that returns is known by it.
+	 */
+	readonly act?: string;
+	/** When the act first stood, in milliseconds since the epoch. */
+	readonly since: number;
+}
+
 /** What was under way when a session was cut off, and when. */
 export interface CutOff {
 	/** When it ended, in milliseconds since the epoch. */
@@ -41,6 +61,8 @@ export interface CutOff {
 	readonly jobs: readonly CutJob[];
 	/** What ended it, when not the machine: `a move to plain pi ...`. */
 	readonly by?: string;
+	/** The approvals its calls stood waiting on, where any did. */
+	readonly waited?: readonly CutWait[];
 }
 
 /**

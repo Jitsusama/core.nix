@@ -57,6 +57,10 @@
 //! one the source has, holding what its kind may. One thing outside
 //! them refuses the line whole, and why names the source and the
 //! field, never a value.
+//!
+//! A source may also say what it is in sentences, `about` and
+//! `means`, which the node holds to bounds and never reads
+//! ([`described`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -68,6 +72,8 @@ use serde_json::{Map, Value};
 
 use super::changes::{self, Fields, Said};
 use super::{Sense, Unit, range};
+
+pub mod described;
 
 /// The most sources a table says: twice the seven a receptor counts
 /// for and `changes` beside them, so a table written by hand never
@@ -233,6 +239,9 @@ struct Source {
     /// The first parts whose units are told to no machine this one
     /// made.
     stays: BTreeSet<String>,
+    /// What the table says of it in sentences, for whoever asks what
+    /// may be sensed.
+    sentences: described::Sentences,
 }
 
 impl Source {
@@ -339,6 +348,12 @@ pub(super) struct Written {
     /// words, where it is said.
     #[serde(default, deserialize_with = "said_at_all")]
     stays: Option<Value>,
+    /// What the source is and how its units are read, in a sentence.
+    #[serde(default)]
+    about: Option<String>,
+    /// What each field holds, a sentence a field.
+    #[serde(default)]
+    means: Option<Named<String>>,
 }
 
 /// A value the file says, whatever it is: a `null` is kept as one,
@@ -366,9 +381,10 @@ impl Sources {
     /// it has no field or more than [`MOST_FIELDS`], a field not named
     /// as a term's key is, named `on`, `into` or twice, or one whose kind this
     /// build has none of; when a list holds no word, more than
-    /// [`MOST_WORDS`], or what is no word; or when `stays` is no such
+    /// [`MOST_WORDS`], or what is no word; when `stays` is no such
     /// list, or holds a word no first part of a shape of its source
-    /// may be.
+    /// may be; or when `about` or `means` is past what a sentence of
+    /// a table is held to ([`described`]).
     pub(super) fn written(written: Named<Written>) -> Result<Self, String> {
         let Named(written) = written;
         if written.len() > MOST_SOURCES {
@@ -700,10 +716,12 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
              one a unit's first part may be"
         ));
     }
+    let sentences = described::Sentences::written(name, &kinds, written.about, written.means)?;
     Ok(Source {
         shapes,
         fields: kinds,
         stays,
+        sentences,
     })
 }
 

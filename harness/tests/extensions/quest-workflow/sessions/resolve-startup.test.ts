@@ -649,22 +649,17 @@ describe("resolveStartup precedence", () => {
 		expect(other.entries.at(-1)).not.toHaveProperty("data.unfocused");
 	});
 
-	it("forgets the leaving once the session loads the quest again", async () => {
+	it("forgets the leaving once the session loads a quest again", async () => {
 		const id = await createQuest("Left Behind");
+		const next = await createQuest("Taken Up Next");
 		const session = await leftBy(join(tmpRoot, "quests", id), id);
 		const state = buildState();
 		resolveStartup(state, session.pi, session.ctx);
-		await handle(state, session.pi, session.ctx, { action: "load", id });
+		await handle(state, session.pi, session.ctx, { action: "load", id: next });
 		session.said(state);
-		// Put down, and taken off the quest's list by another session's
-		// tidy, neither of which is this session leaving the quest.
+		// Put down in its turn: the one it left is then that one, which
+		// still lists it, and no longer the one whose folder it stands in.
 		await handle(state, session.pi, session.ctx, { action: "unload" });
-		await handle(
-			buildState(),
-			fakePi(),
-			ctxWith({ cwd: tmpRoot, sessionId: "sess-tidy" }),
-			{ action: "session-detach", id, sessionId: "sess-1" },
-		);
 		session.said(state);
 
 		const resolution = resolveStartup(buildState(), session.pi, session.ctx);

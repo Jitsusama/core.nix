@@ -80,6 +80,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Balance(_)
         | Action::Place { .. }
         | Action::Sensed(_)
+        | Action::Senseable(_)
         | Action::Machines { .. }
         | Action::Machine { name: Some(_) }
         | Action::Stood { .. }

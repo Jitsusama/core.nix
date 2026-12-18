@@ -79,7 +79,9 @@ const JITI_FOLDER = "jiti";
  * low load, and about 25 s at CPU pressure 47%, on 30 October, when 35
  * quests' copies held 1,064 MB beside the shared 777 MB. A quest's own
  * copy is moved aside at once and removed in the background. A quest
- * whose cache can't be shared keeps its own, which jiti makes.
+ * whose cache can't be shared keeps its own, which jiti makes. The
+ * shared one is kept bounded by a pass of its own
+ * (lib/internal/fence/temp-code-aging.ts).
  */
 function shareJitiCache(tmp: string, shared: string): void {
 	const link = path.join(tmp, JITI_FOLDER);

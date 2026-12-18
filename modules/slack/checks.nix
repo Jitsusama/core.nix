@@ -257,7 +257,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
         units = map (shape: [ [ "acme" ] ] ++ shape) grammar.units;
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       held = {
         "a machine saying a realm and the word doesn't tell slack-unreads the word, or tells it twice" =

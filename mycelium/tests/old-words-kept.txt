@@ -61,6 +61,7 @@ src/facts.rs Room how much more a machine can take
 src/facts.rs room how much more a machine can take
 src/facts.rs roomed of a machine: with its space for more work said
 src/facts.rs roomless of a machine's word: saying no space for more work
+src/facts/io_full.rs room how much more a machine can take
 src/forage.rs room how much more a line can take
 src/hindsight.rs headroom how far a machine is from full, which placement ranks by
 src/hindsight.rs headrooms how far each machine is from full, which placement ranks by

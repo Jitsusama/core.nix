@@ -32,6 +32,7 @@ import type { ArrivalLine } from "./arrive.ts";
 import type { Listings } from "./listed-here.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
 import type { ParentCame } from "./parent-laid.ts";
+import { type Counted, countedIn } from "./scratch-counted.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
 import type { TreesLeft } from "./trees-left.ts";
@@ -288,8 +289,13 @@ export function recordRead(scratch: string, session: string): unknown {
 	);
 }
 
-/** A scratch as a record says one was laid, as far as it reads as one. */
-export function scratchSaid(scratch: unknown): ScratchLaid | undefined {
+/**
+ * A scratch as a record says one was laid, as far as it reads as
+ * one, with what its arrival counted where it placed one sent ahead.
+ */
+export function scratchSaid(
+	scratch: unknown,
+): (ScratchLaid & Counted) | undefined {
 	if (!isRecord(scratch) || typeof scratch.laid !== "boolean") return undefined;
 	const { laid, files, bytes, stayed, more } = scratch;
 	if (typeof files !== "number" || typeof bytes !== "number") return undefined;
@@ -306,6 +312,7 @@ export function scratchSaid(scratch: unknown): ScratchLaid | undefined {
 		stayed: named,
 		stayedNeeded: named.filter((one) => one.needed).length,
 		...(typeof more === "number" ? { more } : {}),
+		...countedIn(scratch),
 	};
 }
 

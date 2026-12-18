@@ -77,7 +77,11 @@ Usage:
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
   pi-carry packs FOLDER [BEGAN]
+  pi-carry packs-tree GIVEN
   pi-carry lays --session ID
+  pi-carry ahead HYPHA --session ID --to MACHINE
+      [--whole | --landed PASS]
+  pi-carry ahead HYPHA --session ID --from MACHINE [--dropped]
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -160,6 +164,10 @@ Forms:
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says
+  packs-tree  for a carry leaving a cloud room to run for each
+           of its trees, and nobody else: make the bundle and
+           the patch of the tree GIVEN names, where it says,
+           and print as one JSON line what came of it
   lays     lay the archive of a scratch that landed after its
            session started here without it, write the arrival's
            record anew and, on a room, say the same home; then
@@ -170,6 +178,22 @@ Forms:
            node as the last part lands, and a hand may for any
            archive that record says wasn't laid or stays; one
            asking at a time lays, and another waits for it to end
+  ahead    send a session's scratch ahead of any carry, asked by
+           a node: with --to, on the machine the session runs
+           on, pack what changed since the last pass that
+           landed on MACHINE, in parts the node sends, the line
+           saying the pass and its parts, the pass that stands
+           where nothing changed, or why none is due; --whole
+           packs the scratch whole, and --landed packs nothing
+           and keeps that PASS stands whole on MACHINE. With
+           --from, on the machine it is sent to, lay the pass
+           MACHINE's ahead file names in a folder of its own,
+           the line saying the pass that stands and whether
+           whole; a failed line says wholeNext where only a
+           pass that holds the scratch whole would be laid;
+           --dropped lays nothing and takes away what the
+           session's passes left here, for a landing named
+           ahead that is not taken
 
 A value starting with a dash goes in one word, as --why=-h.
 
