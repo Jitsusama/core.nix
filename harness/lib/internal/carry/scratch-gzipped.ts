@@ -175,7 +175,14 @@ export async function gzipFile(from: string, to: string): Promise<number> {
 				tail.writeUInt32LE(crc32(holds), 0);
 				tail.writeUInt32LE(held, 4);
 				const length = HEAD + packed.length + TAIL;
-				await target.write(Buffer.concat([headOf(length), packed, tail]));
+				if (length > MEMBER_MOST) {
+					throw new Error(`a member of ${length} bytes, which none reads`);
+				}
+				const whole = Buffer.concat([headOf(length), packed, tail]);
+				// A write may take less than it was handed, and says so.
+				for (let put = 0; put < length; ) {
+					put += (await target.write(whole, put)).bytesWritten;
+				}
 				wrote += length;
 				at += held;
 			}
@@ -198,6 +205,12 @@ function filled(fd: number, into: Buffer, at: number): boolean {
 	return true;
 }
 
+/** What inflate answers where it is asked how much it read. */
+interface Inflated {
+	readonly buffer: Buffer;
+	readonly engine: { readonly bytesWritten: number };
+}
+
 /**
  * What the member of `fd` at `at` holds, `size` being the file's
  * bytes, and how long the member is; or why it isn't read.
@@ -218,11 +231,19 @@ function memberAt(
 	if (size - at < length || !filled(fd, rest, at + HEAD)) return cut;
 	const damaged = (how: string) =>
 		`its member at byte ${at} doesn't unzip (${how})`;
+	const body = rest.subarray(0, -TAIL);
 	let holds: Buffer;
 	try {
-		holds = inflateRawSync(rest.subarray(0, -TAIL), {
+		// With how much of the body it read: inflate stops where its
+		// stream ends, whatever follows.
+		const read = inflateRawSync(body, {
 			maxOutputLength: MEMBER_HOLDS,
-		});
+			info: true,
+		}) as unknown as Inflated;
+		if (read.engine.bytesWritten !== body.length) {
+			return damaged("bytes follow what it holds");
+		}
+		holds = read.buffer;
 	} catch (error) {
 		return damaged(messageOf(error));
 	}
@@ -252,7 +273,16 @@ export function unzipFile(
 	try {
 		return unzipHeld(source, to, most);
 	} finally {
-		closeSync(source);
+		quietly(() => closeSync(source));
+	}
+}
+
+/** Does `act`, which ends what is already said and fails nothing. */
+function quietly(act: () => void): void {
+	try {
+		act();
+	} catch {
+		// What it left is the next reading's to take away.
 	}
 }
 
@@ -260,6 +290,11 @@ export function unzipFile(
  * Unzips the file held open as `source`, as {@link unzipFile} does
  * one it opens: for a caller that holds the file it looked at, so
  * what it unzips is that file whatever its name is swapped for.
+ *
+ * A member that holds nothing, or less than {@link MEMBER_HOLDS}
+ * before the file's last, is none {@link gzipFile} writes, so the
+ * file is refused there: its members are then no more than `most`
+ * has room for and one, however long a file another wrote is.
  */
 export function unzipHeld(
 	source: number,
@@ -281,6 +316,11 @@ export function unzipHeld(
 			const member = memberAt(source, at, stood.size);
 			if (typeof member === "string") {
 				why = member;
+			} else if (
+				member.holds.length === 0 ||
+				(member.holds.length < MEMBER_HOLDS && at + member.length < stood.size)
+			) {
+				why = `its member at byte ${at} is none a carry gzips`;
 			} else if (wrote + member.holds.length > most) {
 				why = `it unzips past the ${most} bytes an archive may hold`;
 			} else {
@@ -298,8 +338,9 @@ export function unzipHeld(
 		return why;
 	} finally {
 		if (target !== undefined) {
-			closeSync(target);
-			if (why !== undefined) rmSync(to, { force: true });
+			const made = target;
+			quietly(() => closeSync(made));
+			if (why !== undefined) quietly(() => rmSync(to, { force: true }));
 		}
 	}
 }
