@@ -125,7 +125,7 @@ function endedOnWord(
 	const hold = re ? at.transport.read(re) : undefined;
 	if (hold?.intent !== "hold") {
 		return {
-			why: `${re ? `[${re.slice(re.lastIndexOf("-") + 1)}]` : "what it answers"} is no other peer's hold, so endsHold was left out`,
+			why: `${re ? `[${shortId({ id: re })}]` : "what it answers"} is no other peer's hold, so endsHold was left out`,
 		};
 	}
 	// This peer's own hold is its to end, with no word to confirm.
@@ -375,8 +375,8 @@ function messageNamed(at: Local, written: string): string | undefined {
 
 /**
  * The messages a send names that this machine's folder lacks and the
- * session's own log holds, each named whole or by its last part where
- * exactly one in the log is. A session carried here was asked on the
+ * session's own log holds, each named whole or by its short id where
+ * exactly one in the log has it. A session carried here was asked on the
  * machine it left, whose folder stayed there: its answer named a
  * message nothing here held, so it answered nothing and the question
  * stayed open at its asker. The log is read only where the folder
