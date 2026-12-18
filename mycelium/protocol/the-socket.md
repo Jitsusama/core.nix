@@ -1560,7 +1560,15 @@ own holder holds, as that look reads whether it is on the person's
 screen (A Machine Easing Itself). A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
-link of this node's reaches, and none while no link does. None
+link of this node's reaches, and none while no link does. A machine
+reached only by a link another process carries to this node, as the
+end of a link that machine dialled does, is dialled by nothing here,
+so the words of a hold there say `--joined-back` ahead of their `--`:
+the join asks this node first to have its window joined back
+(`JoinBack`, The Daemon Interface) and goes on by the words where
+no window is joined back. A machine this node keeps a link to in its
+own process is given no such word, nor is a session within a pi host.
+No words are said
 either where the session is held as what is no id a holder gives, 1
 to 64 ASCII letters and digits and never `self`: the hold another
 machine names is one word of the command run here, so one that
@@ -1652,7 +1660,8 @@ tried again. The same answer says the words that join each session
 from here (`attach`), which the node builds as it answers, by the way
 it reaches the session's machine then. Where those of a session
 joined by its hold are `attach --on MACHINE ID -- WORDS` for that
-machine and that hold, with words after the `--`, the try that
+machine and that hold, with words after the `--` and with
+`--joined-back` ahead of it or not, the try that
 follows runs those `WORDS`, kept alive and bound in connecting as
 above, and so does each try after it; where they are other than the
 words it ran last it says `Joining by the node's words of now.` as
