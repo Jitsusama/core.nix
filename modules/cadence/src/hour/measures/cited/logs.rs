@@ -14,6 +14,10 @@
 //! start, which is said. A line that isn't whole is never read past: the
 //! read stops before it, and a read on that meets one leaves the log to
 //! the read from the day's start, which judges it as it always did.
+//!
+//! What is kept is a second copy of the writer's words of the last day,
+//! beside the logs that hold them: it's written for its owner alone to
+//! read, holds nothing said before the day, and goes nowhere from here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -25,7 +29,7 @@ use serde_json::Value;
 
 use super::super::seconds;
 use super::Said;
-use crate::write_whole;
+use crate::whole::write_whole_for_its_owner;
 
 /// The file in cadence's folder that keeps what each log said.
 const KEPT: &str = "lines-said.json";
@@ -168,7 +172,8 @@ impl Kept {
 
     /// Keeps in `folder` what was read of each log read since this was
     /// loaded, and lets go of every other, whose session the writer goes
-    /// by no more; written only where it changed.
+    /// by no more; written only where it changed, and for its owner
+    /// alone to read, as it holds the writer's words to Joel.
     pub fn save(mut self, folder: &Path) {
         self.logs.retain(|name, _| self.read.contains(name));
         if self.logs == self.was {
@@ -177,7 +182,7 @@ impl Kept {
         let path = folder.join(KEPT);
         let written = serde_json::to_string(&self.logs)
             .map_err(io::Error::other)
-            .and_then(|text| write_whole(&path, &text));
+            .and_then(|text| write_whole_for_its_owner(&path, &text));
         // Unkept, each log is read from the day's start the next hour,
         // as it was before any was kept.
         if let Err(why) = written {

@@ -231,6 +231,33 @@ fn a_log_asked_from_before_what_was_kept_of_it_is_read_from_there() {
     );
 }
 
+/// What is kept is the writer's words to Joel, which only the account
+/// that holds the logs is to read, whatever stood there before.
+#[test]
+fn what_is_kept_is_for_its_owner_alone_to_read() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (root, log) = logged(&[entry(NOW - 60, "Said.")]);
+    let kept = root.path().join(KEPT);
+    let mode = || {
+        let mode = fs::metadata(&kept).expect("nothing was kept of the logs");
+        mode.permissions().mode() & 0o777
+    };
+    hour(root.path(), &log, NOW).expect("the log reads");
+    assert_eq!(
+        mode(),
+        0o600,
+        "what was kept is open to more than its owner"
+    );
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o644)).expect("the file is opened up");
+    add(&log, &entry(NOW - 30, "More."));
+    hour(root.path(), &log, NOW).expect("the log reads");
+    assert_eq!(
+        mode(),
+        0o600,
+        "a kept file that stood open to others was written over as open"
+    );
+}
+
 #[test]
 fn a_kept_file_that_isnt_what_was_kept_leaves_each_log_read_from_the_day_s_start() {
     let (root, log) = logged(&[entry(NOW - 60, "Said.")]);
