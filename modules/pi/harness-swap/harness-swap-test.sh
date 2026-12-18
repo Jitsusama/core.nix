@@ -8,9 +8,10 @@
 # the versions it names until its cure; and that the reading after
 # turns back a swap whose host fell and no other.
 #
-# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH
+# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH HERE
 #   RESTARTS, AWAY, HELD, READ  the four scripts
 #   REACH                       the harness's scripts/host-reach.ts
+#   HERE                        the command a host asks of the mark
 # with node and git on the PATH, and the scripts' own tools where the
 # scripts are given bare.
 set -euo pipefail
@@ -21,6 +22,7 @@ away=$2
 held=$3
 reading=$4
 reach=$5
+here=$6
 # Each by its path, as the account names them: a script run with its own
 # tools alone finds neither by name.
 node=$(command -v node)
@@ -153,6 +155,14 @@ expect 0 "a mark that turned away just now" marked
 says "of 60"
 touch -d '2 minutes ago' "${runtime}/shell-away"
 expect 1 "a mark that has said away two minutes" marked
+# A host asks the same of the mark by a command of its own name.
+hosted() {
+  XDG_RUNTIME_DIR=${runtime} "${here}" shell-away away 60
+}
+expect 1 "a host's ask of a mark that has said away two minutes" hosted
+echo here > "${runtime}/shell-away"
+expect 0 "a host's ask of a mark that says here" hosted
+says "says here, not away"
 unplaced() {
   env -u XDG_RUNTIME_DIR bash "${away}" shell-away away 60
 }

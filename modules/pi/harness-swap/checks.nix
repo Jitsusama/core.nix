@@ -168,6 +168,9 @@ onLinux {
             (program (waitsFor sat "a hold stands"))
             (lib.head guard.after.command)
             "${../../../harness/scripts/host-reach.ts}"
+            (lib.getExe (
+              lib.findFirst (package: lib.getName package == "someone-is-at-the-machine") null sat.home.packages
+            ))
           ]
         }
         touch $out

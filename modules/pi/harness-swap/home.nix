@@ -66,7 +66,7 @@ let
   # system keeps to it (../host-calls.nix says why a link): a change to
   # away.sh would otherwise move every host's unit, and restart them.
   someoneIsHere = pkgs.writeShellScriptBin "someone-is-at-the-machine" ''
-    exec ${away} "$@"
+    exec ${lib.getExe pkgs.bash} ${./someone-is-at-the-machine.sh} ${away} "$@"
   '';
   held = script "held" [ ];
   read = import ./read.nix { inherit lib pkgs; };
