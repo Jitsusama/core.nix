@@ -29,6 +29,7 @@ use crate::store::reading::Watching;
 
 #[cfg(target_os = "linux")]
 mod closed;
+mod retimed;
 
 /// Longer than a watch takes to tell of a change on a loaded machine,
 /// so a case that would hang fails.
