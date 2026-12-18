@@ -59,9 +59,9 @@ describe("noting a tree a session released", () => {
 	it("keeps one outside home by its whole path", () => {
 		const { home, dir } = noting();
 
-		noteReleased(SESSION, "/world/trees/w-a/src", home, dir);
+		noteReleased(SESSION, "/rooms/kept/w-a/src", home, dir);
 
-		expect(releasedBy(SESSION, dir)).toEqual(["/world/trees/w-a/src"]);
+		expect(releasedBy(SESSION, dir)).toEqual(["/rooms/kept/w-a/src"]);
 	});
 
 	it("keeps a tree released twice once, as the newest", () => {
@@ -184,9 +184,9 @@ describe("what a done file says of the trees its session released", () => {
 
 describe("reading what a done file says was released", () => {
 	it("reads each place, once", () => {
-		expect(releasedIn(saying(["~/one", "/world/two", "~/one"]))).toEqual([
+		expect(releasedIn(saying(["~/one", "/rooms/two", "~/one"]))).toEqual([
 			"~/one",
-			"/world/two",
+			"/rooms/two",
 		]);
 	});
 
