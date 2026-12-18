@@ -299,6 +299,40 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		},
 	);
 
+	// A door lets other runs in by what a gate asked it for, whatever
+	// the room has.
+	it("holds the lanes to the cores its door was asked for, on a room of more", async () => {
+		const on = await machine();
+		const sha = await laned(on, HOSTED, CONFIG);
+
+		const answered = await judged(on, LENT_GATE, sha, 96, {
+			HARNESS_GATE_CORES: "16",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"lent-check-gate: this room has 96 cores, and its door was asked for 16, which the lanes' workers together are held to",
+		);
+		expect(answered.said).toContain(
+			"on 16 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 8 where it is owed",
+		);
+	});
+
+	it("runs them in turn where its door was asked for fewer cores than they take", async () => {
+		const on = await machine();
+		const sha = await laned(on, HOSTED);
+
+		const answered = await judged(on, LENT_GATE, sha, 96, {
+			HARNESS_GATE_CORES: "12",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"lent-check-gate: its lanes run in turn: this room's door was asked for 12 cores, and the lanes' workers together take 16",
+		);
+		expect(lanes(on)).toEqual(["host", "whole"]);
+	});
+
 	// A head cut before the config read the count would run four
 	// whatever it was named, under a line that said more.
 	it("names no count to a head whose config reads none, whatever its shell names", async () => {
