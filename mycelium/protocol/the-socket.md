@@ -4864,7 +4864,8 @@ the key `cordoned` aside: once as the machine comes to declare the
 key and once more as it stops declaring it. It tells in a finding
 from `mycelium@<machine>` to that session, one finding a session at
 each minute's look, of 20 taints at most, the rest told at a later
-look.
+look, and of 16 taints one machine declares at once at most, the
+rest told as those go, which the log says once.
 It opens `A taint changed on a machine this node made for you:`,
 or with their number where there are more, and a line of it names
 the machine, the key and, of one that came, its `why`, each of the
@@ -4872,23 +4873,37 @@ machine's own words on one line and between quotes, as `tern
 declares that it would rather not take work, by its taint
 "no-nix-cache": "it holds no credential"` and `tern has stopped
 declaring that it would rather not take work by its taint
-"no-nix-cache"`. What it told it keeps in
-`rather-not-told-<realm>.jsonl` beside `starts.jsonl`, a line a
-taint, `{"machine", "place", "key"}`, so a node started again tells
-of nothing that hasn't changed, and a machine made again under a
-name, at another place, is told of as its own. It reads the file
-once, as it starts, and holds what it told in memory; it writes the
-file whole as a taint it told of changes or a made machine is let
-go, and a look that finds nothing changed opens no file. A finding
-that can't be sent is sent at a later look. Where the file can't be read
-as the node starts, each taint is told of once more, and where it
-can't be written, once more after the node next starts, which the
-log says once.
+"no-nix-cache"`. A key told of that the machine comes to declare as
+`never` is told as `tern now declares that it refuses work by its
+taint "no-nix-cache", where it declared that it would rather not
+take work: "it holds no credential"`, and is not told of after that.
+What it told it keeps in `rather-not-told-<realm>.jsonl` beside
+`starts.jsonl`, a line a taint, `{"machine", "place", "key"}`, so a
+node started again tells of nothing that hasn't changed. It reads
+the file once, as it starts, and holds what it told in memory; it
+writes the file whole as what it holds changes, and a look that
+finds nothing changed opens no file.
+A taint told of stands until its machine is let go: a made machine
+that isn't booked, as each is while a node started again books the
+makes its book holds and while a provider has it stopped, is let go
+only once the book holds no make of its name: booked again at its
+place, it is the machine that was told of. A machine let go is said
+to have stopped declaring nothing.
+A machine made again under a name, at another place, is told of as
+its own, by what it says itself: a line `{"machine", "measured_at"}`
+names, by when it was measured, the record an earlier machine left
+under that name, which is passed over until the machine made after
+it says its own.
+A finding that can't be sent is sent at a later look, and the file
+where it can't be written is written at each look until it can; the
+log says each such trouble once. Where the file can't be read as the
+node starts, each taint is told of once more.
 A machine's record that says nothing of what it declares changes
-nothing, and neither does a machine let go. A make booked for the
-person, or for no session the node proved, names nobody to tell: the
-log says each such taint as it changes, once, as `nobody is told
-that` and the line, with why.
+nothing. A make booked for the person, or for no session the node
+proved, names nobody to tell: the log says each such taint as it
+changes, once, as `nobody is told that` and the line, with why. A
+finding is laid for the address a make names whether or not a
+session lives there: one started again at that address reads it.
 A node from before this tells of none.
 Of the machines in the first tier, heard and neither over nor
 saturated, one whose `work_disk` is past its first line goes after
