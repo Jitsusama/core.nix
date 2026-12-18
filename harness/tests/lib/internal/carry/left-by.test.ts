@@ -124,7 +124,7 @@ describe("a machine's word of its last carry of a session", () => {
 		noteLeft("../s-1", WORD, dir);
 
 		expect(leftBy("../s-1", dir)).toBeUndefined();
-		expect(readdirSync(join(dir, "..")).includes("s-1.json")).toBe(false);
+		expect(readdirSync(join(dir, ".."))).not.toContain("s-1.json");
 	});
 });
 
