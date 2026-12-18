@@ -2017,8 +2017,11 @@ maker's lines and either may run the newer build. A sense of either
 is refused as it is gathered where no line
 could answer it: a unit beneath a cell or a machine, a field the
 source has none of, or a term none of whose values its field could
-hold or be held to: `sessions` is held to a range, as any count is,
-and `into` holds for a place's sense as for a cell's.
+hold or be held to: `sessions`, `disk` and `workdisk` are held to a
+range, as any count is, and `updated`, `revision` and `started` as
+any time is, so `machines/tern into=disk disk=70..` is told once as a
+machine's disk reaches 70. `into` holds for a place's sense as for a
+cell's.
 
 The units kept of `cells` and `machines` are at most 2,048 together,
 counted apart from changes and from the sources a table says, so a

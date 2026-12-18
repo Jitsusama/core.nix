@@ -265,16 +265,18 @@ pub fn answers(sense: &Sense) -> Result<(), String> {
     }
     for (field, values) in sense.terms() {
         // A count's term names digits, which its field holds as a
-        // number is said, or a range of them.
+        // number is said, or a range of them; a time's, a time or a
+        // range of times.
         let counts = COUNTS.contains(&(source, field));
+        let times = TIMES.contains(&(source, field));
         let could = |value: &String| {
             let number = value.parse::<u64>().ok().map(Value::from);
             let held = |said| held(source, field, &said).is_some_and(|held| held == [&value[..]]);
             let said = [Some(Value::from(&value[..])), number];
-            range::could(value, counts, false) || said.into_iter().flatten().any(held)
+            range::could(value, counts, times) || said.into_iter().flatten().any(held)
         };
         if let Some(shape) = shape(source, field).filter(|_| !values.iter().any(could)) {
-            return Err(range::none_could(&field, &shape, values, counts));
+            return Err(range::none_could(&field, &shape, values, counts || times));
         }
     }
     Ok(())
