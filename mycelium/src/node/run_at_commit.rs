@@ -225,17 +225,22 @@ async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
 /// [`run::stranger::CLEARED_WITHIN`], which stops them. The folder is
 /// opened here, following no link, and entered as it is opened, so
 /// what is cleared is a folder that stands at its name and nothing
-/// a link there points at.
+/// a link there points at; and the words are told its whole path
+/// ([`run::stranger::clears_in`]), so begun anywhere else they
+/// delete nothing.
 ///
 /// # Errors
 ///
 /// With how they ended where they didn't end well, to follow "what
 /// clears it".
-async fn cleared(scratch: &Path, words: Vec<String>) -> Result<(), String> {
+async fn cleared(scratch: &Path, mut words: Vec<String>) -> Result<(), String> {
     use rustix::fs::{Mode, OFlags};
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-    let begins = rustix::fs::open(scratch, flags, Mode::empty())
-        .map_err(|error| format!("couldn't begin there: {error}"))?;
+    let unbegun = |error: &dyn std::fmt::Display| format!("couldn't begin there: {error}");
+    let begins =
+        rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unbegun(&error))?;
+    let whole = std::fs::canonicalize(scratch).map_err(|error| unbegun(&error))?;
+    words.extend(run::stranger::clears_in(&whole));
     let (ran, said) = mpsc::channel(run::BACKLOG);
     let told = (None, Some(scratch.join("tmp")));
     let (begins, by) = (run::Folder::Opened(begins), By::Agent(Kind::Strict));

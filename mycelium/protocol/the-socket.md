@@ -13763,7 +13763,12 @@ such a scratch through the same words, as a stranger's run goes
 through them: it runs `sh -c 'chmod -R u+rwX . 2>/dev/null; find .
 -mindepth 1 -delete'`, begun in the scratch, which it opens as the
 folder it is and through no link, strictly fenced, for 900 seconds
-at the most, and removes the scratch itself after. It names no
+at the most, and removes the scratch itself after. Ahead of those
+two commands the script is told the scratch's whole path, every
+link in it read, and where `pwd -P` says any other folder, as
+where a launcher that can't enter the folder it was given starts
+in another, it ends 64 saying where it began and deletes nothing,
+so that scratch is said to stand. It names no
 word the stranger's run wrote, it goes through the shell a
 stranger's run goes through, in that run's fence, and it runs
 behind the run's end, which no asker waits on. A scratch that
