@@ -64,7 +64,8 @@ A `tree` or `snapshot` asked with a repo key alone, no `checkout`
 and no `remote`, is cut from the checkout the machine keeps of that
 repository, where the key spells its remote as `github:owner/repo`
 does. The checkout is looked for in the folders the machine's
-settings name as homes of repositories (`repository-homes.ts`): a
+settings name as homes of repositories
+(`lib/internal/room/repository-homes.ts`): a
 cloud machine's checkouts first, then the home folder's `src` and
 `world` and each home the person's settings name in
 `sections.fence.repositoryHomes`. It is taken as the repository's

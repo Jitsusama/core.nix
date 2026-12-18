@@ -14,16 +14,77 @@
  * whether the change is being tested by itself or batched with others.
  * That last one is the difference between ejecting one change's checks
  * and ejecting a batch's, which is the whole reason a caller asks.
+ *
+ * Joining the queue is here too, the one write beside those reads: it
+ * has no REST form, so it is a mutation, sent as a machine's writes go.
  */
 
 import { graphqlFile } from "../../../../internal/github/graphql-file.ts";
+import { type Exec, run } from "../../../exec/index.ts";
+import type { ChangeRef } from "../../change.ts";
+import { type HostWrites, mutationRefused } from "../../host-writes.ts";
 import type { Landability } from "../../landing.ts";
+import type { MergeOutcome } from "../../provider.ts";
 import type { QueueState } from "../../queue.ts";
 
 /** The GraphQL selection this module reads. */
 export const QUEUE_QUERY = graphqlFile(
 	new URL("./queue.graphql", import.meta.url),
 );
+
+/**
+ * Put the pull request `ref` in GitHub's merge queue, guarded on the
+ * head the caller expected, the same guard the merge endpoint takes.
+ * `gh` is how its repository is reached: reads through `exec`, the
+ * mutation as its machine's writes go, and `slug` its owner and name.
+ *
+ * @throws Where the machine's settings say its host program refuses
+ *   mutations, before anything is asked of the host.
+ */
+export async function joinMergeQueue(
+	gh: { exec: Exec; writes: HostWrites; slug: string },
+	ref: ChangeRef,
+	expectedHead: string | undefined,
+): Promise<MergeOutcome> {
+	if (await gh.writes.refusesMutations()) {
+		throw new Error(
+			mutationRefused(
+				"GitHub adds a pull request to a merge queue",
+				`${ref.label} must go through its repository's merge queue and was not added to it`,
+			),
+		);
+	}
+	const pull = JSON.parse(
+		await run(
+			gh.exec,
+			"gh",
+			["api", `repos/${gh.slug}/pulls/${ref.id}`],
+			`reading pull request ${ref.id}`,
+		),
+	) as { node_id?: unknown };
+	if (typeof pull.node_id !== "string") {
+		throw new Error(
+			`pull request ${ref.id} must go through the merge queue, and GitHub did not say its id`,
+		);
+	}
+	const guarded = expectedHead !== undefined;
+	await run(
+		await gh.writes.execFor(ref.repo),
+		"gh",
+		[
+			"api",
+			"graphql",
+			"-f",
+			`query=mutation($id: ID!${guarded ? ", $head: GitObjectID" : ""}) { enqueuePullRequest(input: { pullRequestId: $id${guarded ? ", expectedHeadOid: $head" : ""} }) { mergeQueueEntry { id } } }`,
+			// Raw strings, since -F would read an all-digit prefix as a number.
+			"-f",
+			`id=${pull.node_id}`,
+			...(guarded ? ["-f", `head=${expectedHead}`] : []),
+		],
+		`adding pull request ${ref.id} to the merge queue`,
+	);
+	return { kind: "enqueued", detail: "added to the merge queue" };
+}
 
 function record(value: unknown): Record<string, unknown> {
 	return typeof value === "object" && value !== null

@@ -1,5 +1,4 @@
-# Mark a review thread resolved.
-mutation ResolveThread($threadId: ID!) {
+mutation ($threadId: ID!) {
 	resolveReviewThread(input: { threadId: $threadId }) {
 		thread {
 			id

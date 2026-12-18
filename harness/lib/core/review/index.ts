@@ -362,6 +362,12 @@ export {
 	receptionOf,
 	tallyReceptions,
 } from "./followup.ts";
+export {
+	type CheckoutSearch,
+	type HostWrites,
+	hostWritesIn,
+	writesAnywhere,
+} from "./host-writes.ts";
 export { changeKey, repoKey, targetKey } from "./keys.ts";
 export type { Landability } from "./landing.ts";
 export { standsAt } from "./landing.ts";

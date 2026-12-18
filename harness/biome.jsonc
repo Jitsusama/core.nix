@@ -185,6 +185,18 @@
 				}
 			}
 		},
+		// The one mutation sent with no name: a machine may keep its host
+		// program to that form of resolving a thread (conversation.ts).
+		{
+			"includes": ["lib/core/review/providers/github/resolve.graphql"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"useGraphqlNamedOperations": "off"
+					}
+				}
+			}
+		},
 		// A .mjs here has its types in a .d.mts beside it, which Biome takes
 		// for the module, asking for .mjs.mts; the mapping names the .mjs.
 		// The host tests' own .mts modules, imported as written, sit outside,

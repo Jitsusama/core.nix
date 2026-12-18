@@ -13,6 +13,7 @@
 import type { ProviderDeps } from "../../../exec/index.ts";
 import type { Capabilities } from "../../capabilities.ts";
 import type { Reaction } from "../../conversation.ts";
+import { type HostWrites, writesAnywhere } from "../../host-writes.ts";
 import type { ReviewProvider } from "../../provider.ts";
 import { githubAuthoring } from "./authoring.ts";
 import { githubChanges } from "./changes.ts";
@@ -112,8 +113,15 @@ function githubCapabilities(): Capabilities {
 	};
 }
 
-/** Build the GitHub provider. */
-export function createGitHubProvider(deps: ProviderDeps): ReviewProvider {
+/**
+ * Build the GitHub provider. `writes` is how its machine's writes to
+ * the host go (`host-writes.ts`); left out, they run as `exec` does
+ * and no mutation is refused.
+ */
+export function createGitHubProvider(
+	deps: ProviderDeps & { writes?: HostWrites },
+): ReviewProvider {
+	const writes = deps.writes ?? writesAnywhere(deps.exec);
 	return {
 		id: GITHUB_PROVIDER_ID,
 		priority: GITHUB_PRIORITY,
@@ -121,8 +129,8 @@ export function createGitHubProvider(deps: ProviderDeps): ReviewProvider {
 		claimRepo: claimGitHubRepo,
 		capabilities: githubCapabilities,
 		changes: githubChanges(deps.exec),
-		conversation: githubConversation(deps.exec),
+		conversation: githubConversation(deps.exec, writes),
 		stacking: githubStacking(deps.exec),
-		authoring: githubAuthoring(deps.exec),
+		authoring: githubAuthoring(deps.exec, undefined, writes),
 	};
 }

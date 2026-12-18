@@ -134,6 +134,18 @@ export function forgetWorkLayer(): void {
 	mine.stopListening = undefined;
 }
 
+/**
+ * The folders of the worktrees `session` asked the working layer for
+ * itself, or none where no layer answers or its records can't be read.
+ */
+export async function ownWorktreePaths(session: string): Promise<string[]> {
+	const own = await standing()
+		.work?.ownWorktrees(session)
+		// Records that can't be read name no tree to run in.
+		.catch(() => undefined);
+	return (own ?? []).map((tree) => tree.path);
+}
+
 /** Whether a change already has somewhere to read it. */
 export type TreeStanding =
 	/** One is cut and pinned to this commit. */

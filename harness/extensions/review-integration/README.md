@@ -889,6 +889,43 @@ the host's to say, and a checkout on a machine the host refuses
 can't fetch it: a push from that checkout afterwards names a head
 the host no longer holds, and is refused as moved.
 
+## Where a Write to a Host Runs
+
+A machine may keep the program that reaches a code host, and judge
+a write by the folder it runs in. Every write of these tools ran in
+whatever folder pi did, so on 18 December a proposal was refused on
+a machine whose program takes a write only from a checkout of the
+repository written to, in that program's own words.
+
+Each write GitHub's provider makes, and the ask that brings a
+pull's branch up from its base, now runs in a checkout of the
+repository it writes to (`host-writes.ts`,
+`lib/core/review/host-writes.ts`). The first of these whose origin,
+as git says it there, is that repository:
+
+- the checkout the call named with `repo`, or sits in;
+- the one `review.repos` says the repository is checked out at;
+- a tree the session asked the work tool for;
+- the checkout the machine keeps in the folders its settings name
+  as homes of repositories.
+
+Where none of them holds one, the write runs as it always did,
+since most machines ask nothing of where one runs. Where it then
+fails with no answer from the host, the failure ends on how to
+give a checkout: name one with `repo`, or cut a tree of the
+repository with `work tree`.
+
+A reply in a thread goes by REST, under the comment the thread
+opens with, and a thread is resolved by the plain mutation with
+the thread's id as its one variable, no name and no comment line:
+the forms such a program may still take. Four acts have no form
+but a mutation: marking a pull ready, returning it to draft,
+reopening a resolved thread and joining a merge queue. Where the
+machine says its program refuses mutations (under Configuration)
+each is refused here before the host is asked, and the refusal
+says to ask a session on a machine that says no such thing, with
+`mesh_send` to `need`.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1427,6 +1464,21 @@ that shows no path. A list that doesn't read lifts nothing, and
 the wait then says so. Proposing there still waits unless it
 is a draft, since only a change already put up is read against
 paths.
+
+### A Host Program That Refuses Mutations
+
+A machine whose program for reaching a code host refuses GraphQL
+mutations says so, and the acts only a mutation does are refused
+before they are tried (Where a Write to a Host Runs):
+
+```json
+{ "review": { "hostMutations": "refused" } }
+```
+
+`refused` is the one word it takes; left out, the program takes
+mutations. Any other value is reported and read as left out. It
+is read at each act, so a session started before it was written
+hears it.
 
 ### Councils Mirrored From Another Machine
 
