@@ -155,7 +155,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed", "lands_parked"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -864,6 +864,11 @@ before it can't read a `SettleLanded`, and to one that doesn't the
 node answers that ask itself as `<machine>'s link here is from
 before this ask, so <machine> was asked nothing and took no scratch;
 it is asked again once that link is made afresh`.
+A link says `lands_parked` as it connects where the machine it
+reaches said that word in its hello: no kind of ask, the link's own
+word for as long as it carries. A node gives a carry's arrival the
+shape that lands parked only for a machine whose link says it and
+which declares the word itself (`lands_parked`, below).
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -4094,6 +4099,18 @@ is packed in parts for it; a machine that doesn't say so, and one
 nothing is known of, takes none. Said in any shape but `true`, it is
 read as not said, with all else the machine declares; a node from
 before this reads none and says none.
+Where true, `lands_parked` says the machine's launcher lands a
+carried session parked: given the nine words of an arrival that
+lands parked (Carrying a Quest), it runs `pi-carry arrive` with
+`--parked` where its sessions begin and starts no pi, so whoever
+sets what the machine declares says it only together with a launcher
+that does. A node reads it of the machine it would carry a session
+to, in that machine's own record, before it gives the arrival that
+shape; a machine that doesn't say so, and one nothing is known of,
+lands none parked, and a session carried to it lands awake. Said in
+any shape but `true`, it is read as not said, with all else the
+machine declares; a node from before this word reads none and says
+none.
 Where given, `proves_surfaces` says what this machine's node proves
 a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":
@@ -5820,7 +5837,8 @@ not its asker still waits; one stuck before it answers holds it at
 most eleven minutes, a minute past the longest an asker waits on one.
 A carry's arrival from the machine relaying it, word for word as a
 carry writes it, which starts pi only once `pi-carry arrive` has taken
-the carry, is judged by the carry, but its session is still held
+the carry, or starts none where it lands parked, is judged by the
+carry, but its session is still held
 while its start runs, and refused as being reopened where another
 start holds it, or holds a word as written that begins it. Any other
 start relayed here is held, in the same words, to each session it
@@ -7606,6 +7624,29 @@ that says it and one that doesn't, either way round, an arrival is
 refused each name that machine's presence of the session answers to
 for as long as that presence is heard to live, and holds them once
 its session says them again after.
+
+A start may say `"settled"`: a list of the ids of lines the
+session it brings in took on the machine it leaves, oldest first. A
+list keeps what is shaped as a line's id, the last 1024 of those,
+and passes over the rest, and a word that is no list says none;
+neither costs the start anything else. One left out says none. A
+node from before the word reads past it, and writes none on a start
+it relays, so a start that crosses such a node lands saying none
+and each line wakes the session once. It is never an asker's
+word: the node that counts a start drops whatever `settled` it was
+handed. Where the start is its own carry's arrival that lands a
+session parked, the node says its own: each line its record of
+lines settled (`roused`, The Store) holds for that session whose id
+says it was sent inside the hour a link holds a line back to send
+again. A node a start is relayed to keeps the list only where the
+start's `arrival_kept` is kept by its proof, the start is the
+arrival that lands a session parked, and its own machine declares
+`lands_parked`: each line said goes into its own `roused` for that
+session before a look judges a line for it, so a line the link
+sends again after the session wakes it for nothing. Any other
+relayed start's list is dropped, and the start goes on. Known wrong:
+a line on its way as the list is read is in no list, and wakes the
+session once where it lands.
 
 A start a node relays for a carry's arrival may say `"none_joined":
 true`: no terminal ever joined the session it brings. It is never

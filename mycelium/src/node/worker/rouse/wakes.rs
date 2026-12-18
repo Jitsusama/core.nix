@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 use super::super::super::Shared;
 use super::super::stands;
-use super::{COUNTED_FOR, Kept, OWED_MOST, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken};
+use super::{COUNTED_FOR, Kept, OWED_MOST, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken, claimed};
 use crate::store::Store;
 use crate::wake::Parked;
 
@@ -18,7 +18,8 @@ impl<S: Store> Shared<S> {
     /// Wakes each session owed a line whose presence this node keeps for a
     /// parked hold, by its own mark, the one owed longest first: the wake
     /// file of that hold, written whole as a link writes one, in the node's
-    /// own folder. Answers how many were left past the minute's count.
+    /// own folder. One whose hold is claimed for a carry is passed over
+    /// ([`claimed`]). Answers how many were left past the minute's count.
     pub(super) fn wake_owed(&self, kept: &mut Kept, now: Instant) -> usize {
         // A hold whose own time has come is woken by the same look.
         self.wake_timed(jiff::Timestamp::now());
@@ -35,7 +36,9 @@ impl<S: Store> Shared<S> {
         let (_, parked) = stands::wakes(&self.held);
         // A hold whose record says parked no more has started its session.
         kept.woken.retain(|_, woken| parked.contains(&woken.wake));
+        // A hold claimed for a carry is that carry's until it ends.
         let mut waiting: Vec<(Instant, String, String)> = (parked.into_iter())
+            .filter(|wake| !claimed::holds(wake))
             .filter_map(|wake| {
                 let mark = crate::hold::read_small(&stands::kept_for(&wake))?;
                 let session = mark.trim().to_owned();

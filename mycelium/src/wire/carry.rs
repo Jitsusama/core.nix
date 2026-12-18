@@ -150,13 +150,20 @@ pub enum Newer {
     /// ([`super::SettleLanded`]), which one from before the ask can't
     /// read; a link that doesn't say is handed none.
     SettlesLanded,
+    /// No kind of ask: whether the machine the link reaches said in
+    /// its hello that its end weighs an arrival that lands parked as
+    /// an arrival (`carry::parked_arrival`); a link that
+    /// doesn't say reaches one that reads those words as any start,
+    /// so its node gives no arrival that shape. It is that link's
+    /// word alone, for as long as it carries.
+    LandsParked,
 }
 
 /// Each kind beside the word a link says it under, in the order it
 /// writes them after its machine. An end from before a kind reads
 /// the line by these words, so a kind keeps its word, and a kind
 /// with no row here is one no link says and no node reads.
-const WORDS: [(Newer, &str); 30] = [
+const WORDS: [(Newer, &str); 31] = [
     (Newer::Reopening, "reopens"),
     (Newer::Hypha, "hyphae"),
     (Newer::Senses, "senses"),
@@ -187,6 +194,7 @@ const WORDS: [(Newer, &str); 30] = [
     (Newer::CarriesStarts, "carries_starts"),
     (Newer::LaysAhead, "lays_ahead"),
     (Newer::SettlesLanded, "settles_landed"),
+    (Newer::LandsParked, "lands_parked"),
 ];
 
 /// What a link says to its node as it connects

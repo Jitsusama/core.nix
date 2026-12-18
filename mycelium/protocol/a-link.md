@@ -50,7 +50,7 @@ The lines are:
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts", "lays_ahead",
-   "settles_landed"}}`,
+   "settles_landed", "lands_parked"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -299,6 +299,16 @@ The lines are:
    (`SettleLanded`, frame 50), or refuses it saying why; an end
    from before it would skip the frame, and its asker would wait
    half an hour on an answer that never comes, so it is asked none.
+   `lands_parked` says it weighs the start of an arrival that lands
+   parked as an arrival: a carried session laid where it lands by
+   `pi-carry arrive` alone, its hold parked, with no pi started
+   (Carrying a Quest). An end from before this word reads that
+   start as any other, so it is sent none: an end that doesn't say
+   the word is asked no such start, and its asker is answered
+   `<machine>'s mycelium is too old to land a session parked`. It
+   says nothing of the machine's launcher, which the machine
+   declares (`lands_parked`, The Socket). Each end says
+   `"lands_parked": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file

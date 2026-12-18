@@ -172,6 +172,30 @@ impl<S: Store> Shared<S> {
         Ok(())
     }
 
+    /// What a carry this node carries on asks its node, each on
+    /// `runtime`, off the thread the carry blocks. Whether a start
+    /// not seen to run still arrives is the other machine's node's to
+    /// say, and its arrival that node's to end, each asked through
+    /// this node's link. Whether that machine lands a session parked
+    /// is `lands`, as the carry's start read it. Whether the rest of
+    /// a hypha went with the pack this node laid is its own record's
+    /// to say ([`Self::rest_went`]).
+    fn arriving(&self, runtime: &tokio::runtime::Handle, lands: bool) -> crate::carry::Arriving {
+        let (linked, within) = (self.clone(), runtime.clone());
+        let (ending, during) = (self.clone(), runtime.clone());
+        let (resting, rested) = (self.clone(), runtime.clone());
+        crate::carry::Arriving {
+            said: Box::new(move |to, session, held| {
+                within.block_on(linked.arrival_said(to, session, held))
+            }),
+            end: Box::new(move |to, address, held| {
+                during.block_on(ending.end_arrival(to, address, held))
+            }),
+            lands_parked: Box::new(move |_to| lands),
+            rest_went: Box::new(move |quest| resting.rest_went(quest, &rested)),
+        }
+    }
+
     /// Carries on, in the background, the carry of `sessions` that
     /// `ordered` names, once told, as [`crate::carry::carry_told`] does,
     /// through this node answering as `vouched`, who asked as it judged
@@ -204,19 +228,10 @@ impl<S: Store> Shared<S> {
         let (starting, again) = (node.clone(), runtime.clone());
         let guarded = self.guarded.word().clone();
         let standing = self.run.orders.of(&quest, began);
-        // Whether a start not seen to run still arrives is the other
-        // machine's node's to say, and its arrival that node's to
-        // end, each asked through this node's link.
-        let (linked, within) = (node.clone(), runtime.clone());
-        let (ending, during) = (node.clone(), runtime.clone());
-        let arriving = crate::carry::Arriving {
-            said: Box::new(move |to, session, held| {
-                within.block_on(linked.arrival_said(to, session, held))
-            }),
-            end: Box::new(move |to, address, held| {
-                during.block_on(ending.end_arrival(to, address, held))
-            }),
-        };
+        // Read once, so the carry asks the shape its line of how long
+        // each act took says it asked.
+        let lands = self.lands_parked_on(&to);
+        let arriving = node.arriving(&runtime, lands);
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(format!("{}'s node stopped", node.machine));
@@ -230,7 +245,8 @@ impl<S: Store> Shared<S> {
         tokio::task::spawn_blocking(move || {
             let _going = going;
             let by_when = (ordered.by.as_str(), began);
-            let mut moves = moved::Moves::of(&places, (&quest, &here, &to), &sessions, by_when);
+            let mut moves = moved::Moves::of(&places, (&quest, &here, &to), &sessions, by_when)
+                .landing_parked(lands);
             let mut hands =
                 through::Through::new(socket, (*places).clone(), &quest, CARRIED_ON_WITHIN)
                     .filed_under(&here)
@@ -247,6 +263,10 @@ impl<S: Store> Shared<S> {
                 .join(", ");
             let mut heard = crate::timings::Heard::default();
             let mut failed = None;
+            // Each the node claimed is packed by a run it lays now,
+            // and waited on below as one that packed itself is.
+            let packed = (places.scratch.as_path(), whole, began);
+            starting.packs_laid(&sessions, (&quest, &to), packed, &again);
             let carried = crate::carry::carry_told(
                 &mut hands,
                 (&quest, &here, &to),
@@ -277,6 +297,9 @@ impl<S: Store> Shared<S> {
             // let go: where it failed, the node may hold each done file
             // as it brings its session back.
             drop(hands);
+            if carried.is_ok() {
+                again.block_on(starting.packs_ended(&sessions, began));
+            }
             let ended = carried.as_ref().map_err(|_| failed.as_ref());
             again.block_on(starting.carried_on_ended(
                 &telling,

@@ -72,7 +72,14 @@
 //! word and those sessions under one hold of them: a look that went
 //! by a whole reading's word and a short one's sessions would read
 //! a session left out as gone, and drop what it is owed.
+//!
+//! A hold its node claimed for a carry is passed over by every look
+//! ([`claimed`]): no wake is written for it and nothing is settled,
+//! so what its session is owed stays owed until the claim is lifted
+//! or the session has gone with its carry.
 
+mod carried;
+pub(super) mod claimed;
 mod read;
 mod record;
 mod session_judged;
@@ -305,6 +312,9 @@ pub(in crate::node) struct Rousing {
     /// The sessions whose park the node kept anew since a look, each
     /// with when its mark was about to be made.
     parked: Mutex<Vec<(String, Instant)>>,
+    /// The sessions that arrived parked since a look, each with the
+    /// lines the node it left settled for it ([`carried`]).
+    carried: Mutex<Vec<(String, Vec<String>)>>,
     /// The judgement of the sessions that ended since a look: when
     /// it began, and whether it read every presence.
     judged: Mutex<Option<(Instant, bool)>>,
@@ -653,6 +663,7 @@ impl<S: Store> Shared<S> {
         if kept.judged == Judged::Never {
             return;
         }
+        self.settle_carried(kept);
         let mut landed = std::mem::take(&mut kept.pending);
         landed.append(&mut held(&self.rousing.landed));
         self.owe(kept, &mut landed, &ours, early.then_some(now));

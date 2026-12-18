@@ -17,7 +17,7 @@ pub(super) fn told_by_a_run_before(skiff: &Shared<Memory>, also: &Value) {
 /// Has skiff's record say of HARBOR's carry `also`, beside what its
 /// line says, and that the run of the node that began at `run` told
 /// it.
-fn told_by_the_run(skiff: &Shared<Memory>, run: i64, also: &Value) {
+pub(super) fn told_by_the_run(skiff: &Shared<Memory>, run: i64, also: &Value) {
     let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
     let mut lines: Vec<Value> = (kept.lines())
         .map(|line| serde_json::from_str(line).expect("a line of its record"))

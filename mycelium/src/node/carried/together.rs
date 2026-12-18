@@ -224,13 +224,23 @@ impl<S: Store> Shared<S> {
             owed.push(Ask::of(one.target, &one.address, (&quest, &to), (by, &why)));
         }
         self.let_each_first(owed, first).map_err(none)?;
-        for (told, (steer, session, kept)) in judged.into_iter().enumerate() {
-            self.keep_as_this_runs(kept).map_err(|error| Partly {
-                told,
-                why: format!("the carry couldn't be kept, so it isn't ordered: {error}"),
-            })?;
+        for (told, (steer, session, mut kept)) in judged.into_iter().enumerate() {
+            // One at rest that the node packs is claimed and told
+            // nothing: no pi is started for it to pack itself.
+            let packs = self.packs_claimed((&session, &steer), &mut kept, (&to, began));
+            if let Err(error) = self.keep_as_this_runs(kept) {
+                if let Some(packs) = &packs {
+                    self.packs_unkept(packs);
+                }
+                let why = format!("the carry couldn't be kept, so it isn't ordered: {error}");
+                return Err(Partly { told, why });
+            }
             self.said.sessions_said();
             self.tell_carries();
+            if let Some(packs) = packs {
+                self.packs_kept(packs);
+                continue;
+            }
             let one = std::slice::from_ref(&session);
             if let Err(why) = self.steer_here(&steer, one) {
                 let failed = self.keep_failed(one, &to, began, ("tell", &why), None);

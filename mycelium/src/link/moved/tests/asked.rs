@@ -13,7 +13,7 @@ const UNJUDGED: &str = "the link to wren is not judged at this move of this mach
 /// A link skiff's node keeps to wren in its own process, by `asks`:
 /// what it is asked, and what holds it reached and kept.
 fn kept_link(asks: &Asks) -> (mpsc::UnboundedReceiver<Ask>, (Reaching, Keeping)) {
-    let (asked, reaching, keeping) = asks.keep("wren", there());
+    let (asked, reaching, keeping) = asks.keep("wren", (there(), false.into()));
     (asked, (reaching, keeping))
 }
 

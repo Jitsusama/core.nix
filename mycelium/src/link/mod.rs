@@ -1238,9 +1238,9 @@ async fn run_paced<S: Store>(
     let (handed_on, handed) = asks::biddings::for_end(&other, releases, starting.as_ref());
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
-    // The word of the line that let this link in, held to the machine
-    // it admitted and said of this link alone.
-    let asking = (other.machine.as_str(), membership.keeps_copies());
+    // This link's own: its line's word and its hello's of landing parked.
+    let its_word = other.said(membership.keeps_copies());
+    let asking = (other.machine.as_str(), its_word);
     let (mut asked, _reaching, took) = asked_of(starting.as_ref(), asking, (handed, twice)).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
@@ -7812,7 +7812,7 @@ mod tests {
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
-    use makers::{dialled_starting, made_by_tern, skiffs_end};
+    use makers::{dialled_starting, made_by_tern, skiffs_end, tern_unreached};
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -39002,7 +39002,7 @@ mod tests {
     /// process, until what this answers is dropped.
     fn kept_link(asks: &starts::Asks, machine: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        asks.keep(machine, there)
+        asks.keep(machine, (there, false.into()))
     }
 
     /// A runtime with one thread to block on, kept however long a
@@ -44873,17 +44873,6 @@ mod tests {
         .await
         .expect("skiff's node reaches tern through the link");
         (lines, far_writing)
-    }
-
-    /// Waits until no link reaches tern through `asks`.
-    async fn tern_unreached(asks: &starts::Asks) {
-        tokio::time::timeout(PATIENCE, async {
-            while asks.there("tern").is_some() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("the link to tern ends");
     }
 
     /// A run to ask of a machine.
@@ -56978,48 +56967,10 @@ mod tests {
     }
 
     /// What skiff's end says to its node as it asks to carry what the
-    /// node asks of tern, whose link a key a hand pinned proved:
-    /// started with the word that tern keeps copies of the quests
-    /// shared with it where `keeps`.
+    /// node asks of tern, which opens as tern does: started with the
+    /// word that tern keeps copies where `keeps` ([`makers::carry_said`]).
     async fn carry_said_of_tern(keeps: bool) -> Value {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().join("worker");
-        std::fs::create_dir_all(&kept).expect("its folder");
-        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-        let starting = Starting {
-            asking: Some(Asking::Dialled),
-            ..steering(&kept)
-        };
-        let mut asks = standing_node(&starting.node);
-        let shares = places_in(&kept);
-        std::fs::create_dir_all(&shares.state).expect("its state");
-        let (near, far_end) = tokio::io::duplex(1 << 16);
-        let (reading, writing) = tokio::io::split(near);
-        let _end = tokio::spawn(async move {
-            let end = connection(reading, writing);
-            let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
-            let proven = Proven {
-                by: member("skiff"),
-                far: "tern".to_owned(),
-            };
-            if keeps {
-                let keeping = membership::KeepsCopies(proven);
-                run(store, &keeping, end, shares, starting).await
-            } else {
-                run(store, &proven, end, shares, starting).await
-            }
-        });
-        let (_far_reading, mut far_writing) = tokio::io::split(far_end);
-        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
-        loop {
-            let asked = tokio::time::timeout(Duration::from_secs(30), asks.recv()).await;
-            let asked = asked.expect("its node is asked in time");
-            let asked = asked.expect("the node hears on");
-            if asked.get("Carry").is_some() {
-                return asked;
-            }
-        }
+        makers::carry_said(keeps, &tern_opening(Some(declares(true)))).await
     }
 
     // The word reaches a node only as the end of the link says it,

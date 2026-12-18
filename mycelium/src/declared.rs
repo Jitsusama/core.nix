@@ -30,6 +30,7 @@ pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
 mod kind;
+mod lands_parked;
 mod launchers;
 mod leaves_by;
 mod lends;
@@ -49,6 +50,7 @@ pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub use kind::Kind;
+pub use lands_parked::{LandsParked, lands_parked};
 pub use launchers::{Opens, launcher_and_tree, launcher_beside, launcher_stranger, sparing};
 use leaves_by::unit_or_none;
 pub use lends::Lends;
@@ -335,6 +337,14 @@ pub struct Declared {
     /// any other shape takes none ([`takes_bulk()`]).
     #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
     pub takes_bulk: TakesBulk,
+    /// Whether its launcher lands a carried session parked: where its
+    /// sessions begin, it runs `pi-carry arrive` for an arrival that
+    /// lands parked (`carry::parked_arrival`) and starts no pi. Said
+    /// as `true`, by its built configuration alone; one saying
+    /// nothing, as one built before the word, or saying it in any
+    /// other shape lands none ([`lands_parked()`]).
+    #[serde(default, skip_serializing_if = "LandsParked::is_unsaid")]
+    pub lands_parked: LandsParked,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
@@ -1551,29 +1561,17 @@ mod tests {
     mod basin;
     mod fells;
     mod for_a_person;
+    mod lands_parked;
     mod leaves_by;
     mod lends;
     mod on_no_pipe;
+    mod one_word;
     mod rules_heard;
     mod surfaces;
     mod takes_bulk;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
-
-    #[test]
-    fn a_format_character_is_escaped_and_any_other_kept_as_is() {
-        assert_eq!(
-            controls_escaped("a\u{ad}b\u{feff}c\u{e0041}"),
-            "a\\u{ad}b\\u{feff}c\\u{e0041}",
-            "a soft hyphen, a byte-order mark and a tag, from the table's ends"
-        );
-        assert_eq!(
-            controls_escaped("cafe\u{301}\u{a0}l'\u{e9}t\u{e9}"),
-            "cafe\u{301}\u{a0}l'\u{e9}t\u{e9}",
-            "while an accent, a no-break space and an apostrophe show as they are"
-        );
-    }
 
     // Our Mac round on #600 (F46): a log reader may break a line at a line
     // or paragraph separator, so a name holding one could start a line.

@@ -18,6 +18,7 @@ use serde_json::Value;
 use self::mark_named::{controls, names_a_mark};
 use self::own_name::carrys_name;
 use self::pi_carry_said::{failed_why, how_ended};
+use self::stray::Stray;
 use super::cell::{self, Brought};
 use super::{
     Arrived, Arriving, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground,
@@ -34,6 +35,7 @@ use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Te
 mod bulk_asked;
 mod filed_under;
 mod for_a_program;
+mod lands_parked;
 mod looks;
 mod mark_named;
 pub(crate) mod may_be_given;
@@ -41,6 +43,7 @@ mod named_in;
 mod own_name;
 mod pi_carry_said;
 mod stands;
+mod stray;
 mod woken;
 pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
 pub use stands::Stands;
@@ -1197,6 +1200,10 @@ impl Hands for Through {
         }
     }
 
+    fn rest_went(&mut self, quest: &str) -> bool {
+        (self.arriving.as_ref()).is_some_and(|asks| (asks.rest_went)(quest))
+    }
+
     fn shareable(&mut self, quest: &str) -> Result<(), String> {
         self.shares
             .shareable(quest)
@@ -1337,6 +1344,12 @@ impl Hands for Through {
             }
         };
         shared.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    fn lands_parked(&mut self, one: &Done, to: &str) -> bool {
+        let lands = (self.arriving.as_ref()).is_some_and(|asks| (asks.lands_parked)(to));
+        let read = self.read.get(&one.session).map(String::as_str);
+        lands && lands_parked::said(&self.handover.join(format!("{}{DONE}", one.session)), read)
     }
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
@@ -2251,29 +2264,6 @@ struct Handed {
     unstarted: Vec<(Done, String)>,
     /// Those passed over, nothing starting from them, by name.
     strays: Vec<Stray>,
-}
-
-/// A done file nothing starts from.
-struct Stray {
-    /// The file's name.
-    named: String,
-    /// Why nothing of it starts.
-    why: String,
-    /// The session it is filed as, where its name could be one's.
-    filed: Option<String>,
-}
-
-impl Stray {
-    /// What is said of it, a done file in `handover`. Its name is
-    /// another's words, so it is escaped and cut ([`escaped_and_cut`]).
-    fn line(&self, handover: &Path) -> String {
-        format!(
-            "{} in {} starts nothing, since {}: move it out of the handover",
-            escaped_and_cut(&self.named, STRAY_NAMED),
-            handover.display(),
-            self.why
-        )
-    }
 }
 
 /// Reads the done files in `handover` ([`Handed`]).
@@ -3313,7 +3303,9 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 mod tests {
     mod bulk_asked;
     mod filed_under;
+    mod lands_parked;
     mod looks;
+    mod rest_went;
     mod unanswered;
     mod woken;
     use std::collections::BTreeSet;

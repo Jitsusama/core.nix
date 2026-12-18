@@ -1,9 +1,54 @@
 //! The start a carried session arrives by, on the machine it was
 //! carried to, and the name that start is asked under.
 
-use super::{Done, Ordered, PI_CARRY, carry_on};
+mod parked;
+
+pub(crate) use self::parked::{arrives_ordered, parked_arrival, parked_arriving};
+use super::{Done, Hands, Ordered, PI_CARRY, carry_on};
+use crate::link::starts::Asks;
 use crate::placement::{Need, Work};
-use crate::wire::Start;
+use crate::wire::{Start, Started};
+
+/// Starts `one` on `to`, carried there from `from`, and answers as
+/// the machine did: by the start that lands it parked and starts no
+/// pi ([`parked_arriving`]) where its carry was `ordered`, its
+/// `hands` say it lands so ([`Hands::lands_parked`]) and that start
+/// can say the order; by the one that wakes it ([`arriving`]) in
+/// every other case. The hands are asked of no carry nobody ordered,
+/// the person's, whose sessions land awake, and never of the hypha's
+/// own done file, which names no session to park.
+///
+/// A parked start refused as by an end too old to land a session
+/// parked ([`Asks::too_old_to_land_parked`]) crossed nothing: a link
+/// to `to` took another end's asks since `to` said it lands one. The
+/// waking start, which every machine takes, is then asked once for
+/// the same done file, the carry's log says so, and its answer is
+/// the answer. Any other refusal of the parked start is the answer.
+pub(super) fn started(
+    hands: &mut impl Hands,
+    (quest, from, to): (&str, &str, &str),
+    one: &Done,
+    ordered: Option<&Ordered>,
+) -> Result<Started, String> {
+    let waking = arriving(quest, from, to, one, ordered);
+    let parked = ordered
+        .filter(|_| one.session != quest && hands.lands_parked(one, to))
+        .and_then(|order| parked_arriving(quest, from, to, one, order));
+    let Some(parked) = parked else {
+        return hands.start(waking);
+    };
+    match hands.start(parked) {
+        Err(refused) if Asks::too_old_to_land_parked(&refused) => {
+            hands.note(&format!(
+                "{to} refused the start that lands {} parked as an end too old to land one, \
+                 so it is asked by the start that wakes it: {refused}",
+                one.session
+            ));
+            hands.start(waking)
+        }
+        answered => answered,
+    }
+}
 
 /// The start of `one` again on `to`: in its home there, where `pi-carry
 /// arrive` waits for its handover, fetches its trees and puts its file
@@ -50,7 +95,7 @@ pub(crate) fn arriving(
     // Who attends it is said by the node that asks the arrival, off
     // the line it kept of the carry: nothing here knows.
     Start {
-        once: Some(arrival_name(quest, to, one)),
+        once: Some(arrival_name(quest, to, one, false)),
         ..Start::bare(work, command)
     }
 }
@@ -60,8 +105,13 @@ pub(crate) fn arriving(
 /// it landed unanswered, and another once it has started, so a later
 /// carry starts it again. Its hash is blake3's, the same from every
 /// build, so a carry taken again after an update names the same start.
-fn arrival_name(quest: &str, to: &str, one: &Done) -> String {
+/// One that lands `parked` is named apart from one that wakes, so a
+/// carry taken again in the other shape joins no start of the first.
+fn arrival_name(quest: &str, to: &str, one: &Done, parked: bool) -> String {
     let mut hasher = blake3::Hasher::new();
+    if parked {
+        hasher.update(b"parked");
+    }
     for part in [quest, to, &one.session] {
         hasher.update(&part.len().to_le_bytes());
         hasher.update(part.as_bytes());
@@ -71,6 +121,21 @@ fn arrival_name(quest: &str, to: &str, one: &Done) -> String {
         hasher.update(before.as_bytes());
     }
     format!("carry-{}", &hasher.finalize().to_hex()[..16])
+}
+
+/// Whether `script` opens as a carried session's arrival does, waking
+/// or parked ([`parked::opens`]): what a start is weighed as an
+/// arrival by, before it is read word for word.
+pub(super) fn opens(script: &str) -> bool {
+    script.starts_with("pi-carry arrive ") || parked::opens(script)
+}
+
+/// Whether `script` is a waking arrival's in what it opens with and
+/// where it ends: `pi-carry arrive` of the three words a start says,
+/// and pi taking that session up.
+pub(super) fn wakes(script: &str) -> bool {
+    script.starts_with(r#"pi-carry arrive "$1" --from "$2" --session "$3""#)
+        && script.contains("exec pi --session \"$3\"")
 }
 
 /// The script a session's start on its new machine runs, as [`arriving`]
