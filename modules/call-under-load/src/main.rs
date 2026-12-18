@@ -28,6 +28,10 @@
 //! rested keeps at each run how long it went unrested with no hour
 //! (src/power.rs). A run says the memory free as it begins, and on a
 //! machine that holds it to a least is passed over under it (src/memory.rs).
+//! A run that makes a call says how far in each of the call's starts
+//! began (src/call.rs) and, as its last act before its result, its own
+//! unit's stall on memory, which his apps' slice counts with theirs
+//! (src/memory.rs).
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -59,7 +63,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Context, Exit, Failure, Format, Help, flags};
 
 /// How long the call runs: 140 samples past its first ten seconds, read
@@ -499,6 +503,8 @@ fn off_the_tick() -> Option<String> {
 
 /// The hour's test call, and the figures written for cadence.
 fn run(context: &Context) -> Result<(), Failure> {
+    // When the run began, which each of the call's starts is said from.
+    let began = Instant::now();
     unmanaged()?;
     let runtime = env_dir("XDG_RUNTIME_DIR", ".cache");
     let cache = cache();
@@ -511,6 +517,12 @@ fn run(context: &Context) -> Result<(), Failure> {
             .map_err(|error| unwritten(&error))
     };
     let skip = |why: String| say(format!("no test call this hour: {why}"));
+    // A line beside the run's result, of the call's starts or the run's
+    // own stall: one that can't be written fails nothing here, and leaves
+    // the result's own line, written the same way, to fail the run.
+    let beside = |line: String| {
+        let _ = say(line);
+    };
     // Before anything is asked or started: a run on battery rests, a
     // tick made as the timer started lands in a switch's own minute,
     // and a machine may hold a run to a least of memory free.
@@ -556,32 +568,24 @@ fn run(context: &Context) -> Result<(), Failure> {
     if let Some(why) = gate::kept_off(&calendar, &runtime, &state(), started, LONGEST * 1000) {
         return skip(why);
     }
-    // Chromium, never Google Chrome, which a managed machine enrols with
-    // its owner's management at every fresh profile (package.nix).
-    let chrome = on_path("chromium").ok_or_else(|| {
-        Failure::new(Exit::Unavailable, "there's no Chromium to call with")
-            .because("chromium isn't on the program's PATH")
-            .try_this("nix build .#call-under-load")
+    let (chrome, page) = (chromium()?, page()?);
+    let says = call::Says {
+        gone: &|| began.elapsed(),
+        line: &beside,
+    };
+    let ended = call::run(&chrome, &page, SECONDS, &runtime, &cache, &state(), &says);
+    // The run's own stall on memory is read last, before its result:
+    // here for a call that gave no figures, whose starts were still
+    // made, and once the figures are read for one that did.
+    if !matches!(ended, Ok(call::Ended::Ran { .. })) {
+        beside(memory::stalled(root));
+    }
+    let ended = ended.map_err(|fault| match fault {
+        call::Fault::Enrolled(why) => enrolled(&why),
+        call::Fault::Failed(why) => Failure::new(Exit::Failed, "the test call couldn't be made")
+            .because(why)
+            .try_this("journalctl --user -u call-under-load"),
     })?;
-    let page = std::env::current_exe()
-        .ok()
-        .and_then(|exe| page_beside(&exe))
-        .filter(|page| page.exists())
-        .ok_or_else(|| {
-            Failure::new(Exit::Failed, "the call's page isn't installed")
-                .because("share/call-under-load/page.html isn't beside the program")
-                .try_this("nix build .#call-under-load")
-        })?;
-    let ended = call::run(&chrome, &page, SECONDS, &runtime, &cache, &state()).map_err(
-        |fault| match fault {
-            call::Fault::Enrolled(why) => enrolled(&why),
-            call::Fault::Failed(why) => {
-                Failure::new(Exit::Failed, "the test call couldn't be made")
-                    .because(why)
-                    .try_this("journalctl --user -u call-under-load")
-            }
-        },
-    )?;
     let (mine, far, clicks) = match ended {
         call::Ended::Stopped(why) => return skip(why),
         call::Ended::Ran { mine, far, clicks } => (mine, far, clicks),
@@ -600,6 +604,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     // to now: the whole of the load the test put beside Joel's programs.
     let launcher = launcher::written(&read, started, at);
     let run = json!({"started": started, "seconds": SECONDS, "call": call, "launcher": launcher});
+    beside(memory::stalled(root));
     hour::write(&folder(), at, &measures, &run).map_err(|error| {
         Failure::new(Exit::Failed, "the hour couldn't be written")
             .because(error.to_string())
@@ -686,6 +691,30 @@ fn on_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|dir| dir.join(name))
         .find(|path| path.is_file())
+}
+
+/// The Chromium a call is made with: never Google Chrome, which a managed
+/// machine enrols with its owner's management at every fresh profile
+/// (package.nix).
+fn chromium() -> Result<PathBuf, Failure> {
+    on_path("chromium").ok_or_else(|| {
+        Failure::new(Exit::Unavailable, "there's no Chromium to call with")
+            .because("chromium isn't on the program's PATH")
+            .try_this("nix build .#call-under-load")
+    })
+}
+
+/// The call's page, installed beside the program that runs.
+fn page() -> Result<PathBuf, Failure> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| page_beside(&exe))
+        .filter(|page| page.exists())
+        .ok_or_else(|| {
+            Failure::new(Exit::Failed, "the call's page isn't installed")
+                .because("share/call-under-load/page.html isn't beside the program")
+                .try_this("nix build .#call-under-load")
+        })
 }
 
 /// Where the call's page is installed beside the program at `exe`.
