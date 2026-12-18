@@ -196,7 +196,12 @@ The harness mesh's messages and presence, carried between machines:
   it of. The marks stand on the node that holds them alone, so a
   machine cordoned by them is named by that node and no other: a
   sentence naming none is not that none is cordoned. The why may
-  be any words. A
+  be any words. A sentence `prefers not` says the same of each
+  other taint a machine declares that only prefers not, eight a
+  machine at most, with the key new work must tolerate to be
+  weighed there as anywhere, and why: a machine that holds no
+  credential for a cache it builds from may declare one, and is
+  seen so where the realm is read. A
   machine that refuses work, by a taint of any key that says never,
   takes only work that tolerates that key: its row stands as
   `refuses`, a sentence `refuses` names the machines of each such
@@ -242,7 +247,9 @@ The harness mesh's messages and presence, carried between machines:
   short past 64 characters drawn.
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, why new work is kept off a machine
-  as that machine's `cordoned`, left out where it isn't, why a
+  as that machine's `cordoned`, left out where it isn't, each
+  other taint it declares that only prefers not as a `key` and a
+  `why` in its `prefers_not`, left out where it declares none, why a
   machine refuses as its `refuses` and by which key as its
   `refuses_by`, both left out where it doesn't, that runs go there
   still as its `takes_runs`, said only where all that refuses is

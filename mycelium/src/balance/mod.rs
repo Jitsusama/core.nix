@@ -51,6 +51,7 @@ pub(crate) mod pack;
 mod paid;
 mod part;
 mod shown;
+mod taints;
 mod would;
 
 pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
@@ -58,6 +59,8 @@ pub use moves::WouldMove;
 pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld, kept, read_past};
 pub use paid::Paid;
 pub use shown::said;
+pub(crate) use taints::why_kept;
+pub use taints::{MOST_PREFERRED_NOT, PrefersNot};
 pub use would::{Act, Would, at_work};
 
 /// The name of these measures' definitions, said in every reading.
@@ -69,36 +72,6 @@ pub const MEASURES: &str = "balance/2";
 /// text. One cut short is followed by a mark, so a row holds one
 /// character more than this at most.
 pub const MOST_WHY_CHARS: usize = 120;
-
-/// How many characters of a why are read at most, [`why_kept`]
-/// cleaning no more: several times the bound, since what draws
-/// nothing spends none of it, and no more, so a why of any length
-/// costs a reading no more than a short one.
-const MOST_WHY_READ: usize = MOST_WHY_CHARS * 8;
-
-/// `why` as a row keeps it and its sentence draws it: its first
-/// [`MOST_WHY_READ`] characters cleaned as any word drawn is, then the
-/// first [`MOST_WHY_CHARS`] of those, and where either cut it, ended
-/// as a cut is, in no space and no joiner left joining nothing, with
-/// `\u{2026}` after it; a cut that leaves nothing is nothing, the mark
-/// alone being no why. Cleaned before it is bounded, so what draws
-/// nothing spends none of the bound and the row and the sentence cut
-/// the same text; one already kept comes back as it is, so the
-/// sentence bounds a row another build kept, which may be cut with no
-/// mark, and cuts none twice.
-pub(crate) fn why_kept(why: &str) -> String {
-    let mut read = why.chars();
-    let first: String = read.by_ref().take(MOST_WHY_READ).collect();
-    let clean = crate::swarm::unmarked(&first);
-    let mut kept: String = clean.chars().take(MOST_WHY_CHARS).collect();
-    if kept.len() < clean.len() || read.next().is_some() {
-        kept = crate::swarm::unmarked_and_ended(&kept);
-        if !kept.is_empty() {
-            kept.push('\u{2026}');
-        }
-    }
-    kept
-}
 
 /// Processor pressure, in percent, at which a machine with half its
 /// cores busy is over ([`crate::room::felt`]): the harness queue's own
@@ -284,6 +257,15 @@ pub struct Load {
     /// other, isn't said here but in [`Load::refuses`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
+    /// Each taint its own declaration holds that only prefers not,
+    /// by a key other than the cordon's, the first
+    /// [`MOST_PREFERRED_NOT`] as declared: placement weighs each as
+    /// it does a cordon, whatever the key, so a row that left them
+    /// out showed a machine kept off new work as one that should be
+    /// taking it. Said whether or not it refuses. None in a row kept
+    /// before it was said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prefers_not: Vec<PrefersNot>,
     /// Why it takes only work that tolerates a key: what its first
     /// taint that refuses (`never`) says, the cordon's key before any
     /// other, as [`why_kept`] keeps it. Read of every taint placement
@@ -464,23 +446,11 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .zip(room)
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
-    let taints = placement::taints(machine);
-    let first = |effect: crate::declared::Effect, cordon: bool| {
-        taints
-            .iter()
-            .find(|taint| taint.effect == effect && (!cordon || taint.key == placement::CORDONED))
-    };
-    let never = crate::declared::Effect::Never;
-    let refusal = first(never, true).or_else(|| first(never, false));
-    let refuses = refusal.map(|taint| why_kept(&taint.why));
-    let refuses_by = refusal.map(|taint| why_kept(&taint.key));
+    let of_its_taints = taints::said(machine);
     // One that refuses is said as that, whatever it would rather not:
     // only work that tolerates the key goes there, and the runs kept
     // off by nothing its own record says it lacks.
     let takes_runs = Runs::from(placement::refuses_sessions_alone(machine));
-    let cordoned = first(crate::declared::Effect::PreferNot, true)
-        .filter(|_| refusal.is_none())
-        .map(|taint| why_kept(&taint.why));
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
         && processor.is_some_and(|processor| processor < ROOM_PROCESSOR)
@@ -517,9 +487,10 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         over,
         past,
         lively,
-        cordoned,
-        refuses,
-        refuses_by,
+        cordoned: of_its_taints.cordoned,
+        prefers_not: of_its_taints.prefers_not,
+        refuses: of_its_taints.refuses,
+        refuses_by: of_its_taints.refuses_by,
         takes_runs,
         room: has_room,
         busy,
