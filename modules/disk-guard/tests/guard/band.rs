@@ -156,6 +156,7 @@ fn pass_on(device: u64, band: Band, listed: Option<u64>, ended: f64) -> PassDele
         band,
         last: Some(2.0),
         listed,
+        left: false,
         ended,
     }
 }
@@ -302,14 +303,36 @@ fn a_healthy_stores_routine_deletes_are_gathered_an_hour_from_the_last() {
     let hour = 100.0 + HEALTHY_DELETES_GATHER;
     assert!(rest.gathering(hour - 0.1), "went within the hour");
     assert!(!rest.gathering(hour), "held past the hour");
-    // A delete Nix refused read no links: it begins none, and leaves
-    // one begun to end when it would have.
-    let mut refused = DeleteRest::default();
-    refused.after(pass_on(STORE, Band::Healthy, None, 100.0));
-    assert!(!refused.gathering(108.0), "a refused delete began one");
+    // A pass whose deletes took nothing, as one Nix refused, which read
+    // no links, begins none, and leaves one begun to end when it would
+    // have; so does a pass that left a batch for the rest.
+    let left = |ended| PassDeletes {
+        left: true,
+        ..pass_on(STORE, Band::Healthy, Some(4096), ended)
+    };
+    for unbegun in [pass_on(STORE, Band::Healthy, None, 100.0), left(100.0)] {
+        let mut none = DeleteRest::default();
+        none.after(unbegun);
+        assert!(!none.gathering(108.0), "{unbegun:?} began one");
+    }
     rest.after(pass_on(STORE, Band::Healthy, None, 200.0));
-    assert!(rest.gathering(hour - 0.1), "a refused delete ended it");
-    assert!(!rest.gathering(hour), "a refused delete began it anew");
+    rest.after(left(300.0));
+    assert!(rest.gathering(hour - 0.1), "one that began none ended it");
+    assert!(!rest.gathering(hour), "one that began none began it anew");
+    // A clock set back leaves no gathering further ahead than its hour.
+    assert!(
+        !rest.gathering(99.0),
+        "held past its hour by a clock set back"
+    );
+    // A delete within the hour, as an ask's, begins the hour anew.
+    let mut again = DeleteRest::default();
+    again.after(pass_on(STORE, Band::Healthy, Some(4096), 100.0));
+    again.after(pass_on(STORE, Band::Healthy, Some(4096), 1900.0));
+    assert!(again.gathering(hour + 1000.0), "the hour wasn't begun anew");
+    assert!(
+        !again.gathering(1900.0 + HEALTHY_DELETES_GATHER),
+        "held past it"
+    );
     // The next delete, once the hour is out, begins the next hour.
     rest.after(pass_on(STORE, Band::Healthy, Some(4096), hour + 5.0));
     assert!(rest.gathering(hour + 3600.0), "the next began none");

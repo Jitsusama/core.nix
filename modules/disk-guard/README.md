@@ -1767,16 +1767,23 @@ name.
   so deleting takes at most a fifth of the store's time, a rest a
   restart forgets at the cost of one delete; a batch temporary roots
   hold whole runs no Nix and earns none. A healthy store gathers
-  besides: once a pass on its disk has had Nix delete anything, which
-  is when Nix reads its links folder, what the routine is offered waits
-  an hour from the pass's end and goes in one delete, a delete Nix
-  refused beginning no such hour, kept meanwhile as for the rest, since a
-  healthy disk wants no room and the rest alone let a delete of seconds
-  bring the next within the minute, five such passes in one hour on 18
-  December, each reading the links folder. The routine is every pass
-  but one reaching for room, an account's ask and a clear, which wait on
-  the rest alone; the store's disk measured in any other band ends the
-  gathering at once, between passes too, and a restart forgets it. Nor
+  besides: once a pass on its disk has had Nix delete something, which
+  is when Nix reads its links folder, and has left nothing for the
+  rest, what the routine is offered waits an hour from the pass's end
+  and goes in one delete, kept meanwhile as for the rest and journalled
+  in the rest's words, since a healthy disk wants no room and the rest
+  alone let a delete of seconds bring the next within the minute, five
+  such passes in one hour on 18 December, each reading the links
+  folder. A pass whose deletes took nothing begins no such hour, most
+  being a delete Nix refused, which read no links; nor does a pass that
+  left a batch for the rest or gave way with some unjudged, so garbage
+  of more than a batch, 8 GiB, goes a batch a rest as it did, an hour between them saving no read
+  and keeping the disk fuller. Of the passes offered Nix's garbage,
+  upkeep and the garbage's own are the routine; a reach and an
+  account's ask wait on the rest alone. Only a store's disk healthy now
+  gathers: measured in any other band it ends the gathering at once,
+  between passes too, a restart forgets it, and a clock set back more
+  than the hour ends it. Nor
   does a delete begin short
   of nearly full while another process holds Nix's database for
   writing, as the kernel answers for a write lock on byte 120 of

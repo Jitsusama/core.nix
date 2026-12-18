@@ -66,15 +66,20 @@ pub const DELETE_REST: f64 = 4.0;
 pub const UNPAID_LONGEST_REST: f64 = 1800.0;
 
 /// How long what a healthy store's routine passes are offered is gathered
-/// after a pass there in which Nix deleted anything, so it goes in one
-/// delete and Nix reads its links folder once for it. A delete Nix
-/// refused read no links, and begins none. A healthy disk wants no
+/// after a pass there in which Nix deleted something and left nothing
+/// for the rest, so what comes within the hour goes in one delete and
+/// Nix reads its links folder once for it. A pass whose deletes took
+/// nothing begins none, most being a delete Nix refused, which read no
+/// links; nor does one that left a batch for the rest or gave way with
+/// some unjudged, since more than a batch takes a delete each however
+/// they are spaced, and an hour between them would only keep the disk
+/// fuller. A healthy disk wants no
 /// room, and [`DELETE_REST`] alone lets a delete of seconds bring the
 /// next within the minute: on 18 December a laptop's guard, its disk
 /// healthy all day, made 33 such passes in 24 hours, five of them in one
 /// hour and four of those within six minutes, one freeing nothing in 3 s.
-/// Only the routine is held so: a pass reaching for room, an account's
-/// ask and a clear go by the rest alone, and a store disk measured in any
+/// Only the routine is held so: a pass reaching for room and an
+/// account's ask go by the rest alone, and a store disk measured in any
 /// other band gathers nothing.
 pub const HEALTHY_DELETES_GATHER: f64 = 3600.0;
 
@@ -140,6 +145,9 @@ pub struct PassDeletes {
     pub last: Option<f64>,
     /// What the listing sized the paths Nix deleted at, if it deleted any.
     pub listed: Option<u64>,
+    /// Whether the pass left garbage it was offered: kept for the rest
+    /// after its last delete, or unjudged as it gave way.
+    pub left: bool,
     /// When the pass ended, in wall seconds.
     pub ended: f64,
 }
@@ -168,9 +176,13 @@ impl DeleteRest {
 
     /// Whether what a healthy store's routine passes are offered is still
     /// gathered at `now`, [`HEALTHY_DELETES_GATHER`] from the end of the
-    /// last pass there in which Nix deleted anything.
+    /// last pass there that began a gathering. One that would end more
+    /// than that from `now` is over: none is ever begun so far ahead, so
+    /// the clock was set back, and would hold the routine as far as it
+    /// moved.
     pub fn gathering(&self, now: f64) -> bool {
-        self.gathers.is_some_and(|until| now < until)
+        let within = |until: f64| now < until && until - now <= HEALTHY_DELETES_GATHER;
+        self.gathers.is_some_and(within)
     }
 
     /// The disk `device` measured `band`, between passes too: on the
@@ -205,9 +217,11 @@ impl DeleteRest {
     /// delete judges nothing, whatever went meanwhile, so no rest for little
     /// begins unsaid; the store's band between passes still ends one. A
     /// pass on the store's disk, healthy as it began, gathers what the
-    /// routine is offered from its end where Nix deleted anything, which
-    /// is when it reads its links, and leaves a gathering as it was where
-    /// Nix refused the delete; in any other band it ends the gathering.
+    /// routine is offered from its end where Nix deleted something, which
+    /// is when it reads its links, and the pass left nothing for the
+    /// rest; it leaves a gathering as it was where its deletes took
+    /// nothing or it left some it was offered, which goes by the rest
+    /// alone. In any other band it ends the gathering.
     pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
         let took = pass.last?;
         let was = self.unpaid;
@@ -215,7 +229,7 @@ impl DeleteRest {
             self.unpaid = unpaid_after(was, pass.band, pass.listed);
             if pass.band != Band::Healthy {
                 self.gathers = None;
-            } else if pass.listed.is_some() {
+            } else if pass.listed.is_some() && !pass.left {
                 self.gathers = Some(pass.ended + HEALTHY_DELETES_GATHER);
             }
         }

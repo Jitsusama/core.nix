@@ -56,11 +56,17 @@ pub(super) fn ends_waiting(
 
 /// Whether a pass for `why` is of the routine, whose Nix deletes a
 /// healthy store gathers for an hour after the last, as
-/// [`crate::band::HEALTHY_DELETES_GATHER`] says: every pass but one
-/// reaching for room, an account's ask or a clear, each of which wants
-/// room now and waits on the rest alone.
+/// [`crate::band::HEALTHY_DELETES_GATHER`] says, or wants room now and
+/// waits on the rest alone. Of the passes offered Nix's garbage today,
+/// upkeep and the garbage's own are the routine, and a reach and an
+/// account's ask want room; the rest survey a part and are offered
+/// none, and are sorted here so that one which comes to be is sorted on
+/// purpose, as a reason added later is.
 pub(super) fn gathered(why: Why) -> bool {
-    !matches!(why, Why::Reach | Why::Collect | Why::Clear)
+    match why {
+        Why::Upkeep | Why::Garbage | Why::Producers | Why::Ended => true,
+        Why::Reach | Why::Collect | Why::Clear => false,
+    }
 }
 
 impl Guard {
@@ -77,9 +83,11 @@ impl Guard {
     ) -> Option<Spacing> {
         let unpaid = self.delete_rest.unpaid();
         let now = tick.wall + self.stepped.elapsed().as_secs_f64();
-        let gathering = gathered(why) && self.delete_rest.gathering(now);
-        let resting = self.delete_rest.resting(now) || gathering;
+        let gathers = gathered(why) && self.delete_rest.gathering(now);
+        let rests = self.delete_rest.resting(now);
         self.watched.get(&device).map(|watched| {
+            // Only a disk healthy now gathers, whatever ended the last.
+            let resting = rests || (gathers && watched.band == Band::Healthy);
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
             let spaced = spacing(unpaid);
@@ -151,6 +159,7 @@ impl Guard {
             band,
             last: deletes.last,
             listed: self.listed_size(&taken),
+            left: deletes.rested || gave_way_in.is_some(),
             ended,
         };
         if let Some(begun) = self.delete_rest.after(pass) {
