@@ -12,6 +12,10 @@
 //! node that says nothing for longer than that has stopped. What it
 //! says is read a little at a time, for a quarter of a second
 //! where nothing comes, which is as often as a log here is read.
+//! A reader that follows may say among the entries the message
+//! its session writes now, before the log holds it
+//! (`talk::Writing`): that is no entry, and the last of it said
+//! is kept until the talk's read takes it.
 //!
 //! A follow doesn't always stand. A node cuts one at a bound of
 //! its own, as it does every follow made over a link at five
@@ -39,6 +43,7 @@ use serde_json::{Value, json};
 use super::newest::Wants;
 use super::wire::{Asked, HELD, LINE, Wire, bytes};
 use crate::node::waited::{line, waits_on};
+use crate::record::talk::Writing;
 
 /// How long a follow is waited on for the node to say anything,
 /// each time it is heard: as long as a log here is left between
@@ -75,6 +80,11 @@ const SETTLED: Duration = Duration::from_secs(1);
 pub(super) struct Follows {
     heard: Option<Box<Hearing>>,
     until: Option<Instant>,
+    /// What a follow last said the session writes now, or that it
+    /// writes that no more, until it is taken (`Afar::writing`).
+    /// A follow that ended says nothing of it: what was said
+    /// stands until its entry comes or a follow says otherwise.
+    pub(super) writing: Option<Writing>,
 }
 
 /// An ask to follow that the node hasn't ended.
@@ -87,6 +97,8 @@ struct Hearing {
     asked: Instant,
     /// When the node last said a line, once it has said one.
     heard: Option<Instant>,
+    /// What it said the session writes now, until that is kept.
+    writing: Option<Writing>,
 }
 
 /// How a follow ended.
@@ -121,6 +133,7 @@ impl Follows {
             None => self.follow(wire)?,
         };
         let (gained, ended) = hearing.hears(wire);
+        self.writing = hearing.writing.take().or(self.writing.take());
         self.heard = match ended {
             None => Some(hearing),
             Some(Ended::Again) => self.follow(wire),
@@ -152,6 +165,7 @@ impl Follows {
             gained: false,
             asked: now,
             heard: None,
+            writing: None,
         }))
     }
 }
@@ -202,8 +216,9 @@ impl Hearing {
             // rest of: the record is asked for after the last
             // entry read whole.
             self.held.extend(bytes(piece).ok_or(Ended::Later)?);
-            let last = wire.last.clone();
-            gained.extend(wire.takes(&mut self.held, &Wants::Gained, &mut Asked::default()));
+            let (last, mut asked) = (wire.last.clone(), Asked::default());
+            gained.extend(wire.takes(&mut self.held, &Wants::Gained, &mut asked));
+            self.writing = asked.writing.or(self.writing.take());
             self.gained |= wire.last != last;
             return if self.held.len() > HELD {
                 Err(Ended::Later)
@@ -349,6 +364,38 @@ mod tests {
         assert_eq!(far.held, ["e1", "e2", "e3"], "each entry, as it was said");
         let asked = [newest(), follow("e1")];
         assert_eq!(node.asked(), asked, "one ask for all it gained");
+    }
+
+    #[test]
+    fn what_its_session_writes_now_is_heard_beside_the_entries_and_is_none_of_them() {
+        let [one, two, ..] = lines();
+        let line = |said: Value| format!("{said}\n");
+        let at = "2026-12-18T19:02:37Z";
+        let begun = line(json!({"type": "writing", "at": at, "text": "Tw"}));
+        let more = line(json!({"type": "writing", "at": at, "text": "Two\nand"}));
+        let gone = line(json!({"type": "writing", "at": at, "gone": true}));
+        let pause = || PAUSE.to_owned();
+        let followed = vec![
+            entering(),
+            out(&begun),
+            out(&more),
+            pause(),
+            pause(),
+            out(&format!("{gone}{two}")),
+            pause(),
+        ];
+        let node = Node::of("record-far-writing", vec![answer(&[one]), followed]);
+        let mut far = read(&node, MINUTE);
+        assert_eq!(far.afar.writing(), None, "nothing is said before a follow");
+        // The last said is what stands, however the lines came.
+        let so_far = Some(Writing::SoFar("Two\nand".to_owned()));
+        until(&mut far, |far| far.afar.follows.writing == so_far);
+        assert_eq!(far.afar.writing(), so_far, "the message so far");
+        assert_eq!(far.afar.writing(), None, "said the once");
+        assert_eq!(far.held, ["e1"], "and no entry: {:?}", far.held);
+        until(&mut far, |far| far.held.len() == 2);
+        assert_eq!(far.afar.writing(), Some(Writing::Gone), "written no more");
+        assert_eq!(far.held, ["e1", "e2"], "its entry, and no other");
     }
 
     #[test]
