@@ -86,6 +86,8 @@ use sprouting::Sprouting;
 #[path = "main/starting.rs"]
 mod starting;
 use starting::{Starting, start};
+#[path = "main/of_started.rs"]
+mod of_started;
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
@@ -2481,6 +2483,8 @@ struct Holds {
     /// cut a start's tree ask where a cut failed.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
+    #[command(flatten)]
+    carrying: of_started::Carrying,
     /// For `self again`: starts it at once when the program running
     /// now next exits as parked.
     #[arg(long)]
@@ -2514,6 +2518,9 @@ enum HoldAct {
     /// the session that runs in it and the cell its node's book names as
     /// its starter may.
     End,
+    /// Carries a lane this session sprouted to the machine `--to` names,
+    /// for the reason `--why` says: its starter alone may.
+    Carry,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
     Park,
@@ -2579,6 +2586,8 @@ enum Tree {
     /// The session held by this id, here or elsewhere, ended for good,
     /// with what its ender says of its tree.
     End(String, Option<hold::end::Tree>),
+    /// A lane this session's cell sprouted, carried to another machine.
+    Carry(of_started::Carry),
     /// The hold this command runs in, ended for good by the node whose
     /// worker socket it reaches, which finds it by the kernel's word.
     EndOwn,
@@ -2642,11 +2651,13 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         tree,
         command,
         at_once,
+        carrying,
         lines: Lines,
     } = holds;
     if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
         return Err("--tree is for holds ID end".to_owned());
     }
+    carrying.fits(matches!(act, Some(HoldAct::Carry)))?;
     let own = id.as_deref() == Some("self");
     if *at_once && !(own && matches!(act, Some(HoldAct::Again))) {
         return Err("--at-once is for holds self again".to_owned());
@@ -2688,6 +2699,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
+        (Some(id), Some(HoldAct::Carry)) => carrying.of(id).map(Tree::Carry),
         (Some(_), Some(HoldAct::Park)) if own => Ok(Tree::ParkOwn),
         (Some(id), Some(HoldAct::Park)) => Err(format!(
             "a hold is marked parked from within it, by holds self park: {id}'s program \
@@ -3739,11 +3751,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
-        // A session on a worker machine has no node socket, so the end it asks
-        // of a hold goes to the worker socket its node named to it,
-        // which ends only a lane its cell sprouted beside.
-        if let (Tree::End(id, tree), Some(_)) = (&asked, via_worker) {
-            return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
+        // What a session on a worker machine asks of a lane its cell sprouted.
+        if let (Some(done), Some(_)) = (of_started::asked(&asked), via_worker) {
+            return done.map(|()| ExitCode::SUCCESS);
         }
         // Nor, under another account's node, a socket that says what it keeps.
         if let (Tree::HoldsKept, Some(_)) = (&asked, via_worker.filter(|at| taken::anothers(at))) {
@@ -4207,6 +4217,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             return attach_next(socket, realm, &held, this);
         }
         Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
+        Tree::Carry(_) => Err(of_started::no_worker()),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::StoodOwn => stood_own(),
@@ -10351,23 +10362,6 @@ fn end_own(socket: &Path) -> io::Result<()> {
             )
         })?;
     print_reply(socket, &Request::End(EndAsked { held, tree: None }))
-}
-
-/// Ends the lane held as `id` that this session's cell sprouted on a
-/// machine beside its own, by asking the worker socket its node named to
-/// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is a word of a node's
-/// own socket alone, which the worker socket's ask has no place for,
-/// so it is refused here and nothing is asked.
-fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
-    if tree.is_some() {
-        return Err(asked_wrongly_by(
-            "--tree is a word of a node's own socket alone, and a session on a worker machine \
-             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
-        ));
-    }
-    let ask = serde_json::json!({"EndStarted": {"held": id}});
-    asked_of_own(&ask, "no lane sprouted beside is ended")
 }
 
 /// What `mycelium holds` says, ahead of why, where the hold a process

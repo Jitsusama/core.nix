@@ -34,6 +34,7 @@ row of a call no source names, a case no test declares, and a count of
 | `cells` | `cells_refused_the_realm_are_read_of_this_machine_alone` | |
 | `holds` | `a_worker_machines_session_lists_the_hold_it_runs_in` | |
 | `holds _` | `a_hold_that_stands_says_by_its_id_what_its_holder_tried` | Said by a node to the cells of a hold whose holder couldn't start a command; run as the login of the hold's machine, of a real holder, beside whose record the case lays what one keeps. |
+| `holds _ carry --to _ --why _` | `a_sessions_carry_of_a_hold_asks_the_worker_socket_to_carry_what_its_cell_sprouted_beside` | Said to a session whose carry names no machine or no reason; run from a cell's session. |
 | `holds _ end` | `a_sessions_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's session; said to the person's login too. |
 | `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
 | `hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by the command; run as a worker machine's session told a worker socket, which a stand-in answers. |

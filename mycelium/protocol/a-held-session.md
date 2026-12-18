@@ -835,6 +835,20 @@ does not hear it on, and one carried to its starter's own machine.
 An end asked at a node's own socket goes where a presence shows
 the hold asked or the book says it landed.
 
+A cell carries a lane it sprouted as it ends one: by the id its
+sprout was answered, asked of its own machine's node
+(`CarryStarted`, The Worker Socket), which holds the ask to the
+terms of that cell's end, follows the lane where a carry moved
+it, and asks the machine it stands on to carry it (`Carry` said
+with `starter`, A Link). That machine's node carries the lane's
+hypha only where its own book says the cell began every hold a
+session of it stands in there, as a start relayed from the asking
+machine or as an arrival that cell began, by the reading above
+(The Socket, `CarryStart`), and gives no machine the hypha by it.
+A lane on its starter's own machine, and one its machine began
+again in a new hold, are carried for no starter: the lane's own
+session carries itself, or the person carries it.
+
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
 person ends any. A session that asks the end of a hold on another
