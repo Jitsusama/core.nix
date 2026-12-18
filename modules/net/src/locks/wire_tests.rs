@@ -30,7 +30,7 @@ fn a_frame_carries_the_owner_and_the_code_only_where_the_lock_wants_them() {
     ];
     for (ask, written) in frames {
         assert_eq!(
-            frame(ask, &code),
+            frame_carrying(ask, &code, &[]),
             hex(written),
             "{ask:?}, as the lock's app writes it"
         );
@@ -40,7 +40,7 @@ fn a_frame_carries_the_owner_and_the_code_only_where_the_lock_wants_them() {
 #[test]
 fn a_code_goes_with_how_many_digits_it_has_so_a_leading_zero_counts() {
     assert_eq!(
-        frame(Ask::Login, &code("0123")),
+        frame_carrying(Ask::Login, &code("0123"), &[]),
         hex("7f0a0020000000f07b000040b1"),
         "0123 goes as 123 with four digits"
     );
@@ -78,7 +78,7 @@ fn each_block_is_sealed_on_its_own_padded_with_zeros() {
         hex("75d44222dd44e929ca9da75dde3d978b"),
         "a status ask, as the lock's app seals it"
     );
-    let login = seal(&KEY, &frame(Ask::Login, &code("123456")));
+    let login = seal(&KEY, &frame_carrying(Ask::Login, &code("123456"), &[]));
     assert_eq!(login, hex("7a25c651b18e0c1fbb642ecea514491f"), "one block");
 }
 

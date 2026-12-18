@@ -287,4 +287,18 @@ mod tests {
             "a device that isn't a lock wasn't said so: {refused:?}"
         );
     }
+
+    #[test]
+    fn an_option_among_a_reads_or_a_sets_words_is_refused_as_one() {
+        let refused = crate::act_option("Front", "set", &["--words", "x"]);
+        assert_eq!(refused.exit, terminal_kit::Exit::Usage, "{}", refused.what);
+        assert!(
+            refused.what.contains("--words")
+                && refused
+                    .then
+                    .iter()
+                    .any(|then| then.contains("home devices Front set --help")),
+            "an option wasn't refused as one: {refused:?}"
+        );
+    }
 }

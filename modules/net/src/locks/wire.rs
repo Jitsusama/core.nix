@@ -107,12 +107,6 @@ impl std::fmt::Debug for Code {
     }
 }
 
-/// The frame for `ask`, carrying the owner's account and code where the
-/// lock wants them.
-pub fn frame(ask: Ask, code: &Code) -> Vec<u8> {
-    frame_carrying(ask, code, &[])
-}
-
 /// The frame for `ask` carrying `carried` after the owner's account and
 /// code, where the lock wants them: a setting's value, or what of its log
 /// is asked.

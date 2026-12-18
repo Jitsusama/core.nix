@@ -1,5 +1,5 @@
 //! What an Apple TV says it plays, read from keyed archives shaped as
-//! tvOS 18 sends them, and asked over a scripted session
+//! `tvOS` 18 sends them, and asked over a scripted session
 //! (`session_tests.rs`).
 
 use plist::Uid;

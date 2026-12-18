@@ -9,7 +9,7 @@
 //! the genre, the duration, and where it stood (`timeOffset`) at a time
 //! by Apple's clock (`timestamp`, seconds since 2001), which its rate
 //! carries on to now. An app that says nothing of what it plays, or an
-//! Apple TV older than tvOS 18, tells nothing, which is said as nothing
+//! Apple TV older than `tvOS` 18, tells nothing, which is said as nothing
 //! playing it says. Nothing on its screen changes.
 
 use std::io::{Cursor, Read, Write};
@@ -208,13 +208,13 @@ fn asked<S: Read + Write>(
 ) -> std::io::Result<(Option<bool>, Option<Playing>)> {
     let awake = match session.ask("FetchAttentionState", Opack::map([])) {
         Err(error) if session::refusal(&error).is_some() => None,
-        answer => remote::asleep_in(&answer?).map(|asleep| !asleep),
+        state => remote::asleep_in(&state?).map(|asleep| !asleep),
     };
     let wanted = Opack::List(vec![Opack::Text("NowPlayingInfo".to_owned())]);
     session.tell("_interest", Opack::map([("_regEvents", wanted)]))?;
     match session.ask("FetchCurrentNowPlayingInfoEvent", Opack::map([])) {
         Err(error) if session::refusal(&error).is_some() => return Ok((awake, None)),
-        asked => asked.map(drop)?,
+        fetched => fetched.map(drop)?,
     }
     let told = session.heard("NowPlayingInfo", TOLD)?;
     let playing = told

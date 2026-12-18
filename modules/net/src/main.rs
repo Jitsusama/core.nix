@@ -160,6 +160,14 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
 /// among first (home/locks.rs).
 fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
     home::locks::command(context, words, || record().ok()).unwrap_or_else(|| match words {
+        // An option among a read's or a set's words is refused, never
+        // read as a setting or as what's read.
+        [
+            "devices" | "device",
+            name,
+            act @ ("set" | "read"),
+            rest @ ..,
+        ] if rest.iter().any(|word| word.starts_with('-')) => Err(act_option(name, act, rest)),
         // A lock's set or read of its history that no lock took finds a
         // device that isn't one, or none.
         ["devices" | "device", name, act @ ("set" | "read"), _, ..] => {
@@ -233,7 +241,7 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "apps", rest @ ..]
             if rest.iter().any(|word| word.starts_with('-')) =>
         {
-            Err(apps_option(name, rest))
+            Err(act_option(name, "apps", rest))
         }
         // An app's name of two words is taken unquoted as well.
         ["devices" | "device", name, "apps", act, app @ ..] => {
@@ -349,16 +357,16 @@ fn unvalued(name: &str, change: &str) -> Failure {
         ))
 }
 
-/// What Home says to an option typed among a TV's apps' words, which it
-/// takes none of beyond the kit's own.
-fn apps_option(name: &str, rest: &[&str]) -> Failure {
+/// What Home says to an option typed among the words of `act`, as a
+/// TV's apps or a lock's read and set, which take none beyond the kit's.
+fn act_option(name: &str, act: &str, rest: &[&str]) -> Failure {
     let option = rest
         .iter()
         .find(|word| word.starts_with('-'))
         .copied()
         .unwrap_or_default();
     let command = format!(
-        "home devices {} apps",
+        "home devices {} {act}",
         terminal_kit::failure::shell_word(name)
     );
     terminal_kit::flags::no_option(&command, option, &[]).try_this(format!("{command} --help"))
