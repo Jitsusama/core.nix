@@ -39,7 +39,7 @@ just what a planted repository breaks, and `checks.nix` runs the first over
 no tree and the second over the examples. Their waiting lists are a machine
 repository's, read with `core.lib.waitingLists`, and code-health counts
 each by its folder's name wherever it lies (`modules/code-health/src/owed.rs`).
-`checks.nix` runs the other eighteen on core itself, and
+`checks.nix` runs the other nineteen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
 
@@ -69,6 +69,10 @@ whose checks each take it beside the rule as one folder. The second first sees
 itself name just the bare sleeps of a planted Rust test,
 `every-fixed-wait-says-why-planted.rs.in`, which isn't named `.rs` so the rule
 doesn't count it among core's own tests.
+`every-read-after-a-reload-waits-for-it` reads QML and the JavaScript beside
+it, and first sees itself name just the reads from before a reload in a
+planted shell file, `every-read-after-a-reload-waits-for-it-planted.qml.in`,
+which isn't named `.qml` so the rule doesn't count it among core's own.
 `every-script-finds-what-it-imports` first sees itself fail a planted tree
 and pass it once what it imports is on mypy's path, which
 `every-script-finds-what-it-imports.sh` writes, and runs on Linux, as the
@@ -122,6 +126,7 @@ removal shows in their treefmt check once they take core.
 | `every-rules-file-can-be-said-whole`             | an AGENTS.md is within what a session is told whole           |
 | `every-assert-says-what-was-wrong`               | an assertion that can't show each side says what was wrong    |
 | `every-test-runs-or-fails`                       | a test that can't run fails rather than passing               |
+| `every-read-after-a-reload-waits-for-it`         | a QML read of a file after its reload waits for that load     |
 | `every-suppression-says-why`                     | a lint suppression says why, where it's made                  |
 | `every-script-meets-shellcheck-at-its-strictest` | a shell script meets shellcheck's optional fault checks       |
 | `every-test-function-lives-once`                 | no function in test code is copied into another file          |

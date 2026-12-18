@@ -25,6 +25,7 @@ let
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
       "WaitingRises.js" = ../WaitingRises.js;
+      "WaitingTurned.js" = ../WaitingTurned.js;
       "WaitingWord.js" = ../WaitingWord.js;
       "PiSource.js" = ../PiSource.js;
       "QuestId.js" = ../QuestId.js;

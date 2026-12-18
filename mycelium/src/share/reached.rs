@@ -15,7 +15,6 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -34,6 +33,7 @@ use crate::wire::{Reply, Request, Response};
 mod attached;
 mod landing;
 mod named;
+mod woken;
 
 pub use landing::Bound;
 use named::withheld;
@@ -687,6 +687,7 @@ pub struct Node {
     /// The networks the node guards, by its answer to one ask, put to
     /// it at the first look that judges a machine and kept from then.
     guarded: Option<Guarded>,
+    woken: woken::Woken,
 }
 
 impl Node {
@@ -699,12 +700,10 @@ impl Node {
             withheld: None,
             worker: None,
             guarded: None,
+            woken: woken::Woken::by_nothing(),
         }
     }
 }
-
-/// How long a wait lets pass between looks.
-const LOOK_EVERY: Duration = Duration::from_millis(250);
 
 /// How long a look waits on this machine's node to answer it. A node
 /// that takes the look and says nothing would otherwise hold the wait
@@ -779,7 +778,7 @@ impl Watching for Node {
     }
 
     fn pause(&mut self) {
-        thread::sleep(LOOK_EVERY);
+        self.woken.pause();
     }
 }
 
@@ -793,6 +792,7 @@ mod tests {
     mod cut_there;
     mod kept_no_longer;
     mod landing;
+    mod woken;
 
     const QUEST: &str = "QEST-20261115-5XF89V";
 
@@ -2182,7 +2182,7 @@ mod tests {
         let socket = dir.path().join("node.sock");
         let node = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
         let (answered, answer) = std::sync::mpsc::channel();
-        thread::spawn(move || {
+        std::thread::spawn(move || {
             let _ = answered.send(Node::new(socket).linked("skiff"));
         });
         // Taken and held open, with nothing ever said back.
