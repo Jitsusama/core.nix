@@ -1057,7 +1057,9 @@ impl Real {
     /// Wait, for a run that ended on nix finding no daemon at its
     /// store's socket, until the store here answers or nothing needs
     /// the run, the net's log saying when its machine stopped
-    /// answering and when it answered again (`watch/unasked.rs`).
+    /// answering and when it answered again (`watch/unasked.rs`), and
+    /// a finding saying so once it has lasted long
+    /// (`watch/unwatched.rs`).
     fn rests(&self, run: &unasked::Run<'_>, dropped: &dyn Fn() -> bool) {
         AWAY.rested(
             run,
@@ -1067,6 +1069,7 @@ impl Real {
                 wait: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
                 now: &now,
                 say: &|what| crate::state::say_in(&self.state, what),
+                tell: &|long| crate::watch::told_away(&State::at(self.state.clone()), long),
             },
         );
     }
