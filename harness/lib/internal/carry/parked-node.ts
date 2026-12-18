@@ -22,10 +22,15 @@
  * instant it named.
  */
 
-import { createConnection, type Socket } from "node:net";
+import type { Socket } from "node:net";
 import { replyFrom } from "../../mesh/worker-said.ts";
-import { askHeld, nameAgain, parkOwn, takeBackAgain } from "../reload/laid.ts";
-import { socketName } from "../socket-name.ts";
+import {
+	askHeld,
+	nameAgain,
+	nodeSaid,
+	parkOwn,
+	takeBackAgain,
+} from "../reload/laid.ts";
 import type { NodeAnswer, NodeAsks } from "./parked-lands.ts";
 import type { SaidPresence } from "./parked-presence.ts";
 
@@ -40,57 +45,23 @@ const MOST_ANSWER = 64 * 1024;
  * answering once the node has taken or refused it, or why it never
  * answered. A connection that fails later says nothing more: the
  * process is on its way out by then. `held` is given the connection
- * as it opens, for a caller that may close it.
+ * as it opens, for a caller that may close it. The asking itself is
+ * the one every ask of a hold's node goes by (`nodeSaid`).
  */
 export function present(
 	socket: string,
 	presence: SaidPresence,
 	withinMs: number = PRESENT_WITHIN_MS,
-	held?: (connection: Socket) => void,
+	held: (connection: Socket) => void = () => {},
 ): Promise<NodeAnswer> {
-	return new Promise((resolve) => {
-		const connection = createConnection(socketName(socket));
-		held?.(connection);
-		let heard = "";
-		let settled = false;
-		const settle = (answer: NodeAnswer) => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(late);
-			if (!answer.ok) connection.destroy();
-			resolve(answer);
-		};
-		const late = setTimeout(
-			() =>
-				settle({
-					ok: false,
-					why: `its node didn't answer in ${Math.round(withinMs / 1000)} s`,
-				}),
-			withinMs,
-		);
-		connection.setEncoding("utf8");
-		connection.on("connect", () => {
-			connection.write(`${JSON.stringify({ Presence: { presence } })}\n`);
-		});
-		connection.on("data", (chunk: string) => {
-			if (settled) return;
-			heard += chunk;
-			const end = heard.indexOf("\n");
-			if (end >= 0) settle(replyFrom(heard.slice(0, end)));
-			else if (heard.length > MOST_ANSWER) {
-				settle({ ok: false, why: "its node answered what doesn't read" });
-			}
-		});
-		connection.on("error", (error) =>
-			settle({
-				ok: false,
-				why: `its node's worker socket couldn't be asked: ${error.message}`,
-			}),
-		);
-		connection.on("close", () =>
-			settle({ ok: false, why: "its node hung up without an answer" }),
-		);
-	});
+	return nodeSaid<NodeAnswer>(
+		socket,
+		{ Presence: { presence } },
+		withinMs,
+		replyFrom,
+		MOST_ANSWER,
+		held,
+	);
 }
 
 /** The asks of the node at `socket`, made by this process. */

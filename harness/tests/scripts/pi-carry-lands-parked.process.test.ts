@@ -56,15 +56,15 @@ import {
 	piCarrySaid,
 } from "./support/carry-machines.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
 const QUEST = "QEST-20261218-LANDPK";
 const SESSION = "01a19111-lands-parked";
 const ELSEWHERE = "elsewhere-machine";
 const LOG = `2026-11-07T20-00-00-000Z_${SESSION}.jsonl`;
 /** What the stand-in pi exits with, so its end is told from pi-carry's own. */
 const PI_ENDED = 7;
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
 
 /** A machine's harness state folder. */
 const stateOf = (home: string): string =>

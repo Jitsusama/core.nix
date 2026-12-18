@@ -13,7 +13,6 @@ import {
 	chmodSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -27,6 +26,7 @@ import {
 	startsInPlace,
 } from "../../../../lib/internal/carry/parked-here.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { written } from "./support/resting.ts";
 
 const SESSION = "01a19111-pi-here";
 const QUEST = "QEST-20261218-HERE01";
@@ -120,9 +120,10 @@ describe("a parked arrival that doesn't park", () => {
 			ms: expect.any(Number),
 		};
 		expect(one.said).toEqual([line]);
-		expect(
-			JSON.parse(readFileSync(landedRecordOf(one.scratch, SESSION), "utf8")),
-		).toEqual({ at: expect.any(String), ...line });
+		expect(written(landedRecordOf(one.scratch, SESSION))).toEqual({
+			at: expect.any(String),
+			...line,
+		});
 	});
 
 	it("starts it in the folder it arrived in, told its hypha, under the fence it left under", async () => {

@@ -31,7 +31,7 @@
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { createConnection } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { recordSays } from "../carry/begins.ts";
 import { isGone } from "../files/errno.ts";
@@ -450,7 +450,7 @@ export async function parkOwn(
 ): Promise<ParkAnswer> {
 	const ask = { ParkOwn: wakesAt === undefined ? {} : { wakes_at: wakesAt } };
 	let refused = false;
-	const answer = await said<AgainAnswer>(socket, ask, withinMs, (line) => {
+	const answer = await nodeSaid<AgainAnswer>(socket, ask, withinMs, (line) => {
 		const read = answered(line, "Parked");
 		refused = !read.ok && refuses(line);
 		return read;
@@ -486,13 +486,18 @@ export function askStarted(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<StartedAnswer> {
-	return said<StartedAnswer>(socket, { StartedOwn: {} }, withinMs, (line) => {
-		try {
-			return { ok: true, said: JSON.parse(line) };
-		} catch {
-			return { ok: false, why: "its node answered what doesn't read" };
-		}
-	});
+	return nodeSaid<StartedAnswer>(
+		socket,
+		{ StartedOwn: {} },
+		withinMs,
+		(line) => {
+			try {
+				return { ok: true, said: JSON.parse(line) };
+			} catch {
+				return { ok: false, why: "its node answered what doesn't read" };
+			}
+		},
+	);
 }
 
 /** How long the node gets to say where a hold was begun. */
@@ -518,7 +523,7 @@ export async function askHeldIn(
 	socket: string,
 	withinMs: number = HELD_IN_WITHIN_MS,
 ): Promise<string | undefined> {
-	const answer = await said<{ ok: true; folder: string }>(
+	const answer = await nodeSaid<{ ok: true; folder: string }>(
 		socket,
 		{ HeldOwn: {} },
 		withinMs,
@@ -554,7 +559,7 @@ export function askHereMark(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<StartedAnswer> {
-	return said<StartedAnswer>(socket, "HereMark", withinMs, (line) => {
+	return nodeSaid<StartedAnswer>(socket, "HereMark", withinMs, (line) => {
 		try {
 			return { ok: true, said: JSON.parse(line) };
 		} catch {
@@ -573,7 +578,7 @@ export function askHeld(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<HeldAnswer> {
-	return said<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
+	return nodeSaid<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
 		const held = heldAnswerIn(line);
 		return held.ok ? held : { ok: false, why: oneLine(held.why) };
 	});
@@ -596,26 +601,37 @@ function asked(
 	ok: Done,
 	withinMs: number,
 ): Promise<AgainAnswer> {
-	return said<AgainAnswer>(socket, ask, withinMs, (line) => answered(line, ok));
+	return nodeSaid<AgainAnswer>(socket, ask, withinMs, (line) =>
+		answered(line, ok),
+	);
 }
 
 /**
  * One ask on a connection of its own, its only line: the node's one
- * line back as `read` takes it, or why none came.
+ * line back as `read` takes it, or why none came. The connection ends
+ * with the answer, except where `stays` is given: that is handed the
+ * connection as it opens, and an answer that is no refusal leaves it
+ * open, for what a node counts only while the connection that said it
+ * holds (a presence). What comes on one left open is passed over.
  */
-function said<T>(
+export function nodeSaid<T extends { readonly ok: boolean }>(
 	socket: string,
 	ask: Record<string, unknown> | string,
 	withinMs: number,
 	read: (line: string) => T | { ok: false; why: string },
 	most: number = MOST_ANSWER,
+	stays?: (connection: Socket) => void,
 ): Promise<T | { ok: false; why: string }> {
 	return new Promise((resolve) => {
 		const connection = createConnection(socketName(socket));
+		stays?.(connection);
 		let heard = "";
+		let settled = false;
 		const settle = (answer: T | { ok: false; why: string }) => {
+			if (settled) return;
+			settled = true;
 			clearTimeout(late);
-			connection.destroy();
+			if (stays === undefined || !answer.ok) connection.destroy();
 			resolve(answer);
 		};
 		const late = setTimeout(
@@ -631,6 +647,7 @@ function said<T>(
 			connection.write(`${JSON.stringify(ask)}\n`);
 		});
 		connection.on("data", (chunk: string) => {
+			if (settled) return;
 			heard += chunk;
 			const end = heard.indexOf("\n");
 			if (end >= 0) settle(read(heard.slice(0, end)));
