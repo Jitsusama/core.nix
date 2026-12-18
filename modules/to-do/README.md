@@ -165,6 +165,29 @@ wherever the record doesn't say it
 to-do's words and when it was raised, never to the count: its row comes
 back only for one raised anew or said in other words.
 
+His word on the folder's to-do holds under the raising it was given on
+while the to-do asks the same of him: its title, its steps, the time it
+is for, its deadline and how it is known done
+([`src/settle.rs`][settle]). `mission/settled.json` keeps that beside
+the word:
+
+- `done` is each to-do's key and when he said it done, in milliseconds,
+  as every reader of it has read it.
+- `doneOn` is what the to-do asked at that done: `said`, `done` where
+  it says how it is known done, `at`, the same moment, and `raised`, the
+  to-do's `raisedAt` or null. An entry is read only while its `at` is
+  the one `done` holds for the key.
+- `notNow` is his put-off: `said`, `done`, `at` and `raised`, the same.
+
+A to-do raised anew since his word waits on him again, and its record's
+`joel` says `anew`. One that asks otherwise under the same raising
+waits on him again too, and `joel` says `"current": false` and, as
+`changed`, what of its ask reads otherwise. Why it waits and how long
+it takes are not of its ask, so rewording those brings nothing back. A
+done with no `doneOn` of its moment, as one kept before this, holds
+whatever the to-do asks until it is raised after that done, and a
+put-off with no `raised` holds through any raising.
+
 An act that can't be kept keeps nothing and is refused, by the first of
 these that holds:
 
@@ -342,6 +365,7 @@ What it does not do:
 [kept]: src/far/kept.rs
 [stands]: src/far/kept/stands.rs
 [acts]: src/acts.rs
+[settle]: src/settle.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs
