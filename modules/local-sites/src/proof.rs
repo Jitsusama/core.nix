@@ -25,9 +25,9 @@
 //! a browser that holds the word's cookie then unlocks nothing unless a
 //! proving opens in the person's own browser, in front of him. Neither
 //! cookie is carried out of his browser into one a session drives: the
-//! harness's cookie copy keeps both back
-//! (harness/lib/core/web/cookies/extract.ts). The word kept before that
-//! copy held them back may sit in a session's browser, so it is no longer
+//! harness copies no cookie for a page this machine serves
+//! (harness/lib/core/web/cookies/this-machine.ts). The word kept before
+//! that copy held them back may sit in a session's browser, so it is no longer
 //! read: its file is removed and the word made anew under a name of its
 //! own, which proves his browser again at the next map he opens.
 //!
