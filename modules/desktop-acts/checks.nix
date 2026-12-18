@@ -2,10 +2,13 @@
 # other folder's; its opening comment says what each kind of check proves.
 {
   account,
+  bareNixos,
   graphical,
+  holds,
   lib,
   onLinux,
   pkgs,
+  self,
   ...
 }:
 let
@@ -44,11 +47,68 @@ let
       '';
 in
 onLinux {
+  # A machine with a desktop and a node declares each act it sets a limit
+  # for, and no other: open-page for the hosts it names. Each is an act
+  # its account does itself, within
+  # that limit alone, for a session the person wrote to within the
+  # half hour unless the machine says other seconds, behind no fence,
+  # which would hide the session's niri, run by this folder's program
+  # with the machine's own niri, and refused by none of the acts' own
+  # rules. A desktop with no node takes the limits and declares nothing.
+  a-desktop-declares-the-acts-it-sets-limits-for =
+    let
+      hosts = [ "pages.example" ];
+      every = {
+        open-page = { inherit hosts; };
+      };
+      desk =
+        limits:
+        (bareNixos [
+          self.nixosModules.graphical
+          self.nixosModules.workstation
+          {
+            jitsusama.mycelium.account = "someone";
+            jitsusama.desktop-acts = limits;
+          }
+        ]).config;
+      naming = desk every;
+      inherit (naming.jitsusama.mycelium) acts;
+      declared = limits: (desk limits).jitsusama.mycelium.acts;
+      own = naming.programs.niri.package;
+      runs = file: [ (lib.getExe (pkgs.callPackage file { niri = own; })) ];
+      unfenced =
+        act:
+        act.as == "account"
+        && act.typedWithin == 1800
+        && !act.reads
+        && act.reaches == [ ]
+        && act.sees == [ ];
+      alone = bareNixos [
+        self.nixosModules.graphical
+        { jitsusama.desktop-acts = every; }
+      ];
+    in
+    holds "a-desktop-declares-the-acts-it-sets-limits-for"
+      "A desktop setting limits for its acts didn't declare each as its account's own within them."
+      (
+        unfenced acts.open-page
+        && acts.open-page.takes.https == hosts
+        && acts.open-page.command == runs ./open-page.nix
+        && lib.all (
+          refusal: refusal.assertion || !lib.hasInfix "jitsusama.mycelium.acts" refusal.message
+        ) naming.assertions
+        && (declared (every // { typedWithin = 600; })).open-page.typedWithin == 600
+        && !(declared { } ? open-page)
+        && !(alone.options.jitsusama ? mycelium)
+        && alone.config.jitsusama.desktop-acts.open-page.hosts == hosts
+      );
+
   # copy-text puts the text on its standard input on the session's
   # clipboard byte for byte, as plain text, running nothing in it and
-  # keeping it in no file; it refuses a word or no text; and asked with no
+  # keeping it in no file; it refuses a word or no text; asked with no
   # environment, as an act asks, it copies nothing through a niri no
-  # session started (tests/copies-text-on-niri.sh).
+  # session started; and it takes away a file an earlier ask left behind
+  # (tests/copies-text-on-niri.sh).
   an-act-copies-text-to-the-desktop =
     let
       copy = pkgs.callPackage ./copy-text.nix { inherit niri; };
