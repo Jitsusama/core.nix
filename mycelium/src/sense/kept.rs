@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use super::changes::{self, Fields, Said, named};
 use super::sources::Kind;
-use super::{Refused, Sense, Unit, Wanted};
+use super::{Refused, Sense, Unit, Wanted, range};
 
 /// The source of what a node keeps of each cell it lists.
 pub const CELLS: &str = "cells";
@@ -71,6 +71,11 @@ const COUNTS: [(&str, &str); 3] = [
 /// How many parts a unit of each source holds after it at the most:
 /// the node, then the machine and the cell's address, or the machine.
 const DEEPEST: [(&str, usize); 2] = [(CELLS, 3), (MACHINES, 2)];
+
+/// Whether the field `field` of `source` is one that holds a name.
+pub(super) fn names(source: &str, field: &str) -> bool {
+    NAMES.contains(&(source, field))
+}
 
 /// Whether `source` is one a node reads of itself.
 #[must_use]
@@ -260,18 +265,16 @@ pub fn answers(sense: &Sense) -> Result<(), String> {
     }
     for (field, values) in sense.terms() {
         // A count's term names digits, which its field holds as a
-        // number is said.
+        // number is said, or a range of them.
+        let counts = COUNTS.contains(&(source, field));
         let could = |value: &String| {
             let number = value.parse::<u64>().ok().map(Value::from);
-            [Some(Value::from(&value[..])), number]
-                .into_iter()
-                .flatten()
-                .any(|said| held(source, field, &said).is_some_and(|held| held == [&value[..]]))
+            let held = |said| held(source, field, &said).is_some_and(|held| held == [&value[..]]);
+            let said = [Some(Value::from(&value[..])), number];
+            range::could(value, counts, false) || said.into_iter().flatten().any(held)
         };
         if let Some(shape) = shape(source, field).filter(|_| !values.iter().any(could)) {
-            return Err(format!(
-                "the field {field} holds {shape}, and its term names none it could"
-            ));
+            return Err(range::none_could(&field, &shape, values, counts));
         }
     }
     Ok(())

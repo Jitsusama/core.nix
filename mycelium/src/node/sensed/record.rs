@@ -652,6 +652,7 @@ fn standing(sense: &Sense, unit: &Unit, fields: &Fields) -> Option<Fields> {
         unit: Some(unit.clone()),
         changed: sense.fields().map(str::to_owned).collect(),
         fields: fields.clone(),
+        before: Fields::new(),
     };
     sense.takes(&stood).then(|| told_of(unit, fields, sense))
 }
