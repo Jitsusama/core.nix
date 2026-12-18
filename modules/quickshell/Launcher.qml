@@ -7273,8 +7273,9 @@ Scope {
         talkPicked = -1;
         // Words that went nowhere, as those for a session this machine only hears of
         // do (HeardOf.js), stay whole where he typed them, their caret where it was,
-        // and are kept as typed again: no talk will ever say they were delivered. The
-        // foot says where they are said instead (the row's `state`).
+        // and are kept as typed again: no talk will ever say they were delivered. Their
+        // row says they are kept (its `state`), and tells the foot so as this Return
+        // lands, a field that asks drawing no row to say it on (Agents' footKept).
         const stay = asking.given(words) === HeardOf.STAYS;
         if (stay && asking.draft)
             drafts.gaveBack(asking.draft, words, prompt.keptCaret());

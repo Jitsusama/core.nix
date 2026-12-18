@@ -459,7 +459,7 @@ Scope {
     // words stand whole in that line under the one he types, and nothing he types is
     // written over.
     function laidBack(mine, text, to) {
-        const why = agents()?.staysSaid(to) ?? "";
+        const why = agents()?.keptSaid(to) ?? "";
         saidHere = saidHere.map(one => mine(one) ? Void.failed(one, why) : one);
         if (text === "" || prompt.text !== "")
             return;

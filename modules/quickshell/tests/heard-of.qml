@@ -2,8 +2,10 @@
 // offers, what is said of words kept from going to it, and when what it asks next
 // rings, run in Qt's own JavaScript engine, the one the shell runs it in. The
 // `a-far-session-loses-no-words` check copies modules/quickshell/HeardOf.js, what it
-// imports and tests/lib/Expect.js beside this file and runs it offscreen.
+// imports, tests/lib/Expect.js and Beside.js and the launcher's vocabulary beside this
+// file and runs it offscreen.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "HeardOf.js" as HeardOf
 import "WantRaisings.js" as WantRaisings
@@ -52,15 +54,46 @@ QtObject {
             + "a window to open", [HeardOf.acts(true), HeardOf.acts(false)], [["switch"], []]);
     }
 
+    // What the vocabulary says of a thing, by its id.
+    function worded(id) {
+        return Beside.json(Qt.resolvedUrl("words.json")).things.find(thing => thing.id === id);
+    }
+
     function laidBack() {
-        const words = "{name} lives on {machine}, and only the choices it shows can be "
-            + "picked from here: say this on {machine}";
-        Expect.same("words kept from going say where they are said, in the daemon's sentence",
-            HeardOf.stays(words, "SKIFF", "kestrel"),
-            "SKIFF lives on kestrel, and only the choices it shows can be picked from "
-            + "here: say this on kestrel");
+        const said = worded("agents:machine").said;
+        // Each sentence is true only beside what it says: Go To is named where the row
+        // offers it and nowhere else, by the name its act wears, and words are said to
+        // be kept only where a field kept them (Y2YBTS's terms, 2026-12-18).
+        const goTo = worded("verb:agent:switch").name;
+        Expect.same("on a row that offers Go To, words kept from going are said kept, then "
+            + "where their session lives, then that Go To opens it",
+            HeardOf.stays(said, "SKIFF", "kestrel", HeardOf.acts(true)),
+            `your words are kept \u00b7 SKIFF lives on kestrel \u00b7 ${goTo} opens it`);
+        Expect.same("on a row that offers none, no Go To is said",
+            [HeardOf.acts(false), ["map"], undefined]
+                .map(ids => HeardOf.stays(said, "SKIFF", "kestrel", ids)),
+            Array(3).fill("your words are kept \u00b7 SKIFF lives on kestrel"));
+        Expect.same("what he must read comes first, since a row's say gives way from its end",
+            [said.stays, said.kept].map(one => one.split(" \u00b7 ")[0]),
+            Array(2).fill("your words are kept"));
+        Expect.same("an ask from outside, which typed no words, is told none are kept",
+            HeardOf.lives(said, "SKIFF", "kestrel"),
+            "SKIFF lives on kestrel: only its choices can be picked from here");
         Expect.same("a name that holds a pattern's marks is said as it is",
-            HeardOf.stays("{name} on {machine}", "$&", "$1"), "$& on $1");
+            HeardOf.lives({ lives: "{name} on {machine}" }, "$&", "$1"), "$& on $1");
+        // The words stay in the field beside the sentence: a field told they went
+        // nowhere is answered that they stay in it, and empties for nothing else.
+        const told = [];
+        const hands = went => ({
+            talk: () => went,
+            went: () => told.push("went"),
+            stayed: () => told.push("stayed")
+        });
+        Expect.same("words that went nowhere stay in their field, which is told so; words "
+            + "that went, and no words, leave it as it was",
+            [HeardOf.given("mind the reef", hands(false)), HeardOf.given("mind the reef",
+                hands(true)), HeardOf.given("  ", hands(false)), told],
+            [HeardOf.STAYS, undefined, undefined, ["stayed", "went"]]);
         const line = HeardOf.keptBack("SKIFF", "kestrel", "Talk", 60);
         Expect.same("the journal says whose they were for and where it lives, and no word typed",
             line, "launcher: words of the person's for a session on another machine, SKIFF "

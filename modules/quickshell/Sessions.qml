@@ -7972,6 +7972,12 @@ Singleton {
             : HeardOf.livesOn((running.find(goes) ?? parked.find(goes))?.presence);
     }
 
+    // The sessions a field for words may be made for: each running or parked
+    // but one this machine only hears of, which takes none from here.
+    function takingWords() {
+        return running.concat(parked).filter(one => HeardOf.livesOn(one.presence) === "");
+    }
+
     // Talks to a session: the words go with an id, so the session writes
     // what became of them where the launcher reads its talks. None go to a
     // session this machine only hears of, which the node hands no words:

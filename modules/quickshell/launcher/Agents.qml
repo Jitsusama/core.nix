@@ -1457,22 +1457,43 @@ Provider {
     function livesOn(address) {
         return Sessions.livesOn(address);
     }
-    // The one sentence said of words for the session at `address`, which lives on such a
-    // machine: where they are said instead, as the daemon says it of a talk it refuses.
+    // What is said of words kept from going to the session at `address`, which lives on
+    // such a machine (HeardOf.js's stays): on a row of its own, that Go To opens it too,
+    // where its row offers that; on any other line, as Disk's talk row and the talk line
+    // are, where no Go To is at hand, that they are kept and where it lives (keptSaid).
     function staysSaid(address) {
-        return HeardOf.stays((Words.of("agents:machine").said ?? {}).stays,
-            String(address).toUpperCase(), livesOn(address));
+        const session = heldAt(address);
+        return HeardOf.stays(Words.of("agents:machine").said, String(address).toUpperCase(),
+            livesOn(address), session ? offeredOf(session).ids : []);
     }
-    // Words handed for such a session went nowhere: the foot says where they are said, the
-    // journal that it happened, for whom and `through` which hand, never a word of his, and
-    // the field that asked is told they stay in it (Launcher.qml's give), whole and with
-    // their caret, kept as typed. A walk from a terminal is told so, as nothing went.
+    function keptSaid(address) {
+        return HeardOf.stays(Words.of("agents:machine").said, String(address).toUpperCase(),
+            livesOn(address), []);
+    }
+    // Words handed for such a session went nowhere: its row says so from then on (`told`),
+    // the journal says that it happened, for whom and `through` which hand, never a word
+    // of his, and the field that asked is told they stay in it (Launcher.qml's give),
+    // whole and with their caret, kept as typed.
     function wordsStay(address, through) {
-        told = staysSaid(address);
+        told = footKept(address, staysSaid(address));
         console.info(HeardOf.keptBack(String(address).toUpperCase(), livesOn(address), through,
             Sessions.wordsShown));
-        launcher?.walkRefused?.(told);
         return HeardOf.STAYS;
+    }
+    // Says `said` of words kept from going to such a session where he reads it as his
+    // Return lands: on the foot, in the keys' place until his next key, since a field that
+    // asks draws no row to say it on, and only while the launcher is up, where he typed
+    // them (a line elsewhere says it itself). A walk from a terminal is told so, as
+    // nothing went. Gives `said`. keptOnFoot says so of words typed on a line that is no
+    // row of the session's own, as Disk's talk row is (Machine.qml).
+    function footKept(address, said) {
+        if (launcher?.open === true)
+            launcher.tellOnOpen([[said, ""]], true, String(address));
+        launcher?.walkRefused?.(said);
+        return said;
+    }
+    function keptOnFoot(address) {
+        return footKept(address, keptSaid(address));
     }
 
     // What the foot says once words have gone to a session.
@@ -1776,8 +1797,9 @@ Provider {
             : whom.to === "void" ? lineOpened("verb:agent:talk") : null;
         // One this machine only hears of has no Talk: what asked is told where it is
         // talked to, and no field opens.
-        const stays = whom.to === "session" && livesOn(held(whom.address).address) !== ""
-            ? staysSaid(held(whom.address).address) : "";
+        const far = whom.to === "session" ? held(whom.address).address : "";
+        const stays = livesOn(far) === "" ? "" : HeardOf.lives(Words.of("agents:machine").said,
+            String(far).toUpperCase(), livesOn(far));
         return { whom, act, stays };
     }
 

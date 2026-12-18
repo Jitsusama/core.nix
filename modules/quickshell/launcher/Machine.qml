@@ -476,10 +476,7 @@ Provider {
         // The folder as the guard names it, "~/src/reef/target", as Joel reads it too.
         const about = (talk.said?.about ?? "").replace("{path}", holder.name || holder.path)
             .replace("{size}", HomeNetwork.bytes(holder.bytes, settings));
-        // One this machine only hears of takes no words from here, so it is given
-        // no field for them (HeardOf.js).
-        for (const session of Holders.owners(Sessions.running.concat(Sessions.parked),
-            holder).filter(one => Sessions.livesOn(one.address) === "")) {
+        for (const session of Holders.owners(Sessions.takingWords(), holder)) {
             const sided = Holders.talkSide(session.title,
                 agents?.standingOf(session.address)?.doing ?? "");
             // Its talk shows under the field as Agents' Talk shows one.
@@ -494,21 +491,14 @@ Provider {
                 state: () => provider.talked,
                 talks: talking?.talks,
                 heard: talking?.heard,
-                given: words => {
-                    const said = `${words.trim()} ${about}`;
-                    if (words.trim() === "")
-                        return undefined;
-                    if (Sessions.talk(session.address, said)) {
-                        talking?.said(said);
-                        provider.talked = (talk.said?.sent ?? "")
-                            .replace("{name}", session.title);
-                        return undefined;
-                    }
-                    // Its session came to live where no words reach it since the field
-                    // opened: they went nowhere, and stay in the field.
-                    provider.talked = agents?.staysSaid(session.address) ?? "";
-                    return HeardOf.STAYS;
-                }
+                given: words => HeardOf.given(words, {
+                    talk: () => Sessions.talk(session.address, `${words.trim()} ${about}`),
+                    went: () => {
+                        talking?.said(`${words.trim()} ${about}`);
+                        provider.talked = (talk.said?.sent ?? "").replace("{name}", session.title);
+                    },
+                    stayed: () => { provider.talked = agents?.keptOnFoot(session.address) ?? ""; }
+                })
             }));
         }
         if (holder.ours) {

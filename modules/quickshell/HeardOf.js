@@ -9,10 +9,10 @@
 //   words to open it, and Map are all that leave it as it is. Its row says where it
 //   is acted on (the daemon's row.rs), so the acts missing read as «act on it there».
 // - Where words are handed for one all the same, as a field opened before its session
-//   moved has them, nothing is sent: they are laid back whole in the field they were
-//   typed in, the foot saying where they are said (`stays`), and the journal says
-//   that it happened and for whom, never a word of his (`keptBack`). The daemon
-//   refuses such a talk itself, in the same sentence, should a hand miss this.
+//   moved has them, nothing is sent (`given`): they are laid back whole in the field
+//   they were typed in, its row saying that they are kept and where the session lives
+//   (`stays`), and the journal says that it happened and for whom, never a word of
+//   his (`keptBack`). The daemon refuses such a talk itself, should a hand miss this.
 //
 // And what such a session asks next is heard of here only once its first ask has
 // left, bearing the time its session raised it, which may be before the shell began
@@ -78,12 +78,44 @@ function acts(windowed) {
     return windowed ? ["switch"] : [];
 }
 
-// The one sentence said of words for the session at `address`, which lives `on` such
-// a machine: `words` is the vocabulary's (agents:machine's `stays`), the daemon's own
-// sentence for a talk it refuses, so he reads one whichever hand kept his words.
-function stays(words, address, on) {
+// What is said of words kept from going to the session at `address`, which lives `on`
+// such a machine, `said` being the vocabulary's sentences (agents:machine's `said`) and
+// `ids` the acts the row they were typed on offers: that they are kept, first, since a
+// row's say gives way by whole items from its end (Reading.js's wholeItemsFromEnd),
+// then where the session lives, and last that Go To opens it, said only where that row
+// does offer Go To (Y2YBTS, 2026-12-18).
+function stays(said, address, on, ids) {
+    return filled((ids ?? []).includes("switch") ? said?.stays : said?.kept, address, on);
+}
+
+// What an ask from outside to talk to such a session is answered: where it lives and
+// what it takes from here. No words were typed, so none are said to be kept.
+function lives(said, address, on) {
+    return filled(said?.lives, address, on);
+}
+
+// A sentence of the vocabulary's with the session's address and its machine's name in
+// it, each put as it is: a name is another machine's word, and may hold a pattern's.
+function filled(words, address, on) {
     return String(words ?? "").replace(/\{name\}/gu, () => String(address))
         .replace(/\{machine\}/gu, () => on);
+}
+
+// What a field for words to one session does with the `words` given it, and what its
+// `given` answers: nothing with none; else `hands.talk` sends them and says whether
+// they went, and `hands.went` is told they did, or `hands.stayed` that they went
+// nowhere, as words for a session that came to live on such a machine since the field
+// opened do, and the field is answered that they stay in it.
+function given(words, hands) {
+    if (String(words ?? "").trim() === "") {
+        return undefined;
+    }
+    if (hands.talk()) {
+        hands.went();
+        return undefined;
+    }
+    hands.stayed();
+    return STAYS;
 }
 
 // The journal's line of words kept from going to such a session: whose they were for
