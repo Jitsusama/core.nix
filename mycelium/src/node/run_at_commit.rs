@@ -72,8 +72,13 @@ const LAST_SAID: usize = 240;
 static GOING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 /// The strangers' scratches this process couldn't take away, each
-/// said once and tried no more for as long as it runs.
+/// said once for as long as it runs, however often it is tried.
 static UNTAKEN: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// The turn of what clears a stranger's scratch: one is cleared at
+/// a time, each a run through the launcher and the fence, however
+/// many a look finds standing.
+static CLEARING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 /// A commit laid here for a run, held until that run ends. Dropping
 /// it marks the scratch as its run's end, which is what its keeping
@@ -156,8 +161,8 @@ pub(super) async fn released(laid: Option<Laid>) {
 }
 
 /// Says once, on the node's log, that `scratch`, one made for a
-/// stranger's run, couldn't be taken away, and `why`: this process
-/// tries it no more.
+/// stranger's run, couldn't be taken away, and `why`: each later
+/// look tries it and says nothing more of it.
 fn untaken(scratch: &Path, why: &str) {
     let mut untaken = UNTAKEN.lock().unwrap_or_else(PoisonError::into_inner);
     if untaken.insert(scratch.to_owned()) {
@@ -175,13 +180,9 @@ fn untaken(scratch: &Path, why: &str) {
 /// cleared through them and removed after, behind this
 /// ([`cleared_behind`]), by the runtime this is called in, and kept
 /// in hand until then. One that can't be taken away is said once
-/// ([`untaken`]), and one said so is tried no more.
+/// ([`untaken`]) and tried again by each look that comes to it,
+/// since what refused it may have passed.
 fn gone(scratch: &Path, clears: Option<Vec<String>>) {
-    let tried = UNTAKEN.lock().unwrap_or_else(PoisonError::into_inner);
-    if tried.contains(scratch) {
-        return;
-    }
-    drop(tried);
     let refused = match std::fs::remove_dir_all(scratch) {
         Ok(()) => return,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
@@ -201,8 +202,11 @@ fn gone(scratch: &Path, clears: Option<Vec<String>>) {
 /// Has `scratch` cleared by `words` ([`cleared`]) and removes it
 /// after, saying once where it still stands, and where it is gone
 /// though what cleared it didn't end well, as what began anywhere
-/// else ends; then lets it out of this process's hand.
+/// else ends. It waits its turn ([`CLEARING`]), and the scratch
+/// is out of this process's hand before anything is said of it, so
+/// a look that follows what was said may try it.
 async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
+    let turn = CLEARING.acquire().await;
     let cleared = cleared(&scratch, words).await;
     let how = match &cleared {
         Ok(()) => "ended well".to_owned(),
@@ -213,6 +217,10 @@ async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => Some(error),
     };
+    drop(turn);
+    let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
+    going.remove(&scratch);
+    drop(going);
     match (stands, cleared) {
         (Some(error), _) => untaken(
             &scratch,
@@ -225,8 +233,6 @@ async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
         ),
         (None, Ok(())) => {}
     }
-    let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
-    going.remove(&scratch);
 }
 
 /// Runs `words`, those that clear a stranger's scratch through the
