@@ -179,8 +179,13 @@ pub(crate) fn read(line: &str) -> Option<Move> {
 /// Says why the file couldn't be read; one not there holds none.
 pub fn kept(place: &Place) -> Result<Vec<Move>, String> {
     let path = file(place);
-    match fs::read_to_string(&path) {
-        Ok(text) => Ok(text.lines().filter_map(read).collect()),
+    // Read as bytes: one that is no text spoils its own line and no
+    // other, where reading the file as text would lose them all.
+    match fs::read(&path) {
+        Ok(text) => Ok(String::from_utf8_lossy(&text)
+            .lines()
+            .filter_map(read)
+            .collect()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(format!("{}: {error}", path.display())),
     }
@@ -226,12 +231,16 @@ pub fn keep(place: &Place, moved: &Move) -> Result<(), String> {
             .and_then(|()| fs::rename(&written, &path))
             .map_err(shown)?;
     }
+    // A line before it that a write cut short is ended first, so it
+    // doesn't take this one with it (crossing.rs does the same).
+    let torn = fs::read(&path).is_ok_and(|kept| kept.last().is_some_and(|last| *last != b'\n'));
+    let ends = if torn { "\n" } else { "" };
     let mut lines = OpenOptions::new()
         .create(true)
         .append(true)
         .open(&path)
         .map_err(shown)?;
-    writeln!(lines, "{}", line(moved)).map_err(shown)
+    writeln!(lines, "{ends}{}", line(moved)).map_err(shown)
 }
 
 /// Where a package's turned-back commits are kept, a file each.

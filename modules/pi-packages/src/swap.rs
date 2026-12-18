@@ -96,6 +96,8 @@ struct Guarded<'a> {
     back: Option<PathBuf>,
     from_commit: &'a str,
     built: &'a Built<'a>,
+    /// The folder of its repository the package is, where it is one.
+    folder: Option<&'a str>,
     mirror: PathBuf,
     scratch: PathBuf,
 }
@@ -121,6 +123,7 @@ impl<'a> Guarded<'a> {
             back,
             from_commit,
             built,
+            folder: package.folder.as_deref(),
             mirror: place.mirror(),
             scratch: place.dir.join(".guard"),
         })
@@ -134,6 +137,7 @@ impl<'a> Guarded<'a> {
             from_commit: self.from_commit,
             to_commit: self.built.commit,
             mirror: &self.mirror,
+            folder: self.folder,
             fetched: self.built.fetched,
             scratch: &self.scratch,
         }
@@ -200,6 +204,22 @@ impl<'a> Guarded<'a> {
         })
     }
 
+    /// Turn `current` back to the link `back`, with `to` kept as
+    /// turned back first: a run stopped between the two takes the
+    /// commit no second time. A link that can't be moved takes the
+    /// mark away again, since the package stays on the commit, and one
+    /// marked there would keep every later commit from it.
+    fn turn_back(&self, back: &Path, to: &str, why: &str, now: SystemTime) -> Result<(), String> {
+        moves::turn_back(self.place, to, why, now)
+            .map_err(|error| format!("it couldn't be kept as turned back: {error}"))?;
+        version::swap(self.place, back, now).map_err(|error| {
+            match moves::take_again(self.place, to) {
+                Ok(_) => error,
+                Err(stays) => format!("{error}; and its mark stays: {stays}"),
+            }
+        })
+    }
+
     /// Read how the swap went, now that `current` has moved, and turn
     /// it back where the reading says to: what it came to, why that
     /// couldn't be kept and what the reading said as it kept the swap.
@@ -208,7 +228,7 @@ impl<'a> Guarded<'a> {
         now: SystemTime,
         restarts: bool,
         before: Option<&Path>,
-    ) -> Result<(Done, Option<String>, Option<String>), String> {
+    ) -> (Done, Option<String>, Option<String>) {
         let from = self.from_commit.to_owned();
         let to = self.built.commit.to_owned();
         let read = match (&self.guard.after, before) {
@@ -235,29 +255,24 @@ impl<'a> Guarded<'a> {
                 let why = format!("it was to be turned back, and what it left is gone: {why}");
                 unread(from, to, why)
             }
-            (Read::TurnBack(why), Some(back)) => {
-                // Kept as turned back first: a run stopped between the
-                // two takes the commit no second time.
-                moves::turn_back(self.place, &to, &why, now).map_err(|error| {
-                    format!(
-                        "it was to be turned back to {from} ({why}), and that couldn't be \
-                         kept, so it stays: {error}"
-                    )
-                })?;
-                version::swap(self.place, back, now).map_err(|error| {
-                    format!("it was to be turned back to {from} ({why}), and couldn't be: {error}")
-                })?;
-                let unkept = kept(What::TurnedBack, Some(&why));
-                let done = Done::TurnedBack {
-                    commit: to,
-                    to: from,
-                    why,
-                };
-                (done, unkept, None)
-            }
+            (Read::TurnBack(why), Some(back)) => match self.turn_back(back, &to, &why, now) {
+                Ok(()) => {
+                    let unkept = kept(What::TurnedBack, Some(&why));
+                    let done = Done::TurnedBack {
+                        commit: to,
+                        to: from,
+                        why,
+                    };
+                    (done, unkept, None)
+                }
+                Err(error) => {
+                    let why = format!("it was to be turned back ({why}), and wasn't: {error}");
+                    unread(from, to, why)
+                }
+            },
         };
         owed::read(self.place);
-        Ok(came)
+        came
     }
 }
 
@@ -280,16 +295,6 @@ pub(crate) fn swap_built(
         return Ok(Swapped::unwarmed(done, unkept));
     }
     let unwarmed = warm::warm(config, package, built.path, &warm::pis(config), env);
-    // A hold put while the warm ran stands too; a package with no
-    // version is installed whatever holds, as before.
-    if let Some(hold) = hold::standing(config, now).filter(|_| built.from.is_some()) {
-        return Ok(Swapped {
-            done: Done::OnHold { commit, hold },
-            unwarmed,
-            unkept: None,
-            noted: None,
-        });
-    }
     let gate = guarded
         .as_ref()
         .map(|guarded| (guarded, guarded.ready(now)));
@@ -302,12 +307,23 @@ pub(crate) fn swap_built(
                 noted: None,
             });
         }
-        Some((guarded, Gate::Goes { restarts, before })) => {
-            guarded.owe(now, restarts)?;
-            Some((guarded, restarts, before))
-        }
+        Some((guarded, Gate::Goes { restarts, before })) => Some((guarded, restarts, before)),
         None => None,
     };
+    // A hold put while the warm ran, or while the guard was asked
+    // again, stands too: it is the last thing read before the link
+    // moves. A package with no version is installed whatever holds.
+    if let Some(hold) = hold::standing(config, now).filter(|_| built.from.is_some()) {
+        return Ok(Swapped {
+            done: Done::OnHold { commit, hold },
+            unwarmed,
+            unkept: None,
+            noted: None,
+        });
+    }
+    if let Some((guarded, restarts, _)) = &read {
+        guarded.owe(now, *restarts)?;
+    }
     let crossing = built
         .from
         .filter(|_| built.crosses && built.again.is_none())
@@ -315,7 +331,7 @@ pub(crate) fn swap_built(
     let target = Path::new("versions").join(built.folder);
     swap_in(config, package, place, &target, now, crossing)?;
     let (done, unkept, noted) = match (read, built.again) {
-        (Some((guarded, restarts, before)), _) => guarded.read(now, restarts, before.as_deref())?,
+        (Some((guarded, restarts, before)), _) => guarded.read(now, restarts, before.as_deref()),
         (None, Some(Again::Rebuilt)) => (Done::Rebuilt { commit }, None, None),
         (None, Some(Again::Relaid)) => (Done::Relaid { commit }, None, None),
         (None, None) => {

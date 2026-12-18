@@ -35,7 +35,10 @@
 //! one built; `PI_PACKAGES_FROM_COMMIT` and `PI_PACKAGES_TO_COMMIT`;
 //! `PI_PACKAGES_MIRROR`, the package's mirror, for a check that asks git
 //! of a commit, and `PI_PACKAGES_FETCHED`, yes or no, whether this
-//! update fetched it; `PI_PACKAGES_RESTARTS`, yes or no, but for `restarts`
+//! update fetched it; `PI_PACKAGES_FOLDER`, where the package is a
+//! folder of its repository, since its versions are then named by the
+//! last commit that moved the folder and not by the head somebody saw;
+//! `PI_PACKAGES_RESTARTS`, yes or no, but for `restarts`
 //! itself; and for `after`, `PI_PACKAGES_BEFORE`, the file of what
 //! `before` said. It keeps the environment the update was started in,
 //! since what it reads is the account's own: its runtime folder, its
@@ -181,6 +184,8 @@ pub struct Swap<'a> {
     /// The package's mirror, and whether this update fetched it.
     pub mirror: &'a Path,
     pub fetched: bool,
+    /// The folder of its repository the package is, where it is one.
+    pub folder: Option<&'a str>,
     /// A folder of the package's for what the commands say.
     pub scratch: &'a Path,
 }
@@ -261,12 +266,16 @@ fn ran(words: &[String], swap: &Swap, given: Given, within: Duration) -> Ran {
             "PI_PACKAGES_FETCHED",
             if swap.fetched { "yes" } else { "no" },
         )
+        .env_remove("PI_PACKAGES_FOLDER")
         .env_remove("PI_PACKAGES_RESTARTS")
         .env_remove("PI_PACKAGES_BEFORE")
         .stdin(Stdio::null())
         .stdout(stdout)
         .stderr(stderr)
         .process_group(0);
+    if let Some(folder) = swap.folder {
+        command.env("PI_PACKAGES_FOLDER", folder);
+    }
     if let Some(restarts) = given.restarts {
         command.env("PI_PACKAGES_RESTARTS", if restarts { "yes" } else { "no" });
     }
@@ -492,6 +501,7 @@ mod tests {
             to_commit: "4567",
             mirror: folder,
             fetched: true,
+            folder: None,
             scratch: &folder.join("guard"),
         };
         let mark = folder.join("outlived");

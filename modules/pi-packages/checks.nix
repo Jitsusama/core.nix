@@ -429,6 +429,7 @@ in
     ) "A Linux machine that says no pace updates between switches.";
     assert lib.assertMsg (
       paced.systemd.user.timers.pi-packages-between-switches.Timer.OnUnitInactiveSec == "15min"
+      && paced.systemd.user.timers.pi-packages-between-switches.Timer.OnStartupSec == "15min"
       && paced.systemd.user.timers.pi-packages-between-switches.Install.WantedBy == [ "timers.target" ]
       && between.Service.Slice == "background.slice"
       && between.Unit.X-RestartIfChanged == false

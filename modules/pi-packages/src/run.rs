@@ -442,16 +442,16 @@ fn update_to(
         } => (installed, Some(told), false),
     };
     let from = place.current_commit();
-    let mut unwarmed = Vec::new();
-    let mut unkept = None;
-    let mut noted = None;
+    // What a swap leaves beside what it did: the pis it couldn't warm,
+    // why its line wasn't kept and what its reading said.
+    let mut beside = (Vec::new(), None, None);
+    let lifts = by_hand.then(|| commit.clone());
     let installed = from.as_deref() == Some(commit.as_str());
     // A commit turned back, and each that holds it, is taken again
     // only where an update names it, which is somebody's word that it
     // may be (turned.rs).
     let turned_back = match &from {
-        Some(_) if by_hand => turned::take_again(config, &place, &commit, &env).map(|()| None)?,
-        Some(_) if !installed => turned::keeps(config, &place, &commit, &env),
+        Some(_) if !installed && !by_hand => turned::keeps(config, &place, &commit, &env),
         _ => None,
     };
     // A version that stays is made again, for its links or as its
@@ -504,14 +504,18 @@ fn update_to(
                     fetched: unfetched.is_none(),
                 };
                 let swapped = swap_built(config, package, &place, &built, now, &env)?;
-                unwarmed = swapped.unwarmed;
-                unkept = swapped.unkept;
-                noted = swapped.noted;
+                beside = (swapped.unwarmed, swapped.unkept, swapped.noted);
                 swapped.done
             }
             Err(why) => Done::Failed { commit, why },
         }
     };
+    // Only once the named commit stands: one that waits on its guard
+    // stays turned back for every run that doesn't name it.
+    if let (Some(named), Done::Moved { .. } | Done::Unread { .. }) = (&lifts, &done) {
+        turned::take_again(config, &place, named, &env)?;
+    }
+    let (unwarmed, unkept, noted) = beside;
     let removed = version::sweep(&place, first_pi_started(config), &caches(config))?;
     Ok(Outcome {
         crossed: crosses && done.swapped(),

@@ -302,8 +302,9 @@ in
         thing before it is swapped in, the update asks the guard's
         commands, each told the swap in its environment
         (`PI_PACKAGES_FROM` and `PI_PACKAGES_TO`, the two versions'
-        folders, with their commits, the package's key, its mirror and
-        whether this update fetched it).
+        folders, with their commits, the package's key, its mirror,
+        whether this update fetched it and the folder of its repository
+        the package is, where it is one).
         A swap that waits leaves the version built and `current` where it
         is, and the next update asks again. A guard stands however an
         update runs, a switch's own included; a package's first install
@@ -321,7 +322,9 @@ in
                 unless a wait is asked only of one that does: then every
                 swap is read as restarting, since nothing tells them apart.
               '';
-              type = lib.types.nullOr words;
+              # One command, so two modules that each say one clash
+              # where their words would otherwise join into neither's.
+              type = lib.types.nullOr (lib.types.uniq words);
               default = null;
             };
             waitsWhile = lib.mkOption {
@@ -376,7 +379,8 @@ in
                   options = {
                     command = lib.mkOption {
                       description = "The command's words, the program first.";
-                      type = words;
+                      # One command, as `restarts` is.
+                      type = lib.types.uniq words;
                     };
                     seconds = lib.mkOption {
                       description = "How long its reading after may take before it is stopped.";
