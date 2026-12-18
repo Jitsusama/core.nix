@@ -688,6 +688,14 @@
 # command by hand is root's and no cargo case reaches it. VM tests'
 # lines are held 23 higher, at 52510: that one test and its names in
 # tests/vm/disks/disk-count-vm-test.py and no more.
+# Each rise above was written to the line, so main counted 52510 of
+# 52510 and the next line of any VM test was turned away, a mend's
+# too: a test's own mend of a red main waited on one line while every
+# change that owed that test stayed red. VM tests' lines are held 50
+# higher, at 52560, with room as repeated lines are held with room: 39
+# for one change weighed before this, which wrote the figure up itself
+# and now leaves this file alone, and 11 for mends. The figure comes
+# back down toward what main counts once that change has landed.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -704,7 +712,7 @@
   held = {
     duplicated-lines = 36500;
     suppressions = 715;
-    vm-test-lines = 52510;
+    vm-test-lines = 52560;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
