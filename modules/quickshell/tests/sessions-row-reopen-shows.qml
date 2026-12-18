@@ -711,7 +711,7 @@ ShellRoot {
         { path: "one reopened with a name at the address that takes no connection",
             id: "s-refusing", address: "ROWREFUSING",
             sets: () => left.setText("nothing listens here\n"),
-            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(name) }),
+            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(Sessions, at.path) }),
             meant: () => Object.assign(root.openedAway([root.resumed("s-refusing")],
                 "ROWREFUSING", []), { name: "nothing listens here" }) },
         { path: "one reopened once the address is back at its name",
@@ -899,16 +899,6 @@ ShellRoot {
         path: at.path
         preload: false
         blockWrites: true
-        printErrors: false
-    }
-    // Reads the name back, apart from the view that laid it, which holds
-    // the words it was given whether or not they reached the name.
-    FileView {
-        id: name
-
-        path: at.path
-        preload: false
-        blockLoading: true
         printErrors: false
     }
 
