@@ -1504,7 +1504,6 @@ adopt_boot() {
 # which runs carry one, so none compresses.
 reach() {
   local name=$1 dir=$2 user=$3 key=$4 terminal=$5 compression=$6 zone pinned every=15
-  local greet=13 started now
   shift 6
   zone=$(<"${dir}/zone")
   # An attach, as mycelium never compressed, is a person's window on a
@@ -1536,16 +1535,6 @@ reach() {
   # wait for the greeting (OpenSSH's ConnectTimeout, read by a run of
   # OpenSSH 10.6p1): a sshd that greets and then stalls before a session
   # opens is not ended by it, and nothing here bounds that stretch.
-  # In the minute after a start here ended (start_place's `started`),
-  # the bound is 6 s, twice the slowest dial read into a machine whose
-  # sshd listened, 2.9 s: a tunnel opened before sshd listens brings no
-  # greeting, so at 13 s home's first dial to a machine coming up hung
-  # 29.5 s and its login landed 5.4 and 12.3 s after sshd could answer
-  # (20JEF4 4b1f6f40, ZOW21A e2752de8). A start is one machine's, so no
-  # herd comes of it. A stamp ahead of now is taken as old.
-  started=$(cat "${dir}/started" 2>/dev/null) || started=
-  printf -v now '%(%s)T' -1
-  [[ ! "${started}" =~ ^[0-9]{1,12}$ ]] || ((now < started || now - started >= 60)) || greet=6
   kept_by "${name}"
   local through=${tunnel_gcloud} way=''
   [[ ! -s "${dir}/tunnel" ]] || way=$(<"${dir}/tunnel")
@@ -1554,7 +1543,7 @@ reach() {
     -o ForwardAgent=no -o ForwardX11=no -o PermitLocalCommand=no -o ServerAliveCountMax=3
     -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias="${name}"
     -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="${dir}/known_hosts"
-    -o ServerAliveInterval="${every}" -o Compression="${compression}" -o ConnectTimeout="${greet}"
+    -o ServerAliveInterval="${every}" -o Compression="${compression}" -o ConnectTimeout=13
     -o ProxyCommand="${keeping}${through} compute start-iap-tunnel ${name} 22 --listen-on-stdin --project=${project} --zone=${zone} --verbosity=error")
   # mycelium's master is a link's, which compresses. An attach, as
   # mycelium too, is a terminal that never compresses, and over a link's
@@ -1586,8 +1575,19 @@ reach() {
     tag=l
   fi
   shared "${name}" "${rides}"
-  if ((${#sharing[@]} > 0)) && ! mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}"; then
-    sharing=()
+  # A master that can't be had is dialled around alone, as a hung one
+  # is, but one whose own dial the machine never answered ends the call
+  # as ssh does: a dial alone after it opened a second tunnel to the
+  # same silent machine, failing as the first did in as long again
+  # (20JEF4 47096f1e).
+  local mastering=0
+  if ((${#sharing[@]} > 0)); then
+    mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}" || mastering=$?
+    if ((mastering == 4)); then
+      echo "gcp-provider: ${name} didn't answer the dial of its master, so it isn't dialled again alone" >&2
+      exit 255
+    fi
+    ((mastering == 0)) || sharing=()
   fi
   exec ssh -F /dev/null "${terminal}" "${pinned[@]}" "${sharing[@]}" "${user}@${name}" "$@"
 }
@@ -1885,9 +1885,15 @@ master_start() {
     bound=${socket%/*}/$(printf '%x' "${now}")${tag:-${acct:0:1}}-${base%-*}
   done
   [[ ! -e "${bound}" && ! -L "${bound}" ]] || return 1
+  rc=0
   timeout --foreground -k 5 60 ssh -F /dev/null -f -N -o ServerAliveInterval=5 \
     -o ServerAliveCountMax=3 "${logs[@]}" "${@:2}" -o ControlMaster=yes \
-    -o "ControlPath=${bound}" -o "ControlPersist=${persist}" "$1" </dev/null >/dev/null 2>&1 || return 1
+    -o "ControlPath=${bound}" -o "ControlPersist=${persist}" "$1" </dev/null >/dev/null 2>&1 || rc=$?
+  # ssh ends 255 where the machine never answered its dial, which reach
+  # takes as the call's end; a dial still going at a minute is left as a
+  # hung master is.
+  ((rc != 255)) || return 4
+  ((rc == 0)) || return 1
   ln -sf "${bound##*/}" "${socket}.next" && mv -f "${socket}.next" "${socket}" || return 1
   answers "$1" "${socket}"
 }

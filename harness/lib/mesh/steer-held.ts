@@ -17,14 +17,15 @@ export type HeldBy = "person" | "cell" | undefined;
  * Who holds a session held by `held` once it takes `one`. The person's
  * pause stands until their own resume, stop or talk; a cell's hold
  * adds nothing to theirs, and stands until a resume or anyone's words.
- * A carry a session asked of itself changes nothing. It reads no times,
+ * A carry a session asked of itself changes nothing, and neither do
+ * words that ask no turn (steer-no-turn.ts). It reads no times,
  * so a steer pausing would drop as stale counts here.
  */
 export function heldAfter(
-	one: Pick<Steer, "act" | "from" | "ordered">,
+	one: Pick<Steer, "act" | "from" | "ordered" | "noTurn">,
 	held: HeldBy,
 ): HeldBy {
-	if (one.ordered) return held;
+	if (one.ordered || one.noTurn) return held;
 	const person = isFromPerson(one.from);
 	if (one.act === "pause") return person ? "person" : (held ?? "cell");
 	const lifts =

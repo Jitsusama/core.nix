@@ -422,6 +422,15 @@ fn nothing_of_a_run_is_evaluated_on_a_machine_that_holds_sessions() {
         assert_eq!(text(&ran.stdout), "", "{arguments:?} was evaluated here");
     };
 
+    // The far side's own run is evaluated where it was sent, and asks
+    // nothing of the machine.
+    let sent_here = stand_in.run_told(&here[..2], &[("CHANGED_CHECKS_HERE", "1")]);
+    assert!(
+        text(&sent_here.stdout).contains("changed  a"),
+        "the far side's own run wasn't evaluated where it was sent: {}",
+        text(&sent_here.stderr)
+    );
+
     // Asked to run here, it is refused, and told how it's sent instead.
     let refused = [
         "this machine holds sessions, so --here evaluates nothing on it",

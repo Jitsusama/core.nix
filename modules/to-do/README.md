@@ -130,6 +130,13 @@ a session that goes by its id alone doesn't give) or no name, that half
 of `of` is empty, and of its `acts` the record bears the put-off alone:
 a done on it could be told to nobody.
 
+`back` is on the record of a to-do his put-off stands on, the folder's
+or a far one, and on no other: `ask` is the ask that takes that put-off
+back, whole, a far one's with `of` and `said` as its acts' asks have
+them ([Acts](#acts)). A surface sends it as it was given, and reads
+from its being there that the to-do is his to bring back. It needs none
+of the launcher's words, so it is there with or without `acts`.
+
 `owed` is on the record of such a to-do while a done of his has not
 reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
@@ -188,8 +195,43 @@ done with no `doneOn` of its moment, as one kept before this, holds
 whatever the to-do asks until it is raised after that done, and a
 put-off with no `raised` holds through any raising.
 
-An act that can't be kept keeps nothing and is refused, by the first of
-these that holds:
+`{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
+his put-off on that to-do back, and is answered `{"done": true}` once
+it is dropped, or an error ([`src/acts/back.rs`][back]). Only his own
+act does it, on one to-do at a time.
+
+- With no `of`, the folder's leaves `notNow` in `mission/settled.json`,
+  whatever it was given on, and nothing else in the file moves.
+- With `of` and `said`, one a session on another machine says leaves
+  the daemon's memory, and no session is told.
+
+The to-do is then told by what else he said of it, by the rules above:
+with no other word of his it waits as one he never answered, and a done
+of the folder's that stood under the put-off is his word again, so one
+whose ask changed since that done waits again saying what changed. A
+done on a far to-do does not stand under a put-off given after it.
+
+It is refused, with nothing changed, by the first of these that holds:
+
+1. `not-told`, of an act with `of`: his put-off on that one's to-do is
+   kept, and no to-do is told under the key by now, as while its
+   machine is out of reach and nothing kept the to-do here. The put-off
+   stays, and is taken back once the to-do is told again.
+2. `unknown-item`, `bad-ask` and `changed`, as for the acts below.
+3. `refused`, of an act with no `of`: the daemon was given no file to
+   keep his word in, or `settled.json` holds no object or couldn't be
+   read or written.
+4. `no-not-now`: no put-off of his is kept on the to-do.
+
+The journal is told one line of each: `todo: he took back his not-now
+on "<quest>:<id>"`, or `todo: his not-now on "<quest>:<id>" was not
+taken back:` and why in a few words. What it does not do: it drops the
+put-off the daemon keeps and no other, so a surface that keeps his
+put-off on a far to-do in a file of its own, as the launcher does,
+drops that itself or gives the put-off anew.
+
+A `done` or `notNow` that can't be kept keeps nothing and is refused, by
+the first of these that holds:
 
 1. `unknown-item`: the daemon tells no to-do under the key by now.
 2. `bad-ask`, of an act that names `of` or `said`: either is missing,
@@ -202,8 +244,8 @@ these that holds:
    as it reads now, where that row still offers it.
 4. `refused`, of an act with no `of`: the daemon was given no file to
    keep his word in.
-5. `bad-act`: the act is neither `done` nor `notNow`, or is a `done` on
-   a to-do whose `of` has an empty half.
+5. `bad-act`: the act is none of `done`, `notNow` and `notNowBack`, or
+   is a `done` on a to-do whose `of` has an empty half.
 6. `refused`, of an act with no `of`: `settled.json` holds no object, or
    couldn't be read or written, the latter two in the system's words.
 
@@ -366,6 +408,7 @@ What it does not do:
 [stands]: src/far/kept/stands.rs
 [acts]: src/acts.rs
 [settle]: src/settle.rs
+[back]: src/acts/back.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs

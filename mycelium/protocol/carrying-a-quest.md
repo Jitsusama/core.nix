@@ -569,7 +569,9 @@ in order and says each step:
    those done files, waited for on the step's own wait: that machine
    takes a part only under a done file it holds. The carry waits for
    no part, since the node sends by itself and the session's harness
-   lays them once all have come. Once the sessions run it asks once
+   lays them once all have come, asked by the node of the machine
+   they landed on as the last lands, or at the session's next turn
+   (The Bulk Road). Once the sessions run it asks once
    how the parts fare and says so after how many run, each clause
    led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
    of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
@@ -1285,9 +1287,19 @@ can't be kept, nothing is started and the carry is asked after
 again. A node stopped between that `failed` line and the start does
 it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
-present where it went, however briefly, or that the machine it
-went to carried on from there within the day, is never run again
-here by it. And an asked node from before a start in hand was read
+present where it went since its arrival's start was asked there,
+however briefly, or that the machine it went to carried on from
+there since, is never run again here by it. A session that stood
+there before, left and is carried back is no such one: what that
+machine keeps of the earlier stay was last said before the start
+was asked, and says nothing of the arrival. A carry asked after
+by its session alone, one that failed at `start`, names no start
+to read them by: whatever that machine keeps of the session's
+presence refuses it, whenever it was kept, and so does a carry on from
+there within the day. And a machine whose clock was set back
+between the start being asked and what its session next said
+takes that session for the earlier stay (The Socket). And an
+asked node from before a start in hand was read
 (The Socket) may say none began of a start it took 65 seconds or
 more before, where no hold stands of it yet: the session then
 runs on both machines.

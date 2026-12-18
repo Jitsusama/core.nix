@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +9,10 @@ import {
 	clearTreeProviders,
 	registerTreeProvider,
 } from "../../../../lib/core/tree/index.ts";
-import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
+import {
+	addTreeToQuest,
+	listTreesOnQuest,
+} from "../../../../lib/internal/quest/workspace/trees.ts";
 import { displayPath } from "../../../../lib/ui/path.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
@@ -283,5 +286,86 @@ describe("tree-release of a tree whose folder is gone", () => {
 		expect(result.guidance).toContain(
 			"No trees on the hypha this session extends to release.",
 		);
+	});
+});
+
+// The verb dropped the hypha's record and said the tree was released on
+// its provider's word alone, as the work tool's release did of a tree
+// that stood whole on a cloud machine, and nothing named the folder
+// again. It looks at the folder before the record goes.
+describe("tree-release of a tree its provider answers for and leaves", () => {
+	/** What the leaving provider's release does next, and how often it ran. */
+	const leaving = { removes: false, released: 0 };
+
+	/** A loaded hypha holding one scaffolded tree that stands on disk. */
+	async function hyphaWithTree() {
+		leaving.removes = false;
+		leaving.released = 0;
+		registerTreeProvider({
+			id: "leaving",
+			priority: 100,
+			appliesTo: () => true,
+			create: async () => ({ path: "", providerId: "leaving" }),
+			release: async ({ path }) => {
+				leaving.released += 1;
+				if (leaving.removes) rmSync(path, { recursive: true, force: true });
+			},
+		});
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "create",
+			title: "Trees Looked At",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+		const treePath = join(tmpRoot, "some-tree");
+		mkdirSync(join(treePath, ".git"), { recursive: true });
+		mkdirSync(join(treePath, "kept"));
+		addTreeToQuest(state.questDir ?? "", {
+			path: treePath,
+			providerId: "leaving",
+			repoRoot: treePath,
+			origin: "scaffolded",
+		});
+		return { state, treePath };
+	}
+
+	/** The paths of the trees the hypha's record names. */
+	function recorded(questDir: string | null | undefined): string[] {
+		const listing = listTreesOnQuest(questDir ?? "");
+		return listing.ok ? listing.trees.map((tree) => tree.path) : [];
+	}
+
+	it("says the folder stands, and keeps its record", async () => {
+		const { state, treePath } = await hyphaWithTree();
+
+		// Its words count the folder's entries off the disk after the release.
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			target: treePath,
+		});
+
+		expect(result).toEqual({
+			ok: false,
+			guidance: `\u2298 Tree at ${displayPath(treePath)} is not released: its provider, leaving, answered the release as done, but its folder still stands there, holding 2 entries at its top, its .git among them. The hypha's record of it is kept, so tree-release names it again. Release it again; where its folder stands after that too, the fault is in that provider's release, so say this to whoever keeps the leaving provider.`,
+		});
+		expect(recorded(state.questDir), "the trees the hypha records").toEqual([
+			treePath,
+		]);
+	});
+
+	it("releases it at a second ask, once its provider takes the folder", async () => {
+		const { state, treePath } = await hyphaWithTree();
+		const ask = { action: "tree-release", target: treePath } as const;
+		await handle(state, fakePi(), fakeCtx(tmpRoot), ask);
+		leaving.removes = true;
+
+		const again = await handle(state, fakePi(), fakeCtx(tmpRoot), ask);
+
+		expect(leaving.released, "releases its provider was asked for").toBe(2);
+		expect(again).toMatchObject({
+			ok: true,
+			message: `Tree at ${displayPath(treePath)} released.`,
+		});
+		expect(recorded(state.questDir), "the trees the hypha records").toEqual([]);
 	});
 });

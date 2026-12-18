@@ -49,7 +49,9 @@ outside it to read from the install, so the two can't drift.
   `tests/lib/roles/settled.test.ts` fails where the reader refuses the
   file, where it leaves a role out or a candidate without its effort,
   where a role's first choice changes unsaid, and where a machine
-  with Anthropic's models alone can't resolve a role.
+  with Anthropic's models alone can't resolve a role that names a
+  candidate. `watch` names none, so it runs on the machine's default
+  model until a measure names it a setting.
 - `hypha-said.json`: the word the hypha tool says for each word a
   quest's record keeps, by `kind`, `priority`, `status` and a
   document's `stage`, read by `lib/core/quest/said.ts`. The record's

@@ -79,7 +79,15 @@ describe("a scratch packed while a folder of it is swapped for a link", () => {
 		});
 		expect(said).toMatchObject({
 			files: 1,
-			stayed: [{ path: "labs/held.txt", why: "not where the walk found it" }],
+			// Its bytes as the walk read them: it was weighed before it moved.
+			stayed: [
+				{
+					path: "labs/held.txt",
+					why: "not where the walk found it",
+					bytes: 5,
+				},
+			],
+			stayedNeededBytes: 5,
 		});
 	});
 

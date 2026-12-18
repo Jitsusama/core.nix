@@ -410,7 +410,7 @@ const KINDS: [&str; 8] = [
 ];
 
 /// Whether a name is a quest document's: a kind, a date and an id.
-fn is_document(name: &str) -> bool {
+pub(crate) fn is_document(name: &str) -> bool {
     let Some(stem) = name.strip_suffix(".md") else {
         return false;
     };

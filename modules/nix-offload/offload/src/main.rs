@@ -1396,8 +1396,10 @@ fn says_what_it_takes() {
         println!("{}", there::BUILDS_ITSELF);
     }
     // Nor a thing it takes: where it evaluates no changed-checks run at
-    // all, so changed-checks runs none there for `--here`.
-    if holds_sessions().is_some() {
+    // all, so changed-checks runs none there for `--here`. Only a
+    // machine that builds for itself is asked: one that sends its runs
+    // away turns none back, and would say here what it never acts on.
+    if builds_itself() && holds_sessions().is_some() {
         println!("{}", there::HOLDS_SESSIONS);
     }
 }
@@ -3567,8 +3569,7 @@ impl Sent<'_> {
         vm_apart: bool,
     ) -> Option<Finished> {
         if builds_itself() {
-            if let Some(held) = holds_sessions() {
-                eprintln!("nix-offload: {}", held.turns_away());
+            if turns_away_for_sessions() {
                 return None;
             }
             return self.here(arguments);
@@ -3756,6 +3757,12 @@ impl Sent<'_> {
             }
             None => Vec::new(),
         };
+        // Asked again with the turn had: a run may wait an hour for
+        // one, and a machine kept for runs alone as it came may hold
+        // sessions by then. The turn goes back as this returns.
+        if turns_away_for_sessions() {
+            return None;
+        }
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
         let before = changed::runs::length_here(&state());
         let finished = changed::itself::run(&self.sending(arguments), held)
@@ -5493,6 +5500,16 @@ fn builds_itself() -> bool {
 /// doesn't say so, holds none now or has no such folder.
 fn holds_sessions() -> Option<changed::sessions::Held> {
     gate::config().and_then(|config| changed::sessions::holds_sessions(&config))
+}
+
+/// Whether this machine holds sessions now, a changed-checks run having
+/// been told so here, and where the machine's runs go, which ends it
+/// as a run nothing took.
+fn turns_away_for_sessions() -> bool {
+    holds_sessions().is_some_and(|held| {
+        eprintln!("nix-offload: {}", held.turns_away());
+        true
+    })
 }
 
 /// What this machine says of sending its builds away, as its own file
