@@ -58,7 +58,9 @@
   made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
-  its rows, and has none once none wait; and What Moved, told again with the same hyphae moved,
+  its rows, and has none once none wait, its Show Them saying «show, seen» for the foot,
+  showing the list and ending their waiting once, reading none, where a step into Desktop's
+  list ends nothing; and What Moved, told again with the same hyphae moved,
   is the row it was, made anew once another moves; and every row For You holds as Joel's to do
   says an ending for d or why it has none, a to-do's and that of an ask offering no answers
   being Clear It, which lasts on a foot short of room where its Save It for Later, no

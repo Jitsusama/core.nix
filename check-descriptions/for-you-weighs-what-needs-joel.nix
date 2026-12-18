@@ -52,5 +52,7 @@
   only shows, one served with answers, one a panel in its window holds and one this machine
   only hears of each giving its own refusal, which says the word its row's Return goes by
   and names no Return where its row has none, a question with no answers being a panel's
-  where its session is on a run and it was asked no earlier than that run began
+  where its session is on a run and it was asked no earlier than that run began; and a
+  row that only steps in and is no entry is a menu of For You's inside it, where the foot
+  says Return goes in, and none outside it
 ''
