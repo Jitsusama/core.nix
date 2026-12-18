@@ -421,6 +421,9 @@ if (arriving) {
 	// and told nobody of: read before this arrival's record replaces
 	// the one that names them.
 	const carriedOn = untoldOf(scratch, session, sessionsDir(home));
+	// How long this process had run when the arrival's stopwatch starts,
+	// which is the first thing `arrive` does.
+	const loaded = performance.now();
 	const whole = await arrive({
 		exec,
 		from: handover,
@@ -463,7 +466,7 @@ if (arriving) {
 		},
 		timed: (timed) => {
 			// The second this program took to load is the arrival's too.
-			howLong = loadedFirst(timed, performance.timeOrigin);
+			howLong = loadedFirst(timed, loaded);
 			return logTiming(
 				{ act: "arrive", subject: session, from: thisMachine(), to: from },
 				howLong,

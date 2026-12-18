@@ -165,6 +165,7 @@ describe("pi-carry", () => {
 			]),
 		});
 
+		const asked = performance.now();
 		const arrived = await piCarry(
 			{ ...to.env, MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
 			"arrive",
@@ -174,6 +175,7 @@ describe("pi-carry", () => {
 			"--session",
 			SESSION,
 		);
+		const took = performance.now() - asked;
 
 		const tree = join(to.home, "src", "app");
 		expect(arrived).toEqual({
@@ -204,6 +206,23 @@ describe("pi-carry", () => {
 				},
 			},
 		});
+		const { ms, steps } = JSON.parse(
+			readFileSync(
+				join(handover, "..", "outbox", `${SESSION}.arrival.json`),
+				"utf8",
+			),
+		).timed.arrive as { ms: number; steps: { step: string; ms: number }[] };
+		expect(
+			steps[0]?.ms,
+			"its program took some time to load, and no longer than it ran",
+		).toBeGreaterThan(0);
+		expect(ms, "the whole is no longer than its process ran").toBeLessThan(
+			took,
+		);
+		expect(
+			steps.reduce((sum, step) => sum + step.ms, 0),
+			"the whole counts every step, the load among them, each rounded",
+		).toBeLessThanOrEqual(ms + steps.length);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(from.head);
 		expect(await git(tree, "status", "--porcelain")).toBe("M README.md");
 		expect(
