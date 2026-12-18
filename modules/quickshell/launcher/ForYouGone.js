@@ -303,9 +303,9 @@ function carried(gone) {
     const namesOf = starts => rows.filter(key => key.startsWith(starts))
         .reduce((names, key) => names.concat(heldThen(was, key) ?? []), []);
     const held = namesOf(HELD);
-    const read = held.filter(sessionsLook);
+    const looksRead = held.filter(sessionsLook);
     const settled = rows.length === 0 || rows.length === 1 && rows[0] === LOOKS_READ
-        && read.length > 0 && read.length === held.length;
+        && looksRead.length > 0 && looksRead.length === held.length;
     if (settled) {
         return { gone: was, later: [], cleared: [] };
     }
@@ -313,7 +313,7 @@ function carried(gone) {
     for (const key of Object.keys(was).filter(each => !rows.includes(each))) {
         next[key] = was[key];
     }
-    for (const name of read) {
+    for (const name of looksRead) {
         next = lookRead(next, name);
     }
     return { gone: next, later: held.filter(name => !sessionsLook(name)),
