@@ -109,3 +109,69 @@ async fn a_unit_that_stays_is_open_to_a_worker_machine_by_its_fence_and_told_unj
         );
     }
 }
+
+// What opens a unit that stays to a worker is its fence and nothing
+// else, so a worker whose cell runs strictly fenced, or says no
+// fence, is answered that it is shut where the table opens it only
+// to cells in no fence: its cell is told so, nothing is kept for
+// it, and no judge is asked of a session for a cell that may not
+// sense the unit at all.
+#[tokio::test]
+async fn a_unit_that_stays_is_shut_to_a_worker_machine_whose_fence_the_table_shuts_it_to() {
+    let table = typed(&json!({"unfenced": ["typed/kestrel"]}));
+    for fence in [None, Some(Kind::Strict)] {
+        let dir = tempfile::tempdir().expect("a folder");
+        let shared = asked_under(dir.path(), &table);
+        assert_eq!(
+            asks_of_typed(&shared, &["typed/kestrel", STAYS], fence),
+            (
+                Vec::new(),
+                vec!["typed/kestrel".to_owned(), STAYS.to_owned()]
+            ),
+            "what stays is shut to a worker machine where the table opens it to no cell \
+             so fenced, by the word and by the unit beneath it, the fence said as {fence:?}"
+        );
+        let taken = shared
+            .sensing
+            .tray
+            .found("typed", &[typed_line(STAYS)], 2_000)
+            .expect("a line of the lines typed");
+        assert_eq!(
+            (taken.moved, taken.unwanted),
+            (0, 1),
+            "and nothing of it is kept for that worker"
+        );
+        assert!(
+            !shared.carries.with_file_name("leaves").exists(),
+            "nor is the judge of what leaves asked anything"
+        );
+    }
+}
+
+// The judge is of what leaves this machine. A cell here that senses
+// a unit that stays is told each line of it, as the lists open it,
+// whichever session the line names and whatever would show it.
+#[tokio::test]
+async fn a_cell_of_this_machine_is_told_a_unit_that_stays_with_the_judge_asked_nothing() {
+    let table = typed(&json!({"open": ["typed/kestrel"]}));
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_under(dir.path(), &table);
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&["typed/kestrel"]), 1_000);
+    let taken = tray.found("typed", &[typed_line(STAYS)], 2_000);
+    assert_eq!(
+        taken.map(|found| found.moved),
+        Ok(1),
+        "a line typed here is held for the cell here that senses it"
+    );
+    let told = read(tray, 0);
+    assert_eq!(
+        told[0]["told"][0]["unit"],
+        json!(STAYS),
+        "and told it, of a session this node lists on no hypha"
+    );
+    assert!(
+        !shared.carries.with_file_name("leaves").exists(),
+        "with the judge of what leaves asked nothing"
+    );
+}
