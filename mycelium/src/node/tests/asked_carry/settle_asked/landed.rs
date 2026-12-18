@@ -163,7 +163,7 @@ async fn a_machine_takes_the_scratch_a_carry_left_as_the_machine_it_landed_on_as
     assert_eq!(
         crate::lines::said_holding("carry left here be taken"),
         [
-            "tern's node asks that the scratch HARBOR's carry left here be taken, its session \
+            "tern's node asks that the scratch HARBOR's carry left here be taken: its session \
           landed there"
         ],
         "and the log says the ask it honoured, and nothing of the arrival"

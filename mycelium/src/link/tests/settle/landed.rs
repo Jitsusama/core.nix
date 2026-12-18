@@ -73,16 +73,16 @@ async fn an_ask_to_take_a_scratch_is_handed_to_its_node_naming_the_end_something
         asks_of(2, "s-harbour", &arrival())
     );
     let (answers, node_asked) = taking_asked_of_skiff(Carrier::Unkeyed, &twice, &[1, 2]).await;
-    let why = "skiff takes the scratch a carry left as asked only over a link something \
-               proved the other end of, which this one isn't";
+    let why = "skiff takes the scratch a carry left only when asked over a link whose other \
+               end is proved, which this one isn't";
     assert_eq!(
         (answers, node_asked),
         (vec![json!({"Err": why}); 2], Vec::new()),
         "an end no key proved is refused, and its node is asked nothing"
     );
     let line = format!(
-        "kestrel asked that the scratch a carry left here be taken, refused: {why}; said once \
-         a reason while this link stands"
+        "kestrel asked that the scratch a carry left here be taken and was refused, said \
+         once a reason while this link stands: {why}"
     );
     assert_eq!(
         crate::lines::said_holding(why),
@@ -161,6 +161,37 @@ fn older_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
         }
     });
     asks
+}
+
+// A node that went before it answered may have taken some of the
+// scratch: its end says so, that it is asked again, and last what
+// the asking of it came to.
+#[tokio::test]
+async fn an_end_whose_node_went_unheard_says_some_of_the_scratch_may_be_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("worker");
+    std::fs::create_dir_all(&kept).expect("its folder");
+    let starting = steering(&kept);
+    let listener = tokio::net::UnixListener::bind(&starting.node).expect("the node listens");
+    tokio::spawn(async move {
+        // It takes each ask and goes, answering nothing.
+        while let Ok((stream, _)) = listener.accept().await {
+            drop(stream);
+        }
+    });
+    let (mut lines, mut far) = skiff_opened_by(Carrier::Maker, &kept, starting).await;
+    let asked = asks_of(1, "s-harbour", &arrival());
+    far.write_all(asked.as_bytes()).await.expect("it asks");
+    let mut answers = started_for(&mut lines, &[1]).await;
+    let answer = serde_json::to_value(answers.remove(&1).expect("answered"));
+    let answer = answer.expect("a reply is JSON");
+    let why = answer["Err"].as_str().unwrap_or_default();
+    let opens = "skiff's node couldn't be asked, or went before it answered, so some of that \
+                 scratch may be gone and the rest kept; it is asked again: ";
+    assert!(
+        why.starts_with(opens) && why.len() > opens.len(),
+        "its end says what may have gone, that it is asked again, and the fault last: {answer}"
+    );
 }
 
 // A link's end runs apart from its node and may be newer than it: a
