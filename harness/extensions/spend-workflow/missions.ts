@@ -37,6 +37,11 @@
  * session's own reading does (lib/mesh/looks/reach-read.ts), so
  * «live» is never read as true of it.
  *
+ * A lead's row would read as near nothing where its work was built on
+ * hyphae of their own, so each row says the one hypha it is under and
+ * a row with rows beneath it says what they came to, at every depth
+ * (./missions-under.ts).
+ *
  * One line of the head is the day's count, of the whole UTC day before
  * the reading: of the missions that spent on it, how many rows this
  * machine's record is the whole of, and what those with nothing live
@@ -137,6 +142,35 @@ export interface Delivered {
 	readonly at: number;
 }
 
+/**
+ * What the rows beneath a row came to, at EVERY DEPTH beneath it by
+ * `parent`, its own left out: counts and dollars, never a list
+ * (./missions-under.ts).
+ */
+export interface MissionsUnder {
+	/** How many rows are beneath it. */
+	readonly quests: number;
+	/** Their dollars in this machine's logs. */
+	readonly here: number;
+	/** Their dollars as sessions on other machines said them. */
+	readonly said: number;
+	/** How many landings of theirs are live. */
+	readonly live: number;
+	/** How many are merged and no further. */
+	readonly merged: number;
+	/** How many nothing here can place. */
+	readonly unknown: number;
+	/** How many changes of theirs are still open. */
+	readonly open: number;
+	/** How many of their changes' hosts this machine has not yet read. */
+	readonly unread: number;
+	/**
+	 * Whether every row beneath it is whole; never where the row sits
+	 * in a loop of hyphae each under the next.
+	 */
+	readonly whole: boolean;
+}
+
 /** One mission's row. */
 export interface MissionRow {
 	readonly quest: string;
@@ -167,6 +201,14 @@ export interface MissionRow {
 	readonly whole: boolean;
 	/** Why it isn't the whole, where it isn't. */
 	readonly partly?: string;
+	/**
+	 * The whole id of the one hypha it is under, as its record says:
+	 * the hypha leading it, else its asker's, else the one its work
+	 * split from. Left out where its record names none.
+	 */
+	readonly parent?: string;
+	/** What the rows beneath it came to; left out where none is. */
+	readonly under?: MissionsUnder;
 }
 
 /** What a machine the person works at is built from, as the report says it. */
@@ -184,6 +226,11 @@ export interface MissionsInput {
 	readonly rows: readonly MissionRow[];
 	/** Spend in the window whose session named no quest. */
 	readonly unnamed: number;
+	/**
+	 * How many rows name an asker or a maker that no hypha this machine
+	 * keeps answers to, or sit in a loop of hyphae each under the next.
+	 */
+	readonly unplaced: number;
 	/** The machines that say what they are built from; undefined where no node answered. */
 	readonly built: readonly BuiltSaid[] | undefined;
 	/** What their builds hold of each repository's trunk. */
@@ -485,12 +532,35 @@ function landingsSaid(row: MissionRow): string[] {
 	].map((line) => `      ${line}`);
 }
 
-/** One row, and under it the landings it names. */
+/** What a row or the rows under one spent, here and as said elsewhere. */
+function spentSaid(spent: Pick<MissionRow, "here" | "said">): string {
+	return spent.said > 0
+		? `${money(spent.here)} + ${money(spent.said)} said`
+		: money(spent.here);
+}
+
+/** The line of what the rows under a lead's row came to; none where none is under it. */
+function underSaid(under: MissionsUnder | undefined): string[] {
+	if (under === undefined) return [];
+	const counts = [
+		`live ${under.live}`,
+		`merged, not live ${under.merged}`,
+		...(under.unknown > 0 ? [`not known ${under.unknown}`] : []),
+		`open ${under.open}`,
+		...(under.unread > 0 ? [`unread ${under.unread}`] : []),
+		...(under.whole
+			? []
+			: ["in part: a row under it is in part or sits in a loop with it"]),
+	];
+	const hyphae = under.quests === 1 ? "1 hypha" : `${under.quests} hyphae`;
+	return [
+		`      under it, at every depth: ${hyphae} spent ${spentSaid(under)} · ${counts.join(" · ")}`,
+	];
+}
+
+/** One row, and under it the landings it names and what the rows under it came to. */
 function rowSaid(row: MissionRow): string[] {
-	const spent =
-		row.said > 0
-			? `${money(row.here)} + ${money(row.said)} said`
-			: money(row.here);
+	const spent = spentSaid(row);
 	const counts = [
 		`live ${row.live.length}`,
 		`merged, not live ${row.merged.length}`,
@@ -505,6 +575,7 @@ function rowSaid(row: MissionRow): string[] {
 		`  ${row.quest}${title}`,
 		`      ${spent} · ${counts.join(" · ")}`,
 		...landingsSaid(row),
+		...underSaid(row.under),
 	];
 }
 
@@ -525,6 +596,11 @@ export function formatMissions(input: MissionsInput, limit: number): string {
 		`  ${count.missions} missions spent ${money(count.here + count.said)}: ${money(count.here)} in this machine's logs, ${money(count.said)} as sessions on other machines said it`,
 		`  nothing live: ${count.nothingLive.missions} missions, ${money(count.nothingLive.spent)}`,
 		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each hypha's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says`,
+		...(input.unplaced > 0
+			? [
+					`  rows that name an asker or a maker no hypha here answers to, or that sit in a loop: ${input.unplaced}`,
+				]
+			: []),
 		...(input.unnamed > 0
 			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
 			: []),

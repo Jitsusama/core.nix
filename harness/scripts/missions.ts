@@ -11,6 +11,16 @@
  * gathers nothing, and so one day's count can be held against the
  * next: how many missions spent, how many of their rows this machine
  * could read whole, and what the missions with nothing live spent.
+ * Each row says `parent`, the whole id of the one hypha it is under,
+ * where its record names one, and a row with rows beneath it says
+ * `under`: what they came to at EVERY DEPTH beneath it by `parent`,
+ * its own left out, in counts and dollars. The file's top says
+ * `unplaced`, how many rows name an asker or a maker no hypha this
+ * machine keeps answers to or sit in a loop
+ * (extensions/spend-workflow/missions-under.ts, which says what the
+ * figures get wrong). Keys were added for it and none moved, so the
+ * version stayed.
+ *
  * The file is written whole, the newest gathering of a day standing
  * for it: staged beside it and renamed into place, so no reader meets
  * half a file. Every time in it is milliseconds since 1970, and each
@@ -35,7 +45,7 @@ import {
 	gatherMissions,
 	type MissionsQuery,
 } from "../extensions/spend-workflow/missions-input.ts";
-import { questTitles } from "../extensions/spend-workflow/reports.ts";
+import { hyphaeSaid } from "../extensions/spend-workflow/reports.ts";
 import { spawnExec } from "../lib/core/exec/index.ts";
 import { thisMachine } from "../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../lib/internal/paths.ts";
@@ -74,7 +84,7 @@ export async function missionsNow(
 		trunkHeld: trunkHeldDir(),
 		built: await machinesRunAt(),
 		gh: run,
-		titleOf: questTitles(),
+		...hyphaeSaid(),
 		shared: { quests: questsDir(), machine: thisMachine() },
 	});
 }
@@ -86,8 +96,9 @@ export function missionsDayFile(dir: string, now: number): string {
 
 /**
  * A gathering as a day's file keeps it: when and where it was read,
- * what it came to, what «live» was held against, and every row in the
- * order it is read.
+ * what it came to, how many rows are unplaced, what «live» was held
+ * against, and every row in the order it is read, with the hypha it
+ * is under and what the rows beneath it came to.
  */
 export function missionsDay(input: MissionsInput, machine: string): string {
 	return `${JSON.stringify({
@@ -96,6 +107,7 @@ export function missionsDay(input: MissionsInput, machine: string): string {
 		machine,
 		count: missionsCounted(input.rows, input.now),
 		unnamed: input.unnamed,
+		unplaced: input.unplaced,
 		built: input.built ?? null,
 		held: input.held,
 		reach: input.reach ?? null,

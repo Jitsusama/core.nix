@@ -15,6 +15,10 @@
  * something else. Changes on other hosts are left to the sessions
  * that read them through their review providers.
  *
+ * Where it is told what this machine's hyphae say of who each is
+ * under, each row says the hypha it is under and a row with rows
+ * beneath it what they came to (./missions-under.ts).
+ *
  * Where it is told this machine's quests, it first makes a pass over
  * each quest with spend (lib/mesh/looks/changes-shared.ts): what this
  * machine keeps of the quest's changes is written beside the quest's
@@ -60,6 +64,7 @@ import {
 	type MissionsInput,
 	missionRow,
 } from "./missions.ts";
+import { type HyphaeAbove, rowsPlaced } from "./missions-under.ts";
 
 /** The most asks of GitHub one gathering makes about pull requests. */
 const MOST_PULL_ASKS = 4;
@@ -88,6 +93,12 @@ export interface MissionsSources {
 	readonly gh: RunGh;
 	/** A quest's title, where this machine holds the quest. */
 	readonly titleOf?: (quest: string) => string | undefined;
+	/**
+	 * What each hypha this machine keeps says of who it is under
+	 * (./missions-under.ts); left out, no row says the hypha it is under
+	 * or what is under it.
+	 */
+	readonly above?: HyphaeAbove;
 	/**
 	 * This machine's quests, a folder a quest, and its name as its file
 	 * beside a quest's record is named; left out, nothing is written
@@ -355,9 +366,8 @@ export async function gatherMissions(
 			)
 		: undefined;
 	const unnamed = spend.find((one) => one.quest === null);
-	return {
-		now: sources.now,
-		rows: named.map((one) =>
+	const placed = rowsPlaced(
+		named.map((one) =>
 			missionRow(
 				one,
 				changesRead(sources, one.quest, proposed, filed),
@@ -366,7 +376,13 @@ export async function gatherMissions(
 				sources.titleOf?.(one.quest),
 			),
 		),
+		sources.above ?? new Map(),
+	);
+	return {
+		now: sources.now,
+		rows: placed.rows,
 		unnamed: (unnamed?.here ?? 0) + (unnamed?.said ?? 0),
+		unplaced: placed.unplaced,
 		built: sources.built?.map(({ machine, commit, since }) => ({
 			machine,
 			commit,

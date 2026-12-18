@@ -146,6 +146,34 @@ whole:
   both, and a machine's system holding a merge is not every program on
   it running it: a session runs the harness it started with.
 
+A row counts a hypha's own spend and changes, so a lead whose work
+was built by cells on hyphae of their own read as near nothing: on 18
+December one lead's row said one change against some $558 in seven
+days, with some 25 merged changes built for it on other hyphae. So
+each row says `parent`, the whole id of the one hypha it is under: the
+hypha its README names as leading it, else the hypha its asker's
+address is the tag of, else the one the cell its work split from names
+the same way. A tie adds no parent, so no row is counted under two. A
+row with rows beneath it says `under`: what they spent and landed at
+every depth beneath it by `parent`, its own left out, as counts and
+dollars, and the report prints it as one line under the row. The head
+counts the rows that are **unplaced**: those that name an asker or a
+maker no hypha this machine keeps answers to, and those of hyphae
+under each other in a loop, each of which is counted once and says
+what is under it as not whole (`missions-under.ts`).
+
+What those figures get wrong:
+
+- A hub that started many cells reads their whole spend under it,
+  whatever each was for.
+- A hypha with no spend in the seven days is no row, so what it landed
+  is under nobody; the rows beneath it still count under the rows
+  above it.
+- An asker or a maker is read as a hypha's tag, which a cell's address
+  is only for a cell on its own hypha. A session on another's hypha
+  names that hypha, never one of its own, and one that signs with its
+  session's address names none.
+
 It asks GitHub how the pull requests of those hyphae stand where this
 machine has not read them or read them as open, four asks at the most,
 since a hypha whose sessions have ended has nobody asking any more.
@@ -153,8 +181,9 @@ since a hypha whose sessions have ended has nobody asking any more.
 The daily measure prints the same rows as a section and keeps them as
 data, a file a UTC day in the state directory's `missions/`
 (`scripts/missions.ts`): what the rows came to, what live was held
-against and every row, for a surface to show and for one day to be
-held against the next.
+against and every row with its `parent` and `under`, and `unplaced`
+at its top, for a surface to show and for one day to be held against
+the next.
 
 ## Disk Is a Cost Too
 
@@ -1060,7 +1089,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `missions.ts`: the missions' rows and how they read, pure;
   `missions-input.ts` gathers them from the ledger (the three
   `missions-*.sql`), the record of what each hypha proposed and what
-  the machines are built from, over `lib/mesh/looks/reach.ts`.
+  the machines are built from, over `lib/mesh/looks/reach.ts`;
+  `missions-under.ts` says the hypha each row is under and what the
+  rows beneath a lead's came to, pure.
 
 The store, the turn and session types live in `agentic-harness.core`'s
 `observability` module, since a billable turn is not a pi-specific idea.
