@@ -509,7 +509,7 @@ The lines are:
    so one saying it keeps only its own word from crossing. That a
    message's sender was proved (`from_proved`) is its node's word
    too: an end sends the key only on a line its node keeps as
-   proved, and takes it, of a line its machine holds none of yet,
+   proved, and takes it, of a line its machine holds no copy of,
    as the word of the node at the other end (The Socket). An end
    of a worker passes no message so marked, nor one kept as a
    worker's word, to the end that made its machine or to one that

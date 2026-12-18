@@ -199,7 +199,7 @@ must stand on this machine and answer to the line's `from`. At a
 worker socket the line is its session's by the connection that holds
 the session's presence, or by the hold the kernel puts the asker in
 where one session alone presents there (The Worker Socket). A `Send`
-nobody is proved to ask goes as it always has and only lacks the
+nobody is proved to ask goes as any `Send` does and only lacks the
 key: a program saying a line under a session's name, a line said
 from a process several sessions share, and every `Send` at this
 socket where sessions run as an account of their own, since none of
@@ -207,11 +207,11 @@ them reaches it. A node from before the key leaves it out, so its
 lines read as lines nobody proved.
 
 The key is a node's word and never a file's. A session's harness may
-write a message into the mesh's folder itself, key and all, so a
-node keeps in its memory alone, and for the newest 4,096, which
-lines it marked at a send and which a link of its own took marked
-from the node at its other end, where this machine held no line of
-that id. It says the key in an answer, on a watch and over a link
+write a message into the mesh's folder itself, key and all. So a
+node keeps in its memory alone, for the newest 4,096 lines, which
+it marked at a send and which a link of its own took marked from
+the node at its other end, where this machine held no line of that
+id. It says the key in an answer, on a watch and over a link
 only for those. Any other line that carries the key is handed on
 without it, and so is every line marked before the node last
 started. So a key read through a node, here or on any machine a
