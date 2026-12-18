@@ -41,8 +41,12 @@ import { isHanded } from "./settle-scratch-rests.ts";
 import { openIn, shedsHere } from "./settle-temp.ts";
 import { answeredOut } from "./shed-ended.ts";
 
-/** The most bytes of what a landing said that are read. */
-export const HANDED_MOST = 256 * 1024;
+/**
+ * The most bytes that are read: what a landing said, which its node
+ * holds to 256 KiB, and the machine's name and the object's own
+ * words around it.
+ */
+export const HANDED_MOST = 256 * 1024 + 1024;
 
 /** A session's id as a done file's name may hold it. */
 const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
