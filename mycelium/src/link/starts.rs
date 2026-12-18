@@ -257,8 +257,6 @@ pub(super) enum Asked {
     Settle(super::settle::Trees),
     /// Lay there the pass ahead of a session that runs here, or drop its landing.
     LayAhead(crate::wire::LayAheadAsked),
-    /// Take there the scratch a carry left of a session that runs here.
-    SettleLanded(super::settle::landed::Arrival),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

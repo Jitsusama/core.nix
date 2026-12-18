@@ -35,10 +35,10 @@ impl Asks {
         session: &str,
         tree: Option<&str>,
     ) -> Result<Reply, Unsent> {
-        let asked = Asked::Settle {
+        let asked = Asked::Settle(crate::link::settle::Trees {
             session: session.to_owned(),
             tree: tree.map(str::to_owned),
-        };
+        });
         self.send(machine, asked, Some(SETTLED_WITHIN)).await
     }
 }

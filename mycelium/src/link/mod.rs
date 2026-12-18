@@ -4034,8 +4034,7 @@ impl<S: Store> End<S> {
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
-            // A patch is made whole as it was heard ([`Self::hear`]),
-            // so none comes.
+            // A patch is made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {

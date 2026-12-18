@@ -20,8 +20,6 @@ use crate::client::Client;
 use crate::store::Store;
 use crate::wire::{Reply, Request, SettleAsked};
 
-pub(super) mod landed;
-
 /// What marks, in [`super::asks::older::cannot_carry`], an end that
 /// never said it hands the ask on: its asker is told in words of
 /// this ask's own ([`from_before`]).
