@@ -203,7 +203,7 @@ pub fn cut_short(names: &[String], unnamed: &[u32]) -> Vec<String> {
 /// The account's note for `root`, which a class declares and which is
 /// reached through a link, so that nothing is counted as it.
 #[must_use]
-pub fn linked(root: &Path) -> String {
+pub fn root_linked(root: &Path) -> String {
     format!(
         "{} is reached through a link, so nothing is counted as it: declare the path the \
          link leads to",

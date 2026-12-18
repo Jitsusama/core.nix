@@ -682,7 +682,7 @@ fn marked(
             }
             Ok(Rooted::Linked) => {
                 found.linked = true;
-                found.notes.push(said::linked(root));
+                found.notes.push(said::root_linked(root));
             }
             Ok(Rooted::Unsaid) => {
                 return Err(io::Error::other(
