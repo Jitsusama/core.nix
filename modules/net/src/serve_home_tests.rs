@@ -8,7 +8,10 @@ use super::*;
 use daemon_serve::asks::Ask;
 
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
-use crate::model::{Role, ScreenApp, Thermostat};
+use crate::model::{Lock, Role, ScreenApp, Thermostat};
+
+#[path = "serve_lock_tests.rs"]
+mod lock_tests;
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -729,15 +732,18 @@ fn television_now(served: &Served, id: &str) -> Option<Television> {
 }
 
 /// The house page's made-up house (home-site/tests/house.json) holds its
-/// thermostat, its TV and its console away as net tells them: each read
-/// into net's own and told again is as written, so a field net doesn't
-/// serve, or says otherwise, fails here rather than on the page live.
+/// thermostat, its TV, its printer, its console away and its locks as net
+/// tells them: each read into net's own and told again is as written, so a
+/// field net doesn't serve, or says otherwise, fails here rather than on
+/// the page live.
 #[test]
 fn the_house_pages_made_up_devices_are_told_as_net_tells_them() {
     let page: Value = serde_json::from_str(include_str!("../home-site/tests/house.json"))
         .expect("the page's house reads");
     let mut blocks = 0;
-    for device in page["devices"].as_array().expect("its devices") {
+    let devices = page["devices"].as_array().expect("its devices");
+    let others = page["others"].as_array().expect("its printer and box");
+    for device in devices.iter().chain(others) {
         if let Some(said) = device.get("thermostat") {
             let parsed: crate::model::Thermostat =
                 serde_json::from_value(said.clone()).expect("net reads the thermostat");
@@ -750,8 +756,28 @@ fn the_house_pages_made_up_devices_are_told_as_net_tells_them() {
             assert_eq!(&json!(parsed), said, "net tells the TV otherwise");
             blocks += 1;
         }
+        if let Some(said) = device.get("printer") {
+            let parsed: crate::model::Printer =
+                serde_json::from_value(said.clone()).expect("net reads the printer");
+            assert_eq!(&json!(parsed), said, "net tells the printer otherwise");
+            blocks += 1;
+        }
     }
-    assert_eq!(blocks, 2, "the page's house holds a thermostat and a TV");
+    assert_eq!(
+        blocks, 3,
+        "the page's house holds a thermostat, a TV and a printer"
+    );
+    let locks = page["locks"].as_array().expect("its locks");
+    assert!(!locks.is_empty(), "the page's house holds no lock");
+    for written in locks {
+        let parsed: Lock = serde_json::from_value(written.clone()).expect("net reads the lock");
+        let key = written["key"].as_str().expect("its key");
+        assert_eq!(
+            &record("lock", key, &parsed),
+            written,
+            "net tells it otherwise"
+        );
+    }
     for written in page["away"].as_array().expect("its consoles away") {
         let parsed: crate::model::Offline =
             serde_json::from_value(written.clone()).expect("net reads the console away");

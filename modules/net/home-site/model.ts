@@ -1,9 +1,11 @@
 // What the home page draws, read from net's device records (modules/net's
-// src/serve.rs): each device in the house, a thermostat or a TV net asks
-// itself, with the figures its own block in the record gives, in the
-// shape net.home-device/1 declares them (modules/net/AGENTS.md, Home),
-// and each game console, on while it's among the devices and away while
-// net's records of the consoles off the network hold it.
+// src/serve.rs): each device in the house, a thermostat, a TV or a
+// printer net asks itself, with the figures its own block in the record
+// gives, in the shape net.home-device/1 declares them (modules/net/AGENTS.md,
+// Home); a box that answered AirPlay, which net drives as a TV; each game
+// console, on while it's among the devices and away while net's records of
+// the consoles off the network hold it; and each door lock, as net's lock
+// records give it whole.
 // Every other device is only on the network, so it's kept only for what
 // tells one device from another in a line to type. Nothing here touches
 // the page, so every case is proven in node, and a record the page
@@ -78,12 +80,61 @@ interface Console {
   readonly model: string | undefined;
 }
 
+/**
+ * A box paired to a screen that answered AirPlay this minute, which net drives as a TV
+ * (modules/net's src/companion/): its power is asked only as it's set, so none stands, and its
+ * apps only as they're listed, so it holds none.
+ */
+interface Box {
+  readonly kind: "box";
+  readonly readAt: number | undefined;
+}
+
+/** A printer's cartridge: its colour, what's left in it, and what the printer judges of it. */
+interface Ink {
+  readonly colour: string;
+  readonly leftPercent: number | undefined;
+  readonly state: string | undefined;
+}
+
+/**
+ * A printer as net last asked it (modules/net's src/model.rs, `Printer`): what it's doing, its
+ * cartridges and the pages it has printed. Its block is there only where it answered this
+ * minute, so one without it isn't answering.
+ */
+interface Printer {
+  readonly kind: "printer";
+  readonly answering: boolean;
+  readonly readAt: number | undefined;
+  readonly state: readonly string[];
+  readonly ink: readonly Ink[];
+  readonly pages: number | undefined;
+  readonly model: string | undefined;
+}
+
+/**
+ * A door lock as net last read it (modules/net's src/model/lock.rs), over Bluetooth rather
+ * than the network: its bolt, locked, unlocked or jammed, its battery, its mode, whether its
+ * keypad's beeps are muted, how long it waits to lock itself, and why it didn't answer.
+ */
+interface Lock {
+  readonly kind: "lock";
+  readonly answering: boolean;
+  readonly readAt: number | undefined;
+  readonly bolt: string | undefined;
+  readonly battery: string | undefined;
+  readonly mode: string | undefined;
+  readonly muted: boolean | undefined;
+  readonly autoLockS: number | undefined;
+  readonly reason: string | undefined;
+}
+
 /** A device in the house: net's id for it, its name, its addresses, and what it is. */
 interface Place {
   readonly id: string;
   readonly name: string;
   readonly addresses: readonly string[];
-  readonly is: Thermostat | Television | Console;
+  readonly is: Thermostat | Television | Box | Printer | Console | Lock;
 }
 
 /** A device only on the network, kept for what a line to type must tell a place apart from. */
@@ -97,6 +148,11 @@ interface Other {
    * finder looks for only after those on the network.
    */
   readonly away?: true;
+  /**
+   * Set on a door lock, which isn't on the network: net's finder looks among the locks before
+   * any device, and the network page holds none.
+   */
+  readonly lock?: true;
 }
 
 /** The house as net's records tell it, and how many records couldn't be read. */
@@ -161,14 +217,39 @@ function televisionOf(value: Fields, readAt: number | undefined): Television {
   };
 }
 
-/** The role net gives a device made for playing games (modules/net's src/model.rs). */
+function inkOf(value: Fields): Ink | undefined {
+  const colour = text(value, "colour");
+  return colour === undefined
+    ? undefined
+    : { colour, leftPercent: number(value, "left_percent"), state: text(value, "state") };
+}
+
+/** A printer's figures, from its block where it answered; when it was read is its device's. */
+function printerOf(record: Record): Printer {
+  const block = object(record, "printer");
+  return {
+    kind: "printer",
+    answering: block !== undefined,
+    readAt: number(record, "read_at"),
+    state: (block === undefined ? undefined : texts(block, "state")) ?? [],
+    ink: block === undefined ? [] : objects(block, "ink").flatMap((each) => inkOf(each) ?? []),
+    pages: block === undefined ? undefined : number(block, "pages"),
+    model: text(record, "model"),
+  };
+}
+
+/** The roles net gives a device made for playing games and one that prints (src/model.rs). */
 const GAME_CONSOLE = "game-console";
+const PRINTER = "printer";
+/** What a device's `detail` holds of one that answered AirPlay (src/sources/airplay.rs). */
+const AIRPLAY = "airplay";
 
 /**
- * What a device in the house is, from its own block, or from its role for a game console, which
- * has no block; none for one only on the network.
+ * What a device in the house is, as net's home/ decides it: from its own block, then from
+ * AirPlay's detail for a box, then from its role for a game console or a printer; none for one
+ * only on the network.
  */
-function isOf(record: Record): Thermostat | Television | Console | undefined {
+function isOf(record: Record): Place["is"] | undefined {
   const thermostat = object(record, "thermostat");
   if (thermostat !== undefined) {
     return thermostatOf(thermostat);
@@ -177,15 +258,36 @@ function isOf(record: Record): Thermostat | Television | Console | undefined {
   if (television !== undefined) {
     return televisionOf(television, number(record, "read_at"));
   }
-  return texts(record, "roles")?.includes(GAME_CONSOLE) === true
-    ? {
-        kind: "console",
-        on: true,
-        lastOn: undefined,
-        readAt: number(record, "read_at"),
-        model: text(record, "model"),
-      }
-    : undefined;
+  if (object(record, "detail")?.[AIRPLAY] !== undefined) {
+    return { kind: "box", readAt: number(record, "read_at") };
+  }
+  const roles = texts(record, "roles") ?? [];
+  if (roles.includes(GAME_CONSOLE)) {
+    return {
+      kind: "console",
+      on: true,
+      lastOn: undefined,
+      readAt: number(record, "read_at"),
+      model: text(record, "model"),
+    };
+  }
+  return roles.includes(PRINTER) ? printerOf(record) : undefined;
+}
+
+/** A lock's figures, from net's lock record whole. */
+function lockOf(record: Record): Lock {
+  const muted = record["muted"];
+  return {
+    kind: "lock",
+    answering: record["answering"] === true,
+    readAt: number(record, "read_at"),
+    bolt: text(record, "bolt"),
+    battery: text(record, "battery"),
+    mode: text(record, "mode"),
+    muted: typeof muted === "boolean" ? muted : undefined,
+    autoLockS: number(record, "auto_lock_s"),
+    reason: text(record, "reason"),
+  };
 }
 
 /**
@@ -231,9 +333,14 @@ function before(one: string, other: string): number {
 
 /**
  * The house as net's device records tell it, each record read as far as it can be, then the
- * consoles net's `away` records hold.
+ * consoles net's `away` records hold, then the door locks its `lock` records hold, as `home
+ * devices` lists them. A lock with no id or name is counted unread, as a device is.
  */
-function houseOf(records: readonly Record[], away: readonly Record[] = []): House {
+function houseOf(
+  records: readonly Record[],
+  away: readonly Record[] = [],
+  locks: readonly Record[] = [],
+): House {
   const places: Place[] = [];
   const devices: Other[] = [];
   let unread = 0;
@@ -262,6 +369,16 @@ function houseOf(records: readonly Record[], away: readonly Record[] = []): Hous
     devices.push({ id: each.id, name: each.name, addresses: [], macs: [], away: true });
     places.push(each);
   }
+  for (const record of locks) {
+    const id = text(record, "id");
+    const name = text(record, "name");
+    if (id === undefined || name === undefined) {
+      unread += 1;
+      continue;
+    }
+    devices.push({ id, name, addresses: [], macs: [], lock: true });
+    places.push({ id, name, addresses: [], is: lockOf(record) });
+  }
   return { places, devices, unread };
 }
 
@@ -271,5 +388,18 @@ function heldBy(device: Other, id: string): boolean {
   return device.macs.some((mac) => `mac:${mac.toLowerCase()}` === told);
 }
 
-export type { App, Console, House, Other, Place, Sensor, Television, Thermostat };
+export type {
+  App,
+  Box,
+  Console,
+  House,
+  Ink,
+  Lock,
+  Other,
+  Place,
+  Printer,
+  Sensor,
+  Television,
+  Thermostat,
+};
 export { heldBy, houseOf };

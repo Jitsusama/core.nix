@@ -188,10 +188,12 @@ it("says in the outline's place that net hasn't told the house", () => {
   assert.ok(UNTOLD.startsWith('<p class="empty">net hasn\'t told this page the house yet'));
 });
 
-it("says why there is no row where the house holds no thermostat or TV", () => {
+it("says why there is no row where the house holds no device net asks itself", () => {
   const html = drawn([], house(RECORDS.filter((each) => each.key === `device:${DEN}`)));
   assert.ok(
-    html.startsWith('<p class="empty">No thermostat or TV in the house has answered net yet'),
+    html.startsWith(
+      '<p class="empty">No thermostat, TV, printer or lock in the house has answered net yet',
+    ),
   );
 });
 

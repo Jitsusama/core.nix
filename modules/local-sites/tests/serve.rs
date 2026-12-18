@@ -8,8 +8,8 @@
 //! not each time a failing daemon's reason turns. The cases of a try kept
 //! waiting, by a daemon that holds the connection in silence or a socket
 //! that takes none, of a daemon that answers and fails again, of the
-//! server's start, of a server short of threads, of the acting name and
-//! of an act asked of a feed are in serve/.
+//! server's start, of a server short of threads, of the acting name, of
+//! an act asked of a feed and of an act on the house are in serve/.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -36,6 +36,8 @@ use stand_in::{Does, NOT_READY, StandIn};
 mod acting;
 #[path = "serve/acts.rs"]
 mod acts;
+#[path = "serve/house.rs"]
+mod house;
 #[path = "serve/proving.rs"]
 mod proving;
 #[path = "serve/relapses.rs"]
@@ -180,7 +182,9 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     // time to answer in; `full` is a socket a case makes (serve/waits.rs),
     // and `brimming` the same one under a time past the server's own.
     // Four take every act (serve/acts.rs): `acts` is the node, `gone` the
-    // daemon that is away, `deaf` the mute one and `shut` the full socket.
+    // daemon that is away, `deaf` the mute one and `shut` the full socket;
+    // `house` takes only an act on the house, of the node standing in for
+    // net (serve/house.rs).
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
@@ -210,7 +214,8 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
             "acts": {"socket": socket, "kinds": {"session": {"fields": ["title"]}}, "acts": every},
             "gone": {"socket": nobody, "kinds": machine, "acts": every},
             "deaf": {"socket": mute, "kinds": machine, "acts": every},
-            "shut": {"socket": full, "kinds": machine, "acts": every}
+            "shut": {"socket": full, "kinds": machine, "acts": every},
+            "house": {"socket": socket, "kinds": machine, "acts": ["home"]}
         }
     });
     let file = folder.join("config.json");

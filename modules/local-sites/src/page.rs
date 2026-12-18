@@ -6,10 +6,11 @@
 //! shows; it waits for the daemon on a thread of its own, so where the
 //! machine gives none, or as many already wait on that daemon as one may
 //! keep waiting, the page is told so at once and nothing ends. An act
-//! the gate passed is written as a steer (act.rs) and asked the same way,
-//! counted among those asks, but held to five seconds from the ask for
-//! the connection and the answer both, and told apart where it never
-//! left; a second for the same session meanwhile is refused. The
+//! the gate passed is written as a steer (act.rs), or as net's ask for an
+//! act on the house (house.rs), and asked the same way, counted among
+//! those asks, but held to what its road gives from the ask for the
+//! connection and the answer both, and told apart where it never left;
+//! a second for the same session or device meanwhile is refused. The
 //! connection waits for what its page asks and for what its watches and
 //! asks owe the page at once, and for nothing else (turn.rs), since a
 //! WebSocket over a plain stream can't be read on one thread and written
@@ -27,9 +28,11 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
-use crate::act::{self, Act, Missed};
+use crate::act::{self, Asking, Missed};
 use crate::config::Feed;
 use crate::gate::{self, Passed};
+use crate::house::House;
+use crate::proof::{self, Proof};
 use crate::turn::{Owed, Teller, Turned};
 use crate::upstream::{self, Leave, Reader, Upstreams};
 
@@ -49,14 +52,16 @@ const ALREADY: &str = "already asked";
 /// act, in the words it is refused in, or none where it may, the origin
 /// of the pages that may, where the page's own name bars it and the
 /// server has one (door.rs), the link that proves its browser, where
-/// only that bars it (proof.rs), and the origin its own handshake said,
-/// which a kept line says an act was asked from.
+/// only that bars it (proof.rs), the proof and the ticket its browser
+/// said it was proven by freshly, which an unlock spends, and the origin
+/// its own handshake said, which a kept line says an act was asked from.
 pub struct Opened<'a> {
     pub name: &'a str,
     pub feed: &'a Feed,
     pub barred: Option<String>,
     pub acting: Option<String>,
     pub prove: Option<&'static str>,
+    pub freshly: Option<(&'a Proof, String)>,
     pub origin: String,
 }
 
@@ -213,7 +218,23 @@ fn asked(
                 .map(|_| gate::error(&id, "unavailable", UNTHREADED))
         }
         Passed::Act { id, act } => acted(&id, act, opened, upstreams, to),
+        Passed::House { id, house } => {
+            unlocked(&id, &house, opened).or_else(|| acted(&id, house, opened, upstreams, to))
+        }
     }
+}
+
+/// Why `house`, a page's under `id`, isn't asked of net, kept and told
+/// now: an unlock from a browser that spends no proving of the last
+/// minute (proof.rs). Any other act on the house, and an unlock that
+/// spends one, is asked.
+fn unlocked(id: &Value, house: &House, opened: &Opened) -> Option<Value> {
+    let freshly = opened.freshly.as_ref();
+    if !house.unlocks() || freshly.is_some_and(|(proof, ticket)| proof.spends(ticket)) {
+        return None;
+    }
+    let refused = gate::error(id, "unproven", proof::STALE);
+    Some(keeps(&opened.origin, &house.named(), house.whom(), refused))
 }
 
 /// Asks the feed's daemon for `act`, a page's under `id`, answered by
@@ -221,7 +242,7 @@ fn asked(
 /// way a line is kept of it before the page is told.
 fn acted(
     id: &Value,
-    act: Act,
+    act: impl Asking,
     opened: &Opened,
     upstreams: &Arc<Upstreams>,
     to: &Teller,
@@ -231,27 +252,27 @@ fn acted(
     let (feed, road) = (opened.feed, act.road());
     let socket = feed.answers.as_ref().filter(|_| road == &act::DAEMON);
     let socket = socket.unwrap_or(&feed.socket).clone();
-    let (origin, name, address) = (opened.origin.clone(), act.name, act.address.clone());
+    let (origin, name, whom) = (opened.origin.clone(), act.named(), act.whom().to_owned());
     let unasked = |code, why| {
         Some(keeps(
             &opened.origin,
-            name,
-            &address,
+            &name,
+            &whom,
             gate::error(id, code, why),
         ))
     };
-    let Some(awaited) = upstreams.leave_to_act(&socket, &act.address) else {
+    let Some(awaited) = upstreams.leave_to_act(&socket, &whom) else {
         return unasked("refused", ALREADY);
     };
     let Some(leave) = upstreams.leave_to_ask(opened.name) else {
         return unasked("unavailable", CROWDED);
     };
-    let steer = act.steer(upstream::now());
-    let (to, told) = (to.clone(), id.clone());
+    let steer = act.ask(upstream::now());
+    let (to, told, kept) = (to.clone(), id.clone(), (name.clone(), whom.clone()));
     let asking = thread::Builder::new().spawn(move || {
         let said = steered(socket, &steer, leave, road);
         let answer = act.answer(&told, said);
-        let answer = keeps(&origin, act.name, &act.address, answer);
+        let answer = keeps(&origin, &kept.0, &kept.1, answer);
         // Let go before the page is told, so that an act it asks on
         // hearing this one answered isn't refused as asked already.
         drop(awaited);

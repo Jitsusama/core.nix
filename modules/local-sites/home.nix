@@ -226,6 +226,7 @@ let
             "close"
             "talk"
             "answer"
+            "home"
           ]
         );
         default = [ ];
@@ -238,7 +239,13 @@ let
           feed naming any lets a page steer his sessions as he does. Only a page on the acting name,
           http://${acting}:${toString port}, may ask one, since no document is
           served there; a page on any other name is refused, as is every
-          act on a feed that names none.
+          act on a feed that names none. home is no act on a session: it
+          sets, presses, opens or closes something on a device net's Home
+          keeps, which the server writes as net's own home ask from a few
+          plain words (src/house.rs), and unlocks a door only once the
+          page marks it sure, from a browser proven in the last minute,
+          once. Like talk and answer, it is taken only from a browser
+          proven as his.
         '';
       };
     };
@@ -330,7 +337,8 @@ in
       The daemons a page may read live, each at /feed/<name>, with the
       kinds and fields of each it may read. The server passes only hello,
       get, list, watch, unwatch and health, and, from a page on the acting
-      name alone, an act the feed names in its acts.
+      name alone, an act the feed names in its acts: one on a session, or
+      home, one on the house.
     '';
   };
 
@@ -479,14 +487,24 @@ in
         };
       };
       # net's devices, the links between them, the sources it read them from,
-      # the internet, the concerns worth a look and the game consoles away
-      # (modules/net/src/serve.rs), each told whole but a console away, of
-      # which the page reads only its name and when it was last on. The
-      # upload's use, which net reads only while it's watched, isn't the
-      # page's to ask for.
+      # the internet, the concerns worth a look, the game consoles away and
+      # the door locks (modules/net/src/serve.rs), each told whole but a
+      # console away, of which the page reads only its name and when it was
+      # last on. The upload's use, which net reads only while it's watched,
+      # isn't the page's to ask for.
+      #
+      # The home page acts on the house as the launcher's rows do: a
+      # thermostat set, a TV's or a paired box's key pressed or power set,
+      # an app opened or closed and a door locked or, at a second press,
+      # unlocked (modules/net/home-site). Each is net's own ask, written by
+      # the server from a few plain words, and only a page on the acting
+      # name in a browser proven as his may ask it; the server keeps a line
+      # of each asked, and net tells each in its journal.
       net = {
         socket = "daemons/net.sock";
+        acts = [ "home" ];
         kinds = {
+          lock = { };
           device = { };
           link = { };
           source = { };
@@ -506,7 +524,8 @@ in
       #
       # The map acts too: from a cell it opens, a session can be paused,
       # resumed, parked, woken, stopped and closed, as the launcher's row
-      # does each (modules/mycelium/site/acting.ts). Each is the server's
+      # does each (modules/mycelium/site/acting.ts, on the kit's acting.ts,
+      # which finds where a page may act). Each is the server's
       # own steer, from Joel, for the address the page names; only a page
       # on the acting name in a browser proven as his may ask it, and the
       # server keeps a line of each asked. A command in a fence reads

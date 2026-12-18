@@ -3,9 +3,13 @@
 // take, a dot where the house is now and a tick at each set point, the arc
 // between the house and where it heads lit while it heats or cools. A TV is
 // a screen, aglow while it's on and dark with its standby light while it
-// waits. A game console is a pad, lit while it's on the network. One that
-// stopped answering, or a console away, is drawn in outline alone, dashed,
-// so it reads as last known. No word is drawn on a drawing: its words are the
+// waits; a box net drives as a TV is a screen too, neither, as its power
+// is never read. A game console is a pad, lit while it's on the network.
+// A printer is a printer with its sheet. A lock is a padlock, its shackle
+// shut while locked and lifted open while unlocked, lit, since an open
+// door is the one state worth a glance. One that stopped answering, or a
+// console away, is drawn in outline alone, dashed, so it reads as last
+// known. No word is drawn on a drawing: its words are the
 // row's. Nothing here touches the page, so each is proven in node.
 
 import type { ControlKind, Doing } from "./outline.ts";
@@ -114,6 +118,22 @@ function pad(doing: Doing): string {
   return `<svg class="drawing pad ${doing}" viewBox="0 0 52 52" aria-hidden="true"><path class="body" d="${body}"/><path class="keys" d="M12 18.5v7M8.5 22h7"/><circle class="keys" cx="33" cy="20" r="1.6"/><circle class="keys" cx="37" cy="24" r="1.6"/></svg>`;
 }
 
+/** A printer drawn with its sheet coming out, its body starting at the drawing's left edge. */
+function printer(doing: Doing): string {
+  return `<svg class="drawing printer ${doing}" viewBox="0 0 52 52" aria-hidden="true"><path class="sheet" d="M11 19V8h24v11"/><rect class="body" x="0" y="19" width="46" height="16" rx="2.5"/><path class="sheet" d="M11 31v10h24V31"/></svg>`;
+}
+
+/**
+ * A lock drawn as a padlock, its shackle shut into its body while locked, or jammed, which
+ * holds the door as locked does, and lifted and turned open while unlocked. Its body starts at
+ * the drawing's left edge, as the dial's ring does.
+ */
+function padlock(doing: Doing): string {
+  const shackle =
+    doing === "unlocked" ? "M10 22v-9a10 10 0 0 1 19-4" : "M10 22v-7a10 10 0 0 1 20 0v7";
+  return `<svg class="drawing padlock ${doing}" viewBox="0 0 52 52" aria-hidden="true"><path class="shackle" d="${shackle}"/><rect class="body" x="0" y="22" width="40" height="22" rx="3"/><path class="keyhole" d="M20 30v6"/></svg>`;
+}
+
 /** The small marks of a control, one shape for what it is. */
 const CONTROLS: { readonly [kind in ControlKind]: string } = {
   mode: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11"/>',
@@ -123,6 +143,7 @@ const CONTROLS: { readonly [kind in ControlKind]: string } = {
   apps: '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
   remote:
     '<rect x="5" y="1.5" width="6" height="13" rx="2"/><circle cx="8" cy="5" r="1"/><path d="M6.5 9h3M6.5 11.5h3"/>',
+  bolt: '<rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/>',
 };
 
 /** A control's mark. */
@@ -134,4 +155,4 @@ function control(kind: ControlKind): string {
 const CHOSEN =
   '<svg class="mk chosen" viewBox="0 0 16 16" role="img" aria-label="where it stands"><title>where it stands</title><circle cx="8" cy="8" r="3.5"/></svg>';
 
-export { CHOSEN, control, dial, pad, screen };
+export { CHOSEN, control, dial, pad, padlock, printer, screen };

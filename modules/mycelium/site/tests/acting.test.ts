@@ -1,29 +1,25 @@
-// The map's acts as the page asks them: where a page told the acting name
-// goes, once; which press of an act asked twice is the one that asks; and
-// what is said of an act done or refused; and how a page whose browser
-// isn't proven as his has it proven, once, and waits on that a minute.
+// The map's acts as the page asks them: which press of an act asked twice
+// is the one that asks; what is said of an act done or refused; and what
+// the map says and draws while its browser is proven as his, which the
+// kit finds as for every page (modules/local-sites/kit/tests/acting.test.ts).
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { ASKS_MS, PROVE, PROVING_MS } from "../../../local-sites/kit/acting.ts";
 import type { Socket } from "../../../local-sites/kit/feed.ts";
 import {
   ARMED_MS,
-  ASKS_MS,
   Armed,
   armedWords,
   hearActs,
-  movedTo,
-  PROVE,
   PROVEN,
   PROVING,
-  PROVING_MS,
   type Press,
   saidOf,
   UNPROVEN,
 } from "../acting.ts";
 
 const LIVE = "http://live.localhost:8484";
-const PLAIN = "http://sites.localhost:8484/mycelium/#cell=SKIFF7";
 
 /** A press of `act` for SKIFF7, asked twice where `twice`. */
 const press = (act: Press["act"], twice: boolean, address = "SKIFF7"): Press => ({
@@ -32,27 +28,6 @@ const press = (act: Press["act"], twice: boolean, address = "SKIFF7"): Press => 
   key: "x",
   words: "Stop",
   twice,
-});
-
-it("a page told the acting name goes there, to the same cell, marked as moved", () => {
-  assert.equal(movedTo(PLAIN, LIVE), "http://live.localhost:8484/mycelium/?moved=#cell=SKIFF7");
-  assert.equal(
-    movedTo("http://localhost:8484/mycelium/?a=1#network=harbour", LIVE),
-    "http://live.localhost:8484/mycelium/?a=1&moved=#network=harbour",
-  );
-});
-
-it("a page that moved once follows no second word to move", () => {
-  const moved = movedTo(PLAIN, LIVE);
-  assert.ok(moved);
-  assert.equal(movedTo(moved, "http://other.localhost:8484"), null);
-});
-
-it("a page stays where it was told nowhere, is there already, or was told no web origin", () => {
-  assert.equal(movedTo(PLAIN, null), null);
-  assert.equal(movedTo(`${LIVE}/mycelium/`, LIVE), null);
-  assert.equal(movedTo(PLAIN, "live.localhost"), null);
-  assert.equal(movedTo(PLAIN, "javascript:alert(1)"), null);
 });
 
 it("an act asked once is asked at its first press", () => {
@@ -194,15 +169,6 @@ it("a page never proven asks for a minute, then says how to prove it and asks no
   assert.equal(done.said.at(-1), UNPROVEN);
   waited();
   assert.equal(asks(), each + 1, "the page asked on past its minute");
-});
-
-it("a page follows no link but the one the server is known to name", () => {
-  const { done, told, waited, asks } = unproven();
-  told({ acts: [], prove: "https://elsewhere.example/proven" });
-  assert.deepEqual(done.followed, []);
-  assert.deepEqual(done.said, []);
-  waited();
-  assert.equal(asks(), 1);
 });
 
 it("a page that never had to prove its browser says nothing of it", () => {

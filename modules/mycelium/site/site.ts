@@ -9,7 +9,8 @@
 // earlier moment of the day (playing.ts) is drawn in the map and listed in
 // the outline alike, whichever stands when the day is played.
 
-import { followed, hearActs, sayTo } from "./acting.ts";
+import { followed } from "../../local-sites/kit/acting.ts";
+import { hearActs, sayTo } from "./acting.ts";
 import { allowed } from "./acts.ts";
 import { Address } from "./address.ts";
 import { turnNames } from "./bare.ts";

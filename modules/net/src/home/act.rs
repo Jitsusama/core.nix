@@ -35,7 +35,7 @@ use crate::serve::{Mend, Served, Vouched};
 use crate::television::apps::open::{self as app_acts, Patience};
 use crate::television::apps::plain_id;
 use crate::television::power::{self, Set};
-use crate::{companion, homekit};
+use crate::{companion, homekit, locks};
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -272,11 +272,19 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             device,
             control: "bolt",
             to,
-        } => match to {
-            "locked" => ran(device, &["devices", device, "lock"]),
-            "unlocked" => ran(device, &["devices", device, "unlock", "--yes"]),
-            _ => Err(("bad-ask", format!("a bolt is locked or unlocked, not {to}"))),
-        },
+        } => {
+            match to {
+                "locked" => ran(device, &["devices", device, "lock"]),
+                "unlocked" => ran(device, &["devices", device, "unlock", "--yes"]),
+                _ => Err(("bad-ask", format!("a bolt is locked or unlocked, not {to}"))),
+            }?;
+            // The line kept the lock's reading in its file as it ended, which
+            // the next round reads; served now, the row stands as it drew.
+            if let Some(lock) = device.get(4..).and_then(locks::heard::last) {
+                served.mended(device, Mend::Lock(Box::new(lock)));
+            }
+            Ok(())
+        }
         Asked::Set {
             device,
             control,

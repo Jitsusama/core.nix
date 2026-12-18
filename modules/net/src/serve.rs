@@ -19,6 +19,10 @@
 //! its device's is, so a watch sees a console put away leave as a device
 //! and come back as away, with when it was last on.
 //!
+//! A door lock is a `lock` record, keyed by its id, as the record keeps
+//! it beside the devices rather than among them, since Bluetooth reaches
+//! it and the network doesn't.
+//!
 //! The record's `collected_at` isn't served: each record carries its own
 //! time where it has one, a device's and a source's `read_at` and the
 //! internet's `measured_at`.
@@ -38,7 +42,8 @@
 //! taken only beside them (src/home/act.rs), and what a done act changed
 //! is served at once, over a round's reading taken before it: a
 //! thermostat's by when the round read it, a TV's by when it asked its
-//! TVs.
+//! TVs. A lock's is its reading as the act left it, the one a round
+//! reads next, so it needs no holding over one.
 //!
 //! Long because the tests of how each record is told sit at its foot,
 //! past the serving itself, which runs under five hundred lines.
@@ -58,14 +63,14 @@ use crate::home::act::{self, ASK};
 use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::homekit::heard::Reading;
-use crate::model::{Network, SourceState, Television};
+use crate::model::{Lock, Network, SourceState, Television};
 use crate::sources::homekit::figures;
 
 /// The daemon as its clients know it.
 pub const DOMAIN: Domain = Domain {
     name: "net",
     kinds: &[
-        "device", "link", "source", "internet", "concern", "away", "uplink", "row",
+        "device", "link", "source", "internet", "concern", "away", "lock", "uplink", "row",
     ],
     sole: &["internet", "uplink"],
     named_only: &["row"],
@@ -187,6 +192,10 @@ pub enum Mend<'a> {
     /// the served house's lock, so it must not reach back into `Served`,
     /// which would wait on that lock for good.
     Television(Box<dyn FnOnce(&mut Television) -> Vouched + 'a>),
+    /// A lock as it read once its bolt was thrown or drawn, boxed for its
+    /// size: the reading kept in its file, which the next round reads
+    /// too, so it's served and held over nothing.
+    Lock(Box<Lock>),
 }
 
 impl Held {
@@ -295,9 +304,27 @@ impl Served {
     /// landed. `id` must be one the act found with its kind on it when it
     /// began, as Home's acts find each device: a thermostat's reading is
     /// kept on its word alone, and only a round listing the id gives it up.
+    /// A lock is served as it read once the act ended where the house
+    /// serves it, and nothing is kept, since the next round reads that
+    /// same reading.
     pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
+        if let Mend::Lock(lock) = mend {
+            // A lock the round since no longer holds isn't put back.
+            let mut locks = network.iter_mut().flat_map(|house| &mut house.locks);
+            if let Some(said) = locks.find(|listed| listed.id == id) {
+                // Served by the id the house knows it by, whatever its file says.
+                *said = Lock {
+                    id: mem::take(&mut said.id),
+                    ..*lock
+                };
+                if let Some(house) = network {
+                    self.serve(&mut held, house);
+                }
+            }
+            return;
+        }
         let mut devices = network.iter_mut().flat_map(|house| &mut house.devices);
         let Some(device) = devices.find(|device| device.id == id) else {
             if let Mend::Thermostat(reading) = mend {
@@ -311,7 +338,7 @@ impl Served {
                 device.thermostat = Some(figures(&reading, true));
                 held.set.insert(id.to_owned(), *reading);
             }
-            Mend::Thermostat(_) => return,
+            Mend::Thermostat(_) | Mend::Lock(_) => return,
             Mend::Television(change) => {
                 // Nor is a TV the round since no longer reads.
                 let Some(said) = device.television.as_mut() else {
@@ -410,6 +437,9 @@ pub fn records(network: &Network) -> Vec<Value> {
     }
     for off in &network.offline {
         records.push(record("away", &format!("away:{}", off.id), off));
+    }
+    for lock in &network.locks {
+        records.push(record("lock", &format!("lock:{}", lock.id), lock));
     }
     records
 }
@@ -785,6 +815,42 @@ mod tests {
                 &json!(["game-console"])
             ),
             "the console off isn't told as net keeps it: {console}"
+        );
+    }
+
+    #[test]
+    fn a_lock_is_a_lock_record_keyed_by_its_id() {
+        let lock = crate::model::Lock {
+            id: "mac:02:00:00:00:00:0a".to_owned(),
+            name: "Front Door".to_owned(),
+            answering: true,
+            read_at: Some(1_794_702_000),
+            bolt: Some("locked".to_owned()),
+            battery: Some("high".to_owned()),
+            mode: Some("normal".to_owned()),
+            muted: Some(true),
+            auto_lock_s: Some(30),
+            reason: None,
+        };
+        let network = Network {
+            locks: vec![lock.clone()],
+            ..network()
+        };
+        let records = records(&network);
+        let locks: Vec<&Value> = records.iter().filter(|r| r["kind"] == "lock").collect();
+        assert_eq!(locks.len(), 1, "a record for the one lock");
+        let mut told = json!(lock);
+        told["key"] = json!("lock:mac:02:00:00:00:00:0a");
+        told["kind"] = json!("lock");
+        assert_eq!(
+            keyed(&records, "lock:mac:02:00:00:00:00:0a"),
+            &told,
+            "the lock isn't told whole as the record keeps it"
+        );
+        assert_eq!(
+            DOMAIN.kind_of("lock:mac:02:00:00:00:00:0a"),
+            Some("lock"),
+            "the domain doesn't know a lock's key"
         );
     }
 

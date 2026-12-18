@@ -1,15 +1,18 @@
 // Your home, now: each device in the house drawn as itself, a row each,
 // opened in place to its controls where they stand, a control to the
-// values it may take, each with the line that sets it shown whole, which a
-// press copies for the reader to run. It watches net's device records over
-// the sites' server, so a device moves the moment net reads it again, and
-// the one line at its foot says whether what it shows is live and since
-// when. The page changes nothing: no load, address, key or press of it
-// sets anything, and the only thing it writes is a line to the clipboard,
-// shown before it is copied. Where the reader is and what they have open
-// are the kit's walk's (walk.ts there), as on every page drawn as one
-// outline.
+// values it may take, each with the line that sets it shown whole. Where
+// the sites' server lets the page act, a press on a value asks net's
+// daemon to set it, an unlock only at a second press (acting.ts); else it
+// copies the line for the reader to run. No load, address or key but a
+// press on a value sets anything. It watches net's device, away and lock
+// records over the sites' server, so a device moves the moment net reads
+// it again, and the one line at its foot says whether what it shows is
+// live and since when, and what became of a press. Where the reader is
+// and what they have open are the kit's walk's (walk.ts there), as on
+// every page drawn as one outline.
 
+import { type House as Act, actOnHouse } from "../../local-sites/kit/act.ts";
+import { followed, PROVE, seekActs } from "../../local-sites/kit/acting.ts";
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
@@ -17,6 +20,17 @@ import { acted, pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
+import {
+  Acting,
+  armedWords,
+  askingWords,
+  askOf,
+  doneWords,
+  PROVEN,
+  PROVING,
+  sureOf,
+  UNPROVEN,
+} from "./acting.ts";
 import { opens, outline, UNTOLD, unlinedSaid } from "./draw.ts";
 import { Away, Heard, Kept, Landing } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
@@ -30,8 +44,9 @@ const keys = element("#keys", HTMLDivElement);
 const MILLISECONDS = 1000;
 /** How often the page tells its ages again while no record moves. */
 const MINUTE_MS = 60_000;
-/** What the foot says after how live the page is: what the page never does. */
+/** What the foot says after how live the page is: what a press does, copying or acting. */
 const READS = "This page reads the house and changes nothing; each line it copies is yours to run.";
+const ACTS = "A press on a value asks net to set it, an unlock at a second press.";
 
 let house: House | undefined;
 let standing: Standing | undefined;
@@ -44,6 +59,12 @@ let walks = 0;
 const heard = new Heard();
 // How the watch of the consoles away stands, and what it couldn't read.
 const away = new Away();
+// What the watch of the locks couldn't read, and whether it has told its records whole once,
+// before which an address may name a lock still to come.
+const lockHeard = new Heard(" of the locks");
+let locksTold = false;
+// Whether a press asks net or copies its line, and an unlock's first press.
+const acting = new Acting();
 // The row the reader's cursor goes back to once a gap that took it away ends.
 const cursorKept = new Kept();
 
@@ -75,16 +96,17 @@ function sayWhen(): void {
     return;
   }
   const unread = house === undefined || house.unread === 0 ? "" : unreadSaid(house.unread);
-  const live = standing.state === "live" ? READS : "";
-  const words = [said(standing), live, unread, heard.said(), away.said(), copied];
+  const does = acting.may ? ACTS : READS;
+  const live = standing.state === "live" ? does : "";
+  const words = [said(standing), live, unread, heard.said(), away.said(), lockHeard.said(), copied];
   tell(asof, words.filter(Boolean).join(" "), standing.state);
 }
 
-/** How many of net's device records the page couldn't read, in a sentence. */
+/** How many of net's device and lock records the page couldn't read, in a sentence. */
 function unreadSaid(count: number): string {
   return count === 1
-    ? "One of net's device records couldn't be read."
-    : `${count} of net's device records couldn't be read.`;
+    ? "One of net's records of the house couldn't be read."
+    : `${count} of net's records of the house couldn't be read.`;
 }
 
 /**
@@ -132,7 +154,8 @@ acted(() => {
 
 /** Opens the device the address names once the house holds it, answering whether it did. */
 function land(): boolean {
-  const device = house === undefined ? undefined : landing.lands(house, away.drawn());
+  const drawn = away.drawn() && locksTold;
+  const device = house === undefined ? undefined : landing.lands(house, drawn);
   if (device === undefined) {
     return false;
   }
@@ -189,17 +212,46 @@ function copy(line: string): void {
 }
 
 /**
- * A press on the row named `id`: a value's copies the line that sets it, a value with no line
- * says why it has none (net can't name it, it stands there, or no line is sure to reach it),
- * and any other row opens in place or shuts, as the walk does.
+ * Asks net for `asked`, the act the row `row` keeps, saying at the foot what it asks, then what
+ * became of it. The device is named as the house names it and the value as its row does.
+ */
+function ask(row: HTMLElement, id: string, asked: Act): void {
+  const device = house?.places.find((each) => each.id === asked.device)?.name ?? asked.device;
+  const value = row.querySelector(".what")?.textContent ?? "";
+  const twice = "twice" in row.dataset;
+  if (acting.pressed({ id, ask: asked, twice }, Date.now()) === "armed") {
+    sayDone(armedWords(asked, device, value));
+    return;
+  }
+  sayDone(askingWords(asked, device, value));
+  actOnHouse("net", twice ? sureOf(asked) : asked, (outcome) => {
+    // An unlock spends a proving of the last minute, so one refused for that has the browser
+    // proven anew, in a tab of its own, as a first visit does.
+    if (!outcome.acted && outcome.reprove === true) {
+      followed(PROVE);
+    }
+    sayDone(doneWords(outcome, asked, device, value));
+  });
+}
+
+/**
+ * A press on the row named `id`: a value's asks net to set it where the page may act and it
+ * keeps an ask, else copies the line that sets it; a value with no line says why it has none
+ * (net can't name it, it stands there, or no line is sure to reach it); and any other row
+ * opens in place or shuts, as the walk does.
  */
 function press(id: string): void {
   const row = rowOf(tree, id);
   const line = row?.dataset["line"];
-  if (line !== undefined) {
+  if (row !== undefined && line !== undefined) {
     walk.putOn(id);
     walk.mark({ arriving: false, scroll: false });
-    copy(line);
+    const asked = acting.may ? askOf(row.dataset["ask"]) : undefined;
+    if (asked === undefined) {
+      copy(line);
+    } else {
+      ask(row, id, asked);
+    }
   } else if (row?.classList.contains("value") === true) {
     sayDone(unlinedSaid(row.classList));
   } else if (holdsNothing(id)) {
@@ -292,7 +344,7 @@ function told(): void {
   drawing = requestAnimationFrame(() => {
     drawing = 0;
     if (devices !== undefined) {
-      house = houseOf(devices.all(), away.now(awayWatch.held.all()));
+      house = houseOf(devices.all(), away.now(awayWatch.held.all()), lockWatch.held.all());
       draw();
     }
   });
@@ -314,6 +366,24 @@ const awayWatch = follow(
     },
     problem: (what) => {
       away.heard.problem(what);
+      sayWhen();
+    },
+  },
+);
+
+// The locks are drawn as their watch holds them, as the devices are: a lock is no console
+// that may have come on since, so nothing they held is wrong to draw through a break.
+const lockWatch = follow(
+  { feed: "net", kind: "lock" },
+  {
+    moved: (_held: Held, change: Moved) => {
+      lockHeard.moved(change.whole);
+      locksTold ||= change.whole;
+      told();
+    },
+    stands: () => undefined,
+    problem: (what) => {
+      lockHeard.problem(what);
       sayWhen();
     },
   },
@@ -344,6 +414,24 @@ follow(
       sayWhen();
     },
   },
+);
+
+// Where the page may act: it goes to the acting name once, or has its browser proven, and a
+// press acts once the server says it may.
+seekActs(
+  "net",
+  {
+    here: () => location.href,
+    go: (to) => location.replace(to),
+    follow: followed,
+    now: Date.now,
+    say: sayDone,
+    heard: (acts) => {
+      acting.heard(acts);
+      sayWhen();
+    },
+  },
+  { proving: PROVING, proven: PROVEN, unproven: UNPROVEN },
 );
 
 // Ages are told against now, so they're told again each minute, in place.

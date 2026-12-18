@@ -145,9 +145,31 @@ function folded(words: string): string {
   return words.replaceAll(CAPITAL, (capital) => capital.toLowerCase());
 }
 
-/** The device net's finder takes `word` for, as `find_at` does, or none. */
-function found(devices: readonly Other[], word: string): Other | undefined {
-  const hardware = folded(word.slice(0, MAC.length)) === MAC ? word.slice(MAC.length) : word;
+/** `word` without the `mac:` its id may open with, in any case, as net's finders take it. */
+function hardwareOf(word: string): string {
+  return folded(word.slice(0, MAC.length)) === MAC ? word.slice(MAC.length) : word;
+}
+
+/**
+ * The lock net's lock finder takes `word` for, as home/locks.rs's `named` does: the first whose
+ * name, id or Bluetooth address is the word in any case, or none. Net looks among the locks
+ * before any device, so a word it takes for a lock never reaches a device.
+ */
+function lockFound(devices: readonly Other[], word: string): Other | undefined {
+  const address = folded(hardwareOf(word));
+  return devices.find(
+    (device) =>
+      device.lock === true &&
+      (folded(device.name) === folded(word) ||
+        folded(device.id) === folded(word) ||
+        (device.id.length > MAC.length && folded(device.id.slice(MAC.length)) === address)),
+  );
+}
+
+/** The device net's finder takes `word` for, as `find_at` does, or none; never a lock. */
+function found(everything: readonly Other[], word: string): Other | undefined {
+  const devices = everything.filter((device) => device.lock !== true);
+  const hardware = hardwareOf(word);
   const at = (device: Other) =>
     device.addresses.includes(word) || device.macs.some((mac) => folded(mac) === folded(hardware));
   const byId = devices.find((device) => device.id === word) ?? devices.find(at);
@@ -168,20 +190,21 @@ function found(devices: readonly Other[], word: string): Other | undefined {
 
 /**
  * The word a line names a device by, as net's own lines do (`views::naming`): its name, where
- * the finder takes that name back to this very device, it draws as written, it's short enough
- * to sit on one row, and it doesn't read as an option; otherwise its id, which net's finder
- * takes first and which never moves, as a leased address can. Quoted for a shell.
+ * net takes that name back to this very device, it draws as written, it's short enough to sit
+ * on one row, and it doesn't read as an option; otherwise its id, which net's finder takes
+ * first and which never moves, as a leased address can. Net looks among the locks first, so a
+ * lock's name must find that lock there, and a device's must find no lock at all. Quoted for a
+ * shell.
  */
 function naming(house: House, device: Named): string {
   const { name } = device;
   const quoted = shellWord(name);
   const fits = [...quoted].length <= NAMED_UP_TO;
-  if (
-    found(house.devices, name)?.id === device.id &&
-    DRAWN.test(name) &&
-    fits &&
-    !name.startsWith("-")
-  ) {
+  const lock = lockFound(house.devices, name);
+  const finds = house.devices.some((each) => each.id === device.id && each.lock === true)
+    ? lock?.id === device.id
+    : lock === undefined && found(house.devices, name)?.id === device.id;
+  if (finds && DRAWN.test(name) && fits && !name.startsWith("-")) {
     return quoted;
   }
   return shellWord(device.id);
@@ -201,14 +224,15 @@ function slug(name: string): string {
  * What an address names `device` by, on this page and on the network page alike (its
  * where.ts): its name as a slug where no other device's slugs the same, else its id, so a
  * link from one page lands on the same device on the other. The network page counts only the
- * devices on the network, so a device on it counts only those; a console away, which that page
- * gives no such address, takes its slug only where no device at all shares it.
+ * devices on the network, so a device on it counts only those; a console away or a lock, which
+ * that page gives no such address, takes its slug only where no device at all shares it.
  */
 function fragmentOf(house: House, device: Named): string {
   const name = slug(device.name);
-  const away = house.devices.find((each) => each.id === device.id)?.away === true;
+  const listed = house.devices.find((each) => each.id === device.id);
+  const off = listed?.away === true || listed?.lock === true;
   const sharing = house.devices.filter(
-    (each) => (away || each.away !== true) && slug(each.name) === name,
+    (each) => (off || (each.away !== true && each.lock !== true)) && slug(each.name) === name,
   );
   return name !== "" && sharing.length === 1 ? name : device.id;
 }
@@ -250,6 +274,7 @@ export {
   formOf,
   found,
   fragmentOf,
+  lockFound,
   momentsOf,
   namedBy,
   naming,

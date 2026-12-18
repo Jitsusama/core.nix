@@ -112,6 +112,45 @@ pub const DAEMON: Road = Road {
 /// The most characters of the node's own words a page is told.
 const WORDS: usize = 200;
 
+/// What the server asks for an act a page asked, an act on a session or
+/// one on the house (house.rs), and how it tells the page what came of
+/// it, so both go by the one road: one at a time for whom it is for,
+/// counted among the asks, held to its road's patience and kept.
+pub trait Asking: Send + 'static {
+    /// Whom it is asked of.
+    fn road(&self) -> &'static Road;
+    /// What a kept line names the act by.
+    fn named(&self) -> String;
+    /// Whom it is for: a session's address, or a device's id.
+    fn whom(&self) -> &str;
+    /// What is asked for it at `now`, milliseconds since the epoch.
+    fn ask(&self, now: u128) -> Value;
+    /// What the page is answered under its `id` from what was `said`.
+    fn answer(&self, id: &Value, said: Result<Value, Missed>) -> Value;
+}
+
+impl Asking for Act {
+    fn road(&self) -> &'static Road {
+        Act::road(self)
+    }
+
+    fn named(&self) -> String {
+        self.name.to_owned()
+    }
+
+    fn whom(&self) -> &str {
+        &self.address
+    }
+
+    fn ask(&self, now: u128) -> Value {
+        self.steer(now)
+    }
+
+    fn answer(&self, id: &Value, said: Result<Value, Missed>) -> Value {
+        Act::answer(self, id, said)
+    }
+}
+
 /// The most characters of an act's name or of its address a kept line
 /// holds as a page said them.
 const SAID_MOST: usize = 64;
@@ -297,7 +336,7 @@ impl Missed {
 
     /// The code a page is told it by, as the launcher's daemon names the
     /// two (modules/agents/src/acts.rs).
-    fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         if self.sent { "unanswered" } else { "unsteered" }
     }
 }

@@ -1,12 +1,25 @@
 // What each row of the home page says, worked out from the house alone:
 // a device's one phrase and what its drawing shows, its controls where
 // they stand, and each value a control may take with the line that sets
-// it, as `home devices` takes it (modules/net's src/home/). The page
-// only reads: what it gives is the line, shown whole, for the reader to
-// copy and run. Nothing here touches the page, so every case is proven in
-// node; draw.ts makes the markup.
+// it, as `home devices` takes it (modules/net's src/home/), and beside it
+// the ask net's daemon takes for the same act, as the launcher's rows ask
+// it (src/home/act.rs). The line is shown whole, for the reader to copy
+// and run; the ask is what a press sends where the sites' server lets the
+// page act (acting.ts). Nothing here touches the page, so every case is
+// proven in node; draw.ts makes the markup.
 
-import type { App, Console, House, Place, Television, Thermostat } from "./model.ts";
+import type { House as Act } from "../../local-sites/kit/act.ts";
+import type {
+  App,
+  Box,
+  Console,
+  House,
+  Lock,
+  Place,
+  Printer,
+  Television,
+  Thermostat,
+} from "./model.ts";
 import { degrees, drawn, naming, shellWord, typedDegrees } from "./words.ts";
 
 /** A thermostat's modes, in the order its own screen offers them. */
@@ -25,9 +38,38 @@ const KEYS = [
   ["Play", "play"],
   ["Pause", "pause"],
 ] as const;
+/**
+ * The keys net's daemon presses, as its `PRESSED` holds them (src/home/act.rs): Mute is a
+ * line's alone, so its row copies its line wherever the page acts.
+ */
+const PRESSED: ReadonlySet<string> = new Set(["volume-up", "volume-down", "play", "pause"]);
+/** The keys a box's remote row offers: those net presses on one (src/home/, APPLE_TV_KEYS). */
+const BOX_KEYS = KEYS.filter(([, key]) => PRESSED.has(key));
+/** A box's power, each way as its row says it and as `home devices NAME power` takes it. */
+const POWER = [
+  ["On", "on"],
+  ["Standby", "standby"],
+] as const;
+/** A lock's bolt, each as its row says it and as `home devices NAME` takes it. */
+const BOLT = [
+  ["Locked", "locked", "lock"],
+  ["Unlocked", "unlocked", "unlock"],
+] as const;
 
 /** What a device's drawing shows of what it's doing. */
-type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent" | "away";
+type Doing =
+  | "heating"
+  | "cooling"
+  | "idle"
+  | "off"
+  | "on"
+  | "standby"
+  | "unknown"
+  | "locked"
+  | "unlocked"
+  | "jammed"
+  | "silent"
+  | "away";
 
 /** What a device's own row says: what it's doing, one phrase, and what its drawing shows. */
 interface PlaceSaid {
@@ -51,16 +93,23 @@ interface Value {
    * The line that sets it, whole; none where it stands already, or where no line is sure to
    * reach it from what the device said, as a TV's standby while it doesn't say it's on.
    */
-  readonly line: string | undefined;
+  readonly line?: string;
   /**
    * Set where no line can ever name it, as an app whose id net won't take: unlike a TV that
    * doesn't say it's on, nothing the device says later mends it.
    */
   readonly unnamed?: true;
+  /**
+   * What net's daemon is asked to set it, by the device's id, where it takes the act at all;
+   * none where the line alone reaches it, as a TV's Mute, or where there is no line.
+   */
+  readonly ask?: Act;
+  /** Set where the act is asked only at a second press, as an unlock, which opens the door. */
+  readonly twice?: true;
 }
 
 /** What a control is, which its mark shows. */
-type ControlKind = "mode" | "heat" | "cool" | "power" | "apps" | "remote";
+type ControlKind = "mode" | "heat" | "cool" | "power" | "apps" | "remote" | "bolt";
 
 /** One control of a device: where it stands now, what it takes, and its values. */
 interface Control {
@@ -156,6 +205,56 @@ function televisionSaid(television: Television): PlaceSaid {
 }
 
 /**
+ * A box's row: its power is asked only as it's set, so the row says it isn't known, and its
+ * screen is drawn neither lit nor waiting.
+ */
+function boxSaid(box: Box): PlaceSaid {
+  return {
+    doing: "unknown",
+    temperatureC: undefined,
+    points: [],
+    says: "power unknown",
+    readAt: box.readAt,
+  };
+}
+
+/** Whether a printer judges a cartridge low, as it says low or very low (src/home/mod.rs). */
+function inkLow(state: string | undefined): boolean {
+  return state?.endsWith("low") === true;
+}
+
+/** A printer's row: what it's doing, then each cartridge it judges low, as net's row says. */
+function printerSaid(printer: Printer): PlaceSaid {
+  const low = printer.ink.filter((ink) => inkLow(ink.state)).map((ink) => `${ink.colour} ink low`);
+  const says = printer.answering ? [...printer.state, ...low].join(", ") : "not answering";
+  return {
+    doing: printer.answering ? "idle" : "silent",
+    temperatureC: undefined,
+    points: [],
+    says,
+    readAt: printer.answering ? printer.readAt : undefined,
+  };
+}
+
+/**
+ * A lock's row: its bolt, then its battery where it's low, the one thing of a lock's to act on,
+ * as net's row says; one not answering says so first, its bolt as last read.
+ */
+function lockSaid(lock: Lock): PlaceSaid {
+  const bolt = lock.bolt === "unlocked" || lock.bolt === "jammed" ? lock.bolt : "locked";
+  const low =
+    lock.battery === "low" || lock.battery === "critical" ? `battery ${lock.battery}` : "";
+  const parts = [lock.answering ? "" : "not answering", lock.bolt ?? "", low];
+  return {
+    doing: lock.answering ? bolt : "silent",
+    temperatureC: undefined,
+    points: [],
+    says: parts.filter(Boolean).join(" \u00b7 "),
+    readAt: lock.readAt,
+  };
+}
+
+/**
  * A game console's row: one light word, on or away. One on is never asked, so on is only what
  * eero last said of it, and its row tells how old that reading is, as every row telling a state
  * read tells it; when one away was last on is its opened part's.
@@ -172,6 +271,12 @@ function placeSaid(place: Place): PlaceSaid {
       return thermostatSaid(place.is);
     case "television":
       return televisionSaid(place.is);
+    case "box":
+      return boxSaid(place.is);
+    case "printer":
+      return printerSaid(place.is);
+    case "lock":
+      return lockSaid(place.is);
     default:
       return consoleSaid(place.is);
   }
@@ -211,7 +316,7 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
           id: idOf(place, name, typed),
           name: degrees(level),
           chosen,
-          line: chosen ? undefined : line(name, typed),
+          ...(chosen ? {} : { line: line(name, typed), ask: set(place, name, typed) }),
         };
       }),
     };
@@ -227,7 +332,7 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
         id: idOf(place, "mode", each),
         name: capital(each),
         chosen: each === mode,
-        line: each === mode ? undefined : line("mode", each),
+        ...(each === mode ? {} : { line: line("mode", each), ask: set(place, "mode", each) }),
       })),
     },
     point("heat", thermostat.heatBelowC),
@@ -282,13 +387,15 @@ function televisionControls(place: Place, television: Television, word: string):
         id: idOf(place, "power", "on"),
         name: "On",
         chosen: standing === "on",
-        line: standing === "on" ? undefined : line("wake"),
+        ...(standing === "on" ? {} : { line: line("wake"), ask: set(place, "power", "on") }),
       },
       {
         id: idOf(place, "power", "standby"),
         name: "Standby",
         chosen: standing === "standby",
-        line: standing === "on" ? line("press", "power") : undefined,
+        ...(standing === "on"
+          ? { line: line("press", "power"), ask: set(place, "power", "standby") }
+          : {}),
       },
     ],
   };
@@ -309,35 +416,103 @@ function televisionControls(place: Place, television: Television, word: string):
       values: television.apps.map((app) => {
         const shown = app.id === onScreen?.id;
         const called = appWord(television.apps, app);
+        const act = shown ? "close" : "open";
         return {
           id: idOf(place, "apps", app.id),
           name: app.name,
           chosen: shown,
-          line: called === undefined ? undefined : line("apps", shown ? "close" : "open", called),
-          ...(called === undefined ? { unnamed: true as const } : {}),
+          ...(called === undefined
+            ? { unnamed: true as const }
+            : { line: line("apps", act, called), ask: { do: act, device: place.id, app: app.id } }),
         };
       }),
     });
   }
-  controls.push({
+  controls.push(remote(place, KEYS, word));
+  return controls;
+}
+
+/** A remote's row of `keys`, each with the line that presses it and, where net presses it, its ask. */
+function remote(place: Place, keys: typeof KEYS | typeof BOX_KEYS, word: string): Control {
+  return {
     id: idOf(place, "remote"),
     kind: "remote",
     name: "Remote",
     standing: undefined,
     takes: "a key pressed",
-    values: KEYS.map(([name, key]) => ({
+    values: keys.map(([name, key]) => ({
       id: idOf(place, "remote", key),
       name,
       chosen: false,
-      line: line("press", key),
+      line: `home devices ${word} press ${key}`,
+      ...(PRESSED.has(key) ? { ask: { do: "press" as const, device: place.id, key } } : {}),
     })),
-  });
-  return controls;
+  };
+}
+
+/** The ask that sets `place`'s `control` to `to`. */
+function set(place: Place, control: string, to: string): Act {
+  return { do: "set", device: place.id, control, to };
+}
+
+/**
+ * A box's controls: its power, whose standing net never reads, so both ways are offered, each
+ * by the line that sets it outright; and the keys net presses on one. It holds no apps.
+ */
+function boxControls(place: Place, word: string): Control[] {
+  const power: Control = {
+    id: idOf(place, "power"),
+    kind: "power",
+    name: "Power",
+    standing: undefined,
+    takes: "on or standby",
+    values: POWER.map(([name, to]) => ({
+      id: idOf(place, "power", to),
+      name,
+      chosen: false,
+      line: `home devices ${word} power ${to}`,
+      ask: set(place, "power", to),
+    })),
+  };
+  return [power, remote(place, BOX_KEYS, word)];
+}
+
+/**
+ * A lock's bolt: locked or unlocked, each by its line, as `home devices NAME lock` and `unlock`
+ * take it. An unlock opens the door, so it is asked only at a second press, which the server
+ * holds the page to; a jammed bolt stands at neither, so both are offered.
+ */
+function lockControls(place: Place, lock: Lock, word: string): Control[] {
+  return [
+    {
+      id: idOf(place, "bolt"),
+      kind: "bolt",
+      name: "Bolt",
+      standing: lock.bolt === undefined ? undefined : capital(lock.bolt),
+      takes: "locked or unlocked",
+      values: BOLT.map(([name, to, typed]) => {
+        const chosen = lock.bolt === to;
+        const unlock = to === "unlocked";
+        return {
+          id: idOf(place, "bolt", to),
+          name,
+          chosen,
+          ...(chosen
+            ? {}
+            : {
+                line: `home devices ${word} ${typed}`,
+                ask: set(place, "bolt", to),
+                ...(unlock ? { twice: true as const } : {}),
+              }),
+        };
+      }),
+    },
+  ];
 }
 
 /**
  * `place`'s controls, each value with the line that sets it, naming it so it alone is found; a
- * game console holds none yet.
+ * game console and a printer hold none yet.
  */
 function controlsOf(house: House, place: Place): readonly Control[] {
   const word = naming(house, place);
@@ -346,10 +521,14 @@ function controlsOf(house: House, place: Place): readonly Control[] {
       return thermostatControls(place, place.is, word);
     case "television":
       return televisionControls(place, place.is, word);
+    case "box":
+      return boxControls(place, word);
+    case "lock":
+      return lockControls(place, place.is, word);
     default:
       return [];
   }
 }
 
 export type { Control, ControlKind, Doing, PlaceSaid, Value };
-export { controlsOf, levels, placeSaid };
+export { controlsOf, inkLow, levels, placeSaid };

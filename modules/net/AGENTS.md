@@ -117,6 +117,7 @@ watch is told only what moved:
 - `away:<id>`: a game console off the network, as the record's `offline`
   keeps it, with `since`, when it was last on, so a watch sees a console
   put away leave as a device and come back as away.
+- `lock:<id>`: a door lock whole, as the record's `locks` keep it.
 - `uplink`: who fills this machine's own upload, served only while it's
   watched, and only on Linux ([The Uplink](#the-uplink)).
 
@@ -520,7 +521,9 @@ it, and one that ends on a device listed with no thermostat serves
 nothing, though answered done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
-and a TV a round no longer holds isn't put back. Without that the
+and a TV a round no longer holds isn't put back; and a lock as its
+file says once its bolt moved, held over no round, as each reads that
+file. Without that the
 launcher, which holds the row drawn as it will stand for five seconds,
 would put a change that worked back until the next minute's round. Each
 answers `done` or an error whose `said` the row shows, with why where
@@ -554,17 +557,14 @@ runs a row's act through Home's commands untold, so an act is told once.
 A session's command is told, not refused: agents drive the house as he
 does. A line that only reads is told nowhere.
 
-The house has a page of its own, [`home-site/`][home-site], served at
-`/home/` beside the network page and fed by the same `/feed/net`: each
-thermostat and TV drawn as itself, opened in place to its controls, each
-value showing the `home devices` line that sets it, which a press
-copies, and each game console on or away, on from the device records whose
-roles say `game-console` and away from the `away` records served of the
-record's `offline`, on a watch of their own, with no control of its own. Of
-one away the feed passes only its id, name and when it was last on. It
-changes nothing
-itself, and names each device in a line by the
-word net's finder takes back to it, as `home devices` does.
+The house has a page, [`home-site/`][home-site], at `/home/` on the
+same `/feed/net`: each device as itself, opened in place to its
+controls, each value showing the `home devices` line that sets it, and
+each game console on or away. Where the sites' server may act
+(../local-sites/src/house.rs), a press asks the row's act of this
+socket, an unlock at a second press on a fresh proving; elsewhere it
+copies the line.
+Each line names its device by the word net's finder takes back to it.
 
 [home-site]: home-site/README.md
 

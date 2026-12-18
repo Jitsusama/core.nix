@@ -16,14 +16,13 @@ import copy
 import json
 import os
 import re
-import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import SIZES, Opened, Served, serving
+from live_page import ACTING, SIZES, Opened, Served, proving_in, serving
 from playwright.sync_api import Browser, Locator, Page, expect
 from stand_in_daemon import StandIn
 
@@ -341,36 +340,6 @@ def serve(folder: Path, node: StandIn) -> Iterator[Served]:
         yield served
 
 
-# The name the sites' server answers its acting pages by, as home.nix names it.
-ACTING = "live.localhost"
-
-
-# Where the stand-in for the desktop's opener keeps the address it was handed, beside it.
-OPENED = "opened.txt"
-
-# Stands in for what opens an address in his browser: it keeps the address the prover hands
-# it, which a case then opens in the browser it drives.
-OPENER = f"""#!/bin/sh
-printf '%s' "$1" > "$(dirname "$0")/{OPENED}"
-"""
-
-# The link a page follows to have its browser proven, as the server names it.
-PROVE = "sites-prove:"
-
-# Keeps each proving link the page follows, in place of a desktop to hand it to.
-FOLLOWS = f"""(() => {{
-  const pressed = HTMLElement.prototype.click;
-  globalThis.followed = [];
-  HTMLAnchorElement.prototype.click = function () {{
-    if (this.protocol === "{PROVE}") {{
-      globalThis.followed.push(this.href);
-    }} else {{
-      pressed.call(this);
-    }}
-  }};
-}})();"""
-
-
 def serve_acting(folder: Path, node: StandIn, agents: StandIn) -> Iterator[Served]:
     """Serve the map beside `node` as a machine does: its acts, in a proven browser alone.
 
@@ -385,34 +354,11 @@ def serve_acting(folder: Path, node: StandIn, agents: StandIn) -> Iterator[Serve
         "acts": json.loads(os.environ["NODE_ACTS"]),
     }
     mounts = {"mycelium": os.environ["MYCELIUM_SITE"]}
-    opener = folder / "opener"
-    opener.write_text(OPENER)
-    opener.chmod(0o755)
-    proving = {"proof": str(folder / "proof"), "opener": str(opener)}
+    proving = proving_in(folder)
     asked = {"socket": str(agents.path), "kinds": json.loads(os.environ["AGENTS_KINDS"])}
     feeds = {"node": feed, "to-do": looks(folder), "agents": asked}
     with serving(folder, mounts, feeds, acting=ACTING, proving=proving) as served:
         yield served
-
-
-def follows_the_proving_link(page: Page) -> None:
-    """Have `page` keep each proving link it follows, where no desktop is there to take it."""
-    page.add_init_script(FOLLOWS)
-
-
-def proves(folder: Path, page: Page) -> None:
-    """Prove `page`'s browser as his desktop does, once the page has followed the link.
-
-    The server's own prover lays a ticket and hands the stand-in opener its address, which
-    is opened in a tab beside the page, as his browser opens it, and closed once it says so.
-    """
-    page.wait_for_function("globalThis.followed?.length === 1", timeout=SOON_MS)
-    config = str(folder / "config.json")
-    subprocess.run([os.environ["LOCAL_SITES"], "--config", config, "prove", PROVE], check=True)
-    tab = page.context.new_page()
-    tab.goto((folder / OPENED).read_text())
-    expect(tab.locator("p"), "the ticket's page never said it proved").to_contain_text("proven")
-    tab.close()
 
 
 def serve_realm(folder: Path, kinds: Kinds) -> Iterator[Served]:

@@ -32,7 +32,26 @@ by a pick of a choice it offers, each asked of the launcher's daemon,
 the feed `agents`, which has the node mark his words as a page's. That
 feed says what he said to each session and what it said back, so the
 server feeds it to none but a page that may act. A node or a daemon
-from before an act refuses it in words, which the map says whole. The
+from before an act refuses it in words, which the map says whole. net's
+feed names one, `home`, for the home page: a device of the house set,
+pressed, or its app opened or closed, as the launcher's rows do, which
+the server writes as net's own ask, a door unlocked only once the page
+marks it sure at a second press. Its line is `{"id", "ask": "act",
+"act": "home", "do", "device"}`, with `"control"` and `"to"` for a
+`set`, `"key"` for a `press` and `"app"` for an `open` or a `close`;
+each word is ASCII letters, digits and a few marks, refused by its
+field. The server drops the sure mark before it asks, since net opens a
+door for a program of his own, which the server is, and refuses one
+from a session's command; so the server asks an unlock only of a
+browser proven within the last minute, once. A ticket taken sets a
+cookie, `proven-freshly`, kept a minute, which an unlock spends, and one
+without it is refused under the code `unproven` and proves its browser
+again (`src/proof.rs`). The harness never carries either cookie into a
+browser a session drives. It answers `{"id", "acted": {"act": "home",
+"device"}}`, or net's error in net's own code and words. net has
+seventy-five seconds, since a thermostat's write and a TV's standby
+take many, and one act per device waits at a time; a server that
+proves no browser takes no `home`, as it takes no talk and no answer. The
 server keeps a line in its journal of each act asked, taken
 or not: the act, the session, the origin that asked and what came of
 it. A page's `hello` is answered with the acts it
@@ -46,7 +65,9 @@ which it follows by itself. The desktop hands that link to
 `local-sites --config FILE prove`, which lays a ticket beside the word
 and opens it in the browser; the browser then keeps the word as a cookie
 for 400 days, through its own restarts and the server's, and the page
-draws its acts. The server answers only its
+draws its acts. The word kept before the harness held proving cookies
+back from the browsers sessions drive is removed and made anew, so a
+copy taken then proves nothing. The server answers only its
 own names on
 loopback, and opens a feed only to its own pages.
 
@@ -271,11 +292,11 @@ builds, each document still loading a script file of its own.
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
-(`stand_in_daemon.py`, which keeps each steer it is asked and answers it
-as put, or refused in words a test sets) and the server, the browser, a
-tab and the
-web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`), and what a test of a page's list of keys reads
+(`stand_in_daemon.py`, which keeps each steer and act on the house it is
+asked and answers it as put, or refused in words a test sets) and the
+server, the browser, a tab, the acting name with a browser proven on it,
+and the web-design skill's page checks (`live_page.py`, loaded as a
+pytest plugin for its `browser`), and what a test of a page's list of keys reads
 the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`, which is built as five parts side by
 side, each running every fifth case (`live_parts.py`), and passes only

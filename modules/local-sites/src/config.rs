@@ -14,6 +14,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::act::{ACTS, ANSWERED_BY, SPOKEN};
+use crate::house;
 
 /// Everything the server serves, as its module declared it.
 #[derive(Debug, Clone)]
@@ -59,7 +60,8 @@ pub struct Feed {
     /// a test, which can't wait the server's time out.
     pub silent: Option<Duration>,
     /// The acts a page the acting name served may ask of its daemon, each
-    /// one of [`ACTS`]; a feed naming none takes no act.
+    /// one of [`ACTS`] or an act on the house ([`house::ACT`]); a feed
+    /// naming none takes no act.
     pub acts: Vec<String>,
     /// The socket a talk and an answer are asked at, where the feed
     /// takes either: that of the feed [`ANSWERED_BY`] names, the
@@ -69,12 +71,12 @@ pub struct Feed {
 
 impl Feed {
     /// The feed as a server that proves no browser serves it: taking
-    /// none of the acts that speak as the person ([`SPOKEN`]), since
-    /// there any process that reaches the port may say the acting
-    /// origin, and what a session does on his word is more than a
-    /// steer does.
+    /// none of the acts that speak as the person ([`SPOKEN`]) and no act
+    /// on the house, since there any process that reaches the port may
+    /// say the acting origin, and what a session does on his word, as
+    /// what is done to his home, is more than a steer does.
     pub fn unspoken(&self) -> Self {
-        let spoken = |act: &&String| SPOKEN.contains(&act.as_str());
+        let spoken = |act: &&String| SPOKEN.contains(&act.as_str()) || act.as_str() == house::ACT;
         Self {
             acts: self
                 .acts
@@ -299,10 +301,12 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
         .map(|acts| words(Some(acts)).ok_or_else(|| format!("feed {name}'s acts aren't names")))
         .transpose()?
         .unwrap_or_default();
-    if let Some(other) = acts.iter().find(|act| !ACTS.contains(&act.as_str())) {
+    let known = |act: &&String| ACTS.contains(&act.as_str()) || act.as_str() == house::ACT;
+    if let Some(other) = acts.iter().find(|act| !known(act)) {
         return Err(format!(
-            "feed {name}'s acts names {other}, which is none of {}",
-            ACTS.join(", ")
+            "feed {name}'s acts names {other}, which is none of {}, {}",
+            ACTS.join(", "),
+            house::ACT
         ));
     }
     Ok(Feed {
@@ -498,6 +502,11 @@ mod tests {
             Ok(6),
             "each of the six the node is asked is an act a feed may take"
         );
+        assert_eq!(
+            node(r#"["home"]"#),
+            Ok(vec!["home".to_owned()]),
+            "an act on the house is one a feed may take"
+        );
         for other in ["carry", "move", "fill", "steer", "Pause"] {
             let why = node(&format!(r#"["pause", "{other}"]"#))
                 .err()
@@ -562,13 +571,14 @@ mod tests {
     }
 
     #[test]
-    fn a_server_that_proves_no_browser_takes_no_act_that_speaks_as_him() {
-        let feed = node_beside(AGENTS, r#"["pause", "talk", "stop", "answer"]"#).expect("it reads");
+    fn a_server_that_proves_no_browser_takes_no_act_that_speaks_as_him_or_moves_his_house() {
+        let feed = node_beside(AGENTS, r#"["pause", "talk", "stop", "answer", "home"]"#)
+            .expect("it reads");
         let unspoken = feed.unspoken();
         assert_eq!(
             unspoken.acts,
             ["pause", "stop"],
-            "a talk or an answer stayed"
+            "a talk, an answer or an act on the house stayed"
         );
         let acts = feed.acts.clone();
         assert_eq!(

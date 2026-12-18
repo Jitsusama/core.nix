@@ -130,7 +130,13 @@ What holds it together:
   no answer. The node has five seconds for both. While an
   act for a session waits, a second for it is refused, "already asked",
   and an act is one of the sixteen asks a daemon may keep waiting. The
-  node's feed names seven; `hello` says which, and each asked is kept.
+  node's feed names eight; `hello` says which, and each asked is kept.
+- **An act on the house is net's own ask.** net's feed also names
+  `home`: a `set`, `press`, `open` or `close` of a device, each word a
+  plain one, and an unlock only marked `"sure": true` by the page's
+  second press and from a browser proven in the last minute, once
+  ([`src/house.rs`][house]). The server writes net's ask from those
+  words alone, as his own program, which net opens a door for.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can
@@ -299,6 +305,7 @@ host whose feed the reader trusts. Deploying it stays outside core.
 [disk]: ./disk.nix
 [gate]: ./src/gate.rs
 [heads]: ./heads.nix
+[house]: ./src/house.rs
 [kept]: ./kept-comments.sh
 [kit]: ./kit
 [live-checks]: ./live-checks.nix
