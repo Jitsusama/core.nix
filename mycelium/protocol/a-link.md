@@ -523,7 +523,13 @@ The lines are:
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
-   answers (`re`) a message from a peer there; where it answers any,
+   answers (`re`) a message from a peer there; where it answers a
+   line a node said under its own name, as it says one for a program
+   that is no session (The Socket), and the other end is that node's
+   machine, or is no worker, which may pass it on to that machine,
+   and which keeps one that this machine's own node said and passes
+   it nowhere;
+   where it answers any,
    this end reached the other as a worker, or both are workers and
    the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its

@@ -6116,10 +6116,8 @@ fn runs_in(
         .iter()
         .find(|one| one.id == held)
         .ok_or_else(|| format!("nothing is held here as {held}"))?;
-    let program = i32::try_from(one.pid)
-        .ok()
-        .filter(|program| *program > 1 && !one.parked)
-        .ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
+    let program =
+        (one.program()).ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
     if processes.runs_below(pid, program) {
         Ok(())
     } else {

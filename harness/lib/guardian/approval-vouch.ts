@@ -30,18 +30,24 @@
  * asked since still waits. His words run no call and are never turned
  * away here: they reach the session as a line of his
  * (extensions/mesh-workflow/steer.ts).
+ *
+ * A gate drawn on pi's screen says its row with the same choices
+ * (lib/ui/panel/panel-said.ts), and a pick from his list for it runs
+ * the same call, so it is taken on the same vouch and turned away in
+ * the same words: a key in its session's window answers it too, and
+ * the why says so.
  */
 
 /**
- * What the window says of a pick for a gate said with no screen that
- * no node vouched he gave at a window of his own.
+ * What the window says of a pick for a guard's gate that no node
+ * vouched he gave at a window of his own.
  */
 export const APPROVAL_UNVOUCHED =
-	"An answer from outside this window came for an approval this session asks with no screen of pi's, and this machine's node did not vouch that the person gave it at a window of their own, so nothing was answered and it still waits.";
+	"An answer from outside this window came for an approval of a guarded call this session asks, and this machine's node did not vouch that the person gave it at a window of their own, so nothing was answered and it still waits.";
 
 /** Why such an answer's talk says it failed: the approval still stands. */
 export const ANSWER_UNVOUCHED =
-	"this machine's node did not vouch that it was given at a window of the person's own, which an approval asked with no screen of pi's is taken on, so nothing took the answer: it still waits";
+	"this machine's node did not vouch that it was given at a window of the person's own, which a guarded call's approval is taken on from outside its session, so nothing took the answer: it still waits, for a pick at such a window or, where pi draws its session, a key in its session's window";
 
 /**
  * What the window says of an answer to an approval the session no

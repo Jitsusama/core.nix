@@ -1568,7 +1568,8 @@ function diskOf(paths: readonly string[]): Disk {
 describe("a fence whose working folder holds a repository", () => {
 	// A World node starts its lanes in /world, beside world.git. git runs
 	// the settings and hooks there at the next commit, outside the fence.
-	const home = "/home/worker";
+	// A home no machine holds, so no machine's own settings are read for it.
+	const home = "/home/someone";
 	const git = "/world/world.git";
 	const own = `${git}/worktrees/zone`;
 	const disk = diskOf([

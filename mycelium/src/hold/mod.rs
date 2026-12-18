@@ -136,6 +136,16 @@ pub struct Held {
     pub windows: Vec<Window>,
 }
 
+impl Held {
+    /// The process of the program it runs, or none while it is
+    /// parked, when it runs none.
+    #[must_use]
+    pub fn program(&self) -> Option<i32> {
+        let program = i32::try_from(self.pid).ok();
+        program.filter(|program| *program > 1 && !self.parked)
+    }
+}
+
 /// A terminal's size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {

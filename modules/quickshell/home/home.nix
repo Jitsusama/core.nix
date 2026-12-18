@@ -3,6 +3,7 @@
 [
   "ForYouHolds.qml"
   "Quiet.qml"
+  "launcher/AskChanged.js"
   "launcher/Explainer.qml"
   "launcher/Explaining.js"
   "launcher/NowGroups.js"
