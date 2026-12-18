@@ -191,7 +191,7 @@ interface Account {
 let ownAccountForTests: Account | undefined;
 
 /** The account this process runs as, where the platform names one. */
-function ownAccount(): Account | undefined {
+export function ownAccount(): Account | undefined {
 	if (ownAccountForTests) return ownAccountForTests;
 	const uid = process.getuid?.();
 	const gid = process.getgid?.();

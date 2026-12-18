@@ -25,4 +25,6 @@ each in turn, so it reads as the extension's table of contents.
 - `on-top.ts`: what the person put on top, said to every session as a
   standing context.
 - `mission-told.ts`: what the loaded hypha's cell is for and what ends
-  it, or that the hypha states neither, said as a standing context.
+  it, or that the hypha states neither, said as a standing context;
+  one a write other than the hypha tool's changed is not said, and
+  the session is told why.

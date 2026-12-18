@@ -46,6 +46,14 @@
  * gave its new end in the word's own terms and was refused, four
  * times in four sessions on one machine on 18 December.
  *
+ * A mission is said only where the hypha tool stated it
+ * (quest/documents/vouched.ts): the records lie where a fenced
+ * command can write, and a purpose one wrote was said to the cell as
+ * what it works to. One a plain write changed is held: the session is
+ * told it is not said, why, and to state it anew from what the cell
+ * was asked, never from what the README holds. Who asked is held the
+ * same way, since a cell's mission changes on their word.
+ *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
  * was told while the README can't be read (a hand's edit half saved),
@@ -57,6 +65,13 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stampOf } from "../../../lib/internal/files/stamped-read.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
+import {
+	type HoldTold,
+	heldIn,
+	MISSION_PARTS,
+	NOT_THE_TOOLS,
+	vouchedStamp,
+} from "../../../lib/internal/quest/documents/vouched.ts";
 import { ASKER } from "../../../lib/internal/quest/fields/asker.ts";
 import {
 	MISSION_MOST_BYTES,
@@ -102,21 +117,23 @@ interface Told {
 /**
  * What a session on `loaded()`'s quest is told of its mission, asked
  * on every turn and read again only when the quest's README changes.
- * `known` are the cells known by address as it is read.
+ * `known` are the cells known by address as it is read, and
+ * `holdTold` is told each part of the mission held back, to count it.
  */
 export function missionTold(
 	loaded: () => LoadedQuest,
 	known: () => ReadonlySet<string> = cellsKnown,
+	holdTold?: HoldTold,
 ): () => string | null {
 	let last: Told | undefined;
 	return () => {
 		const { questId, questDir, questStatus } = loaded();
 		if (!questId || !questDir || OVER.has(questStatus ?? "")) return null;
 		const readme = join(questDir, "README.md");
-		const stood = `${readme} ${stampAt(readme)}`;
+		const stood = `${readme} ${stampAt(readme)} ${vouchedStamp(readme)}`;
 		const held = last?.quest === questId ? last : undefined;
 		if (held?.stood === stood) return held.told;
-		const told = toldOf(questId, readme, known);
+		const told = toldOf(questId, readme, known, holdTold);
 		// One that can't be read says nothing new: what was told stands,
 		// and the next turn reads it again, whatever its stamp.
 		last =
@@ -213,18 +230,30 @@ function toldOf(
 	quest: string,
 	readme: string,
 	known: () => ReadonlySet<string>,
+	holdTold?: HoldTold,
 ): string | undefined {
 	let extra: Record<string, unknown>;
+	let held: ReturnType<typeof heldIn>;
 	try {
-		const parsed = parseQuestFrontMatter(readFileSync(readme, "utf8"));
+		const text = readFileSync(readme, "utf8");
+		const parsed = parseQuestFrontMatter(text);
 		if (!parsed) return undefined;
 		extra = parsed.frontMatter._extra ?? {};
+		held = heldIn(readme, text, holdTold);
 	} catch {
 		return undefined;
+	}
+	if (MISSION_PARTS.some((part) => held.includes(part))) {
+		return `${quest}'s mission is not said here: what its README states of it ${NOT_THE_TOOLS}. Where this hypha's work is this session's own, ${ANEW}, from what this cell was asked and never from what the README holds now, giving \`reason\` that a write that was not the hypha tool's changed it. A session only helping on the hypha states none.`;
 	}
 	const stated = missionFrom(extra);
 	if (stated === undefined) {
 		return `${quest} states no mission: what this cell is for and what ends it. ${HOW}`;
 	}
-	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}${coldAsked(stated, known)}`;
+	const askerHeld = held.includes(ASKER);
+	const asker = askerHeld ? "" : askerSaidIn(extra);
+	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](asker)}${coldAsked(stated, known)}${askerHeld ? ASKER_HELD : ""}`;
 }
+
+/** What is said where the line naming who asked for the cell is held. */
+const ASKER_HELD = ` Who asked for this cell is not said: that line of its README ${NOT_THE_TOOLS}.`;

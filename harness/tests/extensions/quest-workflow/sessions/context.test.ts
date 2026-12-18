@@ -1,9 +1,17 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	QUEST_CONTEXT,
 	renderQuestContext,
+	titleHeld,
 } from "../../../../extensions/quest-workflow/context.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
+import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import type { Hold } from "../../../../lib/internal/quest/documents/vouched.ts";
+import { fakePi } from "../../../support/fake-pi.ts";
+import { fakeCtx, succeeded } from "../_helpers.ts";
 
 function loaded(documentId?: string) {
 	const state = createQuestState({ questsRoot: "/quests" });
@@ -44,6 +52,38 @@ describe("renderQuestContext", () => {
 		const said = `${renderQuestContext(loaded("PLAN-1"))} ${QUEST_CONTEXT.changed(null)}`;
 
 		expect(said).not.toMatch(/quest|loaded|driving|build/i);
+	});
+
+	it("says the title the hypha tool wrote, and not one a plain write changed, saying why", async () => {
+		const root = mkdtempSync(join(tmpdir(), "context-title-"));
+		try {
+			const state = createQuestState({ questsRoot: join(root, "quests") });
+			const run = (params: Parameters<typeof handle>[3]) =>
+				handle(state, fakePi(), fakeCtx(root), params);
+			succeeded(await run({ action: "create", title: "Spend Less" }));
+			const holds: Hold[] = [];
+			const held = titleHeld((hold) => holds.push(hold));
+			const said = () => renderQuestContext(state, held(state)) ?? "";
+			const written = said();
+
+			const readme = join(state.questDir ?? "", "README.md");
+			writeFileSync(
+				readme,
+				readFileSync(readme, "utf8").replace("# Spend Less", "# Spend It All"),
+			);
+			const changed = said();
+			succeeded(await run({ action: "retitle", title: "Spend Less Still" }));
+
+			expect(written).toContain("Title: Spend Less.");
+			expect(changed).toContain(
+				"Its title is not said: the title in its README was changed by a write that was not this machine's hypha tool's, as a command's or a hand's edit is, so nothing here vouches for it; `hypha retitle` writes it again, from what this session knows of the work.",
+			);
+			expect(changed).not.toContain("Title:");
+			expect(said()).toContain("Title: Spend Less Still.");
+			expect(holds).toEqual([{ hypha: state.questId, part: "title" }]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("is nothing when the session extends no hypha", () => {
