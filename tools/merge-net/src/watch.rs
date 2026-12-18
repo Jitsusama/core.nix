@@ -44,6 +44,7 @@ pub mod over;
 mod settling;
 mod tip;
 mod trailing;
+pub mod unasked;
 mod unwatched;
 use settling::Job;
 pub use settling::Settler;

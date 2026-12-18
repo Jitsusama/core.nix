@@ -168,6 +168,36 @@ fn a_failure_that_comes_back_is_not_counted_and_runs_here() {
 }
 
 #[test]
+fn a_failure_made_where_no_daemon_answered_is_not_counted_there_and_runs_here() {
+    let state = Scratch::named("elsewhere-unasked-there");
+    let plan = counting(&state);
+    let said = said_with(Some(("code", "1")));
+    // Nix's own last line of 52 runs on 18 December, word for word.
+    let log = "nix-offload: no builder is lent, so this builds here\n\
+               error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+               Connection refused\n";
+    let back = Some((said.as_str(), log, FAILED));
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "a failure of a machine that couldn't ask nix was counted as the test's: {lines:?}"
+    );
+    assert!(
+        says(
+            &lines,
+            "isn't counted, since the nix store on machine-one couldn't be reached at its \
+             socket, so it built nothing; it runs here"
+        ),
+        "why the failure isn't counted wasn't said: {lines:?}"
+    );
+    assert!(
+        !failed_at(&state.root, COMMIT, CHECK) && !state.root.join("log").exists(),
+        "a failure the machine made was kept as one counted there, or its log as the test's"
+    );
+}
+
+#[test]
 fn a_failure_is_counted_where_the_plan_counts_reds_there() {
     let state = Scratch::named("elsewhere-red-there");
     let plan = counting(&state);
