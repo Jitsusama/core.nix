@@ -260,6 +260,14 @@ says of it only
 in`, the count and no id. Where none does, the tag stands as an id
 the index doesn't hold does.
 
+`quest` may be the id of a document too, as a plan's:
+`{"Hypha": {"quest": "PLAN-20261116-HOVERS"}}` is answered with the
+record of the one hypha whose record names a document by it, as an
+ask by that hypha's id is. Each record held is looked through for
+it, a cost only an ask by a document's id pays. Where two records
+name it, and where none does, it is answered as an id the index
+doesn't hold is.
+
 A kept document stays where it is, and the record says it is there,
 for its reader to ask whoever owns the quest. A later node may keep
 one for a reason not listed here, which a reader takes as kept all

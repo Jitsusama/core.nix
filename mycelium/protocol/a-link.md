@@ -3053,6 +3053,12 @@ The lines are:
     it. Known wrong: two machines may each hold a different quest
     whose id ends in one tag, and a node that asks several takes
     the first that answers.
+    The id of a document, as a plan's, is a word of the same kind:
+    the answering end asks its node which hypha's record names a
+    document by it, judges and answers by that hypha's id, and the
+    asking end's node takes only a record that names the document.
+    An end or a node from before this refuses one as an id shaped
+    as no hypha's.
     Where `document` is a view's word, `open`, the answer is the
     quest's open view ([A Quest's Open View](the-socket/hyphae.md#a-quests-open-view)),
     which the other end answers of any quest its node holds, asking
