@@ -702,12 +702,12 @@ async fn no_machine_is_started_at_need_on_two_readings_of_one_word() {
         let held = (&stopping, &mut starting);
         skiff.starts_at_need(&short, &armed, held, &folder).await;
     }
-    tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(
-        asked(dir.path()),
-        None,
-        "three readings of one word ask nothing"
+        starting.asks.out(Instant::now(), |_| false),
+        0,
+        "three readings of one word begin no start"
     );
+    assert_eq!(asked(dir.path()), None, "and its provider is asked nothing");
     skiff.store.put_machine(&heron(2)).expect("heron is kept");
     let held = (&stopping, &mut starting);
     skiff.starts_at_need(&short, &armed, held, &folder).await;
