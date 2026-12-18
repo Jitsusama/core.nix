@@ -27,6 +27,8 @@
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
 //!   and told by the node started again.
+//! - `unended.rs`: a carry a stopped run of the node told and kept
+//!   no end of, kept as failed by the node started again.
 //! - `own_failed.rs`: the failed carries a run of the node holds in
 //!   memory: its own to tell of, and the minute of each the limits
 //!   paced again.
@@ -85,6 +87,7 @@ mod sworn_beside;
 pub(super) mod together;
 mod told;
 mod told_beside;
+mod unended;
 mod whys;
 
 /// What the node's one answer says of two asks answered elsewhere.

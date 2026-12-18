@@ -68,6 +68,23 @@ session is, and, once subagents join the first stage, where it
 isn't, with `--no-approve` and only extensions from the
 install. Otherwise they load what they are told, as before.
 
+An unisolated child is started as a plain pi, which reads the
+person's settings, so it loads what its session loads only
+where the session loaded from those. A session started with
+`--no-extensions` and each extension named on its command
+line, as a cloud machine's launcher starts one, loads nothing
+its settings name. So its unisolated child is started the same
+way (`as-started.ts`): with `--no-extensions`, and each
+extension and skill the session's command line named, before
+the job's own. A job there that names one tool an extension
+registers, such as a gateway's read, then has that tool and no
+other. This holds only where the children run unfenced, since
+what a command line names is held to no folder the fence
+keeps; a fenced session's refusal says to ask for the subagent
+from a session that runs unfenced. A session started without
+`--no-extensions`, and a conversation in a host, start their
+children as before.
+
 The tool returns:
 
 ```ts

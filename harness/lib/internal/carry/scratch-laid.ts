@@ -80,6 +80,7 @@ import {
 	WHY,
 	whyNotLaid,
 } from "./scratch-goes.ts";
+import { plainNameOf } from "./scratch-gzipped.ts";
 import {
 	KEEP_NAME,
 	KEEP_READ,
@@ -148,13 +149,14 @@ export interface Laying {
 /**
  * The name of the archive `handover` says its scratch came in, beside
  * the done file, or nothing where it says none: only the one name a
- * carry of its session writes is taken, whatever else it says.
+ * carry of its session writes is taken, or that name as one crosses
+ * gzipped (scratch-gzipped.ts), whatever else it says.
  */
 export function archiveNamedIn(handover: Handover): string | undefined {
-	const { scratch } = handover;
-	if (!isRecord(scratch)) return undefined;
-	return scratch.file === scratchArchiveOf(handover.session)
-		? scratch.file
+	const file = isRecord(handover.scratch) ? handover.scratch.file : undefined;
+	if (typeof file !== "string") return undefined;
+	return plainNameOf(file) === scratchArchiveOf(handover.session)
+		? file
 		: undefined;
 }
 

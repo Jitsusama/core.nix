@@ -2302,7 +2302,7 @@ pub(crate) mod tests {
             (4000, 6000),
         );
         let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
-        // What it waits on is how it does, and no more than that.
+        // What it waits on is told at a pace, as its step is.
         let waits = |busy: bool| session("O", json!({"busy": busy, "waits": [{"job": "j7"}]}));
         let waited = turn(vec![waits(true)], (7000, 3000));
         let after = turn(vec![waits(false)], (8000, 2000));
@@ -2335,14 +2335,14 @@ pub(crate) mod tests {
                 None,
                 (Tier::Rows, true),
                 (Tier::Rows, true),
-                Some((Tier::Light, Vec::new())),
+                None,
                 None,
                 (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
-             with the rows; what one waits on is made light, no row moved; \
+             with the rows; what one waits on makes nothing; \
              one that stops working and folds nothing makes nothing; one out \
              of reach, the rows laid the ones \
              served, has only what is told at once made; and the whole making \
@@ -2350,9 +2350,9 @@ pub(crate) mod tests {
         );
         assert_eq!(
             left,
-            [false, true, false, false, false, true, false, false],
-            "and only the step and the one that stopped working and folded \
-             nothing are said left to the watch's pace"
+            [false, true, false, false, true, true, false, false],
+            "and only the step, what one waits on and the one that stopped \
+             working and folded nothing are said left to the watch's pace"
         );
         assert_eq!(
             [&folded, &begun, &away].map(drawn),
@@ -4751,7 +4751,10 @@ pub(crate) mod tests {
         };
         let paths = ["spared", "whole"].map(|name| paths_in(&named(name)));
         let said = ["tide", "parked", "ended", "busy"].map(Value::from);
-        let others = [json!(7), json!(true), Value::Null];
+        // A job waited on long past its time among them, which marks
+        // its cell stuck.
+        let late = json!([{"job": "j7", "until": 1_000}]);
+        let others = [json!(7), json!(true), late, Value::Null];
         let keys = ["a", "far", "lost", "park", "done"].map(|key| format!("session:{key}"));
         let fields = crate::weighed::PACED.iter().chain(&crate::weighed::STANDS);
         let (mut spared, mut unspared, mut differ) = (0, Vec::new(), Vec::new());

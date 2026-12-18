@@ -6,10 +6,17 @@ import {
 	refusedAway,
 	refusedInside,
 	runsPi,
+	spawnDefaulted,
 	spawnFenced,
 	spawnSettled,
 } from "../../../../extensions/quest-workflow/verbs/spawn-stage.ts";
-import { declarationSettled } from "../../../../lib/internal/fence/fence-declaration.ts";
+import {
+	declarationSettled,
+	fenceDeclared,
+	noneAsked,
+	undeclaredRuns,
+} from "../../../../lib/internal/fence/fence-declaration.ts";
+import { declaredSandbox } from "../../../../lib/internal/fence/fence-lifted.ts";
 import {
 	joinSpawns,
 	listForStage,
@@ -196,6 +203,92 @@ describe("the fence a started spawn claims and is handed", () => {
 			claim: staged,
 			sandbox: undefined,
 		});
+	});
+});
+
+// Red for the default: on 18 December every live agent session on the
+// person's own machine ran its commands outside the fence as the
+// person's account, and each spawn there started another the same way.
+describe("a spawn nobody declared a fence for, on the person's own machine", () => {
+	const here = { questId: "QEST-1", listed: false, held: false, here: true };
+	// As a spawn reads it before the stage takes spawns: no word on the
+	// call or its hypha, under a spawner in no sandbox.
+	const undeclared = () => {
+		const runs = undeclaredRuns({ parent: {}, staged: false });
+		const read = fenceDeclared(undefined, undefined, runs);
+		if (!read.ok) throw new Error(read.refusal);
+		return read.declaration;
+	};
+	const startedWith = (
+		spawn: Parameters<typeof spawnDefaulted>[1],
+		room: boolean,
+	) => {
+		const declaration = spawnDefaulted(undeclared(), spawn, room);
+		const { claim, sandbox } = spawnFenced(declaration, spawn, "linux");
+		return { claim, env: declaredSandbox(sandbox) };
+	};
+
+	it("starts a fresh pi in the agent fence, with the mark that keeps it, and claims it", () => {
+		expect(undeclared(), "what it ran before the default").toEqual(unfenced);
+		expect(startedWith(here, false)).toEqual({
+			claim: declared,
+			env: { PI_SANDBOX: "fence", PI_FENCE_DECLARED: "1" },
+		});
+		expect(
+			startedWith({ ...here, held: true }, false).env,
+			"held by this machine's node",
+		).toEqual({ PI_SANDBOX: "fence", PI_FENCE_DECLARED: "1" });
+	});
+
+	it("changes nothing on a room, whose launcher fences its own sessions", () => {
+		expect(startedWith(here, true)).toEqual({ claim: unfenced, env: {} });
+	});
+
+	it("changes nothing for a reopen, a start on another machine or a command that isn't pi", () => {
+		for (const spawn of [
+			{ ...here, resuming: session },
+			{ ...here, command: `pi --session ${session}` },
+			{ ...here, held: true, here: false },
+			{ ...here, command: "bash" },
+		]) {
+			expect(startedWith(spawn, false), JSON.stringify(spawn)).toEqual({
+				claim: unfenced,
+				env: {},
+			});
+		}
+	});
+
+	it("leaves what was declared, and a strict spawner's child, as they were", () => {
+		const strict = { kind: "strict", from: "default" } as const;
+		const quest = { kind: "strict", from: "quest" } as const;
+		for (const said of [declared, strict, quest]) {
+			expect(spawnDefaulted(said, here, false)).toBe(said);
+		}
+	});
+
+	it("starts with none where its starter says none and why", () => {
+		const asked = { quest: undefined, inside: undefined };
+		expect(noneAsked("none", { ...asked, why: " needs gcloud " })).toEqual({
+			ok: true,
+			why: "needs gcloud",
+		});
+		expect(noneAsked("fence", { ...asked, why: "x" })).toBeUndefined();
+		expect(noneAsked(undefined, { ...asked, why: "x" })).toBeUndefined();
+	});
+
+	it("refuses none with no why, from inside a sandbox, or over a fence its hypha declares", () => {
+		const asked = { why: "needs gcloud", quest: undefined, inside: undefined };
+		const refusal = (read: ReturnType<typeof noneAsked>) =>
+			read && !read.ok ? read.refusal : "";
+		expect(refusal(noneAsked("none", { ...asked, why: "  " }))).toContain(
+			"needs its why, in reason",
+		);
+		expect(refusal(noneAsked("none", { ...asked, inside: "fence" }))).toContain(
+			"starts nothing outside one",
+		);
+		expect(refusal(noneAsked("none", { ...asked, quest: "strict" }))).toContain(
+			"never loosens",
+		);
 	});
 });
 

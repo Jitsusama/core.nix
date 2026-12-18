@@ -230,6 +230,7 @@ export async function startReviewer(
 			systemPrompt: options.systemPrompt,
 			isolated: options.isolated,
 			ignoreProject: options.ignoreProject,
+			namedExtensionsOnly: options.namedExtensionsOnly,
 			...(extraExtensions.length > 0 ? { extraExtensions } : {}),
 			...(extraSkills.length > 0 ? { extraSkills } : {}),
 		}),
@@ -330,6 +331,7 @@ export async function runReviewer(
 		systemPrompt: options.systemPrompt,
 		isolated: options.isolated,
 		ignoreProject: options.ignoreProject,
+		namedExtensionsOnly: options.namedExtensionsOnly,
 		...(extraExtensions.length > 0 ? { extraExtensions } : {}),
 		...(extraSkills.length > 0 ? { extraSkills } : {}),
 	});
@@ -505,6 +507,14 @@ export interface SubagentJob {
 	 */
 	readonly ignoreProject?: boolean;
 	/**
+	 * When true, the subprocess loads no extension its
+	 * settings name, or that pi finds or builds in
+	 * (`--no-extensions`), even when not isolated: only
+	 * `extraExtensions` load, as in a session started
+	 * that way.
+	 */
+	readonly namedExtensionsOnly?: boolean;
+	/**
 	 * Variables the subprocess takes on top of the session's,
 	 * such as `PI_SANDBOX`, given as it starts.
 	 */
@@ -596,6 +606,7 @@ export async function runSubagent(opts: {
 		...(job.systemPrompt ? { systemPrompt: job.systemPrompt } : {}),
 		...(job.isolated ? { isolated: true } : {}),
 		...(job.ignoreProject ? { ignoreProject: true } : {}),
+		...(job.namedExtensionsOnly ? { namedExtensionsOnly: true } : {}),
 		...(job.env === undefined ? {} : { env: job.env }),
 		...(extraExtensions.length > 0 ? { extraExtensions } : {}),
 		...(extraSkills.length > 0 ? { extraSkills } : {}),

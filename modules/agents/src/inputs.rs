@@ -2296,7 +2296,9 @@ mod tests {
     }
 
     /// Each way a field is said of a session in the cases below: the
-    /// words a state or a standing may say, and what is no word.
+    /// words a state or a standing may say, and what is no word, a job
+    /// waited on long past its time among them, which marks a cell
+    /// stuck (standing.rs's `late`).
     fn ways() -> Vec<Value> {
         let said = [
             "unreachable",
@@ -2311,6 +2313,7 @@ mod tests {
             json!(true),
             json!(false),
             json!({"now": 9}),
+            json!([{"job": "j7", "label": "cargo test", "until": 1_799_000_000_000_i64}]),
             json!(7),
             Value::Null,
         ];

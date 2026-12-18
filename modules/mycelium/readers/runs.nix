@@ -89,6 +89,8 @@ let
   opened = lib.filter (lib.hasPrefix "runs/") (
     cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced
   );
+  # The rows that open a run of a word no road here is named by.
+  unnamed = lib.filter (row: !lib.elem (lib.elemAt (lib.splitString "/" row) 1) words) opened;
   # The longest a round can take, as the changes reader's is counted
   # (default.nix), with one program a word.
   longest = 30 + 75 * lib.length realms + 65 * lib.length words;
@@ -129,7 +131,16 @@ in
       for cells, a round as soon as the folder moves; which cells may
       sense it is `senses`' to say, so `runs/WORD` is opened there
       too. The reader reads as the account does, so open a road only
-      to cells that could read its folder themselves. A word is a
+      to cells that could read its folder themselves. What is told
+      is the folder's word and no proof of what ran: whoever may
+      write there can say any end under any name. A file is read as
+      it stands, so a road that lets a name be laid a second time
+      takes the first run's file away before it does, or a cell is
+      told the earlier run's end as the later's. The source says no
+      word that stays on this machine and the reader asks every
+      realm the machine has a node in, so a road is named only where
+      how its runs ended may be told in each of them and to a machine
+      this one made. A word is a
       lowercase letter, then up to 31 lowercase letters, digits and
       `-`, and at most sixteen are named. None by default, and with
       none nothing is said or read.
@@ -170,16 +181,35 @@ in
   };
 
   # Said at the switch where the nodes read no name and no row opens a
-  # run, since nothing else says why the source is unsaid.
-  warnings = lib.optional (words != [ ] && !names.reads && opened == [ ]) (
-    "jitsusama.mycelium.readers.runs.roads names ${lib.concatStringsSep ", " words}, "
-    + "but the mycelium this machine's nodes are built from reads no level said as `name` "
-    + "(no such line in its ${names.levels}), so no run is sensed by its name here: the "
-    + "`runs` source is left unsaid and `runs/WORD/NAME` is refused at the want until "
-    + "`nodeFrom`, or the mycelium the machine is built from, is one that reads it."
-  );
+  # run, since nothing else says why the source is unsaid; and where a
+  # run is opened on a machine whose manager makes no rounds, since a
+  # cell there would sense one and be told nothing.
+  warnings =
+    lib.optional (said && opened != [ ] && !pkgs.stdenv.hostPlatform.isLinux) (
+      "jitsusama.mycelium.senses opens ${lib.concatStringsSep ", " opened}, but the runs reader "
+      + "makes its rounds by systemd, which this machine doesn't run: a cell that senses a run "
+      + "here is taken and told nothing."
+    )
+    ++ lib.optional (words != [ ] && !names.reads && opened == [ ]) (
+      "jitsusama.mycelium.readers.runs.roads names ${lib.concatStringsSep ", " words}, "
+      + "but the mycelium this machine's nodes are built from reads no level said as `name` "
+      + "(no such line in its ${names.levels}), so no run is sensed by its name here: the "
+      + "`runs` source is left unsaid and `runs/WORD/NAME` is refused at the want until "
+      + "`nodeFrom`, or the mycelium the machine is built from, is one that reads it."
+    );
 
   assertions = [
+    # A row of a word no road is named by fits no shape the source
+    # says, and with no road named the source isn't said at all; either
+    # way the node reads the row as no unit and shuts every unit over
+    # it. A machine that says the source another way, in `senses`
+    # itself, opens what it likes.
+    {
+      assertion = (words == [ ] && cfg.senses.sources ? runs) || unnamed == [ ];
+      message = "jitsusama.mycelium.senses opens ${lib.concatStringsSep ", " unnamed}, and jitsusama.mycelium.readers.runs.roads names no road by that word (it names ${
+        if words == [ ] then "none" else lib.concatStringsSep ", " words
+      }), so the table would name a unit of `runs` its source doesn't say, which shuts every unit: name the road with the folder it lays its ended runs in, or take the row out.";
+    }
     # A row of a source the table doesn't say is one the node reads as no
     # unit, and it shuts every unit over one, so a machine that opens a
     # run where its nodes read no name is refused as it is built.
