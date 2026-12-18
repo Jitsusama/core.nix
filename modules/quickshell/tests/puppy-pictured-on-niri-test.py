@@ -678,30 +678,28 @@ def test_her_window_is_taken_as_she_plays(shell: Shell) -> None:
         heard = Heard(shell)
         shell.as_account(f"niri msg output winit scale {SCALE}")
         time.sleep(3)
-        for title in ("play one", "play two", "play three"):
-            shell.opened(title)
-            shell.as_account("niri msg action set-column-width '33.333%'")
-            time.sleep(1)
-        taken = shell.opened("the played row")
+        shell.opened("the strolled row's neighbour")
+        shell.as_account("niri msg action set-column-width '33.333%'")
+        time.sleep(1)
+        taken = shell.opened("the strolled row")
+        shell.as_account("niri msg action set-column-width '66.667%'")
+        time.sleep(1)
         say_letters(shell, 1)
-        waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the played window")
-        level = f"qs -p {shell.folder} ipc call cat level"
-        for kind in ("yarn", "hop", "pounce"):
-            for _ in range(40):
-                shell.send_key("F24")
-                if shell.as_account(level).strip() == "typing":
-                    break
-                time.sleep(0.25)
-            note(f"p level: {shell.as_account(level).strip()}, asking {kind}")
-            shell.as_account(f"qs -p {shell.folder} ipc call cat next {kind}")
-            if waited(
-                heard,
-                lambda at: bool(at and (at.get("walk") or {}).get("play")),
-                40 + 20 * SLOW,
-                f"she is at the {kind} on the played window's top",
-            ):
-                break
-        note(f"p at play: {label(heard.last)}")
+        waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the strolled window")
+        seat = heard.now()
+        home = seat["x"] if seat else 0
+        note(f"p sat at {home}: {label(heard.last)}")
+
+        # Her own stroll as he types, asked of nothing (6W73HG, 2026-12-18): off her seat
+        # on her own top, her window still the keys'.
+        def strolled(at: Json | None) -> bool:
+            return bool(at and at["window"] == taken["id"] and abs(at["x"] - home) >= 40)  # noqa: PLR2004
+
+        deadline = time.monotonic() + 420
+        while time.monotonic() < deadline and not strolled(heard.now()):
+            shell.send_key("F24")
+            time.sleep(0.25)
+        note(f"p strolled {strolled(heard.last)}: {label(heard.last)} x={(heard.last or {}).get('x')}")
         shell.as_account("niri msg action consume-or-expel-window-left")
         burst(shell, heard, "p1-taken-as-she-plays", lies(1, 300), 30 + 30 * SLOW)
         time.sleep(2)
