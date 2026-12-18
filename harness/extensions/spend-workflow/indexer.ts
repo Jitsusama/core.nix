@@ -275,7 +275,7 @@ export async function indexSessionLogs(
 	saveWatermarks(watermarkPath, marks);
 	pruneCarried(folder);
 	await keepRoles(store, logs);
-	await keepMoves(store, logs);
+	await keepMoves(store, logs, signal === undefined ? {} : { signal });
 	return {
 		files,
 		scanned,

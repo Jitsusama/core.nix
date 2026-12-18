@@ -61,12 +61,14 @@ const MOVE_CHUNK_BYTES = 64 * 1024;
 
 /**
  * How much of the logs one pass reads for moves. A pass runs in a
- * session's own process, between its turns, and the first pass of a
- * harness that reads moves meets every such log unread; at this much
- * a pass, that reading is a fraction of a second each, and the pass
- * after carries on from where this one stopped.
+ * session's own process, between its turns, and reads a log in one
+ * go; the first pass of a harness that reads moves meets every such
+ * log unread. At this much a pass that reading is under a tenth of a
+ * second each, by the 190 MiB a second a log was measured read at
+ * (lib/internal/session/rollover.ts), and the pass after carries on
+ * from where this one stopped.
  */
-export const MOVES_PASS_BYTES = 64 * 1024 * 1024;
+export const MOVES_PASS_BYTES = 16 * 1024 * 1024;
 
 /** What every line that says a move holds, looked for before a line is read as an entry. */
 const MOVE_WORD = Buffer.from(DRIFT_ENTRY, "utf8");
@@ -185,6 +187,9 @@ function moveOfLog(
 		const log = statSync(path);
 		// Opening anything but a plain file could wait on it for good.
 		if (!log.isFile()) return undefined;
+		// Nothing added since it was read: not opened, as most are not,
+		// since every such session's log is asked after at every pass.
+		if (from === log.size) return undefined;
 		// A log shorter than what was read of it is another under its
 		// name, and is read from its top.
 		const start = from <= log.size ? from : 0;
@@ -204,30 +209,43 @@ function moveOfLog(
 	}
 }
 
+/** Order two logs newest first, by the names their sessions' starts gave them. */
+function newestFirst(one: StoreLog, other: StoreLog): number {
+	if (one.name === other.name) return 0;
+	return one.name < other.name ? 1 : -1;
+}
+
 /**
  * Read on, for a move up, the log of each session among `logs` that
  * was started under a role it could be moved up from and that the
  * ledger holds no move of, and keep how far each is read and the move
- * where its log says one. It reads `passBytes` of them at most, to
+ * where its log says one. It reads `pass.bytes` of them at most, to
  * the end of the line that takes it there: the pass after reads on.
+ * The newest logs are read first, a log being named for when its
+ * session began, so a move made today is kept ahead of the logs from
+ * before moves were read, which hold none. Between two logs it lets
+ * the session's own work in, and it reads no further once
+ * `pass.signal` fires, keeping what it had read.
  */
 export async function keepMoves(
 	store: Pick<TurnStore, "movesUnread" | "recordMoves">,
 	logs: readonly StoreLog[],
-	passBytes: number = MOVES_PASS_BYTES,
+	pass: { readonly bytes?: number; readonly signal?: AbortSignal } = {},
 ): Promise<void> {
 	const unread = new Map<string, number>();
 	for (const { sessionId, role, read } of await store.movesUnread()) {
 		if (role !== MOVED_UP_TO) unread.set(sessionId, read);
 	}
-	const fill: Fill = { left: passBytes };
+	const fill: Fill = { left: pass.bytes ?? MOVES_PASS_BYTES };
 	const kept: MoveRead[] = [];
-	for (const { path, name } of logs) {
-		if (fill.left <= 0) break;
-		const from = unread.get(name);
-		if (from === undefined) continue;
-		const said = moveOfLog(path, from, fill);
+	const toRead = logs.filter(({ name }) => unread.has(name)).sort(newestFirst);
+	for (const { path, name } of toRead) {
+		if (fill.left <= 0 || pass.signal?.aborted) break;
+		const before = fill.left;
+		const said = moveOfLog(path, unread.get(name) ?? 0, fill);
 		if (said !== undefined) kept.push({ sessionId: name, ...said });
+		// Only after a log that was read: one not opened held nothing up.
+		if (fill.left < before) await new Promise((next) => setImmediate(next));
 	}
 	await store.recordMoves(kept);
 }

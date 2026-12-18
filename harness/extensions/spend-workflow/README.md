@@ -373,10 +373,15 @@ started under (`keepMoves` in [`roles.ts`](roles.ts)):
   holds no move, from where the pass before stopped to its last whole
   line, and keeps how far that is as `sessions.moves_read`. Only a
   line that holds the entry's name is read as an entry.
-- **A bounded amount a pass.** A pass reads 64 MiB of such logs at
-  most, to the end of the line that takes it there, and the next
-  reads on: the first pass of a harness that keeps moves meets every
-  such log unread.
+- **A bounded amount a pass, newest first.** A pass reads 16 MiB of
+  such logs at most, to the end of the line that takes it there, and
+  the next reads on: the first pass of a harness that keeps moves
+  meets every such log unread. It reads the newest logs first, by
+  the names their sessions' starts gave them, so a move made today
+  is kept ahead of the logs from before moves were read. A log with
+  nothing added since it was read is not opened, the session's own
+  work is let in between two logs, and a pass that is stopped reads
+  no further and keeps what it had read.
 - **Once.** A row that holds a move keeps it and its log is read for
   no other, as a session is moved once.
 - **A log that continues a moved one's says the same move.** A roll

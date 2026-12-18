@@ -246,11 +246,9 @@ describe("a log read for its session's move", () => {
 	/** What a pass keeps of the one log `name`, read so far to `read`. */
 	async function readFrom(name: string, read = 0, passBytes?: number) {
 		const { store, recorded } = kept([{ sessionId: name, role: "find", read }]);
-		await keepMoves(
-			store,
-			[{ path: join(root, "work", name), name }],
-			passBytes,
-		);
+		await keepMoves(store, [{ path: join(root, "work", name), name }], {
+			...(passBytes === undefined ? {} : { bytes: passBytes }),
+		});
 		return recorded;
 	}
 
@@ -355,8 +353,49 @@ describe("a log read for its session's move", () => {
 		expect(recorded, "what was kept").toEqual([]);
 	});
 
+	// A log is named for when its session began, so the names say which
+	// is newest: a move made today is not read behind every old log.
+	it("reads the newest logs first, where a pass has not the fill for them all", async () => {
+		const names = [
+			"2026-12-01T08-00-00-000Z_a.jsonl",
+			"2026-12-17T08-00-00-000Z_b.jsonl",
+		];
+		for (const name of names) log(name, [...FOUND, movedUp(3)]);
+		const { store, recorded } = kept(
+			names.map((sessionId) => ({ sessionId, role: "find", read: 0 })),
+		);
+
+		await keepMoves(
+			store,
+			names.map((name) => ({ path: join(root, "work", name), name })),
+			{ bytes: 1 },
+		);
+
+		expect(
+			recorded.map(({ sessionId }) => sessionId),
+			"the logs read",
+		).toEqual(["2026-12-17T08-00-00-000Z_b.jsonl"]);
+	});
+
+	it("reads no log once its pass is stopped, and keeps what it had read", async () => {
+		log("found.jsonl", [...FOUND, movedUp(3)]);
+		const { store, recorded } = kept([
+			{ sessionId: "found.jsonl", role: "find", read: 0 },
+		]);
+		const stopped = new AbortController();
+		stopped.abort();
+
+		await keepMoves(
+			store,
+			[{ path: join(root, "work", "found.jsonl"), name: "found.jsonl" }],
+			{ signal: stopped.signal },
+		);
+
+		expect(recorded, "what was kept").toEqual([]);
+	});
+
 	it("stops a pass that has read its fill at a line's end, and the next reads on", async () => {
-		const names = ["one.jsonl", "two.jsonl"];
+		const names = ["two.jsonl", "one.jsonl"];
 		for (const name of names) {
 			// Each line longer than one read of the file.
 			writeFileSync(
@@ -372,22 +411,22 @@ describe("a log read for its session's move", () => {
 			names.map((sessionId) => ({ sessionId, role: "find", read: 0 })),
 		);
 
-		await keepMoves(first.store, logs, 1);
+		await keepMoves(first.store, logs, { bytes: 1 });
 
 		const lineBytes = statSync(logs[0]?.path ?? "").size / 2;
 		expect(first.recorded, "the first pass").toEqual([
-			{ sessionId: "one.jsonl", read: lineBytes },
+			{ sessionId: "two.jsonl", read: lineBytes },
 		]);
 
 		const next = kept([
-			{ sessionId: "one.jsonl", role: "find", read: lineBytes },
-			{ sessionId: "two.jsonl", role: "find", read: 0 },
+			{ sessionId: "two.jsonl", role: "find", read: lineBytes },
+			{ sessionId: "one.jsonl", role: "find", read: 0 },
 		]);
 		await keepMoves(next.store, logs);
 
 		expect(next.recorded, "the next pass").toEqual([
-			{ sessionId: "one.jsonl", read: lineBytes * 2 },
 			{ sessionId: "two.jsonl", read: lineBytes * 2 },
+			{ sessionId: "one.jsonl", read: lineBytes * 2 },
 		]);
 	});
 });
