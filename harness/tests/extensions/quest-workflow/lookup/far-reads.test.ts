@@ -1,8 +1,8 @@
 /**
  * A hypha another machine of the realm keeps, read on a machine that
  * names no worker socket: what `show` asks its node's own socket, what
- * the verbs that only read say of one, and that no verb that writes
- * asks a node at all.
+ * the verbs that only read say of one, and that of the verbs that
+ * write only a close asks a node, to say where the hypha is kept.
  */
 
 import { mkdirSync } from "node:fs";
@@ -326,7 +326,6 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		["section", { action: "section", id: QUEST, title: "Summary", body: "x" }],
 		["retitle", { action: "retitle", id: QUEST, title: "Another" }],
 		["mission", { action: "mission", id: QUEST, note: "Mine.", until: "done" }],
-		["conclude", { action: "conclude", id: QUEST }],
 		["reparent", { action: "reparent", id: QUEST, leading: "null" }],
 	] as const)(
 		"asks its node nothing for %s, which writes",
@@ -338,6 +337,17 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 			expect(asked).toEqual([]);
 		},
 	);
+
+	it("asks its node of a close only where the hypha is kept, and says so", async () => {
+		const { asked, run } = await machine();
+
+		const answer = refused(await run({ action: "conclude", id: QUEST }));
+
+		expect(asked).toEqual([{ Hypha: { quest: QUEST } }]);
+		expect(answer.guidance).toContain(
+			`This machine's files hold no record of ${QUEST} («Keep Every Cell Moving»), which is kept on osprey, so nothing here closes it`,
+		);
+	});
 
 	/** What osprey's node answers of the hypha's `documents`, by name. */
 	const holding = (documents: Record<string, unknown>) => (ask: Asked) => ({

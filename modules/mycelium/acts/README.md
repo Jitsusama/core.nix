@@ -108,3 +108,23 @@ and whatever it then holds of the account's can go to any host on the
 list and to no other. So name in `sees` only what the act's hosts may
 be sent, and in `reaches` only hosts trusted with it. What the act
 writes still goes back to whoever asked.
+
+An act that does something before the person or in their name, as
+opening a page on the machine they sit at, names how lately they must
+have written to the session that asks (`typedWithin`), which the
+declaration hands the node as `typed_within_s`. The node then runs it
+only for a session it saw them write to itself, no more than those
+seconds ago, and refuses any other and every strictly fenced asker; the
+person asking at the machine itself is held to no line. Two things count
+as their line: one sent to the session from a surface this machine's
+node proves, and one the session's own pi said typed here where its
+commands are fenced away from it. What does not: a line typed in a
+window joined to a session on another machine, which no program of this
+machine's node sees, so a session elsewhere is vouched only by a line
+sent it from here. The node holds what it saw in memory alone, so after
+it starts again every such act is refused until they next write to its
+asker. A line lets its session ask every act held so for those seconds,
+not the one thing the line was about, so name few; and the proof holds
+against habit and mistake, not against a process of the person's own
+account that no fence holds. A node from before the word leaves the
+whole act out and runs it for no one.

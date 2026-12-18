@@ -248,7 +248,7 @@ function fastest(run, tick) {
 function jumps(to, steps, gaps, bears) {
     const drawn = bears ? JUMPS.both : JUMPS.bag;
     const landed = bears ? Rounds.ALOFT.both : Rounds.ALOFT.bag;
-    const paced = Rounds.gaited(bears);
+    const paced = Rounds.gaited(bears, to);
     const [pushes, flies, lights, gathers] = paced.gallops;
     const calmed = pose => (pose === flies || pose === paced.canters[1] ? pushes
         : pose === lights ? gathers : pose);
@@ -301,8 +301,8 @@ function jumps(to, steps, gaps, bears) {
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
         // One drawing of its gallop's before and after, the one it was in.
         const up = Trots.launched(run.slice(0, off), calmed, tick);
-        const rest = Trots.alit(run.slice(on), long ? land : null,
-            { tick, glass: to.glass ?? 1 });
+        const rest = Trots.strode(Trots.alit(run.slice(on), long ? land : null,
+            { tick, glass: to.glass ?? 1 }), paced);
         for (let nth = 0; nth < rest.length && rest[nth].pose !== calmed(rest[nth].pose);
             nth += 1) {
             rest[nth] = Object.assign({}, rest[nth], { pose: gathers });

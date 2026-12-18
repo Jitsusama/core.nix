@@ -249,7 +249,7 @@ export interface Processes {
 	 */
 	commandsIn?(cgroup: string): readonly string[];
 	/**
-	 * World's push gate's line of walks (gate-line.ts), or nothing where
+	 * A heavy checkout's push gate's line of walks (gate-line.ts), or nothing where
 	 * it keeps none here. A reader that never can leaves it out, with
 	 * `startedBy`, and every walk then holds its place.
 	 */

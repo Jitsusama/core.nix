@@ -89,7 +89,7 @@ asked_enough() {
 		for n in "${!group[@]}"; do
 			at=${out_why[${group[n]}]-}
 			later "${group_at[n]}" "$1" \
-				"${at:-its quest goes whole, and an order of it to $to stands}"
+				"${at:-its hypha goes whole, and an order of it to $to stands}"
 		done
 		return 0
 	fi
@@ -103,7 +103,7 @@ asked_enough() {
 		if [[ "$at" == "$worst" ]]; then
 			pass "$at" "$1" "this program asked it $most times inside thirty minutes"
 		else
-			pass "$at" "$1" "its quest goes whole, and this program asked $worst of it\
+			pass "$at" "$1" "its hypha goes whole, and this program asked $worst of it\
  $most times inside thirty minutes"
 		fi
 	done
@@ -150,7 +150,7 @@ denied() {
 		id=${group[n]}
 		asked_of["$id"]=denied
 		if [[ -n "$went_on" ]]; then
-			later "${group_at[n]}" "$1" "the node told it nothing of its quest's carry, \
+			later "${group_at[n]}" "$1" "the node told it nothing of its hypha's carry, \
 which took $went_on, and it is still on $from"
 		fi
 	done
@@ -188,7 +188,7 @@ fits_again() {
 	done
 	case "$fits" in
 	yes) return ;;
-	no) why="its quest goes whole, and a session of it fits no more, $3" ;;
+	no) why="its hypha goes whole, and a session of it fits no more, $3" ;;
 	*) why="its quest has other sessions on $from than it had, $3" ;;
 	esac
 	fits=no

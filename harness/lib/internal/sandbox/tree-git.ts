@@ -611,7 +611,7 @@ function alone(
  *
  * A push isn't run at all. The repository's hooks are off here, since
  * a sandboxed command can write them, and its pre-push hook is what
- * checks a push: World's takes pushes one at a time and keeps large
+ * checks a push: a heavy checkout's takes them one at a time and keeps large
  * files out. A push without it is worse than none, so it is refused,
  * and runs where the hook is under the sandbox with it (85PKB2 on
  * #2667).

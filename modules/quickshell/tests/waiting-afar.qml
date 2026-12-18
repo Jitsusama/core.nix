@@ -384,17 +384,22 @@ QtObject {
             why: "nothing here waits for it", times: 2 };
         const turned = servedOf([record("sign", {}, { turnedBack: mark })])[0];
         const backs = lists => lists.now.concat(lists.later).map(one => one.back);
-        expect("the record's mark is read: when it was last turned back, why and how often",
+        expect("the record's mark is read: when it was first and last turned back, why and how"
+            + " often",
             [turned.far.turned, item.far.turned,
                 servedOf([record("sign", {}, { turnedBack: { last: "soon" } })])[0].far.turned],
-            [{ last: at + 30 * 60 * 1000, why: mark.why, times: 2 }, null, null]);
+            [{ at: at + 10 * 60 * 1000, last: at + 30 * 60 * 1000, why: mark.why, times: 2 },
+                null, null]);
+        expect("a mark whose first turning back can't be read still serves its row, naming none",
+            servedOf([record("sign", {}, { turnedBack: { at: "once", last: mark.last } })])[0]
+                .far.turned, { at: null, last: at + 30 * 60 * 1000, why: "", times: 1 });
         expect("a done given before it was turned back holds no longer, and its row waits again",
             [Afar.stands(done[item.far.key], turned),
                 ids(Afar.weighed(none, [], [turned], done).now)], [false, ["sign"]]);
         expect("back under his done, saying its session turned it back, why and how often",
             backs(Afar.weighed(none, [], [turned], done)),
             [{ how: "done", at: at, anew: false, changed: [],
-                turned: { why: mark.why, times: 2 } }]);
+                turned: { at: at + 10 * 60 * 1000, why: mark.why, times: 2 } }]);
         expect("the daemon is asked nothing for it, which would send his done again",
             Afar.owed(done, [turned], {}), []);
         const since = Afar.worded({}, turned, "done", at + 31 * 60 * 1000);

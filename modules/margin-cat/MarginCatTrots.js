@@ -424,13 +424,8 @@ function lasts(steps) {
 function launched(up, calmed, tick) {
     const out = up.slice();
     const last = out.length - 1;
-    const begins = at => {
-        let from = at;
-        while (from > 0 && out[from - 1].pose === out[at].pose) {
-            from -= 1;
-        }
-        return from;
-    };
+    const begins = at => out.slice(0, at + 1).reduce((began, step, nth) =>
+        (step.pose === out[at].pose ? began : nth + 1), 0);
     let from = last < 0 ? 0 : begins(last);
     const short = from > 0 && lasts(out.slice(from)) < (TURNS - 0.5) * tick;
     const pose = last < 0 ? null : out[short ? from - 1 : last].pose;
@@ -465,6 +460,28 @@ function alit(rest, land, how) {
         }
     }
     return out;
+}
+
+// Landed, its strides play as it eases (E6N55C, 2026-12-18: "legs turning the whole
+// way down to the stand"), where it had held its gather, as far as eleven frames, until
+// the next push of the gallop its `rest` counts back from its stop: the gather a
+// drawing's hold, then its four in turn, three frames or four each, up to such a push;
+// flat out (`how.gallops`) from its bolt up, upright (`how.canters`) short of it.
+function strode(rest, how) {
+    const [pushes, flies, lights, gathers] = how.gallops;
+    const starts = rest.map((_, at) => at).filter(at => at >= TURNS
+        && rest[at].pose === pushes && rest[at - 1].pose !== pushes);
+    const turns = starts.findIndex((to, nth) => to >= TURNS * (1 + GALLOPS * nth)
+        && to <= (TURNS + 1) * (1 + GALLOPS * nth));
+    const span = turns < 0 ? 0 : starts[turns];
+    const short = TURNS * ((TURNS + 1) * (1 + GALLOPS * turns) - span);
+    const first = at => at - (at < short ? at % TURNS : (at - short) % (TURNS + 1));
+    const drawn = at => (at < short ? at / TURNS : short / TURNS + (at - short) / (TURNS + 1));
+    const bolts = at => Math.abs(rest[at].x - rest[at - 1].x) > BOLTS * how.glass - 0.5;
+    const turned = at => [gathers, pushes, bolts(at) ? flies : how.canters[1], lights][
+        Math.round(drawn(at)) % GALLOPS];
+    return rest.map((step, at) => (at < span
+        ? Object.assign({}, step, { pose: first(at) > 0 ? turned(first(at)) : gathers }) : step));
 }
 
 // Where he is `t` ms into a way's `steps` (way()): his `pose`, `x`, `y` and `facing`,

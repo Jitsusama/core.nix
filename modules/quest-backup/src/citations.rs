@@ -28,7 +28,7 @@ static MENTION: LazyLock<Regex> = LazyLock::new(|| {
 // its record is named in the mycelium's words; a mention under either
 // names its owner.
 static QUEST_ID: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}").expect("the quest id pattern is valid")
+    Regex::new(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}").expect("the hypha id pattern is valid")
 });
 
 /// Which of a quest's attachments its documents' texts cite.

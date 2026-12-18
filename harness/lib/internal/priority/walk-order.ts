@@ -1,6 +1,6 @@
 /**
- * The order walks of World's objects wait in among themselves. It
- * changes with what World's push gate and its callers need first,
+ * The order walks of a heavy checkout's objects wait in among themselves. It
+ * changes with what a heavy checkout's push gate and its callers need first,
  * rather than with the rules of who gets a turn (next-turn.ts).
  */
 
@@ -21,7 +21,7 @@ const AGED = 0;
 const FRESH = 1;
 
 /**
- * How long a walk waits by the class its caller gave World's push gate
+ * How long a walk waits by the class its caller gave a heavy checkout's push gate
  * before it goes ahead of every walk that has waited less, whatever it
  * was given and whatever it walks, so a stream of sooner classes, or of
  * pushes and fetches of main of its own class, can't hold it with no
@@ -36,10 +36,10 @@ const FRESH = 1;
 export const CLASS_HOLDS_FOR_MS = 20 * 60_000;
 
 /**
- * The line, with its walks of World's objects reordered among the
+ * The line, with its walks of a heavy checkout's objects reordered among the
  * places walks hold. First those that have waited past
  * {@link CLASS_HOLDS_FOR_MS} at `now`, by the class their caller gave
- * World's push gate, 0 first (see push-class.ts), less one for each
+ * a heavy checkout's push gate, 0 first (see push-class.ts), less one for each
  * further {@link CLASS_HOLDS_FOR_MS} a walk has waited, so aged walks
  * keep their classes' order and none waits without end: ranking them
  * by class alone would let a stream of aged class-0 walks hold an aged
