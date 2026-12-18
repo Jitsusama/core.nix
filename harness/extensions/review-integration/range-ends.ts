@@ -17,20 +17,36 @@
  * 2. the name as given, a branch or a commit of the checkout's own;
  * 3. origin's as a prefetch keeps it, which is origin's own and is read
  *    in place of a fetch wherever one is kept (`upstream-base.ts`);
- * 4. the one the remote the head was pushed to views, where that is not
- *    origin: the base as the change's own remote has it;
- * 5. the one other remote's whose history the head shares, as the work
- *    tool judges a tree's trunk (`trunk-judged.ts`) and a proposal names
- *    its base (`offer-checkout.ts`): two of them name no one base.
+ * 4. the one the remote the head was pushed to views or a prefetch
+ *    keeps of it, where that is not origin: the base as the change's
+ *    own remote has it;
+ * 5. the one other remote's, as the work tool judges a tree's trunk
+ *    (`trunk-judged.ts`) and a proposal names its base
+ *    (`offer-checkout.ts`): two of them name no one base.
  *
- * Where none is there, the base is fetched from the remote the head
- * was pushed to and read at the commit that fetch brought. The fetch
- * is bounded by its caller's clock, names one branch, asks for no
- * depth and writes no setting; with no destination named it writes no
- * ref either, past the tracking ref a remote's own refspec keeps, so a
- * tree that tracks no branch of that remote's is left tracking none.
- * It is made only where the checkout holds the head, since a folder
- * that holds neither end may be another repository's.
+ * A name past the second stands in for the one given, so it is read
+ * only where the head shares its history: a remote of another
+ * repository's, kept beside this one, says nothing of this base. A
+ * base named under a remote other than origin is read under no other
+ * name, since that would be another remote's branch than the one
+ * asked for. A stand-in can be behind the remote's own, as a local
+ * branch nobody pulls can, and a range read from one holds trunk's
+ * commits above it; they are told from the change's own as in every
+ * range, by the branch's reflog and what a merge brought in.
+ *
+ * Where none is there, the remote the head was pushed to is asked
+ * which commit the base is at, and where the checkout lacks that
+ * commit it is fetched, by that one branch. Both follow the `work`
+ * section's rule for the checkout (`fetch-rule-config.ts`), running
+ * behind the turn it names, and each is stopped by its caller's
+ * clock. The fetch asks for no depth and writes no setting, no
+ * FETCH_HEAD and no ref past the tracking ref a remote's own refspec
+ * keeps, so a tree that tracks no branch of that remote's is left
+ * tracking none. The base is read at the commit the remote said, never
+ * at what a fetch left behind, which another fetch in the same tree
+ * could have written. Nothing is asked of a remote where the checkout
+ * lacks the head, since a folder that holds neither end may be another
+ * repository's.
  *
  * A range still unread is said by the end the checkout lacks, the
  * checkout first, and with the way on for that end.
@@ -38,6 +54,11 @@
 
 import { EXIT_TIMED_OUT, type Exec } from "../../lib/core/exec/index.ts";
 import { TRUNK_FETCH_MS } from "../../lib/core/review/upstream-base.ts";
+import { configuredFetchRule } from "../../lib/core/work/fetch-rule-config.ts";
+import {
+	behindThrough,
+	type FetchRules,
+} from "../../lib/core/work/fetch-rules.ts";
 import { trunkFetchExec } from "./commands.ts";
 
 /** The remote a branch is read as pushed to, where nothing says another. */
@@ -46,19 +67,22 @@ const ORIGIN = "origin";
 /** How many remotes other than origin are asked for a view of the base. */
 const REMOTES_ASKED = 8;
 
-/** A commit's id whole, as a fetch leaves it. */
+/** A commit's id whole, as a remote says it. */
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 
 /** A name that is a commit's id, whole or short, and no branch's. */
 const COMMIT_NAME = /^[0-9a-f]{7,40}$/;
 
+/** A word a shell reads as itself, so a command holding it can be said. */
+const PLAIN_WORD = /^[\w./-]+$/;
+
 /** How much of a commit id a session reads. */
 const SHORT_SHA = 12;
 
-/** Seconds in a millisecond count, for saying how long a fetch ran. */
+/** Seconds in a millisecond count, for saying how long a remote was asked. */
 const MS_PER_SECOND = 1000;
 
-/** The most of git's own words about a failed fetch that is said. */
+/** The most of git's own words about a failure that is said. */
 const FAILURE_SAID = 200;
 
 /** The range asked about: its checkout and its ends as the change names them. */
@@ -88,13 +112,15 @@ type Git = (...args: string[]) => ReturnType<Exec>;
  * The base and head of `change` by names its checkout has, or what it
  * lacks. The head is read as the gate always read it, the backend's
  * commit or origin's branch or the name given, and is looked for only
- * where the base is not there; `fetch` runs the base's fetch, and
- * should stop it after `TRUNK_FETCH_MS`.
+ * where the base is not there. `fetch` asks the remote for a base no
+ * name has, and should stop each command after `TRUNK_FETCH_MS`;
+ * `rules` says how the checkout's fetches are made.
  */
 export async function rangeEnds(
 	exec: Exec,
 	change: RangeAsked,
 	fetch: Exec = trunkFetchExec,
+	rules: FetchRules = configuredFetchRule,
 ): Promise<Ends | Unread> {
 	// A name is somebody's string, and git reads one opening with a dash
 	// as an option however it is placed.
@@ -115,7 +141,10 @@ export async function rangeEnds(
 		if (await there(git, base)) return { base, head };
 	}
 	const held = await there(git, head);
-	const read = await baseElsewhere(git, fetch, change, held ? head : undefined);
+	const read = await baseElsewhere(git, change, held ? head : undefined, {
+		fetch,
+		rules,
+	});
 	if (typeof read !== "string") return held ? read : lacksBoth(change);
 	return held ? { base: read, head } : lacksHead(change);
 }
@@ -150,15 +179,36 @@ async function there(git: Git, name: string): Promise<boolean> {
 }
 
 /**
- * The base by a name past origin's and its own, else fetched where the
- * checkout holds `head`, else what is said of a checkout that holds the
- * head and no base.
+ * Whether `name` is a commit in the checkout whose history `head`
+ * shares; a head the checkout lacks is asked of none.
+ */
+async function standsIn(
+	git: Git,
+	name: string,
+	head: string | undefined,
+): Promise<boolean> {
+	if (!(await there(git, name))) return false;
+	if (head === undefined) return true;
+	const meets = await git("merge-base", "--end-of-options", name, head);
+	return meets.code === 0;
+}
+
+/** How a remote is asked for a base: the exec, and the checkout's rule. */
+interface Asking {
+	readonly fetch: Exec;
+	readonly rules: FetchRules;
+}
+
+/**
+ * The base by a name past origin's and its own, else asked of the
+ * remote where the checkout holds `head`, else what is said of a
+ * checkout that holds the head and no base.
  */
 async function baseElsewhere(
 	git: Git,
-	fetch: Exec,
 	change: RangeAsked,
 	head: string | undefined,
+	asking: Asking,
 ): Promise<string | Unread> {
 	const remotes = await remotesOf(git);
 	const branch = await branchNamed(git, change.base, remotes);
@@ -175,10 +225,18 @@ async function baseElsewhere(
 		`refs/prefetch/remotes/${ORIGIN}/${branch}`,
 		...(pushedTo === undefined || pushedTo === ORIGIN
 			? []
-			: [`${pushedTo}/${branch}`]),
+			: [
+					`${pushedTo}/${branch}`,
+					`refs/prefetch/remotes/${pushedTo}/${branch}`,
+				]),
 	];
-	for (const name of kept) if (await there(git, name)) return name;
-	const others = await viewsOf(git, branch, head, remotes);
+	for (const name of kept) if (await standsIn(git, name, head)) return name;
+	const others: string[] = [];
+	for (const remote of remotes) {
+		const view = `${remote}/${branch}`;
+		if (remote !== ORIGIN && (await standsIn(git, view, head)))
+			others.push(view);
+	}
 	const [other] = others;
 	if (other !== undefined && others.length === 1) return other;
 	const own = change.base === branch ? `${branch} of its own` : change.base;
@@ -194,12 +252,21 @@ async function baseElsewhere(
 			`Pass a base that checkout has, or pass repo naming a checkout that has ${branch}, then ask again.`,
 		);
 	}
-	const fetched = await fetchedBase(git, fetch, change, pushedTo, branch);
-	if ("commit" in fetched) return fetched.commit;
+	const asked = await askedOf(git, asking, change, pushedTo, branch);
+	if ("commit" in asked && (await standsIn(git, asked.commit, head)))
+		return asked.commit;
+	const failed =
+		"failed" in asked
+			? asked.failed
+			: `its ${branch} shares no history with the head`;
+	const words = [change.checkout, pushedTo, branch];
+	const command = words.every((word) => PLAIN_WORD.test(word))
+		? ` (git -C ${change.checkout} fetch --no-tags ${pushedTo} refs/heads/${branch}:refs/remotes/${pushedTo}/${branch})`
+		: ` from ${pushedTo}`;
 	return lacksBase(
 		change,
-		`${names}, and fetching ${branch} from ${pushedTo} failed (${fetched.failed})`,
-		`Fetch ${branch} into that checkout (git -C ${change.checkout} fetch --no-tags ${pushedTo} refs/heads/${branch}:refs/remotes/${pushedTo}/${branch}), or pass repo naming a checkout that has it, then ask again.`,
+		`${names}, and fetching ${branch} from ${pushedTo} failed (${failed})`,
+		`Fetch ${branch} into that checkout${command}, or pass repo naming a checkout that has it, then ask again.`,
 	);
 }
 
@@ -216,19 +283,24 @@ async function remotesOf(git: Git): Promise<string[]> {
 }
 
 /**
- * The branch `base` names, without a remote's name or `refs/heads/`
- * before it, or nothing for a commit's id or a name git takes for no
- * branch.
+ * The branch `base` names, without origin's name or `refs/heads/`
+ * before it, or nothing for a commit's id, a name under another
+ * remote or one git takes for no branch.
  */
 async function branchNamed(
 	git: Git,
 	base: string,
 	remotes: readonly string[],
 ): Promise<string | undefined> {
-	const before = [
-		"refs/heads/",
-		...remotes.flatMap((name) => [`refs/remotes/${name}/`, `${name}/`]),
-	].find((prefix) => base.startsWith(prefix));
+	const anothers = remotes.some(
+		(name) =>
+			name !== ORIGIN &&
+			[`${name}/`, `refs/remotes/${name}/`].some((to) => base.startsWith(to)),
+	);
+	if (anothers) return undefined;
+	const before = ["refs/heads/", `refs/remotes/${ORIGIN}/`, `${ORIGIN}/`].find(
+		(prefix) => base.startsWith(prefix),
+	);
 	const branch = before === undefined ? base : base.slice(before.length);
 	if (branch === "" || COMMIT_NAME.test(branch)) return undefined;
 	const taken = await git("check-ref-format", `refs/heads/${branch}`);
@@ -253,45 +325,43 @@ async function remoteOf(
 }
 
 /**
- * `branch` as each remote other than origin views it, where `head`
- * shares its history: a remote of another repository's, kept beside
- * this one, says nothing of this base. A head the checkout lacks is
- * asked of none.
+ * The commit `branch` is at on `remote`, as the remote says, fetched by
+ * that one branch where the checkout lacks it; or why it couldn't be.
+ * No tags, no maintenance, no depth, no FETCH_HEAD and nothing written
+ * to config, and each command behind the turn the checkout's rule
+ * names, where it names one.
  */
-async function viewsOf(
+async function askedOf(
 	git: Git,
-	branch: string,
-	head: string | undefined,
-	remotes: readonly string[],
-): Promise<string[]> {
-	const views: string[] = [];
-	for (const remote of remotes) {
-		const view = `${remote}/${branch}`;
-		if (remote === ORIGIN || !(await there(git, view))) continue;
-		const meets =
-			head === undefined ||
-			(await git("merge-base", "--end-of-options", view, head)).code === 0;
-		if (meets) views.push(view);
-	}
-	return views;
-}
-
-/**
- * The commit `branch` is at on `remote`, fetched by that one name, or
- * why it couldn't be. No tags, no maintenance, no depth and nothing
- * written to config, as the trunk's own fetch is made; the commit is
- * read from what the fetch says it brought.
- */
-async function fetchedBase(
-	git: Git,
-	fetch: Exec,
+	{ fetch, rules }: Asking,
 	change: RangeAsked,
 	remote: string,
 	branch: string,
 ): Promise<{ commit: string } | { failed: string }> {
-	const ran = await fetch("git", [
-		"-C",
-		change.checkout,
+	const folder = await git(
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
+	);
+	const rule =
+		folder.code === 0 ? await rules(folder.stdout.trim()) : undefined;
+	const through = rule?.through;
+	const remotely = (...args: string[]) => {
+		const words = ["-C", change.checkout, ...args];
+		return through === undefined
+			? fetch("git", words)
+			: fetch("bash", behindThrough(through, "git", words));
+	};
+	const ref = `refs/heads/${branch}`;
+	const listed = await remotely("ls-remote", "--end-of-options", remote, ref);
+	if (listed.code !== 0) return { failed: failureOf(listed, "git ls-remote") };
+	const commit = listed.stdout
+		.split("\n")
+		.map((line) => line.split("\t"))
+		.find(([id, name]) => name === ref && COMMIT_ID.test(id ?? ""))?.[0];
+	if (commit === undefined) return { failed: `${remote} has no ${branch}` };
+	if (await there(git, commit)) return { commit };
+	const ran = await remotely(
 		"-c",
 		"gc.auto=0",
 		"-c",
@@ -299,31 +369,25 @@ async function fetchedBase(
 		"fetch",
 		"--no-tags",
 		"--no-auto-maintenance",
+		"--no-write-fetch-head",
 		"--end-of-options",
 		remote,
-		`refs/heads/${branch}`,
-	]);
-	if (ran.code === EXIT_TIMED_OUT) {
-		return { failed: `git fetch ran past ${TRUNK_FETCH_MS / MS_PER_SECOND} s` };
-	}
-	if (ran.code !== 0) {
-		// Its first line names the cause; the rest is advice for a person.
-		const said = ran.stderr.trim().split("\n")[0]?.trim() ?? "";
-		return {
-			failed: said.slice(0, FAILURE_SAID) || `git fetch exited ${ran.code}`,
-		};
-	}
-	const brought = await git(
-		"rev-parse",
-		"--verify",
-		"--quiet",
-		"--end-of-options",
-		"FETCH_HEAD^{commit}",
+		ref,
 	);
-	const commit = brought.stdout.trim();
-	return brought.code === 0 && COMMIT_ID.test(commit)
+	if (ran.code !== 0) return { failed: failureOf(ran, "git fetch") };
+	return (await there(git, commit))
 		? { commit }
 		: { failed: "git fetch brought no commit that can be read" };
+}
+
+/** Why `what` failed: that it ran past its clock, or git's first line. */
+function failureOf(ran: Awaited<ReturnType<Exec>>, what: string): string {
+	if (ran.code === EXIT_TIMED_OUT) {
+		return `${what} ran past ${TRUNK_FETCH_MS / MS_PER_SECOND} s`;
+	}
+	// Its first line names the cause; the rest is advice for a person.
+	const said = ran.stderr.trim().split("\n")[0]?.trim() ?? "";
+	return said.slice(0, FAILURE_SAID) || `${what} exited ${ran.code}`;
 }
 
 /** A checkout that holds the head and no base: `why`, and its way on. */

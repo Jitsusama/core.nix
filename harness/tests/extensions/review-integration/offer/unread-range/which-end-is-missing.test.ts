@@ -9,11 +9,12 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runDir } from "../../../../../extensions/review-integration/engine.ts";
+import { rangeEnds } from "../../../../../extensions/review-integration/range-ends.ts";
 import {
 	councilFirst,
 	councilOwed,
@@ -73,20 +74,50 @@ describe("the ends of a range in a tree that holds no main of its own", () => {
 	let tip: string;
 	let fetches: string[][];
 
-	/** A fetch that is counted and then run, or answered as `stood`. */
+	/**
+	 * What a remote is asked with: each command counted, its program
+	 * first, and then run, or answered as `stood`.
+	 */
 	const fetching =
 		(stood?: Awaited<ReturnType<Exec>>): Exec =>
 		async (command, args) => {
-			fetches.push([...args]);
+			fetches.push([command, ...args]);
 			return stood ?? exec(command, args);
 		};
 
-	/** The refs, settings and depth of the tree, as a fetch must leave them. */
+	/** Which git commands the remote was asked with, in order. */
+	const asked = () =>
+		fetches.map((words) =>
+			words.find((word) => ["ls-remote", "fetch"].includes(word)),
+		);
+
+	/** The refs, settings, depth and FETCH_HEAD of the tree, as a fetch must leave them. */
 	const standing = async () => ({
-		refs: await git(tree, "for-each-ref", "refs/heads", "refs/remotes"),
+		refs: await git(tree, "for-each-ref"),
 		config: readFileSync(join(tree, ".git", "config"), "utf8"),
 		shallow: await git(tree, "rev-parse", "--is-shallow-repository"),
+		fetchHead: existsSync(join(tree, ".git", "FETCH_HEAD")),
 	});
+
+	/** A commit on origin's main that the tree doesn't hold yet. */
+	const originMoves = async () => {
+		const tree0 = await git(origin, "rev-parse", "main^{tree}");
+		const next = await git(
+			origin,
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.com",
+			"commit-tree",
+			"-p",
+			trunk,
+			"-m",
+			"next",
+			tree0,
+		);
+		await git(origin, "update-ref", "refs/heads/main", next);
+		return next;
+	};
 
 	beforeEach(async () => {
 		rmSync(runDir(), { recursive: true, force: true });
@@ -147,21 +178,56 @@ describe("the ends of a range in a tree that holds no main of its own", () => {
 		expect(wait?.start).toEqual({ base: "mirror/main", head: "origin/topic" });
 	});
 
-	it("fetches the base from the remote the head was pushed to where no name has it, and leaves the tree's refs, settings and depth as they were", async () => {
-		await councilRead(tip);
+	it("fetches the base from the remote the head was pushed to where no name has it, reads it where that remote has it, and leaves the tree as it was", async () => {
+		const next = await originMoves();
 		const before = await standing();
 
-		expect(
-			await councilFirst(exec, topic(), "proposed", fetching()),
-		).toBeUndefined();
+		const wait = await councilOwed(exec, topic(), "proposed", fetching());
 
-		expect(fetches).toHaveLength(1);
-		expect(fetches[0]?.slice(-2)).toEqual(["origin", "refs/heads/main"]);
-		expect(fetches[0]?.join(" ")).not.toMatch(/--depth|--shallow|--unshallow/);
+		expect(wait?.start).toEqual({ base: next, head: "origin/topic" });
+		expect(asked()).toEqual(["ls-remote", "fetch"]);
+		expect(fetches[1]?.slice(-2)).toEqual(["origin", "refs/heads/main"]);
+		expect(fetches[1]?.join(" ")).not.toMatch(/--depth|--shallow|--unshallow/);
 		expect(await standing()).toEqual(before);
 	});
 
-	it("takes main under two other remotes as no one base, and fetches it", async () => {
+	it("fetches nothing where the tree holds the commit the remote says, and counts no council on the base as the change's", async () => {
+		await councilRead(trunk);
+
+		const wait = await councilOwed(exec, topic(), "proposed", fetching());
+
+		expect(wait?.said).toContain("No council of ours has read main..topic");
+		expect(wait?.start).toEqual({ base: trunk, head: "origin/topic" });
+		expect(asked()).toEqual(["ls-remote"]);
+	});
+
+	it("reads the base at the commit the remote said, whatever another fetch left in FETCH_HEAD meanwhile", async () => {
+		const next = await originMoves();
+		const swapping: Exec = async (command, args) => {
+			const ran = await exec(command, args);
+			if (args.includes("fetch"))
+				await git(tree, "fetch", "-q", origin, "topic");
+			return ran;
+		};
+
+		const wait = await councilOwed(exec, topic(), "proposed", swapping);
+
+		expect(wait?.start).toEqual({ base: next, head: "origin/topic" });
+	});
+
+	it("asks the remote behind the turn the checkout's rule names", async () => {
+		await originMoves();
+
+		const ends = await rangeEnds(exec, topic(), fetching(), async () => ({
+			through: "exec",
+		}));
+
+		expect(ends).toMatchObject({ head: "origin/topic" });
+		expect(fetches.map(([program]) => program)).toEqual(["bash", "bash"]);
+		expect(asked()).toEqual(["ls-remote", "fetch"]);
+	});
+
+	it("takes main under two other remotes as no one base, and asks the remote", async () => {
 		await viewedBy("mirror");
 		await viewedBy("fork");
 		await councilRead(tip);
@@ -169,7 +235,69 @@ describe("the ends of a range in a tree that holds no main of its own", () => {
 		expect(
 			await councilFirst(exec, topic(), "proposed", fetching()),
 		).toBeUndefined();
-		expect(fetches).toHaveLength(1);
+		expect(asked()).toEqual(["ls-remote"]);
+	});
+
+	it("reads no base from a remote whose main shares no history with the head", async () => {
+		const stranger = await git(
+			tree,
+			"commit-tree",
+			"-m",
+			"another repository's",
+			await git(tree, "rev-parse", "HEAD^{tree}"),
+		);
+		await git(tree, "config", "remote.stranger.url", origin);
+		await git(tree, "update-ref", "refs/remotes/stranger/main", stranger);
+		await councilRead(trunk);
+
+		const wait = await councilOwed(exec, topic(), "proposed", fetching());
+
+		expect(wait?.start).toEqual({ base: trunk, head: "origin/topic" });
+	});
+
+	it("reads origin's base as a prefetch keeps it, and asks no remote", async () => {
+		const kept = "refs/prefetch/remotes/origin/main";
+		await git(tree, "update-ref", kept, trunk);
+
+		const wait = await councilOwed(exec, topic(), "proposed", fetching());
+
+		expect(wait?.start).toEqual({ base: kept, head: "origin/topic" });
+		expect(fetches).toEqual([]);
+	});
+
+	it.each([
+		["a commit the tree lacks", "e".repeat(40)],
+		["a branch named under another remote", "mirror/main"],
+	])("reads %s under no other name, and asks no remote", async (_, base) => {
+		await git(tree, "config", "remote.mirror.url", origin);
+		await git(tree, "update-ref", "refs/prefetch/remotes/origin/main", trunk);
+
+		const said = await councilFirst(
+			exec,
+			topic({ base }),
+			"proposed",
+			fetching(),
+		);
+
+		expect(said).toContain(
+			`${tree} holds its head and not its base: ${base} names no commit there`,
+		);
+		expect(fetches).toEqual([]);
+	});
+
+	it("says no command for a base a shell would read as more than a name", async () => {
+		await git(tree, "config", "remote.origin.url", join(origin, "gone"));
+
+		const said = await councilFirst(
+			exec,
+			topic({ base: "x;id" }),
+			"proposed",
+			fetching(),
+		);
+
+		const way =
+			" Fetch x;id into that checkout from origin, or pass repo naming a checkout that has it, then ask again.";
+		expect(endOf(said, way)).toBe(way);
 	});
 
 	it("says the base is the end it lacks and why the fetch failed, and ends on the fetch that mends it", async () => {
@@ -195,7 +323,7 @@ describe("the ends of a range in a tree that holds no main of its own", () => {
 		);
 
 		expect(said).toContain(
-			"fetching main from origin failed (git fetch ran past 60 s)",
+			"fetching main from origin failed (git ls-remote ran past 60 s)",
 		);
 	});
 

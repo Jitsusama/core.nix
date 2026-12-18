@@ -1504,14 +1504,22 @@ a folder that held none of the change's commits.
 The gate reads a range's base by the first name the checkout has
 (`range-ends.ts`): origin's, the name as given, origin's as a
 prefetch keeps it, the one the remote the head was pushed to
-views, then the one other remote's whose history the head shares,
-as the work tool judges a tree's trunk. Two other remotes' name no
-one base. Where no name is there and the checkout holds the head,
-the base is fetched from the remote the head was pushed to and
-read at the commit the fetch brought: one branch, stopped at the
-trunk fetch's 60 seconds, with no depth asked, no setting written
-and no ref written past the tracking ref that remote's own
-refspec keeps. A range still unread is said by the end the
+views or a prefetch keeps of it, then the one other remote's, as
+the work tool judges a tree's trunk. Two other remotes' name no
+one base, a name past the second is read only where the head
+shares its history, and a base named under a remote other than
+origin is read under no other name. Where no name is there and
+the checkout holds the head, the remote the head was pushed to is
+asked which commit the base is at, and that one branch is fetched
+where the checkout lacks the commit. Each of the two is stopped
+at the trunk fetch's 60 seconds and runs behind the turn the
+`work` section's fetch rule names for the checkout. The fetch
+asks no depth and writes no setting, no FETCH_HEAD and no ref
+past the tracking ref that remote's own refspec keeps, and the
+base is read at the commit the remote said. A stand-in can be
+behind the remote's own, as a local branch nobody pulls can: the
+range then holds trunk's commits above it, told from the change's
+own as in every range. A range still unread is said by the end the
 checkout lacks, the base, the head or both, and ends on the way
 for that end: a fetch of the base, a fetch or push of the head,
 or `repo` naming a checkout that has them. On one cloud machine
