@@ -724,6 +724,12 @@ let
         // The to-dos sessions on other machines say that he said done,
         // each with where his done stands, as a case sets them.
         property var afarDone: []
+        // Where his done stands on each of the folder's the to-do daemon
+        // told a record of, by identity, as a case sets them.
+        property var homeAnswered: ({})
+        // What the index says of each hypha, which holds none here: a
+        // to-do's drawer reads how its hypha stands from it.
+        property var owners: ({})
         property var titles: ({})
         // The session behind each item, by its title, as a test sets it.
         property var sessionOf: ({})

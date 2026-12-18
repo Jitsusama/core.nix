@@ -444,6 +444,7 @@
         "back": "back \u00b7 {why}",
         "backAnewDone": "asked again since you said done",
         "backAnewPutOff": "asked again since you put it off",
+        "backUntoldDone": "asked again, since its session couldn't be told you said done",
         "backChangedDone": "{changed} changed since you said done",
         "backChangedPutOff": "{changed} changed since you put it off",
         "backUnreadDone": "what it asked when you said done can't be read",

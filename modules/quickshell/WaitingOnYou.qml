@@ -32,6 +32,17 @@ pragma ComponentBehavior: Bound
 // every kind, so nothing is said of an ended quest, or of one the to do
 // daemon found done, in the moment before the node says so.
 //
+// The node says which to-dos the folder holds. What each asks, whether he
+// can do it now and how his word stands on it are read from the to-do
+// daemon's own record of it, heard from the daemon itself, wherever it
+// has told one (WaitingHome.js says why): the files above then say
+// nothing of that to-do, so one he marked done that its session says
+// again asking the same shows no row and gives no notice while the
+// daemon bears his done on. One the daemon has told no record of is
+// weighed from the node's records and settled.json as before, and
+// nothing is said or withdrawn until the daemon has answered, or a try
+// of its socket has failed.
+//
 // A session on another machine writes no file here: what it needs him
 // for it says in its presence, which the to-do daemon reads and serves
 // as `to-do` records marked `far` (modules/to-do's far.rs). Those are
@@ -69,6 +80,7 @@ import Quickshell.Io
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "WaitingHome.js" as Home
 import "WaitingRises.js" as Rises
 import "WaitingWord.js" as Word
 
@@ -130,9 +142,23 @@ Singleton {
             answersWhole: true
         }
     }
-    // Whether the node has answered for every kind, so all of it is known.
+    // Whether the node has answered for every kind, and the to-do daemon
+    // has said what it holds of the folder's or can't be asked, so all of
+    // it is known.
     readonly property bool heardAll: waitingKind?.answered === true
-        && verdictKind?.answered === true && questKind?.answered === true
+        && verdictKind?.answered === true && questKind?.answered === true && toDoTried
+    // Whether the to-do daemon has answered its watch in this run, whose
+    // records then say how each of the folder's stands, and whether it
+    // has or a try of its socket has failed: until one or the other the
+    // folder's are weighed from the files, which a record may gainsay.
+    readonly property bool toDoHeard: toDo.answered
+    readonly property bool toDoTried: toDoHeard || toDo.state === "not answering"
+    onToDoTriedChanged: {
+        if (!toDoHeard)
+            console.warn("waiting: the to-do daemon gave no answer, so each to-do of this"
+                + " machine's folder is weighed from the node's records and the person's word"
+                + " on file until it answers");
+    }
     // Whether the items held (asked) are a whole answer of the watch now
     // running, so one they lack has ended rather than not been read.
     // What's held through a gap in the node's answering is the watch
@@ -161,6 +187,18 @@ Singleton {
         void toDo.revision;
         return Waiting.kept(toldLast, "afar", Afar.served(toDo.held));
     }
+    // What the daemon's records say of each to-do the folder holds, by
+    // identity, kept while they say the same; null until the daemon has
+    // answered, and nothing of one it has told no record of
+    // (WaitingHome.js).
+    readonly property var homeTold: {
+        void toDo.revision;
+        return Waiting.kept(toldLast, "home",
+            Home.served(toDo.held, asked, toldLast.home ?? null, toDoHeard));
+    }
+    // Where his done stands on each of those, for History, as the
+    // record says it (WaitingHome.js's answered).
+    readonly property var homeAnswered: Home.answered(homeTold)
     // Those of them he said done, for History, by the daemon's records
     // alone, which say where his done stands (WaitingAfar.js's answeredOf).
     readonly property var afarDone: afar.filter(one => one.far.answered !== null)
@@ -198,7 +236,7 @@ Singleton {
     // a time first, then the quickest. The folder's own are weighed first
     // (weighedHome), and those said on other machines stand among them
     // as the daemon and his word say each (WaitingAfar.js).
-    readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts)
+    readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts, homeTold)
     readonly property var weighed: Afar.weighed(weighedHome, asked, afarParted.stand, afarWords)
     readonly property var afarParted: Afar.parted(afar, wantsHeard ? wantedBy.split(" ") : null)
     // The addresses of the sessions the agents daemon serves a want of, in
@@ -264,9 +302,10 @@ Singleton {
     }
 
     // The to-do daemon, asked to keep Joel's word, and watched for the
-    // to-dos sessions on other machines say, which only it serves; the
-    // folder's own are heard from the node above as they were, and its
-    // records of them here are read by nothing. Its watch is every to-do
+    // to-dos sessions on other machines say, which only it serves, and
+    // for its records of the folder's own, which say how each stands
+    // (homeTold); which to-dos the folder holds is heard from the node
+    // above as it was. Its watch is every to-do
     // it tells, so one held that it no longer says went while it wasn't
     // heard. Each whole answer is a daemon heard again, perhaps started
     // again with his word forgotten, so what it refused is asked anew.
@@ -539,7 +578,7 @@ Singleton {
             held: held.map(one => ({ id: one.id, name: named(one.item), far: far(one.item),
                 how: one.how, says: one.says })),
             whole,
-            words: { home: Waiting.wordNow(asked, settled),
+            words: { home: Waiting.wordNow(asked, settled, homeTold),
                 afar: Afar.wordNow(afar, afarWords) }
         }, Date.now());
         for (const line of tended.lines)

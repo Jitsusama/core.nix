@@ -844,8 +844,10 @@ Provider {
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
             fact("back", NeedsYou.backWhy(back, say)),
+            // A done its session turned back on a to-do of the folder's
+            // has left the file that kept when he gave it.
             fact(back?.how === "done" ? "saidDone" : "putOff",
-                back === null ? "" : say.clock(back.at)),
+                back === null || back.at === null ? "" : say.clock(back.at)),
             fact("changed", NeedsYou.changedWhy(changed?.names, say)),
             fact("changedAt", changed === null ? "" : say.clock(changed.at)),
             fact("due", owner.due),
@@ -3031,9 +3033,11 @@ Provider {
     }
 
     // The to-dos Joel said were done, while their quest's file
-    // still tells of them (ForYou.js's settledItems).
+    // still tells of them (ForYou.js's settledItems), each one the to-do
+    // daemon told a record of with where his done stands, as a far one's
+    // says it below.
     readonly property var doneItems: ForYou.settledItems(WaitingOnYou.asked,
-        WaitingOnYou.settled, each => WaitingOnYou.identity(each))
+        WaitingOnYou.settled, each => WaitingOnYou.identity(each), WaitingOnYou.homeAnswered)
     // Those a session on another machine says that he said done, as the
     // to-do daemon's records alone tell them (WaitingOnYou.afarDone), each
     // with where his done stands: his row stays away from the moment he
@@ -3051,9 +3055,10 @@ Provider {
 
     // A done item's row in History: its title, how it went and when at its
     // side, and its drawer as it had, with when it was resolved. Return
-    // goes where it was done, while that's open. One a session on another
-    // machine says leads its side with where his done stands
-    // (NeedsYou.js's doneSide), as its record says.
+    // goes where it was done, while that's open. One the to-do daemon
+    // told a record of, a session on another machine's or the folder's,
+    // leads its side with where his done stands (NeedsYou.js's doneSide),
+    // as its record says.
     // Kept while the item, its side and its note read the same, as
     // History's other done rows are (doneKept).
     function doneRow(one) {
