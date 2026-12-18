@@ -96,6 +96,27 @@ describe("a session's trees cut ahead that no pass has named for a day", () => {
 		expect(aheadStanding(at.records, home)).toBe(2);
 	}, 60_000);
 
+	it("stay where a record written since names them, as after their session changed machine, and only the old record goes", async () => {
+		const { at, home, of, named } = await keptOf(2);
+		await treesCutFor({ ...of, trees: named }, at);
+		const old = cutAheadRecord(at.records, of);
+		// The session runs on tern now, whose passes name the same trees.
+		const since = await treesCutFor({ ...of, from: "tern", trees: named }, at);
+		expect(since).toMatchObject({ stands: 2, cut: 0 });
+		writtenAgo(old, AHEAD_KEPT_MS + 60_000);
+
+		const said = await treesCutFor({ ...of, session: LATER }, at);
+
+		expect(said.aged).toBeUndefined();
+		expect(existsSync(old), "the record no pass writes any more").toBe(false);
+		for (const name of ["app-0", "app-1"]) {
+			expect(standsAhead(join(home, TREES, name), home)?.session, name).toBe(
+				SESSION,
+			);
+		}
+		expect(aheadStanding(at.records, home)).toBe(2);
+	}, 60_000);
+
 	it("are its session's once it arrived in them, and stay two days on", async () => {
 		const { at, home, of, from, named } = await keptOf(2);
 		await treesCutFor({ ...of, trees: named }, at);

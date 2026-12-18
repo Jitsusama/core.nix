@@ -20,7 +20,10 @@
  * A tree named ahead says no head, bundle or patch: its session
  * still works in it. What it says is a done file's word of a tree
  * with those left out, so it is judged as one is, and by the same
- * judge.
+ * judge. It can't say that the tree stands sparse, so whoever
+ * names a session's trees leaves a sparse one out; one named all
+ * the same is cut with every file of its commit, and its arrival
+ * takes that tree out and makes its own (trees-ahead-mark.ts).
  *
  * The names lie in the ahead file, which a node reads whole to four
  * mebibytes and a share carries only while small, so they are held

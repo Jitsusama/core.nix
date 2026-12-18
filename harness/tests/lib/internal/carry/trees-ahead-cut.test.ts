@@ -11,16 +11,19 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { type Exec, withCallSignal } from "../../../../lib/core/exec/index.ts";
 import type { AheadTree } from "../../../../lib/internal/carry/trees-ahead.ts";
-import { cutAheadRead } from "../../../../lib/internal/carry/trees-ahead-cut.ts";
 import {
 	goingAhead,
 	standsAhead,
 } from "../../../../lib/internal/carry/trees-ahead-mark.ts";
+import { cutAheadRead } from "../../../../lib/internal/carry/trees-ahead-record.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { SESSION } from "./support/arriving.ts";
 import {
@@ -160,7 +163,7 @@ describe("a session's trees cut ahead of its carry", () => {
 	}, 60_000);
 
 	it("leaves a tree whose origin no checkout here holds, whose branch a tree here has checked out, or that is bound elsewhere", async () => {
-		const { home, checkout, named, cut } = await aheadOf(3);
+		const { home, checkout, named, cut, record } = await aheadOf(3);
 		const [first, second, third] = named as [AheadTree, AheadTree, AheadTree];
 		await git(checkout, "checkout", "-q", "-b", second.branch);
 
@@ -180,6 +183,8 @@ describe("a session's trees cut ahead of its carry", () => {
 		]);
 		expect(existsSync(join(home, TREES)), "the trees' folder").toBe(true);
 		expect(readdirSync(join(home, TREES))).toEqual([]);
+		// An ask that cut nothing writes nothing down.
+		expect(existsSync(record), "a record that names no tree").toBe(false);
 	}, 60_000);
 
 	it("cuts no tree that would take the disk its trees lie on past 63 hundredths, counting those it cuts", async () => {
@@ -236,6 +241,112 @@ describe("a session's trees cut ahead of its carry", () => {
 		expect(readdirSync(join(home, TREES))).toEqual(["app-0"]);
 	}, 60_000);
 
+	it("cuts over an entry of git's that a cut that was killed left for its stage, locked and with no folder", async () => {
+		const { home, checkout, main, named, cut } = await aheadOf(1);
+		const stage = join(home, TREES, ".cut-ahead", SESSION, "app-0");
+		await git(checkout, "worktree", "add", "-q", "--detach", stage, main);
+		const entry = await git(stage, "rev-parse", "--absolute-git-dir");
+		// As git leaves one it was killed while making.
+		writeFileSync(join(entry, "locked"), "initializing\n");
+		rmSync(dirname(stage), { recursive: true });
+
+		const lines = await cut(named);
+
+		expect(saidOf(lines)).toEqual(["cut app-0"]);
+		expect(await worktreesIn(checkout)).toEqual(["app-0"]);
+	}, 60_000);
+
+	it("takes out the tree it staged, with git's entry for it, once its time is up, and cuts it at the next ask", async () => {
+		const { home, checkout, named, cut } = await aheadOf(2);
+		const time = new AbortController();
+		// Up as the first tree is given its files: no git is started after.
+		const through: Exec = (command, args) => {
+			if (args.includes("checkout")) time.abort();
+			return exec(command, args);
+		};
+
+		const lines = await withCallSignal(time.signal, () =>
+			cut(named, { through, cores: 2 }),
+		);
+
+		expect(lines.map((line) => ("why" in line ? line.why : line.did))).toEqual([
+			"The ask ran out of time before it was cut, so its arrival makes it.",
+			"The ask ran out of time before it was cut, so its arrival makes it.",
+		]);
+		expect(await worktreesIn(checkout)).toEqual([]);
+		expect(readdirSync(join(home, TREES))).toEqual([]);
+		expect(saidOf(await cut(named))).toEqual(["cut app-0", "cut app-1"]);
+	}, 60_000);
+
+	it("cuts a tree where its path led as it was judged, whatever a link in it leads to since, and once where it is named twice", async () => {
+		const { home, checkout, named, cut } = await aheadOf(1);
+		const [one] = named as [AheadTree];
+		const elsewhere = folder(made, "elsewhere");
+		mkdirSync(join(home, TREES), { recursive: true });
+		symlinkSync(join(home, TREES), join(home, "link"));
+		// Turned elsewhere as the tree is about to be put in its place.
+		const through: Exec = (command, args) => {
+			if (args.includes("move")) {
+				rmSync(join(home, "link"));
+				symlinkSync(elsewhere, join(home, "link"));
+			}
+			return exec(command, args);
+		};
+
+		const lines = await cut([{ ...one, path: "~/link/app-0" }, one], {
+			through,
+		});
+
+		expect(lines.map((line) => `${line.did} ${line.path}`).sort()).toEqual([
+			`cut ${join(home, TREES, "app-0")}`,
+			`left ${join(home, TREES, "app-0")}`,
+		]);
+		expect(readdirSync(elsewhere), "where the link led since").toEqual([]);
+		expect(await worktreesIn(checkout)).toEqual(["app-0"]);
+		expect(standsAhead(join(home, TREES, "app-0"), home)?.session).toBe(
+			SESSION,
+		);
+	}, 60_000);
+
+	it("takes its cut out again where something took the place between its look and the move", async () => {
+		const { home, checkout, named, cut, record } = await aheadOf(1);
+		const place = join(home, TREES, "app-0");
+		// As an arrival's own cut makes it: git moves a tree into a folder.
+		const through: Exec = (command, args) => {
+			if (args.includes("move")) {
+				mkdirSync(place);
+				writeFileSync(join(place, "note.txt"), "an arrival's\n");
+			}
+			return exec(command, args);
+		};
+
+		const lines = await cut(named, { through });
+
+		expect(lines).toEqual([
+			{
+				did: "left",
+				path: place,
+				why: "Something took its place as it was cut, which its arrival reads.",
+			},
+		]);
+		expect(readdirSync(place), "what took the place").toEqual(["note.txt"]);
+		expect(await worktreesIn(checkout)).toEqual([]);
+		expect(cutAheadRead(record)).toEqual([]);
+	}, 60_000);
+
+	it("takes into its record a tree that stands cut for its session under another, as after it changed machine", async () => {
+		const { home, main, named, cut, record } = await aheadOf(2);
+		await cut(named);
+		const since = join(dirname(dirname(record)), "osprey", `${SESSION}.json`);
+
+		const lines = await cut(named, { record: since, from: "osprey" });
+
+		expect(saidOf(lines)).toEqual(["stands app-0", "stands app-1"]);
+		expect(cutAheadRead(since).map((one) => [one.path, one.cut])).toEqual(
+			[0, 1].map((at) => [join(home, TREES, `app-${at}`), main]),
+		);
+	}, 60_000);
+
 	it.skipIf(process.getuid?.() === 0)(
 		"cuts nothing and says why where it may not write where trees are cut, as in a fence",
 		async () => {
@@ -287,7 +398,8 @@ describe("trees cut ahead that are named no more", () => {
 		expect(saidOf(lines)).toEqual(["taken app-0", "taken app-1"]);
 		expect(await worktreesIn(checkout)).toEqual([]);
 		expect(readdirSync(join(home, TREES))).toEqual([]);
-		expect(cutAheadRead(record)).toEqual([]);
+		// With the folder it lay in, which holds no other.
+		expect(existsSync(dirname(record)), "the record's folder").toBe(false);
 	}, 60_000);
 
 	it("stay, marked as they were, where they hold a file git doesn't, and are said", async () => {

@@ -11,19 +11,43 @@
  * (../sandbox/own-settings.ts). A hook, a filter or a driver the
  * repository's own settings name is put back to the machine's or
  * turned off, and where one can't be, that git isn't run and the
- * tree is left to its arrival, saying why. Every program a setting
+ * tree is left to its arrival, saying why. A program a setting
  * names by a whole path counts as one a fenced command could have
- * written, the machine's own included: a cut needs none of them.
+ * written, wherever the setting lies, unless it lies in the Nix
+ * store, which nothing writes once it is built. The machine's own
+ * programs are named there, and a cut needs one of them: the helper
+ * that gives git its login as it fetches the commits a tree stands
+ * on, without which a private origin gives none and each tree that
+ * lacks a commit is left to its arrival.
  *
  * The settings are read before each git, not once a cut, so what
  * a git starts by is what stood as it started. And no git of it
  * goes into a repository within the one it was sent to, whatever
  * the machine's settings say of that: a tree is cut with the files
  * of its own commit and no other repository's.
+ *
+ * Once the ask's time is up no git is started, and its settings
+ * are not read either: that reading is made on this thread, ten
+ * seconds at most apiece, and would run on past the stop.
  */
 
-import type { Exec, ExecResult } from "../../core/exec/index.ts";
+import { normalize } from "node:path";
+import {
+	callSignal,
+	type Exec,
+	type ExecResult,
+} from "../../core/exec/index.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
+
+/** Where Nix keeps what it built, which no command writes afterwards. */
+const STORE = "/nix/store/";
+
+/**
+ * Whether the program at `path`, named whole by a setting, is one a
+ * fenced command could have written: any but one in the Nix store,
+ * read without the parts that would lead out of it again.
+ */
+const theirsToWrite = (path: string) => !normalize(path).startsWith(STORE);
 
 /** What keeps a checkout out of the repositories a commit names within it. */
 const ITS_OWN_ALONE = ["-c", "submodule.recurse=false"];
@@ -84,8 +108,11 @@ export function noProgramOfTheirs(exec: Exec): AheadGit {
 				"A git that cuts a tree ahead names its repository first, so this one wasn't run.",
 			);
 		}
+		if (callSignal()?.aborted) {
+			return notRun("The ask's time was up, so this git wasn't started.");
+		}
 		const aside = ownSettingsAside(repository.top, repository.named, {
-			written: () => true,
+			written: theirsToWrite,
 		});
 		if ("refused" in aside) {
 			kept ??= aside.refused;

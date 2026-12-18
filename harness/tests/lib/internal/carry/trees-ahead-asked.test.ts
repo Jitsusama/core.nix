@@ -13,8 +13,8 @@ import {
 	treesAheadAnswered,
 	treesAheadCounted,
 } from "../../../../lib/internal/carry/trees-ahead-asked.ts";
-import { cutAheadRead } from "../../../../lib/internal/carry/trees-ahead-cut.ts";
 import { standsAhead } from "../../../../lib/internal/carry/trees-ahead-mark.ts";
+import { cutAheadRead } from "../../../../lib/internal/carry/trees-ahead-record.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import { namedAhead } from "./support/cut-ahead.ts";
 import { bareOrigin, exec, folder, removeAll } from "./support/machines.ts";
@@ -188,16 +188,52 @@ describe("pi-carry trees-ahead", () => {
 		);
 	}, 60_000);
 
-	it("reads a file that is no JSON as one that names nothing", async () => {
-		const { file, ask } = await askedOf(1);
+	it("takes no tree away on a file that stands and is no JSON, or is no plain file, and says it failed", async () => {
+		const { home, file, names, ask, named } = await askedOf(2);
+		names(named);
+		await ask();
 		writeFileSync(file, "{ not json");
+
+		const cut = await ask();
+
+		expect(cut.code).toBe(1);
+		expect(cut.said).toEqual([
+			{
+				kind: "failed",
+				why: `The trees named ahead for ${SESSION} weren't all cut or taken away: its ahead file is no JSON, or is past the size one is read to, so what stands cut ahead stays as it is`,
+			},
+		]);
+		rmSync(file);
+		mkdirSync(file);
+		const folder = await ask();
+		expect(folder.code).toBe(1);
+		expect(folder.said).toEqual([
+			{
+				kind: "failed",
+				why: expect.stringContaining("its ahead file is no plain file"),
+			},
+		]);
+		for (const name of ["app-0", "app-1"]) {
+			expect(standsAhead(join(home, TREES, name), home)?.session, name).toBe(
+				SESSION,
+			);
+		}
+	}, 60_000);
+
+	it("says no refusal of a git that left no tree uncut, as one in a repository beside the trees is", async () => {
+		const { home, names, ask, named } = await askedOf(1);
+		names(named);
+		// A neighbour the look for a checkout reads, whose settings name a program.
+		const beside = join(home, TREES, "beside");
+		mkdirSync(beside, { recursive: true });
+		await exec("git", ["-C", beside, "init", "-q"]);
+		await exec("git", ["-C", beside, "config", "filter.x.smudge", "./smudge"]);
 
 		const { code, said } = await ask();
 
 		expect(code).toBe(0);
-		expect(said).toEqual([
-			expect.objectContaining({ cut: 0, stands: 0, left: 0, taken: 0 }),
-		]);
+		expect(said).toEqual([expect.objectContaining({ cut: 1, left: 0 })]);
+		expect(said[0]).not.toHaveProperty("why");
 	}, 60_000);
 
 	it("is asked wrongly with no session, another word, a machine that is no name, or this machine", async () => {

@@ -18,9 +18,15 @@
  *
  * It is cut under another name, in a folder of its own beside the
  * trees, and moved into its place only once it stands whole and
- * marked, so an arrival never meets one half made: where the place
- * is taken meanwhile, by the arrival itself, the cut is taken out.
- * Its files are read once after they are written, which costs a
+ * marked, so an arrival never meets one half made. Its place is the
+ * one its named path led to when it was judged, a folder of the
+ * trees' own, never the path as written: a link in a named path
+ * could be turned elsewhere while the tree was cut. Where the
+ * place is taken meanwhile, by the arrival itself, the cut is taken
+ * out: git moves a tree into a folder that stands at its place, so
+ * the place is looked at before the move and the tree looked for
+ * after it. One ask at a time cuts a session's trees
+ * (trees-ahead-held.ts). Its files are read once after they are written, which costs a
  * second a tree of 22,000 files here so that it costs the arrival
  * none: git trusts no file written in the moment its own record of
  * the tree was, and reads each again until that record is written
@@ -33,19 +39,40 @@
  * the disk's line. That line is the disk owner's for a work disk,
  * 63 hundredths once the trees are counted (18 December): the bytes
  * are the ones the arrival would write, sooner, and they are spent
- * for nothing where the carry never comes.
+ * for nothing where the carry never comes. They are counted as the
+ * sizes of the commit's files, against the disk as it was read when
+ * the ask began: what a filter the machine keeps writes in a file's
+ * place, and what another ask cuts meanwhile, are not in the count.
+ *
+ * The commit a tree is cut at is one the guarded checkout holds or
+ * a remote of it gives, as an arrival's is: nothing asks a remote
+ * whether it holds a commit the checkout has already, so a commit
+ * a session's own tree wrote there is cut like any other. It is
+ * cut on no branch, and its arrival holds it to its done file.
  *
  * So what was cut is written down in this machine's state, each
  * tree with its bytes, for whoever counts the disk; and each tree
  * written there that a later naming leaves out, or that no naming
  * names any more, is taken away while it still bears its mark and
  * holds no file git doesn't. One an arrival took up bears no mark,
- * and is the session's.
+ * and is the session's. A record that would name no tree is taken
+ * away rather than written, so a record stands only while a tree
+ * does, and one that stands here for the session under no record,
+ * as after its session changed machine, is taken into this one.
+ *
+ * What an ask that was stopped or killed leaves is found again: a
+ * staged tree is taken out with git's entry for it by whichever
+ * ask comes next, the session's own or, once nothing has touched
+ * it for three minutes, any other's, and a stage path git still
+ * names is cut over.
  *
  * What it doesn't do: cut a tree in a room's shared trees, which is
  * made from the room's store another way (room-tree.ts); or keep a
  * sweep of the trees no session holds from taking one, after which
- * the arrival cuts it as it always did.
+ * the arrival cuts it as it always did; or clear a machine of them
+ * at an operator's word: each goes when a pass drops it or a day
+ * after the last pass named it, at the next ask, and by hand with
+ * `git worktree remove` in the checkout it was cut from.
  */
 
 import {
@@ -54,17 +81,13 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
-	rmdirSync,
 } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { availableParallelism } from "node:os";
-import { basename, dirname, join } from "node:path";
-import type { Exec } from "../../core/exec/index.ts";
-import { readPlain } from "../../core/work/plain-file.ts";
+import { basename, join } from "node:path";
+import { callSignal, type Exec } from "../../core/exec/index.ts";
 import { removeTree } from "../files/remove-tree.ts";
-import { isRecord } from "../record.ts";
-import { treeGit, within } from "../sandbox/tree-git.ts";
-import { writeWhole } from "../write-whole.ts";
+import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { placedFor } from "./arrival-place.ts";
 import { CATCHING_UP, takeCommits, turnAt } from "./catching-up.ts";
 import { cutOf } from "./cut-beside.ts";
@@ -75,21 +98,28 @@ import { manyHands } from "./settle-tree.ts";
 import { inTurnByName, severalAtOnce } from "./several-at-once.ts";
 import { TREES_AT_ONCE } from "./tree-turns.ts";
 import { AHEAD_TREES_MOST, type AheadTree, asHanded } from "./trees-ahead.ts";
+import { askHeld, leftStaged, STAGE } from "./trees-ahead-held.ts";
 import {
 	aheadTakenOut,
 	goingAhead,
 	markAhead,
 	standsAhead,
 } from "./trees-ahead-mark.ts";
-
-/** The folder, where the work tool cuts trees, a tree is cut ahead in before it is moved into place. */
-const STAGE = ".cut-ahead";
+import {
+	type CutAhead,
+	cutAheadRead,
+	cutAheadWritten,
+} from "./trees-ahead-record.ts";
 
 /** The hundredths of the disk the trees lie on that trees cut ahead may take it to. */
 const DISK_MOST = 63;
 
-/** The most of a record of trees cut ahead that is read. */
-const RECORD_BYTES = 1024 * 1024;
+/** The most of what git said of a failure that a line says back. */
+const WHY_MOST = 300;
+
+/** What a tree an ask ran out of time before cutting is said left for. */
+const OUT_OF_TIME =
+	"The ask ran out of time before it was cut, so its arrival makes it.";
 
 /** A disk as `df` reads it: the bytes used on it and those free to this account. */
 interface Disk {
@@ -118,19 +148,10 @@ export interface CuttingAhead {
 	readonly more?: number;
 	/** How many cores this machine has; its own, unless a test says. */
 	readonly cores?: number;
+	/** How long another ask of the session is waited for, in milliseconds; a minute, left out. */
+	readonly waits?: number;
 	/** The disk a folder lies on; as the system reads it, unless a test says. */
 	readonly disk?: (folder: string) => Promise<Disk>;
-}
-
-/** One tree cut ahead, as this machine writes it down. */
-export interface CutAhead {
-	readonly path: string;
-	/** The commit it was cut at. */
-	readonly cut: string;
-	/** The bytes of the files it was cut with. */
-	readonly bytes: number;
-	/** When, as `Date.toISOString` says it. */
-	readonly at: string;
 }
 
 /** What came of one tree named ahead, or of one no longer named. */
@@ -168,45 +189,7 @@ export function unwritable(folder: string): string | undefined {
 
 /** What `said` of a failed git says, or the code it answered with. */
 const whyOf = (said: { readonly code: number; readonly stderr: string }) =>
-	said.stderr.trim() || `git exited ${said.code}`;
-
-/**
- * The trees the record at `file` says were cut ahead for a session;
- * none where it was never written or can't be read as one, since a
- * tree is taken away only by what its own mark says.
- */
-export function cutAheadRead(file: string): readonly CutAhead[] {
-	const text = readPlain(file, RECORD_BYTES);
-	if (text === undefined) return [];
-	let read: unknown;
-	try {
-		read = JSON.parse(text);
-	} catch {
-		// No record a cut wrote: nothing is remembered.
-		return [];
-	}
-	if (!isRecord(read) || !Array.isArray(read.trees)) return [];
-	return read.trees.flatMap((one: unknown): CutAhead[] => {
-		if (!isRecord(one)) return [];
-		const { path, cut, bytes, at } = one;
-		return typeof path === "string" &&
-			typeof cut === "string" &&
-			typeof bytes === "number" &&
-			typeof at === "string"
-			? [{ path, cut, bytes, at }]
-			: [];
-	});
-}
-
-/** Writes down at `file` that `trees` stand cut ahead for `session`. */
-function cutAheadWritten(
-	file: string,
-	session: string,
-	trees: readonly CutAhead[],
-): void {
-	mkdirSync(dirname(file), { recursive: true });
-	writeWhole(file, `${JSON.stringify({ session, trees })}\n`);
-}
+	said.stderr.trim().slice(0, WHY_MOST) || `git exited ${said.code}`;
 
 /**
  * The bytes of the files the commit `commit` holds, as the checkout
@@ -243,6 +226,26 @@ interface Planned {
 	readonly commit: string;
 }
 
+/** Where the named `tree` would arrive at `at`, as an arrival judges its place. */
+const placedAt = (tree: AheadTree, at: CuttingAhead) =>
+	placedFor(
+		underHome(tree.path, at.home),
+		at.home,
+		at.trees,
+		at.room?.trees,
+		at.handover,
+	);
+
+/**
+ * The place the named `tree` goes by at `at`: where its path led
+ * when judged, so one place named two ways is one, or the path as
+ * written where it is bound for none.
+ */
+function placeOf(tree: AheadTree, at: CuttingAhead): string {
+	const placed = placedAt(tree, at);
+	return "refused" in placed ? underHome(tree.path, at.home) : placed.at;
+}
+
 /**
  * Where the named `tree` would be cut ahead for `at`, or its line
  * where it stands so already or is left to its arrival.
@@ -251,16 +254,11 @@ async function planned(
 	tree: AheadTree,
 	at: CuttingAhead,
 ): Promise<Planned | AheadLine> {
-	const path = underHome(tree.path, at.home);
+	const placed = placedAt(tree, at);
+	const path = placeOf(tree, at);
 	const left = (why: string): AheadLine => ({ did: "left", path, why });
-	const placed = placedFor(
-		path,
-		at.home,
-		at.trees,
-		at.room?.trees,
-		at.handover,
-	);
 	if ("refused" in placed) return left(placed.refused);
+	// Where it led as it was judged, which no link above it changes.
 	if (placed.lies !== "broker" || !within(path, at.trees)) {
 		return left(
 			"It is bound for no place the work tool cuts trees in, so its arrival makes it.",
@@ -292,33 +290,45 @@ async function planned(
 	return { tree, path, checkout: of.checkout, commit: handed.head };
 }
 
-/** Takes out what git holds of the tree staged at `stage`, and the folder. */
+/**
+ * Takes out what git holds of the tree staged at `stage`, and the
+ * folder. An ask whose time ran out starts no git, so what git
+ * would have removed is removed here: the folder, and git's entry
+ * for it where the tree names one of `checkout`'s own, since git
+ * refuses to cut again at a path an entry still names.
+ */
 async function unstaged(
 	exec: Exec,
 	checkout: string,
 	stage: string,
+	home: string,
 ): Promise<void> {
+	const own = treeGit(stage, home);
+	const entry =
+		own !== undefined && real(own.common) === real(checkout)
+			? own.gitDir
+			: undefined;
 	await exec("git", [
 		`--git-dir=${checkout}`,
 		"worktree",
 		"remove",
 		"--force",
+		"--force",
 		stage,
 	]);
 	try {
 		removeTree(stage);
+		if (entry !== undefined) removeTree(entry);
 	} catch {
 		// Left under the staging folder, which the next cut empties first.
 	}
 }
 
-/**
- * Empties the folder `at`'s session's trees are staged in of what a
- * cut that was stopped left there: each tree taken out of the
- * checkout it names, and the folder made anew.
- */
-async function stagingEmptied(at: CuttingAhead): Promise<string> {
-	const staging = join(at.trees, STAGE, at.session);
+/** Empties the folder `staging` of each tree a cut that was stopped left staged there. */
+async function emptied(
+	at: Pick<CuttingAhead, "exec" | "home">,
+	staging: string,
+): Promise<void> {
 	let names: string[] = [];
 	try {
 		names = readdirSync(staging);
@@ -328,9 +338,32 @@ async function stagingEmptied(at: CuttingAhead): Promise<string> {
 	for (const name of names) {
 		const stage = join(staging, name);
 		const common = treeGit(stage, at.home)?.common;
-		if (common !== undefined) await unstaged(at.exec, common, stage);
+		if (common !== undefined) await unstaged(at.exec, common, stage, at.home);
 		else removeTree(stage);
 	}
+}
+
+/**
+ * Empties the folder `at`'s session's trees are staged in of what a
+ * cut that was stopped left there: each tree taken out of the
+ * checkout it names, and the folder made anew. What an ask of
+ * another session that was killed left staged goes too, a few an
+ * ask, each held as its own ask would hold it.
+ */
+async function stagingEmptied(at: CuttingAhead): Promise<string> {
+	for (const session of leftStaged(at.trees, at.session, at.now)) {
+		const free = await askHeld(at.trees, session, 0);
+		if (free === undefined) continue;
+		try {
+			const theirs = join(at.trees, STAGE, session);
+			await emptied(at, theirs);
+			stagingGone(theirs);
+		} finally {
+			free();
+		}
+	}
+	const staging = join(at.trees, STAGE, at.session);
+	await emptied(at, staging);
 	mkdirSync(staging, { recursive: true });
 	return staging;
 }
@@ -361,6 +394,8 @@ async function cutOne(plan: Planned, cutting: Cutting): Promise<AheadLine> {
 	const { exec } = at;
 	const { tree, path, checkout, commit } = plan;
 	const left = (why: string): AheadLine => ({ did: "left", path, why });
+	// Said as it is, rather than as the gits that are no longer started fail.
+	if (callSignal()?.aborted) return left(OUT_OF_TIME);
 	const inCheckout = turnAt(cutting.inTurn, checkout);
 	const handed = asHanded(tree);
 	// The checkout's own git: its origin is the person's, as an arrival's cut has it.
@@ -382,24 +417,29 @@ async function cutOne(plan: Planned, cutting: Cutting): Promise<AheadLine> {
 		);
 	}
 	const stage = join(staging, basename(path));
-	// One at a time in a checkout, as an arrival cuts.
+	// One at a time in a checkout, as an arrival cuts. Forced twice, so an
+	// entry a cut that was killed left for this path, locked or not, with
+	// no folder, is cut over: git forces nothing where a folder stands.
 	const cut = await inCheckout(() =>
 		exec("git", [
 			`--git-dir=${checkout}`,
 			"worktree",
 			"add",
 			"-q",
+			"--force",
+			"--force",
 			"--no-checkout",
 			"--detach",
 			stage,
 			commit,
 		]),
 	);
-	if (cut.code !== 0) return left(`git couldn't cut it: ${whyOf(cut)}`);
 	const without = async (why: string): Promise<AheadLine> => {
-		await unstaged(exec, checkout, stage);
-		return left(why);
+		await unstaged(exec, checkout, stage, at.home);
+		return left(callSignal()?.aborted ? OUT_OF_TIME : why);
 	};
+	// A git stopped part way may have made the tree all the same.
+	if (cut.code !== 0) return without(`git couldn't cut it: ${whyOf(cut)}`);
 	const git = gitIn(exec, stage);
 	const hands = await manyHands(git, at.cores, cutting.sharing);
 	const filled = await git.run(...hands, "checkout", "-q", "--detach", commit);
@@ -430,6 +470,10 @@ async function cutOne(plan: Planned, cutting: Cutting): Promise<AheadLine> {
 	} catch (error) {
 		return without(`It couldn't be marked: ${messageOf(error)}`);
 	}
+	const taken =
+		"Something took its place as it was cut, which its arrival reads.";
+	// git moves a tree into a folder that stands where it is sent.
+	if (existsSync(path)) return without(taken);
 	const moved = await exec("git", [
 		`--git-dir=${checkout}`,
 		"worktree",
@@ -439,6 +483,17 @@ async function cutOne(plan: Planned, cutting: Cutting): Promise<AheadLine> {
 	]);
 	if (moved.code !== 0) {
 		return without(`It couldn't be put in its place: ${whyOf(moved)}`);
+	}
+	const stands = treeGit(path, at.home)?.gitDir;
+	if (stands === undefined || real(stands) !== real(gitDir)) {
+		// The place was made between the look and the move, so the tree
+		// went inside it under its own name: it is taken out from there.
+		const inside = join(path, basename(stage));
+		const nested = treeGit(inside, at.home)?.gitDir;
+		if (nested !== undefined && real(nested) === real(gitDir)) {
+			await unstaged(exec, checkout, inside, at.home);
+		}
+		return left(taken);
 	}
 	return { did: "cut", path, cut: commit, bytes, at: made };
 }
@@ -485,23 +540,52 @@ async function unnamedTaken(
  * that an arrival would cut from a checkout, and takes away those
  * cut for it before that are named no more. Answers a line for each
  * tree, those taken away first, and writes down what stands. Asked
- * with no tree named, it takes away every one it cut.
+ * with no tree named, it takes away every one it cut. It holds the
+ * session meanwhile, and where another ask of it still does once
+ * it has waited, it cuts and takes away nothing.
  */
 export async function treesCutAhead(
 	named: readonly AheadTree[],
 	at: CuttingAhead,
 ): Promise<readonly AheadLine[]> {
 	const trees = named.slice(0, AHEAD_TREES_MOST);
-	const paths = new Set(trees.map((tree) => underHome(tree.path, at.home)));
+	const paths = new Set(trees.map((tree) => placeOf(tree, at)));
+	const all = (why: string): AheadLine[] =>
+		[...paths].map((path) => ({ did: "left", path, why }));
 	const shut = unwritable(at.trees);
 	if (shut !== undefined) {
 		// In a fence, as a run on a cloud machine is: nothing is cut or taken away.
-		return [...paths].map((path) => ({
-			did: "left",
-			path,
-			why: `This run may not write where trees are cut (${shut}), so its arrival makes it.`,
-		}));
+		return all(
+			`This run may not write where trees are cut (${shut}), so its arrival makes it.`,
+		);
 	}
+	const free = await askHeld(at.trees, at.session, at.waits);
+	if (free === undefined) {
+		return all(
+			"Another ask for its session was still cutting its trees, so this one cut none: the next cuts it, or its arrival makes it.",
+		);
+	}
+	try {
+		const lines = await cutHeld(trees, paths, at);
+		for (const tree of named.slice(AHEAD_TREES_MOST)) {
+			lines.push({
+				did: "left",
+				path: placeOf(tree, at),
+				why: `It is past the ${AHEAD_TREES_MOST} trees of a session that are cut ahead, so its arrival makes it.`,
+			});
+		}
+		return lines;
+	} finally {
+		free();
+	}
+}
+
+/** As {@link treesCutAhead}, of the `trees` whose places are `paths`, for a session this ask holds. */
+async function cutHeld(
+	trees: readonly AheadTree[],
+	paths: ReadonlySet<string>,
+	at: CuttingAhead,
+): Promise<AheadLine[]> {
 	const before = await unnamedTaken(at, paths);
 	const lines: AheadLine[] = [...before.lines];
 	const stand: CutAhead[] = [...before.stand];
@@ -509,8 +593,8 @@ export async function treesCutAhead(
 		cutAheadWritten(at.record, at.session, [...stand, ...more]);
 	const staging = await stagingEmptied(at);
 	if (trees.length === 0) {
-		stagingGone(at.trees, staging);
-		if (existsSync(at.record)) keep();
+		stagingGone(staging);
+		keep();
 		return lines;
 	}
 	const plans: Planned[] = [];
@@ -518,8 +602,27 @@ export async function treesCutAhead(
 		trees.map((tree) => ({ together: true, work: () => planned(tree, at) })),
 		TREES_AT_ONCE,
 		(plan) => {
-			if ("did" in plan) lines.push(plan);
-			else plans.push(plan);
+			if (!("did" in plan)) {
+				if (!plans.some((one) => one.path === plan.path)) {
+					plans.push(plan);
+					return;
+				}
+				lines.push({
+					did: "left",
+					path: plan.path,
+					why: "Its place is named twice, so it is cut there once.",
+				});
+				return;
+			}
+			lines.push(plan);
+			if (plan.did !== "stands") return;
+			if (stand.some((one) => one.path === plan.path)) return;
+			// Cut for it under another record, as before its session changed
+			// machine: taken into this one, so it is counted, and goes when
+			// this session's passes name it no more.
+			const mark = standsAhead(plan.path, at.home);
+			if (mark?.session !== at.session) return;
+			stand.push({ path: plan.path, cut: mark.cut, bytes: 0, at: mark.at });
 		},
 	);
 	for (const { path } of plans.splice(Math.max(0, at.more ?? plans.length))) {
@@ -582,27 +685,19 @@ export async function treesCutAhead(
 	);
 	// Again, with only those that stand, each with its bytes.
 	keep();
-	stagingGone(at.trees, staging);
-	for (const tree of named.slice(AHEAD_TREES_MOST)) {
-		lines.push({
-			did: "left",
-			path: underHome(tree.path, at.home),
-			why: `It is past the ${AHEAD_TREES_MOST} trees of a session that are cut ahead, so its arrival makes it.`,
-		});
-	}
+	stagingGone(staging);
 	return lines;
 }
 
 /**
  * Takes away the folder `staging`, which a session's trees were
- * cut in, and the folder every session's lie in once it is empty,
- * so nothing that lists the trees finds a folder that is no tree.
+ * cut in; the folder every session's lie in goes with the hold,
+ * once it is empty (trees-ahead-held.ts).
  */
-function stagingGone(trees: string, staging: string): void {
+function stagingGone(staging: string): void {
 	try {
 		removeTree(staging);
-		rmdirSync(join(trees, STAGE));
 	} catch {
-		// Another session's cut still stages there, or it is gone already.
+		// Left for the next ask, which empties it first.
 	}
 }

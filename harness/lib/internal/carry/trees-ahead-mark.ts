@@ -4,8 +4,8 @@
  *
  * A tree cut ahead stands where its session's tree will arrive,
  * before that session has left, and holds nobody's work: a worktree
- * of a checkout the fence guards, on no branch, at a commit a remote
- * holds, with that commit's files. An arrival that found it with no
+ * of a checkout the fence guards, on no branch, at the commit its
+ * carry would stand on, with that commit's files. An arrival that found it with no
  * word of what it is would read a tree that stands there, fetch its
  * origin and settle it while every tree after it waited, or refuse
  * it. So the cut leaves a mark, and the arrival takes a marked tree
@@ -15,8 +15,12 @@
  *
  * The mark lies in the folder git keeps for the worktree, inside the
  * checkout's own git folder, which the fence keeps from every fenced
- * command: nothing a session writes can mark a tree, and a `.git`
- * file planted in a tree names no such folder (tree-git.ts). It
+ * command but one: a session is granted the folder git keeps for
+ * each tree its records name it on, so it can mark a tree of its
+ * own, and no other. That takes nothing from anyone else: a tree so
+ * marked is taken away only where it holds no file git doesn't, and
+ * taken up only by its own session's arrival. A `.git` file planted
+ * in a tree names no such folder (tree-git.ts). It
  * says the session and the machine it was cut for and the commit it
  * was cut at. A tree is read as cut ahead only while its head still
  * is that commit, on no branch.
@@ -51,6 +55,7 @@ import { isRecord } from "../record.ts";
 import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { writeWhole } from "../write-whole.ts";
 import { type Cut, cutStanding, holderOf } from "./cut.ts";
+import { shapedForBeside } from "./cut-beside.ts";
 import { COMMIT, type HandedTree, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
@@ -166,17 +171,18 @@ function markedAt(
  * Those of `trees`, each as its done file names it, that stand cut
  * ahead under `here`, added to `beside`, the trees an arrival makes
  * beside one another: such a tree has its files, so it keeps no
- * core busy as it is made and waits out no other.
+ * core busy as it is made and waits out no other. Only one of the
+ * shape that is cut beside the others goes so (cut-beside.ts): one
+ * whose branch meets another's, or that brings other branches or a
+ * sparse checkout, goes alone as it always did.
  */
 export function besideWithAhead(
 	beside: ReadonlySet<HandedTree>,
 	trees: readonly HandedTree[],
 	here: { readonly home: string; readonly trees: string },
 ): ReadonlySet<HandedTree> {
-	const twice = (tree: HandedTree) =>
-		trees.some((other) => other !== tree && other.path === tree.path);
 	const ahead = trees.filter((tree) => {
-		if (beside.has(tree) || twice(tree)) return false;
+		if (beside.has(tree) || !shapedForBeside(tree, trees)) return false;
 		const path = underHome(tree.path, here.home);
 		return (
 			within(path, here.trees) && standsAhead(path, here.home) !== undefined
@@ -228,8 +234,10 @@ async function removed(
  * Takes away the tree that stands cut ahead at `path`, or that a
  * taking away stopped part way left going there, where it holds no
  * file git doesn't: git refuses one that does, which then stays,
- * marked as it was. Answers "gone"; "another's" where an arrival
- * took it up first, which is then its session's; or why it stays.
+ * marked as it was where this took its mark, and going as it was
+ * found where another did, who may still be taking it out. Answers
+ * "gone"; "another's" where an arrival took it up first, which is
+ * then its session's; or why it stays.
  */
 export async function aheadTakenOut(
 	exec: Exec,
@@ -243,7 +251,10 @@ export async function aheadTakenOut(
 		if (mine !== "taken") return { stays: mine.why };
 	}
 	const stays = await removed(exec, stands, path);
-	if (stays === undefined) return "gone";
+	if (stays === undefined || !existsSync(path)) return "gone";
+	// Found going, its mark is whoever's moved it: put back by this, a
+	// tree another is still taking out would read as standing whole.
+	if (going) return { stays };
 	try {
 		renameSync(join(stands.gitDir, GOING), join(stands.gitDir, MARK));
 	} catch {
@@ -256,24 +267,25 @@ export async function aheadTakenOut(
  * Waits until the tree at `path`, which is being taken away, is
  * gone, and takes it out itself where it still stands going after
  * {@link GONE_WITHIN_MS}, as one whose taking away was stopped
- * does. Answers why something stands there still, or nothing.
+ * does. Whoever began may be at it still, which fails a second
+ * git, so it waits as long once more before it says so. Answers
+ * why something stands there still, or nothing.
  */
 async function goneFrom(
 	exec: Exec,
 	path: string,
 	home: string,
 ): Promise<string | undefined> {
-	const until = Date.now() + GONE_WITHIN_MS;
-	while (existsSync(path) && Date.now() < until) await later(LOOK_MS);
-	if (!existsSync(path)) return undefined;
+	const gone = async () => {
+		const until = Date.now() + GONE_WITHIN_MS;
+		while (existsSync(path) && Date.now() < until) await later(LOOK_MS);
+		return !existsSync(path);
+	};
+	if (await gone()) return undefined;
 	const going = goingAhead(path, home);
-	const stays =
-		going === undefined
-			? "it is no longer one being taken away"
-			: await removed(exec, going, path);
-	return stays === undefined || !existsSync(path)
-		? undefined
-		: `A tree cut ahead of it there was being taken away and still stands: ${stays}`;
+	if (going === undefined) return "it is no longer one being taken away";
+	const stays = await removed(exec, going, path);
+	return stays === undefined || (await gone()) ? undefined : stays;
 }
 
 /**
@@ -286,23 +298,45 @@ async function goneFrom(
  * Where the checkout has `tree`'s branch checked out, a tree cut
  * there would share it, as one cut now would: it is refused in those
  * words, and one that is a checkout of its session's own has the
- * tree cut ahead taken out first, so it is made apart.
+ * tree cut ahead taken out first, so it is made apart. So has one
+ * that brings a sparse checkout, which a tree cut ahead, with every
+ * file of its commit, is not.
+ *
+ * One whose taking away git refused stands marked again, and is
+ * taken up after all: `again` is whether that is still to try.
  */
 export async function takenUpAhead(
 	exec: Exec,
 	tree: HandedTree,
 	path: string,
 	here: { readonly home: string; readonly trees: string },
+	again = true,
 ): Promise<Cut | { readonly why: string } | undefined> {
 	if (!within(path, here.trees)) return undefined;
 	// One being taken away is waited out, and the tree then cut as any is.
-	const waited = async () => {
+	const waited = async (): Promise<
+		Cut | { readonly why: string } | undefined
+	> => {
 		const why = await goneFrom(exec, path, here.home);
-		return why === undefined ? undefined : { why };
+		if (why === undefined) return undefined;
+		if (again && standsAhead(path, here.home) !== undefined) {
+			return takenUpAhead(exec, tree, path, here, false);
+		}
+		return {
+			why: `A tree cut ahead of it there was being taken away and still stands: ${why}`,
+		};
 	};
 	const stands = standsAhead(path, here.home);
 	if (stands === undefined) {
 		return goingAhead(path, here.home) === undefined ? undefined : waited();
+	}
+	if (tree.sparse !== undefined) {
+		const out = await aheadTakenOut(exec, stands, path);
+		if (out === "gone") return undefined;
+		if (out === "another's") return waited();
+		return {
+			why: `A tree cut ahead of it stands there whole, where it brings a sparse checkout, and couldn't be taken out: ${out.stays}`,
+		};
 	}
 	const git = gitIn(exec, path);
 	if (

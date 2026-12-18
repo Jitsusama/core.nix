@@ -16,23 +16,29 @@
  * names is a claim: it reads the ahead file's `trees` key alone,
  * from a file held to {@link AHEAD_FILE_BYTES}, through the checks
  * an arrival makes of a done file's trees (trees-ahead.ts), and
- * what a tree names is cut detached at a commit a remote of the
- * guarded checkout holds, with no branch made.
+ * what a tree names is cut detached at a commit the guarded
+ * checkout holds or a remote of it gives, with no branch made.
  *
  * Where no file stands, or it names no trees, every tree cut ahead
  * for the session from that machine is taken away: a pass that was
- * dropped leaves no file. On a person's own machine, where a pass
- * is laid unfenced, the pass calls {@link treesCutFor} itself.
+ * dropped leaves no file. A file that stands and can't be read, or
+ * is no JSON, as one cut short at the bound is, says neither: the
+ * ask is answered as failed and what stands cut ahead stays. On a
+ * person's own machine, where a pass is laid unfenced, the pass
+ * calls {@link treesCutFor} itself.
  *
  * It says one JSON line and exits 0 whatever came of each tree,
  * since a tree left is made by its arrival as it always was; it
- * exits 1 only where the cut itself stopped.
+ * exits 1 only where the cut itself stopped. The line says back
+ * what the asker named, a path among it, and the start of what git
+ * said of a failure: whoever reads it reads a fenced session's
+ * words.
  */
 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Exec, spawnExec, withCallSignal } from "../../core/exec/index.ts";
-import { readPlain } from "../../core/work/plain-file.ts";
+import { readPlainSaying } from "../../core/work/plain-file.ts";
 import { isMachineName, thisMachine } from "../machine/machine.ts";
 import { stateDir } from "../paths.ts";
 import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
@@ -174,7 +180,10 @@ export async function treesCutFor(
 		more: AHEAD_STAND_MOST - aheadStanding(at.records, at.home),
 	});
 	const counted = treesAheadCounted(lines);
-	const refused = kept();
+	// Only where a tree was left or kept: the look for a checkout reads
+	// folders beside a tree's place, and a git kept from one of those
+	// left nothing uncut.
+	const refused = counted.left + counted.kept > 0 ? kept() : undefined;
 	return {
 		...counted,
 		// First, since a git kept from running is why the rest came to be said.
@@ -185,23 +194,35 @@ export async function treesCutFor(
 	};
 }
 
-/** What the ahead file of `of`'s session says under `trees`; nothing where none stands or it isn't one. */
+/**
+ * What the ahead file of `of`'s session says under `trees`: nothing
+ * where no file stands or it names none, which takes its trees
+ * away. Throws where a file stands that says neither, so nothing
+ * is taken away on a file that couldn't be read.
+ */
 function namedInFile(of: TreesAheadOf, at: TreesAheadAt): unknown {
 	const file = join(
 		handoverOf(at.workspaces, of.quest, of.from),
 		`${of.session}.ahead.json`,
 	);
-	const text = readPlain(file, AHEAD_FILE_BYTES);
-	if (text === undefined) return undefined;
-	try {
-		const read: unknown = JSON.parse(text);
-		return typeof read === "object" && read !== null && "trees" in read
-			? read.trees
-			: undefined;
-	} catch {
-		// Cut short at the bound, or no JSON: it names nothing.
-		return undefined;
+	const found = readPlainSaying(file, AHEAD_FILE_BYTES);
+	if (found.kind === "none") return undefined;
+	if (found.kind !== "plain") {
+		throw new Error(
+			`its ahead file ${found.kind === "other" ? "is no plain file" : `couldn't be read (${found.code})`}, so what stands cut ahead stays as it is`,
+		);
 	}
+	let read: unknown;
+	try {
+		read = JSON.parse(found.text);
+	} catch {
+		throw new Error(
+			"its ahead file is no JSON, or is past the size one is read to, so what stands cut ahead stays as it is",
+		);
+	}
+	return typeof read === "object" && read !== null && "trees" in read
+		? read.trees
+		: undefined;
 }
 
 /**
@@ -244,7 +265,7 @@ export async function treesAheadAnswered(
 	} catch (error) {
 		say({
 			kind: "failed",
-			why: `The trees named ahead for ${session} weren't all read: ${messageOf(error)}`,
+			why: `The trees named ahead for ${session} weren't all cut or taken away: ${messageOf(error)}`,
 		});
 		return 1;
 	}

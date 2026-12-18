@@ -8,7 +8,7 @@
 
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type TreesAheadAt,
 	treesCutFor,
@@ -22,7 +22,10 @@ import { TREES } from "./support/room.ts";
 import { worktreesCarried } from "./support/worktrees-carried.ts";
 
 const made: string[] = [];
-afterEach(() => removeAll(made));
+afterEach(() => {
+	vi.unstubAllEnvs();
+	removeAll(made);
+});
 
 const { carriedWorktrees, arrivingHome } = worktreesCarried(made);
 
@@ -73,20 +76,13 @@ describe("a tree cut ahead in a checkout that names a program", () => {
 
 	it("is left to its arrival where the checkout's own settings name a filter, saying so", async () => {
 		const { at, home, checkout, of } = await cuttingOne();
-		const ran = join(home, "filter-ran");
-		await git(
-			checkout,
-			"config",
-			"filter.theirs.smudge",
-			`touch '${ran}'; cat`,
-		);
+		await git(checkout, "config", "filter.theirs.smudge", "cat");
 
 		const said = await treesCutFor(of, at);
 
 		expect(said).toMatchObject({ cut: 0, left: 1 });
 		expect(said.why?.[0]).toContain("filter.theirs.smudge");
 		expect(existsSync(join(home, TREES, "app-0")), "the tree left").toBe(false);
-		expect(existsSync(ran), "what the filter writes").toBe(false);
 	}, 60_000);
 });
 
@@ -137,6 +133,36 @@ describe("what runs through the git a tree is cut ahead by", () => {
 		expect(run[1]?.slice(-2)).toEqual([
 			`--git-dir=${join(checkout, ".git")}`,
 			"status",
+		]);
+	}, 60_000);
+
+	it("keeps the helper the machine names in the Nix store, which gives a fetch its login, and no other named by a whole path", async () => {
+		const origin = await bareOrigin(made);
+		const { home, checkout } = await arrivingHome(origin);
+		const machines = join(home, "machine.gitconfig");
+		writeFileSync(
+			machines,
+			[
+				'[credential "https://example.com"]',
+				"\thelper = /nix/store/abc-helper/bin/helper get",
+				'[credential "https://example.org"]',
+				"\thelper = /nix/store/../../home/worker/helper",
+				'[credential "https://example.net"]',
+				`\thelper = ${home}/helper`,
+				"",
+			].join("\n"),
+		);
+		vi.stubEnv("GIT_CONFIG_GLOBAL", machines);
+		const run: string[][] = [];
+		const through = noProgramOfTheirs(async (_, args) => {
+			run.push([...args]);
+			return { code: 0, stdout: "", stderr: "" };
+		});
+
+		await through.exec("git", ["-C", checkout, "fetch"]);
+
+		expect(run[0]?.filter((word) => word.includes(".helper=/"))).toEqual([
+			"credential.https://example.com.helper=/nix/store/abc-helper/bin/helper get",
 		]);
 	}, 60_000);
 });

@@ -16,13 +16,24 @@
  * standing on the machine. No timer and no other program sweeps
  * them: the next ask does, whoever's it is, and a machine nobody
  * asks holds what it held.
+ *
+ * Both read the records, {@link RECORDS_READ_MOST} of them at an
+ * ask. A record stands only while a tree it names does
+ * (trees-ahead-record.ts), so an ask that cuts nothing adds none,
+ * and the records never pass the trees that stand: the count is
+ * reached long before the reading's bound is.
+ *
+ * A tree a record no pass writes any more names may be named by a
+ * newer one all the same, as after its session changed machine,
+ * since a record is kept by the machine a session runs on. Such a
+ * tree stays: only the old record goes.
  */
 
-import { readdirSync, rmdirSync, rmSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readdirSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
-import { cutAheadRead } from "./trees-ahead-cut.ts";
 import { aheadTakenOut, goingAhead, standsAhead } from "./trees-ahead-mark.ts";
+import { cutAheadForgotten, cutAheadRead } from "./trees-ahead-record.ts";
 
 /** The most trees that stand cut ahead on a machine, over every session. */
 export const AHEAD_STAND_MOST = 256;
@@ -83,24 +94,14 @@ function writtenAt(file: string): number | undefined {
 	}
 }
 
-/** Takes away the record at `file` and the folders above it that it leaves empty. */
-function recordGone(file: string): void {
-	try {
-		rmSync(file, { force: true });
-		rmdirSync(dirname(file));
-		rmdirSync(dirname(dirname(file)));
-	} catch {
-		// Another session's record still lies there.
-	}
-}
-
 /**
  * Takes away the trees of each record under `at.records` that no
  * pass has written for {@link AHEAD_KEPT_MS}, the record at `but`
  * apart, which is the asking session's own. A tree that holds a
- * file git doesn't stays with its record, as a pass leaves it, and
- * one an arrival took up is its session's. Answers how many trees
- * it took away.
+ * file git doesn't stays with its record, as a pass leaves it, one
+ * an arrival took up is its session's, and one a record written
+ * since names is that record's. Answers how many trees it took
+ * away.
  */
 export async function aheadAgedOut(
 	at: {
@@ -112,13 +113,22 @@ export async function aheadAgedOut(
 	but: string,
 ): Promise<number> {
 	let taken = 0;
+	const aged: string[] = [];
+	const named = new Set<string>();
 	for (const file of recordsUnder(at.records)) {
 		const written = writtenAt(file);
-		if (file === but || written === undefined) continue;
-		if (at.now - written <= AHEAD_KEPT_MS) continue;
+		if (written === undefined) continue;
+		if (file !== but && at.now - written > AHEAD_KEPT_MS) {
+			aged.push(file);
+			continue;
+		}
+		for (const one of cutAheadRead(file)) named.add(one.path);
+	}
+	for (const file of aged) {
 		const session = basename(file, ".json");
 		let stay = 0;
 		for (const one of cutAheadRead(file)) {
+			if (named.has(one.path)) continue;
 			const stands =
 				standsAhead(one.path, at.home) ?? goingAhead(one.path, at.home);
 			// Gone, an arrival's, or cut for another session since.
@@ -127,7 +137,7 @@ export async function aheadAgedOut(
 			if (out === "gone") taken += 1;
 			else if (out !== "another's") stay += 1;
 		}
-		if (stay === 0) recordGone(file);
+		if (stay === 0) cutAheadForgotten(file);
 	}
 	return taken;
 }

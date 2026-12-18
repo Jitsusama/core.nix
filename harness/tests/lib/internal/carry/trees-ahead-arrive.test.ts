@@ -79,10 +79,11 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 				head,
 				changed: `changed in ${at}\n`,
 			});
+			// The file itself: on its branch a tree reads as unmarked with it too.
 			expect(
-				standsAhead(join(home, TREES, `app-${at}`), home),
+				existsSync(join(entryOf(checkout, `app-${at}`), "carry-ahead")),
 				`the mark of tree ${at}`,
-			).toBeUndefined();
+			).toBe(false);
 		}
 		// What changed is what its carry brought, and nothing the cut left.
 		expect(await git(join(home, TREES, "app-2"), "status", "--porcelain")).toBe(
