@@ -294,10 +294,14 @@ def test_a_stop_and_a_kill_each_lift_the_ceilings_and_a_start_holds_them_again(w
     work.scope_of(1351)
     for piece in pieces:
         work.until_held(piece)
+    # The list lies where any program of the account can write: a line added to it for all of
+    # agents' work takes no ceiling off that, which the stop has only just laid back.
+    work.machine.succeed(f"echo {JOBS} >> {KEPT}/cache-ceilings")
     work.sorter("stop")
     for piece in pieces:
         assert work.read(f"{piece}/memory.high") == "max", piece
     assert work.read(f"{own}/memory.high") == str(OWN)
+    assert work.read(f"{JOBS}/memory.high") != "max", "the stop lifted jobs' own ceiling"
     work.sorter("start")
     for piece in pieces:
         work.until_held(piece)

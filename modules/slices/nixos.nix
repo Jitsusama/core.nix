@@ -335,6 +335,12 @@ let
   agentsHigh = "53%";
   # Where jobs' ceiling starts, and what jobs-sorter puts back as it stops.
   jobsHigh = "19%";
+
+  # The cgroup, under the account's manager's, whose every piece of agents'
+  # work holds a page cache of its own where a machine sets workCache. The
+  # sorter is given it to hold them, and its stop to lift them: the stop
+  # lifts nothing the sorter's list names outside it.
+  workCacheUnder = "jobs.slice/jobs-work.slice";
   # Shared's ceiling, which other sessions' pushes and walks run under.
   sharedHigh = "7%";
   # A percentage as an Exec line takes it: systemd reads a % there as the
@@ -1481,7 +1487,7 @@ in
             " "
             + lib.escapeShellArgs [
               "--cache-ceiling"
-              "jobs.slice/jobs-work.slice=${toString config.jitsusama.slices.workCache}"
+              "${workCacheUnder}=${toString config.jitsusama.slices.workCache}"
               "--cache-ceilings"
               "%t/jobs-sorter"
             ]
@@ -1569,10 +1575,13 @@ in
           # listed: left standing, a program that grew past one would sit
           # in swap with nothing to raise it. It runs however the sorter
           # ended, killed too, and the sorter that starts next takes up
-          # whatever is still listed (jobs-sorter/src/cache.rs).
+          # whatever is still listed (jobs-sorter/src/cache.rs). It comes
+          # after the line that lays jobs' own ceiling back, and lifts
+          # only a piece of work under the cgroup it's given, so a line
+          # added to the list takes no other ceiling off.
           ++ lib.optional (
             config.jitsusama.slices.workCache != null
-          ) "-${sorter}/bin/jobs-sorter lift-cache-ceilings %t/jobs-sorter";
+          ) "-${sorter}/bin/jobs-sorter lift-cache-ceilings ${workCacheUnder} %t/jobs-sorter";
         Restart = "on-failure";
         RestartSec = 5;
       };

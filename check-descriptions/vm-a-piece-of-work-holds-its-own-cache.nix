@@ -12,5 +12,6 @@
   a unit that declared a ceiling of its own keeps it; a hand's file lifts every ceiling the
   sorter gave and no other, a piece started meanwhile getting none, until the file is
   gone; and a sorter stopped, and one killed, each leave no ceiling it gave, which the
-  next one gives again
+  next one gives again, the stop taking none off all of agents' work though the sorter's
+  list was made to name it
 ''

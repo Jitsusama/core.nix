@@ -185,10 +185,19 @@ pub fn help() -> Help {
             "takes off each cache ceiling the sorter listed, as its unit does when it stops",
         )
         .example(
-            "jobs-sorter lift-cache-ceilings \"$XDG_RUNTIME_DIR/jobs-sorter\"",
+            "jobs-sorter lift-cache-ceilings jobs.slice/jobs-work.slice \
+             \"$XDG_RUNTIME_DIR/jobs-sorter\"",
             "lifts every one a sorter that was killed left behind",
         )
-        .argument("FOLDER", "the folder --cache-ceilings named"),
+        .argument(
+            "CGROUP",
+            "the cgroup --cache-ceiling named: only a piece of work in it is lifted",
+        )
+        .argument("FOLDER", "the folder --cache-ceilings named")
+        .exit(
+            Exit::Failed,
+            "it isn't run under an account's manager, so it found no cgroup",
+        ),
     )
     .exit(Exit::Failed, "it couldn't read or sort the cgroups");
     FLAGS

@@ -70,13 +70,32 @@
 //! lifts every one listed as it stops (`jobs-sorter lift-cache-ceilings`),
 //! however it ended. A sorter that starts takes up each one still listed
 //! as its own, so one a stop didn't lift is moved from its first look.
+//! And the looks are a thread's, which can end or stand, as on a write
+//! that never returns, while the sorter lives: the sorter's own loop asks
+//! after it ([`Tender`]), and where its last look ended over [`STALE`]
+//! ago, or it has gone, the sorter ends failed, so its unit lifts what is
+//! listed and starts it again.
+//!
+//! The list lies where any program of the account can write, so a line of
+//! it is believed only where a piece would be ([`placed`]): a stop lifts
+//! no ceiling of jobs' own, of the cgroup the pieces are under or of a
+//! slice beside them, whatever the list names.
+//!
+//! Known, and left: any program of the account lifts every ceiling for
+//! an hour by making the hand's file; one dated ahead of the clock lifts
+//! them until the clock has passed its date by that hour; and a line
+//! added to the list for a unit that declared its own ceiling has the
+//! sorter that starts next take that ceiling up as its own, and a stop
+//! lift it.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::ceiling;
 
@@ -107,6 +126,10 @@ pub const OFF: &str = "cache-ceilings-off";
 
 /// The file there that lists each unit whose ceiling is the sorter's.
 const LISTED: &str = "cache-ceilings";
+
+/// How long ago the last look may have ended before the sorter ends
+/// itself for its unit to lift every ceiling: sixty looks missed.
+pub const STALE: Duration = Duration::from_secs(60);
 
 /// A unit's ceiling as its `memory.high` reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -399,28 +422,41 @@ pub fn off(folder: &Path, now: SystemTime) -> bool {
         .is_ok_and(|made| !now.duration_since(made).is_ok_and(|age| age >= OFF_FOR))
 }
 
-/// Where every cgroup is, which a listed unit's must be under.
-const CGROUPS: &str = "/sys/fs/cgroup";
+/// How a slice's cgroup ends its name.
+const SLICE: &str = ".slice";
+
+/// Whether `cgroup` is where a piece under the cgroup at `base` would
+/// be, as [`pieces`] finds them: a unit straight in it, or straight in a
+/// slice straight in it. Not `base` itself, nothing above or beside it,
+/// nothing deeper, and nothing reached by stepping back out with `..`.
+fn placed(cgroup: &Path, base: &Path) -> bool {
+    let Ok(below) = cgroup.strip_prefix(base) else {
+        return false;
+    };
+    let names: Option<Vec<&str>> = below
+        .components()
+        .map(|part| match part {
+            Component::Normal(name) => name.to_str(),
+            _ => None,
+        })
+        .collect();
+    match names.as_deref() {
+        Some([unit]) => unit_named(unit),
+        Some([slice, unit]) => slice.ends_with(SLICE) && unit_named(unit),
+        _ => false,
+    }
+}
 
 /// The cgroups the list in `folder` names, one a line, leaving out a
-/// line that names no unit's cgroup under `under`, as by `..`; none
-/// where there's no list.
-pub fn listed(folder: &Path, under: &Path) -> Vec<PathBuf> {
+/// line that names no place a piece under `base` would be ([`placed`]);
+/// none where there's no list.
+pub fn listed(folder: &Path, base: &Path) -> Vec<PathBuf> {
     // No list there is no ceiling given yet, as before a sorter's first look.
     fs::read_to_string(folder.join(LISTED))
         .unwrap_or_default()
         .lines()
         .map(PathBuf::from)
-        .filter(|cgroup| {
-            cgroup.starts_with(under)
-                && cgroup
-                    .components()
-                    .all(|part| matches!(part, Component::RootDir | Component::Normal(_)))
-                && cgroup
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(unit_named)
-        })
+        .filter(|cgroup| placed(cgroup, base))
         .collect()
 }
 
@@ -445,22 +481,51 @@ fn lay(cgroup: &Path, act: &Act) -> io::Result<()> {
     fs::write(cgroup.join("memory.high"), act.written())
 }
 
-/// Lifts the ceiling of each cgroup the list in `folder` names, saying
-/// how many it lifted of how many listed. One that couldn't be lifted,
-/// as a scope that has ended can't, is passed by, and the list is left:
-/// the sorter that starts next takes up what's on it.
-pub fn lift_listed(folder: &Path) -> (usize, usize) {
-    lift_under(folder, Path::new(CGROUPS))
-}
-
-/// [`lift_listed`], of the cgroups under `under`.
-fn lift_under(folder: &Path, under: &Path) -> (usize, usize) {
-    let cgroups = listed(folder, under);
+/// Lifts the ceiling of each piece under the cgroup at `base` that the
+/// list in `folder` names, saying how many it lifted of how many it
+/// took from the list. One that couldn't be lifted, as a scope that has
+/// ended can't, is passed by, and the list is left: the sorter that
+/// starts next takes up what's on it.
+pub fn lift_listed(folder: &Path, base: &Path) -> (usize, usize) {
+    let cgroups = listed(folder, base);
     let lifted = cgroups
         .iter()
         .filter(|cgroup| fs::write(cgroup.join("memory.high"), "max\n").is_ok())
         .count();
     (lifted, cgroups.len())
+}
+
+/// The thread that looks at the ceilings, for the sorter's own loop to
+/// ask after.
+pub struct Tender {
+    /// When it was started.
+    began: Instant,
+    /// When its last look ended, in milliseconds after it began.
+    looked: Arc<AtomicU64>,
+    thread: thread::JoinHandle<()>,
+}
+
+impl Tender {
+    /// Why nothing moves the ceilings any more at `now`, where nothing
+    /// does: the thread has ended, or its last look ended over [`STALE`]
+    /// ago.
+    pub fn stopped(&self, now: Instant) -> Option<String> {
+        let looked = Duration::from_millis(self.looked.load(Ordering::Relaxed));
+        let since = now
+            .saturating_duration_since(self.began)
+            .saturating_sub(looked);
+        let why = if self.thread.is_finished() {
+            "the thread that looks at them has ended".to_owned()
+        } else if since > STALE {
+            format!("their last look ended {} s ago", since.as_secs())
+        } else {
+            return None;
+        };
+        Some(format!(
+            "nothing moves the cache ceilings any more, as {why}: ending, so the sorter's \
+             unit lifts each one listed and the sorter that starts next takes them up"
+        ))
+    }
 }
 
 /// Where the pieces are and where the sorter keeps what it knows of
@@ -474,11 +539,19 @@ pub struct Places {
     pub folder: PathBuf,
 }
 
+/// That the ceilings are still looked at at `now`, where a `tender` was
+/// started to: else why they aren't, which ends the sorter.
+pub fn looked_at(tender: Option<&Tender>, now: Instant) -> Result<(), String> {
+    tender
+        .and_then(|tender| tender.stopped(now))
+        .map_or(Ok(()), Err)
+}
+
 /// Holds each piece under `places`' cgroup to `allowed` bytes of cache
 /// for as long as the program runs, on a thread of its own, since a
 /// ceiling written under what a piece holds waits on the kernel's
-/// reclaim.
-pub fn watch(places: Places, allowed: u64) {
+/// reclaim. What it gives back says whether that thread still looks.
+pub fn watch(places: Places, allowed: u64) -> Tender {
     let Places {
         base,
         tiers,
@@ -499,7 +572,10 @@ pub fn watch(places: Places, allowed: u64) {
             folder.display()
         );
     }
-    thread::spawn(move || {
+    let began = Instant::now();
+    let looked = Arc::new(AtomicU64::new(0));
+    let ended = Arc::clone(&looked);
+    let thread = thread::spawn(move || {
         let mut written = listed(&folder, &base);
         let left = written
             .iter()
@@ -566,9 +642,16 @@ pub fn watch(places: Places, allowed: u64) {
                     }
                 }
             }
+            let after = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
+            ended.store(after, Ordering::Relaxed);
             thread::sleep(EVERY);
         }
     });
+    Tender {
+        began,
+        looked,
+        thread,
+    }
 }
 
 #[cfg(test)]
@@ -947,19 +1030,113 @@ mod tests {
     fn a_stop_lifts_each_ceiling_listed_and_passes_by_a_unit_that_has_gone() {
         let dir = own_dir("jobs-sorter-cache-lift");
         let folder = dir.0.join("kept");
-        let under = dir.0.join("cgroup");
-        let there = under.join("jobs-work.slice/work-1-2.scope");
-        let gone = under.join("jobs-work.slice/work-3-4.scope");
+        let base = dir.0.join("cgroup/jobs.slice/jobs-work.slice");
+        let there = base.join("work-1-2.scope");
+        let gone = base.join("work-3-4.scope");
         fs::create_dir_all(&there).unwrap();
         fs::write(there.join("memory.high"), "5368709120\n").unwrap();
         list(&folder, &[there.clone(), gone]).unwrap();
-        assert_eq!(lift_under(&folder, &under), (1, 2));
+        assert_eq!(lift_listed(&folder, &base), (1, 2));
         assert_eq!(
             fs::read_to_string(there.join("memory.high")).unwrap(),
             "max\n"
         );
         // The list is left for the sorter that starts next.
-        assert_eq!(listed(&folder, &under).len(), 2);
+        assert_eq!(listed(&folder, &base).len(), 2);
+    }
+
+    #[test]
+    fn a_stop_lifts_no_ceiling_but_a_pieces_whatever_the_list_names() {
+        let dir = own_dir("jobs-sorter-cache-lift-placed");
+        let folder = dir.0.join("kept");
+        let jobs = dir.0.join("cgroup/jobs.slice");
+        let base = jobs.join("jobs-work.slice");
+        let piece = base.join("jobs-work-first.slice/jobs-work-first-qest1.slice");
+        // All of agents' work, the cgroup the pieces are under, a slice
+        // of the person's apps beside them, a unit three deep, and one
+        // straight in a unit that is no slice.
+        let others = [
+            jobs.clone(),
+            base.clone(),
+            dir.0.join("cgroup/app.slice"),
+            piece.join("work-1-2.scope"),
+            base.join("checks.service/inner.scope"),
+        ];
+        for cgroup in others.iter().chain([&piece]) {
+            fs::create_dir_all(cgroup).unwrap();
+            fs::write(cgroup.join("memory.high"), "5368709120\n").unwrap();
+        }
+        let mut named = others.to_vec();
+        named.push(piece.clone());
+        list(&folder, &named).unwrap();
+        assert_eq!(lift_listed(&folder, &base), (1, 1));
+        let highs: Vec<String> = named
+            .iter()
+            .map(|cgroup| fs::read_to_string(cgroup.join("memory.high")).unwrap())
+            .collect();
+        assert_eq!(
+            highs,
+            [
+                "5368709120\n",
+                "5368709120\n",
+                "5368709120\n",
+                "5368709120\n",
+                "5368709120\n",
+                "max\n"
+            ]
+        );
+        // A sorter that starts takes up none of them either.
+        assert_eq!(listed(&folder, &base), [piece]);
+    }
+
+    #[test]
+    fn a_last_look_over_a_minute_old_ends_the_sorter_and_a_newer_one_does_not() {
+        let (let_go, waits) = std::sync::mpsc::channel::<()>();
+        let began = Instant::now();
+        let tender = Tender {
+            began,
+            looked: Arc::new(AtomicU64::new(5_000)),
+            // It stands until the case lets go of its end, as a thread
+            // on a write that never returns stands.
+            thread: thread::spawn(move || waits.recv().unwrap_or(())),
+        };
+        let looked = began + Duration::from_secs(5);
+        assert_eq!(tender.stopped(looked), None);
+        assert_eq!(tender.stopped(looked + STALE), None);
+        let said = tender
+            .stopped(looked + STALE + Duration::from_secs(1))
+            .expect("a look that ended 61 s ago kept the sorter going");
+        assert!(
+            said.contains("their last look ended 61 s ago") && said.contains("ending"),
+            "it said {said:?}"
+        );
+        assert_eq!(looked_at(Some(&tender), looked), Ok(()));
+        assert_eq!(looked_at(None, looked + STALE * 2), Ok(()));
+        assert_eq!(
+            looked_at(Some(&tender), looked + STALE * 2).map_err(|_| "ended"),
+            Err("ended")
+        );
+        drop(let_go);
+    }
+
+    #[test]
+    fn a_thread_that_has_ended_ends_the_sorter_however_new_its_last_look() {
+        let began = Instant::now();
+        let tender = Tender {
+            began,
+            looked: Arc::new(AtomicU64::new(0)),
+            thread: thread::spawn(|| ()),
+        };
+        while !tender.thread.is_finished() {
+            thread::yield_now();
+        }
+        let said = tender
+            .stopped(began)
+            .expect("a thread that ended kept the sorter going");
+        assert!(
+            said.contains("the thread that looks at them has ended"),
+            "it said {said:?}"
+        );
     }
 
     #[test]
@@ -985,7 +1162,7 @@ mod tests {
     fn the_list_is_read_back_as_written_leaving_out_what_names_no_unit() {
         let dir = own_dir("jobs-sorter-cache-list");
         let folder = dir.0.join("kept");
-        let under = Path::new("/sys/fs/cgroup/jobs-work.slice");
+        let under = Path::new("/sys/fs/cgroup/jobs.slice/jobs-work.slice");
         assert_eq!(listed(&folder, under), Vec::<PathBuf>::new());
         let cgroups = [
             under.join("jobs-work-first.slice/jobs-work-first-qest1.slice"),
@@ -997,12 +1174,13 @@ mod tests {
         // that is no unit's, a name with no folder and an empty line.
         fs::write(
             folder.join(LISTED),
-            "/sys/fs/cgroup/jobs-work.slice/work-1-2.scope\n\n\
+            "/sys/fs/cgroup/jobs.slice/jobs-work.slice/work-1-2.scope\n\n\
              /sys/fs/cgroup/app.slice/kitty-1-2.scope\n\
-             /sys/fs/cgroup/jobs-work.slice/../app.slice/kitty-1-2.scope\n\
-             /sys/fs/cgroup/jobs-work.slice/memory.high\n\
+             /sys/fs/cgroup/jobs.slice/jobs-work.slice/../../app.slice/kitty-1-2.scope\n\
+             /sys/fs/cgroup/jobs.slice/jobs-work.slice/a.slice/../work-5-6.scope\n\
+             /sys/fs/cgroup/jobs.slice/jobs-work.slice/memory.high\n\
              work-3-4.scope\n\
-             /sys/fs/cgroup/jobs-work.slice/checks.service\n",
+             /sys/fs/cgroup/jobs.slice/jobs-work.slice/checks.service\n",
         )
         .unwrap();
         assert_eq!(

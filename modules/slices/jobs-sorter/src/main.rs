@@ -157,7 +157,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use terminal_kit::{Exit, Failure, flags};
 
@@ -3299,26 +3299,69 @@ fn cache_ceiling_from(given: &str) -> Result<(String, u64), Failure> {
         .and_then(|mib| mib.checked_mul(1 << 20))
         .filter(|allowed| *allowed > 0)
         .ok_or_else(refused)?;
-    let named = cgroup.rsplit('/').next().is_some_and(|slice| {
-        slice
-            .strip_suffix(".slice")
-            .is_some_and(|stem| !stem.is_empty())
-    });
-    if !named || cgroup.starts_with('/') {
+    if !a_slices_cgroup(cgroup) {
         return Err(refused());
     }
     Ok((cgroup.to_owned(), allowed))
 }
 
+/// Whether `cgroup` names a slice's cgroup under the account's manager's,
+/// as `--cache-ceiling` and a lift of its ceilings each take one.
+fn a_slices_cgroup(cgroup: &str) -> bool {
+    let named = cgroup.rsplit('/').next().is_some_and(|slice| {
+        slice
+            .strip_suffix(".slice")
+            .is_some_and(|stem| !stem.is_empty())
+    });
+    named && !cgroup.starts_with('/')
+}
+
+/// Lifts each cache ceiling the list in `folder` names for a piece of
+/// work under `cgroup`, the one `--cache-ceiling` named, in the
+/// account's manager's cgroup, found as `run` finds it: what the
+/// sorter's unit runs as it stops (src/cache.rs).
+fn lift_cache_ceilings(cgroup: &str, folder: &str) -> Result<(), Failure> {
+    if !a_slices_cgroup(cgroup) {
+        return Err(cli::wrongly(
+            "jobs-sorter lift-cache-ceilings",
+            format!(
+                "jobs-sorter lift-cache-ceilings takes the cgroup --cache-ceiling named, such \
+                 as jobs.slice/jobs-work.slice, not {cgroup}"
+            ),
+        ));
+    }
+    let unfound = |why: String| {
+        Failure::new(
+            Exit::Failed,
+            "jobs-sorter couldn't find the account's cgroup to lift cache ceilings in",
+        )
+        .because(why)
+    };
+    let own =
+        fs::read_to_string("/proc/self/cgroup").map_err(|error| unfound(error.to_string()))?;
+    let manager =
+        manager_of(&own).ok_or_else(|| unfound("not running under a user manager".to_owned()))?;
+    let base = Path::new(CGROUPS)
+        .join(manager.trim_start_matches('/'))
+        .join(cgroup);
+    let (lifted, of) = cache::lift_listed(Path::new(folder), &base);
+    eprintln!(
+        "Lifted {lifted} of the {of} cache ceilings listed in {folder} for work under {}.",
+        base.display()
+    );
+    Ok(())
+}
+
 /// Starts holding each piece of work to a page cache of its own under
 /// `root`, where `settings` ask it (src/cache.rs): the tiers' slices in
 /// that cgroup hold pieces, and are none themselves, where the sorter
-/// ranks work into tiers.
-fn hold_caches(root: &Path, settings: &Settings) {
+/// ranks work into tiers. What it gives back says whether the ceilings
+/// are still looked at.
+fn hold_caches(root: &Path, settings: &Settings) -> Option<cache::Tender> {
     let (Some((cgroup, allowed)), Some(folder)) =
         (&settings.cache_ceiling, &settings.cache_ceilings)
     else {
-        return;
+        return None;
     };
     let slice = cgroup.rsplit('/').next().unwrap_or(cgroup);
     let ranked = settings.tiers.is_some() && settings.parents.is_some();
@@ -3337,7 +3380,7 @@ fn hold_caches(root: &Path, settings: &Settings) {
         tiers,
         folder: folder.clone(),
     };
-    cache::watch(places, *allowed);
+    Some(cache::watch(places, *allowed))
 }
 
 /// `--ceiling`'s value, a slice and the ceiling it declares as a
@@ -4321,7 +4364,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         eprintln!("{line}");
     }
     ask_for_idle_cache(&root, settings, lists);
-    hold_caches(&root, settings);
+    let tender = hold_caches(&root, settings);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()
@@ -4364,6 +4407,9 @@ fn run(settings: &Settings) -> Result<(), String> {
             }
             _ => thread::sleep(settings.every),
         }
+        // A ceiling nobody moves is a program held in swap: ending here has
+        // the unit lift every one listed and start the sorter again.
+        cache::looked_at(tender.as_ref(), Instant::now())?;
         let now = uptime_ticks().ok_or("can't read /proc/uptime")?;
         let alive = sorter.sort(&under, &sends, now, settings);
         let returns = &mut sorter.returns;
@@ -4933,15 +4979,14 @@ fn main() -> ExitCode {
                 Ok(())
             }
             Some((first, rest)) if first == "lift-cache-ceilings" => {
-                let [folder] = rest else {
+                let [cgroup, folder] = rest else {
                     return Err(cli::wrongly(
                         "jobs-sorter lift-cache-ceilings",
-                        "jobs-sorter lift-cache-ceilings takes the folder the sorter lists them in",
+                        "jobs-sorter lift-cache-ceilings takes the cgroup the pieces of work are \
+                         under and the folder the sorter lists their ceilings in",
                     ));
                 };
-                let (lifted, of) = cache::lift_listed(Path::new(folder));
-                eprintln!("Lifted {lifted} of the {of} cache ceilings listed in {folder}.");
-                Ok(())
+                lift_cache_ceilings(cgroup, folder)
             }
             _ => {
                 let settings = settings(context.args.iter().cloned())?;

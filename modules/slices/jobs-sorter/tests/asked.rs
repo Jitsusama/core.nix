@@ -78,7 +78,7 @@ fn each_command_answers_help_of_its_own() {
     for (command, word) in [
         ("probe", "--every"),
         ("swap-in", "--owned"),
-        ("lift-cache-ceilings", "FOLDER"),
+        ("lift-cache-ceilings", "CGROUP"),
     ] {
         let output = ran(&[command, "--help"]);
         let help = said(&output.stdout);
@@ -122,27 +122,28 @@ fn a_swap_in_short_of_its_process_is_refused_as_asked_wrongly() {
 }
 
 #[test]
-fn a_lift_short_of_its_folder_is_refused_as_asked_wrongly() {
-    refused(
-        &["lift-cache-ceilings"],
-        "the folder",
-        "jobs-sorter lift-cache-ceilings --help",
-    );
+fn a_lift_short_of_its_cgroup_or_its_folder_is_refused_as_asked_wrongly() {
+    for short in [
+        &["lift-cache-ceilings"][..],
+        &["lift-cache-ceilings", "/run/x"],
+    ] {
+        refused(
+            short,
+            "the folder",
+            "jobs-sorter lift-cache-ceilings --help",
+        );
+    }
 }
 
 #[test]
-fn a_lift_where_nothing_is_listed_lifts_nothing_and_ends_done() {
-    let folder = std::env::temp_dir().join(format!("jobs-sorter-no-list-{}", std::process::id()));
-    let output = ran(&["lift-cache-ceilings", &folder.to_string_lossy()]);
-    let lifted = said(&output.stderr);
-    assert_eq!(
-        output.status.code(),
-        Some(0),
-        "it ended {:?}: {lifted}",
-        output.status
-    );
-    assert!(
-        lifted.contains("Lifted 0 of the 0 cache ceilings listed"),
-        "it said {lifted:?}"
-    );
+fn a_lift_in_a_cgroup_that_is_no_slices_is_refused_as_asked_wrongly() {
+    // Whatever the list named would be lifted under it: all of the
+    // machine's cgroups, or a unit that holds no pieces of work.
+    for cgroup in ["/", "/sys/fs/cgroup/jobs.slice", "jobs.slice/jobs.service"] {
+        refused(
+            &["lift-cache-ceilings", cgroup, "/run/x"],
+            "the cgroup --cache-ceiling named",
+            "jobs-sorter lift-cache-ceilings --help",
+        );
+    }
 }
