@@ -11,6 +11,7 @@ use crate::link::stubs::RELAYED_FROM;
 use crate::record::Session;
 use crate::store::{Presence, Store};
 
+mod joined;
 mod opened;
 mod passed;
 mod stubs;
@@ -155,5 +156,6 @@ impl<S: Store> Shared<S> {
 
 #[cfg(test)]
 mod tests {
+    mod joined;
     mod rows;
 }
