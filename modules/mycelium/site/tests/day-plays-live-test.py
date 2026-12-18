@@ -14,8 +14,9 @@ a bud on the cell just made and a cap for work landed by then; that the title
 and the foot say the moment; that no mark the web holds now moves as the day
 is played or once it is now again; that the scale is one slider to a screen
 reader, which a drag and a slider's keys move, hidden while a cell is open, in
-the outline and on a phone; that a cell is opened at now alone; that Escape
-comes back to now; that who needs him is said as of now whatever moment is
+the outline and on a phone; that a cell opens at an earlier moment as it stood
+then, and stays open as the day is played until a moment it wasn't there; that
+Escape comes back to now; that who needs him is said as of now whatever moment is
 drawn; and that a node which tells no day's talk is said so, the map left at
 now.
 """
@@ -210,20 +211,30 @@ def test_the_scale_is_one_slider_a_drag_and_its_keys_move(noon: Page) -> None:
     shows(noon, None, MARKS)
 
 
-def test_a_cell_is_opened_at_now_alone_and_escape_comes_back_to_now(noon: Page) -> None:
+def test_a_cell_opens_as_it_stood_then_until_a_moment_it_was_not_there(noon: Page) -> None:
+    opened = noon.locator("#opened")
+    # HERON1 is stuck now, and began at eight: how it stood before then the node doesn't keep.
+    mark(noon, "HERON1").click()
+    expect(opened, "a press on a mark opened nothing").to_be_visible(timeout=SOON_MS)
+    expect(opened, "a cell stuck now doesn't say so").to_contain_text("stuck")
     play(noon, "[")
-    shows(noon, "12:00", MARKS)
-    noon.keyboard.press("Enter")
-    expect(foot(noon), "the foot doesn't say why no cell opened").to_contain_text(
-        "A cell opens at now alone.", timeout=SOON_MS
+    expect(noon.locator("html"), "the map never went to noon").to_have_attribute(
+        "data-past", f"{DAY}T12:00:00.000Z", timeout=SOON_MS
     )
-    expect(noon.locator("#opened"), "a cell was opened at an earlier moment").to_be_hidden()
+    expect(opened, "playing the day shut the cell open").to_be_visible(timeout=SOON_MS)
+    expect(opened, "a cell opened then says how it stands now").not_to_contain_text(
+        "stuck", timeout=SOON_MS
+    )
+    expect(opened, "a cell opened then doesn't say how it stood").to_contain_text("waiting")
     # Who needs him is of now: one of node.json's cells does, and the moment drawn says none.
     expect(foot(noon), "who needs him now isn't said at an earlier moment").to_contain_text(
         "1 needs you"
     )
-    noon.keyboard.press("Escape")
-    shows(noon, "12:00", MARKS)
+    play(noon, "{{{{[")
+    expect(noon.locator("html"), "the map never went to ten to eight").to_have_attribute(
+        "data-past", f"{DAY}T07:50:00.000Z", timeout=SOON_MS
+    )
+    expect(opened, "a cell stayed open at a moment before it began").to_be_hidden(timeout=SOON_MS)
     noon.keyboard.press("Escape")
     shows(noon, None, MARKS)
     expect(foot(noon), "the foot doesn't say it is now again").to_contain_text("Now again.")
