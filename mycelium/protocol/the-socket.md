@@ -8307,7 +8307,11 @@ same before those four are read and after. Launchd is asked by
 command writes holds the login's environment, so the node reads two
 of its lines, the one that says launchd runs the job and the one that
 names the job's process, and keeps, logs and sends nothing else of
-it. That program answers for each
+it. A Mac's kernel names a file that has two names by either, so
+the declared program is also taken by the name a store keeps of it
+in the `.links` folder of a folder the program lies under, where
+that name is the same file, and by no other second name. That
+program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
