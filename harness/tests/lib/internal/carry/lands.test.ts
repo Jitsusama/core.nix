@@ -8,9 +8,9 @@
 
 import {
 	chmodSync,
+	copyFileSync,
 	existsSync,
 	mkdirSync,
-	readFileSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -163,12 +163,13 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 		// Touched, not changed: a plain status would refresh the index.
 		const later = new Date(Date.now() + 60_000);
 		utimesSync(join(tree, "work.txt"), later, later);
-		const index = () => readFileSync(join(tree, ".git", "index"));
-		const before = index();
+		// Its bytes by their hash, which reading doesn't write the index for.
+		const index = () => git(tree, "hash-object", join(".git", "index"));
+		const before = await index();
 
 		expect(await asks(here, app(origin, head))).toEqual([]);
 
-		expect(index().equals(before), "the index is as it was").toBe(true);
+		expect(await index(), "the index is as it was").toBe(before);
 	});
 
 	it("says what stands there is no git tree of its own", async () => {
@@ -316,7 +317,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			const hooks = join(tree, ".git", "hooks");
 			mkdirSync(hooks, { recursive: true });
 			for (const hook of ["post-index-change", "reference-transaction"]) {
-				writeFileSync(join(hooks, hook), readFileSync(program));
+				copyFileSync(program, join(hooks, hook));
 				chmodSync(join(hooks, hook), 0o755);
 			}
 
