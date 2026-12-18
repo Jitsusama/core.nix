@@ -33,12 +33,14 @@ realStat=$(tool stat)
 
 mkdir -p bin
 # stat -c FORMAT -- FILE, as the real one answers but with the owner
-# root unless ./owner names another, since the test runs as nobody that
-# root is.
+# root unless ./owner names another for a file, or ./folder-owner for
+# a folder, since the test runs as nobody that root is.
 cat >bin/stat <<EOF
 #!${BASH}
 owner=0
-[[ ! -e "${here}/owner" ]] || owner=\$(<"${here}/owner")
+names="${here}/owner"
+[[ ! -d "\${!#}" ]] || names="${here}/folder-owner"
+[[ ! -e "\${names}" ]] || owner=\$(<"\${names}")
 exec "${realStat}" -c "\${2//%u/\${owner}}" -- "\${!#}"
 EOF
 # sync, written down.
@@ -75,7 +77,9 @@ printf 'systemctl %s (signs.conf: %s)\n' "\$*" "\${lay}" >>"${here}/calls"
 EOF
 # curl: asked the instance's name it says what ./name holds, or fails
 # with none there; told the key it is written down, and fails when
-# ./tell-fails is there.
+# ./tell-fails is there, and as refused, with the status
+# ./tell-refused holds, when that is; the status it was asked to
+# write out is what it says.
 cat >bin/curl <<EOF
 #!${BASH}
 if [[ "\${!#}" == */instance/name ]]; then
@@ -85,7 +89,15 @@ if [[ "\${!#}" == */instance/name ]]; then
   exit 0
 fi
 printf 'curl %s\n' "\$*" >>"${here}/calls"
-[[ ! -e "${here}/tell-fails" ]]
+if [[ -e "${here}/tell-refused" ]]; then
+  cat "${here}/tell-refused"
+  exit 22
+fi
+if [[ -e "${here}/tell-fails" ]]; then
+  printf 000
+  exit 7
+fi
+printf 200
 EOF
 chmod +x bin/stat bin/sync bin/nix bin/systemctl bin/curl
 
@@ -94,19 +106,21 @@ make() {
   set +o errexit
   PATH="${here}/bin:${PATH}" nix="${here}/bin/nix" systemctl="${here}/bin/systemctl" \
     curl="${here}/bin/curl" mark="${here}/marks/mark" metadata=http://metadata.test \
-    attribute=room/store-key folder="${here}/key" dropped="${drops}" \
+    attribute=room/store-key folder="${here}/key" dropped="${drops}" listed="${lists}" \
     "${BASH}" "${source}" >out 2>&1
   rc=$?
   set -o errexit
 }
 fresh() {
-  rm -rf key calls owner marks name generate-fails restart-fails tell-fails half-short elsewhere list
+  rm -rf key calls owner folder-owner marks name generate-fails restart-fails tell-fails tell-refused \
+    half-short elsewhere list
   : >calls
   mkdir marks
   chmod 0755 marks
   : >marks/mark
   printf '%s' made-test >name
   drops=
+  lists=
 }
 called() { # called WORDS: the calls that held them in `said`, how many in `count`
   said=$(grep -- "$1" calls) || true
@@ -147,7 +161,7 @@ line="made-test-store-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG="
 restart='systemctl try-restart nix-daemon.service (signs.conf: yes)'
 asked="curl -q --noproxy * -fsS --max-time 30 --retry 5 --retry-all-errors --retry-delay 3"
 asked="${asked} --retry-max-time 120 -H Metadata-Flavor: Google"
-told="${asked} -X PUT --data ${line}"
+told="${asked} -o /dev/null -w %{http_code} -X PUT --data ${line}"
 told="${told} http://metadata.test/instance/guest-attributes/room/store-key"
 
 # No mark: nothing is made, and that is no failure.
@@ -234,7 +248,15 @@ fresh
 printf '%s\n' 1001 >owner
 make
 [[ ${rc} == 78 ]] || fail "ended ${rc} for a mark that isn't root's, not 78" "$(<out)"
+grep -q "isn't root's own plain file" out || fail "said another reason for a mark that isn't root's" "$(<out)"
 keyless "by a mark that isn't root's"
+fresh
+printf '%s\n' 1001 >folder-owner
+make
+[[ ${rc} == 78 ]] || fail "ended ${rc} for root's mark in a folder that isn't root's, not 78" "$(<out)"
+grep -q "isn't a folder only root writes" out ||
+  fail "said another reason for root's mark in a folder that isn't root's" "$(<out)"
+keyless "by root's mark in a folder that isn't root's"
 for open in 0775 0757 1777; do
   fresh
   chmod "${open}" marks
@@ -293,6 +315,37 @@ make
 grep -q -- ' --key-name made-test-store-3$' calls ||
   fail "didn't take the lowest number not dropped" "$(<calls)"
 [[ "$(<key/public)" == "${line/store-1/store-3}" ]] || fail "wrote another public line" "$(<key/public)"
+# A name the list holds is taken too, so a machine on a new disk whose
+# old key was never dropped makes the next; a list not there holds
+# none, and one that can't be listed is no answer.
+fresh
+drops=${here}/list/dropped
+lists=${here}/list/keys
+mkdir -p list/dropped list/keys
+: >list/keys/made-test-store-1
+: >list/dropped/made-test-store-2
+make
+[[ ${rc} == 0 ]] || fail "ended ${rc} making a key where the list held its first" "$(<out)"
+grep -q -- ' --key-name made-test-store-3$' calls ||
+  fail "didn't number its key past one the list holds and one it dropped" "$(<calls)"
+fresh
+drops=${here}/list/dropped
+lists=${here}/list/keys
+mkdir -p list/dropped
+make
+grep -q -- ' --key-name made-test-store-1$' calls ||
+  fail "didn't make its first key where the list wasn't there yet" "$(<calls)"
+if [[ ${EUID} != 0 ]]; then
+  fresh
+  drops=${here}/list/dropped
+  lists=${here}/list/keys
+  mkdir -p list/dropped list/keys
+  chmod a-r list/keys
+  make
+  chmod u+r list/keys
+  [[ ${rc} == 1 ]] || fail "ended ${rc} at a list it couldn't list, not 1" "$(<out)"
+  keyless "before it could read which names the list holds"
+fi
 
 # A key that isn't root's own plain file of 0600 is signed with no
 # longer.
@@ -348,6 +401,34 @@ make
 grep -q "gives no public half" out || fail "said another reason for a key with no public half" "$(<out)"
 unsigned "a key that gives no public half"
 
+# Its own key once dropped is signed with no longer, and it says so.
+fresh
+drops=${here}/list/dropped
+mkdir -p list/dropped
+make
+[[ ${rc} == 0 ]] || fail "ended ${rc} making a key beside a folder of drops" "$(<out)"
+: >list/dropped/made-test-store-1
+: >calls
+make
+grep -q 'made-test-store-1 is dropped' out || fail "didn't say its own key was dropped" "$(<out)"
+unsigned "its own key once dropped"
+
+# A refused key whose daemon couldn't be started again is started
+# again at the next run, so it signs with that key no longer.
+fresh
+make
+printf '%s' copy-test >name
+: >restart-fails
+: >calls
+make
+[[ ${rc} != 0 && ${rc} != 78 ]] || fail "ended ${rc} with the daemon not started again after a refused key"
+rm restart-fails
+: >calls
+make
+called '^systemctl '
+[[ ${rc} == 78 && "${said}" == 'systemctl try-restart nix-daemon.service (signs.conf: no)' ]] ||
+  fail "never started the daemon again after refusing a key at a run that couldn't" "$(<calls)"
+
 # A daemon it couldn't start again is started again at the next run,
 # and a maker it couldn't tell is told then, the key kept through both.
 fresh
@@ -376,4 +457,20 @@ restarts=${count}
 called '^curl '
 [[ ${rc} == 0 && ${restarts} == 0 && "${said}" == "${told}" ]] ||
   fail "didn't tell its maker, and that alone, at the run after" "$(<calls)"
+# An instance that takes no guest attribute says so at every asking:
+# it ends 78, the key signing all the same.
+# One it is only asked to wait for, or to ask less often, passes.
+for status in 408 429; do
+  fresh
+  printf '%s' "${status}" >tell-refused
+  make
+  [[ ${rc} == 1 ]] || fail "ended ${rc} at a ${status} from the metadata server, not 1" "$(<out)"
+done
+fresh
+printf 403 >tell-refused
+make
+[[ ${rc} == 78 ]] || fail "ended ${rc} with its guest attribute refused, not 78" "$(<out)"
+grep -q 'takes no guest attribute of this instance (403)' out ||
+  fail "didn't say its guest attribute was refused" "$(<out)"
+[[ -s key/kept/secret && -s key/signs.conf ]] || fail "dropped its key when its guest attribute was refused"
 echo "a machine's own store key is made once, kept as root's and said to its maker"

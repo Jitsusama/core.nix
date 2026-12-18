@@ -19,15 +19,21 @@
 # that ends no build (its unit stops the listener alone). The public
 # half is one line any account reads, for who hands on what the machine
 # built, and is said to the machine's maker as a guest attribute of its
-# own instance, which only root here can write.
+# own instance. That attribute is root's word only where the metadata
+# server answers root alone, as it does on a machine given gcp-node
+# (../nixos.nix, the nftables table metadata-to-root): on a machine
+# that takes these units by lib.ownStoreKey with no such table, any
+# account there can say a key of its own as the machine's.
 #
 # The key is named for the instance as the metadata server names it,
 # asked at every run, never for a name the disk keeps: a disk copied
 # from another machine carries that machine's kept name beside its
 # key, and would sign as it. Its number is 1, or, where the machine
-# trusts a list (dropped), the lowest whose name that list hasn't
-# dropped, so a machine whose key was dropped makes the next on a new
-# disk and is trusted again once that one is listed.
+# trusts a list (dropped, listed), the lowest whose name that list
+# neither holds nor has dropped, so a machine on a new disk makes the
+# next and is trusted again once that one is listed. A machine whose
+# own key is dropped signs with it no longer and says so: nothing it
+# signed would be taken, and its next key is a new disk's.
 #
 # The mark says only that a key may be made, and is believed only as
 # root's own file in a folder only root writes. A key once made stays
@@ -45,8 +51,9 @@
 #
 # Given by own-key.nix: nix, systemctl and curl, the mark (mark), the
 # metadata server (metadata), the guest attribute's name (attribute),
-# the key's folder (folder) and the folder of dropped keys' names
-# (dropped), empty where the machine trusts no list.
+# the key's folder (folder) and the folders of the dropped keys' names
+# (dropped) and of the keys listed (listed), both empty where the
+# machine trusts no list.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -126,7 +133,18 @@ if [[ ${keyed} == no ]]; then
   if [[ -n "${dropped-}" ]]; then
     [[ -d "${dropped}" ]] ||
       waits "${dropped} isn't there to say which of this machine's keys were dropped, so none is made yet"
-    while [[ -e "${dropped}/${machine}-store-${number}" || -L "${dropped}/${machine}-store-${number}" ]]; do
+    # Both folders listed, so one that can't be read is no answer; a
+    # list not there yet holds none.
+    declare -A taken=()
+    for where in "${dropped}" "${listed-}"; do
+      [[ -n "${where}" && -d "${where}" ]] || continue
+      names=$(ls -A -- "${where}") ||
+        waits "${where} couldn't be listed to number this machine's key, so none is made yet"
+      while IFS= read -r name; do
+        [[ -z "${name}" ]] || taken[${name}]=1
+      done <<<"${names}"
+    done
+    while [[ -n "${taken[${machine}-store-${number}]-}" ]]; do
       number=$((number + 1))
       ((number <= 9999)) || refuses "every key ${machine} could be named for was dropped"
     done
@@ -165,6 +183,10 @@ if [[ ! "${held}" =~ ^"${machine}"-store-[0-9]{1,4}$ ]]; then
   [[ "${held}" =~ ^[a-z0-9-]{1,90}$ ]] || held="of no name"
   refuses "${secret} is the key ${held}, not one of ${machine}'s, so nothing is signed with it"
 fi
+if [[ -n "${dropped-}" ]] && [[ -e "${dropped}/${held}" || -L "${dropped}/${held}" ]]; then
+  signsNoLonger
+  refuses "this machine's key ${held} is dropped, so nothing is signed with it; a new boot disk makes its next"
+fi
 line=
 if ! line=$("${nix:?}" --extra-experimental-features nix-command key convert-secret-to-public <"${secret}") ||
   [[ ! "${line}" =~ ^"${held}":[A-Za-z0-9+/]{43}=$ ]]; then
@@ -182,7 +204,12 @@ fi
 [[ ! -e "${unread}" ]] || daemonReads
 
 # Said at every run, since the attribute is the instance's and goes
-# when the instance is made again.
-"${asks[@]}" -X PUT --data "${line}" "${metadata}/instance/guest-attributes/${attribute:?}" ||
+# when the instance is made again. An answer that the instance takes
+# no such attribute comes the same at every asking, so it ends 78.
+if ! code=$("${asks[@]}" -o /dev/null -w '%{http_code}' -X PUT --data "${line}" \
+  "${metadata}/instance/guest-attributes/${attribute:?}"); then
+  [[ ! "${code}" =~ ^4[0-9][0-9]$ || "${code}" == 408 || "${code}" == 429 ]] ||
+    refuses "the metadata server takes no guest attribute of this instance (${code}), so its maker isn't told its key ${held}, which signs all the same"
   waits "the machine's maker couldn't be told its key ${held}, which signs all the same"
+fi
 echo "this machine signs what its store builds as ${held}"

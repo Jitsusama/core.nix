@@ -54,6 +54,7 @@ let
       mark
       trusted
       dropped
+      only
       most
       ;
     nix = lib.getExe config.nix.package;
@@ -135,9 +136,25 @@ in
         the key's name, whatever it holds. Named wherever `trusted`
         is, and there from the list's first day: beside a list with
         no such folder a machine adds no key. A machine about to make
-        its own key names it for the lowest number this folder hasn't
-        dropped, so one whose key was dropped is trusted again by a
-        new key on a new disk.
+        its own key names it for the lowest number neither folder
+        holds, so one on a new disk is trusted again by its next key
+        once that is listed, and one whose own key is dropped signs
+        with it no longer.
+      '';
+    };
+    only = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        The file whose lying, as a plain file, says this machine
+        believes the list: without it the machine trusts no key of
+        the list, those it trusted before included. Unset, the list
+        is believed wherever it is named. For a repository whose
+        machines at times sign with a key trusted further than the
+        list's keys are, which would hand on under that key what
+        they built from a path taken by the list: it lays the file
+        in a folder only root writes, on the machines that hold no
+        such key.
       '';
     };
     most = lib.mkOption {
@@ -147,7 +164,8 @@ in
         How many files either folder may hold before the reader takes
         it for no list of keys and adds none. A dropped key's file
         counts while it lies in the list, so whoever keeps the list
-        removes those.
+        removes those. The drop of a key a machine trusts is found
+        by that key's own name, however many drops there are.
       '';
     };
     folder = lib.mkOption {
@@ -279,6 +297,7 @@ in
     systemd.paths.own-store-key = lib.mkIf (own.mark != null) ownKey.makes.path;
     systemd.services.store-keys-trusted = lib.mkIf listed ownKey.trusts.service;
     systemd.timers.store-keys-trusted = lib.mkIf listed ownKey.trusts.timer;
+    systemd.paths.store-keys-trusted = lib.mkIf (listed && own.only != null) ownKey.trusts.path;
 
     # The laid store is signed before either Nix daemon opens, and
     # neither opens if it isn't, so nothing but what the machine booted

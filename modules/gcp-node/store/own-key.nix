@@ -3,8 +3,15 @@
 # its own so a repository that builds its machines without this module
 # takes the very units a made machine runs, and the checks holding a
 # made machine to them build the same programs: only the Nix and the
-# systemctl they call, the metadata server, the mark and the two
+# systemctl they call, the metadata server, the marks and the two
 # folders of the list can be another (`core.lib.ownStoreKey`).
+#
+# These units give no machine its firewall. The maker says its key
+# as a guest attribute, which is root's word only where the metadata
+# server answers root alone: a machine given gcp-node carries the
+# nftables table metadata-to-root for that (../nixos.nix), and a
+# repository that takes the units alone carries its own, or any
+# account on its machines can say a key as the machine's.
 {
   pkgs,
   # The Nix whose daemon signs, and the systemctl that starts it again.
@@ -20,6 +27,10 @@
   # dropped from doesn't evaluate.
   trusted ? null,
   dropped ? null,
+  # The file whose lying says the machine believes the list, or null
+  # where it believes it whatever lies: for a machine that at times
+  # signs with a key trusted further than the list's keys are.
+  only ? null,
   # How many files either folder may hold.
   most ? 500,
 }:
@@ -40,6 +51,7 @@ let
     attribute=${attribute}
     folder=${folder}
     dropped=${lib.escapeShellArg (if dropped == null then "" else dropped)}
+    listed=${lib.escapeShellArg (if trusted == null then "" else trusted)}
     ${builtins.readFile ./own-store-key.sh}
   '';
   # The same of the reader, store-keys-trusted.sh.
@@ -56,6 +68,7 @@ let
     }
     folder=${folder}
     most=${toString most}
+    only=${lib.escapeShellArg (if only == null then "" else only)}
     ${builtins.readFile ./store-keys-trusted.sh}
   '';
 in
@@ -114,8 +127,11 @@ in
 
   # The list is read a minute after boot and each five minutes on: it
   # lies where no watch of a file's change reaches, and a key added
-  # or dropped is one the machines agree on within that. Read only
-  # where a list is named.
+  # or dropped is one the machines agree on within that. Where the
+  # list is believed by a mark, the watch reads it at once when that
+  # mark is laid or goes, so a machine that may believe it no longer
+  # trusts its keys no minute longer. Read only where a list is
+  # named, and the watch only where a mark is.
   trusts = {
     service = {
       description = "Trust the store keys the list names, less those dropped";
@@ -132,6 +148,14 @@ in
       timerConfig = {
         OnBootSec = "1min";
         OnUnitActiveSec = "5min";
+      };
+    };
+    path = {
+      description = "The mark by which this machine believes the list of store keys";
+      wantedBy = [ "multi-user.target" ];
+      pathConfig = {
+        PathChanged = only;
+        TriggerLimitIntervalSec = 0;
       };
     };
   };

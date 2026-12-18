@@ -141,7 +141,7 @@ onLinux {
       bare = least.config;
     in
     holds "a-made-machine-signs-by-its-own-key-where-marked"
-      "A machine given gcp-node that names a mark no longer makes its own store key by root's unit at boot and when the mark is laid, or one that names a list no longer reads the keys it trusts from it each five minutes, or either is told to Nix other than by a file nix.conf includes, or a machine naming neither now holds one of them, so a run machine would sign nothing, trust no other's builds, or a machine never marked would make a key."
+      "A machine given gcp-node that names a mark no longer makes its own store key by root's unit at boot and when the mark is laid, or one that names a list no longer reads the keys it trusts from it each five minutes and when the mark it is believed by changes, or either is told to Nix other than by a file nix.conf includes, or a machine naming neither now holds one of them, so a run machine would sign nothing, trust no other's builds, or a machine never marked would make a key."
       (
         lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" config.nix.extraOptions
         && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" config.nix.extraOptions
@@ -163,6 +163,7 @@ onLinux {
         && lib.hasInfix "\nattribute=room/store-key\n" made
         && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" made
         && lib.hasInfix "\ndropped=/run/made-list/dropped\n" made
+        && lib.hasInfix "\nlisted=/run/made-list/keys\n" made
         && lib.hasInfix "\n${builtins.readFile ./own-store-key.sh}" made
         && lib.hasInfix "\n${builtins.readFile ./store-keys-trusted.sh}" read
         && shared.watched "own-store-key" "/run/made-mark/signs"
@@ -171,6 +172,8 @@ onLinux {
         && lib.hasInfix "\ndropped=/run/made-list/dropped\n" read
         && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" read
         && lib.hasInfix "\nmost=500\n" read
+        && lib.hasInfix "\nonly=/run/made-mark/believes\n" read
+        && shared.watched "store-keys-trusted" "/run/made-mark/believes"
         && config.systemd.timers.store-keys-trusted.wantedBy == [ "timers.target" ]
         &&
           config.systemd.timers.store-keys-trusted.timerConfig == {
@@ -182,10 +185,15 @@ onLinux {
         && !(bare.systemd.paths ? own-store-key)
         && !(bare.systemd.services ? store-keys-trusted)
         && !(bare.systemd.timers ? store-keys-trusted)
+        && !(bare.systemd.paths ? store-keys-trusted)
         && bare.nix.extraOptions == "!include /var/lib/room-laid-key/trusted.conf\n"
         && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" listed.nix.extraOptions
         && !(lib.hasInfix "signs.conf" listed.nix.extraOptions)
         && listed.systemd.services ? store-keys-trusted
+        && lib.hasInfix "\nonly=''\n" (
+          plain listed.systemd.services.store-keys-trusted.serviceConfig.ExecStart.text
+        )
+        && !(listed.systemd.paths ? store-keys-trusted)
         && !(listed.systemd.services ? own-store-key)
         && !(listed.systemd.paths ? own-store-key)
         && lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" marked.nix.extraOptions

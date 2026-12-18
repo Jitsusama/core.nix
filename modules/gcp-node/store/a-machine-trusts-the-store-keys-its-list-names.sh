@@ -7,10 +7,12 @@
 # the line changed, and at the run after one that couldn't; leaves
 # out a key a file in the dropped folder names, for good, and every
 # file that isn't such a line; and adds no key where the list isn't
-# there, can't be listed, holds a file that can't be read or more
-# files than it may, or stands beside no folder of drops, or that
-# folder can't be listed or holds too many, while a key dropped then
-# still leaves what it trusted.
+# there or holds no file, can't be listed, holds a file that can't be
+# read or more files than it may, or stands beside no folder of
+# drops, or that folder can't be listed or holds too many, while a
+# key dropped then still leaves what it trusted, found by its own
+# name and written before the list is read; and trusts no key of the
+# list while a mark it is given doesn't lie.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -35,23 +37,37 @@ cat >bin/systemctl <<EOF
 printf 'systemctl %s [%s]\n' "\$*" "\$(<"${here}/state/trusted.conf")" >>"${here}/calls"
 [[ ! -e "${here}/restart-fails" ]]
 EOF
-chmod +x bin/sync bin/systemctl
+# head, which fails when ./head-fails is there, keeping the line
+# trusted as it was called.
+realHead=$(command -v head)
+cat >bin/head <<EOF
+#!${BASH}
+if [[ -e "${here}/head-fails" ]]; then
+  cat "${here}/state/trusted.conf" >"${here}/at-read"
+  exit 1
+fi
+exec "${realHead}" "\$@"
+EOF
+chmod +x bin/sync bin/systemctl bin/head
 
 # The reader as root's unit runs it, given what own-key.nix gives it.
 reads() {
   : >calls
   set +o errexit
   PATH="${here}/bin:${PATH}" systemctl="${here}/bin/systemctl" from="${here}/list/run-keys" \
-    dropped="${here}/list/run-keys-dropped" folder="${here}/state" most=4 \
+    dropped="${here}/list/run-keys-dropped" folder="${here}/state" most=4 only="${mark}" \
     "${BASH}" "${source}" >out 2>&1
   rc=$?
   set -o errexit
 }
+# The mark the list is believed by; none, as on a machine that names
+# none, until a case below names one.
+mark=
 half=0123456789abcdefghijklmnopqrstuvwxyzABCDEFG=
 other=ABCDEFG0123456789abcdefghijklmnopqrstuvwxyz=
 fresh() {
   chmod -R u+rwx list 2>/dev/null || true
-  rm -rf list state restart-fails
+  rm -rf list state restart-fails head-fails at-read
   mkdir -p list/run-keys list/run-keys-dropped
   printf '%s\n' "first-run-store-1:${half}" >list/run-keys/first-run-store-1
   printf '%s\n' "second-run-store-12:${other}" >list/run-keys/second-run-store-12
@@ -98,11 +114,19 @@ reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at the same list again" "$(<out)"
 stands "at the same list again"
 
-# A list that is gone or can't be listed keeps the last.
+# A list that is gone, holds no file or can't be listed keeps the
+# last, and is a fault on a machine that trusts a key of it.
 mv list/run-keys aside
 reads
-[[ ${rc} == 0 ]] || fail "ended ${rc} with the list gone" "$(<out)"
+[[ ${rc} == 1 ]] || fail "ended ${rc} with the list gone from a machine that trusts its keys, not 1" "$(<out)"
+grep -q "run-keys isn't there, on a machine that trusts" out || fail "didn't say its list was gone" "$(<out)"
 stands "with the list gone"
+mkdir list/run-keys
+reads
+[[ ${rc} == 1 ]] || fail "ended ${rc} at a list of no file on a machine that trusts its keys, not 1" "$(<out)"
+grep -q 'run-keys holds no file, on a machine that trusts' out || fail "didn't say its list held no file" "$(<out)"
+stands "at a list of no file"
+rmdir list/run-keys
 mv aside list/run-keys
 if [[ ${EUID} != 0 ]]; then
   chmod a-r list/run-keys
@@ -149,9 +173,27 @@ trusts "${both}" "didn't take the list again once it was short enough"
 mv list/run-keys aside
 : >list/run-keys-dropped/second-run-store-12
 reads
-[[ ${rc} == 0 ]] || fail "ended ${rc} at a drop with the list gone, not 0" "$(<out)"
+[[ ${rc} == 1 ]] || fail "ended ${rc} at a drop with the list gone, not 1" "$(<out)"
 trusts "${first}" "still trusts a key dropped while the list was gone"
 mv aside list/run-keys
+# A list of no file on a machine that trusts none yet is no fault,
+# and nothing is written.
+fresh
+rm list/run-keys/*
+reads
+[[ ${rc} == 0 && ! -e state/trusted.conf ]] ||
+  fail "ended ${rc} or wrote something at a list of no file on a machine that trusts none" "$(<out)"
+# A dropped key leaves what is trusted before the list is read, so a
+# list that fails or hangs at a file keeps it no longer.
+fresh
+reads
+: >list/run-keys-dropped/first-run-store-1
+: >head-fails
+reads
+[[ ${rc} == 1 ]] || fail "ended ${rc} at a list whose file couldn't be read, not 1" "$(<out)"
+[[ "$(<at-read)" == "${second}" ]] ||
+  fail "still trusted a dropped key while it read the list" "$(<at-read)"
+trusts "${second}" "still trusts a key dropped beside a list it couldn't read"
 
 # The folder of drops is part of the list: without it no key is added,
 # on a machine that trusts none yet and on one that does, and so where
@@ -177,16 +219,26 @@ if [[ ${EUID} != 0 ]]; then
   [[ ${rc} == 1 ]] || fail "ended ${rc} at drops it couldn't list, not 1" "$(<out)"
   stands "at drops it couldn't list"
 fi
-for n in 1 2 3 4 5; do
+for n in 1 2 3 4; do
   : >"list/run-keys-dropped/gone-${n}-store-1"
 done
 reads
-[[ ${rc} == 1 ]] || fail "ended ${rc} at five drops where four may be, not 1" "$(<out)"
-stands "at more drops than it may hold"
-rm list/run-keys-dropped/gone-5-store-1
-reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at as many drops as it may hold" "$(<out)"
 trusts "${both} third-run-store-1:${half}" "didn't take the list at as many drops as it may hold"
+: >list/run-keys-dropped/gone-5-store-1
+printf '%s\n' "fourth-run-store-1:${half}" >list/run-keys/fourth-run-store-1
+reads
+[[ ${rc} == 1 ]] || fail "ended ${rc} at five drops where four may be, not 1" "$(<out)"
+started
+[[ "$(<state/trusted.conf)" == "${both} third-run-store-1:${half}" && ${starts} == 0 ]] ||
+  fail "changed what is trusted at more drops than it may hold" "$(<state/trusted.conf)"
+# The drop of a key it trusts is found by that key's name all the
+# same, so no number of drops keeps a dropped key trusted.
+: >list/run-keys-dropped/first-run-store-1
+reads
+[[ ${rc} == 1 ]] || fail "ended ${rc} at six drops where four may be, not 1" "$(<out)"
+trusts "${second} third-run-store-1:${half}" \
+  "still trusts a key whose drop lies among more drops than it may list"
 
 # What isn't the one public line of the key it is named for is left
 # out, and the keys beside it stand.
@@ -249,6 +301,38 @@ rm list/run-keys/second-run-store-12
 reads
 [[ ${rc} == 0 && "$(<state/trusted.conf)" == "extra-trusted-public-keys =" ]] ||
   fail "wrote other than no key for a list of none it trusts" "$(<state/trusted.conf)"
+
+# Given a mark, it believes the list only while that mark lies, a
+# plain file: without it nothing is written on a machine that trusts
+# none, and a machine that trusted the list's keys trusts none.
+fresh
+mark=${here}/mark
+rm -f mark
+reads
+[[ ${rc} == 0 && ! -e state ]] || fail "ended ${rc} or wrote something with its mark not lying" "$(<out)"
+grep -q "mark doesn't lie, so this machine trusts no key of the list" out ||
+  fail "didn't say its mark doesn't lie" "$(<out)"
+: >mark
+reads
+[[ ${rc} == 0 ]] || fail "ended ${rc} with its mark lying" "$(<out)"
+trusts "${both}" "didn't take the list with its mark lying"
+rm mark
+reads
+[[ ${rc} == 0 ]] || fail "ended ${rc} once its mark was gone" "$(<out)"
+trusts "extra-trusted-public-keys =" "still trusts the list's keys with its mark gone"
+reads
+started
+[[ ${rc} == 0 && ${starts} == 0 ]] || fail "started the daemon again with its mark still gone" "$(<calls)"
+ln -s "${here}/out" mark
+reads
+started
+[[ ${rc} == 0 && "$(<state/trusted.conf)" == "extra-trusted-public-keys =" && ${starts} == 0 ]] ||
+  fail "took a link for its mark" "$(<state/trusted.conf)"
+rm mark
+: >mark
+reads
+trusts "${both}" "didn't take the list again once its mark lay"
+mark=
 
 # A daemon it couldn't start again is started again at the next run.
 fresh
