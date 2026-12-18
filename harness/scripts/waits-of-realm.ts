@@ -20,8 +20,11 @@
  * What a machine answers is read as a stranger's: its section, its
  * day and every value are held to what such a count may hold
  * (`notHeld`), and an answer that fails is said as unread, with why,
- * never passed on. Questions are in no sum: one put on the mesh is
- * heard on every machine, so each machine's count holds it.
+ * never passed on. A machine that gave no file is said by what kept
+ * it back (`whyNone`): it keeps none of the day, it had no room for
+ * the read in time, or its node takes no such run. Questions are in
+ * no sum: one put on the mesh is heard on every machine, so each
+ * machine's count holds it.
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -303,23 +306,65 @@ function ownFile(day: string, section: string): string | undefined {
 	}
 }
 
-/** What asks a machine for its file of a day, answering nothing where it gave none. */
+/** Why a machine asked for its file gave none, in fixed words. */
+export interface NoFile {
+	readonly none: string;
+}
+
+/** A machine keeps no file of the day. */
+const KEEPS_NONE = "it keeps no file of the day";
+
+/** A machine gave no file, and what asked it can't say why. */
+const GAVE_NONE = "it gave no file of the day, or no answer";
+
+/**
+ * What asks a machine for its file of a day: the file's text, why it
+ * gave none, or nothing where the asker can't say why.
+ */
 export type AskMachine = (
 	machine: string,
 	day: string,
-) => Promise<string | undefined>;
+) => Promise<string | NoFile | undefined>;
+
+/**
+ * Why a run of `cat` on another machine gave no file, from how it
+ * ended (`timedOut`, where it was stopped at the wait's end) and
+ * what it wrote to its error stream, `said`: a machine whose
+ * launcher says the run waits its turn had no room for it. The
+ * reason is of fixed words: nothing the machine or its node wrote is
+ * passed on.
+ */
+export function whyNone(timedOut: boolean, said: string): string {
+	const within = `inside ${ASKED_WITHIN_MS / 1000} s`;
+	if (timedOut) {
+		return /: waits: /.test(said)
+			? `it had no room for the read ${within}`
+			: `it gave no answer ${within}`;
+	}
+	if (/\bNo such file or directory\b/.test(said)) return KEEPS_NONE;
+	if (/\brefuses: being emptied\b/.test(said)) {
+		return "it is being emptied and takes no run";
+	}
+	if (/\btolerates stepping\b/.test(said)) {
+		return "it takes only a run that tolerates stepping, which this read can't say";
+	}
+	if (/\bnowhere:/.test(said)) return "its node placed no run on it";
+	return "its file could not be read there";
+}
 
 /**
  * What `machine` answers when asked for its file of `day` for the
- * count `section`, or nothing. This machine is asked nothing: no run
- * names the machine it is asked from.
+ * count `section`, or why it gave none. This machine is asked
+ * nothing: no run names the machine it is asked from.
  */
 export function fileAsked(
 	machine: string,
 	day: string,
 	section: string,
-): Promise<string | undefined> {
-	if (machine === hostname()) return Promise.resolve(ownFile(day, section));
+): Promise<string | NoFile> {
+	if (machine === hostname()) {
+		return Promise.resolve(ownFile(day, section) ?? { none: KEEPS_NONE });
+	}
 	const file = `${COUNTS_IN_HOME}/${day}/${section}.json`;
 	return new Promise((resolve) => {
 		execFile(
@@ -338,7 +383,8 @@ export function fileAsked(
 				maxBuffer: ANSWER_MOST_BYTES,
 				timeout: ASKED_WITHIN_MS,
 			},
-			(failed, out) => resolve(failed ? undefined : out),
+			(failed, out, said) =>
+				resolve(failed ? { none: whyNone(failed.killed === true, said) } : out),
 		);
 	});
 }
@@ -346,8 +392,9 @@ export function fileAsked(
 /**
  * Each of `machines`' day of the count `section`, a few asked at
  * once through `ask`, in the order they were given, each answer
- * read by `read`. A machine that answers nothing keeps no file of
- * the day, refused the run or had no room for it in time.
+ * read by `read`. A machine that gave no file is said unread by the
+ * asker's own reason, or by one that covers every cause where the
+ * asker gave none.
  */
 export async function readEach<Day>(
 	machines: readonly string[],
@@ -363,9 +410,9 @@ export async function readEach<Day>(
 			const [at, machine] = next;
 			const answer = await ask(machine, day);
 			const gave =
-				answer === undefined
-					? "it gave no file of the day, or no answer"
-					: read(answer, day);
+				typeof answer === "string"
+					? read(answer, day)
+					: (answer?.none ?? GAVE_NONE);
 			reads[at] =
 				typeof gave === "string"
 					? { machine, unread: gave }

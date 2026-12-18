@@ -10,6 +10,7 @@ import {
 	readyIn,
 	realmSection,
 	renderRealm,
+	whyNone,
 } from "../../scripts/waits-of-realm.ts";
 
 const DAY = "2026-12-15";
@@ -112,6 +113,52 @@ describe("a machine's answer", () => {
 	});
 });
 
+describe("why a machine gave no file", () => {
+	it.each([
+		[
+			false,
+			"cat: /home/tern/counts/2026-12-15/waits-on-one.json: No such file or directory",
+			"it keeps no file of the day",
+		],
+		[
+			true,
+			"pick-room: waits: load1 55.75 is at or over half the cores, 48 (8 cores asked, 41 free of 96)\n",
+			"it had no room for the read inside 20 s",
+		],
+		[true, "", "it gave no answer inside 20 s"],
+		[
+			false,
+			"mycelium: nowhere: tern refuses: being emptied on CELL0B 1913a583, and takes only work that tolerates stepping",
+			"it is being emptied and takes no run",
+		],
+		[
+			false,
+			"mycelium: nowhere: tern takes only work that tolerates stepping, since not yet keyed and at main: ask again with --tolerate stepping",
+			"it takes only a run that tolerates stepping, which this read can't say",
+		],
+		[
+			false,
+			"mycelium: nowhere: no machine goes by tern",
+			"its node placed no run on it",
+		],
+		[
+			false,
+			"cat: /home/tern/counts/2026-12-15/waits-on-one.json: Permission denied",
+			"its file could not be read there",
+		],
+	])(
+		"stopped at the wait's end %s, saying %j, is %j",
+		(timedOut, said, why) => {
+			expect(whyNone(timedOut, said)).toBe(why);
+		},
+	);
+
+	it("passes on no word the machine wrote", () => {
+		const said = "mycelium: nowhere: a-word-of-its-own";
+		expect(whyNone(false, said)).not.toContain("a-word-of-its-own");
+	});
+});
+
 describe("the realm's day", () => {
 	const ask = async (machine: string) =>
 		({ kestrel: file(), osprey: file({}, 10), skiff: "not a file" })[machine];
@@ -136,6 +183,19 @@ describe("the realm's day", () => {
 			"read",
 			"its answer is no file of a count",
 		]);
+	});
+
+	it("says a machine unread by the reason its asker gave", async () => {
+		const reads = await readRealm(["kestrel", "tern"], DAY, async (machine) =>
+			machine === "tern" ? { none: "it keeps no file of the day" } : file(),
+		);
+		expect(reads[1]).toEqual({
+			machine: "tern",
+			unread: "it keeps no file of the day",
+		});
+		expect(renderRealm(DAY, reads)).toContain(
+			"- 1: it keeps no file of the day (tern)\n",
+		);
 	});
 
 	it("says the machines by their waits, their sum, each act's sum and who gave none", async () => {
