@@ -11,12 +11,22 @@
  * So where a close is refused for an id this machine's files hold
  * nothing by, the node is asked for the hypha's record, as a read is
  * (far.ts), and the refusal says in that id's place where the hypha
- * is kept and whom to ask to close it. Nothing is closed from here:
- * whose work a hypha is, and so who may close it, is judged from its
+ * is kept and whom to ask to close it. Nothing is judged here: whose
+ * work a hypha is, and so who may close it, is judged from its
  * README, its sessions' logs and its node's word on who asked their
  * start, which only the machine that keeps the record holds. The rest
  * of what the refusal said, of the other hyphae of a batch, stands as
  * it was. A machine that names no node says that, and asks nothing.
+ *
+ * Where the call names that one hypha alone and the node names the
+ * machine that keeps it, that machine is asked to close it itself, by
+ * the act it declares for it (./close-asked.ts): it judges from what
+ * it holds, with no session there asked, and what it did or why it
+ * did nothing is said in its own words. An undo of such a close goes
+ * the same way ({@link undoFar}). Where nothing could be asked there,
+ * as of a machine that declares no such act, the refusal stands as
+ * above, with why after it. A batch asks no machine to close
+ * anything, since its refusal says nothing was changed.
  *
  * A node takes few asks at a time, so a batch's hyphae are asked for
  * one after another, and none after an ask the node left unanswered,
@@ -31,7 +41,16 @@ import { isTag, saidSeal, tagOf } from "../../../../lib/core/quest/said.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { sameHypha } from "../../../../lib/internal/quest/creation/id.ts";
 import { noSuchHypha } from "../../../../lib/internal/quest/fields/structural.ts";
-import { type Hypha, isQuestId } from "../../../../lib/mesh/hyphae.ts";
+import { parkedWithQuest } from "../../../../lib/internal/session/park.ts";
+import {
+	askSealedParks,
+	sealedParksSaid,
+} from "../../../../lib/internal/session/sealed-parks.ts";
+import {
+	type Hypha,
+	type HyphaRecord,
+	isQuestId,
+} from "../../../../lib/mesh/hyphae.ts";
 import { nodeSocket } from "../../../../lib/mesh/node.ts";
 import {
 	createPresences,
@@ -40,7 +59,9 @@ import {
 import { workerSocket } from "../../../../lib/mesh/worker-socket.ts";
 import type { QuestState } from "../../state.ts";
 import type { QuestResult, QuestToolParams } from "../shared.ts";
+import { type ActRoad, actRoad, askedThere } from "./close-asked.ts";
 import { askNode, type FarAsk, keptOn, placeSaid, remember } from "./far.ts";
+import type { CloseAsk } from "./there/wire.ts";
 
 /** What a close reads of a cell the mesh shows: where it runs and what it extends. */
 export type Cell = Pick<
@@ -48,21 +69,51 @@ export type Cell = Pick<
 	"addresses" | "machine" | "relayedFrom" | "quest"
 >;
 
-/** What a close asks: this machine's node, or none, and the mesh's cells. */
-interface Asked {
-	readonly ask: FarAsk | undefined;
-	readonly present: () => Promise<readonly Cell[]>;
+/** The part of pi's bus a close asks the mesh on. */
+export interface Bus {
+	emit(channel: string, data: unknown): void;
 }
 
-/** This machine's node, where it names one, and the mesh as it holds it. */
-function fromHere(): Asked {
+/** What a close asks: this machine's node, or none, and the mesh's cells. */
+export interface Asked {
+	readonly ask: FarAsk | undefined;
+	readonly present: () => Promise<readonly Cell[]>;
+	/** The road to the node's acts; none where the session asks for none. */
+	readonly acts?: ActRoad | undefined;
+	/**
+	 * Asks the mesh to wake the sessions parked on a hypha another
+	 * machine sealed, and says whom it asked, where it says anything.
+	 */
+	readonly wakes?: (
+		id: string,
+		how: "concluded" | "retired",
+	) => string | undefined;
+	/** Waits between two asks; a test's waits no time. */
+	readonly pause?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
+}
+
+/**
+ * This machine's node, where it names one, the mesh as it holds it,
+ * and its road to the node's acts. With `bus`, the mesh is asked on
+ * it to wake the sessions parked on a hypha closed elsewhere.
+ */
+export function fromHere(bus?: Bus): Asked {
+	const none = workerSocket() === undefined && nodeSocket() === undefined;
 	return {
-		ask:
-			workerSocket() === undefined && nodeSocket() === undefined
-				? undefined
-				: askNode,
+		ask: none ? undefined : askNode,
 		present: () =>
 			createPresences(join(stateDir("mesh-workflow"), "presence")).listed(),
+		acts: none ? undefined : actRoad(),
+		...(bus
+			? {
+					wakes: (id, how) =>
+						sealedParksSaid(
+							id,
+							askSealedParks(bus, [id], how),
+							parkedWithQuest(id),
+						),
+				}
+			: {}),
 	};
 }
 
@@ -157,6 +208,37 @@ function unasked(asking: Asking, given: string): string | undefined {
 		: `${none}, which is neither a hypha's long id nor its tag, so its node was asked nothing. ${whoCan(asking)}`;
 }
 
+/** A record the node answered with, and the machine it says keeps it. */
+interface Kept {
+	readonly record: HyphaRecord;
+	readonly from: string | undefined;
+	readonly asked: string | undefined;
+}
+
+/**
+ * The record `heard` holds of the hypha `given` names, or nothing
+ * where it holds none. The record is another machine's writing: it
+ * is the hypha asked for only where its id is the one given or that
+ * hypha's other id, or ends in the tag given.
+ */
+function keptIn(heard: Hypha, given: string): Kept | undefined {
+	if (!("record" in heard)) return undefined;
+	const { record, from, asked } = heard;
+	if (
+		!isQuestId(record.id) ||
+		(!sameHypha(record.id, given) && tagOf(record.id) !== given)
+	) {
+		return undefined;
+	}
+	return { record, from, asked };
+}
+
+/** A record's id with its title inside marks, its own marks taken out. */
+function titled(record: HyphaRecord): string {
+	const title = record.title?.replace(/[«»]/gu, "").trim();
+	return `${record.id}${title ? ` («${title}»)` : ""}`;
+}
+
 /**
  * What is said of `given`, a hypha's id or tag this machine's files
  * hold nothing by, once its node answered `heard`: where the node says
@@ -167,25 +249,78 @@ async function saidOf(
 	given: string,
 	heard: Hypha,
 ): Promise<string> {
-	if (!("record" in heard)) return noRecord(asking, given, heard);
-	const { record, from, asked } = heard;
-	// The record is another machine's writing: it is the hypha asked
-	// for only where its id is the one given or that hypha's other id,
-	// or ends in the tag given.
-	if (
-		!isQuestId(record.id) ||
-		(!sameHypha(record.id, given) && tagOf(record.id) !== given)
-	) {
-		return noRecord(asking, given, heard);
-	}
+	const kept = keptIn(heard, given);
+	if (kept === undefined) return noRecord(asking, given, heard);
+	const { record, from, asked } = kept;
 	remember(asking.state, record);
-	// Its title is said inside marks, so its own marks are taken out.
-	const title = record.title?.replace(/[«»]/gu, "").trim();
 	const copy =
 		from !== undefined && asked !== undefined
 			? ` ${asked} was asked for it first and said nothing, so what ${from} holds may be a copy.`
 			: "";
-	return `This ${asking.place}'s files hold no record of ${record.id}${title ? ` («${title}»)` : ""}, which is ${keptOn(from)}, so nothing here closes it: the machine that keeps a hypha's record judges its close from what only it holds. ${await whomToAsk(asking, from, record.id)}${copy}`;
+	return `This ${asking.place}'s files hold no record of ${titled(record)}, which is ${keptOn(from)}, so nothing here closes it: the machine that keeps a hypha's record judges its close from what only it holds. ${await whomToAsk(asking, from, record.id)}${copy}`;
+}
+
+/** What an ask of the keeping machine came to: an answer, or what to say after the refusal. */
+type There = { readonly result: QuestResult } | { readonly after: string };
+
+/**
+ * Ask the machine `kept` names to do `ask` to the hypha it keeps, and
+ * say what it did, or why it did nothing, in its words: an answer of
+ * the call's own, or what is said after this machine's refusal where
+ * nothing was asked there.
+ */
+async function askedOf(
+	by: Asked,
+	kept: Kept,
+	ask: Omit<CloseAsk, "id">,
+	signal: AbortSignal | undefined,
+): Promise<There> {
+	const { record, from } = kept;
+	if (by.acts === undefined || from === undefined) return { after: "" };
+	const ended = await askedThere(
+		by.acts,
+		from,
+		{ id: record.id, ...ask },
+		signal,
+		by.pause,
+	);
+	const what = ask.act === "undo" ? "undo its close" : `${ask.act} it`;
+	const was = `${from} keeps ${titled(record)} and was asked to ${what}, with no session there asked`;
+	if ("unasked" in ended) {
+		const why = ended.unasked === undefined ? "" : `: ${ended.unasked}`;
+		return { after: ` ${from} was not asked to ${what} itself${why}.` };
+	}
+	if ("refused" in ended) {
+		return {
+			result: {
+				ok: false,
+				guidance: `${was}. Nothing was changed: ${ended.refused}`,
+			},
+		};
+	}
+	if ("unknown" in ended) {
+		return {
+			result: {
+				ok: false,
+				guidance: `${was}, and ${ended.unknown}, so whether it did is not known. \`hypha show\` with id ${record.id} reads its status there; where it stands as it was, ask again: ${from} does nothing twice.`,
+			},
+		};
+	}
+	const { did, said } = ended.answer;
+	const how =
+		did === "autolysed"
+			? "concluded"
+			: did === "regressed"
+				? "retired"
+				: undefined;
+	const woke = how === undefined ? undefined : by.wakes?.(record.id, how);
+	return {
+		result: {
+			ok: true,
+			message: `${said} ${from} keeps its record and did this itself, with no session there asked.${woke ? ` ${woke}` : ""}`,
+			details: { far: { machine: from, id: record.id, did } },
+		},
+	};
 }
 
 /**
@@ -219,7 +354,9 @@ async function saidOfEach(
  * whom to ask to close it there. `by` gives this machine's node, none
  * where it names no node, which is said and asks nothing, and the
  * cells the mesh shows. It answers `here` where the refusal is of
- * something else.
+ * something else. Where the call names one such hypha alone and `by`
+ * has a road to the node's acts, the machine that keeps it is asked
+ * to close it, and what it answers is the call's answer.
  */
 export async function closeFar(
 	state: QuestState,
@@ -250,11 +387,70 @@ export async function closeFar(
 		sent: retire ? "the id and the reason" : "the id",
 		place: by.ask === undefined ? "machine" : placeSaid(),
 	};
-	const said = await saidOfEach(asking, none);
+	const [only] = none;
+	let said: Map<string, string>;
+	if (
+		only !== undefined &&
+		new Set(named.filter((one) => one.length > 0)).size === 1 &&
+		asking.ask !== undefined &&
+		unasked(asking, only) === undefined
+	) {
+		// One hypha named alone: where the node names its machine, that
+		// machine is asked to close it, and its answer is the call's.
+		const heard = await asking.ask(only, undefined, signal);
+		const kept = keptIn(heard, only);
+		const there =
+			kept === undefined
+				? { after: "" }
+				: await askedOf(
+						by,
+						kept,
+						{
+							act: retire ? "regress" : "autolyse",
+							...(params.reason?.trim() ? { reason: params.reason } : {}),
+							...(params.dryRun === true ? { dryRun: true } : {}),
+						},
+						signal,
+					);
+		if ("result" in there) return there.result;
+		said = new Map([
+			[only, `${await saidOf(asking, only, heard)}${there.after}`],
+		]);
+	} else {
+		said = await saidOfEach(asking, none);
+	}
 	const bare = new Map(none.map((one) => [`- ${noSuchHypha(one)}`, one]));
 	const guidance = lines.map((line) => {
 		const given = bare.get(line);
 		return given === undefined ? line : `- ${said.get(given) ?? ""}`;
 	});
 	return { ok: false, guidance: guidance.join("\n") };
+}
+
+/**
+ * What an undo comes to that names, by its long id, a hypha this
+ * machine's files hold no record of: `here`, this machine's own
+ * refusal, which undoes nothing of another machine's, or, where the
+ * node names the machine that keeps the hypha, what that machine
+ * says of undoing the close this session's cell asked of it
+ * (./there/closed.ts). Where nothing could be asked there, `here`
+ * stands with why after it.
+ */
+export async function undoFar(
+	params: QuestToolParams,
+	here: QuestResult,
+	signal?: AbortSignal,
+	by: Asked = fromHere(),
+): Promise<QuestResult> {
+	const given = params.id?.trim();
+	if (here.ok || !given || !isQuestId(given) || by.ask === undefined) {
+		return here;
+	}
+	const kept = keptIn(await by.ask(given, undefined, signal), given);
+	if (kept === undefined) return here;
+	const there = await askedOf(by, kept, { act: "undo" }, signal);
+	if ("result" in there) return there.result;
+	return there.after === ""
+		? here
+		: { ok: false, guidance: `${here.guidance}${there.after}` };
 }

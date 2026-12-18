@@ -417,6 +417,9 @@ describe("the hypha tool closing a hypha its files don't hold", () => {
 		const socket = join(folder.root, "worker.sock");
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
 		vi.stubEnv("XDG_STATE_HOME", join(folder.root, "state"));
+		// No mycelium is found, so no real node is asked for an act: what
+		// a machine that is asked answers is in close-there.test.ts.
+		vi.stubEnv("PATH", folder.root);
 		const server = createServer((client) => {
 			client.setEncoding("utf8");
 			client.on("data", (line: string) => {

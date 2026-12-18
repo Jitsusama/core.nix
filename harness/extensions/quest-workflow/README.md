@@ -1230,10 +1230,21 @@ while it waits its turn leaves without running.
   another machine leaves no log here to be read as at work
   (`verbs/far/cells.ts`). On a machine that
   names neither a worker socket nor a realm nothing is asked.
-  `autolyse` and `regress` of such a hypha close nothing, since
-  whose work a hypha is can be judged only from what the machine
-  that keeps its record holds: its README, its sessions' logs
-  and its node's word on who asked their start. Their refusal
+  `autolyse` and `regress` of such a hypha judge nothing here,
+  since whose work a hypha is can be judged only from what the
+  machine that keeps its record holds: its README, its sessions'
+  logs and its node's word on who asked their start. A call that
+  names one such hypha alone asks that machine to close it, by
+  the act `hypha-close` where it declares one
+  (`verbs/far/close-asked.ts`): its node hands the program there
+  the asking session's address, and the program closes the hypha
+  only for the cell its record names as its asker, where no
+  session there would hold it for the person, with no session
+  asked and nothing removed (`verbs/far/there/`,
+  `scripts/pi-hypha-close-at-home.ts`). What that machine did, or
+  why it did nothing, is the call's answer in its words, and
+  `undo` with the hypha's long id has it undo that close. Where
+  nothing could be asked there, and for a batch, the refusal
   says, for each hypha named that this machine's files hold no
   record of, the machine its node says keeps it and the cells
   the mesh shows there, to ask one to close it by `mesh_send`

@@ -24,6 +24,8 @@ const SCRIPTS = join(ROOT, "scripts");
 const BINDS_PI: Record<string, string> = {
 	"pi-host.ts":
 		"binds every pi import to the host's own install before loading the host",
+	"pi-hypha-close-at-home.ts":
+		"binds every pi import to the machine's pi before loading what reads a session's log",
 };
 
 /** Whether `file` is one of the scripts that bind pi themselves. */

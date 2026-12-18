@@ -30,7 +30,9 @@ outside the hosts, with the passes it ends on over the trees of hyphae
 nobody will come back to (`pi-sweep-hypha-trees.ts`) and the trees a
 carry brought whose sessions have ended
 (`pi-sweep-carried-trees.ts`), the readers a mycelium node runs for an ask it was
-sent, the word a desk's shell runs at a press to say the person is
+sent, the close of a hypha this machine keeps that a node's act runs
+for the cell that asked for it from another machine
+(`pi-hypha-close-at-home.ts`), the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line
 said at the talk line (`void-line.ts`), the count of a day's overlaps
 between cells (`overlaps-day.ts`), the count of what a day's sessions

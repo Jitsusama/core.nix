@@ -1,0 +1,7 @@
+{
+	"name": "MEASURE_MS",
+	"where": "extensions/quest-workflow/verbs/far/there/here.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the program that closes a hypha for an asker on another machine lets the size of the hypha's scratch take to read. The size is only said, in the answer and in the hypha's log, since the close removes nothing; a scratch of many gigabytes on a busy disk takes longer, and past this the close goes on and says the scratch is of a size not read, well inside the three minutes the asking session waits for its answer."
+}
