@@ -1178,10 +1178,12 @@ def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_ba
     the drafts keep are tests/heard-of.qml's and tests/drafts.qml's.
     """
     words = "sound the bar before the ebb"
-    lay("AFIELD", "Afield Quest", {"state": "listening", "busy": False})
-    inbox = STEER / "AFIELD"
+    # A session of its own: the case before leaves its words as AFIELD's draft, as it must,
+    # and a field opened on them would hold more than is typed here.
+    lay("ASTERN", "Astern Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "ASTERN"
     try:
-        assert "Talk" in into_page(shell, "Afield Quest")
+        assert "Talk" in into_page(shell, "Astern Quest")
         shell.down_to("Talk")
         shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["asking"])
@@ -1193,21 +1195,25 @@ def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_ba
         refused_then_laid_back(shell, words)
         shell.close_launcher()
         # Kept for it, they are said on its row, first at its right, and read on its page.
-        found(shell, "afield quest", "Afield Quest")
+        found(shell, "astern quest", "Astern Quest")
         shell.launcher_until(lambda shown: shown["selected"]["side"].startswith("words kept"))
         shell.close_launcher()
-        rows = into_page(shell, "Afield Quest")
+        rows = into_page(shell, "Astern Quest")
         assert "Talk" not in rows, rows
         assert rows[-2:] == ["Your Words", "Forget Your Words"], rows
         shell.down_to("Your Words")
         assert shell.showing()["selected"]["side"] == words, shell.showing()["selected"]
         forgotten_once_asked(shell, words)
+        # Opened again, its page lists neither: the rows shown gone were the last of them.
+        shell.close_launcher()
+        rows = into_page(shell, "Astern Quest")
+        assert not {"Your Words", "Forget Your Words"} & set(rows), rows
     finally:
         if inbox.is_file():
             inbox.unlink()
-        (PRESENCE / "afield.json").unlink(missing_ok=True)
+        (PRESENCE / "astern.json").unlink(missing_ok=True)
         shell.close_launcher()
-        left_the_node("s-afield")
+        left_the_node("s-astern")
 
 
 def foot_said(shown: Json) -> str:
@@ -1216,24 +1222,24 @@ def foot_said(shown: Json) -> str:
 
 
 def refused_then_laid_back(shell: Shell, words: str) -> None:
-    """Return `words` in AFIELD's Talk, refused by its node, then lay it as living on kestrel.
+    """Return `words` in ASTERN's Talk, refused by its node, then lay it as living on kestrel.
 
     The refusal waits to be judged while its row reads near, the field empty as after any
     Return; once the row says kestrel the words stand in it again, kept as its draft.
     """
     since = shell.mark()
-    with shell.told("refused AFIELD: judged again as its row changes"):
+    with shell.told("refused ASTERN: judged again as its row changes"):
         shell.send_key("ret")
     assert shell.showing()["typed"] == "", shell.showing()
-    lay("AFIELD", "Afield Quest", {"state": "listening", "busy": False, "relayedFrom": "kestrel"})
-    kept = "your words are kept \u00b7 AFIELD lives on kestrel"
+    lay("ASTERN", "Astern Quest", {"state": "listening", "busy": False, "relayedFrom": "kestrel"})
+    kept = "your words are kept \u00b7 ASTERN lives on kestrel"
     shell.launcher_until(lambda shown: shown["typed"] == words and kept in foot_said(shown))
     shown = shell.showing()
     assert (shown["asking"], shown["caret"]) == (True, len(words)), shown
     assert "didn't open" not in foot_said(shown), shown
     logged = launcher_on_niri.logged_since(shell, since)
     assert (
-        "launcher: words of the person's for a session on another machine, AFIELD on "
+        "launcher: words of the person's for a session on another machine, ASTERN on "
         '"kestrel", were refused by its node and laid back where typed (a talk)'
     ) in logged, shell.tail()
     worded = [one for one in logged.splitlines() if words in one and "report[" not in one]
@@ -1242,10 +1248,11 @@ def refused_then_laid_back(shell: Shell, words: str) -> None:
 
 
 def forgotten_once_asked(shell: Shell, words: str) -> None:
-    """Forget the words kept for AFIELD from its page: an ending, asked in words of its own.
+    """Forget the words kept for ASTERN from its page: an ending, asked in words of its own.
 
     Return writes the line Forget Your Words is, a second asks whose words go, and a third
-    lets them go: its rows leave the page, the drafts keep none and the journal says how many.
+    lets them go: the page shows its rows as gone, where they left, as it does any row that
+    leaves while he reads it, the drafts keep none and the journal says how many.
     """
     shell.down_to("Forget Your Words")
     shell.send_key("ret")
@@ -1258,14 +1265,14 @@ def forgotten_once_asked(shell: Shell, words: str) -> None:
         shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["takesAnswer"])
     asking = shell.showing()
-    assert asking["question"] == "Forget Your Words for Afield Quest?", asking
+    assert asking["question"] == "Forget Your Words for Astern Quest?", asking
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: "your words for Afield Quest are gone" in foot_said(shown))
-    shell.launcher_until(lambda shown: "Your Words" not in shown["rows"])
-    assert "Forget Your Words" not in shell.showing()["rows"], shell.showing()
+    shell.launcher_until(lambda shown: "your words for Astern Quest are gone" in foot_said(shown))
+    shell.launcher_until(lambda shown: gone_from(shown, "fact:agent:kept:0"))
+    assert gone_from(shell.showing(), "verb:agent:forget"), shell.showing()
     drafts_keep(words, [])
     assert (
-        "launcher: words of the person's kept for a session on another machine, AFIELD "
+        "launcher: words of the person's kept for a session on another machine, ASTERN "
         'on "kestrel", were deleted at the person\'s own key (1 pieces)'
     ) in launcher_on_niri.logged_since(shell, since), shell.tail()
 
