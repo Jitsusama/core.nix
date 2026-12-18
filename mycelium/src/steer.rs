@@ -767,6 +767,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 mod tests {
     mod again;
     mod asleep;
+    mod cleared;
     mod laid;
     mod no_turn;
     mod sends_parts;
