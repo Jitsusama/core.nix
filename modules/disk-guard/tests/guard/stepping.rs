@@ -10,6 +10,7 @@ use disk_guard::daemon::{FilesystemStatus, Moment, Passing, Status, Unmeasured};
 use disk_guard::serve::steps;
 use disk_guard::stepping::{EASED_EVERY, Eases, Paces, STEP_EVERY};
 use disk_guard::units::Size;
+use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -211,5 +212,48 @@ fn the_loop_waits_as_its_pace_says_after_each_step_s_own_read() {
         [5, 15, 15, 5, 15, 5, 5],
         "the loop didn't wait as an easing guard does after what each step read: {}",
         String::from_utf8_lossy(&err)
+    );
+}
+
+// A step that fails leaves the status of the one before it, which
+// read a disk far from its band: the wait after it is the guard's
+// five seconds all the same.
+#[test]
+fn the_loop_keeps_its_step_after_one_that_failed_whatever_the_one_before_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut guard, free) = short_of_room(dir.path());
+    free.store(90, Ordering::Relaxed);
+    let status = dir.path().join("status.json");
+    let half = Size::Percent(50.0);
+    let bands = Bands {
+        filling: half,
+        nearly_full: half,
+        critically_full: half,
+        target: half,
+    };
+    let (mut waits, mut err) = (Vec::new(), Vec::new());
+    steps(
+        &mut guard,
+        Eases::when(true, &bands),
+        |wait: Duration| {
+            waits.push(wait.as_secs());
+            // The third step measures a band, so it writes its status,
+            // whose place is a directory by then.
+            if waits.len() == 2 {
+                free.store(10, Ordering::Relaxed);
+                fs::remove_file(&status).unwrap();
+                fs::create_dir_all(status.join("x")).unwrap();
+            }
+            waits.len() == 3
+        },
+        &mut Fake::default(),
+        &mut err,
+    );
+    let said = String::from_utf8(err).unwrap();
+    assert_eq!(
+        (waits, said.lines().count()),
+        (vec![5, 15, 5], 2),
+        "the loop eased after a step that failed, by the read of the step before, \
+         or the third step didn't fail: {said}"
     );
 }
