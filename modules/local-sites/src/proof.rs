@@ -23,7 +23,10 @@
 //! cookie, kept a minute, and the server keeps that ticket as taken; an
 //! unlock spends it, so the next asks a proving anew. A command driving
 //! a browser that holds the word's cookie then unlocks nothing unless a
-//! proving opens in the person's own browser, in front of him.
+//! proving opens in the person's own browser, in front of him. Neither
+//! cookie is carried out of his browser into one a session drives: the
+//! harness's cookie copy keeps both back
+//! (harness/lib/core/web/cookies/extract.ts).
 //!
 //! The folder is taken as it is found. The harness makes it before each
 //! fence, so the server makes it only where it is missing, never removes

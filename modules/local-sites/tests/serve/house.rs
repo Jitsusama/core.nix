@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::acting::live_origin;
 use super::acts::{hello, live_page};
-use super::proving::proven;
+use super::proving::{proven, proven_long_ago};
 use super::stand_in::{NO_DEVICE, NO_DEVICE_SAID};
 use super::{ask, served, told};
 
@@ -109,6 +109,36 @@ fn each_act_on_the_house_reaches_net_as_its_own_ask_and_nothing_more() {
             ),
         ],
         "the server didn't keep a line for each act on the house"
+    );
+}
+
+#[test]
+fn a_browser_holding_the_word_alone_acts_but_unlocks_nothing() {
+    // As a browser proven more than a minute ago, or one a session
+    // drives that was handed the word's cookie copied, holds it.
+    let (served, mut page) = proven_long_ago("house-long-ago", "house");
+    let heat = json!({"do": "set", "device": HALL, "control": "heat", "to": "21.5"});
+    ask(&mut page, &home(2, &heat));
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 2, "acted": {"act": "home", "device": HALL}}),
+        "an act other than an unlock asked a proving of the last minute"
+    );
+    let sure = json!({"do": "set", "device": DOOR, "control": "bolt", "to": "unlocked",
+        "sure": true});
+    ask(&mut page, &home(3, &sure));
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 3, "error": {"code": "unproven", "message": STALE}}),
+        "an unlock was asked of a browser holding the word's cookie alone"
+    );
+    assert_eq!(
+        served.stand_in.homes(),
+        [
+            json!({"id": 2, "ask": "home", "do": "set", "device": HALL, "control": "heat",
+            "to": "21.5"})
+        ],
+        "net was asked an unlock no fresh proving stood behind"
     );
 }
 

@@ -32,7 +32,8 @@ each as a module.
 - `house.rs`: an act on the house, from a proven browser, reaching the
   stand-in as net's own ask and nothing else the page said, an unlock
   only once marked sure and then unmarked, and once for each proving
-  of its browser in the last minute, net's refusal told in its
+  of its browser in the last minute, none from a browser holding the
+  word alone, net's refusal told in its
   own code and words, and a line kept of each; a server that proves no
   browser takes none. The stand-in answers net's `home` ask done, or
   for one device refuses it as net does.

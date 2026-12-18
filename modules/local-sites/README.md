@@ -46,7 +46,8 @@ from a session's command; so the server asks an unlock only of a
 browser proven within the last minute, once. A ticket taken sets a
 cookie, `proven-freshly`, kept a minute, which an unlock spends, and one
 without it is refused under the code `unproven` and proves its browser
-again (`src/proof.rs`). It answers `{"id", "acted": {"act": "home",
+again (`src/proof.rs`). The harness never carries either cookie into a
+browser a session drives. It answers `{"id", "acted": {"act": "home",
 "device"}}`, or net's error in net's own code and words. net has
 seventy-five seconds, since a thermostat's write and a TV's standby
 take many, and one act per device waits at a time; a server that

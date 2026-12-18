@@ -76,8 +76,8 @@ fn got(served: &Served, path: &str, cookie: &str) -> (String, String) {
 
 /// The cookies a browser keeps once `path`, a ticket's, has proven it:
 /// the word's, kept 400 days, and the ticket's, kept a minute for an
-/// unlock to spend.
-fn cookie(served: &Served, path: &str) -> String {
+/// unlock to spend, each as its pair.
+fn cookie(served: &Served, path: &str) -> (String, String) {
     let (status, headers) = got(served, path, "theme=dark");
     assert_eq!(status, "HTTP/1.1 200 OK", "a fresh ticket proved nothing");
     let set = header(&headers, "set-cookie").expect("a proven browser is given a cookie");
@@ -100,15 +100,25 @@ fn cookie(served: &Served, path: &str) -> String {
         );
     }
     let pair = |set: &str| set.split(';').next().expect("the cookie's pair").to_owned();
-    format!("{}; {}", pair(set), pair(fresh))
+    (pair(set), pair(fresh))
 }
 
 /// A server that keeps a word and a page of `feed` the acting name
 /// served, in a browser proven as the person's.
 pub fn proven(name: &str, feed: &str) -> (Served, WebSocket<TcpStream>) {
     let served = proving(name);
-    let cookie = cookie(&served, &proved(&served));
-    let page = page_with(&served, feed, &cookie);
+    let (word, fresh) = cookie(&served, &proved(&served));
+    let page = page_with(&served, feed, &format!("{word}; {fresh}"));
+    (served, page)
+}
+
+/// A server that keeps a word and a page of `feed` the acting name
+/// served, in a browser that holds the word's cookie alone: one proven
+/// more than a minute ago, or one handed the word's cookie copied.
+pub fn proven_long_ago(name: &str, feed: &str) -> (Served, WebSocket<TcpStream>) {
+    let served = proving(name);
+    let (word, _) = cookie(&served, &proved(&served));
+    let page = page_with(&served, feed, &word);
     (served, page)
 }
 
@@ -169,7 +179,7 @@ fn an_act_from_a_browser_not_proven_is_refused_and_kept() {
 fn the_prover_opens_a_ticket_that_proves_a_browser_once() {
     let served = proving("proved");
     let path = proved(&served);
-    let cookie = cookie(&served, &path);
+    let (cookie, _) = cookie(&served, &path);
     let (again, headers) = got(&served, &path, "theme=dark");
     assert_eq!(again, "HTTP/1.1 403 Forbidden", "a ticket proved twice");
     assert_eq!(
@@ -230,7 +240,7 @@ fn a_browser_is_proven_on_the_acting_name_alone() {
     );
     // The ticket stands untaken, and its cookie proves no page a plain
     // name served: that page is sent where it may act, as before.
-    let cookie = cookie(&served, &path);
+    let (cookie, _) = cookie(&served, &path);
     let origin = format!("http://localhost:{}", served.port);
     let headers = [("origin", origin.as_str()), ("cookie", cookie.as_str())];
     let (mut plain, _) = sent(served.port, "localhost", "acts", &headers).expect("its own page");
