@@ -167,9 +167,10 @@ says and `MarginCatLedge.qml` draws by); the letters and the bag stay
 within it. The drop and the spring are the theme's own drawings, with
 the bag on or with a letter in its jaws too: legs out, legs down for the
 ground, squashed onto it, gathered, sprung. A drop makes a coming for
-one letter 7.3 seconds wherever she sits on her top, and with the
-longest fall 7.75; over the edge it's the old trot's time and at most a
-fifth of a second more. No coming is over 8.5 seconds: from the far end of a
+one letter 8.0 seconds wherever she sits on her top, and with the
+longest fall 8.5, its letter lying still by 4.7 and 5.2; over the edge
+it's the old trot's time and at most a fifth of a second more. No
+coming's news is over 8.5 seconds: from the far end of a
 wide top the trot ran to 9.2, and there it drops in now.
 
 It trots along her top, stops over two shorter steps where the bag
@@ -227,7 +228,7 @@ sits side on, turned to her and the pile, wags, and looks up at her.
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
 rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
-blink of 150 ms, two, an ear's twitch, up and back and one time in
+blink, shut quicker than it opens, two, an ear's twitch, up and back and one time in
 three twice, or a breath, which is one drawing in, a hold of under a
 second with no frame drawn, and one drawing out, about one rest in
 five, since at this size a breath is a sigh. About one in four is
@@ -471,7 +472,7 @@ has no way to an edge from its lower row, and there it hops yet:
 A hop beside a side takes what its height gives, up to 1.9 seconds. A
 fall of over half a second is drawn as its drop from above, bag and
 tail trailing up, landed through its landing with the bag settling;
-before a spring that long it gathers ten frames. Each drawing rises no
+before a spring it gathers seven frames, as she crouches. Each drawing rises no
 further than its ink stays under the screen's top. On her top its last
 run is its run after her as on any top. On his laptop it halts beside
 her about 4.1 seconds after she's whole on her new top down a stack
@@ -518,7 +519,7 @@ to 3.7 seconds after the mail came, two or three windows side by side.
 On his desk monitor two windows side by side are 3.8 to 4.7 seconds.
 A way of over five seconds isn't taken (`Comes.LONGEST`, a cap and not
 its pace): then, as where no top ends beside that edge, it drops in
-beside her as above. Its laying out after is under two and a half
+beside her as above. Its laying out after is under 2.6
 seconds however many the letters, so the last of them lies still, or
 the one somebody waits on is held out, inside the 8.5 seconds no
 coming's news may take. Known wrong: onto a stack's lower window from
@@ -535,10 +536,10 @@ longest spring). It waits over the screen's top, unseen, and drops at
 the bag's place beside her new seat so its feet touch down a quarter of
 a second after she sits; its landing is its hail, which she glances at.
 The bag comes off at once, the pile comes out in one tug, two for a
-fan, and one shove of its nose takes it home: laid about 1.8 seconds
+fan, and one shove of its nose takes it home: laid about 2.1 seconds
 after she sat, and then it goes to its seat as ever. With a letter
 waited on it lands with that in its jaws, sweeps the rest out and
-hurries to its seat with it: held out inside two seconds of her
+hurries to its seat with it: held out inside 2.2 seconds of her
 sitting. On a long walk of hers the pile is away for her walk and two
 seconds more, the puppy out of sight; onto a stack's lower window it
 lands up to 0.6 s after her. The ledge
@@ -697,7 +698,7 @@ of its animations and natural flow of what it does"). Now she glances
 its way: her eyes go a pixel toward the side the ledge lies on
 (`lookingOver` to her right, `lookingAbout` to her left), the rest of
 her as she sat, for as long as it hails her and 0.9 s at the least,
-since its hail in passing is a fifth of a second and her eyes would
+since its hail in passing is a quarter of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.

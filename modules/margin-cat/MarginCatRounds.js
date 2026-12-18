@@ -102,7 +102,7 @@ const LANDS = 2 * Letters.SQUARE;
 // pixels a frame nothing passes there don't hold it, as they don't hold
 // its drop.
 const BOUNDS = 3;
-const AIRS = { lands: 5, settles: 6, gathers: 5 };
+const AIRS = { lands: 7, settles: 8, gathers: 7 };
 
 // The drawings of its drop and its spring, with its bag on or with a
 // letter in its jaws too: falling with its legs out and then with them

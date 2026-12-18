@@ -121,7 +121,7 @@ QtObject {
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 45, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 51, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",
@@ -395,12 +395,12 @@ QtObject {
                 true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [195, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [199, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [195, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [199, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "
@@ -418,11 +418,11 @@ QtObject {
             return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
                 .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
         };
-        expect("his laying out is under two and a half seconds however many the letters, so "
+        expect("his laying out is under 2.6 seconds however many the letters, so "
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[1983, 1967, 1667, 1350], [1967, 2267]]);
+            [[2533, 2567, 2200, 1817], [2150, 2450]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

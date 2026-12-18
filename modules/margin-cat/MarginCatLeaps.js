@@ -21,11 +21,10 @@
 .import "MarginCatWaits.js" as Waits
 
 // How long a fall or a spring is, in ms, before it's drawn as its drop
-// from above is, its bag and tail trailing up, and gathered for longer;
-// the frames it takes to come in on a top's end at the foot of a fall
-// and to get out from under one as it springs; and the frames it's
-// squat before a hop back off an end, so it reads as meant and no slip,
-// and before a long spring, a beat longer than for a gap.
+// from above is, its bag and tail trailing up; and the frames it takes
+// to come in on a top's end at the foot of a fall and to get out from
+// under one as it springs. Before every hop it's squat her crouch's
+// length (Mail.HELD.squats).
 const LONG = 500;
 const INS = 6;
 const OUTS = 6;
@@ -35,7 +34,6 @@ const OUTS = 6;
 // its head was behind that window's corner for five of them (a real
 // niri, 2026-12-17), since it's drawn under the windows.
 const UNDER = 2;
-const SQUATS = { backs: 6, springs: 10 };
 // The fewest and the most frames it's off the glass as it goes round by
 // the screen's edge (skirts()): out at the foot and in at the head a
 // fifth of a second later is two dogs, and gone a second is a dog lost.
@@ -114,8 +112,7 @@ function hop(to, leg, bears) {
     const stood = (count, pose, where) => Rounds.held(to, count,
         { pose, x: where.x, y: where.up, facing: -1, jaws: air.jaws[pose === air.lands
             ? "lands" : "gathers"] });
-    const squat = Rests.spread(to, far.springs ? SQUATS.springs
-        : leg.hops === "backs" ? SQUATS.backs : Mail.HELD.squats, 2);
+    const squat = Rests.spread(to, Mail.HELD.squats, 2);
     const flown = Array.from({ length: frames }, (_, nth) => {
         const name = part(time(nth + 0.5));
         const now = drawn[name];

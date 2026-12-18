@@ -428,16 +428,16 @@ function looks(from, up, at) {
 }
 
 // Sat with its bag on and nothing to do, it blinks at most of its
-// rests, by a `roll`, as it does sat at ease (Rests.blinks): its lids
-// half down, shut, half down and open, 150 ms in all.
+// rests, by a `roll`, as it does sat at ease (Rests.blinks): shut, its
+// lids half down and open, each held as long as hers in place.
 function blinks(to, roll) {
     if (!sat(to.now.puppy, ["sits"]) || roll >= BLINKS) {
         return;
     }
     const faces = to.now.puppy.faces;
     levelled(to, () => {
-        for (const [how, frames] of [["lids", Rests.HELD.lids], ["shuts", Rests.HELD.shuts],
-            ["lids", Rests.HELD.lids], ["sits", 1]]) {
+        for (const [how, frames] of [["shuts", Rests.HELD.shuts], ["lids", Rests.HELD.lids],
+            ["sits", 1]]) {
             Mail.show(to, frames, "blinks", seated(to, how, faces));
         }
     });

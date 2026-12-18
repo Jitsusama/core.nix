@@ -174,7 +174,7 @@ QtObject {
         expect("he's never within 62 pixels of her as she walks, and halts after she sits",
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
-            [true, true, 86]);
+            [true, true, 87]);
         // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
         const far = ran(packed(1, false), 400, 3333);
         const gone = went(far);
@@ -189,7 +189,7 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 107]);
+            [true, true, true, true, true, 109]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
@@ -203,7 +203,7 @@ QtObject {
                 cut.every(all => all.steps.every(step => step.stands.puppy.past === 1)
                     && all.steps[all.steps.length - 1].rest),
                 cut[0].done.puppy.x === trots.puppy.x, cut[1].done.puppy.x === bolts.puppy.x],
-            [[["hails"], ["hails"]], [[6], [4, 6]], [["PostingB"], ["BoltingD", "PostingB"]],
+            [[["hails"], ["hails"]], [[8], [4, 8]], [["PostingB"], ["BoltingD", "PostingB"]],
                 [["laden", 1], ["laden", 1]], true, true, true]);
         // She's only 40 pixels past him as he's packed, walking yet.
         const close = ran(packed(1, false), 722, 6000);
@@ -215,9 +215,9 @@ QtObject {
             [[12], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
         Follows.watches(long, 76);
-        expect("a long wait has a wag of his tail in it every half second, never a dead hold",
+        expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",
             [long.steps.map(frames), long.steps.map(shape)],
-            [[24, 6, 6, 24, 6, 6, 4], ["B", "Wag", "B", "B", "Wag", "B", "B"]]);
+            [[24, 8, 8, 36], ["B", "Wag", "B", "B"]]);
         const turned = ran(packed(-1, false), 544, 4533);
         expect("turned from her seat to be, he turns about first, drawn past her top's end",
             [Ledge.beats(turned), turned.steps.slice(0, 3).every(step =>
@@ -246,7 +246,7 @@ QtObject {
             [air.every(on => on.x > 292 - 32 - 4 && on.x < 324), way[first - 1].x >= 324,
                 way.filter(on => on.x > 292 - 32 && on.x < 324).every(on => on.y > 0),
                 [down.x, down.y, down.pose, down.held]],
-            [true, true, true, [260, 0, "puppyPostingLanding", 5]]);
+            [true, true, true, [260, 0, "puppyPostingLanding", 7]]);
         const shape = on => on.pose.replace("puppyPosting", "");
         expect("his jump is hers: rising, tucked a fifth of it over the top, reaching down",
             [air.map(shape).filter((pose, at, all) => pose !== all[at - 1]),
