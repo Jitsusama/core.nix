@@ -642,8 +642,9 @@
 # there has the to-do daemon let its put-off go, that Space ? lists ss
 # by what it does and that a look's foot at 1.5 keeps the keys it has
 # room for show only where the real shell draws beside its daemons on
-# niri at that scale. VM tests' lines are held 34 higher, at 52217: the
-# 29 of those cases in
+# niri at that scale, as does what its : line says of :snooze! on one
+# not kept. VM tests' lines are held 39 higher, at 52222: the 34 of
+# those cases in
 # tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
 # 5 where a foot's key, now written as it is pressed, wraps a line in
 # three desktop tests beside it, and no more, so the room main had stays
@@ -664,7 +665,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52217;
+    vm-test-lines = 52222;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
