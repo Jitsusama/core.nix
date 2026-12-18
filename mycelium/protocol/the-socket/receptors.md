@@ -2174,9 +2174,14 @@ shape its field holds. `disk` and `workdisk` are said in steps of 5,
 at or under what is in use, and a step moves only once the disk
 stands a whole step from the one last said, so a disk resting at a
 step's edge is said once: `disk=70` is a disk more than 65 and less
-than 75 hundredths in use. A cell or a machine never ends as
-a change does; one the node no longer lists is said no more, and is
-let go a day after it was last said, as any unit no reader said is.
+than 75 hundredths in use. What a node held of a cell or a machine
+rests as what it holds of a change does, so a node that starts again
+tells no cell a line that stands as it rested, and settles a disk
+against the step that rested: a disk is told at a start only where
+it moved a whole step while the node was down. A cell or a machine
+never ends as a change does; one the node no longer lists is said no
+more, and is let go a day after it was last said, as any unit no
+reader said is.
 
 Who may ask the node for its sessions and machines is told them, so a
 unit of either is open to every cell under any table, one that opens
