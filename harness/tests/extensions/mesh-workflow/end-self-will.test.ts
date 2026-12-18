@@ -46,7 +46,7 @@ function cell(closed: string[]): OwnEnding {
 		dir,
 		now: () => NOW,
 		messagesSince: () => [],
-		put: async () => undefined,
+		put: async () => ({ unsent: "it puts nothing on this road" }),
 		row: {
 			side: "laid",
 			state: () => "gone",
