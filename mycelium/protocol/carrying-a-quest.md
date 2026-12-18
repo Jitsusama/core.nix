@@ -166,7 +166,19 @@ in order and says each step:
    since each is the sessions' to write. What lands where no watch
    is laid is found by the next look.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
-   session held.
+   session held. A carry whose hands are a node's runs none for it
+   where that node says a run of `pi-carry` it asked carried the
+   whole hypha and ended well, and the step says so as it goes on:
+   `what no session of QEST-... held was carried by the run HERE's
+   node asked, which it read as ended well, so this carry runs none
+   for it`. Where the hypha's own done file was in the handover
+   before this carry began, that node's word passes nothing over,
+   since nothing starts from an earlier carry's: `pi-carry` runs,
+   and the step says `HERE's node read the run it asked as ended
+   well, but QEST-...'s own done file in the handover is from
+   before this carry, so what no session held is carried again`.
+   The carry's last look at the handover judges it the same either
+   way, as below.
    A done file may say as `sessionParent` the log its session's file
    was rolled from: that key's `file` names it beside the done file,
    and the key's `bytes` say how large it is. A harness says so where
