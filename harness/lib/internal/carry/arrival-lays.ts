@@ -12,7 +12,9 @@ import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
 import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
+import type { Took } from "./arrived-by.ts";
 import { absentSaid } from "./crossing.ts";
+import { noteArrival } from "./given-back.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { aheadPlaced } from "./scratch-ahead-placed.ts";
@@ -29,15 +31,21 @@ import { treesLeftIn } from "./trees-left.ts";
  * its quest, and the scratch, which is laid only for the session
  * `asked` to arrive, since a done file lies where a fenced command
  * can write one and names whatever session it likes. The trees it
- * says its carry left are told for that session alone too.
+ * says its carry left are told for that session alone too, and for
+ * that session alone the trees it `took` and those its done file
+ * says it released are written down for its next carry from here
+ * (given-back.ts).
  */
 export function layBeside(
 	arriving: Arriving,
 	handover: Handover,
 	asked: boolean,
+	took: readonly Took[] = [],
 ): void {
 	aboveLaid(arriving, handover);
 	if (!asked) return;
+	const { from, home } = arriving;
+	noteArrival({ handover, from, home, took });
 	scratchLaid(arriving, handover);
 	const left = treesLeftIn(handover);
 	if (left !== undefined) arriving.treesLeft?.(left, basename(arriving.from));

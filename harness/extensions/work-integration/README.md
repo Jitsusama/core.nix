@@ -2050,11 +2050,13 @@ take the folder away, the tree stands held with that work staged,
 and the refusal says the commit and the removal to run.
 
 A release that goes through, whole or of the session's share
-alone, is noted for the session (`tools/answer.ts`,
+alone, is noted for the session where its last arrival on this
+machine took that tree (`tools/answer.ts`,
 `lib/internal/carry/released.ts`), so its next carry from this
 machine says the tree was given back, as Carrying a Hypha to
-Another Machine says why. A refused release notes nothing, and a
-note that can't be written says nothing against the release.
+Another Machine says why. A tree cut here, which no carry sent,
+is noted by nobody; a refused release notes nothing; and a note
+that can't be written says nothing against the release.
 
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
@@ -3242,23 +3244,41 @@ A session carried back inside that day finds its trees whole, and
 those it released where it had gone stood here all the same: on 18
 December a session released sixteen of twenty trees, came back to
 the machine that still held copies of all twenty, and its next
-carry from there took the sixteen along again. So a release that
-goes through is noted for its session in the machine's state,
-beside the tree records (`lib/internal/carry/released.ts`), and
-the session's next done file from there says, as `released`, each
-noted tree it doesn't hold as it leaves. A carry from a machine
-the session came back to reads that word in the done file it came
-by (`lib/internal/carry/given-back.ts`): each tree so named that
-this machine's own earlier carry left, that the tree records name
-the session on, and that the session didn't bring again is asked
-of that same settle, the one tree alone, and where it is let go it
-is carried no further. One holding anything since its carry, one
-the session runs in, and one whose word is older than the carry
-that left it are carried on as before. Not mended by this: a
-release is said only to the next machine, so a copy on a third
-stands until its node settles it; until the session next leaves,
-its list here still names the trees it gave back; and a tree it
-took up again here, unchanged since its carry, goes with the rest.
+carry from there took the sixteen along again. A release says
+something of the copy another machine holds only where that
+machine sent the tree released, so both ends go by the one carry.
+An arrival writes down, in the machine's state, the carry it came
+by and each tree it took (`lib/internal/carry/arrived-by.ts`); a
+release that goes through is noted for its session only of a tree
+so written, with that carry (`lib/internal/carry/released.ts`);
+and the session's next done file from there says, as `released`,
+each noted tree it doesn't hold as it leaves, by the name the
+carry that brought it gave it and that carry's own time. A tree an
+arrival refused, while an older one stood at its place, is then
+said by nobody. The machine the session comes back to reads that
+word as it arrives, outside every fence
+(`lib/internal/carry/given-back.ts`), and writes down each tree
+named of the very carry its own done file is of, with how that
+file and each tree's patch stood. Its next carry of the session
+reads only what the arrival wrote: while that done file and those
+patches stand as they did, each such tree the tree records name
+the session on, that the session didn't bring again and doesn't
+run in, is asked of that same settle, the one tree alone, and
+where it is let go it is carried no further. One holding anything
+since its carry, a checkout of the session's own, and one whose
+word names another carry are carried on as before. Not mended by
+this: a release is said only to the next machine and only of the
+session's last carry, so a copy on a third stands until its node
+settles it; until the session next leaves, its list here still
+names the trees it gave back; a tree it took up again here,
+unchanged since its carry, goes with the rest; the trees go before
+the carry knows
+it will go, so a carry refused after has still let them go; a file
+git ignores, written in such a tree since the session came back,
+goes with it; the session's own pi, asked in a seat, sees only
+its seat's processes; and a command that writes a done file
+before the share takes it, or before the arrival reads it, is
+still read as the carry's word.
 
 ## What It Will Not Do
 

@@ -14,6 +14,7 @@ import { chooseTree, treeInPlay } from "../../../lib/core/work/inplay.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import { heldNames } from "../../../lib/core/work/survey.ts";
+import { folderAt } from "../../../lib/internal/carry/held-once.ts";
 import { noteReleased } from "../../../lib/internal/carry/released.ts";
 import { unattendedExec } from "../../../lib/internal/sandbox/unattended-exec.ts";
 import { treeBroker, treeExec } from "../broker.ts";
@@ -205,12 +206,14 @@ export async function answerWork(
 			case "status":
 				return await statusOf(history, found, ctx);
 			default: {
+				// Where it leads while it stands: a folder gone is followed nowhere.
+				const stood = folderAt(found.path);
 				const answer = await releaseTree(broker, history, found, signal);
-				// For its next carry from here to say, so a copy another
-				// machine still holds of the tree isn't carried back
-				// (lib/internal/carry/released.ts).
+				// For its next carry from here to say, where it arrived here
+				// with the tree, so the copy the machine it came from still
+				// holds isn't carried back (lib/internal/carry/released.ts).
 				if (session !== undefined && gaveBack(answer)) {
-					noteReleased(session, found.path);
+					noteReleased(session, stood);
 				}
 				return answer;
 			}

@@ -25,7 +25,10 @@
  * its place here being in use. One asker is past that: a carry of the
  * session from this machine, of a tree the session released where it
  * came back from (given-back.ts). The session runs here then, as it
- * must to be carried on, and every other hold on the tree stands.
+ * must to be carried on, and every other hold on the tree stands. A
+ * checkout of its own stays for such an asker, which lets go
+ * worktrees alone, and the process the session ran in before is no
+ * holder of its tree, as the work tool counts none (holders.ts).
  */
 
 import { readdirSync, statSync } from "node:fs";
@@ -75,10 +78,21 @@ export interface SettleAsked {
 	 * Set by a carry of the session from this machine that asks of a
 	 * tree it released on the machine it came back from
 	 * (given-back.ts): the session runs here again, and that tree is
-	 * no place of its own, so its running here keeps nothing.
+	 * no place of its own, so its running here keeps nothing. Who
+	 * stands where on this machine is read into it once and kept for
+	 * the carry's next ask.
 	 */
-	readonly givenBack?: true;
+	readonly givenBack?: Standing;
 }
+
+/** Who stands where on this machine, once it is read, for the asks that share it. */
+export interface Standing {
+	cwds?: Promise<ProcessCwd[]>;
+}
+
+/** Why a checkout of its own stays where a carry of its session asks. */
+const CARRIED_ON =
+	"Its session runs on this machine as it is carried on, so a checkout of its own stays for the carry to take.";
 
 /** Whether a file lies at `path`. */
 function liesAt(path: string): boolean {
@@ -164,7 +178,15 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 		return 1;
 	}
 	const { from, here } = found;
-	let cwds: Promise<ProcessCwd[]> | undefined;
+	const { givenBack } = asked;
+	const standing: Standing = givenBack ?? {};
+	// With the session it asks for, where its own pi asks: the process
+	// it ran in before is then no holder of its trees.
+	const memory = () =>
+		createTreeMemory(
+			treeRecordDir(),
+			givenBack === undefined ? {} : { own: () => session },
+		);
 	const ended = await settleTo({
 		exec,
 		from,
@@ -172,23 +194,23 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 		home,
 		tree,
 		runsHere:
-			asked.givenBack !== true && runsAgain(sessionRegistryDir(), session),
+			givenBack === undefined && runsAgain(sessionRegistryDir(), session),
 		holderOf: (folder) =>
 			holderIn(folder, {
-				brokerHolds: async (held) =>
-					(await createTreeMemory(treeRecordDir()).otherHolders(held)).length,
+				brokerHolds: async (held) => (await memory().otherHolders(held)).length,
 				// Read once a settle, since lsof on a Mac takes about a second.
 				cwds: () => {
-					cwds ??= processCwds(exec);
-					return cwds;
+					standing.cwds ??= processCwds(exec);
+					return standing.cwds;
 				},
 				self: asked.self,
 			}),
-		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
+		forget: (folder) => memory().forget(folder),
 		say,
 		room: roomShared(),
 		lane: asked.lane,
 		...shedsHere(workspaces, here),
+		...(givenBack === undefined ? {} : { seated: () => CARRIED_ON }),
 	});
 	if (ended === "unnamed") return ASKED_WRONGLY;
 	return ended === "settled" ? 0 : 1;

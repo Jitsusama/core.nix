@@ -46,7 +46,7 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE } from "./branches-along.ts";
 import type { RanBehind } from "./current-code.ts";
-import { withoutGivenBack } from "./given-back.ts";
+import { givenBackHere, letGoGiven } from "./given-back.ts";
 import { nameFor } from "./handed-name.ts";
 import {
 	doneFileOf,
@@ -78,6 +78,7 @@ import {
 import { packedLeaving } from "./scratch-ahead-packed.ts";
 import { wentThenLeft } from "./scratch-packed.ts";
 import { archivesOf, type Lays } from "./scratch-parts-packed.ts";
+import type { SettleLine } from "./settle.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import {
 	handedAs,
@@ -240,6 +241,12 @@ export interface CarriedAway {
 	readonly file: string;
 	readonly handover: Handover;
 	readonly trees: readonly TreeCarried[];
+	/**
+	 * What the settle said of each tree the session released where it
+	 * came back from, asked before the carry took any (given-back.ts):
+	 * one let go is among no tree carried. Absent where it asked of none.
+	 */
+	readonly released?: readonly SettleLine[];
 }
 
 /**
@@ -275,19 +282,30 @@ async function carryAll(
 	// says whether it reads a tree there.
 	// Without those the session released where it came back from, each
 	// let go here first where it stands as its carry left it
-	// (given-back.ts).
-	const paths = await withoutGivenBack({
+	// (given-back.ts). They go before this carry knows it will: one
+	// refused below has let them go all the same, as the session asked
+	// where it released them. Timed as a step of its own, and only
+	// where there is one to ask of.
+	const all = heldOnce(carrying.trees, home);
+	const asked = {
 		exec: carrying.exec,
 		home,
 		into,
 		quest: carrying.quest,
 		session: session.id,
-		trees: heldOnce(carrying.trees, home),
+		trees: all,
 		stands: [
 			session.cwd,
 			...(carrying.start === undefined ? [] : [carrying.start.folder]),
 		],
-	});
+	};
+	const given = givenBackHere(asked);
+	const back =
+		given.length === 0
+			? undefined
+			: await watch.step("released", () => letGoGiven(asked, given));
+	const paths =
+		back === undefined ? all : all.filter((tree) => !back.gone.has(tree));
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
 	const logged = async () => {
@@ -363,7 +381,7 @@ async function carryAll(
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
 		...neverAddedIn(trees, carrying.start?.kept),
-		...releasedSaid(session.id, handed),
+		...releasedSaid(session.id, handed, home),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...filesOfLog(log),
@@ -397,6 +415,7 @@ async function carryAll(
 		}),
 		handover,
 		trees,
+		...(back === undefined ? {} : { released: back.lines }),
 	};
 }
 

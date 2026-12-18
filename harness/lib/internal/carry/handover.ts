@@ -149,11 +149,15 @@ export interface Handover {
 	 */
 	readonly sizes?: unknown;
 	/**
-	 * The trees its session released on the machine that wrote it and
-	 * doesn't hold as it leaves, each within home (released.ts); absent
-	 * where it released none and from older harnesses. It is not judged
-	 * with the rest, so one that is no list of places never turns the
-	 * done file away: read it through released.ts's `releasedIn`.
+	 * The trees its session released on the machine that wrote it,
+	 * having arrived there with them, and doesn't hand on as it leaves
+	 * (released.ts): each a `path`, as the done file of the carry that
+	 * brought the tree there named it, and that `carry`, its done
+	 * file's `at`. An entry is acted on only by the machine that wrote
+	 * that carry, and only for the carry it names. Absent where it
+	 * released none and from older harnesses. It is not judged with the
+	 * rest, so one in another shape never turns the done file away:
+	 * read it through released.ts's `releasedIn`.
 	 */
 	readonly released?: unknown;
 	/**

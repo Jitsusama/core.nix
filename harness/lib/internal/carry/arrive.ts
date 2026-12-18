@@ -39,6 +39,7 @@ import {
 	type TreesArriving,
 	treesHere,
 } from "./arrive-tree.ts";
+import type { Took } from "./arrived-by.ts";
 import { CATCHING_UP } from "./catching-up.ts";
 import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
 import { cutTogether, madeBeside } from "./cut-beside.ts";
@@ -289,6 +290,7 @@ async function arriveTimed(
 	}
 	const trees = arriving.trees ?? cutTreeDir();
 	const brought: HandedTree[] = [];
+	const took: Took[] = [];
 	// Trees carried under the quest's own id are ones no session held:
 	// its README names them, and no session's record does. And a done
 	// file lies where a fenced command can write one, so the session it
@@ -377,14 +379,17 @@ async function arriveTimed(
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");
-			else brought.push(tree);
+			else {
+				brought.push(tree);
+				took.push({ at: line.path, named: tree.path });
+			}
 		},
 	);
 	if (stoppedWhile(arriving, watch, "tree")) return false;
 	const noted = await watch.step("notes", () => notesTaken(arriving, handover));
 	if (!noted) watch.fail("notes");
 	if (stoppedWhile(arriving, watch, "notes")) return false;
-	layBeside(arriving, handover, asked);
+	layBeside(arriving, handover, asked, took);
 	const whole = brought.length === handover.trees.length && noted;
 	const { sessionFile } = handover;
 	if (sessionFile === undefined) {

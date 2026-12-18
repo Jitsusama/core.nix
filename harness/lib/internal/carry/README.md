@@ -300,12 +300,16 @@ by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the
 landing's word it was handed and the archive that word names),
 a tree a session released on the machine it is carried back from
-(`released.ts` for the note the work tool's release leaves in the
-machine's state and what the session's next done file from there
-says of it, as `released`, and `given-back.ts` for the machine
-the session came back to, which, as it carries the session on,
-lets go each copy so named that its own earlier carry left and
-carries it no further, by that settle of the one tree),
+(`arrived-by.ts` for what an arrival writes down in the machine's
+state of the carry it came by and the trees it took,
+`released.ts` for the note the work tool's release leaves there
+of a tree that arrival took, and what the session's next done file
+from there says of it, as `released`, by the tree's name and that
+carry, and `given-back.ts` for the machine the session came back
+to, whose arrival writes down each tree so named of the carry its
+own done file is of, and whose next carry of the session lets go
+each such copy and carries it no further, by that settle of the
+one tree),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,
