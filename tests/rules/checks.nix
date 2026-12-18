@@ -553,6 +553,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         shots-changed = script "shots-changed" ../../tools/shots-changed/shots-changed.sh { };
         show-file = script "show-file" ../../modules/desktop-acts/show-file.sh { };
         sign = script "sign" ../../modules/signing/sign.sh { before = "export name=sign"; };
+        # Its wrapper says away.sh ahead of a host's words.
+        someone-is-at-the-machine =
+          script "someone-is-at-the-machine" ../../modules/pi/harness-swap/someone-is-at-the-machine.sh
+            { words = "away"; };
         ssh-askpass = script "ssh-askpass" ../../modules/quickshell/askpass.sh { };
         # Its help is its own, so it runs neither of what it's given.
         sudo-by-touch = pkgs.callPackage ../../modules/sudo/by-touch.nix {

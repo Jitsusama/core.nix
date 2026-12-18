@@ -524,17 +524,28 @@ makes.
 
 A window on a machine that dials nothing waits to be joined back. It
 binds a socket of its own in the held folder, `<token>.back` (mode
-0600), under a token made new, sixteen digits of hex, and takes the
-one connection that comes to it as its stream to the holder. It says
-a join's own frames into that stream. `mycelium attach --back <token>`
-is what reaches that socket: what comes in on its input goes to the
-window as it came, and what the window says goes out as it came. A
-token is good for one use and ends with its socket, which is gone once
-a connection is taken or the wait ends with none, so a token said
-twice, or after its window has gone, is refused: `no window waits by
-that token: join by the token of a window that waits now`. A link key
-may ask it, as `attach-back`, by a token alone, and a node from before
-this refuses the words as no ask a key makes.
+0600), under a token made new, sixteen digits of hex, asks its node
+to have it joined back (`JoinBack`, The Socket), and takes the
+connection that comes to it from the machine its node named as its
+stream to the holder. It says a join's own frames into that stream.
+`mycelium attach --back <token>` is what reaches that socket: it says
+first, on a line of its own, the machine whose link key asked it, as
+the key proved it, and after that what comes in on its input goes to
+the window as it came, and what the window says goes out as it came. Any
+machine whose key is pinned may ask that command, so the window takes
+the stream that names the machine its node asked and lets any other
+go unanswered, waiting on: a machine that learnt a token joins
+nothing by it and uses it up for nobody. Asked by no key the command
+names no machine, and every window lets it go. A token is good for
+one use and ends with its socket, which is gone once a stream is
+taken or the wait ends with none, so a token said twice, or after its
+window has gone, is refused: `no window waits by that token: join by
+the token of a window that waits now`. A window killed outright
+leaves its socket behind; the next window to wait on that machine
+takes away each such socket that has stood a minute and refuses a
+connection. A link key may ask it, as `attach-back`, by a token
+alone, and a node from before this refuses the words as no ask a key
+makes.
 
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
@@ -823,6 +834,20 @@ so does one whose starter has itself moved to a machine the lane's
 does not hear it on, and one carried to its starter's own machine.
 An end asked at a node's own socket goes where a presence shows
 the hold asked or the book says it landed.
+
+A cell carries a lane it sprouted as it ends one: by the id its
+sprout was answered, asked of its own machine's node
+(`CarryStarted`, The Worker Socket), which holds the ask to the
+terms of that cell's end, follows the lane where a carry moved
+it, and asks the machine it stands on to carry it (`Carry` said
+with `starter`, A Link). That machine's node carries the lane's
+hypha only where its own book says the cell began every hold a
+session of it stands in there, as a start relayed from the asking
+machine or as an arrival that cell began, by the reading above
+(The Socket, `CarryStart`), and gives no machine the hypha by it.
+A lane on its starter's own machine, and one its machine began
+again in a new hold, are carried for no starter: the lane's own
+session carries itself, or the person carries it.
 
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
@@ -1239,7 +1264,16 @@ above, its record keeping the command named, and its terminal says
 the program, the error and the file. The file stands through a
 fall-back's start, and goes when a command named for the hold next
 starts, when a hold is taken again as that id, or past a week, as
-`<id>.ended` does. It crosses no link. `mycelium holds <id>` says it
+`<id>.ended` does. It crosses no link. A worker's node tells its
+`at`, `program` and `error` to the sessions it tells of a session not
+said again, once for each failure and of any one hold at most once in
+five minutes: in its notice of a session let go as its hold parks, or
+in a notice of its own, of a hold that runs a program, as it was held
+before or another, that stays parked under a session kept for it, or
+that the node reads no session of. It marks the `at` it told in
+`<id>.unstarted.told` beside the file, so a node started after it
+tells none twice, and the mark goes when the file does.
+`mycelium holds <id>` says it
 as `unstarted` in the hold's line, and of a hold that has ended it
 and `attach` say, after how it ended, `its last start that failed was
 of PROGRAM at TIME: ERROR`, to a machine asking over its link key

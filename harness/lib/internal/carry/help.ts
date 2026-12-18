@@ -68,10 +68,11 @@ Usage:
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
-  pi-carry trees-ahead HYPHA --session ID --from MACHINE
+  pi-carry trees-ahead HYPHA --session ID --from MACHINE [--dropped]
   pi-carry left [--session ID]
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
@@ -99,6 +100,13 @@ Forms:
            writes this machine's record of how the session left
            and says it last, a line of kind record: whole, or
            what it lacks
+  lands    say what this machine's arrival would refuse of a
+           session's trees by what stands here now, before the
+           session quits where it runs: handed the trees as one
+           JSON object on standard input, it prints one line
+           naming each refusal and counting the trees it could
+           tell nothing of, changes nothing and exits 1 where
+           it names any
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
@@ -112,7 +120,8 @@ Forms:
            the pass that lays its scratch: each stands on no
            branch at a commit its remote holds, for its arrival
            to take up. One named no more is taken away, as all
-           are where no file stands. Its one line counts those
+           are where no file stands, or with --dropped, which
+           reads none. Its one line counts those
            cut, standing, left to their arrival, taken and kept,
            and it exits 0 whatever came of each tree
   left     say of each session this machine holds, or of one,

@@ -6,6 +6,8 @@
 use super::*;
 use crate::todo::in_file;
 
+mod cleared;
+
 fn found(key: &str, state: State) -> BTreeMap<String, Verdict> {
     [(
         key.to_owned(),

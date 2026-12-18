@@ -109,6 +109,7 @@
   panel = ./modules/panel/nixos.nix;
   perf = ./modules/perf/nixos.nix;
   pi = ./modules/pi/agent-proxy/nixos.nix;
+  pi-fence-doors = ./modules/pi/fence-doors/nixos.nix;
   pipewire = ./modules/pipewire/nixos.nix;
   plymouth = moduleFrom ./modules/plymouth/nixos.nix { inherit wallpapers; };
   podman = ./modules/podman/nixos.nix;
@@ -118,6 +119,7 @@
   reader = ./modules/reader/nixos.nix;
   shaper = ./modules/shaper/nixos.nix;
   shure-mv7 = ./modules/shure-mv7/nixos.nix;
+  slice-tally = ./modules/slice-tally/nixos.nix;
   slices = moduleFrom ./modules/slices/nixos.nix { inherit mycelium; };
   speakersafetyd = ./modules/speakersafetyd/nixos.nix;
   swayimg = ./modules/swayimg/nixos.nix;

@@ -154,6 +154,8 @@ it("reads the ties, the waits, the caps and who made whom as they stood then", (
 it("makes a web of a past reading as of any: a bud on a cell just made, a wait, no need", () => {
   const web = webOf(pastOf(NOW, DAY, at(55)));
   assert.ok(web);
+  assert.equal(web.past, true, "a past web doesn't say it is of then, where nothing is acted on");
+  assert.equal(webOf(NOW)?.past, false, "the web of now says it is of then");
   assert.equal(web.marks.get("SKUA02")?.budded, true, "made five minutes before");
   assert.equal(web.marks.get("TERN01")?.budded, undefined);
   assert.equal(web.marks.get("TERN01")?.cell?.standing, "moving", "at work, not needing him");

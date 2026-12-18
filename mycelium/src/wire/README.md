@@ -34,9 +34,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carry.rs`: what a link says to its node as it connects to carry
   that node's asks: the machine it reaches and each kind of ask it
   carries, a word a kind, read and written by one table.
-- `carry_asked.rs`: a carry of a machine's one session that a
-  program on the machine that made that one asks, and who asks it:
-  the unit the program runs in, why, and how long its order stands.
+- `carry_asked.rs`: a carry of a machine's sessions that a program
+  on the machine that made that one asks, or the cell that started
+  them, and who asks it: the unit it runs in, why, how long its
+  order stands, and of a starter its cell and the lane's hold.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
@@ -69,6 +70,9 @@ What `../wire.rs` keeps apart from itself for its length:
   asks for them: each with the worker that began it, when it was
   taken up, when its ledger last moved and the sessions that name
   it.
+- `join_back.rs`: a window's ask to be joined back, as a node is
+  asked it at its own socket by a window and by the end of a link
+  it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `keeps.rs`: the folders a node was started with, as it answers
   an ask for them.
@@ -83,6 +87,8 @@ What `../wire.rs` keeps apart from itself for its length:
   line each is answered.
 - `lend_beside.rs`: what a link's end asks to lend a model call to
   the machine beside that dialled it.
+- `lower.rs`: a session's fence to lower, as a socket is asked for
+  it, with its bounds, and the lowering a node keeps and answers.
 - `machine_senses.rs`: what a machine asks to be told of what its
   cells sense: its source and units, and what tells one ask from the
   next.
@@ -186,6 +192,8 @@ What `../wire.rs` keeps apart from itself for its length:
   and a link carry it.
 - `take.rs`: a signed build a machine is asked to take, as a client
   or the end of a link asks it of a node.
+- `take_stood.rs`: the ask how the take of the build a machine
+  runs went.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.

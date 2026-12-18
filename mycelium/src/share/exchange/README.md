@@ -35,6 +35,12 @@ in its own `tests`, under `tests/`, and:
   machine's kept word alone: what one says to the other, what it
   takes, what it turns away, and what it holds back from its
   maker until the maker says it.
+- `bound_ahead.rs`: a session's ahead file crossing between two
+  workers the same machine made on the mark the node of the worker
+  the session leaves lays beside it: what binds it to one worker,
+  the one file said and sent by it, the word of its own that
+  worker takes it by, what it keeps of it until that word stands,
+  and what takes the mark away.
 - `carried_beside.rs`: a session on a quest given to a worker on the
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
@@ -46,6 +52,12 @@ in its own `tests`, under `tests/`, and:
   files: its session's file, the log that file was rolled from,
   each tree's bundle and patch, and the archive of its quest's
   scratch.
+- `caught_up.rs`: what a link to a worker awaits of the hyphae it
+  said to that worker anew, once a whole look of the link stood:
+  the files said, by the copy said of each, a thousand a link at
+  the most, so the word that leaves the worker holding the last of
+  a hypha just given it is written as it is heard, and every other
+  word of a worker's as its ledger comes due.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
@@ -114,10 +126,12 @@ in its own `tests`, under `tests/`, and:
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
   before); how many are held on one machine's word and on all;
-  when one is held so no more with no person's command; and that
-  the share of one that hasn't ended here stands through its
-  maker's `known` while the mark does. Its tests
-  are under `on_its_word/tests/`.
+  when one is held so no more with no person's command, one held
+  for a pass ahead alone among them, let go as the node asks; and
+  that the share of one that hasn't ended here stands through its
+  maker's `known` while the mark does. Its tests are under
+  `on_its_word/tests/`, and those of a pass let go in
+  `tests/bound_ahead.rs`.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left

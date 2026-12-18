@@ -59,17 +59,17 @@ impl Run {
 
 /// What a case's count says of its reading.
 #[derive(Default)]
-struct Reading {
+pub(crate) struct Reading {
     /// How often a count of a disk was asked for.
-    asked: AtomicUsize,
+    pub(crate) asked: AtomicUsize,
     /// Set once the count was answered whether to stop.
-    answered: AtomicBool,
+    pub(crate) answered: AtomicBool,
 }
 
 /// Has `guard` count by a read that asks once whether to stop, as a
 /// walk asks at each folder, and ends as it is answered: with nothing
 /// where told to stop, and else with what it found.
-fn reading(guard: &mut Guard) -> Arc<Reading> {
+pub(crate) fn reading(guard: &mut Guard) -> Arc<Reading> {
     let reading = Arc::new(Reading::default());
     let read = Arc::clone(&reading);
     let counter: Counter = Arc::new(move |root, _, _, _, stop| {

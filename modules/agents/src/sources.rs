@@ -661,7 +661,12 @@ impl Inputs {
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
-        let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
+        // A panel's mark is judged by what was kept before this making
+        // takes the panel's place with it (wants/unanswered.rs).
+        let made = wants::unanswered::heard(
+            wants::records(&live, &JoelCan::default(), (&self.put_off, now)),
+            self.kept_wants.records(),
+        );
         let turning = listed_turning(&live);
         // Which asks kept he answered, read before any leaves, and only
         // where one is saved for later, which then says how it left.
@@ -3000,6 +3005,68 @@ pub(crate) mod tests {
             skiff_want(&unkept, NOON),
             None,
             "a held ask this daemon never kept was served on its name alone"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// The mark a session leaves where its approval's panel went
+    /// unanswered rings for nothing where the panel reached this daemon
+    /// before it, and for a daemon started since, between the two or
+    /// after the mark, which reads that of its file. Where the panel
+    /// never reached here the mark is the first he hears of it, and
+    /// rings at each making (wants/unanswered.rs).
+    #[test]
+    fn a_panels_mark_rings_only_where_its_panel_never_reached_here() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-mark-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let asking = |wants: Value| {
+            let mut asking = skiff_asking();
+            asking["presence"]["wants"] = wants;
+            asking
+        };
+        let since = "2026-12-15T12:00:00.000Z";
+        let panel = asking(json!({"kind": "approval", "said": "Send", "since": since,
+            "ask": {"choices": [{"value": "allow", "label": "Allow"}], "raised": 1}}));
+        let mark = asking(
+            json!({"kind": "approval", "since": since, "unanswered": true,
+            "said": "A panel here went unanswered"}),
+        );
+        let started = || {
+            let mut inputs = Inputs::default();
+            let file = paths.kept.with_file_name(wants::kept::FILE);
+            inputs.kept_wants = wants::kept::Kept::read(&file).0;
+            inputs
+        };
+        let hears = |inputs: &mut Inputs, one: &Value, ms: i64| {
+            let said = json!({"records": [one.clone()]});
+            let _ = heard_at(inputs, &paths, Heard::Sessions(said), ms);
+            skiff_want(inputs, ms).map(|stood| stood["rings"].clone())
+        };
+        let later = NOON + 600_000;
+
+        let mut never = Inputs::default();
+        let rising = [later, later + 1_000].map(|ms| hears(&mut never, &mark, ms));
+        assert_eq!(
+            rising,
+            [Some(json!(true)), Some(json!(true))],
+            "whether a mark whose panel never reached here rings, as it comes and a making on"
+        );
+        let _ = fs::remove_dir_all(&folder);
+
+        let mut inputs = Inputs::default();
+        let _ = hears(&mut inputs, &panel, NOON);
+        let mut between = started();
+        let silent = [
+            hears(&mut inputs, &mark, later),
+            hears(&mut between, &mark, later),
+            hears(&mut started(), &mark, later + 1_000),
+        ];
+        assert_eq!(
+            silent,
+            [Some(json!(false)), Some(json!(false)), Some(json!(false))],
+            "whether a mark rings after its panel was served: to the daemon that served it, \
+             to one started between the two, and to one started after the mark"
         );
         let _ = fs::remove_dir_all(&folder);
     }

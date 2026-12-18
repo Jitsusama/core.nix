@@ -1329,6 +1329,24 @@ is read ahead of any newer one a machine beside may hold; and a
 machine beside answers by its own word alone, so it may say a view of
 a quest it was never given, as it may a record.
 
+The node counts what it read so, from when it began: each view read
+from a copy by the machine whose copy it was, and each refused for
+want of one by why. The index's first page says the counts where it
+holds any, `{"Ok": {"Hyphae": {"copies": {"read", "refused"}}}}`:
+`read` a count by each machine's name, as `from` says it, and
+`refused` a count by each why. That is `askAgain` where a machine
+beside that was asked said to ask again, `noneHeld` where each one
+asked held none of the quest, `askedLately` where none was asked
+within the minute after such a round, and `noneAsked` where there was
+none to ask or this machine's record couldn't be looked at.
+`mycelium hyphae list` says them in its last line. So what a node did
+while the machine it hangs from was out of reach is read from it
+after, with no trial and no ask of any machine. Known wrong: the
+counts are kept in memory alone and begin again as the node does; a
+view read from the copy of a machine laid to keep them is counted in
+none; and a machine beside that answers a view's ask with no view is
+counted neither as read nor as refused.
+
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
 "document": "cell"}}`, how each cell of a machine stands, or the one
@@ -3361,6 +3379,68 @@ log says which sessions claim it, the first four by id. Of an asker
 whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
+
+A connection may open with `{"CarryStarted": {"held", "to", "why"}}`,
+the carry of a lane the asker's cell sprouted on a machine beside
+this one to the machine `to`, as
+`mycelium holds <id> carry --to <machine> --why <why>` asks where
+no node's own socket is there and `MYCELIUM_WORKER_SOCKET` is
+told; any other field refuses it. It names the lane by the id its
+sprout was answered and nothing else of it: no hypha, since which
+hypha the lane works is what this node hears of the one session
+in its hold, and no machine it stands on, since that is this
+node's book and what it hears of where a carry moved it. `why` is
+one line of 512 bytes at most that holds no control or format
+character, and says something.
+
+The asker is read, and the lane judged its cell's, exactly as an
+`EndStarted` is: not the asker's own hold, the book's newest start
+held as `held` naming that session's address its starter and the
+asking hold the one it was sprouted from, or one the node says its
+session came back from, and no two sessions on the lane's machine
+claiming the hold. Where a carry moved the lane, the node
+follows it as an end does, to the machine and the hold it hears
+the sessions of that start all stand in. A lane that stands on
+this machine, by the book or by what the node hears, is carried
+for no starter: its session carries itself.
+
+The node carries nothing. It asks the machine the lane stands on,
+through the link reaching it, to carry every session of the
+lane's hypha to `to` (`Carry`, frame 16), saying under `asked`
+the asking hold as `unit`, `why`, and `starter`: the cell's
+address and the hold the lane stands in there. That machine's
+node judges the carry again by its own book, tells the lane's
+session and carries it on, or refuses (The Socket, `CarryStart`).
+A link from before `starter`, at either end, is asked nothing and
+the asker is told so, since such an end would pass the carry on
+with its starter unsaid.
+
+It answers `{"Ok": {"CarriedStarted": {"machine", "held", "to"}}}`
+once that machine says its session is told: the machine this node
+asked, which is the one a carry moved the lane to where one
+did, the hold by the id the cell asked by, and the machine it
+goes to, by this node's words and none of that machine's. Told
+is not arrived: the lane's session carries its work and ends,
+and the carry is that machine's node's to see through, as any
+carry it keeps. Or it answers `{"Err": "why"}`, one line that opens with
+this machine's name. Where that machine refuses, the asker is
+told `<here> asked <machine> to carry <held>, and <machine>
+refused in its own words:` and after that why, bounded and made plain
+as an end's refusal passed on is. Where no answer came the word
+is this node's own: `<here> asked <machine> nothing, so <held>
+isn't carried:` where the carry never left, and `<here> sent
+<machine> the carry of <held> and no answer came, so it may be
+carried all the same; look where it runs before asking again:`
+where it went. A hold that is no lane of the asker's is refused
+in one set of words whichever it is, as an end's is, and one
+that more than one session claims in words that say to ask that
+session to carry itself. Of an asker whose hold and session it
+could tell, the node's log says who asked, in which hold, of
+which machine, and what came of it. A `CarryStarted` on a
+connection holding a presence is refused. A node from before this
+answers that it knows no such ask, which the command says as a
+node started before it took the carry of a lane its starter
+asks, to be told to the cell's orchestrator as a finding.
 
 A connection may open with `{"SproutedOwn": {}}`, the read of the
 lanes the asker's cell sprouted, for a cell that would end each as

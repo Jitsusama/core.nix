@@ -12,4 +12,6 @@ whose config names rows, and the words by which a program a test
 starts in a fence reaches a socket from inside its folder, where a
 short name made outside would be a link the fence hides, and the
 settings, records and git folder the named repository homes' tests lay
-under a home folder of their own.
+under a home folder of their own, and a store real git made, with its
+worktrees, its remote and a clone, for the cases that run git in a git
+folder a machine keeps.

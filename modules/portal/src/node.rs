@@ -47,6 +47,7 @@ const ASKING: Duration = Duration::from_secs(5);
 const ANSWER: usize = 64 * 1024 * 1024;
 
 pub mod keyed;
+pub mod line;
 pub mod machine;
 pub(crate) mod waited;
 

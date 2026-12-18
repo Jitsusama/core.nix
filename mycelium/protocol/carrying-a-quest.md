@@ -1914,8 +1914,10 @@ from what a session says of itself:
   may switch its fence on after its pi began. So the node looks at
   its sessions' processes as their presences change, at most every
   two seconds, and keeps the strictest fence each was ever seen in as
-  `fences.json` beside `carries.jsonl`, which no session lowers. A
-  carry is judged by the strictest of what the presence names, what
+  `fences.json` beside `carries.jsonl`, which no session lowers of
+  itself: one seen in the agent fence by mistake is lowered only as
+  the node is asked by an asker it shows unfenced (A Fence Lowered).
+  A carry is judged by the strictest of what the presence names, what
   the process shows now and what was seen before, so a session once
   seen strict that later names a looser fence is refused. Where that
   file can't be read or kept, every ordered carry is refused. A
@@ -2092,6 +2094,22 @@ reads. One that says no time the person wrote in it is carried, and
 the node's log says so. Any other unit's carry of it, any on a
 machine that declares none, and any that would land a session on
 the machine it is typed on, is refused as an agent's carry.
+
+A cell carries a lane it sprouted on a machine beside its own
+with `mycelium holds <id> carry --to <machine> --why <why>`, the
+id its sprout was answered, from the hold it sprouted the lane
+in. Its node holds the ask to the terms of that cell's end of the
+lane and asks the machine the lane stands on (The Worker Socket,
+`CarryStarted`), whose node carries the lane's hypha only where
+its own book says the cell began every hold a session of it
+stands in there: it tells each session an ordered carry under its
+own name, the reason opening `asked by its starter <cell> on
+<machine>:`, keeps each with `askedByStarter` in a line of its
+own, and carries them on as one carry (The Socket,
+`"CarryStart"`). It gives no machine the hypha: the lane lands
+where its machine's maker gave the hypha, or where that machine
+may carry it on its own word. `self`, and a hold on the cell's own
+machine, are refused: a session carries itself with `--itself`.
 
 The quests' records are read only for an ordered carry, which is
 refused when they can't be. With no session of the quest here, or only
@@ -3981,9 +3999,10 @@ and each carry the record of carries keeps `by`
 A node run with `--eases-carry` writes such a carry, and so does a
 made machine's node that carries its session at the asking of a program
 on the machine that made it (`CarryAsked`, The Socket), whose line
-says `askedBy` beside: that one counts here as the node's own
-does, and starts the five minutes and pins its session as one
-does below. Its own
+says `askedBy` beside, or of the cell that started its lane
+(`CarryStart`), whose line says `askedByStarter`: each counts here
+as the node's own does, and starts the five minutes and pins its
+session as one does below. Its own
 lines are read from each day's file from yesterday's on, a name
 that isn't a day's passed over, and a line it can't read, torn
 by a stop part way, counting for none; a line kept after a torn one

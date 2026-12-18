@@ -96,6 +96,7 @@ use crate::record::Session;
 use crate::store::Store;
 
 mod fell;
+mod lowered;
 pub(super) mod maker;
 mod past;
 

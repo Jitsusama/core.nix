@@ -28,6 +28,22 @@ pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
 /// the input was sent and end on who is told.
 pub(in crate::link) const TAKES_NO_INPUT: &str = "take a run's input";
 
+/// What an end from before a lane's starter asked its carry can't
+/// do ([`cannot_carry`]): it would drop who asks and carry the lane
+/// as its maker's program's, so it is asked nothing.
+pub(in crate::link) const CARRIES_FOR_NO_STARTER: &str = "carry a lane for its starter";
+
+/// What the starter of a lane on `machine` is told where this
+/// machine's own link with it is from before such a carry: that
+/// link would hand the carry on with its starter unsaid, so it is
+/// handed none.
+pub(in crate::link) fn link_from_before_a_starters_carry(machine: &str) -> String {
+    format!(
+        "this machine's link with {machine} is from before a lane's starter could ask its \
+         carry, so {machine} was asked nothing; ask again once that link is made afresh"
+    )
+}
+
 /// What no end is asked, whatever its hello says ([`cannot_carry`]):
 /// the end a start's starter passed, once it had ended, to its
 /// orchestrator. No session answers to one above it, so no node
@@ -93,7 +109,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
 /// fed only where it says it carries a run's input, since an older
 /// one would read no piece of it and end the link at the first, and
 /// a steer for another machine only where it says it passes one on,
-/// since an older one writes it into an inbox of its own machine.
+/// since an older one writes it into an inbox of its own machine,
+/// and a carry its lane's starter asks only where it says its node
+/// takes one ([`CARRIES_FOR_NO_STARTER`]).
 pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
     let (carries, cannot) = match asked {
         Asked::Start(_) if !said.starts => (false, "start sessions"),
@@ -119,6 +137,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
+        Asked::JoinBack(_) => (said.joins_back, crate::wire::join_back::AN_OLDER_END_CANNOT),
         Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Settle { .. } => (said.settles, settle::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
@@ -139,6 +158,9 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             "say a session's entries to the session that asks",
         ),
         Asked::Entries(..) => (said.entries, "say a session's entries"),
+        Asked::Carry {
+            asked: Some(by), ..
+        } if by.starter.is_some() => (said.carries && said.carries_starts, CARRIES_FOR_NO_STARTER),
         Asked::Carry { .. } => (said.carries, "carry sessions"),
         Asked::End {
             by: Asker::Starter(_),
@@ -226,6 +248,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
         | Asked::Uses { .. }
+        | Asked::JoinBack(_)
         | Asked::Sessions
         // Its refusal ends on what its asker does, in its own words.
         | Asked::Settle { .. }

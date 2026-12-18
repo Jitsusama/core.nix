@@ -9,8 +9,9 @@ its own machine, a file for each part of it.
   that node goes and as it answers again: the sessions the node
   kept are named in an `Away` where a moment's wait finds the node
   gone, and said ended where it stands; a `Back` follows the
-  node's answer; and an end whose node is gone as its link opens
-  says so ahead of its Have.
+  node's answer; an end whose node is gone as its link opens says
+  so ahead of its Have; and when such an end owes no word of a
+  going, so that a wake by presence may weigh what moved alone.
 - `held_once.rs`: the holds each session has taken, read once for
   each reading of presence and not once by each link that reads it,
   as the folder's kept listing has them, and what one counts of

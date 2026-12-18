@@ -85,6 +85,12 @@ pub struct Hello {
     /// link that asked.
     #[serde(default)]
     pub carries: bool,
+    /// Whether its node takes the carry a lane's starter asks of the
+    /// machine the lane stands on, judging it by its own book; an end
+    /// older than this drops who asks and would carry it as its
+    /// maker's program's, so none is asked of it.
+    #[serde(default)]
+    pub carries_starts: bool,
     /// Whether it tells of the carries its machine's node ordered, and
     /// keeps those the other end tells of so the person sees them from
     /// here; an end older than this does neither, and would end a link
@@ -407,6 +413,13 @@ pub struct Hello {
     /// from before the ask skips the frame, so none is asked of it.
     #[serde(default)]
     pub settles: bool,
+    /// Whether, where it dialled this link, it hands its node an ask
+    /// to join back a window that waits on the other end's machine
+    /// ([`Frame::JoinBack`](super::Frame::JoinBack)), or refuses it
+    /// saying why; an end from before the ask skips the frame, so
+    /// none is asked of it.
+    #[serde(default)]
+    pub joins_back: bool,
 }
 
 /// Which machines a node links with.
@@ -572,6 +585,7 @@ impl Membership for Realm {
             updates: true,
             runs: true,
             carries: true,
+            carries_starts: true,
             shows: true,
             ends: true,
             ends_starts: true,
@@ -621,6 +635,7 @@ impl Membership for Realm {
             got: true,
             swears: true,
             settles: true,
+            joins_back: true,
         }
     }
 

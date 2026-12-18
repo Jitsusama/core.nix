@@ -47,13 +47,14 @@ const OFFER_PARAMETERS = Type.Object({
 	),
 	change: Type.Optional(
 		Type.String({
-			description: "The hosted change. Omit to act on the attached change.",
+			description:
+				"The hosted change: URL, short form, or a number alone, read in the checkout repo names or the session stands in. Omit to act on the attached change.",
 		}),
 	),
 	repo: Type.Optional(
 		Type.String({
 			description:
-				"Checkout path, for propose; for merge, where the repo's merge gate runs.",
+				"Checkout path, for propose; for merge, where the repo's merge gate runs; for a change named by number alone, where it is read.",
 		}),
 	),
 	base: Type.Optional(

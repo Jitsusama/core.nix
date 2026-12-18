@@ -22,6 +22,16 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "CopySign.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "launcher/Numbers.js"
+    "launcher/TalkTo.js"
+  ];
+  "CopySign.qml" = [
+    "CopySign.js"
+    "launcher/Shared.js"
+  ];
   "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
@@ -180,6 +190,11 @@
   ];
   "WaitingAfar.js" = [
     "Waiting.js"
+    "WaitingWord.js"
+  ];
+  "WaitingRises.js" = [
+    "Waiting.js"
+    "WaitingAfar.js"
     "WaitingWord.js"
   ];
   "WantMoves.js" = [

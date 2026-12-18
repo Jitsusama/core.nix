@@ -637,6 +637,34 @@
 # the hour. Repeated lines are held at 36600 from that day: under what
 # main was held at, and with room over what it counts, since a yes
 # weighed before a figure lands can still merge without counting again.
+# A machine's firewall counts what each agent's session sends and
+# receives by the control group of each packet's socket, and what that
+# rests on is the kernel's and systemd's doing, which the reader's case
+# over a stand-in nft can't show: nftables matching a socket's group
+# four and five deep under a real account's manager, on a real link and
+# on loopback apart; the reader's unit, shown no control groups where
+# nft looks and holding one capability, writing a file another account
+# reads; a real nft taking an ended unit's elements out; and the last
+# file left to that account once the table is gone. VM tests' lines are
+# held 110 higher, at 52293, the one file
+# tests/vm/network/slice-tally-vm-test.py and no more, so the room main
+# had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
+# Three changes each add one VM test, of 27, 26 and 33 lines, and each
+# wrote this figure up by its own lines, so whichever landed first undid
+# the others' line and they were cut again, one of them five times. VM
+# tests' lines are held 100 higher, at 52420, room for those three as
+# repeated lines are held with room: a change that adds a VM test the
+# figure's reviewer said yes to leaves this file alone while the room
+# lasts, and the figure comes back down toward what main counts once
+# the three have landed.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -653,7 +681,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52183;
+    vm-test-lines = 52420;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

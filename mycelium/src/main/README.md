@@ -61,8 +61,9 @@ than fewer, longer ones.
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
   what it serves: its probing, its ways, its counting of itself and,
-  built for x86_64 Linux with glibc, the allocator whose thread gives the
-  memory it frees back to its machine.
+  built for x86_64 Linux, with glibc or linked whole against musl, the
+  allocator whose thread gives the memory it frees back to its
+  machine, and which takes no lock for most of what a thread asks.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
   worker socket it was told, and the holder a node starts for a
@@ -72,6 +73,10 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `of_started.rs`: what a session on a worker machine asks of a
+  lane its cell sprouted, by the id its sprout was answered: its
+  end and its carry to another machine, each asked of the worker
+  socket its node named to it.
 - `opened_for.rs`: a session on another machine opened through this
   one for a key a hand pinned, of a machine that didn't make this
   one: only where this machine's node joins it by a provider's
@@ -82,7 +87,10 @@ than fewer, longer ones.
   with how one a session asked for ends.
 - `piped.rs`: `mycelium attach --piped`, the end at a hold of a join
   carried through a pipe for a terminal on another machine, and
-  `mycelium attach --back`, which joins back a window that waits.
+  `mycelium attach --back`, which joins back a window that waits,
+  and the window's own half: it waits by a token, asks its node to
+  have it joined back, and joins through the stream that comes,
+  again while the session is held.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.
@@ -113,14 +121,18 @@ than fewer, longer ones.
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
-- `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
-  how a share gives its quest.
+- `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
+  how a share gives its quest, and how long past its bound one
+  told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
 - `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
   command says of a node from before a sprout asked it.
+- `sprout_refused.rs`: how `mycelium sprout` refuses what it never
+  asks a node, or asks no more of one: as a failure, its refusal
+  printed first as a socket answers one where JSON is asked for.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

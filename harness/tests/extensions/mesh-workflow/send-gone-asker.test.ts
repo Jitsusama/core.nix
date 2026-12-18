@@ -7,7 +7,8 @@
  * written to it is read by nobody», five times in four sessions in a
  * day, once minutes after the cell had sealed its hypha and ended. The
  * sender couldn't tell an end from a machine gone quiet or a session
- * carried elsewhere, and its words were gone.
+ * carried elsewhere, and its words were gone. An answer is refused
+ * only where a record says the cell ended (send-kept.test.ts).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { clock } from "../../../lib/mesh/message.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
-import { hypha } from "./support/known-cell.ts";
+import { hypha, letGo } from "./support/known-cell.ts";
 import { fixture, peer, startSession } from "./support/mesh.ts";
 
 /** A question ZQ7K2M asked ten minutes ago, by its id. */
@@ -40,30 +41,6 @@ function asked(now: number): string {
 	return id;
 }
 
-/**
- * The node's record that osprey's session `s-gone` went five minutes
- * ago, past the grace a presence that blinks is given, with what its
- * last presence said beside its addresses.
- */
-function letGo(now: number, said: Record<string, unknown> = {}) {
-	const claims = join(fixture.root, "claims");
-	fixture.paths = { ...fixture.paths, claims };
-	mkdirSync(claims, { recursive: true });
-	writeFileSync(
-		join(claims, "osprey.gone"),
-		JSON.stringify({
-			"s-gone": {
-				at: now - 5 * 60 * 1000,
-				presence: {
-					addresses: ["ZQ7K2M", "0A1B2C3D"],
-					machine: "osprey",
-					...said,
-				},
-			},
-		}),
-	);
-}
-
 /** The answers written to the question `id`, each by where it went. */
 function answersTo(id: string) {
 	const transport = folderTransport(join(fixture.paths.mesh, "messages"));
@@ -72,6 +49,19 @@ function answersTo(id: string) {
 		.map((one) => transport.read(one))
 		.filter((one) => one?.re === id)
 		.map((one) => one?.to);
+}
+
+/**
+ * A session here answering that question: the question's id, and what
+ * the session is told of its answer.
+ */
+async function answered(now: number) {
+	const { tools } = await startSession();
+	const id = asked(now);
+	const answer = await tools
+		.get("mesh_send")
+		?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+	return { id, text: answer?.content[0]?.text };
 }
 
 const WAY_BY_NEED =
@@ -83,14 +73,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const ended = new Date(now - 6 * 60 * 1000).toISOString();
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded", asker: "XP2B6K" });
 		letGo(now, { ended });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			`Not sent: osprey, the machine ZQ7K2M was last on, said at ${clock({ at: ended })} that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and ${WAY_BY_NEED} Its hypha's record names XP2B6K as the cell that asked for it: send it there where it is that cell's to have.`,
 		);
 		expect(answersTo(id)).toEqual([]);
@@ -100,13 +86,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		hypha("QEST-20261217-ZQ7K2M");
 		letGo(now, { ended: new Date(now - 6 * 60 * 1000).toISOString() });
-		const { tools } = await startSession();
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: asked(now) });
+		const { text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			"that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it:",
 		);
 	});
@@ -117,13 +100,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 			ended: new Date(now - 6 * 60 * 1000).toISOString(),
 			startedByAs: "XP2B6K",
 		});
-		const { tools } = await startSession();
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: asked(now) });
+		const { text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			`its cell ended. No hypha's record here is its own: ${WAY_BY_NEED} Its machine's node names XP2B6K as the cell that started it: send it there where it is that cell's to have.`,
 		);
 	});
@@ -132,14 +112,9 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		letGo(now);
 		peer("s-gone", ["0A1B2C3D"], []);
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		const text = answer?.content[0]?.text;
 		expect(text).toMatch(/^Sent as /);
 		expect(text).toContain("It goes to 0A1B2C3D;");
 		expect(text).toContain(
@@ -152,20 +127,15 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		const dropped = now - 6 * 60 * 1000;
 		letGo(now, { unreachableSince: dropped });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		const text = answer?.content[0]?.text;
 		expect(text).toMatch(/^Sent as /);
 		expect(text).toContain(
 			"It is written to ZQ7K2M, which sent what this answers but shows no presence here now",
 		);
 		expect(text).toContain(
-			`osprey, the machine ZQ7K2M was last on, went out of reach at ${clock({ at: new Date(dropped).toISOString() })}, and no session here goes by ZQ7K2M. Its session said no end, so this is written and kept for it rather than refused: mesh_read says when ZQ7K2M has it, and what can't wait goes to a live peer.`,
+			`osprey, the machine ZQ7K2M was last on, went out of reach at ${clock({ at: new Date(dropped).toISOString() })}, and no session here goes by ZQ7K2M. No record says its cell ended, so this is written and kept rather than refused: a node holds a line an hour for an address no session answers to, and sends it on where one comes to answer to it. mesh_read says when ZQ7K2M has it, and what can't wait has another way. No hypha's record here is its own: ${WAY_BY_NEED}`,
 		);
 		expect(answersTo(id)).toEqual([["@ZQ7K2M"]]);
 	});
@@ -174,32 +144,25 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded" });
 		letGo(now, { unreachableSince: now - 6 * 60 * 1000 });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended.",
 		);
 		expect(answersTo(id)).toEqual([]);
 	});
 
-	it("says so where no record tells what became of it", async () => {
+	it("is written and kept where no record tells what became of it", async () => {
 		const now = Date.now();
 		letGo(now);
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
-			`Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach. No hypha's record here is its own: ${WAY_BY_NEED}`,
+		expect(text).toMatch(/^Sent as /);
+		expect(text).toContain(
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here. No record says its cell ended, so this is written and kept rather than refused:",
 		);
-		expect(answersTo(id)).toEqual([]);
+		expect(answersTo(id)).toEqual([["@ZQ7K2M"]]);
 	});
 });

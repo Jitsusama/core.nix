@@ -579,7 +579,9 @@ the person is shown before ending it carries its words bare.
   hypha, takes no need and is not woken for one.
 - [A Need Takes No Cell by One Common Word](notes/need-one-word.md):
   a need wakes no cell that works on one word of it alone where six
-  cells or more work on that word.
+  cells or more work on that word, and walks at most one cell by one
+  word alone: turned away by it, the need goes on only to a cell that
+  works on two words of it.
 - [A Cell's Own Overload](notes/strain-need.md): a session put
   more by address in an hour than a cell can take puts one need
   about its own work, past itself, with no turn of its model.
@@ -686,7 +688,10 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   kept between landings and read again when the markers'
   folder changes and at each minute's look
   (`lib/mesh/parked-here.ts`), so a message carried in for
-  one still wakes it. A `.read-<address>` marker
+  one still wakes it. While a parked session's presence can't
+  be read nothing is kept and every file is read; one still
+  unread after a look ended parked, and is heard from then by
+  the addresses its marker names. A `.read-<address>` marker
   per peer records the last message it was handed, so a reload
   catches up on what arrived while it was away; a peer that
   has never read catches up on the last hour. A catch-up lists

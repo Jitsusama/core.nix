@@ -721,6 +721,7 @@ gather {
     ./modules/mx-brio/checks.nix
     ./modules/mx-brio-seat/checks.nix
     ./modules/mycelium/acts/checks.nix
+    ./modules/mycelium/acts/checks-realm.nix
     ./modules/mycelium/changes-github/checks.nix
     ./modules/mycelium/checks.nix
     ./modules/mycelium/empties/checks.nix
@@ -757,6 +758,7 @@ gather {
     ./modules/pi/agent-proxy/checks.nix
     ./modules/pi/clipboard-door/checks.nix
     ./modules/pi/fence-display/checks.nix
+    ./modules/pi/fence-doors/checks.nix
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
     ./modules/pi/harness-whole/checks.nix
@@ -805,6 +807,7 @@ gather {
     ./modules/ssh-tpm-agent/checks.nix
     ./modules/subject-hubs/checks.nix
     ./modules/subvolumes/checks.nix
+    ./modules/slice-tally/checks.nix
     ./modules/sun/checks.nix
     ./modules/swayidle/checks.nix
     ./modules/swayimg/checks.nix

@@ -73,7 +73,7 @@ describe("the quests the desktop lists", () => {
 		expect(unstated).not.toHaveProperty("mission");
 	});
 
-	it("say who asked for a quest: its own record, the cell it split from, or the quest above it", () => {
+	it("say who asked for a quest: its own record, the cell it split from, or the quest that leads it", () => {
 		quest(MISSION, "status: active\nasker: person", "# Bootstrap osprey");
 		quest(
 			CHILD,
@@ -88,7 +88,7 @@ describe("the quests the desktop lists", () => {
 			listed.find((entry) => entry.id === id)?.asker;
 
 		expect(asker(MISSION)).toBe("person");
-		expect(asker(CHILD)).toBe("person");
+		expect(asker(CHILD)).toBe("MISSON");
 		expect(asker(MIDDLE)).toBe("MISSON");
 		expect(listed.find((entry) => entry.id === OLD)).not.toHaveProperty(
 			"asker",

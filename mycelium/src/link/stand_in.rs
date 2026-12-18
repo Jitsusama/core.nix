@@ -436,6 +436,80 @@ impl Asks {
     }
 }
 
+/// The carries a stand-in was asked, in order, each as its ask says
+/// it: the hypha, the machine it goes to, whether it was said as the
+/// person's, and who asks.
+pub(crate) type Carries = Arc<Mutex<Vec<serde_json::Value>>>;
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end answers
+    /// each start asked of it as begun there, held as `held`, and each
+    /// carry as handed to its node, or refused with `refusing` where
+    /// it gives a why, and refuses anything else. What this answers
+    /// holds each carry it was asked. The link stands for as long as
+    /// these asks do.
+    pub(crate) fn carrying_as(&self, machine: &str, held: &str, refusing: Option<&str>) -> Carries {
+        self.carrying(machine, held, refusing.map(|why| Err(why.to_owned())))
+    }
+
+    /// As [`Self::carrying_as`], its far end answering each carry
+    /// with `answer`, whatever kind of answer that is: what a far end
+    /// answers a carry with is its own choosing.
+    pub(crate) fn answering_each_carry_as(
+        &self,
+        machine: &str,
+        held: &str,
+        answer: Reply,
+    ) -> Carries {
+        self.carrying(machine, held, Some(answer))
+    }
+
+    /// What [`Self::carrying_as`] and [`Self::answering_each_carry_as`]
+    /// stand in for.
+    fn carrying(&self, machine: &str, held: &str, instead: Option<Reply>) -> Carries {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let carries = Carries::default();
+        let (kept, machine, begun) = (carries.clone(), machine.to_owned(), held.to_owned());
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
+                let reply = match asked {
+                    Asked::Start(_) => Ok(Response::Started(Box::new(crate::wire::Started {
+                        folder: std::path::PathBuf::from("/basin/trees/cut"),
+                        ..crate::wire::Started::held_on(machine.clone(), begun.clone(), Vec::new())
+                    }))),
+                    Asked::Carry {
+                        quest,
+                        to,
+                        checked,
+                        asked,
+                        ..
+                    } => {
+                        // Kept before it is answered, so the asker never
+                        // reads an answer to a carry not kept yet.
+                        let said = serde_json::json!({
+                            "quest": quest, "to": to, "checked": checked, "asked": asked,
+                        });
+                        kept.lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .push(said);
+                        instead.clone().unwrap_or_else(|| {
+                            Ok(Response::Carried(serde_json::json!({
+                                "step": "handed", "state": "done", "machine": to,
+                                "sessions": [], "handed": [],
+                            })))
+                        })
+                    }
+                    _ => Err("only a start or a carry is answered here".to_owned()),
+                };
+                let _ = answer.send(reply);
+            }
+            drop(reaching);
+        });
+        carries
+    }
+}
+
 /// An ask for a session's entries a stand-in was asked: the session
 /// that asks, where one does, and whether its node judged it looser
 /// than strictly fenced, the entries asked, where what the far

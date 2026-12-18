@@ -122,7 +122,9 @@ shipped and tested.
   not said again is kept. Each text is one line of at most 240
   bytes, a credential said as its kind; one past the bound, both
   ends at once or a fourth standing is refused with why, since a
-  node says a mission whole or not at all. With none of the three
+  node says a mission whole or not at all. A text past the bound
+  is told how many bytes past, and one past it by its closing
+  full stop alone is kept without that stop. With none of the three
   it reads what is stated and says how to state one. It asks
   nothing of a hypha that states none, and takes parameters the
   tool already declared, which every session sends each turn.
@@ -140,8 +142,10 @@ shipped and tested.
   the hypha's record doesn't name states it freely, and a cell
   takes one so stated as its own once. A statement that holds
   a name its cell coined (an id, an address, a path, code) is
-  refused, the first included, and told to say what each thing
-  is; one a hand or an older harness left so is said
+  refused, the first included, with each name it holds, and told
+  to say what each thing is; `reason` alone keeps a name, since
+  it is the word as it was said, which a cell is told beside how
+  to state one anew and in a refusal beside a word; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -1160,9 +1164,21 @@ while it waits its turn leaves without running.
   The verbs that only read say of such a hypha where it is
   kept: `locate` answers it with the
   call that reads it, `ancestors` the hypha its record names
-  above it, and `sessions` and `expand`, which read what only
-  the keeping machine's files say, are refused in words that
-  name that machine and `hypha show ID`. On a machine that
+  above it, and `expand`, which reads what only the keeping
+  machine's files say, is refused in words that name that
+  machine and `hypha show ID`. `sessions` of such a hypha
+  answers the cells the mesh shows extending it, each by the
+  address a message reaches it at, with what it is doing, the
+  machine it runs on and when it was last heard: the one
+  signing with the hypha's own address first, eight named and
+  the rest counted. It says that this is the mesh's word and
+  that the sessions its README lists are read only where the
+  hypha is kept, and where the mesh shows no cell on it, that
+  and where a need about its work goes. `sessions` of one
+  hypha this machine holds, with no session at work here, says
+  the same cells after its own answer, since a session on
+  another machine leaves no log here to be read as at work
+  (`verbs/far/cells.ts`). On a machine that
   names neither a worker socket nor a realm nothing is asked.
   `autolyse` and `regress` of such a hypha close nothing, since
   whose work a hypha is can be judged only from what the machine
@@ -1266,9 +1282,20 @@ while it waits its turn leaves without running.
   runs none of this, and no sweep takes what it leaves.
 - A hypha the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A hypha says who asked
-  for it as it is made, in its front matter's `asker`: `person`
-  where a line of theirs stands in the session that makes it,
-  else the address of the hypha that session is on, else the
+  for it as it is made, in its front matter's `asker`
+  (`sessions/asker-at-birth.ts`): `person` where the run that
+  makes it is on a line of theirs, one their line began or one
+  they typed into (`lib/internal/session/run-on-their-line.ts`),
+  else the address of the hypha that session is on. A hypha a
+  session makes in any other run, as one a peer's message or a
+  job's report began, is made by its own judgement, however many
+  lines they typed to it before: it is the work of the hypha the
+  session is on, and that session closes it on its own word, with
+  no row. On 18 December a session's regress of a ramus it had
+  germinated itself was held for their word, and the end of a
+  trial ramus's session stood on their list 31 minutes. A session
+  on no hypha names `person` where a line of theirs stands
+  anywhere in its log, else the
   cell its node says asked the session's start
   (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
   named also where it said the person was behind it, which says
@@ -1283,7 +1310,24 @@ while it waits its turn leaves without running.
   takes it: the word of whoever started pi, which no node
   vouches for.
   A hypha is theirs where it says `person`, or says
-  nothing and no hypha above it names an address. A hypha made
+  nothing and no hypha leads it. One led by another that says
+  nothing is read as asked for by the hypha that leads it, by its
+  address, and never as theirs, whatever that hypha's record
+  says: their say stays on the hypha that leads it, which a live
+  hypha under it holds open. A record made before 18 December
+  says `person` wherever they had ever typed to its maker, and no
+  session can correct one, so the close of a hypha that says
+  `person` reads its making first (`sessions/says-at-close.ts`):
+  where the log of the session that made it is on this machine
+  and shows a session on a hypha made it in a run no line of
+  theirs began or came into, it closes as that hypha's work, on
+  its session's word, and its Journey says whose log it was read
+  from. Made on their line, by a session on no hypha, or its
+  maker's log not here, rolled past the start of that run or not
+  to be read, it is held as theirs. A session's own end reads the
+  record alone. Until a cell's harness runs this, it calls no
+  regress, autolyse or `mesh_end` on such a ramus and leaves it
+  latent. A hypha made
   before its record named a cell says no `asker`, so the cell
   its `split-from` names is read as its asker
   (`lib/internal/quest/fields/asker.ts`), and the session's own
@@ -1315,8 +1359,35 @@ while it waits its turn leaves without running.
   README holds the close only where the newest line they typed
   there has no finished reply, and the refusal and the row name
   that session by its address; a line that had its reply holds
-  nothing, whatever it said, and one whose log this machine
-  can't read leaves the hypha open with no row, as before. In a
+  nothing, whatever it said. One whose log another machine
+  keeps is read by the word that machine says of it beside the
+  README, in `attachments/lines-from-<machine>.json`: `never`,
+  no line was typed to it; `answered`, its newest typed line
+  has a finished reply; `unanswered`, it has none; never a
+  line's words or when it was typed
+  (`lib/internal/quest/sessions/lines-said.ts`). A session's
+  own harness says its word as it changes, at a line of theirs
+  and at that line's run's end, in every hypha on its machine
+  that lists it (`sessions/own-line-word.ts`), and a close
+  says what it read in the log of a session listed detached. A
+  word is believed only where every machine that lists the
+  session says one for the process it lists: one machine's
+  alone, or of several the word of the process that started
+  last; a close's word only of a session listed detached, and
+  alone. Where none is believed the hypha stays open with no
+  row, as before, and the refusal names the machines that list
+  the session, to ask the close on: one refused there for a
+  log it lacks itself leaves its own logs' words beside the
+  record, so a hypha whose sessions kept their logs on two
+  machines closes at the second ask. Known wrong: a word
+  reaches another machine some seconds after it is written;
+  the file is as open to a process of its account as a log is;
+  the word is read from this machine's copy and no node is
+  asked at the close; and a session that left the hypha and is
+  typed to while it extends another keeps its old word where
+  that process runs a harness from before these words, or on a
+  machine that holds no copy of the first hypha, a line that
+  is the other hypha's to hold. In a
   hypha whose record names nobody, a line that only answered
   what its session asked them
   takes nothing up and holds no close: an answer picked from

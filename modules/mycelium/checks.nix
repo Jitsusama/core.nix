@@ -6629,8 +6629,9 @@ onLinux {
   # Each realm's node on either system reads what its machine declares from
   # the store, where only root writes, never from the account's config
   # folder, whose link anything running as the account could repoint; it
-  # holds the very words the account's commands read there. A machine
-  # declaring nothing names no file.
+  # holds the very words the account's commands read there, but for a
+  # machine's acts, which a further realm's node isn't told
+  # (acts/checks-realm.nix). A machine declaring nothing names no file.
   mycelium-node-reads-its-declaration-from-the-store =
     holds "mycelium-node-reads-its-declaration-from-the-store"
       "A node of a machine that declares itself, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding what its config folder's declared.json says, or one declaring nothing is given a file."
@@ -20335,6 +20336,41 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Regrow"
+        # Another machine's node asking this one's, which dialled their
+        # link, to join back a window that waits on that machine: to
+        # start a stream of its own beside the link, between that
+        # window and a session this node reads as held on this machine
+        # or on one it reaches by a way of its own. The asker's words
+        # are a machine's name, a hold's id and the window's token,
+        # each refused unless shaped as what it names, since each is a
+        # word of a command the stream runs (`shaped` of
+        # src/wire/join_back.rs). The end hands it on only where it
+        # dialled the link itself by a line of its SSH file that
+        # proved the other end: a worker is refused first, then an end
+        # the other machine dialled, one a provider's program reached
+        # and one the name dialled alone proved (`join_back` of
+        # src/link/asks/joins_back.rs). It names the window's machine
+        # itself, as the one its dial reached, never by a word of the
+        # frame. The node takes that ask from its own process alone,
+        # refuses a session it reads as held nowhere under that id on
+        # that machine, and starts `attach --back` on the window's
+        # machine by the link's own SSH words, piped to `attach
+        # --piped` at the hold: at most 32 such streams at once, each
+        # after a turn of its dial budget, and it carries no byte of
+        # them (`joins_back` of src/node/joins/back.rs). Which session
+        # is weighed no further. So by this frame a machine this one
+        # dialled by such a line can have a terminal of its own joined
+        # to any session this machine holds, or reads as held on a
+        # machine it reaches, and type into it as the person does;
+        # whether the person or an agent outside every fence asked
+        # there is that machine's own word. The window takes only the
+        # stream that names the machine its node asked. The frame is
+        # carried on to no third machine, and it crosses no link with
+        # the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame JoinBack"
         "share Shares"
         "share Holds"
         "share Want"

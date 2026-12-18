@@ -429,8 +429,8 @@ The refusals you will actually meet:
   queueless backend read-only.
 
   But a backend that **has** a queue and could not say where the change
-  sits in it is a third case, and it warns. The World monolith is the
-  example: the queue lives in its own service, and the change's own API
+  sits in it is a third case, and it warns. A heavy checkout is the
+  example: its queue lives in a service of its own, and the change's API
   does not carry it, so the provider knows a queue exists and cannot read it.
   That warning is part of what the confirmation gate shows, where
   the review guards ask. By default no gate opens: it is written to
@@ -1140,6 +1140,19 @@ The provider is resolved from configuration, then from
 provider claims, then from the shapes the person has mapped.
 A reference is a URL, an `owner/repo#number` short form, or
 a bare number inside a checkout.
+
+A bare number means "in this repository", so it is read in the
+checkout the session stands in, or in the one `repo` names:
+
+```
+review_offer ready change:2820169 repo:/trees/wharf/src
+```
+
+A session that starts in a folder of its own, as one on a lent
+machine does, stands in no checkout. There a bare number with
+no `repo` is refused, and the refusal says what does name the
+change: its URL, its short form, or its checkout. `review_say`
+takes no `repo`, so give it the URL or the short form.
 
 This matters most when it is invisible. A checkout can carry
 remotes pointing at two different systems, one of them a

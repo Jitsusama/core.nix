@@ -48,7 +48,7 @@ The lines are:
    "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles"}}`,
+   "settles", "joins_back", "carries_starts"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -268,6 +268,15 @@ The lines are:
    saying why; an end from before it would skip the frame, and its
    asker would wait on an answer that never comes, so it is asked
    none.
+   `joins_back` says it hands its node an ask to join back a window
+   that waits on the other end's machine (`JoinBack`, frame 48), or
+   refuses it saying why; an end from before it would skip the
+   frame, so it is asked none.
+   `carries_starts` says it hands its node the carry of a lane
+   that the cell that started it asks (`Carry` with `starter`,
+   frame 16) as that cell's and no program's; an end from before it
+   would drop which cell asks and hand the carry on as a program's,
+   so it is sent none. Each end says `"carries_starts": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2657,6 +2666,35 @@ The lines are:
     both. Its node then tells an order a refusal spends, and
     refuses a taking back as a carry that says no reason, with no
     session told.
+    `asked` may say `starter` in place of those two,
+    `{"cell", "held"}`: the cell that started a lane on the other
+    end's machine and asks its carry, by its address, 1 to 255
+    letters and digits, and the hold that lane stands in there, an
+    id of 1 to 64. Said in any other shape, `null` among them, or
+    with a key more, the frame is one this end can't read, which
+    ends the link as the unread body of any known kind an ask may
+    wait on does, and is never read as a program's carry, since
+    the word says by whose word the carry is asked. An end takes such a
+    carry as it takes that cell's end of the lane (`End`, frame
+    18): over a link its key proved, or from a sibling machine a
+    pinned key proved, and for no name alone. One said with
+    `checked`, `stands` or `withdrawn` is refused before its node
+    is asked anything, since a starter saw no person ask and orders
+    nothing that stands. The end runs no step of the carry and
+    hands its node no `CarryAsked`: it hands it one `CarryStart`
+    (The Socket), naming this end's machine as `from`, and answers
+    what that node answers. A node from before `CarryStart` answers
+    that it knows no such request, so no lane is carried on its
+    starter's word as though a program of the machine that made it
+    had asked. A node sends it only for a session on its own
+    machine that its book names the lane's starter (The Worker
+    Socket, `CarryStarted`), and only to an end that said
+    `carries_starts`: of one that didn't, the asker is told
+    `OTHER's mycelium is too old to carry a lane for its starter`.
+    A dialled end of that node's own from before the word is handed
+    none either, and the asker is told that link is from before a
+    lane's starter could ask its carry, and to ask again once it is
+    made afresh.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -5008,6 +5046,54 @@ The lines are:
     nothing asks it again, since a settling begun runs to its end
     there whether or not its answer comes, so its asker is told
     that it may run there yet.
+48. `{"JoinBack": {"ask", "machine", "held", "token"}}`: join back
+    the window that waits on the sending end's machine by `token`
+    (`<token>.back`, A Held Session) to the session held as `held`
+    on `machine`. It is answered by `Started` with
+    `{"JoiningBack": {"from"}}` once the other end's node has started
+    a stream to that window, or an error saying why it starts
+    none. No byte of a terminal crosses the link, since a node's
+    one thread stalls too long for a keystroke's pace: the node
+    asked starts a stream of its own beside the link, by the way
+    it dialled the link (`JoinBack`, The Socket). So only the end
+    that dialled a link hands the ask to its node: `HERE joins a
+    window back only over a link it dialled itself by a way that
+    keeps the name of the machine it reaches, which this one
+    isn't`. It hands on none for a worker, which is weighed first,
+    `HERE joins no window back for a worker, which is lent and
+    opens no session's window: open it from a machine of the
+    person's own`, and none where nothing proved which machine the
+    other end is, `HERE joins a window back only over a link whose
+    far end is proved, and this one's isn't`, as a provider's
+    program's way proves none. A word of the node's start proves
+    the far end that says that name and pins no key, so over it
+    alone none is handed on either: ``HERE joins a window back
+    only over a link a line of its SSH file proved the other end
+    of, and the name it dialled is all that proved this one; join
+    it by the words `mycelium sessions` gives``.
+    Each word of the frame is a word of a command the stream runs,
+    so one shaped as other than a machine's name, a hold's id and
+    sixteen digits of lowercase hex is refused: `HERE joins a
+    window back only by a machine's name, a hold's id and a
+    window's token, and was given words shaped as none of them`.
+    The end hands its node the ask with the machine its dial
+    reached as the one it comes from, never a word of the frame.
+    An end with no node beside it answers `HERE runs beside no
+    node to join a window back`; one whose node couldn't be asked,
+    or went before it answered, says `HERE's node couldn't be
+    asked, or went before it answered, so no window is joined
+    back` and why. Its log says `OTHER asked to
+    have a window joined back, refused: WHY; said once while this
+    link stands`, the first refusal alone, and says nothing of an
+    ask it handed on. An end sends it only to one saying
+    `joins_back`; where the other end didn't say it, the ask is
+    answered at the asking end that its mycelium is too old to join
+    a window back, and nothing crosses. A link the other machine
+    dialled carries one where it said `joins_back` as it
+    connected. The answer is waited on thirty seconds, and the ask
+    is made once, of no second link: a window that isn't joined
+    falls back to the words `mycelium sessions` gives, or is opened
+    again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -5900,7 +5986,7 @@ Three seams shape a link:
   there is said once, as a stretch of its own. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
-  to lapse where the node was given `--refused-again-after`; and one
+  to lapse, after an hour or what `--refused-again-after` names; and one
   whose account ran out is dialled each hour, or sooner once named
   afresh. No take dials these three. A take within the minute of a
   take's dial has nothing dialled, and waits for the link only where
@@ -6896,7 +6982,7 @@ Three seams shape a link:
   Taking the quest back from that machine here (`mycelium unshare
   <quest> --from <machine>`) takes the file away with the
   handover's mark, and that machine's own word is taken for that
-  quest no more. Two things take the file away with no person's
+  quest no more. Three things take the file away with no person's
   word, so a count never waits on a command. The machine that made
   this one takes it by saying that machine was given the quest, as
   that word is kept: the quest goes by that word from then. And a
@@ -6905,7 +6991,9 @@ Three seams shape a link:
   stop, record or scratch of, is a word left behind: it counts no
   more, it holds the quest to no machine's word, and the next file
   made takes it and the handover's mark away, so that quest comes
-  again as any other does. Six hours are past the longest a carry
+  again as any other does. And a quest held so for a pass ahead
+  alone is let go by this machine's node once it drops the pass's
+  parts (A Shared Quest). Six hours are past the longest a carry
   runs, so the file of an arrival whose handover is still crossing
   is never read so, and neither is a file that says no time. The
   file is read as the maker's word by nothing: no run, no read by a
@@ -7677,13 +7765,15 @@ Three seams shape a link:
   it and asks nothing, as before the word: what a
   machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
-  `refused/` folder is removed, which the node's log names, so no
-  retry of ours shows the other machine a failed login. A node given
+  `refused/` folder is removed, which the node's log names, or has
+  stood an hour, so a retry of ours shows the other machine one
+  failed login an hour at most. It is dialled once more when the
+  record has stood that long, timed from when it was written, and
+  again after each try refused, the node saying so in its log; the
+  record stays until a try is let in. A node given
   `--refused-again-after SECS`, as a worker machine's is, since its
   links go only to worker machines whose keys are let in as each is
-  made, dials it once more when the record has stood that long, timed
-  from when it was written, and again after each try refused, saying so
-  in its log; the record stays until a try is let in.
+  made, waits that long instead.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
   A node told its machine's own way (`--way FILE`: one line, `NAME

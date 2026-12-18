@@ -2,6 +2,12 @@
 
 What `../comes_back.rs` keeps apart from itself:
 
+- `lowered.rs`: the lines kept of a session whose fence its node
+  lowers. Each line of that session that says the agent fence, one
+  that stands and one laid aside, is written again saying none,
+  only where no other account could have written it, so a boot's
+  return and a regrow begin the session in no fence; and the
+  strictest fence such lines say is read for the lowering's judge.
 - `maker.rs`: who asked for a session's cell, on the line of its
   hold. The line keeps the word this node's book says of that hold,
   and where the book says none the one the line before said of the

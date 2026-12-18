@@ -203,7 +203,15 @@ are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
 is weighed again where main moved a `Cargo.toml` or `Cargo.lock` in a folder
 above a file the head moves, which that file's crate is built from, and
-where the head moves one and main moved a file under its folder; a crate
+where the head moves a `Cargo.lock`, or a `Cargo.toml` at the tree's
+top, and main moved a file under its folder. A `Cargo.toml` the head
+moves in a folder stops no yes so: on 18 December 2026 #15193 moved
+one, passed every term of six weighings and was stopped each time by
+a file main moved elsewhere in that crate. Main moving that manifest
+or the lock beside it stops the head still, so the two land as they
+were weighed, and the yes says how many files main moved under the
+manifest's folder, the first of them, and to build the crate on the
+merge once it lands. A crate
 the head's reads by a path is not asked after, and a head that moves
 `flake.nix`, `flake.lock` or a file the harness is installed from stands
 past a main that moved another file. A head
@@ -295,7 +303,10 @@ of main after the merge. Such a yes is said with both mains and kept as a
 line of `through.jsonl`, a harness head's under a word of its own
 (`yes-harness`) and one that stood past a page both moved under another
 (`yes-page`, `yes-harness-page`), so a red main can be laid beside the
-heads that stood so
+heads that stood so. A head that moves a crate's manifest gives up
+the same of the files main moved under its folder, which land built
+by a manifest no check built them by; its yes is kept under
+`yes-manifest` or `yes-harness-manifest`, whatever page both moved
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
@@ -604,8 +615,9 @@ a no that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
 what was said is of a main that is gone: it is told as that, never as main's
 own red, and the weighing `ready` makes again over a main that moved asks the
-counts over the newer. A yes of a head that moves `nix/counts.sh` or the
-script reads nothing of that move, and says so. Where a head brings its own
+counts over the newer. A yes of a head that moves `nix/counts.sh`, the
+reader of pages that rule runs from main's tree (`nix/pages.sh`) or
+the script reads nothing of that move, and says so. Where a head brings its own
 `nix/counts.sh` the script may build the head's reader, for ten minutes unless
 `MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
@@ -1169,7 +1181,19 @@ on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
 lock's, and an area sent through one test end to end holds none, nor
-does one whose tests are owed by their subtests. The pace
+does one whose tests are owed by their subtests. Nor does mycelium's
+own area, whose one test, `vm-desktop-moves-keep-their-window`, the
+list says a revert mends and guards no boot, unlock or sign-in: a
+head of `mycelium/` names it whole and is held to main by that, and
+any other head that has it named by its subtests keeps its pass,
+though main moves that folder every few minutes, 320 of a day's 1095
+merges, and on 18 December 2026 #14822 waited three hours on it. A
+move of main's there that breaks a window's keeping under such a head
+is met by the net after the merge. An area that names every test, the
+lock moved whole among them, holds that test as any other. A head
+held by an area is told the first of main's files there and how many
+more main moved, so one file among hundreds isn't read as the cause.
+The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first

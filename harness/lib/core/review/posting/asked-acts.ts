@@ -481,9 +481,9 @@ const NUMBER =
 
 /**
  * A word and a number with no owner before them: "wharf#32". On
- * 11 December the person was handed a line to type that ended "and
- * merge Wharf#2716337", and it asked for no merge: the name was read
- * as no name, so the word stood before nothing it could be said of.
+ * 11 December a line handed to the person to type ended "and merge"
+ * and a repository's bare name with "#" and a number. It asked for no
+ * merge: the name was read as no name, so "merge" stood before nothing.
  * It names a change only where the word is the repository of the
  * change asked of; "PR#32" says a change by its number; and any
  * other word is left as the words it is ("as issue#40 says"), since

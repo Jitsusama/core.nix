@@ -278,3 +278,30 @@ async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere(
     neither_asked(&tern, &wren);
     assert!(!given.exists(), "and nothing is started on skiff");
 }
+
+// A lane's asker made a sprout and no start, so a refusal that ends
+// on the start naming a folder sends it to a call it never made, in
+// words no sprout takes. Refused its sessions' home, a lane is told
+// the sprout that names the folder it begins in.
+#[tokio::test]
+async fn a_lane_refused_its_sessions_home_is_told_the_sprout_that_names_a_folder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = skiff_beside_machines(dir.path());
+    at_home_and_full(&mut skiff, dir.path());
+    let asked = json!({"words": ["plan the trip"], "fence": "strict"});
+    let refused = match sprouts(&skiff, asked).await {
+        Ok(sprouted) => panic!(
+            "a lane asked strict is refused its sessions' home: it began on {}",
+            sprouted.machine
+        ),
+        Err(why) => why,
+    };
+    assert_eq!(
+        refused,
+        "skiff would begin this start at home, which its strict fence won't let it write, \
+         so the start must name the folder of the work it's for: \
+         `mycelium sprout --in DIR -- WORDS`",
+        "it is told the sprout that names a folder, the call its asker made"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
+}

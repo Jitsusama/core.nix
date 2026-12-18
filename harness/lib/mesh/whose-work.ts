@@ -57,8 +57,8 @@ import { workerSocket } from "./worker-socket.ts";
 
 /**
  * Who a hypha's record names as its asker: the person, nobody, a cell
- * by its own `asker` line or one above it, or a cell only by the one
- * its work `split` from.
+ * by its own `asker` line or as the hypha that leads it, or a cell
+ * only by the one its work `split` from.
  */
 export type Named = "person" | "nobody" | "cell" | "split";
 

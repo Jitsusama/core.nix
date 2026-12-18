@@ -100,7 +100,8 @@ pub struct Away {
     /// The program a commit's run is handed to, as `PROGRAM run ORIGIN
     /// COMMIT FOLDER WORD...`: it runs the words in FOLDER of a checkout
     /// of COMMIT, fetched from ORIGIN, on a machine elsewhere, and ends
-    /// as they did, or 75 where nothing took them.
+    /// as they did, or with one of the three codes `cargo/handed.rs`
+    /// reads where they never ran or their end never came home.
     pub through: Option<PathBuf>,
     /// What a refused run is told to do instead, in the machine's words.
     pub says: Option<String>,

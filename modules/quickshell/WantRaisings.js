@@ -84,6 +84,21 @@ function wantUncounted(address, thing) {
         : `${whose} ${kind}@${new Date(since).toISOString()}`;
 }
 
+// A panel taken back unanswered leaves a bare approval under the
+// panel's start. It has no raising to compare, but the counted panel
+// went by the bell already. Its want is the same key wantUncounted
+// makes, kept while either stands and bounded by wantsKept after.
+// Never take an ask offering answers for that remainder: another
+// approval can stand over the first under the same start.
+function bareAfter(heard, address, thing) {
+    if ((thing?.answers ?? null) !== null) {
+        return null;
+    }
+    const row = wantUncounted(address, thing);
+    const at = heard?.[row]?.belledAt;
+    return Number.isFinite(at) ? { row, at } : null;
+}
+
 // Whether a thing asked came up from beneath an ask that went by the
 // bell before it; `heard` is the raisings kept of each want (wantHeard
 // and wantBelled). The harness says the topmost ask of a want, so an
@@ -200,7 +215,9 @@ function wantHeard(heard, address, thing) {
 // heard of it, which a later start's count is weighed against too
 // (wantAgain), and the count each sum of its asks went by at (`rang`,
 // which only the journal is told from), where the daemon serves a sum.
-function wantBelled(heard, address, thing) {
+// Keep when that raising first went by too (bareAfter). A repeated
+// reading, even under a later start's count, never moves that time.
+function wantBelled(heard, address, thing, now = Date.now()) {
     const raised = thing?.answers?.raised;
     const want = wantOf(address, thing);
     const was = wantHeard(heard, address, thing);
@@ -214,8 +231,11 @@ function wantBelled(heard, address, thing) {
         return was;
     }
     const belled = Math.max(raised, was[want]?.belled ?? raised);
+    const belledAt = was[want]?.belled >= raised || wantAgain(was, address, thing)
+        ? was[want].belledAt : now;
     return Object.assign({}, was,
-        { [want]: Object.assign({}, was[want], { belled }, rang === undefined ? {} : { rang }) });
+        { [want]: Object.assign({}, was[want], { belled, belledAt },
+            rang === undefined ? {} : { rang }) });
 }
 
 // What a raising is told by beside the daemon's name for its ask: its

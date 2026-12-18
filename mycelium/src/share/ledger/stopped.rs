@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::super::moved::recalled;
 use super::super::tree::Place;
 use super::part::Column;
-use super::{Entry, Ledger, Ledgers, README, State, is_quest, shared_of};
+use super::{Entry, Held, Ledger, Ledgers, README, State, is_quest, shared_of};
 
 /// What is kept of a quest as this machine stops sharing it
 /// ([`Ledgers::stop`]).
@@ -82,6 +82,18 @@ fn written(kept: &Stopped, files: &BTreeMap<String, Entry>) -> io::Result<Vec<u8
 }
 
 impl Ledgers {
+    /// Stops sharing `quest` as [`Self::end`] does, for one that
+    /// holds its ledger, `held`, and holds it on after: what it
+    /// judged of the ledger stands as the ledger goes, and nothing
+    /// takes the quest up before it is done.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::end`].
+    pub fn end_held_still(&self, quest: &str, held: &Held) -> io::Result<()> {
+        self.end_held(quest, held)
+    }
+
     /// Keeps what `ledger` holds of `quest` as sharing stops: its
     /// README's state ([`Stopped`]) and, beside it, the state of every
     /// other file of its record, deletions among them, written aside

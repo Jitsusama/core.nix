@@ -180,6 +180,7 @@ session's `seat`: prose and what is shown say machine and session.
 | ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
 | anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
 | leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| under | where a hypha sits beneath one other, as the daily measure counts it: the hypha leading it, else the hypha of the cell that asked for it, else the one its work split from, a tie making none; what is under a hypha is every hypha beneath it at every depth, its own work left out, said on a cell's page as Under It beside what its own hypha Delivered | child quests, descendants, subtree | `parent` and `under` in the measure's daily file, `agents:under-it` |
 | plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
 | research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
@@ -279,6 +280,7 @@ session's `seat`: prose and what is shown say machine and session.
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
 | package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| host generation | the number a harness version names for the pi host its conversations can run in: a move between two versions that name the same one goes in with the person at the machine, where its hosts wait for them to leave before they restart, and one across two waits for that itself | host epoch, protocol version | `harness/host/generation` |
 | turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
@@ -456,6 +458,7 @@ screens themselves are the machine's, in Machine.
 | pile | the letters on the cat's ledge, fanned: the top one whole and nearest her, a sliver of each under it showing away from her | | `MarginCatLetters.js`'s `places` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her pile lies, the mailbag past it and the puppy on duty past that | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
+| copy sign | one line in a meter's frame, a frame above where a meter stands, shown for four seconds as a session copies to the clipboard through its node: the session's name and how many bytes, never the text; dropped, never held, while Joel is marked away, the screen is locked, a call is heard or the screen is shared | | `CopySign.qml`, `CopySignLine.qml`, `qs ipc call clipboard copied` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |
 | plate | a small page about one thing: its eyebrow, name, facts, preview and description | | |
@@ -701,6 +704,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | speed test | eero measuring the most the internet carries each way, from the gateway node | speedtest | `speedtest` |
 | traffic | how much data the machine's link, the home network, a node, a profile or a device moved | data usage | `usage`, `data_usage`, `wifi:carried` |
 | tally | the firewall's count of the machine's traffic by kind, each way: TCP, UDP, ICMP, other and forwarded, adding up to all a link carries, with what went through a VPN beside them | | `tally`, `/run/tally/counters.json` |
+| slice tally | the firewall's count of what each slice's programs sent and received, and each scope's or unit's in a slice, by the control group of each packet's socket: on a link that leaves the machine and, apart, here, on one that never does | | `slice-tally`, `/run/slice-tally/counters.json` |
 | read | one figure taken of a link at a moment, of those a spark draws, as WARP's Reads count and the internet's Last Read says when, apart from mail read | | `WarpSeen.js`'s samples |
 | profile | a group of devices eero lets through or holds off together | | `profiles` |
 | light | a node's status light, on or off and how bright | | eero's `led_on`, `led_brightness` |
@@ -827,7 +831,7 @@ The words core.nix is built from. Never a launcher place.
 | terminal kit | the library every Rust command builds on for its shared flags, ink, layout, help, errors and exit codes | | `modules/terminal-kit/` |
 | subject hubs | the library cadence and pain-points read the mycelium's hubs through, each a subject's cells, and keep each need they put to one | | `modules/subject-hubs/` |
 | crate reach | which of core's Rust crates read which, by their manifests' paths, so merge-net and a gate's replay judge alike what main moved beside a change | | `modules/crate-reach/` |
-| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, said once for every crate's package | | `modules/crate-source/` |
+| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, or from the crate's own folder where it reads none, said once for every crate's package | | `modules/crate-source/` |
 | colour | what a colour means in the theme, such as the accent, apart from a screen's colours | colour role | `jitsusama.theme.colours`, a theme file's `[colours]` |
 | face | one of the theme's typefaces, named by its kind: mono, sans, serif or script | typeface | `jitsusama.theme.font` |
 | serif face | the theme's serif: italic, the desktop's voice, what the launcher says to Joel; upright, the words to read beside a mono name | voice face | `jitsusama.theme.font.serif`, `Theme.serif` |
