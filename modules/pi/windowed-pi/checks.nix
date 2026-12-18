@@ -115,13 +115,21 @@ in
   # takes as it stands, holds over the windowed patches too. The host's
   # own test of it, run on the windowed build.
   pi-windowed-takes-a-mid-output-handoff =
-    pkgs.runCommandLocal "pi-windowed-takes-a-mid-output-handoff" { }
-      ''
-        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${../tests/pi-hosted-takes-a-mid-output-handoff.mjs} \
-          ${windowedPi}/lib/node_modules/pi-monorepo
-        touch $out
-      '';
+    let
+      tests = lib.fileset.toSource {
+        root = ../tests;
+        fileset = lib.fileset.unions [
+          ../tests/mid-output-handoff-streams.mjs
+          ../tests/pi-hosted-takes-a-mid-output-handoff.mjs
+        ];
+      };
+    in
+    pkgs.runCommandLocal "pi-windowed-takes-a-mid-output-handoff" { } ''
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-takes-a-mid-output-handoff.mjs \
+        ${windowedPi}/lib/node_modules/pi-monorepo
+      touch $out
+    '';
 }
 // onLinux {
   # A session's pi takes what the harness's build made ahead for its

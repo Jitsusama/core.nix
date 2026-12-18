@@ -22,9 +22,11 @@ thinking from both sides of a boundary it isn't shown, and no model goes
 on from a dropped call, so it never runs and no result is owed it. The
 marker is kept as it came, on an empty text block of its own where it
 stood, and goes back from there in each later request that carries the
-fallback beta to the model the turn was asked of. A request without the
-beta, or to another model, leaves it out, which Anthropic accepts where
-no thinking stands before the boundary, and none is kept there. A turn
+fallback beta, as its own betas say, to the model the turn was asked of.
+A request without the beta leaves it out, which Anthropic accepts where
+no thinking stands before the boundary, and none is kept there; a turn
+replayed to another model has lost it with its thinking, as pi rebuilds
+any such turn. A stored marker that is no fallback block is never sent. A turn
 handed on twice keeps both markers, and only what followed the last
 keeps its thinking. The model that served and its price are read from
 the marker's to.model, as message_start gives them for a handoff before
@@ -32,7 +34,11 @@ output; the turn's own model stays the one asked.
 
 A screen that drew a call's row while it streamed takes the row away
 when the call leaves the message, so none waits on a result that never
-comes.
+comes. Each event carries the live message, so a reader behind the
+stream can reach the start of a call the handoff has since dropped: the
+JSON and RPC modes, which threw there, send that start on naming no
+call. What was dropped is noted on the turn as a diagnostic of type
+anthropic_mid_output_fallback, with the models and the count.
 
 Nothing else moves. A handoff before any output is taken as before, its
 marker unkept. A refusal (stop_reason refusal) is the error it was, and
@@ -61,7 +67,7 @@ every other pi stays unchanged.
  	Message,
  	Model,
  	ProviderEnv,
-@@ -978,9 +979,38 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
+@@ -978,9 +979,47 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
  					calculateCost(usageModel, output.usage);
  				} else if (event.type === "content_block_start") {
  					if (event.content_block.type === "fallback") {
@@ -78,9 +84,18 @@ every other pi stays unchanged.
 +						// its place so no index a consumer holds moves: its thinking echoed beside the
 +						// serving model's gets every later request rejected, and no model goes on from
 +						// its calls, so none may run. Its text stays; the serving model went on from it.
++						let dropped = 0;
 +						for (let index = 0; index < output.content.length; index++) {
-+							if (output.content[index]!.type !== "text") output.content[index] = { type: "text", text: "" };
++							if (output.content[index]!.type === "text") continue;
++							output.content[index] = { type: "text", text: "" };
++							dropped++;
 +						}
++						// What went leaves a note on the turn, as pi's other fallbacks do, to be found by.
++						appendAssistantMessageDiagnostic(output, {
++							type: "anthropic_mid_output_fallback",
++							timestamp: Date.now(),
++							details: { from: event.content_block.from?.model ?? model.id, to: served, dropped },
++						});
 +						// The marker stands where it came, on an empty text block of its own, and is sent
 +						// back from there. A consumer hears of the block as of any empty text.
 +						output.content.push({
@@ -101,15 +116,34 @@ every other pi stays unchanged.
  						continue;
  					}
  					if (event.content_block.type === "text") {
-@@ -1472,6 +1502,7 @@ function buildParams(
+@@ -1465,6 +1504,11 @@ function buildParams(
+ 		model.reasoning && options?.thinkingEnabled === false && model.thinkingLevelMap?.off !== null;
+ 	// Effort cannot change between messages while thinking is disabled, so "off" sends no effort markers.
+ 	const effortMessages = model.compat?.supportsMidConvoEffort === true && !thinkingDisabled;
++	const betaFeatures = getBetaFeatures(model, context, options, {
++		isOAuthToken,
++		nativeToolChanges,
++		messageThreads: flags.messageThreads,
++	});
+ 	const converted = convertMessages(
+ 		conversationMessages,
+ 		isOAuthToken,
+@@ -1472,13 +1516,9 @@ function buildParams(
  		compat.allowEmptySignature,
  		effortMessages ? model.provider : undefined,
  		nativeToolChanges ? convertToolDefinitions : undefined,
-+		shouldUseServerSideFallbackBeta(model),
++		betaFeatures.includes(SERVER_SIDE_FALLBACK_BETA),
  	);
  	const activeEffort = options?.effort ?? "high";
- 	const betaFeatures = getBetaFeatures(model, context, options, {
-@@ -1624,6 +1655,8 @@ function convertMessages(
+-	const betaFeatures = getBetaFeatures(model, context, options, {
+-		isOAuthToken,
+-		nativeToolChanges,
+-		messageThreads: flags.messageThreads,
+-	});
+ 	const params: MessageCreateParamsStreaming = {
+ 		model: model.id,
+ 		messages: effortMessages ? insertThinkingLevelMessages(converted, activeEffort) : converted.messages,
+@@ -1624,6 +1664,8 @@ function convertMessages(
  	managedProvider?: string,
  	/** Converts tool definitions for native `tool_addition` blocks; undefined when tool changes are not native. */
  	convertToolDefinitions?: (tools: Tool[]) => BetaTool[],
@@ -118,21 +152,24 @@ every other pi stays unchanged.
  ): ConvertedAnthropicMessages {
  	const params: MessageParam[] = [];
  	const assistantLevels = new Map<number, AnthropicEffort>();
-@@ -1701,6 +1734,13 @@ function convertMessages(
+@@ -1701,6 +1743,16 @@ function convertMessages(
  
  			for (const block of msg.content) {
  				if (block.type === "text") {
-+					// pi-host: a handoff's marker goes back as it came, where it came. Left out, for a
-+					// request without the beta, it is no loss: Anthropic rejects a turn only where
-+					// thinking stands on both sides of an unmarked boundary, and none is kept before one.
++					// pi-host: a handoff's marker goes back as it came, where it came; a turn asked of
++					// another model has lost it by here, its text rebuilt. Left out, for a request
++					// without the beta, it is no loss: Anthropic rejects a turn only where thinking
++					// stands on both sides of an unmarked boundary, and none is kept before one.
 +					if (block.anthropicFallback !== undefined) {
-+						if (echoFallbacks) blocks.push(block.anthropicFallback as unknown as ContentBlockParam);
++						if (echoFallbacks && block.anthropicFallback.type === "fallback") {
++							blocks.push(block.anthropicFallback as unknown as ContentBlockParam);
++						}
 +						continue;
 +					}
  					if (block.text.trim().length === 0) continue;
  					blocks.push({
  						type: "text",
-@@ -1750,7 +1790,8 @@ function convertMessages(
+@@ -1750,7 +1802,8 @@ function convertMessages(
  					});
  				}
  			}
@@ -206,3 +243,22 @@ every other pi stays unchanged.
  					this.ui.requestRender();
  				}
  				break;
+--- a/packages/coding-agent/src/modes/json-event.ts
++++ b/packages/coding-agent/src/modes/json-event.ts
+@@ -22,10 +22,15 @@ function toJsonAssistantMessageEvent(
+ ): JsonMessageUpdateEvent["assistantMessageEvent"] {
+ 	if (event.type === "toolcall_start") {
+ 		const toolCall = event.partial.content[event.contentIndex];
++		const { partial: _partial, ...deltaEvent } = event;
++		// pi-host: `partial` is the live message, so a reader behind the stream can reach the
++		// start of a call a handoff has since dropped and find the empty text left in its
++		// place. That call never runs and the turn's end carries none, so its start goes on
++		// naming nothing rather than ending the turn here.
++		if (toolCall?.type === "text" && toolCall.text === "") return { ...deltaEvent, id: "", toolName: "" };
+ 		if (toolCall?.type !== "toolCall") {
+ 			throw new Error(`toolcall_start content at index ${event.contentIndex} is not a tool call`);
+ 		}
+-		const { partial: _partial, ...deltaEvent } = event;
+ 		return { ...deltaEvent, id: toolCall.id, toolName: toolCall.name };
+ 	}
+ 

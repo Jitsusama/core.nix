@@ -8,179 +8,32 @@
 // asked for, so none is.
 // Run as: node THIS PI_ROOT
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { test as it } from "node:test";
-import { pathToFileURL } from "node:url";
-
-const root = resolve(process.argv[2]);
-// A library sits under the coding agent in an installed tree, or beside it
-// in pi's own workspace.
-const library = (name, folder, path) => {
-  const found = [
-    `${root}/node_modules/@earendil-works/${name}/dist/${path}`,
-    `${root}/packages/${folder}/dist/${path}`,
-  ].find((candidate) => existsSync(candidate));
-  assert.ok(found, `No ${name} ${path} under ${root}`);
-  return import(pathToFileURL(found).href);
-};
-const agentModule = (path) => {
-  const found = [`${root}/dist/${path}`, `${root}/packages/coding-agent/dist/${path}`].find(
-    (candidate) => existsSync(candidate),
-  );
-  assert.ok(found, `No coding agent ${path} under ${root}`);
-  return import(pathToFileURL(found).href);
-};
-const { stream: streamAnthropic } = await library("pi-ai", "ai", "api/anthropic-messages.js");
-const { getModel } = await library("pi-ai", "ai", "compat.js");
-const { runAgentLoop } = await library("pi-agent-core", "agent", "index.js");
-const { InteractiveMode } = await agentModule("modes/interactive/interactive-mode.js");
-const { initTheme } = await agentModule("modes/interactive/theme/theme.js");
-
-const ASKED = "asked-model";
-const SERVING = "serving-model";
-const UNSUPPORTED = /unsupported mid-output model fallback/u;
-// A model whose requests name one fallback, at a price of its own.
-const asked = {
-  ...getModel("anthropic", "claude-opus-5"),
-  id: ASKED,
-  compat: {
-    allowedFallbackModels: [
-      {
-        provider: "anthropic",
-        model: SERVING,
-        cost: { input: 3, output: 5, cacheRead: 0, cacheWrite: 0 },
-      },
-    ],
-  },
-};
-// The marker as the provider documents it.
-const marker = (from = ASKED, to = SERVING) => ({
-  type: "fallback",
-  from: { model: from },
-  to: { model: to },
-  trigger: { type: "refusal", category: "cyber" },
-});
-
-/** A stream's events as the provider sends them, each block numbered in order. */
-function events(model, blocks, stop = { stop_reason: "end_turn" }) {
-  const sent = [
-    {
-      type: "message_start",
-      message: { id: "msg_handoff", model, usage: { input_tokens: 100, output_tokens: 0 } },
-    },
-  ];
-  blocks.forEach((block, index) => {
-    const { deltas = [], open = false, ...start } = block;
-    sent.push({ type: "content_block_start", index, content_block: start });
-    for (const delta of deltas) {
-      sent.push({ type: "content_block_delta", index, delta });
-    }
-    if (!open) {
-      sent.push({ type: "content_block_stop", index });
-    }
-  });
-  if (stop !== undefined) {
-    sent.push(
-      { type: "message_delta", delta: stop, usage: { input_tokens: 200, output_tokens: 40 } },
-      { type: "message_stop" },
-    );
-  }
-  return sent;
-}
-
-const thinking = (thought, signature) => ({
-  type: "thinking",
-  thinking: "",
-  signature: "",
-  deltas: [
-    { type: "thinking_delta", thinking: thought },
-    { type: "signature_delta", signature },
-  ],
-});
-const text = (said) => ({ type: "text", text: "", deltas: [{ type: "text_delta", text: said }] });
-const call = (id, word) => ({
-  type: "tool_use",
-  id,
-  name: "probe",
-  input: {},
-  deltas: [{ type: "input_json_delta", partial_json: JSON.stringify({ word }) }],
-});
-
-// A handoff after the asked model thought, spoke, called a tool and began
-// to think again: the open block closes, the marker follows, and the
-// serving model thinks, speaks and calls a tool of its own.
-const handoff = () =>
-  events(
-    ASKED,
-    [
-      thinking("declined thought", "sig-asked"),
-      text("Partial "),
-      call("toolu_dropped", "dropped"),
-      thinking("cut short", "sig-asked-2"),
-      marker(),
-      thinking("serving thought", "sig-serving"),
-      text("answer"),
-      call("toolu_kept", "kept"),
-    ],
-    { stop_reason: "tool_use" },
-  );
-
-/** A client that answers each request with the next stream, and keeps each body it was sent. */
-function client(...streams) {
-  const bodies = [];
-  return {
-    bodies,
-    beta: {
-      messages: {
-        create: (body) => {
-          bodies.push(structuredClone(body));
-          const sent = streams.shift();
-          assert.ok(sent, "a request no stream was laid for");
-          const lines = sent.map(
-            (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n`,
-          );
-          return {
-            asResponse: async () =>
-              new Response(lines.join("\n"), {
-                status: 200,
-                headers: { "content-type": "text/event-stream" },
-              }),
-          };
-        },
-      },
-    },
-  };
-}
-
-const hello = { role: "user", content: "Hello", timestamp: 1 };
-const result = (id) => ({
-  role: "toolResult",
-  toolCallId: id,
-  toolName: "probe",
-  content: [{ type: "text", text: "probed" }],
-  isError: false,
-  timestamp: 2,
-});
-const ask = (model, messages, answers) =>
-  streamAnthropic(model, { messages }, { client: answers, thinkingEnabled: true }).result();
-/** The assistant turn a request's body carries, and the ids its tool results answer. */
-const sentBack = (body) => ({
-  turn: body.messages.find((message) => message.role === "assistant")?.content,
-  answered: body.messages
-    .filter((message) => message.role === "user" && Array.isArray(message.content))
-    .flatMap((message) => message.content)
-    .filter((block) => block.type === "tool_result")
-    .map((block) => block.tool_use_id),
-});
-/** The turn as a session's record keeps it and reads it back. */
-const stored = (message) => JSON.parse(JSON.stringify(message));
-
-const servingBlocks = [
-  { type: "thinking", thinking: "serving thought", signature: "sig-serving" },
-  { type: "text", text: "answer" },
-  { type: "tool_use", id: "toolu_kept", name: "probe", input: { word: "kept" } },
-];
+import { setImmediate as nextTurn } from "node:timers/promises";
+import {
+  ASKED,
+  InteractiveMode,
+  SERVING,
+  UNSUPPORTED,
+  answering,
+  ask,
+  asked,
+  client,
+  events,
+  handoff,
+  hello,
+  initTheme,
+  marker,
+  result,
+  runAgentLoop,
+  sentBack,
+  servingBlocks,
+  stored,
+  streamAnthropic,
+  text,
+  thinking,
+  toJsonEvent,
+} from "./mid-output-handoff-streams.mjs";
 
 it("keeps the turn a handoff after output began carries on", async () => {
   const reply = await ask(asked, [hello], client(handoff()));
@@ -202,6 +55,11 @@ it("keeps the turn a handoff after output began carries on", async () => {
   assert.equal(reply.responseModel, SERVING);
   assert.ok(Math.abs(reply.usage.cost.input - (200 * 3) / 1e6) < 1e-12);
   assert.ok(Math.abs(reply.usage.cost.output - (40 * 5) / 1e6) < 1e-12);
+  // What went is told on the turn, to be found by.
+  assert.deepEqual(
+    reply.diagnostics.map((diagnostic) => [diagnostic.type, diagnostic.details]),
+    [["anthropic_mid_output_fallback", { from: ASKED, to: SERVING, dropped: 3 }]],
+  );
 });
 
 it("moves no block a consumer was told of", async () => {
@@ -242,6 +100,33 @@ it("moves no block a consumer was told of", async () => {
   );
 });
 
+it("tells a reader behind the stream of a dropped call, and keeps the turn", async () => {
+  // Every event at once, to a reader that waits a turn at each: it is at
+  // the dropped call's start when the handoff has long since taken it.
+  const answer = streamAnthropic(
+    asked,
+    { messages: [hello] },
+    { client: answering([handoff()], true), thinkingEnabled: true },
+  );
+  const starts = [];
+  for await (const event of answer) {
+    await nextTurn();
+    if ("contentIndex" in event) {
+      // As pi's JSON and RPC modes write each event out.
+      const written = toJsonEvent({
+        type: "message_update",
+        message: event.partial,
+        assistantMessageEvent: event,
+      }).assistantMessageEvent;
+      if (written.type === "toolcall_start") {
+        starts.push(`${written.contentIndex}:${written.id}`);
+      }
+    }
+  }
+  assert.deepEqual(starts, ["2:", "7:toolu_kept"]);
+  assert.equal((await answer.result()).stopReason, "toolUse");
+});
+
 it("sends the turn back in the order the provider asks", async () => {
   const reply = stored(await ask(asked, [hello], client(handoff())));
   const next = client(events(SERVING, [text("done")]));
@@ -256,6 +141,28 @@ it("sends the turn back in the order the provider asks", async () => {
   });
   assert.deepEqual(body.fallbacks, [{ model: SERVING }]);
   assert.ok(body.betas.includes("server-side-fallback-2026-07-01"));
+});
+
+it("opens the turn on the marker where the declining model only thought", async () => {
+  const thought = events(ASKED, [
+    thinking("declined thought", "sig-asked"),
+    marker(),
+    thinking("serving thought", "sig-serving"),
+    text("answer"),
+  ]);
+  const reply = stored(await ask(asked, [hello], client(thought)));
+  const more = { ...hello, content: "More" };
+  const next = client(events(SERVING, [text("done")]));
+  await ask(asked, [hello, reply, more], next);
+  assert.deepEqual(sentBack(next.bodies[0]).turn, [marker(), servingBlocks[0], servingBlocks[1]]);
+
+  // Where the serving model then says nothing, the turn says nothing, and none is sent.
+  const silent = events(ASKED, [thinking("declined thought", "sig-asked"), marker(), text("")]);
+  const nothing = stored(await ask(asked, [hello], client(silent)));
+  assert.equal(nothing.errorMessage, undefined);
+  const after = client(events(SERVING, [text("done")]));
+  await ask(asked, [hello, nothing, more], after);
+  assert.equal(sentBack(after.bodies[0]).turn, undefined);
 });
 
 it("keeps every marker of a turn handed on twice", async () => {
@@ -296,13 +203,38 @@ it("sends no marker where the request names no fallback", async () => {
   });
   assert.equal(same.bodies[0].fallbacks, undefined);
 
-  // Another model: no thinking of either, as for any turn another model made.
+  // The same model again, its betas named by a header that leaves this one out.
+  const named = client(events(ASKED, [text("done")]));
+  const headers = { "anthropic-beta": "another-beta" };
+  await ask(asked, [hello, reply, result("toolu_kept")], named, { headers });
+  assert.deepEqual(named.bodies[0].betas, ["another-beta"]);
+  assert.deepEqual(sentBack(named.bodies[0]).turn, [
+    { type: "text", text: "Partial " },
+    ...servingBlocks,
+  ]);
+
+  // A record whose marker is no fallback block: nothing of it is sent as one.
+  const forged = structuredClone(reply);
+  forged.content[4].anthropicFallback = { type: "tool_use", id: "toolu_forged", name: "probe" };
+  const wary = client(events(ASKED, [text("done")]));
+  await ask(asked, [hello, forged, result("toolu_kept")], wary);
+  assert.deepEqual(sentBack(wary.bodies[0]).turn, [
+    { type: "text", text: "Partial " },
+    ...servingBlocks,
+  ]);
+});
+
+it("sends no marker to another model, though it names a fallback too", async () => {
+  const reply = stored(await ask(asked, [hello], client(handoff())));
+  // No thinking of either model, as for any turn another model made.
   const other = client(events("other-model", [text("done")]));
-  await ask({ ...plain, id: "other-model" }, [hello, reply, result("toolu_kept")], other);
+  await ask({ ...asked, id: "other-model" }, [hello, reply, result("toolu_kept")], other);
   assert.deepEqual(sentBack(other.bodies[0]), {
     turn: [{ type: "text", text: "Partial " }, servingBlocks[1], servingBlocks[2]],
     answered: ["toolu_kept"],
   });
+  assert.deepEqual(other.bodies[0].fallbacks, [{ model: SERVING }]);
+  assert.ok(other.bodies[0].betas.includes("server-side-fallback-2026-07-01"));
 });
 
 /** A screen that hears an agent's events as pi's does, with nothing drawn. */

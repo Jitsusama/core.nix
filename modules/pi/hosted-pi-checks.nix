@@ -214,13 +214,22 @@ in
   # the order asked, a call the handoff dropped never runs and leaves no
   # row on the screen, and a handoff before output and a refusal stay as
   # they were. No request leaves the test, and no handoff is asked for.
+  # The test imports its streams from the helper beside it.
   pi-hosted-takes-a-mid-output-handoff =
-    pkgs.runCommandLocal "pi-hosted-takes-a-mid-output-handoff" { }
-      ''
-        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-takes-a-mid-output-handoff.mjs} ${hostedPi}/lib/node_modules/${folder}
-        touch $out
-      '';
+    let
+      tests = lib.fileset.toSource {
+        root = ./tests;
+        fileset = lib.fileset.unions [
+          ./tests/mid-output-handoff-streams.mjs
+          ./tests/pi-hosted-takes-a-mid-output-handoff.mjs
+        ];
+      };
+    in
+    pkgs.runCommandLocal "pi-hosted-takes-a-mid-output-handoff" { } ''
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-takes-a-mid-output-handoff.mjs ${hostedPi}/lib/node_modules/${folder}
+      touch $out
+    '';
 
   # A hosted pi's screen stays in its own conversation: quitting or a crash
   # ends only that screen and what it was doing, a stopped screen builds
