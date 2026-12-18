@@ -127,6 +127,34 @@ fn the_timer_s_hour_writes_where_its_card_is_not_the_card_to_the_journal() {
     );
 }
 
+/// An hour says what it read from disk as it ends, in one line of its
+/// journal, so a run is judged with no sampler beside it; one that
+/// fails says it too.
+#[test]
+fn an_hour_says_what_it_read_from_disk_as_it_ends() {
+    let said_once = |ran: &Output| {
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let lines: Vec<&str> = said
+            .lines()
+            .filter(|line| line.starts_with("cadence: the hour read from disk "))
+            .collect();
+        assert!(
+            matches!(lines[..], [line] if line.contains("(read_bytes ") && line.contains(", rchar ")),
+            "the hour didn't say once what it read from disk and asked to read: {said}"
+        );
+    };
+    let sound = account();
+    let ran = hour(sound.path(), &[]);
+    assert!(ran.status.success(), "cadence failed");
+    said_once(&ran);
+    let unlocked = account();
+    let folder = unlocked.path().join("state/cadence");
+    fs::create_dir_all(folder.join("findings.jsonl.lock")).expect("a lock that won't open");
+    let (ran, _) = timer_hour(unlocked.path(), true);
+    assert!(!ran.status.success(), "a ledger it couldn't lock was taken");
+    said_once(&ran);
+}
+
 /// Every file under `folder`, by its path inside it.
 fn files(folder: &Path) -> Vec<String> {
     let mut found = Vec::new();
