@@ -23,10 +23,8 @@ fn stop(head: &[&str], main: &[&str]) -> Option<String> {
 
 /// What stops a head that moves `own`, which main's file is built
 /// from.
-fn built(own: &str) -> Option<String> {
-    Some(format!(
-        "moved a file built from {own}, which the head moves"
-    ))
+fn built(own: &str) -> String {
+    format!("moved a file built from {own}, which the head moves")
 }
 
 // As on 18 December: #15193 moved the crate's manifest, and each
@@ -65,7 +63,8 @@ fn a_lock_the_head_moves_or_a_manifest_at_the_top_still_stops_its_yes_past_files
             built("modules/net/Cargo.lock"),
             built("Cargo.toml"),
             built("Cargo.lock"),
-        ],
+        ]
+        .map(Some),
         "a head that moves a crate's lock, its lock beside its manifest, or a \
          manifest or lock at the tree's top isn't weighed again past a main that \
          moved a file under it, or isn't told which of its files stopped the yes"
