@@ -11,5 +11,9 @@ read a moment after and no oftener than a second apart.
 the clock takes them and as a read a change woke does, which settles
 no last line that no newline ends.
 
+`filing.rs` holds what names each machine a links file named, read
+after read: which of its lines a read names afresh, and which it
+finds gone.
+
 `as_changed.rs` holds cases of a links file read as it changes,
 ahead of the next read its node makes by the clock.
