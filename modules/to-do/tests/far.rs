@@ -1373,7 +1373,8 @@ fn his_done_on_one_of_the_folders_is_steered_to_its_session_and_stands_through_a
     let dir = tempfile::tempdir().unwrap().keep();
     let (says, steers) = node_steering(&dir.join("node.sock"));
     let home = elsewhere(&json!([]))[1].clone();
-    says.send(json!([home])).expect("the stand-in node runs");
+    says.send(json!([home.clone()]))
+        .expect("the stand-in node runs");
     let near = |count: u64, raised: &str| {
         let owner = json!({"address": "HOME01", "session": "s-home", "sandbox": "none"});
         let more = json!({"done": "person", "ready": true, "said": count, "raisedAt": raised,
@@ -1390,6 +1391,17 @@ fn his_done_on_one_of_the_folders_is_steered_to_its_session_and_stands_through_a
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
     told(&mut client, &mut held, |held| held[key]["state"] == "done");
+    // A session takes a done only on a to-do of the hypha it has
+    // loaded, so nothing is sent until the node says this one has.
+    let unsent = steers.recv_timeout(Duration::from_millis(300)).ok();
+    assert_eq!(
+        unsent, None,
+        "his done is sent to no session that runs without the to-do's hypha loaded"
+    );
+    let mut loaded = home;
+    loaded["presence"] = json!({"session": "s-home", "quest": "QEST-F", "toDos": [],
+        "toDosHeld": []});
+    says.send(json!([loaded])).expect("the stand-in node runs");
     // The waits only bound how long a daemon that never sends is
     // waited on.
     let patience = Duration::from_secs(30);
@@ -1409,7 +1421,12 @@ fn his_done_on_one_of_the_folders_is_steered_to_its_session_and_stands_through_a
     // The stand-in node refused that first send, so no session took
     // his done as the to-do is raised again.
     folder_says(&dir, &near(4, "2026-12-18T10:00:00.000Z"));
-    let again = steers.recv_timeout(patience).unwrap_or_default();
+    // The refused send of the saying before may be tried once more
+    // first, where the daemon is slow to hear the folder.
+    let mut again = steers.recv_timeout(patience).unwrap_or_default();
+    while sent(&again) == its(3) {
+        again = steers.recv_timeout(patience).unwrap_or_default();
+    }
     assert_eq!(
         sent(&again),
         its(4),

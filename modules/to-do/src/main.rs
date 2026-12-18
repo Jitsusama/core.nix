@@ -834,7 +834,11 @@ impl Daemon {
     /// journal what there is to tell of it, and says whether the to-dos
     /// read otherwise by it.
     fn heard_afar(&mut self, heard: &far::Heard) -> bool {
+        let held = self.far.holds().clone();
         let moved = self.far.took(heard);
+        // His done on the folder's is owed the session that has its
+        // to-do's hypha loaded, so one loading or leaving it is told.
+        let moved = moved | acts::reheld(&held, self.far.holds(), &self.todos);
         self.tell_afar();
         // A session elsewhere said again is reached: a done owed it is
         // sent sooner.

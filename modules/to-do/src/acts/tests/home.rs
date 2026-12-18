@@ -1,6 +1,7 @@
 //! What acts/home.rs holds: his done on a to-do of the folder's is
 //! owed the session that says it, for the saying it says, and again
-//! after a start; it stands through that to-do said again while no
+//! after a start; only while that session has the to-do's hypha
+//! loaded, the file keeping it meanwhile; it stands through that to-do said again while no
 //! session took it, the file moved to the raising said now; one a
 //! session took, or whose to-do asks otherwise, waits on him again;
 //! where nobody can be told the row is back saying so; owed a minute
@@ -18,16 +19,16 @@ use crate::owed::MOST;
 use crate::sends::tests::Stood;
 
 /// When the folder's to-do first waits, and when it is raised anew.
-const NINE: &str = "2026-12-18T09:00:00.000Z";
-const TEN: &str = "2026-12-18T10:00:00.000Z";
+pub(super) const NINE: &str = "2026-12-18T09:00:00.000Z";
+pub(super) const TEN: &str = "2026-12-18T10:00:00.000Z";
 
 /// The key its record is told under.
-const KEY: &str = "to-do:Q:near";
+pub(super) const KEY: &str = "to-do:Q:near";
 
 /// The to-do `id` of Q as the session HOME01 says it in this machine's
 /// folder for the `said`th time, waiting since `raised`, with `more`
 /// said besides.
-fn item(id: &str, said: u64, raised: &str, more: &Value) -> Value {
+pub(super) fn item(id: &str, said: u64, raised: &str, more: &Value) -> Value {
     let mut item = json!({"id": id, "title": "The folder's", "ready": true, "done": "person",
         "said": said, "raisedAt": raised,
         "owner": {"address": "HOME01", "session": "s-home"}});
@@ -38,18 +39,18 @@ fn item(id: &str, said: u64, raised: &str, more: &Value) -> Value {
 }
 
 /// The folder holding `items` alone.
-fn folder(items: &[Value]) -> Vec<ToDo> {
+pub(super) fn folder(items: &[Value]) -> Vec<ToDo> {
     in_file(&json!({"quest": "Q", "items": items}).to_string())
 }
 
 /// The folder holding the one to-do `near`, said as [`item`] says it.
-fn near(said: u64, raised: &str, more: &Value) -> Vec<ToDo> {
+pub(super) fn near(said: u64, raised: &str, more: &Value) -> Vec<ToDo> {
     folder(&[item("near", said, raised, more)])
 }
 
 /// The acts keeping his word at `path`, `stood` sending his dones
 /// where there is one: with none, the daemon follows no node.
-fn keeping(path: &Path, stood: Option<&Stood>) -> Arc<Acts> {
+pub(super) fn keeping(path: &Path, stood: Option<&Stood>) -> Arc<Acts> {
     let acts = Acts::new(Some(path.to_owned()), None, unwoken());
     if let Some(stood) = stood {
         acts.sending(Arc::clone(&stood.sends));
@@ -62,7 +63,7 @@ fn keeping(path: &Path, stood: Option<&Stood>) -> Arc<Acts> {
 /// hypha loaded: his word is as the file's watch last read it, his
 /// dones are carried, the file is read again only where that wrote
 /// it, and the to-dos are told; the records told, by key.
-fn round_among(
+pub(super) fn round_among(
     acts: &Acts,
     path: &Path,
     todos: &[ToDo],
@@ -81,13 +82,18 @@ fn round_among(
 }
 
 /// The same over the folder's `todos` alone.
-fn round_held(acts: &Acts, path: &Path, todos: &[ToDo], holds: &Holds) -> BTreeMap<String, Value> {
+pub(super) fn round_held(
+    acts: &Acts,
+    path: &Path,
+    todos: &[ToDo],
+    holds: &Holds,
+) -> BTreeMap<String, Value> {
     round_among(acts, path, todos, &Afar::new(), holds)
 }
 
 /// The to-do `near` as the session SKIFF1 says it on another machine
 /// for the `said`th time, asking what [`item`] asks, and who says it.
-fn elsewhere(said: u64, more: &Value) -> (Vec<ToDo>, Afar) {
+pub(super) fn elsewhere(said: u64, more: &Value) -> (Vec<ToDo>, Afar) {
     let mut far = item("near", said, NINE, more);
     far["owner"]["address"] = json!("SKIFF1");
     far["owner"]["session"] = json!("s-skiff");
@@ -95,31 +101,59 @@ fn elsewhere(said: u64, more: &Value) -> (Vec<ToDo>, Afar) {
     (folder(&[far]), afar)
 }
 
-/// The same with no hypha loaded anywhere: the record of `near`.
-fn round(acts: &Acts, path: &Path, todos: &[ToDo]) -> Value {
-    let mut told = round_held(acts, path, todos, &Holds::new());
+/// The session going by `address` having Q loaded, as the node says.
+pub(super) fn held_by(address: &str) -> Holds {
+    Holds::from([("Q".to_owned(), address.to_owned())])
+}
+
+/// The record of `near` as a round tells it where `holds` says which
+/// session has each hypha loaded.
+pub(super) fn round_as(acts: &Acts, path: &Path, todos: &[ToDo], holds: &Holds) -> Value {
+    let mut told = round_held(acts, path, todos, holds);
     told.remove(KEY).unwrap_or_default()
 }
 
-/// His done given on `near` as `todos` say it: its record as told
-/// after, once the sender took a turn.
-fn done_on(acts: &Arc<Acts>, stood: Option<&Stood>, path: &Path, todos: &[ToDo]) -> Value {
-    round(acts, path, todos);
+/// The same with the session HOME01, which says the folder's, having
+/// Q loaded.
+pub(super) fn round(acts: &Acts, path: &Path, todos: &[ToDo]) -> Value {
+    round_as(acts, path, todos, &held_by("HOME01"))
+}
+
+/// His done given on `near` as `todos` say it, `holds` saying which
+/// session has each hypha loaded: its record as told after, once the
+/// sender took a turn.
+pub(super) fn done_held(
+    acts: &Arc<Acts>,
+    stood: Option<&Stood>,
+    (path, holds): (&Path, &Holds),
+    todos: &[ToDo],
+) -> Value {
+    round_as(acts, path, todos, holds);
     assert_eq!(
         asked(acts, "done", "Q:near", None),
         (json!(true), Value::Null),
         "his done on the folder's"
     );
-    let told = round(acts, path, todos);
+    let told = round_as(acts, path, todos, holds);
     if let Some(stood) = stood {
         stood.turned_after(0);
     }
     told
 }
 
+/// The same with the session HOME01 having Q loaded.
+pub(super) fn done_on(
+    acts: &Arc<Acts>,
+    stood: Option<&Stood>,
+    path: &Path,
+    todos: &[ToDo],
+) -> Value {
+    done_held(acts, stood, (path, &held_by("HOME01")), todos)
+}
+
 /// Each done the hand was given: the address it went to, and the
 /// saying it was for.
-fn sent(stood: &Stood) -> Vec<(String, u64)> {
+pub(super) fn sent(stood: &Stood) -> Vec<(String, u64)> {
     let given = stood.given.lock().expect("the given");
     (given.iter())
         .map(|done| (done.address.clone(), done.raised))
@@ -127,13 +161,13 @@ fn sent(stood: &Stood) -> Vec<(String, u64)> {
 }
 
 /// A send to the session HOME01 for the saying counted `raised`.
-fn home(raised: u64) -> (String, u64) {
+pub(super) fn home(raised: u64) -> (String, u64) {
     ("HOME01".to_owned(), raised)
 }
 
 /// What a record says of his word and of itself: its state, whether
 /// his done is said anew, and whether nobody could be told it.
-fn stands(record: &Value) -> (&Value, Option<&Value>, Option<&Value>) {
+pub(super) fn stands(record: &Value) -> (&Value, Option<&Value>, Option<&Value>) {
     let his = &record["joel"];
     (&record["state"], his.get("anew"), his.get("untold"))
 }
@@ -311,18 +345,22 @@ fn a_done_its_session_took_or_whose_to_do_asks_otherwise_waits_on_him_again() {
 fn where_nobody_can_be_told_a_raising_brings_the_row_back_saying_so() {
     let owned =
         |address: &str, session: &str| json!({"owner": {"address": address, "session": session}});
-    for (follows, more) in [
-        (false, json!({})),
-        (true, owned("", "s-home")),
-        (true, owned("not an address", "s-home")),
-        (true, owned("HOME01", "")),
+    for (follows, more, holder) in [
+        (false, json!({}), "HOME01"),
+        (true, owned("", "s-home"), "HOME01"),
+        (true, owned("not an address", "s-home"), "HOME01"),
+        (true, owned("HOME01/x", "s-home"), "HOME01"),
+        (true, owned("HOME01", ""), "HOME01"),
+        (true, json!({}), "ELSE01"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settled.json");
         let stood = Stood::refusing("the session is out of reach");
         let acts = keeping(&path, follows.then_some(&stood));
-        let first = done_on(&acts, Some(&stood), &path, &near(3, NINE, &more));
-        let told = round(&acts, &path, &near(4, TEN, &more));
+        let holds = held_by(holder);
+        let first = near(3, NINE, &more);
+        let first = done_held(&acts, Some(&stood), (&path, &holds), &first);
+        let told = round_as(&acts, &path, &near(4, TEN, &more), &holds);
         stood.turned_after(600);
         assert_eq!(
             (stands(&first), stands(&told), sent(&stood)),
@@ -331,8 +369,8 @@ fn where_nobody_can_be_told_a_raising_brings_the_row_back_saying_so() {
                 (&json!("now"), Some(&json!(true)), Some(&json!(true))),
                 vec![]
             ),
-            "following a node: {follows}, owned by {more}. Its session could not be told \
-             his done, so a done that stood would hide a session saying again what it \
+            "following a node: {follows}, owned by {more}, Q loaded by {holder}. Its \
+             session could not be told his done, so a done that stood would hide a session saying again what it \
              can't know he did: the row is back as before, and says nobody was told"
         );
     }
@@ -401,9 +439,10 @@ fn a_done_for_a_session_that_ended_rests_and_goes_to_the_one_that_has_its_hypha(
     let acts = keeping(&path, Some(&stood));
     let gone = json!({"owner": {"address": "HOME01", "session": "s-home", "state": "ended"}});
     let ended = near(3, NINE, &gone);
-    let told = done_on(&acts, Some(&stood), &path, &ended);
+    let nobody = Holds::new();
+    let told = done_held(&acts, Some(&stood), (&path, &nobody), &ended);
     stood.turned_after(600);
-    let late = round(&acts, &path, &ended);
+    let late = round_as(&acts, &path, &ended, &nobody);
     assert_eq!(
         (
             &told["state"],
@@ -416,8 +455,7 @@ fn a_done_for_a_session_that_ended_rests_and_goes_to_the_one_that_has_its_hypha(
         "its session has ended and no session has its hypha loaded, so the done rests, \
          sent nowhere, its row done, its record saying it rests and never owed: {late}"
     );
-    let holds = Holds::from([("Q".to_owned(), "NEXT01".to_owned())]);
-    let held = round_held(&acts, &path, &ended, &holds);
+    let held = round_held(&acts, &path, &ended, &held_by("NEXT01"));
     stood.turned_after(0);
     assert_eq!(
         (&held[KEY]["state"], sent(&stood)),
@@ -465,12 +503,18 @@ fn a_done_the_file_holds_no_longer_or_whose_to_do_left_is_sent_no_more() {
 }
 
 /// Two more to-dos of the folder's than the sender's book holds, each
-/// said as [`item`] says it with `more`, his done given on each.
-fn crowd(acts: &Arc<Acts>, path: &Path, more: &Value) -> Vec<ToDo> {
+/// said as [`item`] says it with `more`.
+pub(super) fn many(more: &Value) -> Vec<ToDo> {
     let ids = (0..MOST + 2).map(|at| format!("n{at:02}"));
     let items: Vec<Value> = ids.map(|id| item(&id, 3, NINE, more)).collect();
-    let todos = folder(&items);
-    round_held(acts, path, &todos, &Holds::new());
+    folder(&items)
+}
+
+/// [`many`] to-dos, his done given on each, `holds` saying which
+/// session has each hypha loaded.
+fn crowd(acts: &Arc<Acts>, path: &Path, more: &Value, holds: &Holds) -> Vec<ToDo> {
+    let todos = many(more);
+    round_held(acts, path, &todos, holds);
     for todo in &todos {
         assert_eq!(
             asked(acts, "done", &todo.key, None),
@@ -483,7 +527,7 @@ fn crowd(acts: &Arc<Acts>, path: &Path, more: &Value) -> Vec<ToDo> {
 }
 
 /// How many of the records `told` are done.
-fn done_among(told: &BTreeMap<String, Value>) -> usize {
+pub(super) fn done_among(told: &BTreeMap<String, Value>) -> usize {
     let done = told.values().filter(|record| record["state"] == "done");
     done.count()
 }
@@ -491,26 +535,28 @@ fn done_among(told: &BTreeMap<String, Value>) -> usize {
 #[test]
 fn no_more_are_owed_than_the_book_holds_and_half_of_it_for_sessions_that_ended() {
     let gone = json!({"owner": {"address": "HOME01", "session": "s-home", "state": "ended"}});
-    for (more, most) in [(json!({}), MOST), (gone, MOST / 2)] {
+    for (more, most, holds) in [
+        (json!({}), MOST, held_by("HOME01")),
+        (gone, MOST / 2, Holds::new()),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settled.json");
         let stood = Stood::refusing("the session is out of reach");
         let acts = keeping(&path, Some(&stood));
-        let todos = crowd(&acts, &path, &more);
-        let told = round_held(&acts, &path, &todos, &Holds::new());
+        let todos = crowd(&acts, &path, &more, &holds);
+        let told = round_held(&acts, &path, &todos, &holds);
         let lines = stood.turned_after(0);
         let journal = acts.journal.lock().unwrap_or_else(PoisonError::into_inner);
+        let rest = journal
+            .get("full")
+            .map(|line| line.contains("rest for sessions"));
         assert_eq!(
-            (
-                done_among(&told),
-                stood.sends.owed().len(),
-                journal.contains_key("full")
-            ),
-            (todos.len(), most, most == MOST),
+            (done_among(&told), stood.sends.owed().len(), rest),
+            (todos.len(), most, Some(most != MOST)),
             "owned by {more}. Each stays done by the file; as many are owed as the book \
-             holds, and half of it where their sessions ended, so those never keep his \
-             done from a session that runs; and the journal is told of a done for a \
-             session that runs that is not owed yet: {lines:?}"
+             holds, and half of it where their sessions ended, so those leave room for \
+             a done owed a session that runs; and the journal is told of the first not \
+             owed yet, with which of the two kept it: {lines:?}"
         );
         assert!(
             !lines.iter().any(|line| line.contains("sent no more")),
@@ -525,10 +571,11 @@ fn a_far_done_given_while_the_book_is_full_takes_the_place_of_a_folders() {
     let path = dir.path().join("settled.json");
     let stood = Stood::refusing("the session is out of reach");
     let acts = keeping(&path, Some(&stood));
-    let mut todos = crowd(&acts, &path, &json!({}));
+    let holds = held_by("HOME01");
+    let mut todos = crowd(&acts, &path, &json!({}), &holds);
     let (far, afar) = elsewhere(3, &json!({}));
     todos.extend(far);
-    round_among(&acts, &path, &todos, &afar, &Holds::new());
+    round_among(&acts, &path, &todos, &afar, &holds);
     stood.turned_after(0);
     let skiff = &afar["Q:near"];
     assert_eq!(
@@ -537,7 +584,7 @@ fn a_far_done_given_while_the_book_is_full_takes_the_place_of_a_folders() {
         "his done on the far to-do, the book full of the folder's"
     );
     let lines = stood.turned_after(0);
-    let told = round_among(&acts, &path, &todos, &afar, &Holds::new());
+    let told = round_among(&acts, &path, &todos, &afar, &holds);
     let owed = stood.sends.owed();
     let let_go = |line: &&String| line.contains("is sent no more for now");
     assert_eq!(
@@ -621,9 +668,10 @@ fn a_done_resting_goes_to_the_session_that_says_the_folders_to_do_as_its_own() {
     let stood = Stood::refusing("the session is out of reach");
     let acts = keeping(&path, Some(&stood));
     let gone = json!({"owner": {"address": "HOME01", "session": "s-home", "state": "ended"}});
-    done_on(&acts, Some(&stood), &path, &near(3, NINE, &gone));
+    let ended = near(3, NINE, &gone);
+    done_held(&acts, Some(&stood), (&path, &Holds::new()), &ended);
     let next = json!({"owner": {"address": "NEXT01", "session": "s-next"}});
-    let told = round(&acts, &path, &near(3, TEN, &next));
+    let told = round_as(&acts, &path, &near(3, TEN, &next), &held_by("NEXT01"));
     stood.turned_after(0);
     assert_eq!(
         (
@@ -644,8 +692,7 @@ fn a_done_resting_goes_to_the_session_that_says_the_folders_to_do_as_its_own() {
 
 /// Rewrites the file at `path` so it holds his done on `near` as he
 /// gave it no longer: another, given at another moment, or, where
-/// `unread`, nothing that reads; what it holds then, and whether the
-/// journal was told of the `kind` of refusal.
+/// `unread`, nothing that reads; gives what it holds then.
 fn otherwise(path: &Path, unread: bool) -> Value {
     let mut later = kept(path);
     (later["done"]["Q:near"], later["doneOn"]["Q:near"]["at"]) = (json!(1), json!(1));

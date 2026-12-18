@@ -431,7 +431,9 @@ impl Acts {
         let late = self.late();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let mut here = Settled::default();
-        for (at, word) in &*far {
+        // His done on the folder's is the file's word, and no word on
+        // a far to-do its session says under the same key.
+        for (at, word) in far.iter().filter(|(_, word)| !word.home) {
             let (key, of) = at;
             let done = word.field == "done";
             let says = afar.get(key);
@@ -757,6 +759,7 @@ mod owing;
 mod owner;
 mod passed;
 mod turned;
+pub use home::reheld;
 pub use passed::Holds;
 pub use turned::{Turned, receipts};
 

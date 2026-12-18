@@ -182,6 +182,19 @@ impl Acts {
         // The folder's is his word in the file, which must let it go
         // for its row to stand again (acts/home.rs).
         let home = his.is_some_and(|word| word.home);
+        // A session that has the to-do's hypha loaded no longer turns
+        // back every done on it, which is no word on his: the file
+        // keeps it, and it is owed anew once a session can be told.
+        let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
+        let lost = stands && home && !home::held_still(&holds, &done);
+        drop(holds);
+        if lost {
+            far.remove(&at);
+            drop(far);
+            sends.say(&home::lost(&done));
+            (self.wake)();
+            return;
+        }
         let Some(item) = item.filter(|_| stands && (!home || self.unhomed(&done))) else {
             drop(far);
             sends.say(&turned_back(&done, 1, why));

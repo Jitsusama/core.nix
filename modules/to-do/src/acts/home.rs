@@ -19,9 +19,21 @@
 //! where a key changes hands between the folder and a session
 //! elsewhere neither's done reaches the other's session.
 //!
+//! A session takes a done only on a to-do of the hypha it has loaded
+//! (the harness's `answerToDo`), and the folder keeps a to-do under
+//! the session that raised it whatever that session has loaded since.
+//! So only a session the node says has the to-do's hypha loaded
+//! (far/holds.rs) is told, or one that has ended, whose done rests
+//! for the session that has: sent to one that runs with another hypha
+//! loaded, his done would be turned back and leave the file, undone
+//! by nothing he did. While its session runs without the hypha the
+//! done stays in the file, its row done, and is owed as that session
+//! is next said to have the hypha loaded; the journal is told of the
+//! first such in a run.
+//!
 //! What is owed is read from the to-dos as they are told, never from
 //! the act: each to-do of the folder's told done by his word, whose
-//! session gives an address and a name, is owed that done for the
+//! session can be told so, is owed that done for the
 //! saying it says now unless one was owed it already. So a done he
 //! gave before the daemon started, or before it told any session, is
 //! owed as the to-do is next told, and nothing of it is kept in a file
@@ -42,21 +54,23 @@
 //! leaves the file, and the row stands again saying why
 //! (acts/turned.rs).
 //!
-//! Where nobody can be told, the daemon following no node or the
-//! to-do's session giving no address and name, nothing changes: a new
+//! Where nobody can be told, the daemon following no node, the
+//! to-do's session giving no address and name or running without the
+//! to-do's hypha loaded as the node says it, nothing changes: a new
 //! raising brings the row back, and its record's `joel` says `untold`
 //! beside `anew`, so a surface can say why a thing he did is asked
 //! again. A done that stood there would hide a session saying again
 //! what it can't know he did.
 //!
-//! What it does not do: a session on a harness older than the one
-//! that takes a done from its own machine's node turns the done back
-//! or says nothing of it. No more are owed at once than the sender's
-//! book holds, and for sessions that have ended no more than half of
-//! it, so those never keep his done from a session that runs; a done
-//! past that is owed at a later telling, and raised again before then
-//! its row is back as it was before any of this. A done on a far
-//! to-do given while the book is full lets the folder's longest owed
+//! What it does not do: a session on a harness from before its
+//! presence named the to-dos it holds is told nothing, as one that
+//! could not be told. No more are owed at once than the sender's
+//! book holds, and of the folder's no more than half of it rest for
+//! sessions that have ended, so those leave room for a session that
+//! runs; a done past either is owed at a later telling, the journal
+//! told of the first in a run, and raised again before then its row
+//! is back as it was before any of this. A done on a far to-do given
+//! or borne on while the book is full lets the folder's longest owed
 //! go, never a far one while a folder's is owed: the file keeps the
 //! folder's, which is owed again once fewer wait.
 
@@ -65,6 +79,7 @@ use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
+use super::passed::hypha_of;
 use super::{Acts, Afar, Far, Holds, Sayer, owe, sayer};
 use crate::far::shaped;
 use crate::owed::{Done, MOST};
@@ -72,15 +87,55 @@ use crate::sends::{self, Sends};
 use crate::settle::{Refused, Saying, moved, undone};
 use crate::todo::ToDo;
 
-/// Who says the folder's to-do `item`, where its session can be told
-/// a done: it gives a name and an address of an address's shape.
-fn teller(item: &Value) -> Option<Sayer> {
+/// Who says the folder's to-do `item`, where it gives a name and an
+/// address of an address's shape: who a done on it is kept by.
+fn named(item: &Value) -> Option<Sayer> {
     let says = Sayer {
         home: true,
         ..sayer(item)
     };
-    let address = says.of.split('/').next().unwrap_or_default();
+    let address = item["owner"]["address"].as_str().unwrap_or_default();
     (says.named && shaped(address)).then_some(says)
+}
+
+/// Who says the folder's to-do `item`, kept under `key`, where its
+/// session can be told a done: it is [`named`], and `holds` says it
+/// has the to-do's hypha loaded, or it has ended, so the done rests
+/// for the session that has.
+fn teller(item: &Value, key: &str, holds: &Holds) -> Option<Sayer> {
+    let says = named(item)?;
+    let address = item["owner"]["address"].as_str();
+    let held = holds.get(hypha_of(key)).map(String::as_str) == address;
+    (says.gone || held).then_some(says)
+}
+
+/// Whether the session that has the hypha of one of the folder's
+/// `todos` loaded is another in `now` than it was in `before`: his
+/// done on that to-do is owed by it, or owed no longer, though no
+/// to-do reads otherwise, so the to-dos are told again.
+pub fn reheld(before: &Holds, now: &Holds, todos: &[ToDo]) -> bool {
+    let mut hyphae = todos.iter().map(|todo| hypha_of(&todo.key));
+    hyphae.any(|hypha| before.get(hypha) != now.get(hypha))
+}
+
+/// Whether the session `done` was sent to has its to-do's hypha
+/// loaded still, as `holds` says it.
+pub(super) fn held_still(holds: &Holds, done: &Done) -> bool {
+    holds.get(hypha_of(&done.key)) == Some(&done.address)
+}
+
+/// What the journal is told of `done` on a to-do of the folder's
+/// turned back by a session that has its hypha loaded no longer.
+pub(super) fn lost(done: &Done) -> String {
+    format!(
+        "<4>the done given on {:?} was turned back by the session {}, which has the hypha \
+         {:?} loaded no longer as the node says it, so it takes no done on that to-do. The \
+         file of the person's word keeps the done, so the to-do stays done for the person, \
+         and the done is owed again once a session it can be told to has that hypha loaded",
+        done.key,
+        done.address,
+        hypha_of(&done.key)
+    )
 }
 
 /// The key a to-do's record is told under, without its kind.
@@ -91,10 +146,10 @@ fn key_of(record: &Value) -> Option<&str> {
 /// `afar`, and beside it who says each of `todos` that no session on
 /// another machine says and whose session can be told a done: every
 /// to-do a done of his may be owed for, by key.
-fn with_folders(afar: &Afar, todos: &[ToDo]) -> Afar {
+fn with_folders(afar: &Afar, todos: &[ToDo], holds: &Holds) -> Afar {
     let mut all = afar.clone();
     for todo in todos.iter().filter(|todo| !afar.contains_key(&todo.key)) {
-        if let Some(says) = teller(&todo.item) {
+        if let Some(says) = teller(&todo.item, &todo.key, holds) {
             all.insert(todo.key.clone(), says);
         }
     }
@@ -102,11 +157,13 @@ fn with_folders(afar: &Afar, todos: &[ToDo]) -> Afar {
 }
 
 /// The same of the to-dos `records` tell.
-fn among(records: &[Value], afar: &Afar) -> Afar {
+fn among(records: &[Value], afar: &Afar, holds: &Holds) -> Afar {
     let mut all = afar.clone();
     for record in records.iter().filter(|record| record["far"] != true) {
-        let key = key_of(record).filter(|key| !afar.contains_key(*key));
-        if let Some((key, says)) = key.zip(teller(&record["item"])) {
+        let Some(key) = key_of(record).filter(|key| !afar.contains_key(*key)) else {
+            continue;
+        };
+        if let Some(says) = teller(&record["item"], key, holds) {
             all.insert(key.to_owned(), says);
         }
     }
@@ -114,11 +171,11 @@ fn among(records: &[Value], afar: &Afar) -> Afar {
 }
 
 /// Who says the to-do `record` tells, as his done on it is kept by: a
-/// far one's `of`, and the folder's session where it can be told.
+/// far one's `of`, and the folder's session where it is [`named`].
 pub(super) fn of(record: &Value) -> Option<String> {
     match record["of"].as_str() {
         Some(of) => Some(of.to_owned()),
-        None => teller(&record["item"]).map(|says| says.of),
+        None => named(&record["item"]).map(|says| says.of),
     }
 }
 
@@ -183,28 +240,66 @@ fn saying(says: &Sayer) -> Saying<'_> {
 }
 
 /// What the journal is told, once a run, of his done on the folder's
-/// to-do `key` that `of` says, not owed yet as the book is full.
-fn full(key: &str, of: &str) -> String {
+/// to-do `key` that `says` says, not owed yet as the book is full, or
+/// as half of it rests for the folder's sessions that have ended.
+fn full(key: &str, says: &Sayer, resting: usize) -> String {
+    let address = says.of.split('/').next().unwrap_or_default();
+    let why = if resting >= MOST / 2 && says.gone {
+        format!(
+            "kept for the session that next has its hypha loaded yet, the session {address} \
+             having ended: {resting} dones on this machine's to-dos rest for sessions that \
+             have ended already"
+        )
+    } else {
+        format!(
+            "sent to the session {address} yet: {MOST} dones wait to reach their sessions \
+             already"
+        )
+    };
     format!(
-        "the done given on {key:?} is not sent to the session {} yet: {MOST} dones wait \
-         to reach their sessions already. The file of the person's word keeps it, so the \
-         to-do stays done for the person, and the done is owed that session once fewer \
-         wait; raised again before then, the to-do waits on the person again",
-        of.split('/').next().unwrap_or_default()
+        "the done given on {key:?} is not {why}. The file of the person's word keeps it, so \
+         the to-do stays done for the person, and the done is owed once fewer wait; raised \
+         again before then, the to-do waits on the person again"
     )
+}
+
+/// What the journal is told, once a run, of his done on the folder's
+/// to-do `key`, whose session `says` runs without its hypha loaded.
+fn away(key: &str, says: &Sayer) -> String {
+    format!(
+        "the done given on {key:?} is not sent to the session {}, which says that to-do in \
+         this machine's folder: the node says no session of that address with the hypha \
+         {:?} loaded, and a session takes a done only on a to-do of the hypha it has \
+         loaded. The file of the person's word keeps it, so the to-do stays done for the \
+         person, and the done is owed that session once the node says it has that hypha \
+         loaded; raised again before then, the to-do waits on the person again",
+        says.of.split('/').next().unwrap_or_default(),
+        hypha_of(key)
+    )
+}
+
+/// How many of `owed` rest that are dones on the folder's, as `far`
+/// keeps them.
+fn rests_here(far: &BTreeMap<(String, String), Far>, owed: &[(Done, bool)]) -> usize {
+    let folders = |(done, rests): &&(Done, bool)| {
+        let word = far.get(&(done.key.clone(), done.of.clone()));
+        *rests && word.is_some_and(|word| word.home)
+    };
+    owed.iter().filter(folders).count()
 }
 
 /// Forgets each done on the folder's in `far` that `records` bear no
 /// longer as he gave it, for the session that says its to-do now, and
 /// has `sends` send it no more: his word is the file's, and a done he
-/// took back there must reach no session. The journal is told of one
-/// still owed whose to-do is listed no longer; one whose to-do stands
-/// ended by his own word, or is owed anew as these are told.
+/// took back there must reach no session. So does one whose session
+/// `holds` says has its hypha loaded no longer. The journal is told
+/// of one still owed whose to-do is listed no longer; one whose to-do
+/// stands ended by his own word, or is owed anew as these are told.
 fn forgotten(
     far: &mut BTreeMap<(String, String), Far>,
     sends: Option<&Sends>,
     records: &[Value],
-    afar: &Afar,
+    (afar, holds): (&Afar, &Holds),
 ) {
     let folders = records.iter().filter(|record| record["far"] != true);
     let listed = folders.filter_map(|record| {
@@ -216,7 +311,7 @@ fn forgotten(
         .iter()
         .filter(|(_, record)| record["joel"]["said"] == "done")
         .filter_map(|(key, record)| {
-            let says = teller(&record["item"])?;
+            let says = teller(&record["item"], key, holds)?;
             Some(((*key).to_owned(), says.of, record["joel"]["at"].as_u64()?))
         })
         .collect();
@@ -249,8 +344,19 @@ impl Acts {
     /// session can be told, the to-dos a done may be owed for.
     pub(super) fn homing(&self, records: &mut [Value], afar: &Afar) -> Afar {
         let sends = self.sends.get();
+        // Read and let go before his word is held, which is held
+        // first wherever the two are held together.
+        let holds = self
+            .holds
+            .lock()
+            .map_or_else(|held| held.into_inner().clone(), |held| held.clone());
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-        forgotten(&mut far, sends.map(|sends| &**sends), records, afar);
+        forgotten(
+            &mut far,
+            sends.map(|sends| &**sends),
+            records,
+            (afar, &holds),
+        );
         for record in records.iter_mut().filter(|record| record["far"] != true) {
             let Some(key) = key_of(record).filter(|key| !afar.contains_key(*key)) else {
                 continue;
@@ -260,12 +366,19 @@ impl Acts {
             if his["said"] != "done" || his.get("current") == Some(&json!(false)) {
                 continue;
             }
-            let says = teller(&record["item"]);
+            let says = teller(&record["item"], &key, &holds);
             if his["anew"] == true {
                 if sends.is_none() || says.is_none() {
                     record["joel"]["untold"] = json!(true);
                 }
                 continue;
+            }
+            // Told of a session that runs without the hypha only once
+            // the node has said which sessions have one loaded: until
+            // then nothing is known of any.
+            let unheld = named(&record["item"]).filter(|_| says.is_none() && !holds.is_empty());
+            if let Some(unheld) = unheld.filter(|_| sends.is_some()) {
+                self.journal("away", || away(&key, &unheld));
             }
             let (Some(sends), Some(says), Some(at)) = (sends, says, his["at"].as_u64()) else {
                 continue;
@@ -280,13 +393,13 @@ impl Acts {
                 continue;
             }
             // A session that has ended takes nothing, and its done
-            // rests until a session has its hypha: those get half the
-            // book, so they never keep his done from one that runs.
-            let most = if says.gone { MOST / 2 } else { MOST };
-            if sends.owed().len() >= most {
-                if !says.gone {
-                    self.journal("full", || full(&place.0, &says.of));
-                }
+            // rests until a session has its hypha: of the folder's,
+            // those get half the book, so they leave room for a done
+            // owed a session that runs.
+            let owed = sends.owed();
+            let resting = rests_here(&far, &owed);
+            if owed.len() >= MOST || (says.gone && resting >= MOST / 2) {
+                self.journal("full", || full(&place.0, &says, resting));
                 continue;
             }
             let word = Far {
@@ -303,7 +416,7 @@ impl Acts {
             far.insert(place, word);
             owe(&mut far, sends, done, says.gone);
         }
-        among(records, afar)
+        among(records, afar, &holds)
     }
 
     /// What a telling does of his dones before his word is read: with
@@ -314,7 +427,7 @@ impl Acts {
     /// to-dos a done may be owed for, and whether the file of his word
     /// was written, so it is read again before it is told.
     pub fn carry(&self, afar: &Afar, todos: &[ToDo], holds: &Holds) -> (Afar, bool) {
-        let all = with_folders(afar, todos);
+        let all = with_folders(afar, todos, holds);
         let filed = self.inherit(&all) | self.bear(&all);
         self.pass_on(&all, holds);
         (all, filed)

@@ -1,7 +1,8 @@
 //! What rose/untold.rs holds: a row of the folder's back for a
 //! raising alone, where nobody could tell its session his done, says
 //! so on its rising, through a start too, and the journal is told of
-//! each such return once; one whose session could be told says none.
+//! each such return once, however often its row leaves now and comes
+//! back under that raising; one whose session could be told says none.
 
 use super::*;
 
@@ -46,6 +47,23 @@ fn a_row_back_where_nobody_could_tell_its_session_his_done_says_so_and_the_journ
         (&rose, Vec::new(), &rose, Vec::new()),
         "told again as it stands, and through a start of the daemon, it bears the same \
          rising and the journal is told nothing more"
+    );
+    stamped(
+        &started,
+        &[with(back(true), "/state", json!("later"))],
+        3_601,
+    );
+    let (ready, lines) = stamped(&started, &[back(true)], 3_602);
+    assert_eq!(
+        (
+            ready[0]["rose"]["at"] == rose["at"],
+            &ready[0]["rose"]["untold"],
+            lines
+        ),
+        (false, &json!(true), Vec::new()),
+        "not ready for a while and then ready, it rises again under the raising it was \
+         back for: no new return, so the journal is told nothing more: {}",
+        ready[0]["rose"]
     );
     let book = Rose::keeping(None, unwoken());
     stamped(&book, &[done(row("Q:a", "done"))], 0);

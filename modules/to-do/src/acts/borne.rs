@@ -46,8 +46,8 @@
 use std::collections::BTreeSet;
 use std::sync::PoisonError;
 
-use super::{Acts, Afar, Far, Sayer, owe, steady};
-use crate::owed::Done;
+use super::{Acts, Afar, Far, Sayer, home, owe, steady};
+use crate::owed::{Done, MOST};
 use crate::sends;
 use crate::stream::asks_apart;
 
@@ -161,7 +161,10 @@ impl Acts {
             }
             let own = &says.of == of;
             let next = (key.clone(), says.of.clone());
-            if own && says.raised == word.raised {
+            // The folder's row goes by when its to-do was raised, which
+            // a session that numbers no saying moves under one count.
+            let anew = word.home && word.since.as_ref() != Some(&says.since);
+            if own && says.raised == word.raised && !anew {
                 continue;
             }
             if !own && (!says.named || far.contains_key(&next)) {
@@ -193,6 +196,13 @@ impl Acts {
             word.borne = true;
             let now = word.done(key, &says.of);
             sends.keep(|done| (&done.key, &done.of) != (key, of));
+            // The book full, the folder's done the file keeps is owed
+            // as fewer wait (acts/home.rs), and a far one takes the
+            // place of a folder's before one of its own kind.
+            if word.home && sends.owed().len() >= MOST {
+                continue;
+            }
+            home::room(&mut far, sends);
             sends.say(&stands(&was, &now));
             far.insert(next, word);
             owe(&mut far, sends, now, says.gone);
