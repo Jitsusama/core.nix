@@ -72,6 +72,60 @@
       "name": "Pages"
     },
     {
+      "id": "home:lock",
+      "in": "home",
+      "name": "Lock",
+      "glyph": "doorLock",
+      "said": {
+        "locked": "locked",
+        "unlocked": "unlocked",
+        "jammed": "jammed",
+        "batteryLow": "battery {level}",
+        "high": "high",
+        "medium": "medium",
+        "low": "low",
+        "critical": "critical",
+        "normal": "normal",
+        "passage": "always open",
+        "lockout": "locked out",
+        "autoLock": "after {n} s",
+        "autoLockOff": "off",
+        "unlockSure": "Unlock {name} Now",
+        "silent": "not answering",
+        "read": "read {time} ago"
+      }
+    },
+    {
+      "id": "home:lock:battery",
+      "in": "home:lock",
+      "name": "Battery"
+    },
+    {
+      "id": "home:lock:mode",
+      "in": "home:lock",
+      "name": "Mode"
+    },
+    {
+      "id": "home:lock:auto-lock",
+      "in": "home:lock",
+      "name": "Auto-Lock"
+    },
+    {
+      "id": "home:bolt",
+      "in": "home:lock",
+      "name": "Bolt"
+    },
+    {
+      "id": "home:bolt:locked",
+      "in": "home:bolt",
+      "name": "Locked"
+    },
+    {
+      "id": "home:bolt:unlocked",
+      "in": "home:bolt",
+      "name": "Unlocked"
+    },
+    {
       "id": "home:mode",
       "in": "home:thermostat",
       "name": "Mode",
