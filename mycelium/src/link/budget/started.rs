@@ -37,7 +37,7 @@ async fn a_way_whose_machine_is_said_started_waits_the_least_for_a_minute_from_t
         AT_THE_LEAST,
         "wren was said started, so its way waits the least and its whole wait after"
     );
-    tokio::time::advance(NAMED_FOR - Duration::from_secs(1)).await;
+    tokio::time::advance(NAMED_FOR.saturating_sub(Duration::from_secs(1))).await;
     assert_eq!(
         way.drawn("wren", LEAST, WAITS),
         AT_THE_LEAST,
