@@ -2768,6 +2768,20 @@ QtObject {
                 [`${offLine}${addresses.slice(0, 20).join(" ")}`],
                 [`${backLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
                     `${backLine}s-20 (2 of 2)`], []]);
+        // The watch of the asks he answered, refused: said for a refusal alone, the
+        // daemon's words quoted and kept on the line, its code where it gives none.
+        const unwatched = "sessions: the agents daemon refused the watch of the asks it holds "
+            + "an answer to, so until a daemon that serves it starts, an ask the person "
+            + "answered may wait on them again while its session has yet to take the answer: ";
+        const refusing = error => SessionLines.answersHeldUnwatched({ id: "all", error }, 80);
+        expect("a refused watch of the asks he answered is said, and no other telling",
+            [refusing({ code: "unknown-kind", message: outside }),
+                refusing({ code: "unknown-kind" }), refusing(null), refusing(undefined),
+                SessionLines.answersHeldUnwatched({ id: "hello" }, 80),
+                SessionLines.answersHeldUnwatched({ id: "all", records: [] }, 80),
+                SessionLines.answersHeldUnwatched({ id: 7, error: { code: "no" } }, 80),
+                SessionLines.answersHeldUnwatched(null, 80)],
+            [`${unwatched}${heldWord}`, `${unwatched}"unknown-kind"`, "", "", "", "", "", ""]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);

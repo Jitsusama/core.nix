@@ -3620,7 +3620,7 @@ ShellRoot {
         const kept = [Sessions.raisings, Sessions.told, Sessions.unrung, Sessions.rung];
         const wants = one => Sessions.wantsKind.said(JSON.stringify(Object.assign({ id: "all" },
             one)));
-        const holds = one => Sessions.heldKind?.said(JSON.stringify(Object.assign({ id: "all" },
+        const holds = one => Sessions.heldKind.said(JSON.stringify(Object.assign({ id: "all" },
             one)));
         const held = { key: `answer-held:agents:OUTRCH:approval@${asked.since}`,
             kind: "answer-held", address: "OUTRCH", wants: "approval", since: asked.since,
