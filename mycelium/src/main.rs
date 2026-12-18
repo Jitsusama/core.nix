@@ -10690,7 +10690,7 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// a worker socket named so among them, so its words are said as
 /// they came too.
 fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::Stood { machine })? {
+    match Client::connect(socket)?.ask(&Request::Stood(mycelium::wire::TakeStood { machine }))? {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",

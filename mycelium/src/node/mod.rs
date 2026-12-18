@@ -22777,7 +22777,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             .await
             .into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
-        Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
+        Ok(Request::Stood(of)) => shared.stood(&of.machine).await.into(),
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
         Ok(Request::UsesOn(on)) => shared.uses_on(&on).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
