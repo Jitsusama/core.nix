@@ -70,13 +70,13 @@ QtObject {
                     unheard: { address: "REEF" } }))],
             ["ask:SKIFF:question", "ask-beside:SKIFF:approval", "ask-kept:REEF:question"]);
         Expect.same("a to-do, a look, a notice and a session standing each by its id",
-            [Counted.named(toDo("QEST-1", "t3", "Call the bank")), Counted.named(look("L9")),
+            [Counted.named(toDo("QEST-1", "t3", "Call the bank")), Counted.named(look("L_9")),
                 Counted.named(look(`want:SKIFF:approval@${since}`)),
                 Counted.named({ kind: "notice", is: "notice:412 ~0123456789ab" }),
                 Counted.named({ is: "critical-notice:418" }),
                 Counted.named({ kind: "do", is: `stands:SKIFF:${since}` }),
                 Counted.named({ kind: "do", is: "agents:to-reopen" })],
-            ["to-do:QEST-1:t3", "look:L9", `look:want:SKIFF:approval@${since}`, "notice:412",
+            ["to-do:QEST-1:t3", "look:L_9", `look:want:SKIFF:approval@${since}`, "notice:412",
                 "critical-notice:418", "stands:SKIFF", "reopen"]);
         Expect.same("a landing by its key, a space of it an underscore, and another "
             + "source's row by the launcher's own key",
@@ -89,11 +89,14 @@ QtObject {
     // title, which is never said, and an id or a key holding anything but an id's letters
     // is one somebody wrote words in. A name stops at its cap.
     function aNameNeverHoldsARowsWords() {
-        Expect.same("a to-do with no id, or whose id holds words, says only its hypha",
+        Expect.same("a to-do with no id, its title one word or several, or whose id holds "
+            + "words, says only its hypha",
             [Counted.named(toDo("QEST-1", undefined, "Call the bank")),
+                Counted.named(toDo("QEST-1", undefined, "Dentist")),
                 Counted.named(toDo("QEST-1", "call the bank", "Call the bank")),
                 Counted.named({ kind: "do", is: "item:QEST-1:Call the bank ~0123456789ab" })],
-            ["to-do:QEST-1:unnamed", "to-do:QEST-1:unnamed", "to-do:unnamed:unnamed"]);
+            ["to-do:QEST-1:unnamed", "to-do:QEST-1:unnamed", "to-do:QEST-1:unnamed",
+                "to-do:unnamed:unnamed"]);
         Expect.same("a look, a landing, a given row and an ask whose part holds words say "
             + "none of them",
             [Counted.named(look("Read this one")),
