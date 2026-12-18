@@ -7037,6 +7037,36 @@ that are held so, and goes with them where those are over. By these
 the ask of a hold that reads as here finds a session ([A Hold That
 Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
 
+A start's line is appended once its holder has answered, so a node
+that ends between asking the holder and that answer keeps no line
+of the start, and begun again can't say when it was asked. So of a
+carried session's arrival from another machine whose start says
+`arrival_kept`, and of no other start, the book keeps a word first:
+as the node makes the id of the start's hold, before any holder is
+asked to hold under it, the file is given a line of its own,
+`{"arriving": {"machine", "held", "session", "relayed_from",
+"at"}}`, `held` the id made, `relayed_from` the machine the
+arrival's own words say it left, and `at` this machine's clock in
+milliseconds. It is appended as a start's line is: the file opened,
+written once and closed, and like every line of this file never
+synced, so what a node wrote before it was killed the file holds,
+and a machine that loses power may lose it. A word is no start: it
+counts toward no number, names no starter and no session of a hold,
+and is listed nowhere. Only an `"Unbegun"` that names no hold reads
+it (below). The book holds one word for a session and the machine
+that relayed it, the one laid last; a word goes once one is laid
+more than a day after it, since no carry is asked after for longer,
+and once 1,024 were laid after it. Read back, a line is held as it
+was laid, and a file written again says each word held, ahead of
+its starts. A node from before this line passes it over as a line
+it can't read, and a file that node writes again says none of them,
+so an ask after such an arrival is answered there as a book with no
+word answers it. Where the line can't be appended the log says `the
+word of the arrival of "SESSION" that FROM relayed isn't kept in
+FILE: ERROR. Its start goes on. This node keeps the word while it
+runs, and the file says it when it is next written whole`, and the
+holder is asked all the same.
+
 A cell that asks for a cell is answered as the holder holds, before
 any session stands in that hold, and a naming's line says neither
 when nor the address its session goes by. So the first session the
@@ -10963,7 +10993,10 @@ told.
 the machine `from` asked of this one, began no session here. The
 node answers `"Noted"` only where each of its own readings says so.
 No hold whose holder runs, parked ones among them, is the hold
-`held` or names the session by its arrival or by pi's resume of it:
+`held`, or where the ask names none the hold whose id this node
+made for the newest arrival of that session that `from` relayed, as
+the word its book laid says (the `arriving` line, above), or names
+the session by its arrival or by pi's resume of it:
 one that does may run it yet, whichever ask of its start began it.
 No start that reopens the session is in hand: one handed to the
 node holds its session as being reopened until it is answered, and
@@ -10974,24 +11007,31 @@ waits its turn, as the turns stand once the node has looked at them:
 a turn whose hold lives ends only as it is looked at, so one whose
 minute is up, or whose session is done with it, is no start that
 waits. And no
-session of that id was present here since the arrival's start in
-`held` was asked, as its book of starts keeps that, by
+session of that id was present here since the arrival's start was
+asked, as its book of starts keeps that, in the line of the start
+in `held` or, where the ask names no hold, in that word, which a
+node begun again before it kept the start's line holds too, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
 ended has its later work here. Each is read by when the session
 last said anything here. What it last said before that start was
 asked is of an earlier stay, which a session that left here and is
 carried back had, and says nothing of this arrival. One that says
-no time, or a time that doesn't read, is a no; and where the ask
-names no hold, or the book keeps no start of it, so is any of the
-three, whenever it was kept. Both times are read off this
+no time, or a time that doesn't read, is a no; and where the book
+keeps no start of the hold named, or of an ask that names none no
+word or one dated after the ask, so is any of the
+three, whenever it was kept. The asker's own time is never read. A
+start that never reached this node laid no word, so an ask after it
+of a session that stood here before is a no, and the session rests
+closed. Both times are read off this
 machine's one clock. A KNOWN WRONG: where that clock was set back
 between the start being asked and what the session it began next
 says, that session reads as the earlier stay, the answer is yes,
 and it could be started on both machines. Nor did this node carry
 the session on from here, by its record of carries: since the
-arrival's start in `held` was asked, as its book of starts keeps
-that, and else within a day. A session that leaves for a carry is
+arrival's start was asked, as its book of starts keeps
+that either way, and else within a day. A session that leaves
+for a carry is
 let go as its hold ends and is kept among those that left only
 once that carry is done, so between the two that record alone
 says it ran here.

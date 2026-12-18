@@ -43,6 +43,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::landed::Stamped;
 use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 
+mod arriving;
 mod began;
 mod ended;
 mod first;
@@ -119,6 +120,10 @@ pub(super) struct Past {
     ends: ended::Ends,
     /// What tells the watchers of the starts it lists ([`listed`]).
     told: listed::Told,
+    /// The words it holds of arrivals, each from the moment the id
+    /// of its hold was made ([`arriving`]): no start, and held apart
+    /// from them.
+    arriving: arriving::Words,
 }
 
 impl Past {

@@ -23,7 +23,7 @@ const WHY: &str = "to spread load";
 /// `start` as a relaying node sends it, or as an ask says it, saying
 /// `kept` of the carry it is the arrival of: written and read as a
 /// line is, so it says whatever a node may be sent there.
-fn saying_kept(start: &Start, kept: &Value) -> Start {
+pub(super) fn saying_kept(start: &Start, kept: &Value) -> Start {
     let mut said = serde_json::to_value(start).expect("a start is JSON");
     said["arrival_kept"] = kept.clone();
     serde_json::from_value(said).expect("a start reads, whatever it says of its carry")

@@ -1202,7 +1202,7 @@ impl Starts {
     /// Writes the book's file again as `book` holds it, through a file
     /// beside it, so a stop part way leaves the old one whole.
     fn write_whole(&self, book: &Book) -> std::io::Result<u64> {
-        let mut text = String::new();
+        let mut text = book.arriving_written();
         for start in book.written_as() {
             text.push_str(&serde_json::to_string(start).map_err(std::io::Error::other)?);
             text.push('\n');

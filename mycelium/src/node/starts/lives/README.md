@@ -3,6 +3,15 @@
 What `../lives.rs` keeps apart from itself, and what it is held to,
 apart from it for its length:
 
+- `arriving.rs`: the word the book keeps of a carried session's
+  arrival that another machine's node relayed saying it kept the
+  carry, from the moment the id of its hold is made, which is
+  before any holder is asked: the hold, the session, the machine
+  that relayed it and when; the line of its own the book's file
+  says it by, which no reading of the starts takes for one; what
+  lets a word go; and the making of every hold's id, so the word is
+  laid first. A node begun again reads by it when an arrival whose
+  start it never kept was asked here.
 - `began.rs`: whether one session asked the start that began
   another, as the book's lines say it: by the machine and the id
   together, of the starts that say they began new work alone, and
