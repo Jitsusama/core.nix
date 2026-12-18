@@ -6,7 +6,8 @@
 # of the page, so no file's name, argument or content is in what is left.
 # Beside it a second tracer (index.bt) counts who makes Btrfs rewrite its
 # index, which no page's dirtying says, and the file holds that too where
-# that tracer ran its span: a kernel it can't trace costs the file only that.
+# that tracer ran its span: a kernel it can't trace costs the file only that,
+# and one lacking a single probe of it only that probe's counts.
 # disk-dirtiers.service runs it as root, on its timer or when an
 # administrator starts it, and it ends by itself.
 # Its help and failures take the shape every command of ours does
@@ -75,8 +76,8 @@ if [ "$status" -ne 124 ]; then
 fi
 
 # The index's counts are laid only where its tracer ran the span: one that
-# couldn't start, as on a kernel lacking a probe of it, leaves the file as it
-# was before there was an index to count, and its reason in the journal.
+# couldn't start, as on a kernel with no Btrfs to trace, leaves the file as
+# it was before there was an index to count, and its reason in the journal.
 set -- "$work/before" "$work/counts" "$span"
 if [ "$indexed" -eq 124 ] && [ -f "$work/index" ]; then
   set -- "$@" "$work/index"

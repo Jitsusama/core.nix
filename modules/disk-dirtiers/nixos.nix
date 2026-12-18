@@ -27,8 +27,9 @@
 # same three minutes who made each block be copied: by tree, and by the
 # cgroup and command whose work it was, with the syncs and landed data that
 # cause it. It reads numbers the kernel keeps and no more of a file than the
-# first does. A kernel that lacks one of its probes costs the file only the
-# index's counts, and the journal says so.
+# first does. A kernel that lacks one of its probes costs the file only
+# that probe's counts, one it can't trace at all only the index's, and the
+# journal says which.
 { lib, pkgs, ... }:
 let
   # What the unit runs, as root (dirtiers-as-root.sh).

@@ -26,15 +26,31 @@
 //   commits  commits that copied their last block
 //
 // It reads numbers the kernel keeps and nothing of a file: no name, no
-// argument, nothing written. Every Btrfs mounted is counted as one. A kernel
-// that lacks one of its probes fails it whole, which dirtiers-as-root.sh
-// takes as no count of the index and nothing worse.
+// argument, nothing written. Every Btrfs mounted is counted as one.
+//
+// A kernel that lacks one of its probes, as a link-time optimiser leaves one
+// that folds a function into its caller, costs only that probe's counts and
+// a warning: without the one that says whose data lands, those copies count
+// as the kernel's own hands and no extent is counted. Where it can't run at
+// all, dirtiers-as-root.sh takes that as no count of the index and nothing
+// worse.
 //
 // usage: bpftrace index.bt
 
 config = {
   // A busy commit copies more blocks than the 4,096 a map holds unasked.
-  max_map_keys = 65536
+  max_map_keys = 65536;
+  missing_probes = "warn"
+}
+
+// The maps counted by and never printed, made here so that the probes left
+// still find them where the one that fills a map is missing.
+BEGIN
+{
+  @lands[0] = 0;
+  @made[0] = 0;
+  clear(@lands);
+  clear(@made);
 }
 
 kprobe:btrfs_finish_one_ordered
@@ -47,7 +63,8 @@ kprobe:btrfs_finish_one_ordered
 
 kretprobe:btrfs_finish_one_ordered
 {
-  delete(@lands[tid]);
+  // Whether there was one to forget is nothing to say.
+  if (delete(@lands[tid])) { }
 }
 
 tracepoint:btrfs:btrfs_cow_block
@@ -82,8 +99,9 @@ tracepoint:btrfs:btrfs_sync_file_enter
 
 // A tree's block goes down as one write marked as metadata, of the 16 KiB
 // Btrfs makes a block unasked, once through each device it passes: an
-// encrypted volume and the drive under it.
-kprobe:blk_cgroup_bio_start
+// encrypted volume and the drive under it. The block layer says each write
+// it queues at a trace point, which no optimiser folds away.
+rawtracepoint:block_bio_queue
 {
   $bio = (struct bio *)arg0;
   $write = ($bio->bi_opf & 0xff) == 1;
