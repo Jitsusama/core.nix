@@ -22,15 +22,27 @@
 //! Home for Each Fact). The list stands such a cell as showing a
 //! look and places it among the cells that don't need him, so its
 //! first row is still the cell that key goes to.
+//!
+//! A cell whose ask he has answered whole needs him for nothing
+//! either, until its session takes the answer: seconds for most,
+//! minutes for one compacting. The node says it needs him all the
+//! while, since its session's presence asks on. The agents daemon
+//! that keeps the answer says which asks those are (reach/kept.rs),
+//! each by its session's address and since when it asked, and such
+//! a cell is passed by that key, counted out and stood in a list as
+//! answered exactly while one names its address and the wait read
+//! for it: an ask raised since has another start and shows at once,
+//! and with no daemon to say so every cell is as the node says it.
 
 use std::io::Write;
 
 use daemon_serve::watch::Held;
 
 use super::Window;
-use crate::cells::{self, Cell, Waits, Wants};
+use crate::cells::{self, Cell, Standing, Waits, Wants};
 use crate::looks::{self, Look};
 use crate::reach::Asked;
+use crate::reach::kept::Kept;
 
 /// What a window holds of the waits it has asked the node for.
 #[derive(Debug, Default)]
@@ -46,7 +58,19 @@ pub(super) struct Waiting {
     /// The looks among the wants of the cells read that ask nothing
     /// of him, each let go with its cell's wait.
     shows: Vec<Look>,
+    /// The asks he answered whole whose answers are kept for their
+    /// sessions, as the agents daemon's watch says them; none while
+    /// it is away.
+    kept: Held,
+    /// The words the daemon was last away in that the journal was
+    /// told, each told once and no more of them than `AWAY_SAID`.
+    away: Vec<String>,
 }
+
+/// How many different words of the daemon's being away the journal
+/// is told for one window: one that hangs up and refuses by turns
+/// fills no journal.
+const AWAY_SAID: usize = 4;
 
 impl Waiting {
     /// What a window opens holding: the waits `read` for the cells
@@ -58,6 +82,8 @@ impl Waiting {
             asked: wants.clone(),
             read: wants.unwrap_or_default(),
             shows: read.map(|(_, shows)| shows).unwrap_or_default(),
+            kept: Held::default(),
+            away: Vec::new(),
         }
     }
 }
@@ -121,10 +147,66 @@ impl<Out: Write> Window<Out> {
         self.waiting.shows.iter().any(its)
     }
 
+    /// Takes what the agents daemon's watch said of the asks he
+    /// answered whole: an answer mends those held, and a daemon
+    /// away leaves none, the journal told why once for each way it
+    /// is away. The list is laid again, since how a cell stands in
+    /// it may have changed.
+    pub(super) fn answers_kept(&mut self, kept: Kept) {
+        match kept {
+            Kept::Says(answer) => {
+                self.waiting.kept.took(&answer);
+            }
+            Kept::Away(why) => {
+                self.waiting.kept = Held::default();
+                let said = &mut self.waiting.away;
+                if said.len() < AWAY_SAID && !said.contains(&why) {
+                    self.journal.answers_unwatched(&why);
+                    said.push(why);
+                }
+            }
+        }
+        self.found_again();
+    }
+
+    /// Whether what the cell at `address` asks is an ask he has
+    /// answered whole, its answer kept for its session: the daemon
+    /// names its address and the very start the wait read for it
+    /// began at. A cell whose wait isn't read is none, nor one
+    /// that has asked anew since.
+    pub(super) fn answer_kept(&self, address: &str) -> bool {
+        let Some(since) = self.order.waits.get(address) else {
+            return false;
+        };
+        let said = |record: &serde_json::Value, field: &str| {
+            let said = record.get(field).and_then(serde_json::Value::as_str);
+            said.unwrap_or_default().to_owned()
+        };
+        self.waiting.kept.records().any(|(_, record)| {
+            said(record, "address").eq_ignore_ascii_case(address)
+                && cells::instant(&said(record, "since")).as_ref() == Some(since)
+        })
+    }
+
+    /// Whether the key that goes to the next cell that needs him
+    /// passes the cell at `address`: it wants him only to have seen
+    /// a look, or asks what he has answered.
+    pub(super) fn passed_by(&self, address: &str) -> bool {
+        self.only_shows(address) || self.answer_kept(address)
+    }
+
     /// The cells held as a list stands them: one that wants him only
-    /// so as showing a look (looks/shows.rs).
+    /// so as showing a look (looks/shows.rs), and one whose ask he
+    /// has answered as answered.
     pub(super) fn stood(&self) -> Vec<Cell> {
-        looks::shows::listed(&self.held, &self.waiting.shows)
+        let mut all = looks::shows::listed(&self.held, &self.waiting.shows);
+        let answered = |cell: &&mut Cell| {
+            cell.standing == Standing::NeedsYou && self.answer_kept(&cell.address)
+        };
+        for cell in all.iter_mut().filter(answered) {
+            cell.standing = Standing::Answered;
+        }
+        all
     }
 
     /// The looks that are all a cell other than the one shown wants
@@ -138,10 +220,29 @@ impl<Out: Write> Window<Out> {
         self.waiting.shows.iter().filter(elsewhere)
     }
 
-    /// How many cells other than the one shown want him only so:
-    /// what the line's count of the cells that need him leaves out.
-    pub(super) fn shown_only(&self) -> usize {
-        self.shown_elsewhere().count()
+    /// How many cells the line's count of those that need him
+    /// leaves out: each other than the one shown that wants him
+    /// only so, and each that asks what he has answered, the one
+    /// shown among them, since nothing waits on him there either.
+    /// A cell that is both is left out once.
+    pub(super) fn counted_out(&self) -> usize {
+        let answered = |cell: &&Cell| {
+            let address = cell.address.as_str();
+            let shows = address != self.cell.address && self.only_shows(address);
+            !shows && self.answer_kept(address)
+        };
+        let needing = cells::needing(&self.held);
+        self.shown_elsewhere().count() + needing.iter().filter(answered).count()
+    }
+
+    /// How the cell shown stands, as its line says it: as the node
+    /// says, but answered where it asks what he has answered.
+    pub(super) fn shown_standing(&self) -> Standing {
+        let standing = self.cell.standing;
+        if standing == Standing::NeedsYou && self.answer_kept(&self.cell.address) {
+            return Standing::Answered;
+        }
+        standing
     }
 
     /// How many of those looks open from here, read in no cell: the
