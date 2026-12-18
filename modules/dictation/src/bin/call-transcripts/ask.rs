@@ -325,7 +325,9 @@ fn roomed_by(
 /// then the load, with what it cost the machine said whether or not it
 /// loaded: a load that fails is the one that went worst. A room
 /// `covered` already, its load's cover weighed as the machine began
-/// its making, isn't weighed for it again.
+/// its making, isn't weighed for it again, and where the machine's
+/// asks left the model's size free and the step to spare not, no more
+/// is asked for.
 fn load_into<M: Memory, T>(
     size: u64,
     memory: &mut M,
@@ -338,6 +340,17 @@ fn load_into<M: Memory, T>(
     let free = memory.free().map_err(|why| unmeasured(&why))?;
     if free >= room {
         eprintln!("call-transcripts: {}", room_free(room, free));
+    } else if covered && free >= size {
+        // The machine's asks reach more than the account's and ended
+        // where they did for a reason, what they cost what the user
+        // touches among them: asking the account's own groups for the
+        // step to spare would begin that cost anew, on a fresh count.
+        eprintln!(
+            "call-transcripts: the summarizer's room of {} MiB is left as the machine's \
+             asks left it, the memory free {} MiB, which its model loads into",
+            mib(room),
+            mib(free)
+        );
     } else {
         free_to_begin(free, memory)?;
         if !covered {
@@ -595,7 +608,8 @@ fn room_begun(room: u64, free: u64) -> String {
 /// What the journal says of a room once made: how many asks it took
 /// and how many groups met one, the idle cache above the floors that
 /// the first was weighed by, how long it took, how long what the user
-/// touches waited for memory across the asks, where that was read,
+/// touches waited for memory across the asks and across the one that
+/// cost it most, where that was read,
 /// and the memory free before and after; where it was left short, by
 /// how much and why; and each group that was asked no more, with why. With the line a load
 /// ends in, or the line that says why none began, what a summary does
@@ -612,7 +626,10 @@ fn room_said(room: u64, made: &Made, took: Duration) -> String {
         )),
         made.waited.map_or_else(String::new, |waited| format!(
             ", what the user touches having waited {waited} millionths of a second for \
-             memory across them"
+             memory across them{}",
+            made.dearest.map_or_else(String::new, |dearest| format!(
+                " and {dearest} across the one that cost it most"
+            ))
         ))
     );
     let room = match &made.short {
@@ -785,6 +802,15 @@ mod tests {
             loaded_after(&mut memory, Rooted::Made).0,
             Ok("the model"),
             "a room free already wasn't loaded into"
+        );
+        // Made with the model's size free and its step to spare not,
+        // as where the machine's asks ended for what they cost: the
+        // load follows, and the account's groups are asked for nothing.
+        let mut memory = Stood::with(16 * GIB + GIB / 2, 4 * GIB);
+        assert_eq!(loaded_after(&mut memory, Rooted::Made).0, Ok("the model"));
+        assert_eq!(
+            memory.asked, [0_u64; 0],
+            "the account's groups were asked for what the machine's asks had left"
         );
         // Made by its word, and the memory free as short as it was: the
         // gates read it themselves, no load is begun, and the wait is a
@@ -1426,6 +1452,7 @@ mod tests {
             before: 11 * GIB,
             after: 17 * GIB + (5 << 20),
             waited: None,
+            dearest: None,
             short: None,
             out: vec![
                 "agents.slice's floor was taken from across an ask of it".to_owned(),
@@ -1452,6 +1479,7 @@ mod tests {
             before: GIB,
             after: 10 * GIB,
             waited: None,
+            dearest: None,
             short: Some("no group being left to ask for idle cache".to_owned()),
             out: Vec::new(),
         };
@@ -1484,6 +1512,7 @@ mod tests {
             before: 12 * GIB,
             after: 17 * GIB,
             waited: Some(412),
+            dearest: Some(190),
             short: None,
             out: Vec::new(),
         };
@@ -1491,14 +1520,15 @@ mod tests {
             room_said(17 * GIB, &made, Duration::from_millis(6100)),
             "the summarizer's room of 17408 MiB is free after 5 asks, which 1 groups met, of \
              the 9216 MiB of idle cache above the floors, in 6.1 s, what the user touches \
-             having waited 412 millionths of a second for memory across them, the memory \
-             free 12288 MiB before and 17408 MiB after",
+             having waited 412 millionths of a second for memory across them and 190 across \
+             the one that cost it most, the memory free 12288 MiB before and 17408 MiB after",
             "a room's line doesn't say what its asks cost what the user touches, so a live \
              making is no measure of it"
         );
         made.asks = 3;
         made.after = 15 * GIB;
         made.waited = Some(2700);
+        made.dearest = None;
         made.short = Some(
             "its asks ended for costing what the user touches more than the 2000 millionths \
              of a second they may"
