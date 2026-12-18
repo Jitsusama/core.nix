@@ -38,6 +38,8 @@ pub mod hyphae;
 #[cfg(test)]
 mod left_out;
 #[cfg(test)]
+mod most_a_line_row;
+#[cfg(test)]
 mod names_hyphae;
 mod refused;
 pub mod takes;
