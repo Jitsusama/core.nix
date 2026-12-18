@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::first;
 
 pub mod agents;
+pub mod refresh;
 pub mod sent;
 
 /// The sets the table declares, each with the depth its rule matches at.
@@ -389,6 +390,48 @@ pub struct Local {
     pub marks: Vec<String>,
 }
 
+impl Sets {
+    /// Walk the cgroup sets in transaction order so the same paths
+    /// identify a replacement and tell nft what to install.
+    fn groups(&self, mut fill: impl FnMut(&str, &[String])) {
+        fill("bulk1", &self.bulk1);
+        fill("bulk2", &self.bulk2);
+        fill("bulk4", &self.bulk4);
+        fill("voice2", &self.voice2);
+        fill("app4", &self.app4);
+        fill("node5", &self.node5);
+        fill("agents4", &self.agents4);
+        fill("video5", &self.video5);
+        for (n, set) in self.first.iter().enumerate() {
+            fill(&format!("first{}", n + first::DEPTH), set);
+        }
+        fill("awaited5", &self.awaited5);
+        fill("models5", &self.models5);
+        fill("bulk5", &self.bulk5);
+        fill("typed5", &self.typed5);
+        fill("typed_video5", &self.typed_video5);
+    }
+
+    /// A service started again can have the same path but a different
+    /// cgroup. Its inode is the kernel's cgroup ID on our 64-bit machines.
+    pub fn ids(&self, root: &Path) -> Option<Vec<u64>> {
+        use std::os::unix::fs::MetadataExt;
+        let mut ids = Some(Vec::new());
+        self.groups(|_, paths| {
+            for path in paths.iter().filter(|p| sayable(p)) {
+                let Ok(group) = fs::metadata(root.join(path)) else {
+                    ids = None;
+                    return;
+                };
+                if let Some(found) = &mut ids {
+                    found.push(group.ino());
+                }
+            }
+        });
+        ids
+    }
+}
+
 /// One nft transaction that empties each set and fills it again, so nft
 /// applies all of it or none.
 pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
@@ -408,22 +451,7 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
             );
         }
     };
-    fill("bulk1", &sets.bulk1, true);
-    fill("bulk2", &sets.bulk2, true);
-    fill("bulk4", &sets.bulk4, true);
-    fill("voice2", &sets.voice2, true);
-    fill("app4", &sets.app4, true);
-    fill("node5", &sets.node5, true);
-    fill("agents4", &sets.agents4, true);
-    fill("video5", &sets.video5, true);
-    for (n, set) in sets.first.iter().enumerate() {
-        fill(&format!("first{}", n + first::DEPTH), set, true);
-    }
-    fill("awaited5", &sets.awaited5, true);
-    fill("models5", &sets.models5, true);
-    fill("bulk5", &sets.bulk5, true);
-    fill("typed5", &sets.typed5, true);
-    fill("typed_video5", &sets.typed_video5, true);
+    sets.groups(|name, paths| fill(name, paths, true));
     fill("calling", &sets.calling, false);
     fill("vpns", &local.marks, false);
     fill("vpnlinks", &local.vpn_links, true);
@@ -984,6 +1012,22 @@ mod tests {
     fn a_cgroup_that_isnt_there_is_left_out() {
         let root = tree(&["system.slice"]);
         assert_eq!(read(&root), Sets::default());
+    }
+
+    #[test]
+    fn a_recreated_unit_changes_the_identity_of_the_same_set() {
+        let root = tree(&["app", "first"]);
+        let mut sets = Sets {
+            app4: vec!["app".into()],
+            ..Default::default()
+        };
+        sets.first[0].push("first".into());
+        let ids = sets.ids(&root).expect("both groups");
+        assert_eq!(ids.len(), 2);
+        fs::rename(root.join("first"), root.join("old")).unwrap();
+        assert_eq!(sets.ids(&root), None, "a unit has disappeared");
+        fs::create_dir(root.join("first")).unwrap();
+        assert_ne!(sets.ids(&root).unwrap(), ids, "new group at the old path");
     }
 
     #[test]

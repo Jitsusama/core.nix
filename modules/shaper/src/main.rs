@@ -1142,8 +1142,9 @@ impl Pinner {
             }
             // A listing that failed says nothing of the VPN's flows, so the
             // pairs they hold are kept and no round goes until one answers.
-            let listed = sh(&words(&format!("nft -j list set inet {TABLE} vpn_ends")));
-            if let Some(ends) = listed.ok().as_deref().and_then(pin::ends) {
+            let listed = kernel::flows(TABLE)
+                .or_else(|| sh(&words(&format!("nft -j list set inet {TABLE} vpn_ends"))).ok());
+            if let Some(ends) = listed.as_deref().and_then(pin::ends) {
                 self.pinning.flows(&ends, now);
                 if let Some(end) = self.pinning.ask(&ends, calling, now) {
                     eprintln!("{}", pin::asking(end));
@@ -1649,17 +1650,6 @@ fn place_for_the_call(
     classes::place_typed(sets, typed, call.may_be_on_for_typed());
 }
 
-/// Runs each of `texts` through nft as a transaction of its own, so one
-/// that fails, as a pin's rule the kernel refuses, leaves the others.
-/// Loads each transaction, giving whether the last, the pin's, went.
-fn refill(texts: &[String]) -> bool {
-    let mut went = true;
-    for text in texts {
-        went = transact(text);
-    }
-    went
-}
-
 /// Loads one transaction, saying what nftables refused, and gives
 /// whether it went.
 fn transact(text: &str) -> bool {
@@ -1749,8 +1739,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut shaped: BTreeMap<String, Shaped> = BTreeMap::new();
     let began = Instant::now();
     let mut last_look: Option<Instant> = None;
-    let mut last_fill: Option<Instant> = None;
-    let mut filled = [String::new(), String::new()];
+    let mut filled = classes::refresh::Loaded::default();
     let mut first = first::Heed::default();
     let mut reach = classes::Local::default();
     let mut vpns = Vpns::default();
@@ -1784,8 +1773,8 @@ fn run(options: &Options) -> Result<(), Failure> {
         let now = Instant::now();
         let t = (now - began).as_secs_f64();
         // A slice or unit made a moment ago reaches its set at the next
-        // step. nixos-rebuild loads the table afresh on a switch, empty, so
-        // the sets are also written every few seconds, changed or not.
+        // step. A switch can also empty the table without moving a unit,
+        // so Loaded checks the kernel's generation even for the same sets.
         let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
         if held_anew(&call, most.call_elsewhere(now), now) {
             last_look = None;
@@ -1831,10 +1820,9 @@ fn run(options: &Options) -> Result<(), Failure> {
             classes::transaction(TABLE, &sets, &reach),
             pinner.step(primary.as_ref().and_then(|p| shaped.get(p)), on_a_call, now),
         ];
-        if text != filled || last_fill.is_none_or(|at| now - at >= Duration::from_secs(5)) {
-            last_fill = Some(now);
-            pinner.went(refill(&text));
-            filled = text;
+        let identity = || Some((kernel::generation()?, sets.ids(&options.cgroups)?));
+        if let Some(applied) = filled.apply(now, text, identity, transact) {
+            pinner.went(applied);
         }
         hear_echoes(&echoes, &mut shaped);
         let (house, steady) = most.house(Instant::now());
