@@ -142,6 +142,21 @@ async function parkedHome(over: Partial<PackingParked> = {}) {
 	return { packing, into, said, app, lib, docs, from, lay, scratch };
 }
 
+/** Leaves a done file under {@link PARKED}'s name in `into`, saying `said` of itself. */
+function doneLeft(into: string, said: Record<string, unknown>): void {
+	mkdirSync(into, { recursive: true });
+	writeFileSync(
+		doneFileOf(into, PARKED),
+		JSON.stringify({
+			session: PARKED,
+			quest: QUEST,
+			cwd: "~",
+			trees: [],
+			...said,
+		}),
+	);
+}
+
 /** What `into` holds, or nothing where it was never made. */
 const held = (into: string): string[] =>
 	existsSync(into) ? readdirSync(into).sort() : [];
@@ -320,18 +335,10 @@ describe("a parked session packed with no pi", () => {
 	// marker: a done file saying this very park may be nobody's pack.
 	it("believes no done file that says this very park, and packs the session over it", async () => {
 		const { packing, into } = await parkedHome();
-		mkdirSync(into, { recursive: true });
-		writeFileSync(
-			doneFileOf(into, PARKED),
-			JSON.stringify({
-				session: PARKED,
-				quest: QUEST,
-				cwd: "~",
-				trees: [],
-				landsParked: true,
-				parked: { addresses: ["FORGED"], parkedAt: PARKED_AT },
-			}),
-		);
+		doneLeft(into, {
+			landsParked: true,
+			parked: { addresses: ["FORGED"], parkedAt: PARKED_AT },
+		});
 
 		const whole = await packParked(packing);
 
@@ -370,17 +377,7 @@ describe("a parked session packed with no pi", () => {
 
 	it("goes over a done file an earlier carry left under its name", async () => {
 		const { packing, into } = await parkedHome();
-		mkdirSync(into, { recursive: true });
-		writeFileSync(
-			doneFileOf(into, PARKED),
-			JSON.stringify({
-				session: PARKED,
-				quest: QUEST,
-				cwd: "~",
-				trees: [],
-				at: "2026-12-17T09:00:00.000Z",
-			}),
-		);
+		doneLeft(into, { at: "2026-12-17T09:00:00.000Z" });
 
 		const whole = await packParked(packing);
 
@@ -585,7 +582,7 @@ describe("a parked session started in a checkout no record of the work tool name
 
 		expect(whole, "the session stays for its own carry").toBe(false);
 		expect(failures(home.said), "one line of why").toEqual([
-			expect.stringContaining("couldn't be told to hold nothing of its own"),
+			expect.stringContaining("can't be told without git started in it"),
 		]);
 		expect(held(home.into), "and the handover holds nothing").toEqual([]);
 	});

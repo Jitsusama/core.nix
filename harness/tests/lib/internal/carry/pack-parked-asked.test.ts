@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parkedAsked } from "../../../../lib/internal/carry/pack-parked-asked.ts";
+import { currentProcessIdentity } from "../../../../lib/internal/quest/sessions/process-liveness.ts";
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import {
 	markParked,
@@ -95,13 +96,23 @@ describe("whether a pi runs a session, asked by a parked session's pack", () => 
 		).toBe(false);
 	});
 
-	it("asks this machine's processes after the named session, wherever its record counts its process", () => {
+	// A holder may keep a parked session's pi standing, stopped: its
+	// record's process is then this very one, alive.
+	it("never asks after the named session, though the process its record names stands", () => {
 		const asked = packOf();
+		const standing = {
+			...recordOf(NAMED),
+			process: currentProcessIdentity(),
+		};
 
 		expect(
-			asked.runs(recordOf(NAMED, "pid:[1]")),
-			"the pi that parked it is gone, as its marker says",
+			asked.runs(standing),
+			"it is parked by its marker, whatever process stands",
 		).toBe(false);
+		expect(
+			parkedAsked([QUEST], {}, refuse).runs(standing),
+			"where a carry of the rest would find that process running",
+		).toBe(true);
 	});
 
 	it("counts no session as run for its pid namespace where no pack was asked", () => {
