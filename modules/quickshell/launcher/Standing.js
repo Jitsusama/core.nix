@@ -3,12 +3,17 @@
 // day's AI spend, the agents) reads first as it glances, then as the least
 // that tells Joel something; short of room still, the facts shrink to
 // their glyph alone by collapse rank, lowest first, so each still shows
-// it's there. A glyph never gives way: the marks have first claim on the
-// foot, and what else is there makes room for them (Joel, 2026-10-28: "i
-// want icons to be able to be there as much as possible"). A fact with
-// no glyph, the date, gives way where it would have shrunk, and one with
-// no rank, the time, never does. Apart from the
-// launcher, so tests/answers.qml can hold it in Qt's own engine.
+// it's there. A glyph gives way to nothing but an entry's three keys:
+// the marks have first claim on the foot, and what else is there makes
+// room for them (Joel, 2026-10-28: "i want icons to be able to be there
+// as much as possible"). A fact with no glyph, the date, gives way where
+// it would have shrunk, and one with no rank, the time, stays as the
+// marks do. The one exception is an entry of For You, whose Return, dd
+// and ss say what becomes of it: where those three still lack room
+// beside every mark, the marks give way to them, lowest rank first and
+// the time last (yielded, entryFitted; O3RDTN's ruling of 2026-12-18).
+// Apart from the launcher, so tests/answers.qml can hold it in Qt's own
+// engine.
 .pragma library
 
 // The ways a fact reads, longest first.
@@ -57,6 +62,14 @@ function ranks(facts) {
         .sort((a, b) => a - b);
 }
 
+// The facts `left` with those of `rank` shrunk to their glyph, one with
+// none gone.
+function shrunk(left, rank) {
+    return left
+        .filter((fact) => rankOf(fact) !== rank || fact.sign !== "")
+        .map((fact) => (rankOf(fact) === rank ? Object.assign({}, fact, { way: GLYPH }) : fact));
+}
+
 // Each way the facts can read, longest first: at a glance, then the
 // least, then with each rank shrunk to its glyph, the last of which is
 // the floor.
@@ -66,12 +79,33 @@ function stages(facts) {
     let left = reading(facts, LEAST);
     for (const rank of order) {
         out.push(told(left));
-        left = left
-            .filter((fact) => rankOf(fact) !== rank || fact.sign !== "")
-            .map((fact) => (rankOf(fact) === rank ? Object.assign({}, fact, { way: GLYPH }) : fact));
+        left = shrunk(left, rank);
     }
     out.push(told(left));
     return out;
+}
+
+// What the facts read as past their floor, where marks give way to an
+// entry's three keys: each rank's mark gone in turn, lowest first, then
+// the time and whatever else has no rank, so the last is nothing at
+// all. A rank whose going changes nothing drawn, as the date's, gone
+// already, or the spend's while the agents wear its robot, is no way of
+// its own.
+function yielded(facts) {
+    const order = ranks(facts);
+    const said = drawn => drawn.map(fact => fact.said).join("\u241f");
+    let left = order.reduce((shorter, rank) => shrunk(shorter, rank), reading(facts, LEAST));
+    let last = told(left);
+    const out = [];
+    for (const rank of order) {
+        left = left.filter(fact => rankOf(fact) !== rank);
+        const next = told(left);
+        if (said(next) !== said(last)) {
+            out.push(next);
+            last = next;
+        }
+    }
+    return last.length === 0 ? out : out.concat([[]]);
 }
 
 // The facts as the foot draws them, and which way they read, from the
@@ -80,15 +114,33 @@ function stages(facts) {
 // opened, so a fact growing by a digit flips every fact to its shortest
 // once, and back never while it's open: "3 working" becoming "12
 // working" and back moved the whole foot twice.
-function fittedFrom(facts, fits, from) {
+//
+// `yields` says the marks' giving way (yielded): how many of those ways
+// have `gone` since the launcher opened, which stay gone as a shorter
+// reading does, and whether more `may` now, as on an entry of For You
+// alone. The answer's `gone` is how many have. Counted apart from the
+// way read, since the facts' ranks come and go while it's open, and a
+// way kept as one number would then name a mark gone that never went.
+function fittedFrom(facts, fits, from, yields = { gone: 0, may: false }) {
     const all = stages(facts);
-    const start = Math.min(Math.max(0, from), all.length - 1);
-    for (let stage = start; stage < all.length; stage += 1) {
+    const floor = all.length - 1;
+    const start = Math.min(Math.max(0, from), floor);
+    const past = yielded(facts);
+    const gone = Math.min(Math.max(0, yields.gone), past.length);
+    for (let stage = start; gone === 0 && stage <= floor; stage += 1) {
         if (fits(all[stage])) {
-            return { told: all[stage], stage };
+            return { told: all[stage], stage, gone };
         }
     }
-    return { told: all[all.length - 1], stage: all.length - 1 };
+    if (!yields.may || past.length === 0) {
+        return { told: gone === 0 ? all[floor] : past[gone - 1], stage: floor, gone };
+    }
+    for (let went = Math.max(gone, 1); went < past.length; went += 1) {
+        if (fits(past[went - 1])) {
+            return { told: past[went - 1], stage: floor, gone: went };
+        }
+    }
+    return { told: past[past.length - 1], stage: floor, gone: past.length };
 }
 
 // The keys the foot draws in the room the facts leave them, as `wide`
@@ -108,6 +160,21 @@ function keysFitted(keys, wide, room, yielding = []) {
     }
     const going = yielding.map(one => drawnAt(keys, one)).find(place => place > 0) ?? 1;
     return keysFitted(keys.filter((_, at) => at !== going), wide, room, yielding);
+}
+
+// An entry of For You's keys in the foot: as keysFitted fits them in
+// `rooms.room`, the room every mark and the time leave, while that keeps
+// Return, its d that lasts and its save. Where it would drop one of the
+// three, they alone are fitted in `rooms.most`, the room with no fact
+// drawn, the save going before the d where even that lacks: the marks
+// give way to the three keys that say what becomes of the entry, and
+// to no other, so no key beside them is drawn in the room a mark gave.
+function entryFitted(keys, wide, rooms, yielding) {
+    const fitted = keysFitted(keys, wide, rooms.room, yielding);
+    const three = keys.filter((key, at) => at === 0 || key[LASTS] === true
+        || key[SAVES] === true);
+    return three.every(key => fitted.includes(key)) ? fitted
+        : keysFitted(three, wide, rooms.most, yielding);
 }
 
 // Where among `keys`, past the first, the one that `one` of what gives
