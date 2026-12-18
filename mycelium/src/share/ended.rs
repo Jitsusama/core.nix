@@ -206,11 +206,13 @@ fn take_away_rest(folder: &Path, rest: Vec<PathBuf>) -> io::Result<()> {
     gone.and(restored)
 }
 
-/// `folder` itself, never a link in its place, made writable by its owner
-/// alone, with the mode it had. Its mode is read, set and given back
-/// through the handle, not its path, so a scratch swapped for a link
-/// meanwhile is refused rather than having what the link leads to given
-/// the link's own mode, on Linux open to every user.
+/// `folder` itself, never a link in its place, made writable by its
+/// owner, with the mode it had. Its owner's bits are added to that mode
+/// and none is taken away, so whoever could read it still can while its
+/// entries go. Its mode is read, set and given back through the handle,
+/// not its path, so a scratch swapped for a link meanwhile is refused
+/// rather than having what the link leads to given the link's own mode,
+/// on Linux open to every user.
 fn held_writable(folder: &Path) -> io::Result<(fs::File, fs::Permissions)> {
     use rustix::fs::{Mode, OFlags};
     use std::os::unix::fs::PermissionsExt;
@@ -220,7 +222,7 @@ fn held_writable(folder: &Path) -> io::Result<(fs::File, fs::Permissions)> {
         Mode::empty(),
     )?);
     let mode = handle.metadata()?.permissions();
-    handle.set_permissions(fs::Permissions::from_mode(0o700))?;
+    handle.set_permissions(fs::Permissions::from_mode(mode.mode() | OWNERS))?;
     Ok((handle, mode))
 }
 
@@ -237,12 +239,22 @@ fn remove(path: &Path) -> io::Result<()> {
     make_writable(path).and_then(|()| fs::remove_dir_all(path))
 }
 
-/// `folder` itself writable by its owner, leaving what is in it be.
+/// The bits a folder's owner needs to empty it: to list it, to remove
+/// its entries and to pass through it.
+const OWNERS: u32 = 0o700;
+
+/// `folder` itself writable by its owner, leaving what is in it be. Its
+/// owner's bits are added to the mode it has and none is taken away: a
+/// scratch may be the node's own and worked in through its group by the
+/// account its sessions run as, and where the taking then sticks on a
+/// folder of that account, that account is asked to shed what is left
+/// (`shed`), which it can only in a scratch still open to its group.
 fn owner_writable(folder: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+        let mode = fs::metadata(folder)?.permissions().mode();
+        fs::set_permissions(folder, fs::Permissions::from_mode(mode | OWNERS))?;
     }
     Ok(())
 }
