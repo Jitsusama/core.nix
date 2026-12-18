@@ -30,8 +30,9 @@
  *
  * It needs of the fence an act runs in: `gh` on its path with this
  * machine's sign-in to the host, and the host's API in reach; the
- * package config, to read; the review state folder, to read and
- * write, where it keeps what this road posted; and, where the
+ * package config, to read; the folder `for-machines` in the review
+ * state folder and nothing else of it, to read and write, where it
+ * keeps what this road posted; and, where the
  * person's biddings are to hold a post or their arrangement to let
  * one go, the node's socket; or, where the fence gives none, the two
  * files its row's reader laid, named in PI_REVIEW_BIDDINGS and

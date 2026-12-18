@@ -47,5 +47,19 @@ says and writes it.
   the push named. A row that names repositories holds it to them. The
   bundle is unpacked in a folder of its own.
 
-Each pass and each refusal of the two branch acts is a line of
-`written-for-machines.jsonl` in the review state folder.
+## The Record
+
+What these acts wrote is kept in one folder, `for-machines/` in the
+review state folder, which holds nothing else and is made by the
+write that first needs it (`../posted.ts` says where):
+
+- **`posted.jsonl`**: each review posted, its line written before the
+  post.
+- **`written.jsonl`**: each pass and each refusal of the two branch
+  acts.
+
+The folder is their own so that a node running one of these programs
+in a fence can let it write there and nowhere else. A node lets a
+fenced act write whole folders, and the review state folder also
+holds the councils' ledgers and the record a session's own post is
+held by, which no act fed by another machine may write.

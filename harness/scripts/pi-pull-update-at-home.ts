@@ -27,8 +27,8 @@
  *
  * It needs of the fence an act runs in: `gh` on its path with this
  * machine's sign-in to the host, and the host's API in reach; and the
- * review state folder, to write, where every pass and refusal is a
- * line.
+ * folder `for-machines` in the review state folder, to write, where
+ * every pass and refusal is a line. It writes nothing else there.
  *
  * It ends 0 with its answer; 3 where its words or the page are in no
  * shape it reads; 4 where the pull is not open or its branch moved
