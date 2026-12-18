@@ -1,9 +1,11 @@
 //! A day of the network's figures, one line a minute, kept beside the
 //! record in `$XDG_STATE_HOME/net/day.jsonl` so net can say what changed
 //! over the day and not only what is. Only figures that climb or swing
-//! are kept: what each of the modem's channels lost beyond repair, and
-//! each radio's busy share. A line that doesn't parse is skipped, so a
-//! half-written last line after a crash costs one minute, not the day.
+//! are kept: what each of the modem's channels lost beyond repair, each
+//! radio's busy share, and what each thermostat that answered read and
+//! was set to (`thermostat_day`). A line that doesn't parse is skipped,
+//! so a half-written last line after a crash costs one minute, not the
+//! day.
 //! What the day says is filled in beside the record here (`recall`); the
 //! concerns that say it are worked out after, in src/room.rs.
 //!
@@ -20,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::model::{Channel, Modem, Network};
 use crate::record;
 use crate::sources::modem;
+use crate::thermostat_day::{self, Reading};
 
 /// How far back the day reaches.
 pub const DAY: u64 = 24 * 60 * 60;
@@ -40,7 +43,7 @@ const SLACK: u64 = 60 * 60;
 const RECENT: u64 = 5 * 60;
 
 /// The network's swinging figures at one moment.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Moment {
     pub at: u64,
     /// When the modem last started, by net's clock: the moment less the
@@ -50,6 +53,10 @@ pub struct Moment {
     pub modem_started: Option<u64>,
     pub lost: Vec<Lost>,
     pub busy: Vec<Busy>,
+    /// Each thermostat that answered this minute; a line kept before net
+    /// kept them, or in a minute none answered, has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thermostats: Vec<Reading>,
 }
 
 /// What one of the modem's downstream channels had lost beyond repair.
@@ -141,11 +148,17 @@ impl Moment {
                 })
             })
             .collect();
+        let thermostats = network
+            .devices
+            .iter()
+            .filter_map(|device| Reading::of(&device.id, device.thermostat.as_ref()?))
+            .collect();
         Self {
             at: network.collected_at,
             modem_started,
             lost,
             busy,
+            thermostats,
         }
     }
 }
@@ -194,8 +207,9 @@ pub fn keep(file: &Path, moment: &Moment) -> io::Result<()> {
 }
 
 /// Fills in what the day's readings say beside the record: what the
-/// modem's channels lost lately, and each radio's busiest reading and
-/// when. The concerns that say them are worked out after it.
+/// modem's channels lost lately, each radio's busiest reading and when,
+/// and each thermostat's day. The concerns that say them are worked out
+/// after it.
 pub fn recall(network: &mut Network, day: &[Moment]) {
     let now = network.collected_at;
     for device in &mut network.devices {
@@ -219,6 +233,9 @@ pub fn recall(network: &mut Network, day: &[Moment]) {
                 .max_by_key(|(pct, at)| (*pct, std::cmp::Reverse(*at)));
             radio.busiest_pct = busiest.map(|(pct, _)| pct);
             radio.busiest_at = busiest.map(|(_, at)| at);
+        }
+        if let Some(thermostat) = device.thermostat.as_mut() {
+            thermostat.day = thermostat_day::day(&device.id, thermostat, day, now);
         }
     }
 }
@@ -395,6 +412,7 @@ mod tests {
                 radio: "5 GHz high".into(),
                 pct: 40,
             }],
+            thermostats: Vec::new(),
         }
     }
 

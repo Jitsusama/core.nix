@@ -18,7 +18,7 @@ mod thermostat;
 pub use lock::Lock;
 pub use offline::Offline;
 pub use television::{ScreenApp, Television};
-pub use thermostat::{RoomSensor, Thermostat};
+pub use thermostat::{Day, Held, RoomSensor, Span, Thermostat};
 
 /// The schema the record names, so a reader can tell it can read it.
 pub const SCHEMA: &str = "net.network/1";

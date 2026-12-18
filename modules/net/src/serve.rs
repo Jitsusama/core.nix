@@ -58,7 +58,7 @@ use crate::home::act::{self, ASK};
 use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::homekit::heard::Reading;
-use crate::model::{Network, SourceState, Television};
+use crate::model::{Network, SourceState, Television, Thermostat};
 use crate::sources::homekit::figures;
 
 /// The daemon as its clients know it.
@@ -260,7 +260,10 @@ impl Served {
             // read-back, so a tie is before.
             let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
             if kept {
-                *said = figures(reading, said.answering);
+                *said = Thermostat {
+                    day: said.day.take(),
+                    ..figures(reading, said.answering)
+                };
             }
             kept
         });
@@ -307,8 +310,14 @@ impl Served {
         };
         match mend {
             // A pairing forgotten since the act found it isn't put back.
+            // Its day stays as the round worked it out: an act changes what
+            // it reads now, not what it read before.
             Mend::Thermostat(reading) if device.thermostat.is_some() => {
-                device.thermostat = Some(figures(&reading, true));
+                let day = device.thermostat.take().and_then(|said| said.day);
+                device.thermostat = Some(Thermostat {
+                    day,
+                    ..figures(&reading, true)
+                });
                 held.set.insert(id.to_owned(), *reading);
             }
             Mend::Thermostat(_) => return,

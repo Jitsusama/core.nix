@@ -7,7 +7,8 @@ use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
 use super::{Control, Kind, Place, away, entry, ink_low, line, places, word};
-use crate::model::{Device, Network, Printer, Television, Thermostat};
+use crate::history::DAY;
+use crate::model::{Day, Device, Held, Network, Printer, Span, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
 fn ago(now: u64, then: u64) -> String {
@@ -288,8 +289,81 @@ fn thermostat_figures(thermostat: &Thermostat) -> Vec<(String, Option<String>)> 
     figures
 }
 
-/// `home devices NAME`: its controls first, then what it says now, then
-/// where it is on the network.
+/// How long something lasted, for a person, or `not at all`.
+fn lasted(seconds: u64) -> String {
+    if seconds == 0 {
+        return "not at all".to_owned();
+    }
+    time::span(seconds)
+}
+
+/// A figure's day, its lowest then its highest, each with how long ago it
+/// first read so: `lowest 19.8°C 9 h ago, highest 22.4°C 2 h ago`.
+fn ranged(span: &Span, now: u64, said: impl Fn(f64) -> String) -> String {
+    format!(
+        "lowest {} {}, highest {} {}",
+        said(span.low),
+        ago(now, span.low_at),
+        said(span.high),
+        ago(now, span.high_at)
+    )
+}
+
+/// A setting it held, as `set_to` words what it's set to now, and for how
+/// long: `heat to 21.0°C for 18 h`.
+fn held(held: &Held) -> String {
+    let point = |point: Option<f64>| point.map_or_else(|| "not said".to_owned(), degrees);
+    let setting = match held.mode.as_deref() {
+        Some(mode @ ("heat" | "cool")) => format!("{mode} to {}", point(held.target_c)),
+        Some("auto") => format!(
+            "auto, {} to {}",
+            point(held.heat_below_c),
+            point(held.cool_above_c)
+        ),
+        Some(mode) => mode.to_owned(),
+        None => "no mode said".to_owned(),
+    };
+    format!("{setting} for {}", time::span(held.held_s))
+}
+
+/// How long net has been reading the house that it can say a day of, from
+/// five minutes short of a day, since the day file reaches back a day at
+/// most and a minute or two can be missed: within that it's a day.
+const ALMOST_A_DAY: u64 = DAY - 5 * 60;
+
+/// A thermostat's last day, from net's own readings: how far back they
+/// reach, its temperature's and humidity's lowest and highest, how long
+/// it heated and cooled, and each setting it held, longest first.
+fn day_block(day: &Day, now: u64, pen: &Pen, room: Room) -> Vec<String> {
+    let over = if day.over_s >= ALMOST_A_DAY {
+        "the last day".to_owned()
+    } else {
+        format!("the last {}", time::span(day.over_s))
+    };
+    let temperature = day
+        .temperature_c
+        .as_ref()
+        .map(|span| ranged(span, now, degrees));
+    let humidity =
+        (day.humidity.as_ref()).map(|span| ranged(span, now, |humidity| format!("{humidity:.0}%")));
+    let heating = lasted(day.heating_s);
+    let cooling = lasted(day.cooling_s);
+    let settings: Vec<String> = day.settings.iter().map(held).collect();
+    let mut facts = vec![
+        ("over", Some(over.as_str())),
+        ("temperature", temperature.as_deref()),
+        ("humidity", humidity.as_deref()),
+        ("heating", Some(heating.as_str())),
+        ("cooling", Some(cooling.as_str())),
+    ];
+    facts.extend(settings.iter().map(|said| ("held", Some(said.as_str()))));
+    let mut block = vec![pen.label("day")];
+    block.extend(known(&facts, pen, room));
+    block
+}
+
+/// `home devices NAME`: its controls first, then what it says now, then a
+/// thermostat's day, then where it is on the network.
 pub fn device(
     network: &Network,
     place: &Place,
@@ -345,6 +419,13 @@ pub fn device(
     let mut block = vec![pen.label("now")];
     block.extend(known(&facts, pen, room));
     blocks.push(block);
+    let day = device
+        .thermostat
+        .as_ref()
+        .and_then(|thermostat| thermostat.day.as_ref());
+    if let (Kind::Thermostat, Some(day)) = (place.kind, day) {
+        blocks.push(day_block(day, now, pen, room));
+    }
     let shown = entry(network, device);
     let address = device.addresses.first().map(String::as_str);
     let mut block = vec![pen.label("network")];

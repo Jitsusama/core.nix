@@ -10,6 +10,9 @@ use daemon_serve::asks::Ask;
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
 use crate::model::{Role, ScreenApp, Thermostat};
 
+#[path = "serve_home_day_tests.rs"]
+mod day;
+
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
 /// When the golden record read its thermostat.

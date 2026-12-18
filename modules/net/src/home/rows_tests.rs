@@ -4,6 +4,9 @@
 
 use super::*;
 
+#[path = "rows_day_tests.rs"]
+mod day;
+
 /// The golden record, its thermostat heating to 22°C and its TV on.
 fn network() -> Network {
     serde_json::from_str(include_str!("../../tests/network.json")).expect("the record reads")

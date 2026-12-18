@@ -86,7 +86,8 @@ thermostat are net's alone, and `eero` keeps only what's eero's.
   radio's `busiest_pct` and `busiest_at`, and the modem's `lately_s` with
   each downstream channel's `lost_lately`, counted from the earliest
   reading since the modem last started and only once that reaches back an
-  hour. The busy and lost concerns say them when they're known.
+  hour. The busy and lost concerns say them when they're known. And a
+  thermostat's `day`.
 
 A figure keeps its unit in its key (`speed_mbps`, `power_dbmv`, `up_s`),
 and one a source doesn't give is `null`, never a guess. The day's figures
@@ -123,8 +124,8 @@ watch is told only what moved:
 The record's `collected_at` isn't served: a device and a source carry
 their own `read_at`, and the internet its `measured_at`. Health says each
 source's state, with its reason when it isn't answering.
-Each minute it also appends the figures that swing, each channel's losses
-and each radio's busy share, to `$XDG_STATE_HOME/net/day.jsonl`, and
+Each minute it also appends the figures that swing to
+`$XDG_STATE_HOME/net/day.jsonl`, and
 reads the last day of them back before writing the record. The file is
 trimmed to the day about once an hour, through `day.jsonl.new` and a
 rename, and a line that doesn't parse is skipped, so a crash costs a
@@ -416,9 +417,10 @@ Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it; `SKILL.md` teaches it
 to pi. `home` typed bare, or `home devices`, lists each device in the
-record, as `net status` shows the network; `home devices
-NAME` shows one, its controls first, then what it says now, then its entry on the network (`net
-devices NAME`), whose page ends with the line back to its place;
+record, as `net status` shows the network; `home devices NAME` shows
+one, its controls first, then what it says now, then a thermostat's
+day, then its entry on the network (`net devices NAME`), whose page
+ends with the line back to its place;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
