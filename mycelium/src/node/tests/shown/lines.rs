@@ -160,6 +160,12 @@ async fn a_typed_line_leaves_a_machine_only_from_a_session_shown_to_be_its_realm
         kinds::HOLDS.contains(&"leaves"),
         "and no served file may take the kind"
     );
+    // That end sends the line only once this watch says it may leave,
+    // so the kind is built each second however many marks it holds.
+    assert!(
+        daemon::Holds::built(&shared).is_some_and(|built| !built.rests(kinds::LEAVES)),
+        "and its builds never rest the kind longer than a window, however costly"
+    );
 }
 
 // Who a line is judged by is the name it was said under. One only

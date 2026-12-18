@@ -86,6 +86,19 @@ pub struct Built {
 }
 
 impl Built {
+    /// One whose `kinds` never rest longer than [`BETWEEN_SENDS`].
+    #[must_use]
+    pub fn unrested(_kinds: &'static [&'static str]) -> Self {
+        Self::default()
+    }
+
+    /// Whether `kind` rests longer than [`BETWEEN_SENDS`] where its
+    /// builds are costly.
+    #[must_use]
+    pub fn rests(&self, _kind: &str) -> bool {
+        true
+    }
+
     /// The moment a watch woken now asks at: the one the watches woken
     /// before it wait for, of whatever kind, while that is still to come,
     /// else [`BETWEEN_SENDS`] from now. So no watch asks later than
@@ -426,24 +439,48 @@ mod tests {
     // kind four seconds, were the wait counted.
     #[tokio::test(start_paused = true)]
     async fn a_build_kept_waiting_rests_its_kind_no_longer() {
-        let kind = "kept-waiting";
-        let holds = One(kind, Duration::ZERO, Duration::from_millis(3));
-        let built = Built::default();
+        let holds = One("kept-waiting", Duration::ZERO, Duration::from_millis(3));
+        assert_eq!(
+            asked_each_window(&Built::default(), &holds).await,
+            (Some((4, 4)), BETWEEN_SENDS),
+            "four builds for four asks, and the count says it rests a window"
+        );
+    }
+
+    /// Asks `built` for `holds`'s kind at a new change in each of four
+    /// windows, none of which is to find the kind resting: how often
+    /// it was asked for and built, and the rest the count says of it.
+    async fn asked_each_window(built: &Built, holds: &One) -> (Option<(u64, u64)>, Duration) {
+        let kind = holds.0;
         for told in 1..=4 {
-            let given = built.records(&holds, kind, told).expect("held");
+            let given = built.records(holds, kind, told).expect("held");
             assert!(
                 given.until.is_none(),
                 "it is built anew each window, as a kind cheap to build is: build {told}"
             );
             tokio::time::advance(BETWEEN_SENDS).await;
         }
+        let rests = Building::of_process().taken()[kind].rests;
+        (asks_and_builds(kind), rests)
+    }
+
+    // Not every watch is a viewer's. An end of a link that runs apart
+    // from its node sends a line its person typed only once a watch
+    // of the node's marks says it may leave, and a rest of that kind
+    // is a wait he would feel. A daemon names such a kind, and it is
+    // built each window however costly its builds.
+    #[tokio::test(start_paused = true)]
+    async fn a_kind_named_as_never_resting_is_built_each_window_however_costly() {
+        let kind = "waited-on-to-act";
+        let holds = One(kind, Duration::from_millis(2), Duration::ZERO);
+        let built = Built::unrested(&["waited-on-to-act"]);
+        assert!(!built.rests(kind), "the kind named is said not to rest");
+        assert!(built.rests("another"), "and no other kind");
         assert_eq!(
-            (
-                asks_and_builds(kind),
-                Building::of_process().taken()[kind].rests
-            ),
+            asked_each_window(&built, &holds).await,
             (Some((4, 4)), BETWEEN_SENDS),
-            "four builds for four asks, and the count says it rests a window"
+            "four builds of 2 ms for four asks, where three would rest another kind \
+             three seconds, and the count says it rests a window"
         );
     }
 
