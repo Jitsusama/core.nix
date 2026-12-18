@@ -3606,10 +3606,30 @@ doesn't change sends no new pass, and one whose pass went unnamed
 for a day finds it taken away: a lay asked after that answers why,
 with `whole_next`.
 
+A pass dropped may leave its hypha held here for nothing. A machine
+that takes a pass ahead of a hypha it holds nothing of holds the
+hypha on `from`'s own word, one of the 32 it holds on one machine's
+word. So once a drop, one `from` asked or one this node ran by
+itself, answers that it dropped, the node asks its share to let the
+hypha go, in a task apart from the drop's own ask. The share lets it
+go where nothing stands of the hypha here but what a pass leaves:
+the mark of that word, the ahead files in `from`'s own folder of the
+handover, and folders that hold nothing. The node asks only where
+its book keeps no other session's pass of that hypha from that
+machine, since each ahead file there goes with the hold. Where the
+share holds more of the hypha, it stays held and the log says what,
+`carry: QUEST is held on FROM's own word still: this machine holds
+WHAT`.
+
 KNOWN WRONG: a node whose state folder is lost keeps no word of the
 passes it laid and takes none of them away. A start of the session
 that comes while its drop runs is kept from the folder only by what
-`pi-carry` holds of it while it places or drops one.
+`pi-carry` holds of it while it places or drops one. A session whose
+ahead file crossed, with no part here and no lay asked, is in no
+book: a drop of another session's pass of that hypha and machine
+takes its ahead file with the hold, and its next pass sends the file
+again. A letting go the share couldn't end is asked again only by
+the next drop of that hypha and machine.
 
 KNOWN WRONG: the node reads that the session neither stands nor
 starts here once, before the run, and holds no start of it behind

@@ -253,6 +253,7 @@ impl<S: Store> Shared<S> {
         };
         let reply = self.laid_now(&asked, &from).await;
         running.answered(&reply);
+        self.let_go_after(&asked, &from, &reply);
         self.unfollowed_taken_after(&asked, &from);
         reply
     }
