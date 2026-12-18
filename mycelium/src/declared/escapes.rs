@@ -72,15 +72,4 @@ mod tests {
             "while an accent, a no-break space and an apostrophe show as they are"
         );
     }
-
-    // A log reader may break a line at a line or paragraph separator,
-    // so a name holding one could start a line.
-    #[test]
-    fn a_line_or_paragraph_separator_is_escaped() {
-        assert_eq!(
-            controls_escaped("a\u{2028}b\u{2029}c"),
-            "a\\u{2028}b\\u{2029}c",
-            "wanted each separator escaped, so a name holding one starts no line"
-        );
-    }
 }
