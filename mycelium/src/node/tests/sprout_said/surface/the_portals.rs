@@ -253,3 +253,55 @@ async fn a_mac_whose_kernel_tells_nothing_of_a_process_drops_the_surface_portal(
         "wanted it said that a Mac's kernel names no program"
     );
 }
+
+// The portal is proved for its own word alone: the declared program
+// in a terminal that says another surface asks, as the launcher, is
+// dropped as any process in that scope is, and nothing is said of
+// the portal.
+#[tokio::test]
+async fn the_portals_program_is_proved_for_no_word_but_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    portal_asks(&dir);
+    assert_eq!(
+        dropped_for(&said_of(&skiff, &dir, Some("launcher")).await),
+        in_the_window(),
+        "wanted the launcher's word dropped of the portal's program"
+    );
+}
+
+// On Linux a portal asks through the agents' daemon, which proves
+// it in a window of the person's and says its word to the node. That
+// road stands as it was on a machine that declares its portal too:
+// the word is proved of the daemon in its unit, the log naming it.
+#[tokio::test]
+async fn the_surface_portal_said_through_the_program_that_proves_surfaces_is_proved_by_its_unit() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    declaring_its_portal(&dir, true);
+    assert_eq!(
+        said_of(&skiff, &dir, Some("portal")).await,
+        [format!(
+            "a sprout is asked by the surface portal: its asker runs in the unit {UNIT} as the \
+             program this machine declares as proving its surfaces"
+        )],
+        "wanted the daemon's word of the portal proved by its unit, as before"
+    );
+}
+
+// An agent's process is told by other marks, and its word of the
+// portal is weighed no further than its word of any surface.
+#[tokio::test]
+async fn the_surface_portal_said_by_an_agents_process_is_dropped_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Agent(crate::declared::Kind::Fence));
+    portal_asks(&dir);
+    assert_eq!(
+        portal_dropped_for(&said_of(&skiff, &dir, Some("portal")).await),
+        "its asker is an agent's process",
+        "wanted an agent's word dropped as an agent's"
+    );
+}
