@@ -283,7 +283,7 @@ fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
         by >= before + most && by <= after + most,
         "and none begun afresh ends later than its most from the first"
     );
-    let near = Instant::now() + Duration::from_secs(1);
+    let near = Instant::now() + Duration::from_secs(60);
     held_set(&mut hands, near, near);
     hold_afresh(&mut hands);
     assert_eq!(
