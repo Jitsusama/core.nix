@@ -1394,6 +1394,8 @@ mod tests {
 
     use super::*;
 
+    mod rate_told;
+
     /// Six thousand bytes a minute: a hundred a second.
     const RATE: u64 = 6_000;
 
