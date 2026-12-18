@@ -215,6 +215,12 @@ describe("whose code a frame runs", () => {
 		[at(join(ROOT, "extensions/quest-workflow/index.ts")), "quest-workflow"],
 		[at(join(ROOT, "packs/browser/index.ts")), "browser"],
 		[at(join(ROOT, "lib/core/work/memory.ts")), "the harness's lib"],
+		[
+			at(join(ROOT, "built/extensions/quest-workflow/index.js")),
+			"quest-workflow",
+		],
+		[at(join(ROOT, "built/chunks/panel-Dx1.js")), "the harness's built"],
+		[at(join(ROOT, "built/lib/guardian/index.js")), "the harness's built"],
 		[at(join(ROOT, "node_modules/yaml/dist/a.js")), "yaml"],
 		[at("/x/node_modules/@earendil-works/pi-tui/dist/a.js"), "pi"],
 		[at("/x/lib/node_modules/pi-monorepo/dist/a.js"), "pi"],
@@ -237,6 +243,7 @@ describe("whose code a frame runs", () => {
 		[`${INSTALL}/current/extensions/mesh-workflow/index.ts`, "mesh-workflow"],
 		[`${INSTALL}/versions/def/packs/browser/index.ts`, "browser"],
 		[`${INSTALL}/current/host/screen/screens.ts`, "the harness's host"],
+		[`${VERSION}/built/extensions/mesh-workflow/index.js`, "mesh-workflow"],
 		[`${VERSION}/node_modules/yaml/dist/a.js`, "yaml"],
 		[`${INSTALL}/retired/abc/extensions/x/index.ts`, "other"],
 	])("under an install, %s is %s's", (path, owner) => {
