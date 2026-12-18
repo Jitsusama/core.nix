@@ -229,8 +229,9 @@ brings "$(ahead id-skiff.scratch.tar '[{"path": "big.bin", "why": "w"}]')"
 ends 0 "$case"
 never_says "STOPS" "$case"
 says "moved skiff to osprey in" "$case"
-closes "of skiff's scratch the archive is still to land on osprey, where the session's pi \
-lays it (0 files, 0 bytes laid there)" "$case"
+closes "of skiff's scratch the archive is still to land on osprey (0 files, 0 bytes laid \
+there): the session's pi lays it as a turn of the session next begins there, and a later run \
+here ends the row kept of it" "$case"
 closes "of skiff's scratch, $may: id-skiff.scratch.tar ($absent)" "$case"
 closes "of skiff's scratch, $may: big.bin (w)" "$case"
 row skiff id-skiff.scratch.tar "stayed: $absent"
@@ -250,6 +251,10 @@ ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "$case"
 # Any other archive it names is no word that its own follows: another
 # session's, one it says stays by design, and one named past the
 # sixty-four paths that are read stop the run as a scratch not laid.
+# So does its own where it landed and wasn't laid, which no pi reads
+# again by itself; where only its packing's list names it, which is
+# the done file's word and a fenced command's to write; and a scratch
+# that went in parts, whose row no later run ends.
 stops_at() {
 	case="a scratch not laid that names $1"
 	brings "$2"
@@ -263,6 +268,17 @@ stops_at "another session's archive" "$(ahead id-tern.scratch.tar)"
 stops_at "a file under a folder named as its archive is" "$(ahead notes/id-skiff.scratch.tar)"
 stops_at "its archive as one that stays by design" \
 	"$(jq -c '.stayed[0].needed = false' <<<"$(ahead id-skiff.scratch.tar)")"
+stops_at "its archive as one that stays by design, beside a count that doesn't read" \
+	"$(jq -c '.stayed[0].needed = false | .stayedNeeded = "many"' <<<"$(ahead id-skiff.scratch.tar)")"
+stops_at "its archive as one that landed and wasn't laid" \
+	"$(jq -c '.stayed[0].why = "the laying failed (ENOSPC: no space left on device)"' \
+		<<<"$(ahead id-skiff.scratch.tar)")"
+stops_at "its archive only among what its packing left" "$(jq -nc --arg why "$absent" '
+	{laid: false, files: 0, bytes: 0, stayed: [],
+		packed: {stayed: [{path: "id-skiff.scratch.tar", why: $why}]}}')"
+stops_at "its parts as still to come" "$(jq -nc '
+	{laid: false, files: 0, bytes: 0, stayed: [{path: "bulk/kestrel/",
+		why: "its parts aren\u0027t all here yet, 2 of them"}]}')"
 stops_at "its archive past the paths that are read" "$(jq -nc --arg why "$absent" '
 	{laid: false, files: 0, bytes: 0, stayed: ([range(1; 65) | {path: "p\(.)", why: "w"}]
 		+ [{path: "id-skiff.scratch.tar", why: $why}])}')"

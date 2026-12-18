@@ -6,7 +6,7 @@
  * by a clock sized for the 64 MiB a carry's file was held to.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -181,13 +181,17 @@ describe("when an arrival gives up on the files its done file names", () => {
 			least: 10 * MINUTE,
 			owed: 100 * MIB,
 			most: 120 * MIB,
-			alone: "others" as const,
+			alone: { others: 100 * MIB },
 		};
 
 		expect(waitsUntil(slow), "20 MiB in four minutes").toEqual({
 			until: 44 * MINUTE,
 			longest: false,
 		});
+		expect(
+			waitsUntil({ ...slow, owed: 549 * MIB, most: 569 * MIB }),
+			"no longer for a 449 MiB archive lacked beside them",
+		).toEqual({ until: 44 * MINUTE, longest: false });
 		expect(
 			waitsUntil({ ...slow, known: 3 * MINUTE }),
 			"20 MiB in the minute since its done file read",
@@ -228,10 +232,12 @@ describe("when an arrival gives up on the files its done file names", () => {
 });
 
 describe("what an arrival comes without", () => {
-	const read = () => {
+	const read = (changed: Record<string, unknown> = {}) => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, QUEST, undefined, true);
 		const file = doneFileOf(handoverOf(workspaces, QUEST, HERE), SESSION);
+		const wrote = JSON.parse(readFileSync(file, "utf8"));
+		writeFileSync(file, JSON.stringify({ ...wrote, ...changed }));
 		const handover = readHandover(file);
 		if (handover === undefined) throw new Error(`${file} doesn't read`);
 		return handover;
@@ -239,12 +245,28 @@ describe("what an arrival comes without", () => {
 
 	// What lays an archive that lands later takes no bundle, so the
 	// two are told apart: only the archive alone is left to follow.
-	it("is the archive of its scratch where that is all it lacks, and its trees' other branches where one is among what it lacks", () => {
-		const handover = read();
+	// The bundles' own bytes are what their wait is paced by, so an
+	// archive lacked beside them buys them no longer.
+	it("is the archive of its scratch where that is all it lacks, and its trees' other branches with their bytes where one is among what it lacks", () => {
+		const sizes = { [ARCHIVE]: 449 * MIB, [OTHERS]: 2 * MIB };
+		const handover = read({ sizes });
 
 		expect(comesWithout(handover, [ARCHIVE])).toBe("archive");
-		expect(comesWithout(handover, [OTHERS])).toBe("others");
-		expect(comesWithout(handover, [ARCHIVE, OTHERS])).toBe("others");
+		expect(comesWithout(handover, [OTHERS])).toEqual({ others: 2 * MIB });
+		expect(comesWithout(handover, [ARCHIVE, OTHERS])).toEqual({
+			others: 2 * MIB,
+		});
+		expect(comesWithout(read(), [OTHERS]), "sized by none").toEqual({
+			others: 0,
+		});
+	});
+
+	// A fenced command can write a done file, and one may name its
+	// log as its archive is named.
+	it("is nothing where the file it lacks is its log or a tree's too, by the one name", () => {
+		const handover = read({ sessionFile: ARCHIVE });
+
+		expect(comesWithout(handover, [ARCHIVE])).toBe(false);
 	});
 
 	it("is nothing where it lacks nothing, or its log or a tree is among what it lacks", () => {

@@ -5,7 +5,7 @@
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	branchesArrive,
@@ -642,34 +642,42 @@ describe("the other local branches of a tree that arrives", () => {
 		});
 	});
 
-	// Nothing takes their bundle where it lands later, and a share
-	// sends files side by side: a 20 MiB log four minutes in coming
-	// says a 100 MiB bundle is far from across a minute later.
-	it("are waited for at the pace its session's file came at, and made, where a slow share brings their bundle half an hour on", async () => {
-		const { from } = await carriedWithBranches();
-		const bundle = treeIn(from).others?.bundle ?? "-";
-		const done = JSON.parse(readFileSync(doneIn(from), "utf8"));
-		const log: string = done.sessionFile;
-		const sizes = { ...done.sizes, [log]: 20 * MIB, [bundle]: 100 * MIB };
-		writeFileSync(doneIn(from), JSON.stringify({ ...done, sizes }));
-		const lands = heldBack(from, [log, bundle]);
-		const clock = fakeClock((now) => {
-			if (now === 4 * 60_000) lands(log);
-			if (now === 30 * 60_000) lands(bundle);
-		});
+	// Nothing takes their bundle where it lands later. The pace is from
+	// when the done file read, a minute in: a 20 MiB log four minutes in
+	// coming gives 100 MiB forty more, where the start's pace gives fifty.
+	it.each([
+		["made, where a slow share brings their bundle", 30, 30, /4 made here/],
+		["given up on, where it never comes", -1, 45, /2 not made/],
+	])(
+		"are waited for at the pace its session's file came at, and %s",
+		async (_, at, ends, branches) => {
+			const { from } = await carriedWithBranches();
+			const bundle = treeIn(from).others?.bundle ?? "-";
+			const file = basename(doneIn(from));
+			const done = JSON.parse(readFileSync(doneIn(from), "utf8"));
+			const log: string = done.sessionFile;
+			const sizes = { ...done.sizes, [log]: 20 * MIB, [bundle]: 100 * MIB };
+			writeFileSync(doneIn(from), JSON.stringify({ ...done, sizes }));
+			const lands = heldBack(from, [file, log, bundle]);
+			const clock = fakeClock((now) => {
+				if (now === 60_000) lands(file);
+				if (now === 5 * 60_000) lands(log);
+				if (now === at * 60_000) lands(bundle);
+			});
 
-		const { whole, said } = await arriveAt(
-			folder(made, "arriving"),
-			from,
-			clock,
-		);
+			const { whole, said } = await arriveAt(
+				folder(made, "arriving"),
+				from,
+				clock,
+			);
 
-		expect(whole, "the arrival is whole").toBe(true);
-		expect(clock.now(), "it took the bundle up as it came").toBe(30 * 60_000);
-		expect(said.find((line) => line.kind === "tree")).toMatchObject({
-			branches: "Its other local branches: 4 made here, 1 here already.",
-		});
-	});
+			expect(whole, "the arrival is whole").toBe(true);
+			expect(clock.now(), "when it went on").toBe(ends * 60_000);
+			expect(said.find((line) => line.kind === "tree")).toMatchObject({
+				branches: expect.stringMatching(branches),
+			});
+		},
+	);
 
 	it("passes on which stayed where it left as its done file's own words, on one line, bounded and in quotes they can't close", async () => {
 		const { origin, from } = await carriedWithBranches();
