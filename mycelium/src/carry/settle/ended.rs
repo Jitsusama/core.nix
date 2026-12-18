@@ -34,8 +34,9 @@
 //!
 //! A mark is written where none stands that reads, or where a carry
 //! waited on was ordered after the time it holds, and at no other try;
-//! whole, aside, and moved into place, with nothing synced, since one
-//! lost to a machine stopped part way is laid again by the next try.
+//! whole, in a file aside of that writing's own, and moved into place,
+//! with nothing synced, since one lost to a machine stopped part way
+//! is laid again by the next try.
 //! It is taken away by the try that finds no carry waited on, as when
 //! each is answered for good, the week has passed or the handover is
 //! gone. No more than [`MARKS_MOST`] stand: past that none is laid, and
@@ -46,6 +47,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
@@ -120,10 +122,15 @@ fn mark_of(state: &Path, quest: &str) -> Option<PathBuf> {
     named.then(|| state.join(MARKS).join(format!("{quest}.jsonl")))
 }
 
-/// What the mark at `mark` holds: none where no file is there, where it
-/// can't be read, or where what is read of it, its first [`MARK_MOST`]
-/// bytes, says no time.
+/// What the mark at `mark` holds: none where no plain file is there,
+/// where it can't be read, or where what is read of it, its first
+/// [`MARK_MOST`] bytes, says no time.
 fn mark_read(mark: &Path) -> Option<Mark> {
+    // Only a plain file is opened: a pipe at the name would hold its
+    // reader, the node's look among them, until something wrote to it.
+    if !fs::symlink_metadata(mark).ok()?.is_file() {
+        return None;
+    }
     let mut held = Vec::new();
     let file = File::open(mark).ok()?;
     file.take(MARK_MOST).read_to_end(&mut held).ok()?;
@@ -149,15 +156,22 @@ fn standing(folder: &Path) -> usize {
         .count()
 }
 
+/// How many marks this process has written aside ([`put`]).
+static ASIDES: AtomicU64 = AtomicU64::new(0);
+
 /// Puts `whole` in the place of `mark`, its folder made where it isn't
 /// yet: written aside, for its own account alone, and moved in, so a
 /// reader finds the mark that stood, this one or none, never half.
-/// Neither the file nor its folder is synced.
+/// The file aside is named for this process and this writing, so two
+/// ends that hold one hypha's scratch at once, in one process or two,
+/// write no file between them. Neither the file nor its folder is
+/// synced.
 fn put(mark: &Path, whole: &[u8]) -> io::Result<()> {
     if let Some(folder) = mark.parent() {
         fs::create_dir_all(folder)?;
     }
-    let aside = mark.with_extension("jsonl.new");
+    let (process, writing) = (std::process::id(), ASIDES.fetch_add(1, Ordering::Relaxed));
+    let aside = mark.with_extension(format!("jsonl.{process}-{writing}.new"));
     let mut made = OpenOptions::new();
     made.write(true).create(true).truncate(true).mode(0o600);
     let written = made
