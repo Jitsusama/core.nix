@@ -772,8 +772,17 @@ fn tried(record: &Value) -> Option<Value> {
 /// system doesn't carry yet (carried.rs): it stays in Landed, named as
 /// it will be, but waits for the switch that brings it, since a line
 /// tried before then fails (WCJQSG, 2026-11-13). Its `try` record goes
-/// too, so it isn't shown as coming either.
-pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
+/// too, so it isn't shown as coming either. What these rows then hold
+/// off To Try, by kind and for what couldn't be read, is journalled
+/// from here, where both counts are whole, as it changes.
+pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
+    let untold = held_for_switch(records, carried);
+    HeldOff::journal(kept_quiet(records), untold);
+}
+
+/// Holds those landings back, and gives how many of them wait for what
+/// the daemon couldn't read rather than for a switch it can name.
+fn held_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
     let mut waiting = HashSet::new();
     let mut untold = 0;
     for record in records.iter_mut() {
@@ -1353,7 +1362,7 @@ mod tests {
         };
         let landings = [core(1), core(2), core(4)];
         let (mut records, _) = landed(landings.iter(), &[], &Reading::default(), now());
-        let untold = waiting_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
+        let untold = held_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
         let mut tries: Vec<(String, bool)> = records
             .iter()
             .filter(|record| record["kind"] == "landed")
