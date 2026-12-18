@@ -15058,7 +15058,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Result<Response, Unsteered> {
         let mut steer = Steer::new(address, said)?;
-        steer.seen(said, checked)?;
+        steer.taken(said, checked, asked.as_deref())?;
         // The person's words and acts are kept, and go with a talk, so
         // whether they were taken up and answered is its session's own
         // word; a park, which carries nothing else, is kept without one.

@@ -9711,6 +9711,8 @@ otherwise the steer is refused whole, saying
 ``only words ask no turn, as `"no_turn": true` ``,
 ``words are said now or ask no turn, never both`` or
 ``only words are said now, as `"now": true` ``.
+A `no_turn` that isn't `true`, or that is said beside `now`, is
+refused only on words that don't claim the person.
 Words that ask no turn are written to the inbox
 saying so, by the node first asked and by each link's far end they
 cross. A node wakes no parked session for them and counts them as no
@@ -9723,6 +9725,22 @@ the steer was first asked: the words are written without it, wake a
 parked session and take a turn, as any words do, and nothing is
 refused, so whoever says them can't tell. A holder from before it
 wakes its session for words that say it.
+Words that claim the person keep their turn. Where a steer of words
+whose `from` names nobody, `joel` or `person`, in any case, says
+`no_turn`, whatever the field's value, the node whose socket takes the
+steer drops the field and tells the words as it would without it. They
+wake a parked session and take a turn, and nothing is refused for the
+field. A link's far end drops it too where a node from before this
+handed the steer on. The log counts each such steer on a line opening
+`` `no_turn` dropped from words that claim the person `` that names the
+surface the node proved asked it, or that a link handed it over: each
+of the first twenty since the node began is said, and each hundredth
+after, with its count. A node from before this keeps the field on such
+words. A writer leaves `no_turn` out of words whose `from` claims the
+person, whether it says them to a node or lays them as an inbox file
+itself. A parked session's holder reads an inbox file as the harness
+does (A Held Session), and wakes its session for none that says
+`"no_turn": true` with no `act`, whoever the file says it is from.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
