@@ -136,13 +136,17 @@ pub(super) fn arms_as(file: &Path, owner: u32, own: &str) -> Arms {
     }
 }
 
-/// What root's file says: the machines it names, and where it says
-/// the word of a machine's keeper lies, if it says.
+/// What root's file says: the machines it names, where it says the
+/// word of a machine's keeper lies, if it says, and the taints it
+/// tolerates of a machine its keeper released.
 pub(super) struct Named<'a> {
     /// The machines it names.
     pub(super) names: BTreeSet<&'a str>,
     /// The place it names for a keeper's word ([`super::released`]).
     pub(super) place: Option<&'a str>,
+    /// The keys of the taints it tolerates
+    /// ([`super::released::TOLERATES`]).
+    pub(super) tolerates: BTreeSet<&'a str>,
 }
 
 /// What `text` says, or why it isn't taken: [`STOPS_ITSELF`] on its
@@ -150,8 +154,10 @@ pub(super) struct Named<'a> {
 /// each a name that could be a machine's and nothing more; but for
 /// one line at the most that reads [`super::released::RELEASED`], a
 /// space and a path from the root, which names where the word of a
-/// machine's keeper lies. That word alone on a line is a machine's
-/// name as any.
+/// machine's keeper lies, and for each line that reads
+/// [`super::released::TOLERATES`], a space and a taint's key, which
+/// only a file that names such a place holds. Either word alone on
+/// a line is a machine's name as any.
 pub(super) fn named(text: &str) -> Result<Named<'_>, String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     if lines.next() != Some(STOPS_ITSELF) {
@@ -159,7 +165,7 @@ pub(super) fn named(text: &str) -> Result<Named<'_>, String> {
             "its first line reads another word than {STOPS_ITSELF}"
         ));
     }
-    let (mut names, mut place) = (BTreeSet::new(), None);
+    let (mut names, mut place, mut tolerates) = (BTreeSet::new(), None, BTreeSet::new());
     for line in lines {
         match super::released::place_named(line) {
             Some(_) if place.is_some() => {
@@ -169,10 +175,22 @@ pub(super) fn named(text: &str) -> Result<Named<'_>, String> {
             None if names_a_machine(line) => {
                 names.insert(line);
             }
-            None => return Err("a line of it could be no machine's name".to_owned()),
+            None => match super::released::tolerated(line) {
+                Some(key) => {
+                    tolerates.insert(key);
+                }
+                None => return Err("a line of it could be no machine's name".to_owned()),
+            },
         }
     }
-    Ok(Named { names, place })
+    if place.is_none() && !tolerates.is_empty() {
+        return Err("it names a taint to tolerate and no place for a keeper's word".to_owned());
+    }
+    Ok(Named {
+        names,
+        place,
+        tolerates,
+    })
 }
 
 /// What a node keeps of asking for its own machine's stop, in memory
@@ -478,11 +496,19 @@ impl<S: Store> Shared<S> {
     /// ([`kept`]): by its record measured now and what the node
     /// holds of it.
     pub(super) fn keeps_itself_up(&self, now: Timestamp) -> Vec<String> {
+        let (seen, own) = self.weighs_itself(now);
+        kept(seen, &own, now)
+    }
+
+    /// What a weighing of this node's own machine goes by as of
+    /// `now`: what the node holds of it, and its record measured
+    /// now.
+    pub(super) fn weighs_itself(&self, now: Timestamp) -> (rests::Seen, facts::Machine) {
         let claimed = self.store.claimed_here();
         let own = BTreeSet::from([self.machine.clone()]);
         let seen = self.seen_on(&own, &claimed, now);
         let seen = seen.get(&self.machine).copied().unwrap_or_default();
-        kept(seen, &self.measure(), now)
+        (seen, self.measure())
     }
 
     /// What one look does of asking for this node's own machine to
