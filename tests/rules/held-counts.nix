@@ -649,6 +649,14 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -665,7 +673,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52293;
+    vm-test-lines = 52320;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
