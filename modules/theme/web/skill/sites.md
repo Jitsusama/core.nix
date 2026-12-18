@@ -25,7 +25,7 @@ that is awesome" (2026-11-11).
   built from `sites.json` at the root, a row per site: its path, name, what
   it is in a sentence, what it asks of him (or nothing), its date, its kind
   (mock, record, explainer, test, app or proposal), its status (growing,
-  settled or withdrawn), the quest it came from, the kinds of thing it's
+  settled or withdrawn), the hypha it came from, the kinds of thing it's
   home to, if any (One Home for Every Thing, below), and `pages`, its own
   pages whose strip says another kind (a test page beside a record). A
   page that asks him to decide something is a proposal, never an
