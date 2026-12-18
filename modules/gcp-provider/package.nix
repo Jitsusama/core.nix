@@ -292,6 +292,9 @@ let
     GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
     GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
     GCP_PROVIDER_API_TOKEN = if apiToken == null then "" else lib.getExe apiToken;
+    # The program that makes the body a create is asked of the cloud's
+    # API by, of the words gcloud's would be given (api.sh's api_body).
+    GCP_PROVIDER_CREATE_BODY = "${./create-body.jq}";
   };
   # The longest name a disk of a machine's may take: its opening, an
   # asker's sixteen letters, a hyphen and the ten digits of its time,

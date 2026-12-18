@@ -657,6 +657,20 @@ onLinux {
         touch $out
       '';
 
+  # The program a create's body is made by makes, of the words gcloud's
+  # create is given, the body gcloud itself sent for them, for each
+  # kind of machine a make asks for, and none of words it holds no
+  # translation of, which are gcloud's to ask
+  # (modules/gcp-provider/a-create-by-the-api-asks-what-gcloud-asks.sh).
+  a-create-by-the-api-asks-what-gcloud-asks =
+    pkgs.runCommandLocal "a-create-by-the-api-asks-what-gcloud-asks"
+      { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-create-by-the-api-asks-what-gcloud-asks.sh} \
+          ${./create-body.jq} ${./gcloud-creates.json}
+        touch $out
+      '';
+
   # Each stop, start and release is said to the node by `mycelium made`
   # once, the provider and its asker named, a release written down in
   # the provider's `stops` log too, and run past the realm's necromass

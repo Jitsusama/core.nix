@@ -78,6 +78,9 @@
 # own words, or nothing.
 api_token=${GCP_PROVIDER_API_TOKEN?package.nix names the program that says the API token, or none}
 api=https://compute.googleapis.com/compute/v1
+# The jq program that makes the body the API's create is asked by, of
+# the words gcloud's would be given (create-body.jq).
+api_body_by=${GCP_PROVIDER_CREATE_BODY?package.nix names the program that makes the body of a create}
 # The token said for this verb, in memory alone.
 api_word=
 # The operation the cloud last answered an ask with, as JSON.
@@ -366,6 +369,13 @@ api_answered() {
 # take.
 api_road() {
   [[ -n "${api_token}" ]]
+}
+
+# Whether this verb was said a token, so the API is there to ask:
+# where it was said none, that was written in `stops` once, and each
+# ask after is gcloud's with nothing more said.
+api_open() {
+  [[ -n "${api_word}" ]]
 }
 
 # Whether this verb has of the API what it said of the image, the
@@ -660,6 +670,29 @@ api_says() {
   esac 2>/dev/null
 }
 
+# The body the cloud's API takes for the create of the VM $1 in zone
+# $2, made of the words gcloud's `instances create` would be given
+# for it, those after $2, by the program package.nix names
+# (create-body.jq), which says how each is translated. A file a
+# --metadata-from-file word names is read whole, as gcloud reads it.
+# Fails, saying nothing, at a word that program holds no translation
+# of and at a file that can't be read: the create is then gcloud's.
+api_body() {
+  local name=$1 zone=$2 word pair files='' pairs=()
+  shift 2
+  for word in "$@"; do
+    [[ "${word}" = --metadata-from-file=* ]] || continue
+    IFS=, read -ra pairs <<<"${word#*=}"
+    for pair in "${pairs[@]}"; do
+      files+=$(jq -Rsc --arg key "${pair%%=*}" '{key: $key, value: .}' "${pair#*=}" 2>/dev/null) || return 1
+      files+=$'\n'
+    done
+  done
+  files=$(jq -cs . <<<"${files}") || return 1
+  jq -nce --arg name "${name}" --arg zone "${zone}" --arg project "${project}" --arg api "${api}" \
+    --argjson files "${files}" --from-file "${api_body_by}" --args -- "$@" 2>/dev/null
+}
+
 # Asks the cloud's API, by a POST to $2 under the zone $1, for what $3
 # names, the rest being curl's words for its body. Keeps the operation
 # it answers with in api_op and ends 0. Fails, saying why in api_left
@@ -750,6 +783,16 @@ api_waits() {
     printf 'gcp-provider: the cloud failed %s: %s\n' "${what}" "${why}" >&2
     return 2
   fi
+}
+
+# Says of the operation in api_op its name, asked for `name` as $1,
+# or the id of what it was asked to make, asked for `target`.
+api_did() {
+  case $1 in
+  name) jq -r '.name // ""' <<<"${api_op}" ;;
+  target) jq -r '.targetId // ""' <<<"${api_op}" ;;
+  *) return 1 ;;
+  esac 2>/dev/null
 }
 
 # How long after the second and microsecond $1, as EPOCHREALTIME says

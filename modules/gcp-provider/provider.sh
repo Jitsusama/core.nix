@@ -1272,7 +1272,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
-  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of=''
+  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=()
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1563,21 +1563,23 @@ make_machine() {
     ! api_road ||
       make_says "${name}" "${by}" "${as}" \
         "make asked its create in ${zone} ${took} s after it was asked${listed_from:+, list ${listed_from}}${cloned_of:+, data cloned}"
-    left=$(wait_left "${create_within}")
-    if made_id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" \
-      --zone="${zone}" --machine-type="${type}" \
-      "${scheduling[@]}" --no-address --subnet="${subnet}" --tags="${tag}" \
-      --shielded-vtpm --shielded-integrity-monitoring --no-shielded-secure-boot \
-      --enable-nested-virtualization \
-      --image="${taken}" --image-project="${project}" \
-      --boot-disk-size="${disk_gib}GB" --boot-disk-type="${disk_type}" \
-      "${data_fill}" \
-      "${account[@]}" \
-      "--labels=${made_labels}" \
-      "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
-      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}" \
-      --quiet --format='value(id)' 2>"${dir}/answer") ||
-      made_id=$(still_making "$?" "${name}" "${zone}"); then
+    # What the VM is made as, in the words gcloud's create takes: the
+    # cloud's API is asked by the body they translate to (api.sh's
+    # api_body), so one list says it for either road.
+    words=(
+      --machine-type="${type}"
+      "${scheduling[@]}" --no-address --subnet="${subnet}" --tags="${tag}"
+      --shielded-vtpm --shielded-integrity-monitoring --no-shielded-secure-boot
+      --enable-nested-virtualization
+      --image="${taken}" --image-project="${project}"
+      --boot-disk-size="${disk_gib}GB" --boot-disk-type="${disk_type}"
+      "${data_fill}"
+      "${account[@]}"
+      "--labels=${made_labels}"
+      "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}"
+      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}"
+    )
+    if made_id=$(asks_create "${name}" "${zone}" "${words[@]}"); then
       # Its end counts from now, the create, not from before the wait.
       created=$(date +%s)
       [[ -e "${dir}/kept" ]] || printf '%s\n' "$((created + seconds))" >"${dir}/ends"
@@ -1709,6 +1711,80 @@ make_machine() {
   [[ "${unmade}" = 0 ]] || exit "${unmade}"
   rm -rf "${dir}"
   fail "${name} was made in no zone: ${tried[*]}"
+}
+
+# Asks the cloud to create the VM $1 in zone $2, made as the words
+# after them say in gcloud's own, waits the create out and says the
+# VM's id. By the cloud's API where this make was said a token: one
+# POST of the body those words translate to and one
+# wait the cloud holds open until the insert ends, where gcloud is a
+# Python process of three to four seconds before the cloud hears
+# anything, asking after the insert again and again (GEC99M d760df82:
+# 68.7 and 110.4 CPU s a make at home). The insert is written in the
+# place's folder once the cloud names it, as still_making writes
+# one, and waited on to the make's own end. One the cloud ends with
+# an error is its refusal, written in the place's `answer` as
+# gcloud's is, for the zone's stock to be read of. What the API
+# doesn't take goes to gcloud, as it always was, with why in
+# `stops`: words the body isn't made of, or an ask it answers with
+# no insert, as a body it refuses, which gcloud then makes or is
+# refused in its own words. An ask that got no answer at all may
+# have been taken all the same, and a second create of the name
+# would be refused and the VM deleted with the make: so gcloud is
+# asked after the VM first, as after one whose wait ran out
+# (still_making), and for the create only where no insert of the
+# name is found there: one found that didn't end done is the
+# create's refusal, as it is after gcloud's own. A wait the API
+# refuses with time left is gcloud's too.
+asks_create() {
+  local name=$1 zone=$2 id body left op ended=0 why now
+  shift 2
+  if api_open; then
+    left=$(wait_left 30)
+    if ! body=$(api_body "${name}" "${zone}" "$@"); then
+      why="its words aren't all ones the API's create is made of"
+    elif ! api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
+      --data "${body}" 2>/dev/null; then
+      why=${api_left}
+      [[ "${why}" != "the cloud's API answered 000 to "* ]] || {
+        make_says "${name}" "${by}" "${as}" "make asks after its create by gcloud, ${why}"
+        ! id=$(still_making 124 "${name}" "${zone}") || {
+          printf '%s\n' "${id}"
+          return 0
+        }
+        ! grep -qs -- "^${name} ${zone} " "${dir}/asked" || return 1
+      }
+    else
+      op=$(api_did name) || op=
+      printf '%s %s %s\n' "${name}" "${zone}" "${op}" >>"${dir}/asked"
+      left=$(wait_left "${answer_within}")
+      within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      if [[ "${ended}" = 0 ]]; then
+        id=$(api_did target) || id=
+        printf '%s\n' "${id}"
+        return 0
+      fi
+      if [[ "${ended}" = 2 ]]; then
+        why=$(<"${dir}/answer")
+        printf '%s\n' "${why#gcp-provider: }" >"${dir}/answer"
+        return 1
+      fi
+      now=$(date +%s)
+      ((now + ask_every < make_by)) || {
+        printf '%s\n' "${name}'s insert ${op} was last said unread: ${api_left}" >"${dir}/answer"
+        return 1
+      }
+      make_says "${name}" "${by}" "${as}" "make waits its create out by gcloud, ${api_left}"
+      still_making 124 "${name}" "${zone}"
+      return
+    fi
+    make_says "${name}" "${by}" "${as}" "make asks its create by gcloud, ${why}"
+  fi
+  left=$(wait_left "${create_within}")
+  id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" --zone="${zone}" \
+    "$@" --quiet --format='value(id)' 2>"${dir}/answer") ||
+    id=$(still_making "$?" "${name}" "${zone}") || return 1
+  printf '%s\n' "${id}"
 }
 
 # The seconds a wait of $1 may take and still end by $2, the make's own
