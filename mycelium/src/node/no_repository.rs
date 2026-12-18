@@ -27,15 +27,19 @@
 //! ([`crate::declared::Trees::own`]), the launcher of a start held
 //! strict that names one runs it as that account before the command,
 //! which begins in the folder made ([`super::cut::within_own`]), and
-//! the start's asker is answered that folder. Where the machine
-//! declares none, or the program fails, prints no whole path or
-//! prints a folder that can't be entered, the start begins in that
-//! home, as its sessions with no tree do; of a program that so fails
-//! only the session's error output says so, the asker having been
-//! answered before it ran. Any other machine that can't make the
-//! folder refuses the start, saying why: begun in the person's home,
-//! a session's fence would
-//! open all of it.
+//! the start's asker is answered that folder. One within the strict
+//! fence's launcher, which won't let a command write that home, is
+//! begun so too, since it then begins away from home
+//! ([`begins_where`]). Where the machine declares none, a start
+//! within that launcher is refused, having nowhere but that home to
+//! begin, and any other begins in that home, as its sessions with no
+//! tree do. Where the program fails, prints no whole path or prints
+//! a folder that can't be entered, the start begins in that home
+//! too; of a program that so fails only the session's error output
+//! says so, the asker having been answered before it ran. Any other
+//! machine that can't make the folder refuses the start, saying why:
+//! begun in the person's home, a session's fence would open all of
+//! it.
 //!
 //! A start whose zone is the word that asks for no repository, alone
 //! and in any case, is begun as one that carries no zone
@@ -49,12 +53,13 @@
 use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 
 use super::enters::CANT_BEGIN_IN;
+use crate::hold::start::{self, Needs};
 use crate::wire::Start;
 
 /// What a machine answers a start whose own folder it can't make,
@@ -123,6 +128,34 @@ pub(super) fn named<'a>(
             home.join(asked).display()
         )
     })
+}
+
+/// Where a start that `needs` so of the folder it begins in begins
+/// on `machine`, whose sessions' home is `home`, naming `begins`
+/// ([`named`]), as [`start::begins_strictly`] answers it. One that
+/// must begin away from home, as within the strict fence's launcher,
+/// and `begins` in none this machine has needs nothing where that
+/// launcher makes the folder it names before its command (`own`,
+/// [`super::cut::within_own`]) and `cuts` it no tree: it begins in
+/// the folder made, never at home, though the folder isn't there to
+/// name until that launcher runs. Any other needs what it did.
+///
+/// # Errors
+///
+/// As [`start::begins_strictly`] refuses a start: one needing its
+/// folder that names one `machine` hasn't, and one needing to begin
+/// away from home that would begin there.
+pub(super) fn begins_where(
+    begins: Option<&Path>,
+    needs: Needs,
+    (own, cuts): (Option<&Path>, bool),
+    (home, machine): (&Path, &str),
+) -> Result<PathBuf, String> {
+    let needs = match needs {
+        Needs::AwayFromHome if begins.is_none() && own.is_some() && !cuts => Needs::Nothing,
+        needs => needs,
+    };
+    start::begins_strictly(begins, needs, home, machine)
 }
 
 /// Makes the own folder of the sprout `id` under `home` where it isn't

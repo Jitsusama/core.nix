@@ -3318,10 +3318,11 @@ last start ran with, or the one its node began it with before any;
 nothing is parked or ended for it, each start asks again, and the
 log says so once until one is read, ending `` its `trees.cut` names
 no program by a whole path ``. Such a start is the launcher's to
-take: one that takes the words only where they name the program it
-declares itself runs them as a plain command. The log says an unread
-program once more where why it isn't read becomes another, the
-launcher unread or the program alone.
+take: a launcher that takes the words for a session's start only
+where they name the program it declares itself runs these as a plain
+command. The log says an unread program again where the reason it
+isn't read changes, from the launcher unread to the program alone or
+back.
 
 The holder puts a program only in the place of a word that, as the
 hold was begun, stands after the launcher's words and is a whole
@@ -4863,7 +4864,8 @@ the key `cordoned` aside: once as the machine comes to declare the
 key and once more as it stops declaring it. It tells in a finding
 from `mycelium@<machine>` to that session, one finding a session at
 each minute's look, of 20 taints at most, the rest told at a later
-look.
+look, and of 16 taints one machine declares at once at most, the
+rest told as those go, which the log says once.
 It opens `A taint changed on a machine this node made for you:`,
 or with their number where there are more, and a line of it names
 the machine, the key and, of one that came, its `why`, each of the
@@ -4871,23 +4873,37 @@ machine's own words on one line and between quotes, as `tern
 declares that it would rather not take work, by its taint
 "no-nix-cache": "it holds no credential"` and `tern has stopped
 declaring that it would rather not take work by its taint
-"no-nix-cache"`. What it told it keeps in
-`rather-not-told-<realm>.jsonl` beside `starts.jsonl`, a line a
-taint, `{"machine", "place", "key"}`, so a node started again tells
-of nothing that hasn't changed, and a machine made again under a
-name, at another place, is told of as its own. It reads the file
-once, as it starts, and holds what it told in memory; it writes the
-file whole as a taint it told of changes or a made machine is let
-go, and a look that finds nothing changed opens no file. A finding
-that can't be sent is sent at a later look. Where the file can't be read
-as the node starts, each taint is told of once more, and where it
-can't be written, once more after the node next starts, which the
-log says once.
+"no-nix-cache"`. A key told of that the machine comes to declare as
+`never` is told as `tern now declares that it refuses work by its
+taint "no-nix-cache", where it declared that it would rather not
+take work: "it holds no credential"`, and is not told of after that.
+What it told it keeps in `rather-not-told-<realm>.jsonl` beside
+`starts.jsonl`, a line a taint, `{"machine", "place", "key"}`, so a
+node started again tells of nothing that hasn't changed. It reads
+the file once, as it starts, and holds what it told in memory; it
+writes the file whole as what it holds changes, and a look that
+finds nothing changed opens no file.
+A taint told of stands until its machine is let go: a made machine
+that isn't booked, as each is while a node started again books the
+makes its book holds and while a provider has it stopped, is let go
+only once the book holds no make of its name: booked again at its
+place, it is the machine that was told of. A machine let go is said
+to have stopped declaring nothing.
+A machine made again under a name, at another place, is told of as
+its own, by what it says itself: a line `{"machine", "measured_at"}`
+names, by when it was measured, the record an earlier machine left
+under that name, which is passed over until the machine made after
+it says its own.
+A finding that can't be sent is sent at a later look, and the file
+where it can't be written is written at each look until it can; the
+log says each such trouble once. Where the file can't be read as the
+node starts, each taint is told of once more.
 A machine's record that says nothing of what it declares changes
-nothing, and neither does a machine let go. A make booked for the
-person, or for no session the node proved, names nobody to tell: the
-log says each such taint as it changes, once, as `nobody is told
-that` and the line, with why.
+nothing. A make booked for the person, or for no session the node
+proved, names nobody to tell: the log says each such taint as it
+changes, once, as `nobody is told that` and the line, with why. A
+finding is laid for the address a make names whether or not a
+session lives there: one started again at that address reads it.
 A node from before this tells of none.
 Of the machines in the first tier, heard and neither over nor
 saturated, one whose `work_disk` is past its first line goes after
@@ -5362,7 +5378,16 @@ the colon the same, as a node of an older kit says it. Known wrong:
 a node of an older kit reads only those shorter words so, and takes
 the longer ones as a start that may have begun: it tells its asker
 the refusal where it would have placed the start again, and counts a
-carry's start as sent. `strict` is false where it
+carry's start as sent. One held strict that names a sprout's own
+folder that isn't there, and that goes within the words that make
+it (`trees`'s `own`, above), is begun all the same: it begins in
+the folder made, never at home. Known wrong: where the words that
+make the folder fail, its command runs in its sessions' home, which
+that fence won't let it write, its asker answered before the
+failure. A sprout's command ends itself there, saying that it would
+begin in that machine's home, as below, and a lane's asker meets
+that end as it meets any lane's whose program ends before a session
+of it is present (The Worker Socket). `strict` is false where it
 isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself

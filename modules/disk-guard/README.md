@@ -2431,9 +2431,44 @@ name.
   state folder, and a machine that takes both modules is refused as
   it is built. A VM test starts the unit under a lock another program
   holds, on a disk of each kind (`tests/vm/disks/disk-count.nix`). A
-  count the timer's span ends keeps
-  nothing of the disk it was reading, which the journal says, and the
-  count before stays with its own time. A pass says in the
+  count by hand that is told to end (SIGTERM, which a unit's manager
+  sends at the end of the unit's span, when the unit is stopped and as
+  the machine goes down) keeps what it had read of a disk it walks:
+  it holds the signal, and from then every folder it has yet to open
+  or list is refused it (`src/walked/until.rs`), so the walk runs out
+  over what it holds listed, which reads nothing more; a folder being
+  listed as the signal comes is listed to its end first. The count
+  says first that it was told to end (`ended` in what is kept, beside
+  `whole: false`), then for each class how many folders beneath its
+  roots it never came to, and each root it never came to by the name
+  the machine declared. It names no folder it stood at: a walk stands
+  wherever its end finds it, and the file is any account's to read,
+  so a name from deep in a tree its reader may not list would be
+  told for a reason no machine can mend. Such a part is kept apart,
+  in `account-ended.json` beside `account.json` (`keep` in
+  `src/accounting.rs`), one a disk and any account's to read, and
+  never in the place of the count kept of that disk: a part holds the
+  classes a walk came to first and little of the rest, so where a
+  count is read it would say a disk nearly empty, to a budget as to a
+  person, and whoever can slow a walk past its span could have had
+  the account say so each night. `account.json` so holds what it held,
+  the last count of each disk that ran to its end, for the thirty
+  days any count is kept; `disk-guard account` says of a disk with a
+  newer part, or a part and no count, that one is kept and where,
+  and a count of the disk that runs to its end lets the part go. The
+  command ends 75, as one to ask again, saying whether a part was
+  kept or nothing. So a disk whose walk and rests take longer than
+  the unit's span says each night what was read within it, where it
+  kept nothing for good. The unit's script starts no count of a
+  further disk once told to end, and the unit gives a count five
+  minutes to run out and keep in (`TimeoutStopSec`), whatever the
+  machine gives its other units: what a walk holds listed, at most
+  two million names, takes a small part of that on a quiet machine,
+  and one listing a wide folder on a busy disk, at idle priority,
+  may not; one ended before it has kept keeps nothing, as does a
+  count of a disk's trees, which is stopped where it stands and keeps
+  what a stop keeps, and an interrupt by
+  hand. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what

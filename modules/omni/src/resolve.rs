@@ -31,45 +31,30 @@ const VALUED: [&str; 2] = ["--format", "--color"];
 /// seem to hold for a command that never hears them. None takes a value.
 const HELD_BACK: [&str; 5] = ["-n", "--dry-run", "-y", "--yes", "--no-input"];
 
+/// The route a line names, where it names one whole.
+struct Route<'a> {
+    /// The command the route runs, as the table spells it.
+    runs: &'a [String],
+    /// The action, or the noun run whole: every word after it is the
+    /// command's.
+    end: &'a str,
+    /// The flags typed before `end`, each valued one with its value.
+    flags: Vec<String>,
+    /// The words typed after `end`.
+    rest: &'a [String],
+}
+
 /// Plans a line: the words after `omni`.
 pub fn plan(table: &Table, args: &[String]) -> Plan {
-    let mut at = 0;
-    let mut flags = Vec::new();
-    let Some(first) = next(args, &mut at, &mut flags) else {
+    let Some(Route {
+        runs,
+        end,
+        flags,
+        rest,
+    }) = route(table, args)
+    else {
         return Plan::Kit;
     };
-    // The noun, and the word after it when that was read to find it, as
-    // a part-named noun's action is.
-    let (noun, typed, read) = if let Some(part) = table.part(first) {
-        let Some(second) = next(args, &mut at, &mut flags) else {
-            return Plan::Kit;
-        };
-        // A noun the part held before is still reached through it.
-        let noun = part
-            .noun(second)
-            .or_else(|| table.held_before(part, second));
-        match (noun, part.noun(&part.name)) {
-            (Some(noun), _) => (noun, second, None),
-            (None, Some(own)) if own.action(second).is_some() => (own, first, Some(second)),
-            _ => return Plan::Kit,
-        }
-    } else if let Some(noun) = table.noun(first) {
-        (noun, first, None)
-    } else {
-        return Plan::Kit;
-    };
-    let (runs, end) = if let Some(whole) = &noun.whole {
-        (whole, typed)
-    } else {
-        let Some(word) = read.or_else(|| next(args, &mut at, &mut flags)) else {
-            return Plan::Kit;
-        };
-        let Some(action) = noun.action(word) else {
-            return Plan::Kit;
-        };
-        (&action.runs, word)
-    };
-    let rest = args.get(at..).unwrap_or_default();
     if asks_omni(&flags, rest) {
         return Plan::Kit;
     }
@@ -89,6 +74,66 @@ pub fn plan(table: &Table, args: &[String]) -> Plan {
         }
         Err(flag) => Plan::Refuse { flag, end },
     }
+}
+
+/// The command whose own help the help `args` ask for draws from: the
+/// route's, where the line asks omni's help of an action or of a noun
+/// run whole, as text. None for any other line, which asks no command
+/// anything. A record, as `--help --format json` gives, is one of
+/// them: a script reads it, so it holds the table's words alone and is
+/// the same on every machine, whichever commands that machine has.
+pub fn help_asked_of(table: &Table, args: &[String]) -> Option<Vec<String>> {
+    // `omni help solum disk show` asks what `omni solum disk show
+    // --help` does.
+    let (args, worded) = match args.split_first() {
+        Some((first, rest)) if first == "help" => (rest, true),
+        _ => (args, false),
+    };
+    let Route {
+        runs, flags, rest, ..
+    } = route(table, args)?;
+    let flagged = || flags.iter().chain(rest).any(|word| is_help(word));
+    let names_a_form = |word: &String| word == "--json" || word.starts_with("--format");
+    let as_text = !flags.iter().chain(rest).any(names_a_form);
+    ((worded || flagged()) && only_shared(rest) && as_text).then(|| runs.to_vec())
+}
+
+/// Walks a line down the table to the route it names: None where it
+/// stops short of an action or a noun run whole, at a word the table
+/// doesn't hold or at `--`.
+fn route<'a>(table: &'a Table, args: &'a [String]) -> Option<Route<'a>> {
+    let mut at = 0;
+    let mut flags = Vec::new();
+    let first = next(args, &mut at, &mut flags)?;
+    // The noun, and the word after it when that was read to find it, as
+    // a part-named noun's action is.
+    let (noun, typed, read) = if let Some(part) = table.part(first) {
+        let second = next(args, &mut at, &mut flags)?;
+        // A noun the part held before is still reached through it.
+        let noun = part
+            .noun(second)
+            .or_else(|| table.held_before(part, second));
+        match (noun, part.noun(&part.name)) {
+            (Some(noun), _) => (noun, second, None),
+            (None, Some(own)) if own.action(second).is_some() => (own, first, Some(second)),
+            _ => return None,
+        }
+    } else {
+        (table.noun(first)?, first, None)
+    };
+    let (runs, end) = if let Some(whole) = &noun.whole {
+        (whole.as_slice(), typed)
+    } else {
+        let word = read.or_else(|| next(args, &mut at, &mut flags))?;
+        (noun.action(word)?.runs.as_slice(), word)
+    };
+    let rest = args.get(at..).unwrap_or_default();
+    Some(Route {
+        runs,
+        end,
+        flags,
+        rest,
+    })
 }
 
 /// Plans a line as typed where `environment` says, with `help` omni's

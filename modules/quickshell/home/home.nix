@@ -22,6 +22,7 @@
   "launcher/Letters.js"
   "launcher/LookCopies.js"
   "launcher/LookForm.js"
+  "launcher/LookPlaces.js"
   "launcher/LookStands.js"
   "launcher/LookWants.js"
   "launcher/Looks.js"

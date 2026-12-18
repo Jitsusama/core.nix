@@ -427,7 +427,11 @@ impl<S: Store> Shared<S> {
         // ([`no_repository`]).
         let theirs = (home.as_path(), self.launches_as.filter(|_| launched));
         let begins = no_repository::named(asked.folder.as_deref(), asked.strict, theirs, &machine)?;
-        let folder = start::begins_strictly(begins, needs, &home, &machine)?;
+        // One whose own folder its launcher makes begins there, so a
+        // fence that won't let it write home is met though the folder
+        // can't be named yet.
+        let own = cut::within_own(declared.as_ref(), &asked, theirs.1, Vec::new()).1;
+        let folder = no_repository::begins_where(begins, needs, (own, cuts), (&home, &machine))?;
         self.holdable(&machine, &folder, launched)?;
         if !cuts {
             says_it_fell_home(&machine, asked.folder.as_deref(), (&folder, &home), agents);

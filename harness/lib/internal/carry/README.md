@@ -155,6 +155,8 @@ whole elsewhere, by name, which `pi-carry left` says of a session
 gone,
 `left-own-handover.ts` for what lies under a scratch's own
 `handover` that no carry takes, which that record names,
+`left-kept.ts` for what each ask of a carry said, kept in the
+machine's own state between them so the record is made of both,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -287,8 +289,10 @@ how its session left written as it ends, and the one line said of
 it, `settle-scratch.ts` for what the scratch a session left still
 holds, let go once its landing says it holds all of it,
 `settle-scratch-rests.ts` for what that landing's word gives a
-letting-go to rest on, and `settle-scratch-here.ts` for that asking
-by this machine's own records),
+letting-go to rest on, `settle-scratch-here.ts` for that asking
+by this machine's own records, and `settle-landed-recorded.ts` for
+that asking with the session's record written as it ends, by the
+landing's word it was handed and the archive that word names),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,
