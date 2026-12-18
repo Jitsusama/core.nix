@@ -184,27 +184,34 @@ in
     default = 2000;
     description = ''
       The most that what the user touches may wait for memory across
-      the asks of one making of the summarizer's room, in millionths
-      of a second: the asks, root's or the account's own, end once it
-      has waited longer since they began, and the room is left as they
+      one round of asks for the summarizer's room, in millionths of a
+      second: the asks, root's or the account's own, end once it has
+      waited longer since they began, and the room is left as they
       left it, loaded into where the model's size has come free and
       otherwise looked at again in half an hour, as any room its asks
-      left short. The wait is the kernel's own count of how long some
+      left short. It bounds a round and not a summary: where root's
+      round leaves the model's size free and its step to spare not,
+      the account's own asks follow for that step, held to the figure
+      anew. The wait is the kernel's own count of how long some
       task waited for memory (the some line's total of memory.pressure)
       in app.slice and session.slice, the programs opened and the
       desktop, of the account for its own asks and of every user for
       root's; it's read before each ask but the first, so it ends a
       round after a wait is paid and prevents none. On a kernel that
       keeps no such count the asks are held to none, and the journal
-      says so. The figure rests on no making yet: of the makings by
-      hand on the XPS 14 up to 18 December 2026, the one begun under
-      the least free whose asks alone were read, on the 17th with 700
-      MiB free, cost Joel's programs 1038 across them. It's wrong if it
-      ends makings for waits that weren't theirs, since what else
-      runs makes those groups wait too: each room's line in the
-      journal says the wait across its asks, which is its measure. 0
-      holds the asks to none. home.nix gives the account's service the
-      figure from here.
+      says so. The figure rests on no making it ended: on the XPS 14
+      on 18 December 2026 Joel's programs waited 2410 in an hour of
+      work with no making, 968 in its worst minute, and 424 in the
+      minute of the room and load of the first summary a call's end
+      made under the guards above, begun with 3047 MiB free; the one
+      making by hand begun under the least free whose asks alone were
+      read, on the 17th with 700 MiB free, cost them 1038. It's wrong
+      if it ends makings for waits that weren't theirs, since what
+      else runs makes those groups wait too: each room's line in the
+      journal says the wait across its asks, which is its measure,
+      and a summary a day's rounds keep ending for is the sign to
+      raise it or set 0, which holds the asks to none. home.nix gives
+      the account's service the figure from here.
     '';
   };
 

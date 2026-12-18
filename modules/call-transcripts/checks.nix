@@ -68,10 +68,12 @@ onLinux {
   # the VM test of calls summed up runs around a stand-in; it ends
   # where it's named no cache folder, and a load lets go of whatever
   # else its folder holds, so the service must name each model its own.
-  # And the least memory free a room's making begins with, and the
-  # share of the idle cache it's counted on to free, are each the
-  # machine's one figure, told to root's unit and to the account's
-  # service alike, as they stand and where a machine names others.
+  # And the least memory free a room's making begins with, the share
+  # of the idle cache it's counted on to free, what a load must be
+  # covered by and the most a round of asks may cost what the user
+  # touches in waiting are each the machine's one figure, told to
+  # root's unit and to the account's service alike, as they stand and
+  # where a machine names others.
   the-model-is-run-held-to-its-bar =
     let
       xps = [

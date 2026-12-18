@@ -275,7 +275,7 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
             ));
             break;
         }
-        if let Some(why) = spared.as_mut().and_then(|spared| spared.passed(memory)) {
+        if let Some(why) = spared.passed(made.asks, memory) {
             made.short = Some(why);
             break;
         }
@@ -346,7 +346,7 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         }
     }
     made.gave = gave.len();
-    made.waited = spared.map(|mut spared| spared.across(memory));
+    made.waited = spared.across(memory);
     made
 }
 
@@ -366,11 +366,11 @@ fn allowed(needed: u64, before: u64) -> u32 {
 
 /// What a room's asks cost what the user touches: the most it may
 /// wait for memory across them, none where that is 0, how long it had
-/// waited as they began, and how much longer as last read, all in
-/// millionths of a second.
+/// waited as they began, none where no count of it is kept, and how
+/// much longer as last read, all in millionths of a second.
 struct Spared {
     most: u64,
-    begun: u64,
+    begun: Option<u64>,
     rose: u64,
 }
 
@@ -380,43 +380,51 @@ impl Spared {
     /// says where the machine names a most, since nothing then holds
     /// the asks to it; or why no ask is made: the most the machine
     /// names isn't read, or it names one and the count can't be read.
-    fn begun(memory: &mut dyn Memory) -> Result<Option<Self>, String> {
+    fn begun(memory: &mut dyn Memory) -> Result<Self, String> {
         let most = memory.most_waited()?;
-        match memory.waited() {
-            Ok(Some(begun)) => Ok(Some(Self {
-                most,
-                begun,
-                rose: 0,
-            })),
+        let begun = match memory.waited() {
+            Ok(Some(begun)) => Some(begun),
             Ok(None) if most > 0 => {
                 eprintln!(
                     "call-transcripts: no group the user touches says how long it has \
                      waited for memory, so the summarizer's asks are held to no wait of \
                      theirs"
                 );
-                Ok(None)
+                None
             }
-            Err(why) if most > 0 => Err(unread_wait(&why)),
-            Ok(None) | Err(_) => Ok(None),
-        }
+            Err(why) if most > 0 => return Err(unread_wait(&why)),
+            Ok(None) | Err(_) => None,
+        };
+        Ok(Self {
+            most,
+            begun,
+            rose: 0,
+        })
     }
 
     /// Reads how much longer what the user touches has waited since
     /// the asks began; or why that isn't read, the rise staying as it
-    /// last read.
+    /// last read. Nothing is read where no count was kept as they
+    /// began.
     fn read(&mut self, memory: &mut dyn Memory) -> Result<(), String> {
+        let Some(begun) = self.begun else {
+            return Ok(());
+        };
         let now = memory
             .waited()?
             .ok_or("no group the user touches says it any more")?;
-        self.rose = now.saturating_sub(self.begun);
+        self.rose = now.saturating_sub(begun);
         Ok(())
     }
 
-    /// Why the asking ends before its next ask, where it does: what
-    /// the user touches has waited past the most the machine names
-    /// since the asks began, or that can't be read where it names one.
-    fn passed(&mut self, memory: &mut dyn Memory) -> Option<String> {
-        if self.most == 0 {
+    /// Why the asking ends before its next ask, `asks` made already,
+    /// where it does: what the user touches has waited past the most
+    /// the machine names since the asks began, or that can't be read
+    /// where it names one. Never before the first ask: the wait was
+    /// read as the asks began, so a rise by then is none of theirs,
+    /// and a round always makes one. Never where no count is kept.
+    fn passed(&mut self, asks: u32, memory: &mut dyn Memory) -> Option<String> {
+        if self.most == 0 || asks == 0 || self.begun.is_none() {
             return None;
         }
         match self.read(memory) {
@@ -431,12 +439,12 @@ impl Spared {
     }
 
     /// How much longer what the user touches had waited once the asks
-    /// were over, read then, or as last read where it can't be.
-    fn across(&mut self, memory: &mut dyn Memory) -> u64 {
-        // The last read stands where this one fails: the round is
-        // over, and a figure a little short says more than none.
-        let _ = self.read(memory);
-        self.rose
+    /// were over, read then; none where no count of it is kept, and
+    /// none where it can't be read then, since a rise read before the
+    /// last ask, or before any, would be said as the cost of them all.
+    fn across(&mut self, memory: &mut dyn Memory) -> Option<u64> {
+        self.begun?;
+        self.read(memory).ok().map(|()| self.rose)
     }
 }
 
@@ -1948,16 +1956,31 @@ mod tests {
             (0, Some(unread.to_owned()), 0),
             "cache was asked for with no way to tell what it cost what the user touches"
         );
-        // Read as the asks began and before the first, and not before
-        // the second: the asking ends there, with the rise last read.
+        // Read as the asks began and not before the second, the first
+        // being made unread: the asking ends there, with the rise last
+        // read.
         let mut lost = Stood::with(14 * GIB, 9 * GIB);
         lost.most = Ok(2000);
-        lost.unread_waited = Some((2, "gone".to_owned()));
+        lost.waits = 700;
+        lost.unread_waited = Some((1, "gone".to_owned()));
         let made_lost = made(16 * GIB, &mut lost);
         assert_eq!(
             (made_lost.asks, made_lost.waited, made_lost.short),
-            (1, Some(0), Some(unread.to_owned())),
-            "the asking went on once its cost could no longer be read"
+            (1, None, Some(unread.to_owned())),
+            "the asking went on once its cost could no longer be read, made no first \
+             ask for a read it had only just made, or said a wait read before its ask"
+        );
+        // A machine that names no most reads only as the asks begin
+        // and once they're over: a wait not read then is said as none,
+        // and never as the nothing it had risen before any ask.
+        let mut unsaid = Stood::with(14 * GIB, 9 * GIB);
+        unsaid.waits = 700;
+        unsaid.unread_waited = Some((1, "gone".to_owned()));
+        let made_unsaid = made(16 * GIB, &mut unsaid);
+        assert_eq!(
+            (made_unsaid.asks, made_unsaid.waited, made_unsaid.short),
+            (2, None, None),
+            "a wait that couldn't be read once the asks were over was said, or ended them"
         );
         // A machine that names no most asks all the same, saying no
         // wait it couldn't read.
@@ -2029,6 +2052,14 @@ mod tests {
             kernel.waited(),
             Ok(None),
             "a user with neither group, or a kernel that counts no waits, said a wait"
+        );
+        // A kernel that keeps the file and counts no waits answers a
+        // read of it with EOPNOTSUPP, 95 on Linux, which is passed by
+        // as the missing file is only while it's read as unsupported.
+        assert_eq!(
+            io::Error::from_raw_os_error(95).kind(),
+            io::ErrorKind::Unsupported,
+            "a read the kernel doesn't support is no longer told apart from one that failed"
         );
         waited_at(&group.join("app.slice"), 1200);
         // The work in the background waits too, and isn't what the
