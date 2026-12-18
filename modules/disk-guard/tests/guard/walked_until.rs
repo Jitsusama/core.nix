@@ -136,6 +136,19 @@ fn a_walk_told_to_end_keeps_what_it_had_listed_and_says_what_it_was_refused() {
         "a walk told to end opened a folder after, which reads the disk for a folder \
          it won't list"
     );
+    // Every root read, and folders beneath one never come to.
+    told.ended.set(false);
+    let declared = classes(&[("a", &["/a"], false)]);
+    let walked = count(&Until::told(&told, &ended), &declared, &[], 1, WHO, &|| {
+        false
+    });
+    let walked = walked.unwrap();
+    assert_eq!(
+        (walked.roots, walked.read, walked.whole),
+        (1, 1, false),
+        "a walk that read each root, and was refused folders beneath one, says its \
+         count is whole"
+    );
 }
 
 #[test]
