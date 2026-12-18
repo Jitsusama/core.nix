@@ -245,6 +245,8 @@ mod tests {
         );
     }
 
+    // Read with every cgroup, as a stall ends, or the slice's alone, as
+    // a stalled second does: the same programs, and none outside it.
     #[test]
     fn each_program_in_the_slice_says_how_long_it_waited() {
         let machine = Machine::new();
@@ -257,10 +259,16 @@ mod tests {
                 &file(&format!("{app}/app-dbus.slice/dbus.service")),
                 &pressure(3),
             )
+            .says(
+                &file(&format!("{MANAGER}/jobs.slice/a.service")),
+                &pressure(8),
+            )
             .says(&file("system.slice/sshd.service"), &pressure(77));
 
+        let alone = waited(machine.root(), &machine.apps());
         let waited = read(&machine).waited;
 
+        assert_eq!(alone, waited);
         assert_eq!(
             waited.into_iter().collect::<Vec<_>>(),
             [
@@ -383,35 +391,6 @@ mod tests {
                 "app-dbus.slice/dbus.service",
                 "the machine's system.slice",
                 "the machine's user-1000.slice/user@1000.service",
-            ]
-        );
-    }
-
-    #[test]
-    fn the_slices_programs_alone_say_how_long_each_waited() {
-        let machine = Machine::new();
-        let app = format!("{MANAGER}/app.slice");
-        let file = |cgroup: &str| format!("sys/fs/cgroup/{cgroup}/memory.pressure");
-        machine
-            .says(&file(&app), &pressure(9000))
-            .says(&file(&format!("{app}/app-slack.scope")), &pressure(5901))
-            .says(
-                &file(&format!("{app}/app-dbus.slice/dbus.service")),
-                &pressure(3),
-            )
-            .says(
-                &file(&format!("{MANAGER}/jobs.slice/a.service")),
-                &pressure(8),
-            )
-            .says(&file("system.slice/sshd.service"), &pressure(77));
-
-        let waited = waited(machine.root(), &machine.apps());
-
-        assert_eq!(
-            waited.into_iter().collect::<Vec<_>>(),
-            [
-                (format!("{app}/app-dbus.slice/dbus.service"), 3),
-                (format!("{app}/app-slack.scope"), 5901),
             ]
         );
     }
