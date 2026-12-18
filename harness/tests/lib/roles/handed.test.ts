@@ -10,7 +10,9 @@ import {
 	handKind,
 	isKindHanded,
 	KIND_HANDED,
+	type KindHanded,
 	seedKind,
+	seedSayingNoKind,
 } from "../../../lib/roles/index.ts";
 
 /** A seed as a node lays it, saying `more` beside its words. */
@@ -55,6 +57,29 @@ describe("the kind of work a seed hands its session", () => {
 		["no seed", undefined],
 	])("is none for %s", (_which, raw) => {
 		expect(seedKind(raw)).toBeUndefined();
+	});
+});
+
+describe("the seed of a start that names its own model", () => {
+	it("goes on saying no kind, and everything else it said", () => {
+		const raw = seed({ kind: "find", quest: "QEST-20261217-0SPREY" }, 2);
+
+		const plain = seedSayingNoKind(raw);
+
+		expect(seedKind(plain), "its kind").toBeUndefined();
+		expect(JSON.parse(plain)).toEqual({
+			v: 2,
+			words: "brew tea",
+			quest: "QEST-20261217-0SPREY",
+		});
+	});
+
+	it.each([
+		["says no kind", seed({ told: "the pot is warm" })],
+		["says a word that is no kind here", seed({ kind: "ponder" })],
+		["is no JSON", "kind=find"],
+	])("goes on as it came where it %s", (_which, raw) => {
+		expect(seedSayingNoKind(raw)).toBe(raw);
 	});
 });
 
@@ -106,6 +131,37 @@ describe("a start's kind of work, said on its session's bus", () => {
 		await expect(
 			handKind(events, ctx, seed({ kind: "find" })),
 		).resolves.toBeUndefined();
+	});
+
+	// A move that hangs, as on a login that can't be reached, must not
+	// hold a session that would have started with no kind said.
+	it("goes on once a listener has taken too long, and tells it so", async () => {
+		const heard: KindHanded[] = [];
+		const events = bus((said) => {
+			if (!isKindHanded(said)) return;
+			heard.push(said);
+			said.moves.push(new Promise(() => {}));
+		});
+		const brief = 20;
+
+		await handKind(events, ctx, seed({ kind: "find" }), brief);
+
+		expect(heard[0]?.late(), "whether the start went on without it").toBe(true);
+	});
+
+	it("tells a listener done in time that the start still waits", async () => {
+		const heard: KindHanded[] = [];
+		const events = bus((said) => {
+			if (!isKindHanded(said)) return;
+			heard.push(said);
+			said.moves.push(Promise.resolve());
+		});
+
+		await handKind(events, ctx, seed({ kind: "find" }));
+
+		expect(heard[0]?.late(), "whether the start went on without it").toBe(
+			false,
+		);
 	});
 
 	it("reads nothing else said on the channel as a kind", () => {

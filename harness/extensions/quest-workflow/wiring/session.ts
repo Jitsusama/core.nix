@@ -193,7 +193,8 @@ export function followSessionLife(
 		const hints = launchHints(ctx);
 		// The kind of work its seed hands over chooses what it runs on,
 		// settled here so no first words go before it (lib/roles/handed.ts).
-		await handKind(pi.events, ctx, hints.sprout);
+		// A pi with no bus has nobody to say it to, and starts all the same.
+		if (pi.events) await handKind(pi.events, ctx, hints.sprout);
 		const behind = !(await readyForStart(
 			state,
 			questsAStartKnows(state, ctx, hints),

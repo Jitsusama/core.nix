@@ -186,7 +186,14 @@ it("says the kind of work its seed hands over, and waits out the move before the
 			{ kind: "find", role: "find" },
 		]),
 	);
+	// A start that did not wait would have made its hypha by now: making
+	// one writes files, and this pause gives those writes many turns.
+	await new Promise((turns) => setTimeout(turns, 50));
 	expect(started, "whether the start went on before the move").toBe(false);
+	expect(
+		discoverQuests(join(tmpRoot, "quests")).index.quests.size,
+		"the hyphae made before the move",
+	).toBe(0);
 	expect(pi.recorded.sentAsUser, "the words sent before the move").toEqual([]);
 
 	moved();

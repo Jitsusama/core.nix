@@ -397,6 +397,26 @@ describe("spawn through the desktop's launcher", () => {
 		expect(opened).toBeUndefined();
 	});
 
+	// Nothing here says what the pi on another machine holds, and one
+	// that holds no role ends at once on it.
+	it("names no role for a new session on another machine, and says why its kind chose none", async () => {
+		const { state, id } = await quest();
+		const result = await handle(state, fakePi(), opusAsking(FINDING), {
+			action: "spawn",
+			id,
+			kind: "find",
+			machine: "osprey",
+			dryRun: true,
+		});
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: nothing here says the pi on osprey holds a role as a model, and one that holds none ends at once on role/find, so it runs on what the spawn would have started it on.",
+		);
+		expect(result.message, "no role named to it").not.toContain(
+			"--model role/",
+		);
+	});
+
 	it("opens nothing for a model no provider here can run", async () => {
 		const { state, id } = await quest();
 		const asking = {

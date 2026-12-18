@@ -23,6 +23,7 @@ export {
 	KIND_HANDED,
 	type KindHanded,
 	seedKind,
+	seedSayingNoKind,
 } from "./handed.ts";
 export {
 	isWorkKind,

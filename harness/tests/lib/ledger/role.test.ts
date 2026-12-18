@@ -89,13 +89,35 @@ describe("the role a log says its session was started under", () => {
 		const started = [header(), changed("anthropic", "claude-opus-5-5")];
 
 		expect(
-			roleStartedUnder(lines(...started, answer, kept({ role: "find" }))),
+			roleStartedUnder(
+				lines(...started, answer, kept({ role: "find", kind: "find" })),
+			),
 		).toBeNull();
-		for (const data of [{ role: "Find out" }, { role: 7 }, {}, "find", null]) {
+		for (const data of [
+			{ role: "Find out", kind: "find" },
+			{ role: 7, kind: "find" },
+			{ kind: "find" },
+			"find",
+			null,
+		]) {
 			expect(
 				roleStartedUnder(lines(...started, kept(data), answer)),
 			).toBeNull();
 		}
+	});
+
+	// A start on a role writes the entry too, saying no kind, and a
+	// session taken up again on a role may write it after its answers: a
+	// roll then carries it ahead of them, into a log started under none.
+	it("is none where the entry says no kind, as one a start on a role writes", () => {
+		const log = lines(
+			header({ parentSession: "/logs/first.jsonl" }),
+			changed("anthropic", "claude-opus-5-5"),
+			kept({ role: "find", rank: 0 }),
+			answer,
+		);
+
+		expect(roleStartedUnder(log)).toBeNull();
 	});
 
 	it("is none where an answer comes before any model change", () => {

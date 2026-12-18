@@ -4,7 +4,9 @@
  * starts a fresh pi on this machine, whose pi holds the role, and
  * otherwise what the spawn would have started it on, with why. A pi
  * that holds no role ends at once on one, and the asking session's
- * own registry says which it holds.
+ * own registry says which it holds. A role whose row names nothing
+ * that pi can ask chooses nothing either: it would fall to a default
+ * the machine may not name.
  */
 
 import { describe, expect, it } from "vitest";
@@ -13,6 +15,15 @@ import {
 	spawnKindRefused,
 	spawnOnKind,
 } from "../../../../extensions/quest-workflow/verbs/spawn-model.ts";
+import { shippedRoles } from "../../../../lib/roles/index.ts";
+
+/** The table the package ships, as a machine with no rows of its own reads it. */
+const shipped = async () => ({ table: shippedRoles() });
+
+/** What a spawn's kind chooses on a machine that runs the shipped table. */
+const chooses = (
+	...[asked, runsOn, lands, models]: Parameters<typeof spawnOnKind>
+) => spawnOnKind(asked, runsOn, lands, models, shipped);
 
 /** What the spawn would run on with no kind said: the asking session's. */
 const asking = {
@@ -40,8 +51,8 @@ const roles = holding(
 const none = holding(asking.model);
 
 describe("the model a spawn's kind chooses", () => {
-	it("is the kind's role, at its table's effort and not the asking session's", () => {
-		const on = spawnOnKind({ kind: "study" }, asking, fresh, roles);
+	it("is the kind's role, at its table's effort and not the asking session's", async () => {
+		const on = await chooses({ kind: "study" }, asking, fresh, roles);
 
 		expect(modelWords(on.runs), "what pi is started on").toBe("role/build");
 		expect(on.said, "what the answer says").toBe(
@@ -49,10 +60,10 @@ describe("the model a spawn's kind chooses", () => {
 		);
 	});
 
-	it("keeps an effort the spawn itself names", () => {
+	it("keeps an effort the spawn itself names", async () => {
 		const named = { ...asking, thinkingLevel: "low" };
 
-		const on = spawnOnKind(
+		const on = await chooses(
 			{ kind: "find", thinking: "low" },
 			named,
 			fresh,
@@ -65,8 +76,8 @@ describe("the model a spawn's kind chooses", () => {
 		);
 	});
 
-	it("names no role on another machine, whose pi nothing here speaks for", () => {
-		const away = spawnOnKind(
+	it("names no role on another machine, whose pi nothing here speaks for", async () => {
+		const away = await chooses(
 			{ kind: "find" },
 			asking,
 			{ fresh: true, machine: "osprey" },
@@ -81,8 +92,8 @@ describe("the model a spawn's kind chooses", () => {
 		);
 	});
 
-	it("names no role where this machine's pi holds none", () => {
-		const on = spawnOnKind({ kind: "watch" }, asking, fresh, none);
+	it("names no role where this machine's pi holds none", async () => {
+		const on = await chooses({ kind: "watch" }, asking, fresh, none);
 
 		expect(on.runs, "what it runs on").toBe(asking);
 		expect(on.said, "why").toBe(
@@ -90,8 +101,8 @@ describe("the model a spawn's kind chooses", () => {
 		);
 	});
 
-	it("names no role its pi holds none of, though it holds another", () => {
-		const on = spawnOnKind(
+	it("names no role its pi holds none of, though it holds another", async () => {
+		const on = await chooses(
 			{ kind: "report" },
 			asking,
 			fresh,
@@ -100,6 +111,24 @@ describe("the model a spawn's kind chooses", () => {
 
 		expect(on.runs, "what it runs on").toBe(asking);
 		expect(on.said, "why").toContain("would end at once on role/report");
+	});
+
+	// Such a role falls to the machine's default, and fails its first
+	// request where settings name none: the asking session's model answers.
+	it.each([
+		["whose row is empty, as watching ships", "watch", roles],
+		[
+			"whose row names only models its pi can't ask",
+			"find",
+			holding({ provider: "role", id: "find" }),
+		],
+	])("names no role %s", async (_which, kind, models) => {
+		const on = await chooses({ kind }, asking, fresh, models);
+
+		expect(on.runs, "what it runs on").toBe(asking);
+		expect(on.said, "why").toBe(
+			`Its kind, ${kind}, chose no model: this machine's table names no model for role/${kind} that its pi can ask, so it runs on what the spawn would have started it on.`,
+		);
 	});
 
 	it.each([
@@ -121,22 +150,25 @@ describe("the model a spawn's kind chooses", () => {
 			{ fresh: true, swapped: "pi-claude" },
 			"pi-claude is started there in pi's place, which keeps its own",
 		],
-	])("chooses nothing where %s, and says why", (_where, asked, lands, why) => {
-		const on = spawnOnKind(asked, asking, lands, roles);
+	])(
+		"chooses nothing where %s, and says why",
+		async (_where, asked, lands, why) => {
+			const on = await chooses(asked, asking, lands, roles);
 
-		expect(on.runs, "what it runs on").toBe(asking);
-		expect(on.said, "what the answer says").toBe(
-			`Its kind, find, chose no model: ${why}.`,
-		);
-	});
+			expect(on.runs, "what it runs on").toBe(asking);
+			expect(on.said, "what the answer says").toBe(
+				`Its kind, find, chose no model: ${why}.`,
+			);
+		},
+	);
 
 	it.each([
 		["none", {}],
 		["a blank one", { kind: "  " }],
 	])(
 		"leaves a spawn that names %s as it was, saying nothing",
-		(_which, asked) => {
-			const on = spawnOnKind(asked, asking, fresh, roles);
+		async (_which, asked) => {
+			const on = await chooses(asked, asking, fresh, roles);
 
 			expect(on, "what it runs on").toEqual({ runs: asking });
 		},

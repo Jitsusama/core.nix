@@ -40,7 +40,7 @@ const WENT =
 	"Its kind, find, went with it: the machine it lands on starts it on what its own table names for that kind of work, or on what it starts any session on where its harness is from before kinds.";
 
 const UNSAID =
-	"Its kind, find, went unsaid: this machine's mycelium or its node is from before a sprout said one, so it was asked saying none and runs on what its machine starts a session on.";
+	"Its kind, find, went unsaid: this machine's mycelium or its node takes no kind of work yet, so it was asked saying none and runs on what its machine starts a session on.";
 
 describe("the kind mesh_sprout hands on", () => {
 	it.each([
@@ -176,6 +176,70 @@ describe("the kind mesh_sprout hands on", () => {
 		]);
 		expect(said(answer), "it began").toMatch(/^Asked on skiff, /u);
 		expect(said(answer), "what became of its kind").toContain(UNSAID);
+	});
+
+	// Each refusal begins nothing, whichever comes first: a mycelium that
+	// takes no name at its node's own socket, then a node that takes no
+	// kind, still starts the work.
+	it("starts the work where its name is refused first and its kind after", async () => {
+		const { run, args } = inTurn([
+			{
+				code: 64,
+				stdout: "",
+				stderr:
+					"mycelium sprout: --once names a sprout a worker's session asks, which the node's own socket takes no name for\n",
+			},
+			{
+				code: 1,
+				stdout:
+					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
+				stderr: "",
+			},
+			{ code: 0, stdout: STARTED, stderr: "" },
+		]);
+
+		const answer = await sproutFrom(
+			{ words: "tea", kind: "find" },
+			"/work",
+			"42P0R4",
+			run,
+			undefined,
+			AT_ITS_NODE,
+		);
+
+		expect(args.map(kinds), "the kind each ask said").toEqual([
+			["--kind=find"],
+			["--kind=find"],
+			[],
+		]);
+		expect(said(answer), "it began").not.toContain("Nothing was sprouted");
+		expect(said(answer), "what became of its kind").toContain(UNSAID);
+	});
+
+	// Asked again saying none, its kind never left, whatever became of
+	// the start: a session must not think it may have gone with it.
+	it("says a kind went unsaid where its node refused the field and the start then only may have begun", async () => {
+		const { run } = inTurn([
+			{
+				code: 1,
+				stdout:
+					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
+				stderr: "",
+			},
+			{ code: null, stdout: "", stderr: "", timedOut: true },
+		]);
+
+		const mayHave = await sproutFrom(
+			{ words: "tea", kind: "find" },
+			"/work",
+			"42P0R4",
+			run,
+			undefined,
+			seat(),
+		);
+
+		expect(said(mayHave), "what became of its kind").toContain(UNSAID);
+		expect(said(mayHave), "no word that it went").not.toContain("went with it");
 	});
 
 	it("says a kind went unsaid where mycelium asked its node once more without it", async () => {

@@ -15,7 +15,13 @@
  * A seed that says no kind, or a word that is none here, hands none
  * and the session stays on what it was started on: a harness from
  * before a kind, or one that knows fewer of them, starts the session
- * all the same.
+ * all the same. So does a move that fails or takes too long: the
+ * start waits for it only so long, and no start is lost to its kind.
+ *
+ * A start that names its own model keeps it, so its seed is handed on
+ * saying no kind where the start is passed to a host, which shows its
+ * session no command line to read the model from
+ * ({@link seedSayingNoKind}).
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -43,6 +49,25 @@ export function seedKind(raw: string | undefined): WorkKind | undefined {
 	return isWorkKind(seed.kind) ? seed.kind : undefined;
 }
 
+/**
+ * The seed in `raw` saying no kind of work, for a start that names
+ * its own model: the seed as it came where it says none.
+ */
+export function seedSayingNoKind(raw: string): string {
+	if (seedKind(raw) === undefined) return raw;
+	const { kind: _left, ...rest } = JSON.parse(raw) as Record<string, unknown>;
+	return JSON.stringify(rest);
+}
+
+/**
+ * How long a start waits for its kind's move, in milliseconds. A
+ * move settles credentials and asks pi for the model, which takes a
+ * moment; one that hangs, as on a provider's login that can't be
+ * reached, must not hold a session that would have started without a
+ * kind.
+ */
+const MOVE_WAIT_MS = 15_000;
+
 /** The channel of a session's bus a start's kind of work is said on. */
 export const KIND_HANDED = "session:kind-handed:v1";
 
@@ -60,6 +85,12 @@ export interface KindHanded {
 	 * its first request and never under an answer.
 	 */
 	readonly moves: Promise<unknown>[];
+	/**
+	 * Whether the start has stopped waiting and gone on to its first
+	 * words: a listener that hears so moves nothing, since a move then
+	 * would land under an answer.
+	 */
+	readonly late: () => boolean;
 }
 
 /** Whether `said` on {@link KIND_HANDED} is a start's kind of work. */
@@ -69,18 +100,36 @@ export function isKindHanded(said: unknown): said is KindHanded {
 
 /**
  * Say the kind of work the seed `raw` hands the session of `ctx` on
- * `events`, and wait out what its listeners do of it. Nothing is
- * said of a seed that hands none, and a listener that fails leaves
- * the session on what it was started on.
+ * `events`, and wait out what its listeners do of it, for `waitMs`
+ * at most. Nothing is said of a seed that hands none, and a listener
+ * that fails, or is not done in that time, leaves the session on
+ * what it was started on.
  */
 export async function handKind(
 	events: { emit(channel: string, data: unknown): void },
 	ctx: ExtensionContext,
 	raw: string | undefined,
+	waitMs: number = MOVE_WAIT_MS,
 ): Promise<void> {
 	const kind = seedKind(raw);
 	if (kind === undefined) return;
-	const handed: KindHanded = { kind, role: roleOfKind(kind), ctx, moves: [] };
+	let late = false;
+	const handed: KindHanded = {
+		kind,
+		role: roleOfKind(kind),
+		ctx,
+		moves: [],
+		late: () => late,
+	};
 	events.emit(KIND_HANDED, handed);
-	await Promise.allSettled(handed.moves);
+	if (handed.moves.length === 0) return;
+	let bound: ReturnType<typeof setTimeout> | undefined;
+	const waited = new Promise<void>((done) => {
+		bound = setTimeout(() => {
+			late = true;
+			done();
+		}, waitMs);
+	});
+	await Promise.race([Promise.allSettled(handed.moves), waited]);
+	clearTimeout(bound);
 }

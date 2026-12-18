@@ -298,23 +298,30 @@ export async function sproutFrom(
 	// saying one, so nothing began either: the start is asked saying
 	// none, as it was before a call said one. A kind this machine's
 	// mycelium refused is left out by the sprout itself, which says so.
+	// Each refusal is met once, in whichever order they come, so a node
+	// that takes neither a name nor a kind still starts the work.
 	let nodeTookNone = false;
 	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
 		let plain = asked;
-		let named = await sprout(plain, cwd, run, signal);
-		if (plain.kind !== undefined && nodeTookNoKind(named)) {
-			const { kind: _refused, ...unkinded } = plain;
-			plain = unkinded;
-			nodeTookNone = true;
-			named = await sprout(plain, cwd, run, signal);
+		let went = await sprout(plain, cwd, run, signal);
+		for (let again = 0; again < 2 && !went.ok; again += 1) {
+			if (plain.kind !== undefined && nodeTookNoKind(went)) {
+				const { kind: _refused, ...unkinded } = plain;
+				plain = unkinded;
+				nodeTookNone = true;
+			} else if (went.unnamed && !given && plain.once !== undefined) {
+				const { once: _refused, ...unnamed } = plain;
+				plain = unnamed;
+			} else {
+				break;
+			}
+			went = await sprout(plain, cwd, run, signal);
 		}
-		if (named.ok || !named.unnamed || given) return named;
-		const { once: _refused, ...unnamed } = plain;
-		return sprout(unnamed, cwd, run, signal);
+		return went;
 	};
 	// What became of its kind, said of every start that began. One that
-	// only may have is told only of a kind that never left, since no
-	// answer of its says whether a kind it said went with it.
+	// only may have is told only of a kind its node took none of, since
+	// no answer of its says whether a kind it said went with it.
 	const kindSaid = (said: Answer, went: SproutAnswer): Answer => {
 		if (kind === undefined) return said;
 		if (nodeTookNone || (went.ok && went.kindUnsaid)) {

@@ -13,7 +13,11 @@
  * entry its move writes before its first request (`ROLE_ENTRY`): the
  * kind's role, whether or not the machine had a model for it. So a
  * first `model_change` that names a model settles nothing, and the
- * log is read on to that entry or to the first answer.
+ * log is read on to that entry or to the first answer. Only an entry
+ * that says the kind which chose the role is read so: a start on a
+ * role writes one too, saying no kind, and a session started again
+ * on a role may write it after its answers, where a roll would carry
+ * it ahead of them.
  *
  * A log that continues another's, as a rolled log or a fork does, opens
  * with that one's entries, its first `model_change` among them. So it
@@ -53,12 +57,15 @@ function roleNamed(entry: Record<string, unknown>): string | null {
 }
 
 /**
- * The role the entry of a session's start names, or null where the
- * entry is no such entry or its word is not shaped as a name.
+ * The role the entry of a start that was handed a kind names, or null
+ * where the entry is no such entry, says no kind, or its word is not
+ * shaped as a name.
  */
 function roleKept(entry: Record<string, unknown>): string | null {
 	if (entry.type !== "custom" || entry.customType !== ROLE_ENTRY) return null;
-	const role = isRecord(entry.data) ? entry.data.role : undefined;
+	const { data } = entry;
+	if (!isRecord(data) || typeof data.kind !== "string") return null;
+	const { role } = data;
 	return typeof role === "string" && ROLE_NAME.test(role) ? role : null;
 }
 
@@ -83,7 +90,7 @@ function isAnswer(entry: Record<string, unknown>): boolean {
  * lines in order: its name, null where it was started under none, and
  * nothing where the lines don't say. It reads no further than a
  * first `model_change` of the provider of roles, the entry of a start
- * on a role, or the first answer, whichever comes first. Only the
+ * handed a kind, or the first answer, whichever comes first. Only the
  * first `model_change` is read for a role: a later one is a move.
  *
  * A line that will not read as an entry ends the reading with nothing

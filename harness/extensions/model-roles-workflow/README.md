@@ -144,21 +144,34 @@ it on the session's bus as it takes the seed, and waits, before the
 start's first words go, for this extension to move the session onto
 what the table names for the kind's role (`started.ts`). The session
 started on what its machine starts any session on, so a row that
-names nothing it can ask moves nothing, and its log keeps the role
-and the kind either way, in the `started-on-role` entry: that entry
+names nothing it can ask moves nothing, and neither does a move pi
+refuses or one that fails. The start waits fifteen seconds for the
+move and then goes on, and a move not made by then is not made, since
+it would land under an answer. Its log keeps the role and the kind
+whatever became of the move, in the `started-on-role` entry, with
+what was passed over or why it failed: that entry
 is what spend by role reads such a session's role from
 (`lib/ledger/role.ts`), since its log opens on no role. A harness from before kinds passes the
 seed's key over, and a mycelium or a node from before a sprout said a
 kind refuses the word, so the start is asked again without it: either
 way the session runs as it would have before a kind was said, and no
-start is lost to its kind. A start that names a model keeps it.
+start is lost to its kind.
+
+A start that names a model keeps it. A pi of its own reads that from
+its command line. A conversation in a shared host has none to read,
+so the start that opens it there hands its seed on saying no kind
+where it names a model (quest-workflow's `starts/no-screen-start.ts`);
+an open made any other way that says both a model and a kind is
+moved by its kind.
 
 `hypha inoculate` starts its pi itself, on this machine or by another
 machine's command, and hands it no seed. Where it lands here and the
 asking session's own registry lists the role as a model, which it
-does once this pi was given the roles, the kind's
-role goes as the model, `--model role/find`; on another machine, or
-from a pi that holds none, it names what it would have with no kind
+does once this pi was given the roles, and can ask one of the models
+this machine's table names for it, the kind's
+role goes as the model, `--model role/find`; on another machine,
+from a pi that holds none, or for a role whose row names nothing it
+can ask, as `watch` ships, it names what it would have with no kind
 said, and its answer says why.
 
 A session started with `--model role/find` carries those words into

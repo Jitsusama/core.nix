@@ -61,5 +61,5 @@ export function kindWent(kind: WorkKind): string {
 
 /** What the answer of a start says whose `kind` its mycelium or its node took none of. */
 export function kindUnsaid(kind: WorkKind): string {
-	return `Its kind, ${kind}, went unsaid: this machine's mycelium or its node is from before a sprout said one, so it was asked saying none and runs on what its machine starts a session on.`;
+	return `Its kind, ${kind}, went unsaid: this machine's mycelium or its node takes no kind of work yet, so it was asked saying none and runs on what its machine starts a session on.`;
 }

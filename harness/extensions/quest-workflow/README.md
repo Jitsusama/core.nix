@@ -456,7 +456,8 @@ shipped and tested.
   model starts a fresh pi on the kind's role (`--model role/find`),
   at its table's effort unless the call names `thinking`
   (`verbs/spawn-model.ts`). It does so only where the pi starts on
-  this machine and this session's own pi holds the roles as models;
+  this machine, this session's own pi holds the role as a model and
+  can ask a model this machine's table names for it;
   on another machine, where the session is one taken up again, or
   where a realm starts another agent in pi's place, it runs as the
   line above says, and the answer says why the kind chose nothing.

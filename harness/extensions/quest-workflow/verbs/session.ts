@@ -754,7 +754,7 @@ async function spawnNaming(
 		sessionResumedBy(spawned.command);
 	// A kind of work the spawn names chooses what a fresh pi runs on, now
 	// that where it lands is settled (spawn-model.ts).
-	const kinded = spawnOnKind(
+	const kinded = await spawnOnKind(
 		params,
 		runsOn,
 		{

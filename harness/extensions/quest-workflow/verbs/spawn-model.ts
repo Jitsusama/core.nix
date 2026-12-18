@@ -12,7 +12,9 @@
  * where the spawn names no model itself and starts a fresh pi on this
  * machine, whose pi holds the role as a model: the asking session's
  * own registry lists it, as it does any model a spawn may name. A pi
- * that holds none ends at once on a role, and
+ * that holds none ends at once on a role, one whose table names no
+ * model it can ask for the role fails its first request where its
+ * settings name no default either, and
  * nothing here says what a pi on another machine holds, so anywhere
  * else the session runs on what the spawn would have started it on
  * with no kind said, and the answer says why the kind chose nothing.
@@ -22,7 +24,10 @@ import { kindRefused } from "../../../lib/mesh/sprout-kind.ts";
 import {
 	isWorkKind,
 	ROLE_PROVIDER,
+	type RolesTable,
+	resolveRole,
 	roleOfKind,
+	settledRoles,
 } from "../../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
@@ -175,14 +180,16 @@ interface OnKind {
  * `runsOn`, what it would run on with no kind said: the kind's role,
  * at the effort the spawn named and no other, where `lands` says a
  * pi starts on this machine and `models`, the asking session's own
- * registry, holds the role as a model it can start one on.
+ * registry, holds the role as a model it can start one on and can ask
+ * a model this machine's table, read by `settled`, names for it.
  */
-export function spawnOnKind(
+export async function spawnOnKind(
 	asked: KindAsked,
 	runsOn: Runs,
 	lands: Lands,
 	models: Pick<ModelSource, "getAvailable">,
-): OnKind {
+	settled: () => Promise<{ readonly table: RolesTable }> = settledRoles,
+): Promise<OnKind> {
 	const kind = asked.kind?.trim();
 	if (!isWorkKind(kind)) return { runs: runsOn };
 	const nothing = (why: string): OnKind => ({
@@ -209,12 +216,23 @@ export function spawnOnKind(
 			`nothing here says the pi on ${lands.machine} holds a role as a model, and one that holds none ends at once on ${model}, so it runs on what the spawn would have started it on`,
 		);
 	}
-	const held = models
-		.getAvailable()
-		.some((one) => one.provider === ROLE_PROVIDER && one.id === role);
-	if (!held) {
+	const available = models.getAvailable();
+	const has = (wanted: { provider: string; id: string }) =>
+		available.some(
+			(one) => one.provider === wanted.provider && one.id === wanted.id,
+		);
+	if (!has({ provider: ROLE_PROVIDER, id: role })) {
 		return nothing(
 			`this machine's pi holds no role as a model and would end at once on ${model}, so it runs on what the spawn would have started it on`,
+		);
+	}
+	// A role none of whose models can be asked falls to the machine's
+	// default, and fails its first request where settings name none: the
+	// asking session's own model is one that answers.
+	const { table } = await settled();
+	if (resolveRole(table, role, has).rank < 0) {
+		return nothing(
+			`this machine's table names no model for ${model} that its pi can ask, so it runs on what the spawn would have started it on`,
 		);
 	}
 	const level = asked.thinking?.trim() ? runsOn.thinkingLevel : undefined;

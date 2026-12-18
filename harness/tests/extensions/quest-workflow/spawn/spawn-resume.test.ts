@@ -365,6 +365,23 @@ describe("spawn resume", () => {
 		}
 	});
 
+	// It holds answers on the model it was started on, so a role named
+	// now would move it under them.
+	it("resumes it on no role where the spawn says a kind of work, and says why", async () => {
+		const { state, id } = await questWithIdleSession();
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
+			action: "spawn-tab",
+			id,
+			kind: "find",
+		});
+		expect(result).toMatchObject({ ok: true });
+		expect(spawned?.command).toBe("pi --session idle-1");
+		if (!result.ok) throw new Error("expected ok");
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: a session taken up again keeps the model it was started on.",
+		);
+	});
+
 	it("suppresses the resume note when an explicit command is given", async () => {
 		const { state, id } = await questWithIdleSession();
 		// A command that starts pi starts a session, so the tip is free.

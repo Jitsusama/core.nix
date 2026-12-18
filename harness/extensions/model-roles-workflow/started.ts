@@ -124,10 +124,16 @@ function asks(ctx: ExtensionContext) {
 }
 
 /** The machine's default model, or why its settings couldn't be read. */
+interface MachineDefault {
+	readonly model?: NamedModel;
+	readonly unread?: string;
+}
+
+/** The machine's default model, as its settings name it now. */
 function machineDefaultOf(
 	ctx: ExtensionContext,
 	deps: RolesDeps,
-): { model?: NamedModel; unread?: string } {
+): MachineDefault {
 	try {
 		const model = deps.machineDefault(ctx.cwd, ctx.isProjectTrusted());
 		return model === undefined ? {} : { model };
@@ -142,13 +148,15 @@ function machineDefaultOf(
 /**
  * What `role` runs on in this session by `table`: the first of its
  * candidates the session can ask, else the machine's default model
- * where it can ask that and it is no role itself.
+ * where it can ask that and it is no role itself. `fallback` reads
+ * that default, for a caller that asks twice and reads it once.
  */
 function runsOn(
 	role: WorkRole,
 	table: RolesTable,
 	ctx: ExtensionContext,
 	deps: RolesDeps,
+	fallback: () => MachineDefault = () => machineDefaultOf(ctx, deps),
 ): RunsOn {
 	const has = asks(ctx);
 	const { candidate, rank, passed } = resolveRole(table, role, has);
@@ -162,7 +170,7 @@ function runsOn(
 			...(level === undefined ? {} : { level }),
 		};
 	}
-	const { model, unread } = machineDefaultOf(ctx, deps);
+	const { model, unread } = fallback();
 	const asked =
 		model !== undefined && model.provider !== ROLE_PROVIDER && has(model);
 	return {
@@ -263,19 +271,29 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		table: RolesTable,
 		ctx: ExtensionContext,
 	) => {
-		const first = runsOn(role, table, ctx, deps);
+		// The machine's settings are read once however often the default
+		// is asked for: each read waits on pi's lock, and a role whose
+		// row is empty asks three times.
+		let read: MachineDefault | undefined;
+		const fallback = () => {
+			read ??= machineDefaultOf(ctx, deps);
+			return read;
+		};
+		const first = runsOn(role, table, ctx, deps, fallback);
 		if (first.rank === 0) return first;
 		await settleAuth(ctx, [
 			...first.passed.map((word) => candidateFrom(word)?.provider),
-			machineDefaultOf(ctx, deps).model?.provider,
+			fallback().model?.provider,
 		]);
-		return runsOn(role, table, ctx, deps);
+		return runsOn(role, table, ctx, deps, fallback);
 	};
 
 	/**
 	 * Move the session, started at the level `startedAt`, onto what
 	 * `runs` names, keeping `warning` beside it, and the `kind` of work
-	 * that chose the role where its start handed one.
+	 * that chose the role where its start handed one. It answers whether
+	 * the session was moved: pi refuses a model it holds no credentials
+	 * for.
 	 */
 	const move = async (
 		runs: RunsOn,
@@ -285,7 +303,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		kind?: WorkKind,
 	) => {
 		const model = modelOf(runs, ctx);
-		if (model === undefined || !(await pi.setModel(model))) return;
+		if (model === undefined || !(await pi.setModel(model))) return false;
 		// The start's own effort is the caller's, and the table's stands
 		// where it named none. Where the table names none either, as for
 		// the machine's default model, the level the session was started
@@ -301,6 +319,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			...(kind === undefined ? {} : { kind }),
 			...(warning === undefined ? {} : { warning }),
 		});
+		return true;
 	};
 
 	/** Tell a session with a screen that its role runs as shipped, and why. */
@@ -321,36 +340,68 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	 * kind's role runs on here. The start's own model is its caller's
 	 * and wins, a session started on a role is moved by its own start,
 	 * and one that holds an answer or was moved already keeps its model.
-	 * Where the table names nothing the session can ask, it stays on
-	 * what it was started on, and its log keeps the role.
+	 * A hosted conversation has no command line to read its start's
+	 * model from, so whoever opens one that names a model hands it a
+	 * seed saying no kind (lib/roles/handed.ts).
+	 *
+	 * Where the table names nothing the session can ask, where pi
+	 * refuses the move or it fails, and where the start has gone on
+	 * without it, the session stays on what it was started on and its
+	 * log keeps the role all the same, with why.
 	 */
-	const onKind = async ({ kind, role, ctx }: KindHanded) => {
+	const onKind = async ({ kind, role, ctx, late }: KindHanded) => {
 		const started = ctx.model;
 		if (started === undefined || started.provider === ROLE_PROVIDER) return;
 		if (modelAsked(deps.argv())) return;
 		if (answeredLast(ctx) !== undefined || startedOnRole(ctx)) return;
 		const startedAt = pi.getThinkingLevel();
-		const { table, warning } = await deps.settled();
-		const runs = await chosen(role, table, ctx);
-		if (runs.rank >= 0) {
-			await move(runs, startedAt, warning, ctx, kind);
-		} else {
-			pi.appendEntry(ROLE_ENTRY, {
-				role,
-				model: candidateWord({
-					provider: started.provider,
-					id: started.id,
-					level: startedAt,
-				}),
-				rank: -1,
-				passed: runs.passed,
-				kind,
-				...(warning === undefined ? {} : { warning }),
-			});
+		let passed: readonly string[] = [];
+		// Why this machine's own rows are not read, and why nothing moved.
+		let unread: string | undefined;
+		let failed: string | undefined;
+		try {
+			const settled = await deps.settled();
+			unread = settled.warning;
+			const runs = await chosen(role, settled.table, ctx);
+			passed = runs.passed;
+			if (runs.rank >= 0 && runs.model !== undefined) {
+				if (!late() && (await move(runs, startedAt, unread, ctx, kind))) {
+					shipped(role, unread, ctx);
+					return;
+				}
+				const { level } = runs;
+				passed = [
+					...passed,
+					candidateWord({
+						...runs.model,
+						...(level === undefined ? {} : { level }),
+					}),
+				];
+			}
+		} catch (error) {
+			// A table that can't be settled or a move that throws moves
+			// nothing, and the log says why beside the role.
+			failed = error instanceof Error ? error.message : String(error);
 		}
-		shipped(role, warning, ctx);
+		const warning =
+			[unread, failed].filter((one) => one !== undefined).join("; ") ||
+			undefined;
+		pi.appendEntry(ROLE_ENTRY, {
+			role,
+			model: candidateWord({
+				provider: started.provider,
+				id: started.id,
+				level: startedAt,
+			}),
+			rank: -1,
+			passed,
+			kind,
+			...(warning === undefined ? {} : { warning }),
+		});
+		shipped(role, unread, ctx);
 	};
-	pi.events.on(KIND_HANDED, (said) => {
+	// A pi with no bus hands no kind (wiring/session.ts), and hears none.
+	pi.events?.on(KIND_HANDED, (said) => {
 		if (isKindHanded(said)) said.moves.push(onKind(said));
 	});
 
