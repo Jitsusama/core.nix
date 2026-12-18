@@ -195,12 +195,18 @@ export function createSurfaceManager(deps: {
 
 	// Whether a call of `tool` may be asked again after a fault that may have
 	// sent it. It takes two words: the server's own, that the tool only reads,
-	// and the write gate's judge, that it is no write. A server can hint a
-	// tool read only that its policy knows to write, such as one that runs
-	// whatever statement it is handed, and a call sent twice there runs twice.
+	// and a second that it is no write. A server can hint a tool read only
+	// that its policy knows to write, such as one that runs whatever statement
+	// it is handed, and a call sent twice there runs twice. The second word is
+	// the policy's write signal where it has one. Where it has none it is the
+	// tool's name, read with its hints set aside: the default write signal
+	// takes a read-only hint as final, which here would be the server's word
+	// said twice.
 	function onlyReads(tool: McpTool): boolean {
-		const writes = policy?.writeSignal ?? defaultWriteSignal;
-		return tool.annotations?.readOnlyHint === true && !writes(tool);
+		if (tool.annotations?.readOnlyHint !== true) return false;
+		return policy?.writeSignal
+			? !policy.writeSignal(tool)
+			: !defaultWriteSignal({ ...tool, annotations: undefined });
 	}
 
 	// The render view rides on structuredContent, which the renderer reads but the
@@ -285,8 +291,8 @@ export function createSurfaceManager(deps: {
 			label: helper.name,
 			description: helper.description,
 			parameters,
-			execute: async (_id, params, _signal, _onUpdate, ctx) => {
-				const result = await helper.run(params, ctx);
+			execute: async (_id, params, signal, _onUpdate, ctx) => {
+				const result = await helper.run(params, ctx, signal);
 				if (result.isError)
 					throw new Error(joinTextContent(result) || "The tool failed.");
 				return {
@@ -339,14 +345,14 @@ export function createSurfaceManager(deps: {
 				const tool = toolsByName.get(name);
 				return tool ? `${tool.name}: ${tool.description}` : undefined;
 			},
-			runTool: (name, args, ctx) => {
+			runTool: (name, args, ctx, signal) => {
 				const tool = toolsByName.get(name);
 				if (!tool)
 					return Promise.resolve({
 						content: [{ type: "text", text: `Unknown tool ${name}.` }],
 						isError: true,
 					});
-				return dispatch(tool, args, ctx);
+				return dispatch(tool, args, ctx, signal);
 			},
 		});
 		const params = [

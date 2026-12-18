@@ -8,8 +8,9 @@
  * call whose connection never opened is asked again whatever its tool,
  * since it was never sent. A call whose open connection was lost may
  * have run, so it is asked again only where its tool only reads, and a
- * call that may write is asked once. Anything else that fails a call (a
- * server's own answer, a time limit, a stop) is asked once too.
+ * call that may write is asked no more once it may have been sent.
+ * Anything else that fails a call (a server's own answer, a time limit,
+ * a stop) ends it too.
  */
 
 import { type ConnectionFault, connectionFaultOf } from "./fault.ts";
@@ -40,7 +41,7 @@ export type Asked<T> =
 	| { answered: true; answer: T }
 	| {
 			answered: false;
-			/** The last failure, or the stop's reason where a stop ended a wait. */
+			/** The last failure, or the stop's reason where the call was stopped. */
 			failure: unknown;
 			/** The connection fault that failure names, where it names one. */
 			fault?: ConnectionFault;
@@ -85,7 +86,9 @@ function safeAgain(fault: ConnectionFault, onlyReads: boolean): boolean {
  * Make a call with `ask` and, where a connection fault fails it and
  * asking twice is safe, make it again: at most `MAX_ASKS` times, after a
  * wait that grows. A stop ends it at once, mid-wait too, and is its
- * failure then. Never throws: a failure is the outcome.
+ * failure then, whatever fault the last ask ended on: a stopped call is
+ * told it was stopped, not to ask again. Never throws: a failure is the
+ * outcome.
  */
 export async function askedAgain<T>(
 	ask: () => Promise<T>,
@@ -98,11 +101,13 @@ export async function askedAgain<T>(
 			return { answered: true, answer: await ask() };
 		} catch (failure) {
 			const fault = connectionFaultOf(failure);
+			if (fault !== undefined && how.signal?.aborted === true) {
+				return { answered: false, failure: how.signal.reason, asked };
+			}
 			const again =
 				fault !== undefined &&
 				safeAgain(fault, how.onlyReads) &&
-				asked < MAX_ASKS &&
-				how.signal?.aborted !== true;
+				asked < MAX_ASKS;
 			if (!again) return { answered: false, failure, fault, asked };
 			try {
 				await pause(waitAfter(asked, spread()), how.signal);

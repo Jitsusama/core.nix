@@ -134,22 +134,22 @@ describe("askedAgain", () => {
 		}
 	});
 
-	it("asks a stopped call no more", async () => {
+	it("asks a stopped call no more, and ends it on the stop", async () => {
 		const stop = new AbortController();
-		const failure = fetchFailed(NEVER_OPENED);
+		const stopped = new Error("stopped by its caller");
 		const ask = vi.fn(async () => {
-			stop.abort();
-			throw failure;
+			stop.abort(stopped);
+			throw fetchFailed(NEVER_OPENED);
 		});
 		const { pause } = noPause();
-		await expect(
-			askedAgain(ask, {
-				onlyReads: true,
-				signal: stop.signal,
-				pause,
-				spread: () => 1,
-			}),
-		).resolves.toMatchObject({ answered: false, failure, asked: 1 });
+		const outcome = await askedAgain(ask, {
+			onlyReads: true,
+			signal: stop.signal,
+			pause,
+			spread: () => 1,
+		});
+		// The fault is left out, so nothing tells a stopped call to ask again.
+		expect(outcome).toEqual({ answered: false, failure: stopped, asked: 1 });
 		expect(ask).toHaveBeenCalledOnce();
 		expect(pause).not.toHaveBeenCalled();
 	});

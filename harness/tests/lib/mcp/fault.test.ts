@@ -158,6 +158,17 @@ describe("connectionFaultOf", () => {
 		expect(connectionFaultOf("ECONNREFUSED")).toBeUndefined();
 	});
 
+	// A code is whatever text a failure carries. Looked up in a plain
+	// object, these find the object's own members and read as a known code.
+	it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
+		"reads no fault from a code spelt %s",
+		(code) => {
+			expect(
+				connectionFaultOf(fetchFailed(coded(code, { syscall: "connect" }))),
+			).toBeUndefined();
+		},
+	);
+
 	it("stops at a failure that is its own cause", () => {
 		const looped: { cause?: unknown } = new Error("round");
 		looped.cause = looped;
@@ -247,8 +258,14 @@ describe("faultWords", () => {
 
 	it("says a write that may have been sent was asked once", () => {
 		expect(faultWords({ tool: "notes_post", fault: cut, asked: 1 })).toBe(
-			"This machine lost its connection to notes_post's server: it was cut before an answer came (ECONNRESET). The call may have reached the server first and notes_post may write, so it was asked once and not again. Find out whether it ran before asking it again.",
+			"This machine lost its connection to notes_post's server: it was cut before an answer came (ECONNRESET). The call may have reached the server first and notes_post may write, so it was not asked again. Find out whether it ran before asking it again.",
 		);
+	});
+
+	it("says no count of a write cut on a later ask", () => {
+		const words = faultWords({ tool: "notes_post", fault: cut, asked: 2 });
+		expect(words).not.toContain("times it was asked");
+		expect(words).toContain("(ECONNRESET). The call may have reached");
 	});
 
 	it("names no count for a call asked once", () => {

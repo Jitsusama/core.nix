@@ -27,24 +27,29 @@ export interface ConnectionFault {
 
 type Kind = ConnectionFault["kind"];
 
-/** Codes only a connection that isn't open yet can give, by their kind. */
-const NEVER_OPENED: Readonly<Record<string, Kind>> = {
-	UND_ERR_CONNECT_TIMEOUT: "timed-out-opening",
-	ECONNREFUSED: "refused",
-	ENOTFOUND: "unresolved",
-	EAI_AGAIN: "unresolved",
-};
+/**
+ * Codes only a connection that isn't open yet can give, by their kind. A
+ * map, as the next is, since a failure's code is whatever text it carries:
+ * read from a plain object, one that spelt `constructor` would find the
+ * object's own and be taken for a connection that never opened.
+ */
+const NEVER_OPENED: ReadonlyMap<string, Kind> = new Map([
+	["UND_ERR_CONNECT_TIMEOUT", "timed-out-opening"],
+	["ECONNREFUSED", "refused"],
+	["ENOTFOUND", "unresolved"],
+	["EAI_AGAIN", "unresolved"],
+]);
 
 /**
  * Codes an opening gives and an open connection gives too: a read on one
  * the far end stopped answering ends on the same code a connect does. So
  * each is never sent only beside proof that the connect itself failed.
  */
-const OPENING_OR_OPEN: Readonly<Record<string, Kind>> = {
-	ETIMEDOUT: "timed-out-opening",
-	ENETUNREACH: "unreachable",
-	EHOSTUNREACH: "unreachable",
-};
+const OPENING_OR_OPEN: ReadonlyMap<string, Kind> = new Map([
+	["ETIMEDOUT", "timed-out-opening"],
+	["ENETUNREACH", "unreachable"],
+	["EHOSTUNREACH", "unreachable"],
+]);
 
 /** Codes of an open connection lost, which may have carried the call. */
 const CUT: ReadonlySet<string> = new Set([
@@ -104,9 +109,9 @@ function failedConnecting(link: object): boolean {
 function faultAt(link: object): ConnectionFault | undefined {
 	const code = textCode(link);
 	if (code === undefined) return undefined;
-	const unopened = NEVER_OPENED[code];
+	const unopened = NEVER_OPENED.get(code);
 	if (unopened !== undefined) return { kind: unopened, code, sent: "never" };
-	const opening = OPENING_OR_OPEN[code];
+	const opening = OPENING_OR_OPEN.get(code);
 	if (opening !== undefined) {
 		return failedConnecting(link)
 			? { kind: opening, code, sent: "never" }
@@ -154,7 +159,10 @@ const ASK_AGAIN =
  * What a session reads of a call that `fault` failed: the machine and
  * what happened to its connection, whether the call can have run, and
  * what to do next. `asked` is how many times the call was made, and
- * `onlyReads` whether its tool is said to only read.
+ * `onlyReads` whether its tool is said to only read. A call that may
+ * write and may have been sent is told no count: asks before the one
+ * that was cut never opened a connection, and it is the cut one that
+ * matters.
  */
 export function faultWords(said: {
 	tool: string;
@@ -167,8 +175,8 @@ export function faultWords(said: {
 	if (fault.sent === "never") {
 		return `This machine could not reach ${tool}'s server: ${NEVER_OPENED_WORDS[fault.kind]} (${fault.code})${times}. The call never left this machine, so nothing was run. ${ASK_AGAIN}`;
 	}
-	const lost = `This machine lost its connection to ${tool}'s server: it was cut before an answer came (${fault.code})${times}.`;
+	const lost = `This machine lost its connection to ${tool}'s server: it was cut before an answer came (${fault.code})`;
 	return said.onlyReads === true
-		? `${lost} ${tool} only reads, so asking again repeats nothing. ${ASK_AGAIN}`
-		: `${lost} The call may have reached the server first and ${tool} may write, so it was asked once and not again. Find out whether it ran before asking it again.`;
+		? `${lost}${times}. ${tool} only reads, so asking again repeats nothing. ${ASK_AGAIN}`
+		: `${lost}. The call may have reached the server first and ${tool} may write, so it was not asked again. Find out whether it ran before asking it again.`;
 }

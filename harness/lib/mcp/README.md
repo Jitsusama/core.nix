@@ -10,8 +10,9 @@ A call a connection fault fails says what failed, read from the
 failure's code (`fault.ts`), and is asked again where that can't run it
 twice (`asked-again.ts`): always where the connection never opened, so
 the call was never sent, and where an open connection was lost only for
-a tool its server says only reads and its policy calls no write. A call
-that may have been sent and may write is asked once.
+a tool its server says only reads and its policy, or with none its
+name, calls no write. A call that may write is asked no more once it
+may have been sent, and a stopped call no more at all.
 
 The folders:
 

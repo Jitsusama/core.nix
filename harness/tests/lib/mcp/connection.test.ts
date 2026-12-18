@@ -338,7 +338,7 @@ describe("a call that fails before it reaches its server", () => {
 		expect(client.calls(), "times a write that may have run was sent").toBe(1);
 		expect(result).toMatchObject({ isError: true });
 		expect(textOf(result)).toContain(
-			"notes_post may write, so it was asked once and not again",
+			"notes_post may write, so it was not asked again",
 		);
 	});
 
@@ -368,6 +368,25 @@ describe("a call that fails before it reaches its server", () => {
 		);
 		expect(client.calls()).toBe(1);
 		expect(result).toMatchObject({ isError: true });
+		expect(textOf(result), "what a stopped call is told").toBe(
+			"stopped by its caller",
+		);
+	});
+
+	it("tells a write cut on a later ask that it was not asked again, with no count", async () => {
+		const client = fakeClient({
+			callFails: [
+				fetchFailed("UND_ERR_CONNECT_TIMEOUT"),
+				fetchFailed("ECONNRESET"),
+			],
+			call: answer,
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_post", {});
+		expect(client.calls(), "one that never opened, one that was cut").toBe(2);
+		expect(textOf(result)).toBe(
+			"This machine lost its connection to notes_post's server: it was cut before an answer came (ECONNRESET). The call may have reached the server first and notes_post may write, so it was not asked again. Find out whether it ran before asking it again.",
+		);
 	});
 
 	it("keeps a failure with a code it doesn't know in the failure's words, code beside them", async () => {
@@ -511,7 +530,7 @@ describe("a call over the SDK's own transport", { timeout: 30_000 }, () => {
 			await conn.connect();
 			const written = await conn.callTool("notes_post", {});
 			expect(textOf(written)).toContain(
-				"notes_post may write, so it was asked once and not again",
+				"notes_post may write, so it was not asked again",
 			);
 			expect(server.seen.calls, "times the write was sent").toBe(1);
 

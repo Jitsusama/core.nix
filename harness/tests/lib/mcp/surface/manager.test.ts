@@ -179,11 +179,10 @@ describe("createSurfaceManager", () => {
 		/** What the connection was told of a call of a tool hinted as `hints`. */
 		async function toldOf(
 			hints: McpTool["annotations"],
-			policy?: { writeSignal(tool: McpTool): boolean },
+			policy?: { writeSignal?(tool: McpTool): boolean },
+			name = "notes_fetch",
 		): Promise<unknown> {
-			const conn = fakeConnection([
-				{ ...tool("notes_fetch"), annotations: hints },
-			]);
+			const conn = fakeConnection([{ ...tool(name), annotations: hints }]);
 			const m = createSurfaceManager({
 				server,
 				connection: conn,
@@ -211,6 +210,16 @@ describe("createSurfaceManager", () => {
 			});
 			expect(await toldOf({})).toMatchObject({ onlyReads: false });
 			expect(await toldOf(undefined)).toMatchObject({ onlyReads: false });
+		});
+
+		// With no policy the default write signal takes a read-only hint as
+		// final, so asked alone it would be the server's word said twice.
+		it("never on its server's word alone where its name says it writes", async () => {
+			for (const policy of [undefined, {}]) {
+				expect(
+					await toldOf({ readOnlyHint: true }, policy, "notes_delete"),
+				).toMatchObject({ onlyReads: false });
+			}
 		});
 
 		it("never where the server's policy calls it a write", async () => {
@@ -366,6 +375,23 @@ describe("createSurfaceManager", () => {
 			.reduce((sum, b) => sum + Buffer.byteLength(b.text, "utf-8"), 0);
 		expect(totalBytes).toBeLessThanOrEqual(500);
 		fs.rmSync(storageDir, { recursive: true, force: true });
+	});
+
+	it("hands a tool run by name its call's stop, as one called directly", async () => {
+		const conn = fakeConnection([tool("observe_query")]);
+		const m = manager(conn, () => config({ progressive: ["observe"] }));
+		const runTool = at((await m.reconcile()).progressiveHelpers, 2);
+		const stop = new AbortController();
+		await runTool.execute(
+			"id",
+			{ name: "observe_query", arguments: {} },
+			stop.signal,
+			undefined,
+			ctx,
+		);
+		expect(at(vi.mocked(conn.callTool).mock.calls, 0)[2]).toMatchObject({
+			signal: stop.signal,
+		});
 	});
 
 	it("throws from execute when the call errors", async () => {
