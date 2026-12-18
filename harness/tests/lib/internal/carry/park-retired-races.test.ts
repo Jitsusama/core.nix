@@ -11,6 +11,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -103,14 +104,14 @@ function left() {
 		writeFileSync(file, "kept while it slept\n");
 	}
 	const marker = parkedPath(SESSION, from.park);
-	const done = {
-		session: SESSION,
-		quest: HYPHA,
-		landsParked: true,
-		parked: { addresses: ["RETIRE"], parkedAt: PACKED },
-	};
 	const retires = () =>
-		parkRetired({ hypha: HYPHA, session: SESSION, done, from, self: 4242 });
+		parkRetired({
+			hypha: HYPHA,
+			session: SESSION,
+			packed: PACKED,
+			from,
+			self: 4242,
+		});
 	const parksAgain = (parkedAt: string) => () =>
 		markParked(parks(parkedAt), from.park);
 	const standing = () =>
@@ -126,6 +127,51 @@ const noLinks = () => {
 		code: "EPERM",
 	});
 };
+
+describe("a retire that fails with the marker in hand", () => {
+	it("puts the marker back, so what it says is true and the next ask retires it", () => {
+		const { retires, standing, beside, aside, from } = left();
+		// A folder where the cache carry lay: taking it away is refused.
+		const [carry] = beside;
+		rmSync(carry ?? "");
+		mkdirSync(join(carry ?? "", "in the way"), { recursive: true });
+
+		const failed = retires();
+
+		expect(failed.well, "its node hears it didn't retire").toBe(false);
+		expect(failed.line.why, "and that the park still stands").toContain(
+			"still reads as parked on this machine",
+		);
+		expect(standing(), "which it does: the marker is back").toBe(PACKED);
+		expect(aside(), "with nothing left set aside").toEqual([]);
+		rmSync(carry ?? "", { recursive: true });
+		mkdirSync(from.warming, { recursive: true });
+
+		const again = retires();
+
+		expect(again.line, "asked again, it is retired").toEqual({
+			kind: "park",
+			session: SESSION,
+			did: "retired",
+		});
+	});
+
+	it("says its holder took the park, where the marker went between its two looks", () => {
+		const { retires, marker, beside } = left();
+		fsRaces.rename = () => rmSync(marker);
+
+		const retired = retires();
+
+		expect(retired.well, "nothing is left to do").toBe(true);
+		expect(retired.line.why, "and no park is said to be made again").toContain(
+			"its holder took the park",
+		);
+		expect(
+			beside.filter((file) => !existsSync(file)),
+			"what lay beside it is that holder's",
+		).toEqual([]);
+	});
+});
 
 describe("a park made between the retire's two looks", () => {
 	it("is put back and kept, with its cache carry, its pending warms and its timed wake's note", () => {

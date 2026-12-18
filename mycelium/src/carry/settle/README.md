@@ -3,6 +3,8 @@
 What `../settle.rs` keeps apart from itself, since that file is long
 and takes no line more:
 
+- `answered.rs`: what each carry's settling answered, read from the
+  lines kept of it, by the node's settler and by `ended.rs` alike.
 - `asked.rs`: a carry settled now, as its session asks of the
   machine it left: the whole carry or one tree of it, refused where
   the carry is kept for good or a settling of it is under way, with
@@ -20,6 +22,15 @@ and takes no line more:
   ended, whole or not, kept a line a carry in `carried-whole.jsonl`,
   and which carries are unwhole, no settling saying their session
   whole elsewhere, by those lines alone.
+- `ended.rs`: a carry whose hypha has ended at both ends of a link.
+  The end of the link that would take the hypha's scratch away asks
+  here first, and the scratch stays while a carry from this machine
+  waits on the done file in it, a week at most; that end lays a mark
+  under `settles-ended/` in the node's state folder, by which the
+  node settles the carry inside its day. The marks are written by
+  the node's process and by the process of a link another machine
+  dials, which both keep files in that folder already, and nothing
+  syncs them: one lost is laid again at the next try.
 - `seen.rs`: what the node keeps, at its own look, of where it saw a
   carried session, waiting on the lines' lock only a little, since a
   look is made on the node's loop: a carry kept for good once its

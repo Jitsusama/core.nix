@@ -29,7 +29,9 @@ a pass put in a row. The bar's piece acts the same way, naming an action
 of `status.json` by its `key`. A report's row carries no copy of its own:
 its words change with each of its figures, so carrying them re-sent the
 row each pass, and the launcher asks `copy` with the report's id at
-Return instead, answered from what's held. The files stay for pi, the command line and
+Return instead, answered from what's held. One ask is of no record:
+`turns`, a session's kept turns, read from the history when asked (A
+session's turns, below). The files stay for pi, the command line and
 the checks, and for the shell while the socket isn't there. A check or a
 VM test standing in for the daemon writes those files and runs
 `spend-watch serve`, which tells them on the socket as a pass would,
@@ -502,7 +504,8 @@ feed speaks.
   build whose sample is shaped otherwise, does. In the last three
   `today`, `month` and the twenty `hours` still say the hours kept,
   under a heartbeat that reads current, and `rate` is null.
-  Rent joins no budget, cap, forecast or finding. The agents
+  Rent joins no budget, cap, forecast or finding; it stands beside
+  the day's model calls in The Top below. The agents
   daemon reads `rent` from the collection for a machine's page, and
   reads the second handle alone: it holds `rent.seen` against its own
   clock, by the same five minutes ahead and hour behind, and says no
@@ -517,91 +520,36 @@ feed speaks.
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by; `src/rent_kept/rows.rs` makes each machine's
   row and `src/rent_kept/notes.rs` the notes beside the figures. A
-  file not known is read again from its
-  start, and what keeps it from counting twice is the last sample
-  counted, which every sample no later than is passed over: under no
-  last sample that reads, one kept that is no sample or none kept
-  though hours are, what was counted before is counted again. The
-  pass that forgets where a reading stopped says so in the journal,
-  with what of the last sample stands: of a file begun again, of one
-  emptied and of one gone. It says it once the forgetting is kept:
-  while the history can't be written the place stays kept, and each
-  pass says the line again above its own failing. That line claims
-  no count, whatever became of the file: the pass that says it may
-  take nothing, as of a file emptied, gone or holding no whole line
-  yet, so a second count is said as what comes if the file read from
-  its start holds what was counted, and under a last sample stamped
-  ahead of the clock, as what a reading from the file's start passes
-  over: every line the file has held whole since that reading began,
-  which a file met shorter part-way lessens, while the stamp stays
-  ahead, and every sample at or before it once it no longer is. The
-  count itself is said by the pass that makes it: the one that takes
-  a first sample with no last sample in hand, where none is kept
-  that reads or where one stamped ahead was let go for a line past
-  the length the file had as its reading began. It says how many
-  bytes in it took that sample and that the span up to it isn't
-  counted, once, as it takes it, and again only while the history
-  can't be written; a pass that takes no sample says nothing of a
-  count. What it says comes after turns on where the sample lies,
-  which the byte alone doesn't tell, since a reading from the start
-  goes on over passes. Within the bytes the file has held since that
-  reading began, which the line numbers, any span after it that was
-  counted before is counted again. That length is the least the
-  file was met holding since: a pass that meets it shorter inside
-  such a reading lowers it and says so, from what it was last held
-  to (`is met holding`), with what comes of it by what of the last
-  sample stands: under one that stands no sample at or before it is
-  counted again, so the line asks nothing of its reader; under one
-  stamped ahead the stamp is let go for the first line that ends
-  past the lowered length; under none kept that reads a span
-  counted before is counted again if the file holds it past where
-  its reading stopped; and where nothing was ever counted none is
-  counted again. The lowered length is kept before the line
-  is said, so a pass that can't keep it says nothing and fails, and
-  a watch stopped between the two says it never. Past it, as at a clock put
-  right over a file only added to, the line says what follows was
-  written since, and that it is counted again only if the writer
-  wrote again what was counted before, which the watch can't know:
-  a file written anew with what it held and met whole at a line's
-  end, or one cut and grown again inside the reading, is said so
-  while a span is counted twice. What tells such a past line from a
-  healthy one is a line of that file before it in the journal: its
-  place forgotten (`is read again from its start`, `is empty`, `is
-  gone`) or the file met short (`is met holding`). No line says how
-  far back to look: the last sample counted is kept without a word,
-  and under none that reads there is none, so the only bound is the
-  history's own beginning. The watch's start is no
-  bound: the place and the length are kept in the history and stand
-  through a restart, so the line may lie before one. With none
-  before it in a journal that reaches back to that beginning, as at
-  a clock put right, nothing was counted twice, unless a watch was
-  stopped between keeping a lowered length and saying it, which no
-  line shows; a journal that doesn't reach that far, as
-  one read from the last boot or one trimmed since, proves
-  nothing. No command sums the
-  samples, and the file may have been cut since. A span counted
-  twice stands in the month until the month turns: nothing takes
-  it out, and the hours go only after sixty-two days.
-  Where the history keeps no such length, as one a
-  build of another shape left, the line can't say which and speaks
-  of counting again. Every line of this kind is found by
-  `has a sample taken`. Under a stamp ahead the pass that passes a
-  file's samples over says nothing in the journal; the notes say it,
-  bounded as the journal's line is. Each such line opens `the machines'
-  samples file`, where a pass that failed says `taking in the
-  machines' samples:` after it, neither holding the other. What of
-  the last sample stands only words these lines, so asking it fails
-  no pass: hours that can't be asked are taken for kept, and a file
-  gone has its place forgotten under them. A file there under such
-  hours that holds a whole line to take fails its taking in at each
-  pass, as it goes to write the hours, after the line of a first
-  sample where it took one; a file that gained no whole line fails
-  no taking. The summing that follows fails on such hours either
-  way and says why. Nothing is said where the
-  place kept was no number and a last sample reads, as only other
-  hands leave it, so a quiet journal isn't proof of that history.
-  The file's writer only adds lines, so a line of a place forgotten
-  is rare.
+  file not known is read again from its start, and what keeps it
+  from counting twice is the last sample counted, which every sample
+  no later than is passed over. What the journal says of a place
+  forgotten, of a file met short and of a sample taken where a span
+  may be counted again, and what each line proves, is in [the
+  README][4], A Samples File Read Again.
+- **The top.** Where a pass wrote `rent`, the shown list's top is
+  three rows of today's (`src/split.rs`): today's own row served as
+  «Model Calls», its key and the cuts behind it as they were, then
+  `row:spend:rent`, «Machines», and `row:spend:all-told`, «All Told»,
+  the two summed, a floor where rent's day is one. Rent unread says
+  the unread mark and why, never nought. Machines says no idle
+  figure, which is the agents daemon's one reading, and bears a door
+  to it. The sum reads the collection's `todaySpent`, the day's model
+  calls as a number: it moves only when the day's spend does, and it
+  says nothing of whose money it is, as `sessionsOver` says of
+  itself. Each row's words, and where none of the three stands, are
+  in [the README][4], The Top of AI Spend.
+- **A session's turns.** The socket's ask `turns` answers one
+  session's kept turns, each priced from its own row
+  (`src/turns_asked.rs`; its shape and refusals are in [the
+  README][4], A Session's Turns). It is the local socket's alone:
+  nothing of it enters `collection.json` or `budgets.json`, which go
+  on to other machines. It adds no reading to a pass: the history is
+  read when asked, by the session's index, and a pass hands the hub
+  only the ratios it learned. Known wrong: over an hour the bill has
+  settled a session's turns sum to the estimate and not to its share
+  of the bill, so they needn't agree with that session's figure
+  here. And a run's agent whose log names no budget is on the default
+  here, where a cut puts it on its starter's.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an
@@ -680,8 +628,8 @@ feed speaks.
   Its hour keeps what it cost, and its minute's spend is kept for the
   burn's eight weeks and the backtest (`aged_minutes`), so no figure
   gets cheaper with age; only what reads a turn itself (yesterday's
-  notice, a refusal's provider, a span's ragged hours) reads the week
-  kept, and a span with a ragged edge further back is read from that
+  notice, a refusal's provider, a span's ragged hours, the socket's
+  ask `turns`) reads the week kept, and a span with a ragged edge further back is read from that
   edge's hour. A history that holds an index of turns by session alone
   (`turns_session`) loses it as old turns are first looked for, and
   none is built with one. The history keeps each session the time of
@@ -959,3 +907,4 @@ watcher again at the update that carries it.
 [1]: home.nix
 [2]: contract/README.md
 [3]: feeds/claude/README.md
+[4]: README.md

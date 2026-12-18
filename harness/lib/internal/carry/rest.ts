@@ -156,22 +156,20 @@ export interface CarryingRest {
  * It is carried after the hypha's own trees rather than before them,
  * so its done file is the last written: its node ends its wait on
  * that file. The trees it holds go with it, never under the hypha.
+ * A done file of its name that stands already is believed for
+ * nothing, since a fenced command writes the handover: the session
+ * is carried all the same, and that file goes aside as an earlier
+ * carry's does.
  */
 export interface RestPacks {
 	readonly session: string;
 	/**
 	 * What more its carry is given, which a pi carrying itself would
-	 * give: its park, its hypha's scratch, the fence it ran in, and
-	 * that it goes whole or not at all.
+	 * give: its park, its hypha's scratch and what of it the machine
+	 * it goes to lays, the fence it ran in, and that it goes whole or
+	 * not at all.
 	 */
 	readonly along: RestAlong;
-	/**
-	 * A done file of its name stands here that isn't this park's: it
-	 * is carried all the same, and that file goes aside as an earlier
-	 * carry's does. Left out, a done file of its name is this carry
-	 * asked again, and it is passed over as any session that went is.
-	 */
-	readonly over?: boolean;
 	/**
 	 * Nothing else of its hypha goes: the hypha's own trees stay, and
 	 * its earlier done file with what that names, which a carry of no
@@ -181,7 +179,10 @@ export interface RestPacks {
 }
 
 /** What {@link RestPacks.along} gives its session's carry. */
-export type RestAlong = Pick<Carrying, "park" | "scratch" | "fence" | "whole">;
+export type RestAlong = Pick<
+	Carrying,
+	"park" | "scratch" | "hiddenGoes" | "fence" | "whole"
+>;
 
 /**
  * Carries what the quest's steered sessions left, ending with the done
@@ -193,7 +194,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 	const { packs } = carrying;
 	const already = doneNames(listing(into))
 		.filter((name) => !tooLargeToShare(into, name, largest))
-		.filter((name) => !(packs?.over && name === packs.session));
+		.filter((name) => name !== packs?.session);
 	// By the folder each leads to, since two records may spell one
 	// folder two ways and a done file names it a third (held-once.ts).
 	const handled = new Set(

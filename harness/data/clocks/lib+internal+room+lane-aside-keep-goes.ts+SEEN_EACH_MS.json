@@ -1,0 +1,7 @@
+{
+	"name": "SEEN_EACH_MS",
+	"where": "lib/internal/room/lane-aside-keep-goes.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How often, at most, a pass of the sweep counts an hour that a keep stood named with this machine running: a keep goes only once twenty-four are counted, as well as a day after it was named. Wall time alone would let a machine stopped after naming take the keep at its first pass back, a quarter of an hour of running after the Journey named it, when no session could have copied it. An hour is the grain: the sweep passes four times in one, so a pass missed or late costs no count, and a mark is rewritten once an hour for each named keep rather than at every pass."
+}

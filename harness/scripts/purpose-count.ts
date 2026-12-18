@@ -30,7 +30,11 @@
  * that answer and is no live cell: it is put down until something
  * wakes it, and on Joel's laptop on 16 December 20 of the 38
  * sessions kept there were parked, where its node listed 17 not
- * ended. They are counted apart. A machine nobody
+ * ended. They are counted apart. So is a cell on a machine the node
+ * lists as one it can't reach: nobody can type to it or wake it, and
+ * on 18 December ten such cells on five machines, their presences
+ * last written nine hours to eight days before, read as live cells
+ * stating no purpose, so the aim could never read as met. A machine nobody
  * types at holds no line of his, which the section says rather than a
  * nought. What could not be read is said as that and never as none.
  *
@@ -43,6 +47,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { isSessionId } from "../lib/core/session/roster.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
+import { machinesIn } from "../lib/internal/machine/node.ts";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
 import type { Mission } from "../lib/internal/quest/fields/mission.ts";
 import { readsCold } from "../lib/internal/quest/fields/mission-cold.ts";
@@ -61,6 +66,7 @@ import {
 } from "../lib/mesh/node.ts";
 import { presenceFrom } from "../lib/mesh/presence.ts";
 import { count, noun, verb } from "../lib/ui/count.ts";
+import { machinesListed } from "./runs-refused-there.ts";
 
 /** One machine's live cells, by what each says of its purpose. */
 export interface CellsOfMachine {
@@ -96,6 +102,12 @@ export interface PurposeCount {
 	readonly left: number;
 	/** The cells that are parked: there, put down, and in no row. */
 	readonly parked: number;
+	/**
+	 * The cells on machines the node lists as ones it can't reach, and
+	 * how many such machines hold one: in no row. Missing where the
+	 * node listed no machines, so such a cell is in a row as live.
+	 */
+	readonly unreachable?: { readonly cells: number; readonly machines: number };
 	/** The lines the person typed here in the last day that ask a cell what it is for. */
 	readonly asked: AskedCounted;
 }
@@ -189,7 +201,9 @@ function questsStating(cells: readonly Cell[]): Map<string, Set<string>> {
  * `here`, with `asked` the lines counted beside them, as read at `now`
  * from mesh folders of which `unlisted` could not be listed. The
  * sessions of `gone` are left out, and counted as left; a parked cell
- * is counted apart from the live.
+ * is counted apart from the live, and so is one on a machine of
+ * `reach`, the machines the node can't reach, unless the node listed
+ * none.
  */
 export function purposeCount(
 	presences: readonly unknown[],
@@ -198,10 +212,14 @@ export function purposeCount(
 	now: number,
 	unlisted = 0,
 	gone: ReadonlySet<string> = new Set(),
+	reach: Unreachable = new Set(),
 ): PurposeCount {
 	const kept = cellsOf(presences, here);
 	const there = kept.filter((cell) => !gone.has(cell.session));
-	const every = there.filter((cell) => !cell.parked);
+	const away = reach === "unlisted" ? new Set<string>() : reach;
+	const near = there.filter((cell) => !away.has(cell.machine));
+	const far = there.filter((cell) => away.has(cell.machine));
+	const every = near.filter((cell) => !cell.parked);
 	const cells = every.filter((cell) => !cell.stub);
 	const known = new Set(
 		cells.flatMap((cell) => cell.addresses.map((one) => one.toUpperCase())),
@@ -248,9 +266,54 @@ export function purposeCount(
 		unread: every.length - cells.length,
 		unlisted,
 		left: kept.length - there.length,
-		parked: there.length - every.length,
+		parked: near.length - every.length,
+		...(reach === "unlisted"
+			? {}
+			: {
+					unreachable: {
+						cells: far.length,
+						machines: new Set(far.map((cell) => cell.machine)).size,
+					},
+				}),
 		asked,
 	};
+}
+
+/**
+ * The machines a node can't reach, or that it listed none: a cell on
+ * one is counted apart only where the node said which they are.
+ */
+export type Unreachable = ReadonlySet<string> | "unlisted";
+
+/** Whether `listing` is a node's answer that holds a list of machines. */
+function listsMachines(listing: string): boolean {
+	try {
+		const answer: unknown = JSON.parse(listing);
+		return (
+			isRecord(answer) &&
+			isRecord(answer.Ok) &&
+			Array.isArray(answer.Ok.Machines)
+		);
+	} catch {
+		// No answer that reads: the node listed nothing.
+		return false;
+	}
+}
+
+/**
+ * The machines `listing` says the node can't reach, `listing` being
+ * what `mycelium machines -o json` printed, or that it lists none
+ * where the node gave no listing that reads.
+ */
+export function unreachableIn(listing: string | undefined): Unreachable {
+	if (listing === undefined || !listsMachines(listing)) return "unlisted";
+	return new Set(
+		machinesIn(listing).flatMap((one) =>
+			typeof one.name === "string" && one.state === "unreachable"
+				? [one.name]
+				: [],
+		),
+	);
 }
 
 /** The sum over `machines` of what `of` reads of each. */
@@ -279,6 +342,16 @@ function uncountedSaid(report: PurposeCount): string {
 	if (report.parked > 0) {
 		said.push(
 			`${count(report.parked, "more cell")} ${verb(report.parked, "is", "are")} parked, put down to be woken, and counted apart.`,
+		);
+	}
+	if (report.unreachable === undefined) {
+		said.push(
+			"This machine's node listed no machines, so a cell on one it can't reach is counted among the live.",
+		);
+	} else if (report.unreachable.cells > 0) {
+		const { cells, machines } = report.unreachable;
+		said.push(
+			`${count(cells, "more cell")} ${verb(cells, "is", "are")} on ${count(machines, "machine")} this machine's node can't reach, and ${verb(cells, "is", "are")} counted apart.`,
 		);
 	}
 	if (report.left > 0) {
@@ -443,6 +516,7 @@ export async function purposeCountHere(until: number): Promise<PurposeCount> {
 		Date.now(),
 		listed.filter((one) => one === undefined).length,
 		new Set(gone.flatMap((sessions) => [...sessions])),
+		unreachableIn(machinesListed()),
 	);
 }
 

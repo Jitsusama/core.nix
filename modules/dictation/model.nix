@@ -2,7 +2,7 @@
 # the stateful decoder, the vocabulary and its merges, the files dictation
 # reads, at the revision whose transcripts were measured. The model's and
 # its features' configs and the tokenizer's own models are what GenAI's
-# pipeline reads besides, to run it whole on the NPU (src/genai.rs).
+# pipeline reads besides, to run it whole on the NPU (service/src/genai.rs).
 { fetchurl, linkFarm }:
 let
   revision = "2410d022171ca8a97343182f88eec8807a324db9";

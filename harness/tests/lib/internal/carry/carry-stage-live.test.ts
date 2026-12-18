@@ -297,7 +297,8 @@ describe("finishing the carries staged for a handover, with no carry of its own"
 		writeFileSync(join(into, "g.bundle"), "carried\n");
 		const left = leftBy(stage, into, "s-g", "pid:[1]");
 		const old = (Date.now() - stage.STAGED_APART_RUNS_MS - 60_000) / 1000;
-		utimesSync(join(left, ".carry.json"), old, old);
+		for (const path of [join(left, ".carry.json"), join(left, ".before"), left])
+			utimesSync(path, old, old);
 
 		stage.finishStaged(into);
 
@@ -305,6 +306,27 @@ describe("finishing the carries staged for a handover, with no carry of its own"
 		expect(readdirSync(into), "what it replaced is back").toEqual([
 			"s-g.done.json",
 		]);
+	});
+
+	// A carry writes its record as it begins and as it places, with
+	// all its packing between: the record alone would call a long
+	// carry left, and the next would finish it under itself.
+	it("leaves a carry of another pid namespace whose record is old, while a file it stages is written", async () => {
+		const into = handover();
+		const stage = await copyOfStage();
+		writeFileSync(join(into, "g.bundle"), "carried\n");
+		const left = leftBy(stage, into, "s-g", "pid:[1]");
+		const old = (Date.now() - stage.STAGED_APART_RUNS_MS - 60_000) / 1000;
+		for (const path of [join(left, ".carry.json"), join(left, ".before"), left])
+			utimesSync(path, old, old);
+		// Written after: the folder's own time moves with it.
+		writeFileSync(join(left, "next.bundle"), "being packed\n");
+		utimesSync(left, old, old);
+
+		stage.finishStaged(into);
+
+		expect(existsSync(left), "its staging folder stands").toBe(true);
+		expect(readdirSync(into), "and what it placed stays").toEqual(["g.bundle"]);
 	});
 
 	it("reads nothing through a staging folder that is a link", async () => {

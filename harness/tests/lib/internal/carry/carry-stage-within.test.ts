@@ -9,11 +9,13 @@
  * written is found so.
  */
 
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -127,6 +129,39 @@ describe("a carry staged in its hypha's own scratch", () => {
 		]);
 	});
 
+	// Fenced commands of the hypha write that folder: a pipe at a
+	// record's name would hold a plain read of it for good.
+	it("reads no record there that is a pipe or a link, and stages all the same", async () => {
+		const into = handover();
+		const root = stagingInScratch(into);
+		const piped = join(root, "carrying-piped");
+		const linked = join(root, "carrying-linked");
+		mkdirSync(join(piped, ".before"), { recursive: true });
+		mkdirSync(join(linked, ".before"), { recursive: true });
+		const made = spawnSync("mkfifo", [join(piped, ".carry.json")]);
+		expect(made.status, "a pipe is made at the record's name").toBe(0);
+		mkdirSync(into, { recursive: true });
+		const elsewhere = join(dirname(into), "elsewhere.json");
+		writeFileSync(
+			elsewhere,
+			JSON.stringify({
+				into,
+				owner: "s-9",
+				machine: hostname(),
+				pid: 8,
+				placed: ["s-1.jsonl"],
+			}),
+		);
+		symlinkSync(elsewhere, join(linked, ".carry.json"));
+
+		await stagingWithin(root, () => places(into, "s-1", "s-1.jsonl"));
+
+		expect(
+			existsSync(join(into, "s-1.jsonl")),
+			"the pack placed its own, and nothing a linked record named came out",
+		).toBe(true);
+	});
+
 	it("finishes there what a pack that went long ago left, as the next carry beside the scratches would", async () => {
 		const into = handover();
 		const root = stagingInScratch(into);
@@ -144,7 +179,12 @@ describe("a carry staged in its hypha's own scratch", () => {
 		};
 		writeFileSync(join(theirs, ".carry.json"), JSON.stringify(record));
 		const long = (Date.now() - STAGED_APART_RUNS_MS - 60_000) / 1000;
-		utimesSync(join(theirs, ".carry.json"), long, long);
+		for (const path of [
+			join(theirs, ".carry.json"),
+			join(theirs, ".before"),
+			theirs,
+		])
+			utimesSync(path, long, long);
 
 		await stagingWithin(root, () => places(into, "s-1", "s-1.jsonl"));
 

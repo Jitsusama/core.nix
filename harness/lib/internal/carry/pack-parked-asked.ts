@@ -19,7 +19,9 @@
  * The pack runs in its session's fence, and a fence counts its
  * processes apart (../process/pid-namespace.ts): from in it, nothing
  * says whether a pi runs another session. The named one is known by
- * its marker. Any other of the hypha whose record names a process
+ * its marker of this boot and is never asked after: a holder may
+ * keep a parked session's pi standing, stopped, and it is parked all
+ * the same. Any other of the hypha whose record names a process
  * counted elsewhere is left where it is, as one a pi runs is, and
  * said, so a pack asked for the hypha's work answers that it isn't
  * whole and the hypha's rest goes by its own run.
@@ -55,8 +57,8 @@ export interface ParkedAsked {
 	held(session: string): boolean;
 	/**
 	 * Whether a pi runs `record`'s session now, as a carry of the rest
-	 * asks of each; one this run can't ask after counts as run, and is
-	 * said by the pack.
+	 * asks of each: never the one named for its pack; one this run
+	 * can't ask after counts as run, and is said by the pack.
 	 */
 	runs(record: SessionRecord): boolean;
 	/**
@@ -119,8 +121,10 @@ function askedOf(session: string | undefined, hypha: boolean): ParkedAsked {
 		hypha,
 		held: (one) => one !== session && isParked(one),
 		runs: (record) => {
-			const other = session !== undefined && record.sessionId !== session;
-			if (!other || asksAfter(record)) return runsHere(record);
+			if (session === undefined) return runsHere(record);
+			// Parked by its marker of this boot, whatever process stands.
+			if (record.sessionId === session) return false;
+			if (asksAfter(record)) return runsHere(record);
 			unseen.add(record.sessionId);
 			return true;
 		},

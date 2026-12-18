@@ -140,14 +140,16 @@ QtObject {
     }
 
     // She's far along her top already as he comes: he gallops to close,
-    // and is down to her pace before he's within 240 pixels of her.
+    // and is down to her pace before he's within 108 pixels of her, at
+    // her heel (Follows.HEEL; it was 240, wherever his start left him).
     function closes(expect) {
         const came = coming("east", 800, 1100, false);
         const poses = told(came.all.filter(stands => stands.puppy !== null));
         expect("far behind her he's in over the edge in his stride and gallops to close, and "
-            + "trots at her pace from 240 pixels behind her",
-            [poses.slice(0, 5), came.least >= Trots.FAR, came.showing.done.puppy.x],
-            [["BoltingA", "BoltingB", "BoltingC", "BoltingD", "BoltingA"], true, Mail.OVER]);
+            + "trots at her pace at her heel, 110 pixels behind her at the nearest",
+            [poses.slice(0, 5), Math.round(came.least), came.least >= Follows.HEEL,
+                came.showing.done.puppy.x],
+            [["BoltingB", "BoltingC", "BoltingD", "BoltingA", "BoltingB"], 110, true, Mail.OVER]);
     }
 
     // Her seat on a `tile`'s top with those of `glass` in sight, the
@@ -463,7 +465,7 @@ QtObject {
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[2767, 2800, 2433, 2050], [2383, 2683]]);
+            [[2567, 2600, 2233, 1850], [2383, 2683]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

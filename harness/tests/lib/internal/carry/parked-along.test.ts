@@ -190,10 +190,12 @@ describe("a parked session's cache carry", () => {
 			readFileSync(join(into, name)).equals(readFileSync(lay)),
 			"the copy is the carry as it lay",
 		).toBe(true);
+		// A node of another account shares the handover, and passes over
+		// a file it may not read; the carry as it lay is its owner's alone.
 		expect(
 			statSync(join(into, name)).mode & 0o777,
-			"it is the conversation: its owner's alone",
-		).toBe(0o600);
+			"whoever reads the done file beside it reads it",
+		).toBe(0o666 & ~process.umask());
 		expect(existsSync(lay), "the pack removes nothing").toBe(true);
 	});
 

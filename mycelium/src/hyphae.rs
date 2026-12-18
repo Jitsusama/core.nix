@@ -428,6 +428,26 @@ mod tests {
         );
     }
 
+    // A count a node keeps past its own end says when it began, and
+    // counts each record and document read of a copy with the views:
+    // the line said both were open views since the node began, and
+    // said a read refused with none kept in the node's own word.
+    #[test]
+    fn a_list_says_since_when_a_count_its_node_keeps_was_counted_and_of_every_read() {
+        let copies = json!({
+            "since": "2026-11-30T00:53:20Z\u{1b}", "read": {"skiff": 3},
+            "refused": {"noneKept": 2},
+        });
+        let page = json!({"records": [], "more": 0, "copies": copies});
+        assert_eq!(
+            listed(&page, None),
+            "The node lists no hypha.\n\
+             Reads since 2026-11-30T00:53:20Z\\u{1b}: 3 read from a copy (skiff 3), 2 refused \
+             for want of one (none kept here 2)\n",
+            "the time is the node's word, escaped, and the why is said in words"
+        );
+    }
+
     // Our council 000069: the rows read elsewhere and the node's own
     // were held in columns by a fixture ragged in one column alone,
     // where they stand against the line that says how to ask on was

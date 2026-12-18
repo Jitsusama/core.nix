@@ -4,50 +4,18 @@
  * the end of a hold that began in another.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { socketName } from "../../../lib/internal/socket-name.ts";
+import { describe, expect, it } from "vitest";
 import {
 	endHeldAt,
 	holdEndedFrom,
 	strictDeclaredAt,
 	strictDeclaredFrom,
 } from "../../../lib/mesh/strict-start.ts";
-
-let root: string;
-let servers: Server[];
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "strict-start-"));
-	servers = [];
-});
-
-afterEach(async () => {
-	await Promise.all(
-		servers.map((server) => new Promise((done) => server.close(done))),
-	);
-	rmSync(root, { recursive: true, force: true });
-});
+import { useAnsweringNode } from "./support/answering-node.ts";
 
 /** A node at a socket in the test's folder, answering each line it reads. */
-async function serving(answer: (line: string) => string | undefined) {
-	const socket = join(root, "work.sock");
-	const server = createServer((client) => {
-		client.setEncoding("utf8");
-		client.on("data", (line: string) => {
-			const said = answer(line.trim());
-			if (said !== undefined) client.write(`${said}\n`);
-		});
-	});
-	servers.push(server);
-	await new Promise<void>((listening) =>
-		server.listen(socketName(socket), listening),
-	);
-	return socket;
-}
+const { folder, serving } = useAnsweringNode("strict-start-");
 
 /** A launcher as a machine declares one: a program and its words. */
 const RUNS = ["/store/run-as-worker-strict", "--"];
@@ -153,7 +121,9 @@ describe("what a machine declares of its strict fence", () => {
 	});
 
 	it("is unknown where no node answers", async () => {
-		expect(await strictDeclaredAt(join(root, "none.sock"), "skiff")).toEqual({
+		expect(
+			await strictDeclaredAt(join(folder(), "none.sock"), "skiff"),
+		).toEqual({
 			kind: "unknown",
 			why: "no mycelium node answered what it declares",
 		});
@@ -191,7 +161,7 @@ describe("ending a hold that began in another fence", () => {
 	});
 
 	it("says so where no node answers", async () => {
-		expect(await endHeldAt(join(root, "none.sock"), "h1")).toEqual({
+		expect(await endHeldAt(join(folder(), "none.sock"), "h1")).toEqual({
 			ok: false,
 			reason: "no mycelium node answered",
 		});

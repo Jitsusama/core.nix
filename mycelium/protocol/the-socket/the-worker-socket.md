@@ -1346,24 +1346,37 @@ is read ahead of any newer one a machine beside may hold; and a
 machine beside answers by its own word alone, so it may say a view of
 a quest it was never given, as it may a record.
 
-The node counts what it read so, from when it began: each view read
-from a copy by the machine whose copy it was, and each refused for
-want of one by why. The index's first page says the counts where it
-holds any, `{"Ok": {"Hyphae": {"copies": {"read", "refused"}}}}`:
+The node counts what it read so: each view read from a copy by the
+machine whose copy it was, each record and each document read of what
+the node kept (below) under this machine's own name, and each refused
+for want of a copy by why. The index's first page says the counts
+where it holds any,
+`{"Ok": {"Hyphae": {"copies": {"read", "refused", "since"}}}}`:
 `read` a count by each machine's name, as `from` says it, and
 `refused` a count by each why. That is `askAgain` where a machine
 beside that was asked said to ask again, `noneHeld` where each one
 asked held none of the quest, `askedLately` where none was asked
-within the minute after such a round, and `noneAsked` where there was
-none to ask or this machine's record couldn't be looked at.
-`mycelium hyphae list` says them in its last line. So what a node did
-while the machine it hangs from was out of reach is read from it
-after, with no trial and no ask of any machine. Known wrong: the
-counts are kept in memory alone and begin again as the node does; a
-view read from the copy of a machine laid to keep them is counted in
-none, as is a record or a document read of what the node kept; and a
-machine beside that answers a view's ask with no view is counted
-neither as read nor as refused.
+within the minute after such a round, `noneAsked` where there was
+none to ask or this machine's record couldn't be looked at, and
+`noneKept` where a record or a document was asked for, no link
+reached the machine hung from, the node kept none of it and no
+machine beside answered. A node with a folder of its own keeps the
+counts in the file `copies-read.json` there, written whole at each
+count and made for the node's account alone, so they outlast the node
+and each build it begins on; `since` is when the first of them was
+counted. A node with no folder counts in memory from when it began,
+and says no `since`. No more than sixty-four machines are counted by
+name, and the rest as `other machines`. `mycelium hyphae list` says
+the counts in its last line, with `since` where the node says it. So
+what a node did while the machine it hangs from was out of reach is
+read from it after, with no trial and no ask of any machine. Known
+wrong: the file is not synced, so a machine that stops may lose the
+last of what was counted; a file that says no count has the count
+begin anew, which the node's log says; a view read from the copy of a
+machine laid to keep them is counted in none; a record or a document
+refused by a node that keeps nothing is counted in none; and a machine
+beside that answers a view's ask with no view is counted neither as
+read nor as refused.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
@@ -1515,6 +1528,28 @@ of the node's account that is fenced and not strict reads it without
 asking the node; and a store at its gibibyte, or on a disk at its
 mark, keeps nothing further until something of it is let go, which
 only a quest coming to keep its documents home does.
+
+A session on a machine beside reads what a node kept too. The end of
+a link that asks the node, at its own socket, for a quest its index
+holds none of is answered what the node kept of it: asked whole,
+for a record or a document, once the link judged by the kept README
+that the asking session is read the quest
+([A Link](../a-link.md#a-link), `Hypha`). The record so answered says
+one word more, `keptOf`, the machine the node kept it of. The node
+whose session asked says such an answer as a copy is said, above:
+`from` the machine that answered, `asked` the machine this node
+hangs from, and `asOf` as that record says it; it counts the read
+under that machine's name, and keeps none of it. So a quest one
+worker machine read is read from each worker machine a link reaches
+it by, while the machine they hang from gives no answer. Known
+wrong: the first machine beside to answer is the one taken, which
+may hold an older copy than another does; a node from before this
+says such an answer as that machine's own record, with no word of a
+copy; a piece of a kept document is answered to no link's end, so
+one past what a link writes in a line is not read so; a view is not
+read so; what the machine hung from answers with `keptOf` is said
+as its own word, and not kept; and the machine that answered counts
+nothing for it.
 
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record

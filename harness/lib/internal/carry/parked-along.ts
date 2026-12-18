@@ -23,7 +23,15 @@
  *   it starts (own-wake.ts's `takeWoken`);
  * - the cache carry, copied as it lay beside the done file, and the
  *   warms sent while it was parked. A carry holds the last request as
- *   it was sent, so it is its owner's alone wherever it lies.
+ *   it was sent, which the session's log beside it holds too, so in a
+ *   handover it is read by whoever reads that log.
+ *
+ * All of it crosses a folder the session's fenced commands write, as
+ * its log does. So what lies beside a done file, and what the done
+ * file says, is such a command's word as much as the pack's: a
+ * landing sends, records and marks nothing from it unjudged, takes a
+ * carry's headers from the harness's own list and a session's
+ * addresses from its node.
  *
  * A carry a neighbour is sending the warm of is rewritten when the
  * warm comes back (the compaction workflow's warm-neighbours.ts), so
@@ -106,6 +114,11 @@ export interface ParkedCarried {
 	 * Stages what its park keeps in the carry's staging folder, which
 	 * it is given ({@link parkedAlong}); it throws {@link ParkStays}
 	 * where the park can't go now, and the carry then places nothing.
+	 * The carry calls it once its trees are known to go, reads what it
+	 * answers `said` only as it gathers its done file's words, and
+	 * `placed` only as it places them: a session at rest that packs
+	 * itself answers both late, by whether it rests still
+	 * (extensions/mesh-workflow's carrying).
 	 */
 	readonly park?: ((folder: string) => ParkStaged) | undefined;
 }
@@ -153,11 +166,25 @@ export const parkFilesOf = (session: string): string[] => [
 ];
 
 /**
- * Writes `held` in the staging folder `folder` as `name`, its
- * owner's alone, and never through a file already of that name.
+ * The mode the park's files are staged with: a done file's, which the
+ * umask then narrows for both, as a scratch's archive is opened
+ * (scratch-packed.ts). A machine's node may run as another account of
+ * the handover folder's group, and its share passes over a file it
+ * may not read: staged as the carry lay, its owner's alone, the done
+ * file named a cache carry that never crossed.
+ */
+const AS_A_DONE_FILE = 0o666;
+
+/**
+ * Writes `held` in the staging folder `folder` as `name`, readable
+ * as the done file beside it is, and never through a file already of
+ * that name.
  */
 function stagedAs(folder: string, name: string, held: Buffer): void {
-	writeFileSync(join(folder, name), held, { mode: 0o600, flag: "wx" });
+	writeFileSync(join(folder, name), held, {
+		mode: AS_A_DONE_FILE,
+		flag: "wx",
+	});
 }
 
 /** When `file` was last written, or nothing where none is there. */

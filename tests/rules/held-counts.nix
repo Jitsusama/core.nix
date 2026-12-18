@@ -637,6 +637,10 @@
 # the hour. Repeated lines are held at 36600 from that day: under what
 # main was held at, and with room over what it counts, since a yes
 # weighed before a figure lands can still merge without counting again.
+# Four changes took 83 of that room inside an hour, the last leaving 8,
+# and two folds of the harness's tests gave back 219. Repeated lines
+# are held at 36500 from then: the figure follows main down, and keeps
+# room only for the changes weighed before it.
 # A machine's firewall counts what each agent's session sends and
 # receives by the control group of each packet's socket, and what that
 # rests on is the kernel's and systemd's doing, which the reader's case
@@ -698,7 +702,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36600;
+    duplicated-lines = 36500;
     suppressions = 715;
     vm-test-lines = 52510;
   };
