@@ -24,21 +24,20 @@
 //!   sessions still find it and stop it, and the stub changes only
 //!   when one of those does.
 //!
-//! A room beside this one, each a worker by what it declares and
-//! neither made by the other, is told so too: a room once told each
-//! sibling it links up to 64 of its sessions whole each ten seconds,
-//! the only road a session's usage took to a room. It is told two
-//! things more of a session it works with ([`Reads::Beside`]): whether
-//! it is paused and when its last turn ended, which a room's node reads
-//! of the lanes its hub started on the rooms beside it. And it works
-//! with one more kind of session: one that names a session of its own
-//! as its steward, or that this machine's node
-//! says one of its own started ([`Interest::works_with`]). What its
-//! node acts on goes with every session it is told of, a stub too
-//! ([`Reads::StubBeside`]): that node watches each lane its own book
-//! says one of its cells started or owns. The opening
-//! pass of a link still goes whole, since the other end has yet to say
-//! its machine and may be a lasting one.
+//! A machine beside this one, each a worker by what it declares and neither
+//! made by the other, is told so too: a machine once told each sibling it
+//! links up to 64 of its sessions whole each ten seconds, the only road a
+//! session's usage took to a machine. It is told two things more of a
+//! session it works with ([`Reads::Beside`]): whether it is paused and when
+//! its last turn ended, which a machine's node reads of the lanes its hub
+//! started on the machines beside it. And it works with one more kind of
+//! session: one that names a session of its own as its steward, or that
+//! this machine's node says one of its own started
+//! ([`Interest::works_with`]). What its node acts on goes with every
+//! session it is told of, a stub too ([`Reads::StubBeside`]): that node
+//! watches each lane its own book says one of its cells started or owns.
+//! The opening pass of a link still goes whole, since the other end has yet
+//! to say its machine and may be a lasting one.
 //!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
 //! sessions' groups, so it can make any session wanted. Two things are
