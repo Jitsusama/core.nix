@@ -42,7 +42,12 @@ import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
-import { type SetAside, setAside } from "./aside.ts";
+import {
+	type Misplaced,
+	misplacedOn,
+	type SetAside,
+	setAside,
+} from "./aside.ts";
 import {
 	type StoreUpkeep,
 	storeUpkeep,
@@ -241,7 +246,23 @@ const KEPT_WHERE =
 
 /** What a refusal gives, said where the guard could have kept a copy. */
 const REFUSAL_GIVES =
-	"What this gives: work no commit holds is not thrown away with no copy kept. A `git reset --hard`, `git checkout -- .`, `git branch -D` or `git clean -f` has its copy kept first and runs when it is a plain step: first on the line or after `&&`, `;` or a newline, with nothing set before it, nothing substituted into it and no group or loop around it. A pattern among a clean's words goes in quotes, so git reads it and not the shell.";
+	"What this gives: work no commit holds is not thrown away with no copy kept. A `git reset --hard`, `git checkout -- .`, `git branch -D` or `git clean -f` has its copy kept first and runs when it is a plain step: first on the line or after `&&`, `;` or a newline, with no variable set on the step itself, nothing substituted into its own words and no group or loop around it. What the rest of the line holds changes nothing. A pattern among a clean's words goes in quotes, so git reads it and not the shell.";
+
+/** How a refusal opens where nothing says how the line would run. */
+const CANT_BE_UNDONE = "History guard: this cannot be undone once it runs.";
+
+/**
+ * How a refusal opens where the line would run with its commands
+ * written another way: what to write comes first, since a session
+ * reads a refusal's first words and sends the line again by them.
+ */
+function misplacedSaid(misplaced: readonly Misplaced[]): string {
+	const each = misplaced.map(
+		({ text, why, way }) =>
+			`\`${text}\` ${why}, so no step can go before it to keep a copy: ${way}.`,
+	);
+	return `History guard: nothing on this line ran. ${[...new Set(each)].join(" ")} Sent again so written, the line runs, the copy kept first.`;
+}
 
 /**
  * The calls a set-aside step was put before, each with how many of
@@ -338,12 +359,22 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 			(m) => `${m.command}: ${m.description}${m.remedy ? ` ${m.remedy}` : ""}`,
 		);
 		let asWritten = 0;
+		// Only a guard that keeps copies runs the line written another
+		// way, and only where every command on it has a copy to keep or
+		// a lease to take.
+		const mendable = parsed.matches.every(
+			(m) => m.keeps !== undefined || m.rewrite !== undefined,
+		);
+		const misplaced =
+			mode === "redirect" && mendable
+				? misplacedOn(parsed.command, parsed.cwd)
+				: [];
 		const { kept, refusal } = keepUnder(
 			guard,
 			{
 				title: DESTRUCTIVE_TITLE,
 				reason: [
-					"History guard: this cannot be undone once it runs.",
+					misplaced.length > 0 ? misplacedSaid(misplaced) : CANT_BE_UNDONE,
 					...reasons,
 				].join("\n"),
 				gives: REFUSAL_GIVES,
