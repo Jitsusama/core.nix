@@ -108,7 +108,11 @@ pub(crate) fn end_asked(folder: &Path, id: &str, asker: &Asker, own: bool) -> io
 /// ([`super::beside::ended`]), as the node's own socket ends a hold
 /// for its starter and in the words its log says that in: that lane
 /// alone ([`end_asked`]), a cell's end as any other, so what it
-/// sprouted lives.
+/// sprouted lives. Its session is asked nothing first, as it is
+/// where its starter's end comes any other way
+/// ([`Shared::words_first`]): a harness asks this end only of a lane
+/// at rest on a hypha that has ended, whose session was asked for
+/// its own words as that hypha ended.
 pub(super) async fn for_its_starter<S: Store>(
     shared: &Shared<S>,
     (address, below): (&str, &str),

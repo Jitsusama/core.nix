@@ -420,7 +420,7 @@ pub(super) fn waits(session: &Session) -> bool {
 /// usage says, else its own `since`, else when its presence was last
 /// written, which an idle presence leaves as its turn ended; the first of
 /// them that reads as a time.
-fn idle_since(session: &Session) -> Option<jiff::Timestamp> {
+pub(super) fn idle_since(session: &Session) -> Option<jiff::Timestamp> {
     let turn_ended = session.presence["usage"]["turns"]["last"]["at"].as_str();
     [
         turn_ended,

@@ -1092,9 +1092,9 @@ impl Asks {
     /// for `by`, as this machine's node judged who asks, through the link
     /// reaching it, answering how it ended. An end gives the session
     /// [`crate::hold::end::GRACE`] to save what it holds before it is
-    /// killed, so it is waited on that long past the `ANSWERED_WITHIN`
-    /// a run or a steer has, and no longer: a machine that says nothing by then
-    /// may still end it, but the person isn't kept waiting on it.
+    /// killed, and its starter's end first asks it for its own words
+    /// ([`crate::hold::words::due`]), so it is waited on that long past a
+    /// steer's `ANSWERED_WITHIN`: a machine silent by then may still end it.
     pub async fn end(&self, machine: &str, held: &str, by: Asker) -> Reply {
         // Once sent, the end may still be under way there.
         (self.end_told(machine, held, by).await).unwrap_or_else(|unsent| Err(unsent.of_an_end()))
@@ -1106,11 +1106,11 @@ impl Asks {
     /// went to the link first. The two read alike as words, which a
     /// machine could write itself, so who said which is told here.
     pub async fn end_told(&self, machine: &str, held: &str, by: Asker) -> Result<Reply, Unsent> {
+        let within = crate::hold::words::due(&by) + crate::hold::end::GRACE + ANSWERED_WITHIN;
         let asked = Asked::End {
             held: held.to_owned(),
             by,
         };
-        let within = crate::hold::end::GRACE + ANSWERED_WITHIN;
         self.send(machine, asked, Some(within)).await
     }
 
