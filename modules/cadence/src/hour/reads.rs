@@ -43,10 +43,19 @@ fn counts(text: &str) -> Option<Counts> {
     })
 }
 
+/// What Linux counts this process to have read so far, its ended
+/// programs' reads among them; none where it doesn't say.
+fn counted() -> Option<Counts> {
+    // A kernel that doesn't count a process's reads, or keeps the file
+    // from it, leaves the amount unsaid, which the hour's line says.
+    let text = fs::read_to_string(COUNTS).ok()?;
+    counts(&text)
+}
+
 /// What this process has read from disk so far, in bytes, its ended
 /// programs' reads among them; none where Linux doesn't say.
 pub fn from_disk() -> Option<u64> {
-    Some(counts(&fs::read_to_string(COUNTS).ok()?)?.from_disk)
+    Some(counted()?.from_disk)
 }
 
 /// One main's reads in this run: what its reader calls it, how many
@@ -112,13 +121,10 @@ fn note(mains: &mut Vec<Main>, name: &str, read: &Read, from_disk: u64) {
 /// The hour's line of what it read, for its journal as it ends.
 #[must_use]
 pub fn said() -> String {
-    let counts = fs::read_to_string(COUNTS)
-        .ok()
-        .and_then(|text| counts(&text));
     let mains = MAINS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    line(counts, &mains)
+    line(counted(), &mains)
 }
 
 /// `bytes` in MiB, to the tenth under it.

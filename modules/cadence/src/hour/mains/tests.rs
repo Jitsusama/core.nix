@@ -89,6 +89,13 @@ impl Checkout {
             asked[0].starts_with("rev-parse "),
             "main's tip wasn't asked first: {asked:?}"
         );
+        // A signature's lines, which an account's settings may ask for,
+        // would be read as said of the commit above them.
+        let plain = "log --first-parent --no-show-signature ";
+        assert!(
+            asked[1..].iter().all(|words| words.starts_with(plain)),
+            "a log was asked of more than main's line, or with its signatures: {asked:?}"
+        );
         (subjects, how, asked[1..].to_vec())
     }
 
@@ -221,6 +228,26 @@ fn a_main_rewritten_under_its_kept_tip_is_read_whole_once() {
     let (_, how, asked) = here.read(BEGAN);
     assert_eq!(how, Read::AsKept, "it was read whole more than once");
     assert!(asked.is_empty(), "it was read again: {asked:?}");
+}
+
+/// The misses' readers ask from different times, so a main rewritten is
+/// read whole from as far back as was kept, not from the first to ask.
+#[test]
+fn a_main_rewritten_is_read_whole_for_each_of_its_readers_at_once() {
+    let here = three();
+    here.read(BEGAN);
+    git(&here.dir(), &["reset", "-q", "--hard", "HEAD~1"]);
+    here.commit("in its place (#3)", BEGAN + 300);
+    let (said, how, _) = here.read(BEGAN + 250);
+    assert_eq!(said, ["in its place (#3)"]);
+    assert!(matches!(how, Read::Again(_)), "{how:?}");
+    let (said, how, _) = here.read(BEGAN);
+    assert_eq!(said, here.whole(BEGAN));
+    assert_eq!(
+        how,
+        Read::AsKept,
+        "a main read whole again for one reader was read whole for the next too"
+    );
 }
 
 #[test]
@@ -393,7 +420,10 @@ fn a_name_no_file_can_take_keeps_nothing() {
         !here.folder().exists(),
         "a main was kept under a name no file can take"
     );
-    assert!(!here.scratch.path().join("outside.json").exists());
+    assert!(
+        !here.scratch.path().join("outside.json").exists(),
+        "a main was kept outside the folder its name was to stay in"
+    );
 }
 
 #[test]
