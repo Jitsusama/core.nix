@@ -2695,6 +2695,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     try:
         lower = shell.opened("a row the puppy follows her down to")
         sits_over(shell, lower, since)
+        laid_beside(shell, lower, since, letters=2)
+        print("TRACE LAID, the consume next")
         since = shell.mark()
         shell.as_account("niri msg action consume-or-expel-window-left")
         heard(shell, flush_on_a_lower_row(lower), since)
