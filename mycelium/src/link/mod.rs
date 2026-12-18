@@ -975,7 +975,7 @@ impl Homed {
 /// quest while this end carried none with it.
 fn unheard_share(other: &str, say: &Say) -> String {
     let what = match say {
-        Say::Shares { .. } => "said which hyphae it shares",
+        Say::Shares { .. } | Say::Renamed { .. } => "said which hyphae it shares",
         Say::Holds { .. } => "said what it holds of a hypha",
         Say::Want { .. } | Say::Name { .. } => "asked for a file",
         Say::Piece { .. } | Say::File { .. } => "sent a file",
@@ -4088,7 +4088,7 @@ impl<S: Store> End<S> {
             asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
-            Frame::Sessions { ask } => self.sessions_here(ask),
+            of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
             Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -4220,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.is_some()),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.as_ref()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on
@@ -4319,7 +4319,7 @@ impl<S: Store> End<S> {
             // uses and which sessions run here are said to a machine that is the one it says.
             // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. }
+            | Frame::Settle { .. } | Frame::JoinBack(_)
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }

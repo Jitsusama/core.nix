@@ -5,7 +5,10 @@
 //! would the second wherever its key was `apart_s` misspelt: an act
 //! run unheld is worse than an act not run. So too a row whose
 //! seconds since the person's line (`typed_within_s`) are in no
-//! shape, which would run for an asker the person never wrote to.
+//! shape, which would run for an asker the person never wrote to,
+//! and one whose most runs for such a line (`most_a_line`) are in
+//! no shape or stand with no such seconds, which would run as often
+//! as it is asked.
 //!
 //! An act that is only missing says nothing of why, so the cause is
 //! kept beside the acts and said twice. On the node's log, for
@@ -33,10 +36,10 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Deserialize;
 
-use super::{Act, TELLS, apart, named, typed_within};
+use super::{Act, TELLS, apart, most_a_line, named, typed_within};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "runs",
     "does",
     "apart_s",
@@ -44,6 +47,7 @@ const KEYS: [&str; 7] = [
     "takes",
     "hands",
     "typed_within_s",
+    "most_a_line",
 ];
 
 /// The one key of a machine's declaration this reads, beside all a
@@ -76,14 +80,21 @@ enum Cause {
     /// Its `typed_within_s` holds this, which is no such number
     /// either ([`typed_within::unread`]).
     Within(String),
+    /// Its `most_a_line` holds this, which is no such number
+    /// either ([`most_a_line::unread`]).
+    Most(String),
+    /// It says `most_a_line` and no `typed_within_s`
+    /// ([`most_a_line::unlined`]).
+    Unlined,
 }
 
 impl Cause {
     /// Why `row` is left out, where it is for a key no row holds or
     /// for its seconds apart or since the person's line, the key said
-    /// before the seconds where it is for both, and those apart
-    /// before those since a line: a row with such a key is no act's
-    /// row at all.
+    /// before the seconds where it is for both, those apart before
+    /// those since a line, and those before the most runs a line
+    /// lets, its shape before its lack of such seconds: a row with
+    /// such a key is no act's row at all.
     fn of(row: &serde_json::Value) -> Option<Self> {
         let stray = row
             .as_object()
@@ -93,7 +104,10 @@ impl Cause {
             return Some(Self::Key(apart::cut(said)));
         }
         let apart = apart::unread(row).map(Self::Apart);
-        apart.or_else(|| typed_within::unread(row).map(Self::Within))
+        apart
+            .or_else(|| typed_within::unread(row).map(Self::Within))
+            .or_else(|| most_a_line::unread(row).map(Self::Most))
+            .or_else(|| most_a_line::unlined(row).then_some(Self::Unlined))
     }
 
     /// What the row holds and what a row may, as the log's line and
@@ -104,7 +118,8 @@ impl Cause {
         match self {
             Self::Key(key) => format!(
                 "its row holds the key {key}, and a row holds \"runs\", \"does\", \
-                 \"apart_s\", \"hyphae\", \"takes\", \"hands\" and \"typed_within_s\" and no other"
+                 \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
+                 \"most_a_line\" and no other"
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \
@@ -115,6 +130,14 @@ impl Cause {
                  line that it runs within are a whole number from 1 to 4294967295, or the \
                  key is left out"
             ),
+            Self::Most(held) => format!(
+                "its \"most_a_line\" holds {held}, and the runs it begins for one line of \
+                 the person's are a whole number from 1 to 4294967295, or the key is left out"
+            ),
+            Self::Unlined => "its row holds \"most_a_line\" and no \"typed_within_s\", and its \
+                              runs are counted for a line of the person's only where the row \
+                              says the seconds since that line"
+                .to_owned(),
         }
     }
 
@@ -127,7 +150,7 @@ impl Cause {
                 "{machine}'s configuration declaring it by those keys alone, or a build \
                  of mycelium there that reads that one"
             ),
-            Self::Apart(_) | Self::Within(_) => {
+            Self::Apart(_) | Self::Within(_) | Self::Most(_) | Self::Unlined => {
                 format!("{machine}'s configuration declaring it so")
             }
         }

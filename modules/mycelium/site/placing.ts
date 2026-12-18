@@ -7,14 +7,16 @@
 //
 // A web of another moment is drawn on these same places (playing.ts): the
 // marks it holds that the web now doesn't, cells that ended since, are lent
-// places beside the kept ones, settled once and kept by nothing, so the
-// web's own places stand as they were when the lending ends. A day's ended
-// cells are several hundred, so they are settled in slices as the laying
-// is, and a place once lent is lent again as it was while the window
-// stands.
+// places beside the kept ones (lent.ts), each clear of every mark it is ever
+// drawn with and kept by nothing, so the web's own places stand as they
+// were when the lending ends. A day's ended cells are several hundred, so
+// they are lent places in slices as the laying is, and a place once lent is
+// lent again as it was while the window stands.
 
-import { Comers, refitted, withComers } from "./kept.ts";
+import { refitted, withComers } from "./kept.ts";
 import { type Frame, Laying, type Place } from "./layout.ts";
+import { Lending } from "./lent.ts";
+import type { Lived } from "./talked.ts";
 import { bodiesOf, springsOf, type Web } from "./web.ts";
 
 /** How long a slice of the laying may run before it gives the page a frame, in milliseconds. */
@@ -40,9 +42,11 @@ class Placing {
   #places: Map<string, Place> | undefined;
   /** A web whose marks are lent places beside the kept ones. */
   #beside: Web | undefined;
+  /** When each of its marks that stood only a while did; one it says nothing of, throughout. */
+  #stood: ReadonlyMap<string, Lived> | undefined;
   /** The places last lent, with the kept ones among them, and a lending under way. */
   #lent: Map<string, Place> | undefined;
-  #lending: Comers | undefined;
+  #lending: Lending | undefined;
   #frame: Frame | undefined;
   #laying: Laying | undefined;
   /** The web and frame last asked for, which a laying under way takes up once it ends. */
@@ -60,14 +64,15 @@ class Placing {
   }
 
   /**
-   * Lends a place to each mark of `beside` the web's own places hold none for, settled
-   * once among them, for as long as it is lent; with none, the web's own places alone
-   * stand again, as they were. Whoever lends draws, and `placed` is told only where the
-   * marks were too many to settle at once, when the last of them has its place.
+   * Lends a place to each mark of `beside` the web's own places hold none for, clear of
+   * them and of each other lent one that stood while it did, as `stood` says, for as long
+   * as it is lent; with none, the web's own places alone stand again, as they were.
+   * Whoever lends draws, and `placed` is told only where the marks were too many to lend
+   * places at once, when the last of them has its place.
    */
-  lend(beside: Web | undefined): void {
+  lend(beside: Web | undefined, stood?: ReadonlyMap<string, Lived>): void {
     if (beside !== this.#beside) {
-      this.#beside = beside;
+      [this.#beside, this.#stood] = [beside, stood];
       this.#settle();
     }
   }
@@ -85,7 +90,11 @@ class Placing {
       return;
     }
     const held = new Map([...(this.#lent ?? []), ...places]);
-    const lending = new Comers(held, bodiesOf(beside, frame.phone), springsOf(beside), frame);
+    const bodies = bodiesOf(beside, frame.phone);
+    // A mark the web holds now is drawn at every moment, whatever is said of when it
+    // stood: the husk of a maker that ended is, long after its last talk.
+    const stood = new Map([...(this.#stood ?? [])].filter(([id]) => !places.has(id)));
+    const lending = new Lending(held, { bodies, springs: springsOf(beside), stood }, frame);
     this.#lending = lending;
     const slice = (told: boolean): void => {
       if (this.#lending !== lending) {

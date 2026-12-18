@@ -7,6 +7,7 @@
 use super::*;
 
 mod alone;
+mod at_home;
 mod fenced;
 mod its_cell;
 mod off_home;

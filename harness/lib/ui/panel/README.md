@@ -18,7 +18,11 @@ for its session to take back, and is told to a call that may move
 to the background, so its job says what it waits on
 (`panel-standing.ts`). The approvals standing as a session ends are
 kept as its panels are closed, for the record a cut leaves of what
-its calls waited on (`stood-at-end.ts`). And what an
+its calls waited on (`stood-at-end.ts`). And its
+person's to clear from their list, giving no yes and no no, where
+its asker names what clears it: the panel comes down as a cancel
+does and its asker tells the call it was cleared, which grants
+nothing (`panel-cleared.ts`). And what an
 approval leaves behind it: one entry in its session's file as it
 settles, saying which gate, how long it stood and by which road it
 was answered (`panel-answered.ts`).

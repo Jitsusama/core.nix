@@ -25,7 +25,8 @@ sandbox its hour-long tokens.
   Of pi's state it reads the day's counts alone
   (`../counts-folder.ts`). A folder it writes that holds a path the
   machine's file keeps (`../fence/fence-machine-keeps.ts`) is written
-  only beside the way to it, since Landlock only grants.
+  only beside the way to it, since Landlock only grants; one that is
+  a kept path or lies in one is read and run, and not written.
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;

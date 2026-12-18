@@ -1280,7 +1280,10 @@ onLinux {
   # the machine packages it (readers/runs-reads-a-road.sh). And the units
   # that make its rounds, the path unit that starts one as the folder
   # moves among them, start at login in an order systemd keeps, read by
-  # systemd's verify beside the manager's own units (readers/ordered.sh).
+  # systemd's verify beside the manager's own units (readers/ordered.sh),
+  # with the unit that moves the nodes' state folder ordered before the
+  # stand and the rounds as the account lays it, and in none it keeps
+  # once that move is ordered before the timer or the path unit too.
   mycelium-runs-reader-says-how-each-run-ended =
     let
       unit = name: runsReading.xdg.configFile."systemd/user/${name}".source;
@@ -1306,6 +1309,7 @@ onLinux {
             (unit "sense-reader-runs.timer")
             "runs"
             (unit "sense-reader-runs.path")
+            (unit "own-subvolume-local-state-mycelium.service")
           ]
         }
         touch "$out"
@@ -6629,8 +6633,9 @@ onLinux {
   # Each realm's node on either system reads what its machine declares from
   # the store, where only root writes, never from the account's config
   # folder, whose link anything running as the account could repoint; it
-  # holds the very words the account's commands read there. A machine
-  # declaring nothing names no file.
+  # holds the very words the account's commands read there, but for a
+  # machine's acts, which a further realm's node isn't told
+  # (acts/checks-realm.nix). A machine declaring nothing names no file.
   mycelium-node-reads-its-declaration-from-the-store =
     holds "mycelium-node-reads-its-declaration-from-the-store"
       "A node of a machine that declares itself, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding what its config folder's declared.json says, or one declaring nothing is given a file."
@@ -8326,6 +8331,122 @@ onLinux {
     in
     holds "mycelium-runs-reader-reads-the-roads-named"
       "Of what a machine says of sensing how its runs ended: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
+  # The nodes' state folder moves into a subvolume of its own only while
+  # nothing writes in it, so its move is told every service that does
+  # (state-subvolume/writers.nix): ordered before each, so one a timer fires waits
+  # behind it, and given each to look for running. On 18 December a
+  # machine's had never moved, since the readers' rounds, which it
+  # wasn't told, rewrote a record in the folder every few seconds. The
+  # nodes, the balance and the health's count are told, and the hour's
+  # runs that keep a record there where the machine declares them. The
+  # readers are told to it by being declared, whichever reads, with the
+  # unit that says each off; so is each daemon that says a receptor,
+  # from its own module, where the machine gives it mycelium to say or
+  # to sense with. A timer or a path unit is never told: it writes nothing, and
+  # after the move it would close a cycle (readers/ordered.sh runs that
+  # order through systemd's verify, in the runs reader's check).
+  mycelium-state-move-is-told-every-writer =
+    let
+      # An account with a desktop whose daemons are each given mycelium
+      # to say a receptor with, beside a reader of its runs; the same
+      # account with Slack's given it only to sense with; the same
+      # declaring nothing for Slack's or GitHub's to say; and one with
+      # the desktop's daemons in no realm, so given no mycelium at all.
+      desk =
+        mycelium: said:
+        account (bareNixos [
+          self.nixosModules.workstation
+          self.nixosModules.graphical
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.slack ];
+              jitsusama = said // {
+                inherit mycelium;
+              };
+            };
+          }
+        ]);
+      reading = both // {
+        senses.open = [ "runs/hand" ];
+        readers.runs.roads.hand = "/var/lib/kept-runs/ended";
+      };
+      saying = desk reading {
+        slack.receptorHosts = [ "git.example" ];
+        slack.receptorOwners.home = [ "someone" ];
+        repos.receptorLogin = "someone";
+      };
+      sensing = desk reading { slack.senseWorkspace = "work"; };
+      silent = desk reading { };
+      adrift = desk { } { };
+      move = home: home.systemd.user.services.own-subvolume-local-state-mycelium;
+      waits = home: home.systemd.user.services.own-subvolume-local-state-mycelium-after-quit;
+      before = home: (move home).Unit.Before;
+      # Told to the move and to its waiter, which looks for the same
+      # writers, and ordered before it.
+      told =
+        home: unit:
+        lib.elem unit (before home)
+        && lib.all (asked: lib.hasInfix " --writer ${unit} " (toString asked.Service.ExecStart)) [
+          (move home)
+          (waits home)
+        ];
+      readers = home: lib.filter (lib.hasPrefix "sense-reader-") (before home);
+      daemons = [
+        "slack-unreads.service"
+        "google.service"
+        "call-transcripts.service"
+        "repos-refresh.service"
+      ];
+      held = {
+        "a node, the balance or the health's count isn't told to the move" = lib.all (told bothOn) [
+          "mycelium.service"
+          "mycelium-other.service"
+          "mycelium-balance.service"
+          "mycelium-vita.service"
+        ];
+        "an hour's run that keeps a record there isn't told where it's declared, or is where it isn't" =
+          told telling "tells-unneeded-machines.service"
+          && told asking "tells-unlisted-machines.service"
+          && !lib.any (lib.hasPrefix "tells-") (before bothOn);
+        "one with no reader is told one" = readers bothOn == [ ];
+        "a reader declared isn't told with the unit that says it off, or more is" =
+          lib.all (told runsReading) [
+            "sense-reader-runs.service"
+            "sense-reader-runs-stands.service"
+          ]
+          && lib.length (readers runsReading) == 2;
+        "a second reader declared isn't told beside the first" = lib.all (told spendReading) [
+          "sense-reader-spend.service"
+          "sense-reader-spend-stands.service"
+        ];
+        "a timer or a path unit is told" =
+          lib.all (home: !lib.any (unit: !lib.hasSuffix ".service" unit) (before home))
+            [
+              runsReading
+              saying
+            ];
+        "a daemon given mycelium to say a receptor with isn't told" = lib.all (told saying) daemons;
+        "Slack's daemon given mycelium only to sense with isn't told" =
+          told sensing "slack-unreads.service";
+        "a daemon given none is told" =
+          !lib.any (unit: lib.elem unit (before silent)) [
+            "slack-unreads.service"
+            "repos-refresh.service"
+          ];
+        "an account in no realm moves the folder" =
+          lib.all (home: !(home.systemd.user.services ? own-subvolume-local-state-mycelium))
+            [
+              apart
+              adrift
+            ];
+        "a Mac is told a writer" = !((mac both).jitsusama.subvolumes.folders ? ".local/state/mycelium");
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-state-move-is-told-every-writer"
+      "Of the writers the move of the nodes' state folder is told: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
   # A module outside this one says a source to the node and names what
@@ -20335,6 +20456,41 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Regrow"
+        # Another machine's node asking this one's, which dialled their
+        # link, to join back a window that waits on that machine: to
+        # start a stream of its own beside the link, between that
+        # window and a session this node reads as held on this machine
+        # or on one it reaches by a way of its own. The asker's words
+        # are a machine's name, a hold's id and the window's token,
+        # each refused unless shaped as what it names, since each is a
+        # word of a command the stream runs (`shaped` of
+        # src/wire/join_back.rs). The end hands it on only where it
+        # dialled the link itself by a line of its SSH file that
+        # proved the other end: a worker is refused first, then an end
+        # the other machine dialled, one a provider's program reached
+        # and one the name dialled alone proved (`join_back` of
+        # src/link/asks/joins_back.rs). It names the window's machine
+        # itself, as the one its dial reached, never by a word of the
+        # frame. The node takes that ask from its own process alone,
+        # refuses a session it reads as held nowhere under that id on
+        # that machine, and starts `attach --back` on the window's
+        # machine by the link's own SSH words, piped to `attach
+        # --piped` at the hold: at most 32 such streams at once, each
+        # after a turn of its dial budget, and it carries no byte of
+        # them (`joins_back` of src/node/joins/back.rs). Which session
+        # is weighed no further. So by this frame a machine this one
+        # dialled by such a line can have a terminal of its own joined
+        # to any session this machine holds, or reads as held on a
+        # machine it reaches, and type into it as the person does;
+        # whether the person or an agent outside every fence asked
+        # there is that machine's own word. The window takes only the
+        # stream that names the machine its node asked. The frame is
+        # carried on to no third machine, and it crosses no link with
+        # the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame JoinBack"
         "share Shares"
         "share Holds"
         "share Want"
@@ -20343,6 +20499,35 @@ onLinux {
         # Another machine asking by name for a file of a quest's scratch
         # withheld for its size, which this node then offers it.
         "share Name"
+        # Another machine saying that a hypha it shares with this one
+        # goes by a new id, at which this machine renames what it
+        # keeps of the hypha: its record's folder, its scratch's, its
+        # ledger and the marks that name it. The word's two ids are
+        # the sayer's only words, held to their shapes before either
+        # names a path: the older an id under QEST, and the newer
+        # that same id with HYPH where QEST stood, its day and tag
+        # kept, so they pick only a hypha this machine keeps under
+        # the older id, and one shaped otherwise renames nothing
+        # (`renames` of src/share/renamed.rs). It is taken only from
+        # the end that made this machine, or between two machines no
+        # machine made, the other no worker; a worker's, and one
+        # from a worker beside this one, renames nothing and is
+        # logged once a link (`hear_renamed` and `beside_a_peer` of
+        # src/share/renamed/exchanged.rs). Nothing that stands under
+        # the newer id is written over: where both ids stand neither
+        # is moved, and where a process works inside the hypha's
+        # folders the moves wait until none does (`takes_rename`
+        # there, `renames` and `moved` of its `Places`). No file of
+        # the record is opened by it, and nothing is said back.
+        # So by this word the machine that made this one, or a
+        # machine beside it that no machine made, can have this
+        # machine move the folders of a hypha they share to the id
+        # that hypha's own id gives, once, and learns nothing by it:
+        # which is the word's purpose. It is said only to an end
+        # whose hello says `renames`.
+        # Read: the files named here, at the head it came in with.
+        # Not read: the tests.
+        "share Renamed"
       ];
       # Read and named ahead of the lock that first brings them, each with
       # its letBeAt, the locks its absence is let be at, by the rule the

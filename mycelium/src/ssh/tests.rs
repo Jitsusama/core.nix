@@ -183,6 +183,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Weigh",
         "Stands",
         "Uses",
+        "JoinBack",
         "Sessions",
         "Settle",
         "Secret",
@@ -213,7 +214,9 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "SwearBy",
         "Sworn",
     ];
-    let says = ["Shares", "Holds", "Want", "Name", "Piece", "File"];
+    let says = [
+        "Shares", "Holds", "Want", "Name", "Piece", "File", "Renamed",
+    ];
     // What a key says on the stream its `bulk` ask opened.
     let lines = ["part", "chunk", "fetch"];
     let named: Vec<String> = ASKS

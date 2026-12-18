@@ -45,7 +45,8 @@ pub struct Power {
 }
 
 /// How long after a look on the charger one off it is doubted: over a
-/// few of the loop's steps, which is as long as a dock settles its
+/// few of the loop's steps, two where the guard eases (`stepping.rs`),
+/// which is as long as a dock settles its
 /// contract anew, and under any sleep or long pass, after which the
 /// charger may be long gone.
 const SETTLING: f64 = 30.0;

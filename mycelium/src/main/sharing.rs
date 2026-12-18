@@ -1,9 +1,19 @@
-//! What `mycelium share` and `mycelium unshare` take, and how a share
-//! gives its quest to the machine it names.
+//! What `mycelium share` and `mycelium unshare` take, how a share
+//! gives its quest to the machine it names, how an unshare stops
+//! one, and how long past its bound a share told to wait may take to
+//! answer.
 
-use mycelium::share::reached;
+use std::io;
 
-use super::Here;
+use super::{Here, open, print_line};
+
+/// How long past its bound a share told to wait may take to say what it
+/// found: whoever runs it under a time of their own, as the harness's
+/// spawn does, is answered before that time ends it having said nothing.
+/// Longer than the wait's own last looks take where this machine's node
+/// answers none of them, two asks of two seconds a look, so what those
+/// find is still what is said.
+pub(super) const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// A hypha to stop sending, and the one machine to stop sending it to,
 /// if only one.
@@ -16,6 +26,18 @@ pub(super) struct Unsharing {
     /// The machine to take it back from, by name; none stops its share.
     #[arg(long)]
     pub(super) from: Option<String>,
+}
+
+/// Stops sending a quest: to the one machine `--from` names, or to every
+/// machine, printing a JSON line saying so.
+pub(super) fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
+    let Unsharing { here, quest, from } = unsharing;
+    let (_, _, shares) = open(here, realm)?;
+    match from.as_deref() {
+        Some(from) => shares.take_back(from, &quest)?,
+        None => shares.ledgers().stop(&quest)?,
+    }
+    print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
 }
 
 /// A hypha to share, and the machine to wait for, if any.
@@ -40,11 +62,13 @@ pub(super) struct Sharing {
     /// at this machine's versions, failing past `--within`.
     #[arg(long, requires = "to")]
     pub(super) wait: bool,
-    /// How many seconds to wait at most. Past 120, a linked
+    /// How many seconds to wait at most. Told none, the wait
+    /// goes on while files land, and fails once 120 seconds
+    /// pass in which `--to` holds none more. Past 120, a linked
     /// node slow to say it holds the hypha is given them all;
-    /// at 120 or under it is given 30.
-    #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
-    pub(super) within: u64,
+    /// at 120 or under, and told none, it is given 30.
+    #[arg(long, requires = "wait")]
+    pub(super) within: Option<u64>,
     /// Gives `--to`, a worker, the hypha for a session there: what a
     /// session there writes of its record comes home, as with
     /// `--write`, and it is sent what a worker left the hypha only to

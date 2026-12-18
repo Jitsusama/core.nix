@@ -203,7 +203,15 @@ are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
 is weighed again where main moved a `Cargo.toml` or `Cargo.lock` in a folder
 above a file the head moves, which that file's crate is built from, and
-where the head moves one and main moved a file under its folder; a crate
+where the head moves a `Cargo.lock`, or a `Cargo.toml` at the tree's
+top, and main moved a file under its folder. A `Cargo.toml` the head
+moves in a folder stops no yes so: on 18 December 2026 #15193 moved
+one, passed every term of six weighings and was stopped each time by
+a file main moved elsewhere in that crate. Main moving that manifest
+or the lock beside it stops the head still, so the two land as they
+were weighed, and the yes says how many files main moved under the
+manifest's folder, the first of them, and to build the crate on the
+merge once it lands. A crate
 the head's reads by a path is not asked after, and a head that moves
 `flake.nix`, `flake.lock` or a file the harness is installed from stands
 past a main that moved another file. A head
@@ -211,8 +219,10 @@ that moves a file under `mycelium/` is weighed again where main moved a
 `Cargo.lock` under `mycelium/`, or a
 file the crate's gate is made of, which ready's gate for the crate reads
 from main for every head: any file under `mycelium/scripts` or
-`mycelium/nix` but the two scripts of the pages, by the one list a lent gate
-is held to (`GATE` less `ASIDE` in
+`mycelium/nix` but the two scripts of the pages and a folder's
+`README.md`, which is a page the gate neither runs nor is ruled by,
+by the one list a lent gate is held to (`GATE` less `ASIDE` and
+`NOTE` in
 `tools/merge-net/src/ready/writers/lent.rs`). A head that moves a file under
 `harness/` is weighed again where main moved an entry its gate refuses, a
 file the package is installed from (`harness/package.json`,
@@ -295,7 +305,10 @@ of main after the merge. Such a yes is said with both mains and kept as a
 line of `through.jsonl`, a harness head's under a word of its own
 (`yes-harness`) and one that stood past a page both moved under another
 (`yes-page`, `yes-harness-page`), so a red main can be laid beside the
-heads that stood so
+heads that stood so. A head that moves a crate's manifest gives up
+the same of the files main moved under its folder, which land built
+by a manifest no check built them by; its yes is kept under
+`yes-manifest` or `yes-harness-manifest`, whatever page both moved
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).

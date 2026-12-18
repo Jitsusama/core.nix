@@ -1567,16 +1567,20 @@ QtObject {
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
-        // A question its session asks again says when it was first asked: it has
-        // waited since then, where that is a time before this asking's start.
+        // A question or an approval its session asks again says when it was first
+        // asked: it has waited since then, where that is a time before this
+        // asking's start.
         const askedAgain = first => ({ since: "2026-12-07T14:34:00.000Z", firstSince: first });
         expect("a question asked again has waited since it was first asked",
             Asks.waitedSince("question", askedAgain("2026-12-07T13:40:00.000Z")),
             "2026-12-07T13:40:00.000Z");
+        expect("an approval said again has waited since it was first asked",
+            Asks.waitedSince("approval", askedAgain("2026-12-07T13:40:00.000Z")),
+            "2026-12-07T13:40:00.000Z");
         expect("a first asking that is no earlier time, or on another kind, is its start's",
             [["question", "2026-12-07T14:34:00.000Z"], ["question", "2026-12-07T15:00:00.000Z"],
                 ["question", "an hour ago"], ["question", 1796650800000], ["question", null],
-                ["question", undefined], ["approval", "2026-12-07T13:40:00.000Z"]]
+                ["question", undefined], ["blocked", "2026-12-07T13:40:00.000Z"]]
                 .map(([kind, first]) => Asks.waitedSince(kind, askedAgain(first))),
             Array(7).fill("2026-12-07T14:34:00.000Z"));
         expect("an ask that says no start has waited since none",

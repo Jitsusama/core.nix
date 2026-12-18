@@ -156,6 +156,7 @@ enum Carried {
     Uses {
         sessions: Vec<String>,
     },
+    JoinBack(crate::wire::JoinBack),
     Sessions,
     Settle {
         session: String,
@@ -196,8 +197,7 @@ enum Carried {
         fences: std::collections::BTreeMap<String, crate::declared::Kind>,
     },
     Run(Run),
-    /// A session's entries, said a piece at a time as a run's
-    /// output is.
+    /// A session's entries, said a piece at a time as a run's output is.
     Entries(super::entries::Wanted),
     Take {
         #[serde(flatten)]
@@ -228,6 +228,7 @@ impl Carried {
             Asked::Weigh { start } => Self::Weigh { start },
             Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Uses { sessions } => Self::Uses { sessions },
+            Asked::JoinBack(join) => Self::JoinBack(join),
             Asked::Sessions => Self::Sessions,
             Asked::Settle { session, tree } => Self::Settle { session, tree },
             Asked::Stops(act) => Self::Stops(act),
@@ -303,6 +304,7 @@ impl Carried {
             Self::Weigh { start } => Asked::Weigh { start },
             Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Uses { sessions } => Asked::Uses { sessions },
+            Self::JoinBack(join) => Asked::JoinBack(join),
             Self::Sessions => Asked::Sessions,
             Self::Settle { session, tree } => Asked::Settle { session, tree },
             Self::Stops(act) => Asked::Stops(act),
@@ -586,8 +588,7 @@ impl Handing<'_> {
         if matches!(asked, Carried::Take { .. } | Carried::Carry { .. }) {
             self.run_on.insert(ask);
         }
-        // Only a start's frame says the wait, so only a start's
-        // line does.
+        // Only a start's frame says the wait, so only a start's line does.
         let starts = matches!(asked, Carried::Start(_) | Carried::Reopen(_));
         let within = until.filter(|_| starts).map(Ask::left);
         let handed = Handed { ask, asked, within };
@@ -991,8 +992,7 @@ async fn carry(
         .ok_or_else(|| io::Error::other("the node hung up"))?;
     // Counted whatever it answered, so a start held while the node
     // was away hears that one is back: a start goes to the node over
-    // a connection of its own, whether or not the node lets this
-    // link carry.
+    // a connection of its own, whether or not the node lets this link carry.
     node_answered(&taken.1, machine);
     match serde_json::from_str::<Reply>(&first) {
         Ok(Ok(Response::Carrying)) => {

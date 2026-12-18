@@ -141,6 +141,27 @@ describe("goneElsewhere", () => {
 		});
 	});
 
+	// The node lays a session let go at the file's end, each beginning a
+	// line of its own, so a write cut short tears only the last line.
+	it("says the sessions whole before the tear of a file whose last write was cut short", () => {
+		const whole = (at: number, address: string) =>
+			JSON.stringify({ at, presence: { addresses: [address] } });
+		writeFileSync(
+			join(claims, "room-a.gone"),
+			`{"s1":${whole(1, "OISYM9")},\n"s2":${whole(2, "HBZALA")},\n"s3":{"at":3,"presence":{"addresses":["XP2B6K"`,
+		);
+
+		expect(goneElsewhere("OISYM9", claims)).toEqual({
+			machine: "room-a",
+			at: 1,
+		});
+		expect(goneElsewhere("HBZALA", claims)).toEqual({
+			machine: "room-a",
+			at: 2,
+		});
+		expect(goneElsewhere("XP2B6K", claims)).toBeUndefined();
+	});
+
 	// A session says in its presence that its work is being carried, and
 	// the node keeps that presence as its last once it lets it go.
 	it("names the carry a session's last presence said its work was in", () => {

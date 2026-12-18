@@ -61,7 +61,11 @@
 //! made for those moved nothing, 25 to 30 times a minute at rest
 //! (journal, 2026-12-17). So where that is all that moved
 //! ([`Moved::Paced`]) no making is let run for it: the move is owed
-//! the whole making alone, at the watch's pace as before.
+//! the whole making alone, at the watch's pace as before. What a
+//! session landed is left to that pace too, the one move so weighed
+//! that brings a record: Landed's and To Try's come at the watch's
+//! next telling, and why that is late enough is said where the field
+//! is named (weighed.rs's `PACED`).
 
 use std::time::{Duration, Instant};
 

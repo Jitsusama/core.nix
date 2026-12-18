@@ -15,9 +15,10 @@ What `../stops_starts.rs` keeps in files of their own:
   say nothing is there.
 - `carried_unwhole.rs`: how many sessions this machine carried off
   that no settling says whole elsewhere, as its node says it in its
-  machine's record: which session left, that the count is made from
-  the kept lines and how seldom, and that a node that can't count
-  says none.
+  machine's record: which session left, that a carry counted is
+  written down and stays counted however old, that the count holds
+  no clock and is made anew as the files it reads move, and that a
+  node that can't count says none.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned to be
@@ -79,6 +80,13 @@ What `../stops_starts.rs` keeps in files of their own:
   machines at once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
+- `marked.rs`: how an armed node starts, at need, stopped
+  machines that bear a mark root's file names and that the file
+  names none of: when its provider is asked which places bear
+  the mark and how seldom, which of them are asked started and
+  in what order, how many may stand started by the mark, counted
+  from the provider's answer alone, and that a machine so
+  started is dialled and filled while the node keeps its way.
 - `listing.rs`: which machines the realm's placers list, as a
   start at need reads them where a reading asks at once for
   what the lists lack: that a started machine is out until a
@@ -108,8 +116,17 @@ What `../stops_starts.rs` keeps in files of their own:
   each a placer lists to place runs on and doesn't let go and
   each that booted within twenty minutes; and what its kept
   line says of those its reading passed.
+- `released.rs`: how a node asks for its own machine to be
+  stopped once its keeper releases it, with no look: the line of
+  root's file that names where its keeper's word lies, the lines
+  that name the taints which keep it up no more once released,
+  what is taken as that word, the 300 s nothing must be on the
+  machine together, what the log is told, and the asking, a line
+  of a day's file beside the request and then the request.
 - `stops_itself.rs`: how a node asks for its own machine to be
-  stopped: the file of root's that arms it by naming its machine,
+  stopped: the file of root's that arms it by naming its machine
+  and may name where its keeper's word lies and the taints it
+  tolerates of a machine released,
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.

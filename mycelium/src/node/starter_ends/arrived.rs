@@ -39,13 +39,38 @@ impl<S: Store> Shared<S> {
     /// terms this file opens with. The log says which of them failed
     /// where the book's line names the cell and the end is refused.
     pub(super) fn arrived_started_by(&self, held: &str, from: &str, cell: &str) -> bool {
+        let why = match self.arrival_is(held, from, cell) {
+            Ok(is) => return is,
+            Err(why) => why,
+        };
+        said!(
+            "{from:?} asked to end {held:?}, which arrived here started by {cell:?}, refused: {why}"
+        );
+        false
+    }
+
+    /// Whether the hold `held` here is the arrival of a lane that
+    /// `cell` began, asked of over the link from `from`, by the terms
+    /// this file opens with, for its end or for the carry that cell
+    /// asks of it ([`crate::node::asked_carry`]): not where the
+    /// book's newest line of the hold names no such cell.
+    ///
+    /// # Errors
+    ///
+    /// Which term failed, for the log, where the line names the cell.
+    pub(in crate::node) fn arrival_is(
+        &self,
+        held: &str,
+        from: &str,
+        cell: &str,
+    ) -> Result<bool, &'static str> {
         let named = |start: &starts::Kept| {
             let left = start.left_started_by.as_deref();
             left.is_some_and(|left| left.eq_ignore_ascii_case(cell))
         };
         let kept = self.starts.started(held, &self.machine);
         if !kept.as_ref().is_some_and(named) {
-            return false;
+            return Ok(false);
         }
         let sessions = self.lock().state.sessions();
         let stands = |one: &Session| {
@@ -53,16 +78,14 @@ impl<S: Store> Shared<S> {
                 && one.machine == from
                 && one.address.eq_ignore_ascii_case(cell)
         };
-        let why = if !self.started_here(held, cell, &sessions) {
-            "this node's book names that address the starter of no hold one session alone claims"
-        } else if !sessions.iter().any(stands) {
-            "this node hears no session at that address on the asking machine"
-        } else {
-            return true;
-        };
-        said!(
-            "{from:?} asked to end {held:?}, which arrived here started by {cell:?}, refused: {why}"
-        );
-        false
+        if !self.started_here(held, cell, &sessions) {
+            return Err(
+                "this node's book names that address the starter of no hold one session alone claims",
+            );
+        }
+        if !sessions.iter().any(stands) {
+            return Err("this node hears no session at that address on the asking machine");
+        }
+        Ok(true)
     }
 }

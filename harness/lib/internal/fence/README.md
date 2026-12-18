@@ -309,7 +309,17 @@ would miss what another binds over it.
   this machine's sessions alone: a presence that names an owner on
   another machine is left out and counted, whatever fence it names,
   unless that owner is shown to run on this boot, which is then
-  judged as a session here.
+  judged as a session here. A pi of its own is read by its
+  environment; a host's conversation never is (`fence-census-hosted.ts`).
+- **`fence-census-hosted.ts`**: a host's conversation that runs no
+  command, judged by its own fence: claimed where its host's record
+  (`lib/core/session/registry.ts`) names the fence its shell and file
+  guard told, unfenced where the record says its commands run as they
+  are, names no fence for it or can't be read. A host lays the fence
+  round each command inside a process that asks none for itself, so
+  its environment says nothing of any one conversation. The stage is
+  read by the conversation's own id and the host its presence names,
+  so one begun with no fence is left out with its why.
 - **`fence-census-text.ts`**: the census as a person reads it, its
   counts first and then a line for each session not proven and each
   kind of presence left out.
@@ -336,7 +346,9 @@ would miss what another binds over it.
   name planted in the shared git folder.
 - **`fence-preflight-kept.ts`**: the checks that what makes git run
   code stays read-only: a main checkout's hooks and settings, and the
-  hooks of each store the machine's file keeps.
+  hooks of each store and each folder kept whole that the machine's
+  file names, a new file tried in each, and one that isn't there said
+  apart as bound nothing over.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -434,10 +446,38 @@ would miss what another binds over it.
   every fenced command though it lies where commands write, read from
   `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
   whose settings, hooks and `info` are kept while their objects, refs
-  and logs stay as they were, and single files; an entry the fence
-  can't keep is left out and said while the rest stand, a store's
-  missing code is made empty before a command could make it, and a
-  place that hands no keeps is read the machine's.
+  and logs stay as they were, single files, and folders kept whole;
+  an entry the fence can't keep is left out and said while the rest
+  stand, a store's missing code is made empty before a command could
+  make it, and a place that hands no keeps is read the machine's. A
+  folder kept whole is for one whose names are themselves trusted,
+  as a folder of links to the programs an account runs, where a link
+  can't be named as a file and a file not there yet binds nothing:
+
+  ```json
+  { "folders": ["/srv/tideline/views"] }
+  ```
+
+  The agent fence binds it read-only last of what it binds, so no
+  writable bind inside it opens it again, and pins the folders above
+  it; strict writes nothing in it, and pi's file tools are refused
+  all it holds, there yet or not. One that isn't there is made empty
+  first where the folder that holds it stands, since a command
+  would else make it filled as it likes and every later fence would
+  keep that; the folder above it is the machine's to make, so until
+  that stands such a folder binds nothing. A folder that holds the
+  folder a session works in keeps that too, and its commands then
+  write nothing there, at strict reading and running it still. No
+  entry may lie in `/run`, where the fence covers folders after its
+  grants and a keep would bring them back. Not held: a session with
+  no fence laid; the same folder by another name the machine's mount
+  table gives its disk; and a kept folder the machine swaps whole for
+  another, which loses its bind in every fence laid before, so the
+  machine changes one in place. A harness older than the key reads a
+  file that names it as of another shape and keeps nothing, saying
+  so: name `folders` only once every pi on the machine reads it. A
+  Mac's profile is read from the same mounts, which no test here
+  runs with a keep.
 - **`fence-kept-git.ts`**: what the agent fence lays in each of those
   git folders besides, so no command makes a `commondir` there that
   sends git outside to settings of its own: the top bound read-only,

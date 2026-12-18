@@ -131,13 +131,22 @@ pub enum Newer {
     /// ([`super::Settle`]), which one from before the ask can't read; a
     /// link that doesn't say is handed none.
     Settles,
+    /// Whether the link carries an ask to join a window back
+    /// ([`super::JoinBack`]), which one from before the ask can't
+    /// read; a link that doesn't say is handed none.
+    JoinsBack,
+    /// Whether the link carries a carry asked by the starter of a
+    /// lane ([`super::Starter`]), which one from before it would
+    /// send on as a program's, its starter unsaid; a link that
+    /// doesn't say is handed none.
+    CarriesStarts,
 }
 
 /// Each kind beside the word a link says it under, in the order it
 /// writes them after its machine. An end from before a kind reads
 /// the line by these words, so a kind keeps its word, and a kind
 /// with no row here is one no link says and no node reads.
-const WORDS: [(Newer, &str); 26] = [
+const WORDS: [(Newer, &str); 28] = [
     (Newer::Reopening, "reopens"),
     (Newer::Hypha, "hyphae"),
     (Newer::Senses, "senses"),
@@ -164,6 +173,8 @@ const WORDS: [(Newer, &str); 26] = [
     (Newer::MachineMoved, "machine_moved"),
     (Newer::Sessions, "sessions"),
     (Newer::Settles, "settles"),
+    (Newer::JoinsBack, "joins_back"),
+    (Newer::CarriesStarts, "carries_starts"),
 ];
 
 /// What a link says to its node as it connects

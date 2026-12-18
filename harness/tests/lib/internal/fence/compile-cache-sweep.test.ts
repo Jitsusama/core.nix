@@ -9,19 +9,13 @@
 import {
 	existsSync,
 	lstatSync,
-	lutimesSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
 	symlinkSync,
-	utimesSync,
-	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	IDLE_COMPILED_MS,
 	RUNTIME_CODE_MOST_BYTES,
@@ -33,6 +27,8 @@ import {
 } from "../../../../lib/internal/fence/compile-cache-sweep.ts";
 import { leastUsedStamp } from "../../../../lib/internal/files/least-used.ts";
 import { TAKEN_UP_AFTER_MS } from "../../../../lib/internal/files/pass.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
+import { agedFile, dated } from "../files/support/aged.ts";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -45,30 +41,18 @@ const COMPILED = "x".repeat(64 * 1024);
 const V24 = "v24.22.2-x64-964aae3f-1001";
 const V22 = "v22.23.5-x64-9de703df-1001";
 
+const scratch = scratchFolder("compile-sweep-");
 let base = "";
 let folder = "";
 let outside = "";
 
 beforeEach(() => {
-	base = mkdtempSync(join(tmpdir(), "compile-sweep-"));
+	base = scratch();
 	folder = join(base, "node");
 	outside = join(base, "outside");
 	mkdirSync(folder);
 	mkdirSync(outside);
 });
-
-afterEach(() => {
-	rmSync(base, { recursive: true, force: true });
-});
-
-/** Date `path` as read and written so long ago, itself and no link's end. */
-function dated(path: string, readAgo: number, writtenAgo = readAgo): void {
-	lutimesSync(
-		path,
-		new Date(Date.now() - readAgo),
-		new Date(Date.now() - writtenAgo),
-	);
-}
 
 /** An entry at `path` under `within`, read and written so long ago. */
 function entry(
@@ -77,15 +61,7 @@ function entry(
 	writtenAgo = readAgo,
 	within = folder,
 ): string {
-	const at = join(within, path);
-	mkdirSync(join(at, ".."), { recursive: true });
-	writeFileSync(at, COMPILED);
-	utimesSync(
-		at,
-		new Date(Date.now() - readAgo),
-		new Date(Date.now() - writtenAgo),
-	);
-	return at;
+	return agedFile(join(within, path), readAgo, writtenAgo, COMPILED);
 }
 
 /** The entries left under each version's folder, as `version/name`, sorted. */
@@ -259,8 +235,8 @@ describe("sweepRuntimeCompiled", () => {
 
 	it("walks nothing while another pass holds the cache, and takes over a hold an hour old", async () => {
 		const idle = entry(`${V24}/0a1b2c3d`, 2 * DAY);
-		const hold = join(folder, ".aging");
-		writeFileSync(hold, "4242\n");
+		// A hold as an earlier harness's pass made one, just now.
+		const hold = agedFile(join(folder, ".aging"), 0, 0, "4242\n");
 
 		expect(await sweepRuntimeCompiled(folder)).toMatchObject({
 			walked: false,

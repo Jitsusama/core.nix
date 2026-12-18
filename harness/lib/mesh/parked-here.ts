@@ -18,6 +18,15 @@
  * is kept and every landing is judged in full, as it was. What is kept
  * only says a landing is nobody's here; whether it wakes a peer is
  * still judged afresh.
+ *
+ * A presence that can't be read yet, as a host's is until its mirror
+ * fills, is read by the minute's next look. One that still can't be
+ * read after a look is gone: a session that ended parked leaves its
+ * marker and no presence, and nothing here wakes a peer with none.
+ * Counted as untold for good, four such markers had every session on a
+ * machine read all 45 parked presences twice a landing and judge every
+ * landing in full (18 Dec 2026). So a session untold through a look is
+ * heard by what its marker says, its addresses, and the rest is kept.
  */
 
 import { statSync } from "node:fs";
@@ -27,6 +36,7 @@ import {
 	parkedPath,
 	parkedSessionsRead,
 	parkFolder,
+	readParked,
 } from "../internal/session/park.ts";
 import { hears, homeOf } from "./group.ts";
 import type { Presences } from "./presence.ts";
@@ -47,7 +57,11 @@ export interface ParkedHere {
 	 * `groups`: so wherever that can't be told.
 	 */
 	mayHear(groups: readonly string[]): boolean;
-	/** Ask after the parked peers afresh at the next landing. */
+	/**
+	 * Ask after the parked peers afresh at the next landing, as the
+	 * minute's look has it: a parked session whose presence couldn't be
+	 * read since the look before is from now heard by its marker alone.
+	 */
 	forget(): void;
 }
 
@@ -63,6 +77,10 @@ export function parkedHere(
 	const markers = dirname(parkedPath("", folder));
 	let kept: { readonly filed: string; readonly heard: readonly string[] };
 	let keeps = false;
+	// The parked sessions whose presence the last read couldn't have,
+	// and those of them a look has since passed over.
+	let untold: readonly string[] | undefined;
+	let gone: ReadonlySet<string> = new Set();
 
 	/** How the folder of markers is filed, and when it last changed. */
 	const filedNow = (): { filed: string; changed: number } | undefined => {
@@ -81,18 +99,30 @@ export function parkedHere(
 		const sessions = parkedSessionsRead(folder);
 		if (sessions === undefined) return undefined;
 		const heard = new Set<string>();
+		const without: string[] = [];
+		let told = true;
 		for (const session of sessions) {
 			const one = presences.of(session);
-			if (one === undefined) {
-				// A marker of another boot parks nobody; one of this boot
-				// whose presence isn't read yet hears what can't be told.
-				if (isParked(session, folder)) return undefined;
+			if (one !== undefined) {
+				for (const group of one.groups) heard.add(group);
+				for (const address of one.addresses) heard.add(homeOf(address));
 				continue;
 			}
-			for (const group of one.groups) heard.add(group);
-			for (const address of one.addresses) heard.add(homeOf(address));
+			const marker = readParked(session, folder);
+			if (marker === undefined) {
+				// A marker of another boot parks nobody; one of this boot
+				// that can't be read says nothing, so nothing is told.
+				if (isParked(session, folder)) told = false;
+				continue;
+			}
+			without.push(session);
+			// One of this boot whose presence isn't read yet hears what
+			// can't be told; one a look has passed over, what its marker says.
+			if (!gone.has(session)) told = false;
+			for (const address of marker.addresses) heard.add(homeOf(address));
 		}
-		return [...heard];
+		untold = without;
+		return told ? [...heard] : undefined;
 	};
 
 	const heardNow = (): readonly string[] | undefined => {
@@ -113,6 +143,10 @@ export function parkedHere(
 		},
 		forget() {
 			keeps = false;
+			// Untold at the last read, and a look has now passed: gone.
+			// With no read since the last look, what was gone stays so.
+			if (untold !== undefined) gone = new Set(untold);
+			untold = undefined;
 		},
 	};
 }

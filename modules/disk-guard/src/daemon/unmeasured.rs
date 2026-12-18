@@ -247,7 +247,7 @@ impl Watched {
     /// to measure found it, a disk its pass then cleared was short
     /// of room to everything but the thaw for as long as the outage
     /// ran. Said as it begins and a day on, and not at every step,
-    /// which come five seconds apart.
+    /// which come five seconds apart while a disk won't measure.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
         (self.left, self.space) = (self.as_left().or(self.left), None);
         if let Some((_, band)) = self.left {

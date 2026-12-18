@@ -215,8 +215,8 @@ function bidWorded(choice, said) {
 
 // Since when an ask has waited on him: when it was first asked where its
 // session says it asks the same thing again (the harness's `firstSince`,
-// on a question alone and a time earlier than this asking's start, as the
-// agents daemon serves it), else its start. For You weighs and ages an ask
+// on a question or an approval alone and a time earlier than this asking's
+// start, as the agents daemon serves it), else its start. For You weighs and ages an ask
 // by this, so one he left an hour isn't a minute old for being said again;
 // its name is of its start still (wantNamed), which an answer finds it by.
 // `kind` is the ask's, `one` the want or the daemon's record of it: a
@@ -224,7 +224,8 @@ function bidWorded(choice, said) {
 // what the daemon drops is dropped here too.
 function waitedSince(kind, one) {
     const first = typeof one?.firstSince === "string" ? Date.parse(one.firstSince) : NaN;
-    const earlier = kind === "question" && first < Date.parse(String(one?.since ?? ""));
+    const saidAgain = kind === "question" || kind === "approval";
+    const earlier = saidAgain && first < Date.parse(String(one?.since ?? ""));
     return (earlier ? one.firstSince : one?.since) || null;
 }
 

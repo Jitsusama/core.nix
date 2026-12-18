@@ -5,22 +5,16 @@
  * stood in for by the answer they would send.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetAway } from "../../../lib/internal/away/state.ts";
-import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import { describe, expect, it } from "vitest";
 import { boundWithNoScreen } from "../../../lib/internal/session/no-screen.ts";
 import type { WantEvent } from "../../../lib/internal/session/wants.ts";
 import {
 	answerStanding,
-	forgetHeard,
 	hearWants,
 	type StandingWant,
 	standingWant,
 } from "../../support/heard-wants.ts";
-import { askedOf } from "./asked.ts";
+import { askedOf, eachCaseAttended, NO_SCREEN } from "./asked.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -37,26 +31,11 @@ const ORDER = {
 	options: [{ value: "first", label: "First" }],
 };
 
-/** A theme that colours nothing, as the question's words are checked plain. */
-const plain = {
-	fg: (_role: string, text: string) => text,
-	bg: (_role: string, text: string) => text,
-	bold: (text: string) => text,
-	italic: (text: string) => text,
-	underline: (text: string) => text,
-	strikethrough: (text: string) => text,
-};
-
 let heard: WantEvent[] = [];
-let scratch: string;
 
 /** What `ask` answers its caller for `questions`, in a session with no interface. */
 function asked(questions: unknown[]): Promise<string> {
-	return askedOf(questions, {
-		hasUI: false,
-		ui: { theme: plain },
-		sessionManager: { getSessionId: () => "s-1" },
-	});
+	return askedOf(questions, NO_SCREEN);
 }
 
 /** The want standing, once one is said. */
@@ -65,21 +44,8 @@ async function standing(): Promise<StandingWant> {
 	return standingWant(heard);
 }
 
-beforeEach(() => {
-	// A runtime folder whose shell says nothing, so the person is there,
-	// and a state folder a parked question would be written under.
-	scratch = mkdtempSync(join(tmpdir(), "ask-no-screen-"));
-	vi.stubEnv("XDG_RUNTIME_DIR", scratch);
-	vi.stubEnv("XDG_STATE_HOME", join(scratch, "state"));
-	resetAway();
-	forgetNoPerson();
+eachCaseAttended("ask-no-screen-", () => {
 	heard = hearWants();
-});
-
-afterEach(() => {
-	forgetHeard();
-	vi.unstubAllEnvs();
-	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("ask in a session bound with no screen", () => {

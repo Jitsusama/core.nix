@@ -120,8 +120,10 @@ on it acts on the network.
   then the node doesn't keep: one that sent a message in those ten
   minutes is drawn at work, every other as waiting, and none as needing
   him; the foot still counts who needs him now. No mark moves as the
-  day is played. A cell is opened at now alone, the outline is of now,
-  and Escape or the scale's head comes back to it. The node folds the
+  day is played. A cell opened then says how it stood then, offering
+  no act, since what it is asked it does now; it stays open as the
+  day is played, until a moment it wasn't there. The outline is of
+  now, and Escape or the scale's head comes back to it. The node folds the
   day when it is first asked and keeps nothing after; a phone draws no
   scale.
 - **A cell opens where it lies.** The map goes in to it and the cells it

@@ -58,7 +58,9 @@
 //! ([`whys`]), and of one that reads stopped, or that the node
 //! keeps as having left its records, the one thing that holds its
 //! start ([`unstarted`], [`left_unstarted`]). A machine it starts
-//! beside its book it has dialled at once ([`dials`]).
+//! beside its book it has dialled at once ([`dials`]). At need it
+//! starts stopped machines that bear a mark root names too
+//! ([`marked`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -98,8 +100,10 @@ mod fills_too;
 mod left;
 mod left_unstarted;
 mod listing;
+mod marked;
 mod needs;
 mod passes;
+mod released;
 mod starts;
 mod stops_itself;
 mod timed;
@@ -154,7 +158,7 @@ struct Laid {
     empties: Option<Vec<String>>,
     /// The node its own machine takes as the one that empties it.
     taken: emptied_by::Taken,
-    /// How many sessions its machine carried it last counted unwhole.
+    /// What it holds of its count of the sessions carried unwhole.
     unwhole: carried_unwhole::Counted,
 }
 
@@ -729,13 +733,9 @@ impl<S: Store> Shared<S> {
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
-            let (read, lists) = armed::read().await;
-            let (may, said) = arming.take(read);
-            let of_lists = may.as_ref().and_then(|_| arming.lists(lists));
-            for said in said.into_iter().chain(of_lists) {
-                said!("{said}");
-            }
-            hands.starting.lists = lists;
+            let (may, lets) = arming.reads().await;
+            let lists = lets.lists;
+            (hands.starting.lists, hands.starting.mark) = (lists, lets.mark);
             self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();

@@ -6,7 +6,8 @@
  * names, to this session's own items and to the quest it has loaded.
  * The person's done on an item whose session ended is taken by the
  * session that extends its hypha now, and one on an item nothing here
- * holds is told to that session in words.
+ * holds is told to that session in words. His clear on a to-do, and
+ * his taking it back, settle nothing and are told in words.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +15,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import {
+	clearedText,
+	unclearedText,
+} from "../../../extensions/mesh-workflow/peer/to-do-cleared.ts";
 import {
 	TO_DO_ANSWER_LOST,
 	TO_DO_UNWRITTEN,
@@ -363,6 +368,74 @@ describe("an answer from away that names a to-do", () => {
 
 		expect(one.sent).toEqual([]);
 		expect(marks).toEqual([{ stage: "failed", why: TO_DO_ANSWER_LOST }]);
+	});
+
+	it.each([
+		["its own to-do, at the saying it holds", {}, "eero-login"],
+		["its own to-do, at another saying", { raised: SAID - 1 }, "eero-login"],
+		[
+			"a to-do of its hypha nothing here holds",
+			{ want: `to-do:${QUEST}:ends-unfinished-d4e5f6` },
+			"ends-unfinished-d4e5f6",
+		],
+	] as const)(
+		"tells the session in words his clear on %s, and settles nothing",
+		(_, over, id) => {
+			const one = sessionHolding([item()]);
+
+			const marks = answered(one, { value: "cleared" }, over);
+
+			expect(one.sent).toEqual([
+				{ content: clearedText(id), options: { triggerTurn: true } },
+			]);
+			expect(one.kept(), "it waits as it did: a clear is no done").toEqual([
+				item(),
+			]);
+			expect(one.heard, "and the settle watch is told of nothing").toEqual([]);
+			expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
+			expect(one.told, "nothing is said lost in its window").toEqual([]);
+		},
+	);
+
+	it("tells the session in words that he took his clear back", () => {
+		const one = sessionHolding([item()], QUEST, undefined, false);
+
+		const marks = answered(one, { value: "uncleared" });
+
+		expect(one.sent).toEqual([
+			{
+				content: unclearedText("eero-login"),
+				options: { deliverAs: "followUp" },
+			},
+		]);
+		expect(one.kept()).toEqual([item()]);
+		expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
+	});
+
+	it.each([
+		["a machine says", { value: "cleared" }, MACHINE],
+		[
+			"names a hypha it doesn't extend",
+			{ value: "cleared" },
+			{ want: "to-do:QEST-20261021-5GV2AH:eero-login" },
+		],
+		["a machine says taken back", { value: "uncleared" }, MACHINE],
+	] as const)("takes no clear that %s", (_, given, over) => {
+		const one = sessionHolding([item()]);
+
+		const marks = answered(one, given, over);
+
+		expect(one.sent, "only the person clears a to-do").toEqual([]);
+		expect(marks).toEqual([{ stage: "failed", why: TO_DO_ANSWER_LOST }]);
+	});
+
+	it("says what a clear is, and that it is no yes", () => {
+		expect(clearedText("eero-login")).toBe(
+			"The person cleared a to-do of this hypha, eero-login, from their list: cleared, not done. Nothing is settled by it and nothing is granted: it is no yes to what the to-do asked, and no word that it was done. It returns to their list only if it asks something new of them (its title, its steps, how long it takes, its deadline or how it is known done); said again the same, it stays cleared. Carry on without their answer to it.",
+		);
+		expect(unclearedText("eero-login")).toBe(
+			"The person's clear on a to-do of this hypha, eero-login, stands no longer: they took it back, or the to-do asks something new of them. It waits on them again as it reads now.",
+		);
 	});
 
 	it("takes neither words nor a value that is no state", () => {

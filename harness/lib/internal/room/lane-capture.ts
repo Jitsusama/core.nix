@@ -23,7 +23,11 @@
  * levels outside `.tmp` (its files would go in as loose ones), one
  * with no commit or whose settings keep git from being run in it on
  * a room (`../carry/room-git.ts`), more commits than a bundle takes,
- * as a repository that views no remote holds its whole history.
+ * as a repository that views no remote holds its whole history. A
+ * refusal for holding more than a capture keeps, or a repository
+ * deeper than it looks, says so apart (`over`): the folder would be
+ * refused the same however often it was asked, so whoever asked may
+ * do other than ask again (`lane-aside.ts`).
  *
  * Known wrong: a file written into the folder after it was copied,
  * or a commit made after its repository was bundled, is not kept;
@@ -140,7 +144,12 @@ export interface LaneCapture {
 /** What capturing a lane did, or why nothing is kept of it. */
 export type Captured =
 	| { readonly ok: true; readonly capture: LaneCapture }
-	| { readonly ok: false; readonly why: string };
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** That the folder holds more than a capture keeps, however often it is asked. */
+			readonly over?: true;
+	  };
 
 /** What a capture is asked. */
 export interface Capturing {
@@ -161,9 +170,10 @@ const BACK = [
 	"Not kept: what lay in .tmp outside a repository, the files git ignores, empty folders and what passed names.",
 ];
 
-/** Why something failed, with nothing more. */
+/** Why something failed, and whether for holding more than a capture keeps. */
 interface Failed {
 	readonly why: string;
+	readonly over?: true;
 }
 
 /** What a look through a lane found. */
@@ -193,6 +203,7 @@ function look(folder: string, bounds: LaneBounds): Found | Failed {
 		if (looked > bounds.folders) {
 			return {
 				why: `more than ${bounds.folders} folders lie in it, which is as many as a capture looks through`,
+				over: true,
 			};
 		}
 		let entries: Dirent[];
@@ -207,6 +218,7 @@ function look(folder: string, bounds: LaneBounds): Found | Failed {
 		if (clone && at.level > LEVELS) {
 			return {
 				why: `a repository lies at ${at.rel}, deeper than the six levels a capture looks to, so its files would be kept as loose ones`,
+				over: true,
 			};
 		}
 		if (clone) found.clones.push(at.rel || ".");
@@ -233,11 +245,13 @@ function look(folder: string, bounds: LaneBounds): Found | Failed {
 		if (found.files.length > bounds.files) {
 			return {
 				why: `more than ${some(bounds.files, "file lies", "files lie")} in it outside .tmp and outside any repository, which is as many as a capture keeps`,
+				over: true,
 			};
 		}
 		if (found.clones.length > bounds.clones) {
 			return {
 				why: `more than ${some(bounds.clones, "repository lies", "repositories lie")} in it, which is as many as a capture keeps of`,
+				over: true,
 			};
 		}
 	}
@@ -271,6 +285,7 @@ function copyFiles(
 		if (bytes > bounds.bytes) {
 			return {
 				why: `the files in it outside .tmp and outside any repository hold more than ${bounds.bytes} bytes, which is as much as a capture keeps`,
+				over: true,
 			};
 		}
 		copyFileSync(from, to);
@@ -346,6 +361,7 @@ async function keepClone(
 	if (patch !== undefined && statSync(join(into, patch)).size > bounds.kept) {
 		return {
 			why: `the uncommitted changes of the repository at ${rel} are more than ${bounds.kept} bytes, which is as much as a capture keeps of one`,
+			over: true,
 		};
 	}
 	const stash = await git("rev-parse", "-q", "--verify", "refs/stash");
@@ -365,6 +381,7 @@ async function keepClone(
 	if (commits > bounds.commits) {
 		return {
 			why: `the repository at ${rel} holds ${some(commits, "commit", "commits")} no remote's branch it views holds, more than the ${bounds.commits} a capture bundles`,
+			over: true,
 		};
 	}
 	const bundle = commits > 0 ? `${name}.bundle` : undefined;
@@ -375,6 +392,7 @@ async function keepClone(
 		if (statSync(file).size > bounds.kept) {
 			return {
 				why: `the bundle of the repository at ${rel} is more than ${bounds.kept} bytes, which is as much as a capture keeps of one`,
+				over: true,
 			};
 		}
 		const read = await git("bundle", "verify", file);
@@ -471,5 +489,6 @@ export async function captureLane(asked: Capturing): Promise<Captured> {
 			left === undefined
 				? kept.why
 				: `${kept.why}; and what was written of it at ${into} couldn't be removed (${oneLine(left)})`,
+		...(kept.over === true ? { over: true as const } : {}),
 	};
 }

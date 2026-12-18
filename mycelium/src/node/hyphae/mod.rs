@@ -85,6 +85,7 @@ mod shared;
 #[cfg(test)]
 pub(super) mod tests;
 mod walk;
+pub(super) use elsewhere::NoCopy;
 
 /// The kind of record that is one quest this machine's store holds.
 pub(super) const KIND: &str = "hypha";
@@ -314,6 +315,8 @@ pub(super) struct Hyphae {
     pub(super) elsewhere: elsewhere::Elsewhere,
     /// The quests no machine beside this one held, a while.
     pub(super) unheld: elsewhere::Unheld,
+    /// The views read from a copy, and those refused for want of one.
+    pub(super) copies: elsewhere::Copies,
 }
 
 /// What a look keeps for the next, and how the one under way stands.
@@ -399,6 +402,7 @@ impl Hyphae {
             told_of: Mutex::default(),
             elsewhere: elsewhere::Elsewhere::default(),
             unheld: elsewhere::Unheld::default(),
+            copies: elsewhere::Copies::default(),
         }
     }
 

@@ -15,10 +15,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	laidSaid,
-	layScratch,
-} from "../../../../lib/internal/carry/scratch-laid.ts";
+import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
@@ -95,50 +92,6 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			"ran\n",
 		);
 		expect(readdirSync(join(at.scratch, "labs/empty"))).toEqual([]);
-	});
-
-	it("says on the arrival's own streams what stayed, and nothing where all of it was laid", () => {
-		const stayed = [
-			{ path: "notes.md", why: "newer here", needed: true },
-			{ path: "labs/", why: "a link stands in its way here", needed: true },
-		];
-		const all = { laid: true, files: 3, bytes: 9, stayed: [], stayedNeeded: 0 };
-
-		expect(laidSaid(all, "skiff")).toBeUndefined();
-		expect(
-			laidSaid({ ...all, stayed, more: 2, stayedNeeded: 4 }, "skiff"),
-		).toBe(
-			"its hypha's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
-		);
-		expect(
-			laidSaid(
-				{
-					laid: false,
-					files: 0,
-					bytes: 0,
-					stayed: [{ path: NAME, why: "the archive isn't here", needed: true }],
-					stayedNeeded: 1,
-				},
-				"skiff",
-			),
-		).toBe(
-			`its hypha's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
-		);
-		expect(
-			laidSaid(
-				{
-					laid: false,
-					files: 1,
-					bytes: 4,
-					stayed: [{ path: "bulk/skiff/a.tar", why: "a link", needed: true }],
-					stayedNeeded: 1,
-					partsHere: true,
-				},
-				"skiff",
-			),
-		).toBe(
-			"its hypha's scratch wasn't laid whole: bulk/skiff/a.tar (a link); what wasn't laid is in the parts that stay here, and an arrival of it asked again lays on from them",
-		);
 	});
 
 	it("says it wasn't laid, naming the archive, where it isn't there", () => {

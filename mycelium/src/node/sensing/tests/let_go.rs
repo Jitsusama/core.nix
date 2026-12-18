@@ -14,11 +14,11 @@
 use super::*;
 
 /// A change of tern, open to every cell under [`open`]'s table.
-const TWELVE: &str = "changes/git.example/jsama/tern/12";
+pub(super) const TWELVE: &str = "changes/git.example/jsama/tern/12";
 
 /// The cell `address`, held as `fence`, sensing [`TWELVE`], by its
 /// session.
-fn sensing_it(address: &str, fence: Kind) -> (String, Cell) {
+pub(super) fn sensing_it(address: &str, fence: Kind) -> (String, Cell) {
     (
         address.to_ascii_lowercase(),
         taken(address, &[TWELVE], fence),
@@ -33,7 +33,7 @@ fn senses_it(cells: &BTreeMap<String, Cell>) -> Vec<bool> {
 
 /// Gathers `cells` on `sensing` as a gathering does, their maker's
 /// word heard, and keeps them: whether each senses [`TWELVE`].
-fn gathered(sensing: &Sensing, cells: Vec<(String, Cell)>, now: i64) -> Vec<bool> {
+pub(super) fn gathered(sensing: &Sensing, cells: Vec<(String, Cell)>, now: i64) -> Vec<bool> {
     let judged = refused_by(sensing, cells.into_iter().collect());
     let senses = senses_it(&judged);
     sensing.keep(judged, now);
@@ -42,7 +42,7 @@ fn gathered(sensing: &Sensing, cells: Vec<(String, Cell)>, now: i64) -> Vec<bool
 
 /// What the maker is asked of changes: each unit and the fence it is
 /// asked at, none where it is asked of none.
-fn asked_of_changes(sensing: &Sensing) -> Option<(Vec<String>, BTreeMap<String, Kind>)> {
+pub(super) fn asked_of_changes(sensing: &Sensing) -> Option<(Vec<String>, BTreeMap<String, Kind>)> {
     let to = sensing.asked_of_maker().remove("changes")?;
     Some((to.units, to.fences))
 }

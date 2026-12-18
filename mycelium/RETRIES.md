@@ -604,9 +604,10 @@ in `src/node/unbegun.rs`.
    the row of a carry waiting to see its sessions run). A FAR END
    THAT IS SLOW WIDENS IT: the ten seconds are counted from its
    answer, so one that takes the link's whole wait to answer is asked
-   no oftener than each 40 s. No jitter: nothing is dialled, and each carry counts
-   from when its own wait began. A node that has stopped asks none,
-   and a command's own carry, which has no link to ask by, asks none.
+   no oftener than each 40 s. No jitter: nothing is dialled, and each
+   carry counts from when its own wait began. A node that has stopped
+   asks none, and a command's own carry, which has no link to ask by,
+   asks none.
 7. A CARRY THAT ENDS AN ARRIVAL ASKS ONE END A RUN-OUT. Where the
    machine it went to is asked each start first and has not said it
    holds a start's done file, the carry of item 6 asks that machine,

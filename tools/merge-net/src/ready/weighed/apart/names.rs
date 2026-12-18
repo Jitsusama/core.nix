@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 
+use super::yes::Under;
 use crate::apart::is_prose;
 use crate::ready::built::FOLDER;
 use crate::ready::writers::lent::of_the_gate;
@@ -60,9 +61,10 @@ fn locks(file: &str) -> bool {
 /// asked after: that reach is given up with the rest.
 ///
 /// It is asked the other way too, of a file of the head's against
-/// what main moved: a head that replaces a crate's lock would else
-/// stand past a main that moved that crate's source, which lands
-/// built from a lock its checks never met.
+/// what main moved, where that file [`pins`]: a head that replaces
+/// a crate's lock would else stand past a main that moved that
+/// crate's source, which lands built from a lock its checks never
+/// met.
 fn builds(file: &str, head: &[String]) -> bool {
     let folder = BUILT_FROM.iter().find_map(|name| file.strip_suffix(*name));
     folder.is_some_and(|folder| {
@@ -71,11 +73,55 @@ fn builds(file: &str, head: &[String]) -> bool {
     })
 }
 
-/// Whether a head that moves `head` moves a `Cargo.toml` or a
-/// `Cargo.lock`, which its yes then says of what main moved.
-pub(super) fn builder(head: &[String]) -> bool {
+/// Whether `own`, a file of the head's that a crate is built from,
+/// stops its yes at a file main moved under its folder: a lock,
+/// which holds the version every line of the crate runs on, or a
+/// manifest at the tree's top, which would be over every crate. A
+/// manifest in a folder stops none. Until 18 December it did, and
+/// that day #15193, which moved the crate's manifest and not its
+/// lock, passed every term of six weighings and was stopped each
+/// time by a file main moved elsewhere in the crate's folder. Main
+/// moving that manifest, or the lock beside it, stops the head
+/// still, so the two land as they were weighed, and what main
+/// moved under them lands built by a manifest no check built it
+/// by: the trade a crate's head already makes of two changes that
+/// don't compile together, which the yes says ([`built_by`]).
+fn pins(own: &str) -> bool {
+    own == BUILT_FROM[0] || own.ends_with(BUILT_FROM[1])
+}
+
+/// Whether a head that moves `head` moves a `Cargo.lock`, which its
+/// yes then says of what main moved.
+pub(super) fn locked(head: &[String]) -> bool {
     let mut names = head.iter().filter_map(|file| Path::new(file).file_name());
-    names.any(|name| BUILT_FROM.iter().any(|built| name == *built))
+    names.any(|name| name == BUILT_FROM[1])
+}
+
+/// The folder of `own`, with its slash, where it is a manifest in
+/// one: the tree's top is none.
+fn folder_of(own: &str) -> Option<&str> {
+    let folder = own.strip_suffix(BUILT_FROM[0]);
+    folder.filter(|folder| folder.ends_with('/'))
+}
+
+/// What `main` moved under the folders of the manifests `head`
+/// moves, where it moved a file under one: each lands built by a
+/// manifest that no check built it by, so the yes says how many,
+/// and its line is kept under a word of its own. Only a manifest
+/// in a folder is asked after: one at the top stops the yes
+/// ([`pins`]).
+pub(super) fn built_by(head: &[String], main: &[String]) -> Option<Under> {
+    let folders = || head.iter().filter_map(|own| Some((own, folder_of(own)?)));
+    let below = |file: &&String| folders().any(|(_, folder)| file.starts_with(folder));
+    let files: Vec<&String> = main.iter().filter(below).collect();
+    let first = files.first()?;
+    let over = |folder: &str| files.iter().any(|file| file.starts_with(folder));
+    let mut manifests = folders().filter_map(|(own, folder)| over(folder).then_some(own));
+    let manifest = manifests.next()?;
+    Some(Under {
+        manifest: (manifest.clone(), manifests.count()),
+        files: (files.len(), (*first).clone()),
+    })
 }
 
 /// Whether `file` is by its name one of [`RULES`].
@@ -148,7 +194,8 @@ pub(super) fn in_a_crate(
 /// main moved none the head moves but a [`page`], none of this
 /// program's own, none of [`FLAKE`], no `Cargo.toml` or
 /// `Cargo.lock` a file of the head's is built from nor a file built
-/// from one the head moves, and under a head of the crate's no lock
+/// from a lock, or a manifest at the top, that the head moves
+/// ([`pins`]), and under a head of the crate's no lock
 /// under the crate's folder nor a file its gate is made of. The
 /// first of main's files that stops it is the one named: until 17
 /// December such a head heard only that main moved, and the stops
@@ -184,7 +231,7 @@ pub(super) fn stopped_by(head: &[String], main: &[String]) -> Option<String> {
     // A path is the tree's own text.
     let moved = met.map(|(file, how)| format!("moved {}, {how}", plainly(file)));
     moved.or_else(|| {
-        let own = head.iter().find(|own| builds(own, main))?;
+        let own = head.iter().find(|own| pins(own) && builds(own, main))?;
         Some(format!(
             "moved a file built from {}, which the head moves",
             plainly(own)

@@ -15,14 +15,12 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use super::exchange::{
-    Carries, Places, beside_carries, home_from_a_reader, is_attachment, spent_for_worker,
-    too_large_for_worker,
+    Carries, Places, beside_carries, home_from_a_reader, is_attachment, too_large_for_worker,
 };
 use super::ledger::{part::Column, shared_of, stretches::ByKey};
 use super::settle::State;
@@ -33,8 +31,11 @@ use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
 mod attached;
+mod landing;
 mod named;
+mod woken;
 
+pub use landing::Bound;
 use named::withheld;
 
 /// How long a wait gives a link to reach the machine before saying none
@@ -50,7 +51,8 @@ pub const SAYS_WITHIN: Duration = Duration::from_secs(5);
 /// whoever told the wait said how long one may take.
 pub const HOLDS_SAID_WITHIN: Duration = Duration::from_secs(30);
 
-/// How long a wait gives the machine to hold the quest unless told.
+/// How long a wait gives the machine to hold the quest unless told,
+/// and, told no time, to hold one file more ([`Bound`]).
 pub const WITHIN: Duration = Duration::from_secs(120);
 
 /// The most files a wait names as lacking.
@@ -315,7 +317,10 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &impl ByKey<State>) -> Vec
 /// reach `to`, saying so within [`SAYS_WITHIN`] when no link reaches it,
 /// or within [`HOLDS_SAID_WITHIN`] when it doesn't say it took the quest
 /// up, unless `within` is longer than [`WITHIN`], which is then waited
-/// whole. A look this machine's node doesn't answer says nothing of the
+/// whole. A wait told no time ([`Bound::of`]) is said behind only
+/// once [`WITHIN`] passes in which no look finds fewer files lacked
+/// than any before it, every other reason judged by [`WITHIN`] as
+/// ever. A look this machine's node doesn't answer says nothing of the
 /// link, so the time round it counts toward neither and starts neither
 /// over: a node silent for [`HOLDS_SAID_WITHIN`] is said as that, never
 /// as no link. A quest this machine shares no longer is said at once,
@@ -336,9 +341,11 @@ pub fn reach(
     places: &Places,
     quest: &str,
     (machine, to): (&str, &str),
-    within: Duration,
+    within: impl Into<Bound>,
     watching: &mut impl Watching,
 ) -> io::Result<Reached> {
+    let mut bound = within.into();
+    let within = bound.within();
     let counted = Counted::of(places, quest, (machine, to))?;
     let scratch: Vec<String> = places
         .ledgers()
@@ -370,6 +377,7 @@ pub fn reach(
         let handed = lacks.iter().any(|key| beside_carries(key));
         let handed = handed && (worker || watching.worker(to));
         let (lacks, spent, cut) = named::lacked(places, quest, to, (lacks, here), handed)?;
+        let until = bound.looked(lacks.len(), waited);
         let (withheld, withheld_in_all, larger_than) = withheld(worker, &counted, theirs.as_ref());
         let reached = |reason: Option<Reason>, why: Option<String>| Reached {
             quest: quest.to_owned(),
@@ -436,7 +444,7 @@ pub fn reach(
                 return Ok(reached(Some(Reason::NotShared), Some(why)));
             }
         }
-        if waited >= within {
+        if waited >= until {
             let first = lacks.first().map_or("nothing", String::as_str);
             let more = match lacks.len() {
                 0 | 1 => String::new(),
@@ -559,24 +567,6 @@ impl Seen {
     }
 }
 
-/// `lacks`, the files of `quest` that `to`, a worker, lacks, without
-/// those it is not sent as ones of a carry that neither goes to it
-/// nor started on it ([`spent_for_worker`]), judged by the
-/// quest's ledger
-/// as it stands, as the link judges them. Those it lacks are neither
-/// waited for nor counted, nor named as withheld, which says a
-/// file's size; one it holds is counted as any it holds.
-fn unspent(places: &Places, quest: &str, to: &str, lacks: Vec<String>) -> io::Result<Vec<String>> {
-    // Looked at, not held: this changes nothing, and a wait looks
-    // four times a second.
-    let ledger = places.ledgers().look(quest)?;
-    let shared = places.quest(quest, &ledger);
-    let mut carries = Carries::default();
-    let spent = |key: &String| spent_for_worker(&shared, &ledger, key, to, &mut carries);
-    let mut spent = spent;
-    Ok(lacks.into_iter().filter(|key| !spent(key)).collect())
-}
-
 /// Why `quest` no longer crosses from `machine`, where it is shared no
 /// longer: it ended, or its sharing was stopped.
 fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, String)> {
@@ -697,6 +687,7 @@ pub struct Node {
     /// The networks the node guards, by its answer to one ask, put to
     /// it at the first look that judges a machine and kept from then.
     guarded: Option<Guarded>,
+    woken: woken::Woken,
 }
 
 impl Node {
@@ -709,12 +700,10 @@ impl Node {
             withheld: None,
             worker: None,
             guarded: None,
+            woken: woken::Woken::by_nothing(),
         }
     }
 }
-
-/// How long a wait lets pass between looks.
-const LOOK_EVERY: Duration = Duration::from_millis(250);
 
 /// How long a look waits on this machine's node to answer it. A node
 /// that takes the look and says nothing would otherwise hold the wait
@@ -789,7 +778,7 @@ impl Watching for Node {
     }
 
     fn pause(&mut self) {
-        thread::sleep(LOOK_EVERY);
+        self.woken.pause();
     }
 }
 
@@ -802,6 +791,8 @@ mod tests {
     mod attached;
     mod cut_there;
     mod kept_no_longer;
+    mod landing;
+    mod woken;
 
     const QUEST: &str = "QEST-20261115-5XF89V";
 
@@ -2191,7 +2182,7 @@ mod tests {
         let socket = dir.path().join("node.sock");
         let node = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
         let (answered, answer) = std::sync::mpsc::channel();
-        thread::spawn(move || {
+        std::thread::spawn(move || {
             let _ = answered.send(Node::new(socket).linked("skiff"));
         });
         // Taken and held open, with nothing ever said back.

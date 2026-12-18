@@ -33,8 +33,10 @@
 //!   build, and a list was lines of `flake.nix` until 17 December.
 //! - Of a `Cargo.toml` or `Cargo.lock` in a folder above a file the
 //!   head moves: that file's crate is built from it. And of a file
-//!   under the folder of one the head moves, which would land built
-//!   from the head's.
+//!   under the folder of a `Cargo.lock` the head moves, or under a
+//!   `Cargo.toml` it moves at the tree's top, which would land
+//!   built from the head's. A `Cargo.toml` the head moves in a
+//!   folder stops no yes so (below).
 //! - Of a `Cargo.lock` under `mycelium/` or a file the crate's gate
 //!   is made of, under a head that moves a file of `mycelium/`.
 //! - Of what the harness is installed from, or its gate reads from
@@ -95,6 +97,21 @@
 //! writer's change has landed, clippy in it, which says the red to
 //! both. And whether a VM test's pass carries to the merge was asked
 //! at the main weighed, and isn't asked of what main moved since.
+//!
+//! A head that moves a crate's manifest in a folder gives up the
+//! same of what main moved under that folder, in any crate: main's
+//! files land built by a manifest that no check built them by.
+//! Until 18 December such a file had the head weighed again, and
+//! that day #15193, a head that widened one target of the crate's
+//! manifest, passed every term of six weighings and was stopped
+//! each time by a file main moved elsewhere in the crate. Main
+//! moving the manifest itself or the lock beside it stops the head
+//! still, so the two land as they were weighed. The yes says how
+//! many files landed so, the first of them and to build the crate
+//! on the merge once it lands, and its line is kept under a word
+//! of its own (`apart/yes.rs`). A lock the head moves stops it at
+//! any file under its folder still: it holds the version every
+//! line of the crate runs on, and that is more than a build says.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
@@ -116,7 +133,7 @@ use lines::{CLASH, counts_said, leant_line, met_line, shared_in_a_crate, stopped
 pub(super) use lines::{STOPPED, UNJUDGED};
 pub(in crate::ready) use names::ruled;
 use names::{
-    CRATE, GATED, builder, in_a_crate, names_a_path_gone, pages_of_both, stopped_by, under,
+    CRATE, GATED, built_by, in_a_crate, locked, names_a_path_gone, pages_of_both, stopped_by, under,
 };
 pub(super) use yes::YES;
 use yes::{Moves, kept_under, line};
@@ -236,11 +253,11 @@ fn left_alone(
     if let Some(why) = why {
         return Ok(stop(why));
     }
-    let kinds = [under(&head, CRATE), gated, builder(&head)];
+    let kinds = [under(&head, CRATE), gated, locked(&head)];
     let figures = |files: &[String]| files.iter().any(|file| file == FIGURES);
     let counted = (figures(&head) || figures(&main)).then(|| figures(&head));
     Ok(Left::Alone((
-        (head.len(), kinds, pages),
+        (head.len(), kinds, pages, built_by(&head, &main)),
         named(&main),
         counted,
     )))
@@ -401,6 +418,9 @@ impl<'a> Past<'a> {
 
 #[cfg(test)]
 mod counts;
+
+#[cfg(test)]
+mod manifests;
 
 #[cfg(test)]
 mod paths;

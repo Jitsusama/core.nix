@@ -551,15 +551,18 @@ fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no
 test, where it ended 0 and its report names a file that failed,
-where a test it found ran no case (`related-unrun `: a
-host's, which a merged run has no runtime for), where a path
+where a test it found ran no case (`related-unrun `), where a path
 both moved is itself a test it didn't find (`by-tests-unreached `:
 one of the browser's lane, or one named `.test.` under an ending
 neither lane takes), and where both took every such path
-away. Each of those leaves no line, and the
+away. A host's test runs no case in those lanes, which have no
+runtime, so main's `scripts/related-host.sh` runs each file that
+ran none again on the hosts' runtime, as the host gate runs
+`test:host` on a room, and writes what it did there into the
+report: such a file is unrun only where the room holds no runtime
+or no mycelium, or it ran no case there either. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
-moved, where the run ends 96. So a helper or a file of the source
-that a host's test imports never passes this way. Where the tests passed, the line
+moved, where the run ends 96. Where the tests passed, the line
 holds one more before its last, `tests N rc=0`, N being the test
 files that passed, and a gate that reads the line asks it wherever
 a path both moved is the tests': a run that ran none lets no such
