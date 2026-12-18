@@ -27,6 +27,16 @@ pub fn read_from(answer: &Value) -> Option<&str> {
     answer["from"].as_str()
 }
 
+/// What is said beside the document `name` of `quest`, where a
+/// worker's node had it of another machine and not of its own index
+/// ([`read_from`]): which machine, on one line, for whoever reads
+/// the document, whose text is the document's alone.
+#[must_use]
+pub fn document_read_from(answer: &Value, name: &str, quest: &str) -> Option<String> {
+    let from = read_from(answer)?;
+    Some(format!("{name} of {quest} was read from {from}"))
+}
+
 /// The words quests are listed by, in the order of a row.
 const LISTED: [&str; 4] = ["id", "status", "priority", "title"];
 

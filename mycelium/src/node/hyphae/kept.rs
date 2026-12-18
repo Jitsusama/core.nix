@@ -368,6 +368,8 @@ impl Keep {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::Path;
 
     use super::{Keep, README, disk_of, full};
 
@@ -419,6 +421,41 @@ mod tests {
         );
         let left = fs::read_dir(store.join(".laying")).map_or(0, Iterator::count);
         assert_eq!(left, 0, "nothing is left where a file is made");
+    }
+
+    // What lies under the kept folder the node answers as a document
+    // of the machine it hangs from, so no account but the node's
+    // reads or writes any of it, whatever mask the node runs under.
+    #[test]
+    fn what_is_kept_is_read_and_written_by_the_nodes_account_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let keep = Keep::of(dir.path(), ("skiff", "osprey"), "w").expect("a store");
+        let day = "attachments/journey/2026-11-01-osprey.md";
+        for name in [README, day] {
+            let kept = keep.keep(OSPREY, name, "# Osprey Fishes the Bay\n");
+            assert_eq!(kept, Ok(()), "{name} is kept");
+        }
+        let store = dir.path().join("kept-of");
+        let quest = store.join("osprey").join(OSPREY);
+        let mode = |path: &Path| {
+            let at = fs::metadata(path).ok()?;
+            Some(at.permissions().mode() & 0o777)
+        };
+        let folders = [
+            store.clone(),
+            store.join("osprey"),
+            quest.clone(),
+            quest.join("attachments"),
+            quest.join("attachments").join("journey"),
+        ];
+        for folder in folders {
+            let said = folder.display();
+            assert_eq!(mode(&folder), Some(0o700), "{said} is its account's alone");
+        }
+        for name in [README, day] {
+            let file = quest.join(name);
+            assert_eq!(mode(&file), Some(0o600), "{name} is its account's alone");
+        }
     }
 
     #[test]
