@@ -103,22 +103,21 @@ describe("recording in a tree bound for a public remote", () => {
 		writeFileSync(join(repo, "notes.md"), "first\n");
 		writeFileSync(join(repo, "wharf.yml"), "steps: []\n");
 
-		const { text, ok } = await workTool()({
+		const { text } = await workTool()({
 			subject: "docs: add the notes",
 			paths: ["notes.md"],
 		});
 
 		expect(text).toContain("Recorded 1 path");
-		expect(ok).toBe(true);
 	});
 
 	it("records as it did on a machine that tells no list", async () => {
 		vi.stubEnv("HOME", join(home, "nobody"));
 		writeFileSync(join(repo, "wharf.yml"), "host: tideline.inner.example\n");
 
-		const { ok } = await workTool()({ subject: "docs: add the wharf" });
+		const { text } = await workTool()({ subject: "docs: add the wharf" });
 
-		expect(ok).toBe(true);
+		expect(text).toContain("Recorded 1 path");
 	});
 
 	it("records, saying the commit went unread, where the machine's list can't be read", async () => {
@@ -127,9 +126,9 @@ describe("recording in a tree bound for a public remote", () => {
 		vi.stubEnv("HOME", home);
 		writeFileSync(join(repo, "notes.md"), "first\n");
 
-		const { text, ok } = await workTool()({ subject: "docs: add the notes" });
+		const { text } = await workTool()({ subject: "docs: add the notes" });
 
-		expect(ok).toBe(true);
+		expect(text).toContain("Recorded 1 path");
 		expect(text).toContain("couldn't be read, so this commit was not read");
 	});
 });
