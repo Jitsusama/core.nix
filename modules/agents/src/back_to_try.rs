@@ -16,9 +16,13 @@
 //! - A return is said only of one that then waits in To Try: one he
 //!   read while it was held, one its session withdrew and one a day
 //!   old rise nowhere, and are let go without a word.
-//! - A reading of what runs that fails for a moment lets a held landing
-//!   through and holds it again at the next, which is said as a return
-//!   each time: the line says what the daemon did, not that it was right.
+//! - While nothing is told of the system's core, as where what says it
+//!   can't be read, nothing of core's is held back and nothing is judged
+//!   here: what was held is taken to have stayed so, since nothing came
+//!   to hold it.
+//! - The line says what the daemon did, not that it was right: a
+//!   landing let through by a reading that was wrong, and held again
+//!   by the next, is said to return each time.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;

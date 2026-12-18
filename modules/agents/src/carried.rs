@@ -312,6 +312,14 @@ impl Carried {
         name == "core.nix" && number.is_some_and(|number| self.stands(number) == Stands::Untold)
     }
 
+    /// Whether anything is told of the system's core: that it is read,
+    /// or that its clone is only behind. Where nothing is, as on a
+    /// machine that follows none or where what says it can't be read,
+    /// nothing of core's is held back.
+    pub fn says_core(&self) -> bool {
+        self.core.is_some() || self.unfetched
+    }
+
     /// What landing `one` is held off To Try for, where it is held and
     /// not only waiting for the system's switch.
     pub fn lacks(&self, one: &Value) -> Option<Lacks> {

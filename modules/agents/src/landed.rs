@@ -839,7 +839,7 @@ fn held_for_switch(
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    (untold, Some(lacking))
+    (untold, carried.says_core().then_some(lacking))
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
