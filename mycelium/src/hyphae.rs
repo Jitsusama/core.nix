@@ -42,7 +42,7 @@ mod id;
 mod said;
 mod whole;
 
-pub use drawn::{READ_ELSEWHERE, for_a_terminal, listed, more, read_from, rows, shown};
+pub use drawn::{READ_ELSEWHERE, copies, for_a_terminal, listed, more, read_from, rows, shown};
 pub use id::begins_id;
 pub use said::said;
 
@@ -100,7 +100,8 @@ pub enum Through<'a> {
 /// quest `after`: `{"records", "more"}`, each record as the node holds
 /// it, and `more` how many it holds past the page; a worker's first
 /// page says with them `elsewhere` where its node read any, each
-/// quest it read from another machine as `{"from", "record"}`. A machine's node
+/// quest it read from another machine as `{"from", "record"}`, and
+/// `copies` where it counted any view read from a copy. A machine's node
 /// lists every record it holds in one answer, so its page is whole,
 /// `more` is nought, and those after `after` are picked out of it
 /// here, by the rule a worker's node picks them: from after a quest's
