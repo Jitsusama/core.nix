@@ -405,16 +405,19 @@ impl Inputs {
     /// Says whether what's kept reads otherwise after it, which may move
     /// a row: windows come to rest where they were kept, or a write tried
     /// again that fails as it did, move none, and the rows were made
-    /// whole at each all the same.
+    /// whole at each all the same. The stillness is waited on after each
+    /// answer of the sessions that moved one, and the places are worked
+    /// out at its end only where what they're kept from moved
+    /// (inputs.rs's `keep_places_moved`).
     fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
         let mut moved = false;
         if still.due(now) {
-            let was = (self.arrangement.clone(), self.unwritten.clone());
-            if let Some(let_go) = self.keep_places(&paths.arrangement) {
+            let (again, kept) = self.keep_places_moved(&paths.arrangement);
+            if let Some(let_go) = again {
                 let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
                 still.again(now + arrangement::again_in(let_go, ms));
             }
-            moved = was.0 != self.arrangement || was.1 != self.unwritten;
+            moved = kept;
         }
         if still.retried(now) {
             let was = self.kept_places_unwritten.clone();
@@ -509,7 +512,11 @@ impl Inputs {
                     // One that moves no session but by how it does is
                     // taken in with none read again, unless more was
                     // heard since they last were (weighed.rs's `Spared`).
-                    lightly = crate::weighed::lightly(&fields) && !self.spared.owed;
+                    let how = crate::weighed::lightly(&fields);
+                    // Counted for the places, which read none of how a
+                    // session does (arranged_from.rs).
+                    self.sessions_moved += u64::from(!how);
+                    lightly = how && !self.spared.owed;
                     (theirs, reread) = (true, reread || !lightly);
                     // The folds as laid before sessions say only that
                     // they work or listen, held against those laid
@@ -892,6 +899,8 @@ impl Inputs {
     /// fields: a landing seen, a shut session placed or the list read,
     /// which the floor makes every record for (weighed.rs's `Moved`).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
+        // Read whole, it's counted as moving them by more than how they do.
+        self.sessions_moved += 1;
         self.take_sessions(answer, paths, (ms, false))
     }
 
@@ -2234,6 +2243,82 @@ pub(crate) mod tests {
             ),
             (false, false, true, false),
             "nothing due, a try failing as it did, a try that wrote them"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The windows are waited on to be still after each answer of the
+    // sessions that moved one, and the places were worked out at the end
+    // of each wait, though most such answers say only how a session does,
+    // which no place reads (arranged_from.rs).
+    #[test]
+    fn sessions_saying_only_how_they_do_have_no_place_worked_out_again() {
+        let folder = std::env::temp_dir().join(format!("agents-rest-how-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        let session = |moved: &dyn Fn(&mut Value)| {
+            let mut one = json!({"key": "session:o", "standing": "running", "here": true,
+                "state": "listening",
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                    "app_id": "pi-session.2"},
+                "presence": {"addresses": ["O"], "session": "s-o", "footer": "3%"}});
+            moved(&mut one);
+            one
+        };
+        let window = json!({"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"});
+        let mut still = Still::default();
+        let start = Instant::now();
+        let mut after = 0;
+        // Whether what's `said` moved anything, and whether the places
+        // were worked out once the windows had been still after it. The
+        // arrangement is emptied behind the keep's back, which only a
+        // keep that works the places out fills again; one that does is
+        // kept once more, so a keep that changed nothing stands.
+        let mut heard = |inputs: &mut Inputs, said: Vec<Heard>| {
+            after += 10;
+            let at = start + Duration::from_secs(after);
+            let (moved, _) = inputs.heard_all(said, &mut still, &paths, (at, 0));
+            let was = std::mem::take(&mut inputs.arrangement);
+            let rested = (at + arrangement::STILL, 0);
+            let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            let worked = inputs.arrangement != Arrangement::default();
+            if worked {
+                still.moved(at);
+                let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            } else {
+                inputs.arrangement = was;
+            }
+            (moved, worked)
+        };
+        let first = vec![
+            Heard::Sessions(json!({"records": [session(&|_| {})]})),
+            Heard::Windows(json!({"records": [window]})),
+        ];
+        let changed = |moved: &dyn Fn(&mut Value)| {
+            vec![Heard::Sessions(json!({"changed": [session(moved)]}))]
+        };
+        let found = [
+            heard(&mut inputs, first),
+            heard(
+                &mut inputs,
+                changed(&|one| one["presence"]["footer"] = json!("4%")),
+            ),
+            heard(&mut inputs, changed(&|one| one["state"] = json!("working"))),
+            heard(
+                &mut inputs,
+                changed(&|one| one["standing"] = json!("parked")),
+            ),
+        ];
+        assert_eq!(
+            found,
+            [(true, true), (true, false), (true, false), (true, true)],
+            "heard first, its footer moved, it turned to work, it was parked: each moved, \
+             and the places were worked out for the first and the last"
         );
         let _ = fs::remove_dir_all(&folder);
     }

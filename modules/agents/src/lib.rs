@@ -50,6 +50,7 @@
 //! - `windows`: which kitty pane and window each session here is in.
 //! - `cells`: which live session each cell is now, for a look to go to.
 //! - `arrangement`: where each session's window sat, kept to put it back.
+//! - `arranged_from`: what that is kept from, so it's kept only as it moves.
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
@@ -125,6 +126,7 @@ pub mod acts;
 pub mod address;
 pub mod answered;
 pub mod approval;
+pub mod arranged_from;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
