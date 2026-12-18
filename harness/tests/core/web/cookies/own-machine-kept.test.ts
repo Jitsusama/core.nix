@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "puppeteer-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getCookiesForUrl } from "../../../../lib/core/web/cookies/extract.ts";
@@ -21,6 +23,7 @@ const resolves = async (name: string): Promise<readonly string[]> => {
 	if (name === "sites.test") return ["127.0.0.1"];
 	if (name === "both.test") return ["203.0.113.7", "::1"];
 	if (name === "shop.example") return ["203.0.113.7"];
+	if (name === "docs.dev.test") return ["203.0.113.9"];
 	throw new Error(`no address for ${name}`);
 };
 
@@ -41,19 +44,22 @@ beforeAll(async () => {
 		{ host: ".shop.example", name: "proven", value: "a-shop's-own" },
 		{ host: "203.0.113.7", name: "session", value: "signed-in-there" },
 		{ host: "unresolved.example", name: "session", value: "signed-in-too" },
+		{ host: ".dev.test", name: "shared", value: "kept-for-the-domain" },
 	]);
 });
 
 afterAll(() => profile.restore());
 
-/** The names of the cookies copied for a page at `url`. */
-async function copied(url: string): Promise<string[]> {
-	const cookies = await getCookiesForUrl(url, undefined, resolves);
+/** The names of the cookies copied for a page at `url`, the file copied into `into`. */
+async function copied(url: string, into?: string): Promise<string[]> {
+	const cookies = await getCookiesForUrl(url, into, resolves);
 	return cookies.map((cookie) => `${cookie.name}=${cookie.value}`).sort();
 }
 
 describe("the person's cookies copied for a page", () => {
 	it("hold none for a page this machine itself serves, by any loopback name", async () => {
+		const into = join(profile.home, "never-copied-into");
+
 		for (const url of [
 			"http://live.localhost:8484/",
 			"http://LIVE.localhost:8484/map",
@@ -63,8 +69,12 @@ describe("the person's cookies copied for a page", () => {
 			"http://2130706433:8484/",
 			"http://[::1]:8484/",
 		]) {
-			expect(await copied(url), url).toEqual([]);
+			expect(await copied(url, into), url).toEqual([]);
 		}
+		expect(
+			existsSync(into),
+			"the cookie file was copied, so it was read for such a page",
+		).toBe(false);
 	});
 
 	it("hold none for a name that resolves to this machine, among its addresses or alone", async () => {
@@ -82,9 +92,15 @@ describe("the person's cookies copied for a page", () => {
 		]);
 	});
 
-	it("hold those of a name nothing here resolves, which no page of this machine answers to", async () => {
-		expect(await copied("https://unresolved.example/")).toEqual([
-			"session=signed-in-too",
+	it("hold none for a name nothing here resolves, whose page could be this machine's", async () => {
+		expect(await copied("https://unresolved.example/")).toEqual([]);
+	});
+
+	// Not closed: the browser sends such a cookie to every name under
+	// the domain, one that is this machine among them.
+	it("still hold one kept for a domain above the page's name, where the page is elsewhere", async () => {
+		expect(await copied("http://docs.dev.test/")).toEqual([
+			"shared=kept-for-the-domain",
 		]);
 	});
 });

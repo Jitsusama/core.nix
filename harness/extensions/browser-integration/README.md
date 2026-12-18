@@ -164,7 +164,8 @@ unnamed temporary directory is unopenable.
 A browser opened with `cookies` carries the person's Chrome cookies
 for each page it is sent to, but none for a page this machine itself
 serves: `localhost` and any name under it, a loopback address, or a
-name that resolves to one. A server there may take a cookie as proof
+name that resolves to one or to no address here. A server there may
+take a cookie as proof
 that the browser is the person's own, and a browser a session drives
 must never be that browser, so such a page opens signed out. What the
 session signs in to there itself stays signed in

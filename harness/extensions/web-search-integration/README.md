@@ -63,7 +63,8 @@ On a machine that holds the person's Chrome profile a read carries
 the cookies that profile keeps for the page's host, so a page behind
 a sign-in reads as the person sees it. It carries none for a page the
 machine itself serves: `localhost` and any name under it, a loopback
-address, or a name that resolves to one. A server there may take a
+address, or a name that resolves to one or to no address here. A
+server there may take a
 cookie as proof that the browser asking is the person's own and let
 its page act as the person, and a read, or a browser a session
 drives, must never be that browser. Such a page reads signed out; the

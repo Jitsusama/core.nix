@@ -3,5 +3,5 @@
 	"where": "lib/core/web/cookies/this-machine.ts",
 	"number": 2,
 	"unit": "s",
-	"why": "The longest a name's addresses are waited for before the person's cookies are copied for a page, to tell whether the name is this machine itself. A name of this machine is answered from its own files at once; a resolver that takes longer is out of reach, and a page's read waits on it no more than this."
+	"why": "The longest a name's addresses are waited for before the person's cookies are copied for a page, to tell whether the name is this machine itself. A name of this machine is answered from its own files at once unless other lookups hold the resolver; a name unanswered past this is taken as this machine and given no cookie, so a page's read waits on a resolver no more than this."
 }

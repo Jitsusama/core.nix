@@ -6,12 +6,17 @@
  * browser.
  *
  * A value is kept as Chrome kept one before it sealed them, which the
- * reader takes as it stands, so a case needs no key of a keyring's.
+ * reader takes as it stands. The profile is laid out as Chrome lays
+ * one on Linux, where a cookie so kept is read with no key of a
+ * keyring's; a Mac's reader wants its cached key before any row, so
+ * a case that uses this holds on Linux alone, where the package's
+ * tests run.
  */
 
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { removeTree } from "../../../../../lib/internal/files/remove-tree.ts";
 
 /** A cookie the profile holds, as a case names it. */
 export interface KeptCookie {
@@ -25,7 +30,7 @@ export interface KeptCookie {
 export interface ChromeProfile {
 	/** The home folder the profile lies in. */
 	readonly home: string;
-	/** Puts back the home the process had before. */
+	/** Puts back the home the process had before, and removes this one. */
 	restore(): void;
 }
 
@@ -36,13 +41,9 @@ const TABLE =
 
 const ROW = "INSERT INTO cookies VALUES (?, ?, ?, '/', 0, 0, 1, 2)";
 
-/** Where Chrome keeps its cookie file under `home`, by platform. */
+/** Where Chrome keeps its cookie file under `home`, on Linux. */
 function cookieFile(home: string): string {
-	const profile =
-		process.platform === "darwin"
-			? join(home, "Library", "Application Support", "Google", "Chrome")
-			: join(home, ".config", "google-chrome");
-	return join(profile, "Default", "Cookies");
+	return join(home, ".config", "google-chrome", "Default", "Cookies");
 }
 
 /** Writes the cookie file as Chrome lays it out, with `cookies` in it. */
@@ -87,6 +88,7 @@ export async function chromeProfile(
 				if (value === undefined) delete process.env[name];
 				else process.env[name] = value;
 			}
+			removeTree(home);
 		},
 	};
 }
