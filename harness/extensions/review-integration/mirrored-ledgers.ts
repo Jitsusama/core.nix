@@ -24,8 +24,14 @@
 import { constants as fsConstants } from "node:fs";
 import { access, readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { mirroredRunsDir } from "./engine.ts";
+import {
+	type AskRun,
+	type ChangeRef,
+	createRunStore,
+} from "../../lib/core/review/index.ts";
+import { mirroredRunsDir, runDir } from "./engine.ts";
 import { type RoundsRoad, roundsAsked } from "./rounds-asked.ts";
+import { timedRead } from "./slow-calls.ts";
 
 /** A mirror that could be read: its folder, and when its newest ledger was written. */
 interface Mirror {
@@ -243,4 +249,80 @@ function hasCode(error: unknown, code: string): boolean {
 		"code" in error &&
 		error.code === code
 	);
+}
+
+/** Whether a council in `repo`, finished or still asking, read one of `commits`. */
+export type Witnesses = (
+	repo: string,
+	commits: ReadonlySet<string>,
+) => Promise<boolean>;
+
+/** The ledgers one judgement asks, and what to say of them on a refusal. */
+export interface Ledgers {
+	readonly witnessed: Witnesses;
+	/** The councils held on `change`, finished or still asking, in every ledger asked. */
+	readonly readOn: (change: ChangeRef) => Promise<AskRun[]>;
+	/**
+	 * Which mirrors were asked and how old each is, or why they couldn't
+	 * be, as sentences; where the refusal names a council as `missing`,
+	 * that a round run on another machine counts once mirrored, too.
+	 */
+	readonly said: (missing?: "missing") => Promise<string>;
+}
+
+/**
+ * This machine's ledger, then, only on a miss, each mirrored one. A
+ * council run on another machine of the realm is still our own review:
+ * the Mac runs rounds while the desktop's memory holds councils back,
+ * and its ledger is mirrored here rather than merged into ours. The
+ * mirrors are listed once for the judgement, however often it asks.
+ *
+ * runs-from is the machine's, as runs is, so a mirror counts for every
+ * realm here. Whatever fills it is trusted as this machine's own ledger
+ * is: the other machine, anything there that can write its ledger, the
+ * copy between, and whoever writes where a node's link leads. A council
+ * entry carries no proof it ran, so the gate is only as true as they
+ * are. A node is meant to be a local copy: a link to a network mount
+ * that hangs would hang the gate with it.
+ *
+ * `page` and `head` are the hosted change's, by which each machine
+ * named is first asked for its rounds; `road` is a test's.
+ */
+export function realmLedgers(
+	page?: string,
+	head?: string,
+	road?: RoundsRoad,
+): Ledgers {
+	let listing: Promise<Mirrors> | undefined;
+	const mirrors = () => {
+		listing ??= mirrorsOnceAsked(page, head, road);
+		return listing;
+	};
+	return {
+		witnessed: (repo, commits) =>
+			timedRead(`the ledgers asked of ${repo}`, async () => {
+				const here = await createRunStore(runDir()).witnessed(repo, commits);
+				if (here !== undefined) return true;
+				for (const { path } of (await mirrors()).ledgers) {
+					const read = await createRunStore(path).witnessed(repo, commits);
+					if (read !== undefined) return true;
+				}
+				return false;
+			}),
+		readOn: async (change) => {
+			const { ledgers } = await mirrors();
+			// A ledger torn or unreadable lends nothing, as witnessed passes
+			// over it: the refusal it leaves says what else to do.
+			const read = await Promise.allSettled(
+				[runDir(), ...ledgers.map(({ path }) => path)].map((ledger) =>
+					createRunStore(ledger).readOn(change),
+				),
+			);
+			return read
+				.flatMap((one) => (one.status === "fulfilled" ? one.value : []))
+				.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+		},
+		said: async (missing) =>
+			mirrorsSaid(await mirrors(), missing === "missing"),
+	};
 }
