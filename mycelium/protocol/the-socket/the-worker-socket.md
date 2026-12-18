@@ -749,7 +749,10 @@ collection took before then is named to no start. What the node
 knows of the lay is kept beside its holds as `laid-harness.first`,
 JSON: the path laid, the path before it, and the hold that went
 first with its session, when it went and what became of it, so a
-node started again waits on the same hold. And a session names no
+node started again waits on the same hold. How the lay stands is
+said with the machine's record, as `lay` (The Socket), and on its
+sensed line (Receptors), so whoever follows a harness laid there is
+told of a lay that stopped and of its lifting. And a session names no
 harness in its node's store for itself: an `AgainOwn` whose
 `--harness-tree` is a path within the store, as named or once its
 links are followed, is refused, since a harness there is one root

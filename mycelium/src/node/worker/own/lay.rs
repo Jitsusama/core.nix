@@ -30,6 +30,8 @@ use serde::{Deserialize, Serialize};
 use crate::node::Shared;
 use crate::store::Store;
 
+pub(in crate::node) mod said;
+
 /// What became of the hold that went first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

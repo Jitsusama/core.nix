@@ -61,6 +61,11 @@ What `../facts.rs` keeps apart from itself for its length:
   nearest this build can act on where it is said in a word this
   build doesn't know, one past reading or one in another shape; and
   how such a word is shown to the log.
+- `lay.rs`: how a machine's holds follow the harness laid for its
+  sessions, as its node alone says it: laid, waiting, followed or
+  stopped, the hold that went first, when, and why it stopped in
+  one of the node's own words, never its sentence, and how another
+  machine's node reads such a word.
 - `made_by.rs`: which machine made one, as another machine's node
   said it, and what reads as a machine's name.
 - `own_node.rs`: what a machine's node of the realm itself takes of

@@ -34,6 +34,7 @@ mod kept_as_said;
 mod kept_for;
 mod kit;
 mod known_here;
+pub mod lay;
 mod made_by;
 pub(crate) mod misread;
 mod own_node;
@@ -62,6 +63,7 @@ use io_full::io_full_minute;
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
+pub use lay::Lay;
 pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use runs_listed::RunsListed;
@@ -655,6 +657,14 @@ pub struct Machine {
         deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
+    /// How its holds follow the harness laid for its sessions
+    /// ([`Lay`]): its node's word alone, none where it keeps none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lay::heard"
+    )]
+    pub lay: Option<Box<Lay>>,
     /// What its node of the realm itself takes of it ([`OwnNode`]).
     /// None from a node that keeps no counts of itself or is too old
     /// to say, and where the word is in no shape known here.
@@ -1099,6 +1109,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),
+        lay: None,
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),

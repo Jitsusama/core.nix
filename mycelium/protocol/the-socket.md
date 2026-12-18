@@ -2646,6 +2646,33 @@ Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
 
+Its `lay` is how its holds follow the harness that link names, as
+its node keeps it beside its holds (The Worker Socket): `state`,
+one of `laid`, where no hold has gone first on that harness,
+`waiting`, where one went and what became of it isn't known,
+`followed`, where it came back, so every hold that asks is named
+its start, and `stopped`, where it didn't, so every other session
+there runs on the harness it had; `hold`, the hold that went first,
+and `at`, when it went, as an RFC 3339 time, both absent while the
+state is `laid`; and `why`, beside `stopped` alone, one word for
+why it didn't come back: `ended`, where its hold ended before its
+session was present again, `absent`, where its holder began a
+program after the hold went and its session wasn't present from
+it, or `unstarted`, where its holder couldn't start the program
+named for it. `why` is
+absent where the node has no word for the cause, and it is never
+the node's sentence, which stays in that machine's log. The node
+reads it at each measure and keeps and judges nothing by it: a
+link that names another harness than the one kept as laid says
+`laid`, before any hold has asked, so a lay that stopped is said
+lifted as soon as a harness is laid anew, and it is said
+`followed` only where the node kept that the first came back.
+`lay` is absent from a node whose sessions run as its own account,
+which keeps nothing of a lay; where the link names no harness; from
+a machine only measured; from a node from before the key; and where
+a node hears a word in no shape it knows, a state or a cause it has
+no word for among them. It is the machine's own word of itself.
+
 Its `unlike` is what its node of the realm refused sessions because
 they run on a worker machine, that a session on a machine made for
 the person is given, counted as each was refused: `day`, the UTC day
@@ -4244,7 +4271,7 @@ every system. The keys are
 `disk_band`,
 `disk_uses`,
 `emptied_by`, `health`,
-`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
+`held_for`, `here_mark`, `keeps_unattended`, `lay`, `made_by`, `node`,
 `reached`, `runs_listed`,
 `starts_under`, `state`, `stops_and_starts`, `taken`,
 `takes_hyph`, `talked`,
