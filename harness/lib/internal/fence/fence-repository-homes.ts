@@ -29,19 +29,19 @@
  * identity through that; a process that read good settings keeps
  * binding what they named while the file doesn't parse.
  *
- * Two reads doubt no home. One that refuses a home only because its
- * own install holds or lies in it says where that process's code
- * lies, nothing of the folder, so it keeps no bind itself and writes
- * no record: a test run from a hypha's tree, cut under its repository
- * in a room's named home, doubted that home for every session there,
- * and every landing after cloned its tree whole (DIUDU9 c28c9d63). Its
- * own fenced commands can write the home meanwhile, which no record
- * tells. And
- * on a worker machine, which names its node's worker socket, a read
- * that keeps a home takes it as it then stands, whatever its record
- * said: no person is there to remove a record, and a session that asks
- * for no fence there runs its commands outside any, so they write a
- * named home's repositories at any time and a doubt guards nothing.
+ * On a worker machine, which names its node's worker socket, two reads
+ * doubt no home. One that refuses a home only because its own install
+ * holds or lies in it says where that process's code lies, nothing of
+ * the folder, so it keeps no bind itself and writes no record: a test
+ * run from a hypha's tree, cut under its repository in a room's named
+ * home, doubted that home for every session there, and every landing
+ * after cloned its tree whole (DIUDU9 c28c9d63). And a read that keeps
+ * a home takes it as it then stands, whatever its record said. No
+ * person is there to remove a record, and a session that asks for no
+ * fence there runs its commands outside any, so they write a named
+ * home's repositories at any time and a doubt guards nothing. At home
+ * both doubt as before: a pi installed in a home lets its own fenced
+ * commands write there, which only the doubt tells every other pi.
  *
  * Not closed: a fenced command already running when a home is first
  * named, or one from a session on code before named homes, never had
@@ -478,6 +478,9 @@ function currentRead(home: string): Read {
 		return kept;
 	}
 	const { homes, refused, installed } = readNamedHomes(home);
+	// At home a pi installed in a home lets its own fenced commands write
+	// there, so its read doubts the home as any other refusal does.
+	const spared = workerSocket() === undefined ? [] : installed;
 	for (const why of refused) {
 		if (SAID.has(why)) continue;
 		SAID.add(why);
@@ -486,11 +489,11 @@ function currentRead(home: string): Read {
 	for (const path of naming ?? []) {
 		if (typeof path !== "string" || !isAbsolute(path)) continue;
 		// Where this process's code lies says nothing of the folder there.
-		if (installed.includes(path)) continue;
+		if (spared.includes(path)) continue;
 		const kept = homes.includes(path) ? LIVE.identity(path) : undefined;
 		recordFirst(home, path, kept ?? null);
 	}
-	doubtUnbound(home, [...homes, ...installed]);
+	doubtUnbound(home, [...homes, ...spared]);
 	const read = { stamp, homes };
 	READ.set(home, read);
 	return read;
@@ -563,5 +566,5 @@ export function namedHomeDoubt(home: string, top: string): string | undefined {
 	const one = oneHome(home);
 	if (!currentRead(one).homes.includes(top)) return undefined;
 	if (namedHomeHolds(home, top)) return undefined;
-	return `On ${thisMachine()}, ${top} is not the folder pi first found there (made again, replaced, or turned up where pi found none), or a pi read kept no bind for it, so git outside the fence trusts no repository in it. Cut the tree from a checkout under ~/src meanwhile (\`work tree\`), and ask the person to check what ${top} holds and remove ${recordOf(one, top)}, after which pi takes the folder as it then stands`;
+	return `On ${thisMachine()}, ${top} is not the folder pi first found there (made again, replaced, or turned up where pi found none), or a pi read kept no bind for it, so git outside the fence trusts no repository in it. Cut the tree from a checkout under ~/src meanwhile (\`work tree\`), and ask the person to check what ${top} holds: once they remove ${recordOf(one, top)}, pi takes the folder as it then stands`;
 }

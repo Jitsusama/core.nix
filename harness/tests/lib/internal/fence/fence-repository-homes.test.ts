@@ -133,8 +133,21 @@ describe("the repository homes the person's settings name", () => {
 
 	// What only this process refuses, another may keep, so it is told apart.
 	it("tells apart a home refused only for where its own install lies", () => {
-		naming(home, ["/opt", "/opt/harness/lib", "/wharf/link", "/gone"]);
-		const disk = standIn([home, "/opt", "/opt/harness/lib"], ["/wharf/link"]);
+		naming(home, [
+			"/opt",
+			"/opt/harness/lib",
+			"/opt/harness/link",
+			"/opt/harness/far",
+			"/wharf/link",
+			"/gone",
+		]);
+		// Two the install refuses are no home for any process: a link, and
+		// a folder that lies past one.
+		const disk = standIn(
+			[home, "/opt", "/opt/harness/lib", "/opt/harness/far"],
+			["/wharf/link", "/opt/harness/link"],
+			{ "/opt/harness/far": "/skiff/far" },
+		);
 		expect(judged(disk).homes, "none is kept").toEqual([]);
 		expect(judged(disk).installed, "the two the install refuses").toEqual([
 			"/opt",
@@ -439,40 +452,59 @@ describe.skipIf(process.platform !== "linux")(
 			expect(guardsGitFolder(git, home), "still guarded").toBe(true);
 		});
 
-		// A check run from a tree in a room's named home doubted it for every
-		// session there, so each landing cloned its trees whole.
-		it("guards a home for other processes still, once a process installed in it refused it", async () => {
+		// Its own fenced commands can write the home, which only the doubt
+		// tells every other pi.
+		it("guards nothing at home in a home a process installed in it refused", async () => {
 			const git = repository(join(runs, "o", "r"));
 			naming(home, [runs]);
 			expect(guardsGitFolder(git, home), "guarded as first read").toBe(true);
 			const inside = await anotherProcess(join(runs, "o", "r", "harness"));
 			expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
-			expect(inside.guardsGitFolder(git, home), "nor guards any").toBe(false);
 			const later = await anotherProcess();
 			expect(
 				later.guardsGitFolder(git, home),
-				"a process installed elsewhere doubts it",
-			).toBe(true);
-		});
-
-		it("guards a home a process installed in it read first", async () => {
-			const git = repository(join(runs, "o", "r"));
-			naming(home, [runs]);
-			const inside = await anotherProcess(join(runs, "o", "r", "harness"));
-			expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
-			const later = await anotherProcess();
-			expect(
-				later.guardsGitFolder(git, home),
-				"a process installed elsewhere found it doubted",
-			).toBe(true);
+				"a process installed elsewhere",
+			).toBe(false);
 		});
 
 		describe("on a worker machine, where no person can remove a record", () => {
 			beforeEach(() => {
-				process.env[WORKER_SOCKET_VARIABLE] = join(home, "worker.sock");
+				vi.stubEnv(WORKER_SOCKET_VARIABLE, join(home, "worker.sock"));
 			});
 			afterEach(() => {
-				delete process.env[WORKER_SOCKET_VARIABLE];
+				vi.unstubAllEnvs();
+			});
+
+			// A test run from a tree in a room's named home doubted it for
+			// every session there, so each landing cloned its tree whole.
+			it("guards a home for other processes still, once a process installed in it refused it", async () => {
+				const git = repository(join(runs, "o", "r"));
+				naming(home, [runs]);
+				expect(guardsGitFolder(git, home), "guarded as first read").toBe(true);
+				const inside = await anotherProcess(join(runs, "o", "r", "harness"));
+				expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
+				expect(inside.guardsGitFolder(git, home), "nor guards any").toBe(false);
+				// Read as at home, where no read clears a doubt: none was written.
+				vi.stubEnv(WORKER_SOCKET_VARIABLE, "");
+				const later = await anotherProcess();
+				expect(
+					later.guardsGitFolder(git, home),
+					"a process installed elsewhere",
+				).toBe(true);
+			});
+
+			it("guards a home a process installed in it read first", async () => {
+				const git = repository(join(runs, "o", "r"));
+				naming(home, [runs]);
+				const inside = await anotherProcess(join(runs, "o", "r", "harness"));
+				expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
+				// Read as at home, where a home first found unkept stays doubted.
+				vi.stubEnv(WORKER_SOCKET_VARIABLE, "");
+				const later = await anotherProcess();
+				expect(
+					later.guardsGitFolder(git, home),
+					"a process installed elsewhere",
+				).toBe(true);
 			});
 
 			it("guards a doubted home again, once a read keeps it", () => {
