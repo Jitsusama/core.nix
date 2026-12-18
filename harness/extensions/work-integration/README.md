@@ -598,7 +598,9 @@ answered, then laid in a bare store of the work tool's own, under
 `from-home/` in the work state folder, and the snapshot is cut from that
 store. The store is shallow at each commit laid: it holds trees to
 read and no history, so a worktree to work in is not cut from it. A
-commit the store holds already asks nothing. Git runs in that store
+commit the store holds already asks nothing. The fetch that lays one
+waits for the packing git starts as it ends, so a store said to hold
+a commit is one nothing still writes. Git runs in that store
 outside every fence, so it runs none of the store's hooks, and a
 store that holds a hook or a setting the work tool never wrote is
 refused, with the folder to remove. Where the file does not
@@ -2305,7 +2307,10 @@ while the session working on it stood in another folder.
 
 The hourly run ends with the stores it doesn't sweep as trees
 (`sweep-stores.ts`), at every run but one stood down for a quiet
-disk. First the host engine's folders: it marks each one no roster
+disk; `sweep-passes.ts` makes those passes in their order, each
+under a look for a call of its own, and the runner then makes the
+pass over the folders a start made sessions under a cloud machine's
+trees (`extensions/quest-workflow/sessions/lanes-swept.ts`). First the host engine's folders: it marks each one no roster
 holds with the moment it was first seen so, and removes the ones
 long let go, a bounded pass at a time
 (`lib/core/session/engine-pass.ts`). A pass frees two gibibytes at

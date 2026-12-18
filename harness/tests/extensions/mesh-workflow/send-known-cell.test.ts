@@ -115,7 +115,7 @@ describe("a send to an address the node let go that no hypha's record knows", ()
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or osprey is stopped or out of reach. No hypha's record here is its own: mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach. No hypha's record here is its own: mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
 		expect(answer).not.toContain("mistyped");
 	});

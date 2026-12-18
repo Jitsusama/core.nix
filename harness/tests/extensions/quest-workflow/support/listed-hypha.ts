@@ -11,6 +11,8 @@ export interface Listed {
 	id: string;
 	started: string;
 	status?: "active" | "detached";
+	/** The folder it began in, where the README lists one. */
+	cwd?: string;
 }
 
 /**
@@ -28,7 +30,9 @@ export function writeHypha(
 	const said = sessions
 		.map(
 			(one) =>
-				`  - id: ${one.id}\n    started: ${one.started}\n` +
+				`  - id: ${one.id}\n` +
+				(one.cwd === undefined ? "" : `    cwd: ${one.cwd}\n`) +
+				`    started: ${one.started}\n` +
 				`    status: ${one.status ?? "detached"}\n`,
 		)
 		.join("");

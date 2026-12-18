@@ -8,8 +8,9 @@
  * the logs of the sessions the hypha's record lists
  * (lib/internal/quest/sessions/wrote-in-another.ts). A hypha a cell
  * asked for is held by less: by the newest line they typed in the
- * closing session only where it has no finished reply, and by a line
- * in another session's log as before; its first such hold, and its
+ * closing session only where it has no finished reply, and by the
+ * newest in another session's log the same way, answered or more
+ * than an answer making no difference; its first such hold, and its
  * first for a split its node names no cell for, is written in the
  * hypha's Journey in the line a session's own end is counted by
  * (lib/mesh/told-theirs.ts). A line that
@@ -30,12 +31,13 @@ import {
 	wroteBy,
 } from "../../../lib/internal/quest/sessions/only-answered.ts";
 import {
+	unansweredInAnother,
 	type WroteInAnother,
 	wroteInAnother,
 } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { newestLineUnanswered } from "../../../lib/internal/session/line-unanswered.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
-import { questAddress } from "../../../lib/mesh/address.ts";
+import { questAddress, sessionAddress } from "../../../lib/mesh/address.ts";
 import { heldCounted } from "../../../lib/mesh/told-theirs.ts";
 import type { Whose } from "../../../lib/mesh/whose-work.ts";
 import { appendJourneyEntry, logOf } from "../lifecycle.ts";
@@ -46,6 +48,7 @@ import {
 	type HeldAsTheirs,
 	heldByLine,
 	stampOf,
+	unansweredIn,
 } from "./held-as-theirs.ts";
 
 /** A line left out as an answer, and the session whose log holds it. */
@@ -76,21 +79,17 @@ const SAID_AS = {
  * is none of the hypha's own, as one that closes it by id is
  * (./held-by-id.ts): its log is then no log of the hypha's
  * and is read only where the hypha's record lists it, with the rest.
- * With `others` set only the other sessions' logs are read, as for
- * a hypha a cell asked for, whose closing session's own log is read
- * another way ({@link heldByUnanswered}).
  */
 function wroteOnHypha(
 	state: QuestState,
 	quest: string,
 	session: ExtensionContext,
 	onIt: boolean,
-	others = false,
 ): WroteInAnother | undefined {
 	const here = currentSessionId(session, undefined);
 	const left: LeftOutIn[] = [];
 	LEFT_OUT.set(quest, left);
-	const own = onIt && !others ? readForClose(logOf(session)) : undefined;
+	const own = onIt ? readForClose(logOf(session)) : undefined;
 	left.push(
 		...(own?.leftOut ?? []).map((line) => ({
 			...line,
@@ -99,18 +98,21 @@ function wroteOnHypha(
 	);
 	const mine = own ? wroteBy(own, (log) => personWroteIn(log)) : undefined;
 	if (mine === "wrote" || !state.questDir) return mine;
-	const listed =
-		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter
-			.sessions ?? [];
 	const rest = wroteInAnother(
 		state.questDir,
-		listed,
+		listedOn(state, quest),
 		onIt ? here : undefined,
 		(id, lines) =>
 			left.push(...lines.map((line) => ({ ...line, session: id }))),
 	);
 	if (mine === undefined || rest === "wrote") return rest;
 	return typeof rest === "object" ? newerAsk(mine, rest) : mine;
+}
+
+/** The sessions the record of the hypha `quest` lists, as this machine reads it. */
+function listedOn(state: QuestState, quest: string) {
+	const { index } = discoverQuests(state.questsRoot);
+	return index.quests.get(quest)?.doc.frontMatter.sessions ?? [];
 }
 
 /**
@@ -132,9 +134,10 @@ export function heldByWriting(
  * they typed in that session has no finished reply, where `onIt`
  * says the session is the hypha's own. A line of theirs there that
  * has one holds nothing: it is delivered, and the work is its
- * asker's. The other sessions on the hypha are read as
- * {@link heldByWriting} reads them, since their logs are read
- * without how each reply ended, and what can't be told is held.
+ * asker's. The other sessions on the hypha are read the same way,
+ * each by the newest line they typed in it, and one so held is named
+ * by its address; one whose log this machine can't read may hold
+ * such a line, and is said as unread.
  */
 export function heldByUnanswered(
 	state: QuestState,
@@ -145,16 +148,25 @@ export function heldByUnanswered(
 	if (onIt && newestLineUnanswered(logOf(session))) {
 		return HELD_AS_THEIRS.unanswered;
 	}
-	return heldByLine(wroteOnHypha(state, quest, session, onIt, true));
+	// No line is left out as an answer here: none is read for what it said.
+	LEFT_OUT.delete(quest);
+	if (!state.questDir) return undefined;
+	const rest = unansweredInAnother(
+		state.questDir,
+		listedOn(state, quest),
+		onIt ? currentSessionId(session, undefined) : undefined,
+	);
+	if (rest === undefined || rest === "unread") return heldByLine(rest);
+	return unansweredIn(sessionAddress(rest.session));
 }
 
 /**
  * Write in the Journey of the hypha `quest`, which `state` has loaded
  * and whose close is held, the one line the count of such holds
  * reads, where `judged` says a cell asked for its work and it is held
- * for the person all the same: by the newest line they typed in its
- * session, which has no finished reply, or by a split its node names
- * no cell for. Once a hold: nothing where its Journey holds the line
+ * for the person all the same: by the newest line they typed in a
+ * session of it, which has no finished reply, or by a split its node
+ * names no cell for. Once a hold: nothing where its Journey holds the line
  * already, as from an earlier call or its session's own end.
  */
 export function journalHeld(
@@ -163,7 +175,7 @@ export function journalHeld(
 	judged: Whose<HeldAsTheirs>,
 ): void {
 	if (judged.whose !== "person" || !state.questDir) return;
-	const line = "wrote" in judged && judged.wrote === HELD_AS_THEIRS.unanswered;
+	const line = judged.by === "unanswered";
 	if (!line && judged.by !== "start") return;
 	const counted = heldCounted(
 		questAddress(quest),

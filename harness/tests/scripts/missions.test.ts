@@ -46,6 +46,7 @@ describe("a day's missions as data", () => {
 				row("QEST-20261203-TALKS1", 9, 0),
 			],
 			unnamed: 2,
+			unplaced: 0,
 			built: undefined,
 			held: [],
 		};
@@ -87,6 +88,55 @@ describe("a day's missions as data", () => {
 					at: NOW - 1,
 					ref: "widgets#1",
 				},
+			],
+		]);
+	});
+
+	// On 18 December a lead's row read one change against $558 in seven
+	// days, with some 25 merged changes built for it on hyphae of their
+	// own, and nothing in the file said which rows those were.
+	it("says the hypha each row is under, what the rows beneath a lead came to and how many rows are unplaced, in the same version", () => {
+		const under = {
+			quests: 1,
+			here: 5,
+			said: 0,
+			live: 1,
+			merged: 0,
+			unknown: 0,
+			open: 0,
+			unread: 0,
+			whole: true,
+		};
+		const input: MissionsInput = {
+			now: NOW,
+			rows: [
+				{
+					...row("QEST-20261201-SHIPS1", 5, 1),
+					parent: "QEST-20261203-TALKS1",
+				},
+				{ ...row("QEST-20261203-TALKS1", 9, 0), under },
+			],
+			unnamed: 0,
+			unplaced: 3,
+			built: undefined,
+			held: [],
+		};
+		const kept = JSON.parse(missionsDay(input, "kestrel"));
+
+		expect([
+			kept.v,
+			kept.unplaced,
+			kept.rows.map((one: Record<string, unknown>) => [
+				one.quest,
+				one.parent,
+				one.under,
+			]),
+		]).toEqual([
+			2,
+			3,
+			[
+				["QEST-20261203-TALKS1", undefined, under],
+				["QEST-20261201-SHIPS1", "QEST-20261203-TALKS1", undefined],
 			],
 		]);
 	});

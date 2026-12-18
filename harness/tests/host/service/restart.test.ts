@@ -1086,6 +1086,35 @@ describe("restartWhenSettled", () => {
 		]);
 	});
 
+	// Someone sits at a machine for hours, and a held restart past
+	// three-fifths keeps the host drained, so what holds only a restart
+	// onto other code is told when the heap asks for one.
+	it("tells what holds it whether the heap asks for the restart", async () => {
+		const timers = manualTimers();
+		let pastHalf = false;
+		let pressure: "pressed" | undefined;
+		const asked: boolean[] = [];
+		const { facts: given } = facts({
+			pressure: () => pressure,
+			heapRestarts: () => pastHalf,
+			quiet: async ({ heap }) => {
+				asked.push(heap);
+				return "someone is at the machine";
+			},
+		});
+		restartWhenSettled(given, { after: timers.after });
+		await timers.fire();
+		expect(asked, "a moved install alone").toEqual([false]);
+
+		pastHalf = true;
+		await timers.fire();
+		expect(asked.at(-1), "a heap past half beside it").toBe(true);
+
+		pressure = "pressed";
+		await timers.fire();
+		expect(asked.at(-1), "a pressed heap").toBe(true);
+	});
+
 	it("holds the restart when it can't tell whether a call is on", async () => {
 		const timers = manualTimers();
 		const { facts: given, said } = facts({
@@ -1273,7 +1302,7 @@ describe("followWhatStarts", () => {
 			background?: () => number;
 			holding?: () => readonly string[];
 			resting?: () => boolean;
-			quiet?: () => Promise<string | undefined>;
+			quiet?: (restart: { heap: boolean }) => Promise<string | undefined>;
 			drain?: (on: boolean) => void;
 			draining?: () => boolean;
 		} = {},
@@ -1351,6 +1380,32 @@ describe("followWhatStarts", () => {
 		);
 
 		why = undefined;
+		await timers.fire(() => calls.at(-1)?.[1] === "restart");
+		expect(calls.at(-1)).toEqual(["--no-block", "restart", unit]);
+	});
+
+	it("restarts for its heap past a probe that holds only a restart onto other code", async () => {
+		process.env.PI_HOST_RESTART_WAITS_ON = JSON.stringify([
+			{
+				while: "someone is at the machine",
+				run: ["/bin/sh", "-c", "exit 0"],
+				holds: "code",
+			},
+		]);
+		const { systemctl, calls } = systemd();
+		let heap = small();
+		const { timers, report } = await follow(systemctl, vi.fn(), () => heap);
+		await moveTo("two");
+		await timers.fire();
+		expect(
+			calls.some((call) => call[1] === "restart"),
+			"none for the moved install while someone is there",
+		).toBe(false);
+		expect(String(report.mock.calls[0]?.[0])).toBe(
+			"Restart held while someone is at the machine",
+		);
+
+		heap = { usedBytes: 2073 * MB, limitBytes: 4144 * MB };
 		await timers.fire(() => calls.at(-1)?.[1] === "restart");
 		expect(calls.at(-1)).toEqual(["--no-block", "restart", unit]);
 	});

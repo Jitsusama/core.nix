@@ -241,9 +241,14 @@ WAITS
 # the road has carried them into `$said`, and counts them in `told`.
 # A line still being written, with no end yet, waits for the next
 # look: only what a newline ends is counted. A run says no line of
-# a thousand bytes, so none is cut short here.
+# a thousand bytes, so none is cut short here. A road that has
+# carried nothing has laid no file, and that is asked before the
+# file is opened: the shell says a file it can't open for a
+# command's input in its own words, before the command's own `2>`
+# is read, so a count of no file said so at every look.
 heard() {
   local lines
+  [[ -r $said ]] || return 0
   lines=$(wc -l < "$said" 2> /dev/null) || return 0
   lines=$((lines))
   [[ $lines -gt $told ]] || return 0

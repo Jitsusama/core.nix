@@ -1091,6 +1091,75 @@ def test_a_talk_left_from_its_start_opens_typing_at_its_start(shell: Shell) -> N
         talk_cleared(shell)
 
 
+def test_words_for_a_session_come_to_live_on_another_machine_stay_where_they_were_typed(
+    shell: Shell,
+) -> None:
+    """Words given for a session this machine has come only to hear of stay whole in their field.
+
+    The node hands a session living on another machine a pick of a choice it shows and no
+    other word, so no field is made for words to one (HeardOf.js). A Talk open as its session
+    came to live there is how words are handed for one all the same: they go nowhere, stay in
+    the field with their caret where it was, the foot says in the keys' place that they're
+    kept and where it lives, and the journal says that it happened and for whom, never a word
+    typed (DM2UB0's ruling, 2026-12-18: words typed and gone may not ship). Its page then holds
+    no Talk, and says Go To opens it only where it holds Go To (Y2YBTS, 2026-12-18). It's laid
+    here as its own machine's node would tell of it, and taken away after. Which sentence is
+    said where is tests/heard-of.qml's.
+    """
+    stands = {"state": "listening", "busy": False}
+    words = "mind the reef at low water"
+    lay("AFIELD", "Afield Quest", stands)
+    inbox = STEER / "AFIELD"
+    try:
+        assert "Talk" in into_page(shell, "Afield Quest")
+        shell.down_to("Talk")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["asking"])
+        shell.send_chars(words)
+        shell.launcher_until(lambda shown: shown["typed"] == words)
+        caret = shell.showing()["caret"]
+        lay("AFIELD", "Afield Quest", {**stands, "relayedFrom": "kestrel"})
+        # An ask from outside to talk to it is told where it lives once the shell has heard,
+        # with no word of words kept, none having been typed for it, and opens nothing.
+        lives = {"error": "AFIELD lives on kestrel: only its choices can be picked from here"}
+        deadline = time.monotonic() + 10
+        while (told := followed(shell, "talkTo", "AFIELD", quiet=False)) != lives:
+            assert time.monotonic() < deadline, told
+            time.sleep(0.1)
+        since = shell.mark()
+        shell.send_key("ret")
+        kept = "your words are kept \u00b7 AFIELD lives on kestrel"
+
+        def said(shown: Json) -> str:
+            return " ".join(shown["saying"]).replace("\xa0", " ")
+
+        shell.launcher_until(lambda shown: kept in said(shown))
+        shown = shell.showing()
+        assert (shown["asking"], shown["typed"], shown["caret"]) == (True, words, caret), shown
+        foot = said(shown)
+        # Room for a steer the Return sent to reach the inbox, since nothing says none was.
+        time.sleep(PAST_A_ROUND_TRIP)
+        assert not any(inbox.glob("*.json")), sorted(inbox.glob("*.json"))
+        logged = launcher_on_niri.logged_since(shell, since)
+        assert (
+            "launcher: words of the person's for a session on another machine, AFIELD on "
+            '"kestrel", were sent nowhere and laid back where typed (a served Talk)'
+        ) in logged, shell.tail()
+        # A check's own reports say what the field holds; no line of the journal's may.
+        worded = [one for one in logged.splitlines() if words in one and "report[" not in one]
+        assert not worded, f"the journal said the words typed: {worded}"
+        shell.close_launcher()
+        rows = into_page(shell, "Afield Quest")
+        assert "Talk" not in rows, rows
+        assert ("Go To opens it" in foot) == ("Go To" in rows), (foot, rows)
+    finally:
+        for one in inbox.glob("*.json"):
+            one.unlink()
+        (PRESENCE / "afield.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-afield")
+
+
 def drafted_carets(words: str) -> list[int]:
     """Each caret the shell's drafts file keeps with `words`, wherever in it they're kept."""
     carets: list[int] = []
@@ -8240,6 +8309,23 @@ def pointer_over_the_rows(shell: Shell) -> None:
         shell.as_account(f"{wlrctl} pointer move 0 {int(tall // POINTER_STOPS)}")
     shell.as_account(f"{wlrctl} pointer move {corner} {corner}")
     shell.as_account(f"{wlrctl} pointer move {across} {int(card['top'] + tall // FIRST_ROW)}")
+
+
+# dd on a row of For You that it ends nothing on says why in that row's own words, where it
+# said "nothing to end" on every one (O3RDTN's design, 2026-12-18): a menu holds entries and
+# is none, so its foot says what dd clears and how to step in.
+
+
+def test_dd_on_a_menu_of_for_you_says_what_it_clears(shell: Shell) -> None:
+    """Dd on Needs You's menu says dd clears an entry, not a menu, and that Return steps in."""
+    in_for_you(shell)
+    shell.down_to(NEEDS)
+    shell.normal()
+    shell.send_chars("dd")
+    shell.launcher_until(
+        lambda shown: shown["operated"].endswith("dd clears an entry, not a menu \u00b7 \u21b5 in")
+    )
+    shell.close_launcher()
 
 
 def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_pointer_rests(

@@ -8,6 +8,7 @@ use std::thread;
 
 use agents::peered::Proof;
 use agents::said::Said;
+use agents::starts;
 
 use super::*;
 
@@ -182,6 +183,13 @@ fn stood(name: &str, shell: Option<Proof>) -> Stood {
 /// [`stood`] with `sites` saying whose connection is the sites'
 /// server's, and `wants` the wants its answers are held to.
 fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) -> Stood {
+    let portal: Proof = |_| Err(agents::asker::UNPROVED.to_string());
+    stood_by(name, (shell, sites, portal), wants)
+}
+
+/// [`stood_with`], `portal` saying whose connection is a portal's.
+fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stood {
+    let (shell, sites, portal) = by;
     let folder = std::env::temp_dir().join(format!("agents-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the sockets");
@@ -215,9 +223,11 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
             answers,
             shell,
             sites,
+            portal,
         },
         None => Presses {
             sites,
+            portal,
             ..Presses::by_the_shell(answers)
         },
     };

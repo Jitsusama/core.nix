@@ -1,7 +1,8 @@
 //! What a machine says in a word this build may not know, read as
 //! the nearest this build can act on: its state, whom it is held
 //! for, and its accelerators; and how such a word is shown to the
-//! log.
+//! log. And whether the person is at this machine, read of its file
+//! by one look that waits on nothing.
 
 use serde::Deserialize as _;
 
@@ -112,6 +113,20 @@ pub(super) fn here_mark<'de, D: serde::Deserializer<'de>>(
 ) -> Result<Option<HereMark>, D::Error> {
     const KEY: &str = "here_mark";
     Ok(misread::mapped(KEY, misread::word(KEY, said)?))
+}
+
+impl HereMark {
+    /// The mark `file` holds as [`Self::read`] says it, by one look
+    /// that waits on nothing: for a reader on a thread that must
+    /// not be held, as a node judging an ask is. A file that reads
+    /// empty then holds no word, though its desktop may be a moment
+    /// from writing one.
+    #[must_use]
+    pub fn read_once(file: &std::path::Path) -> Option<Self> {
+        // A clock at the end of time finds no file written lately,
+        // so none is waited on and read again.
+        Self::read_by(file, || i64::MAX, || ())
+    }
 }
 
 /// Tells the log that `what` was said in the shape `word` has, where
