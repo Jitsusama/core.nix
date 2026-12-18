@@ -2,8 +2,8 @@
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
 // Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js,
-// SessionReturns.js, SessionStarts.js, StartRealm.js, WantMoves.js, WantRaisings.js and
-// WantTurns.js
+// SessionReturns.js, SessionStarts.js, StartHolder.js, StartRealm.js, WantMoves.js,
+// WantRaisings.js and WantTurns.js
 // beside this file and runs `qml -platform offscreen places.qml`. Each case
 // is one a boot or a dock can make: the same monitor on another connector,
 // a screen gone, and a place kept before screens were named by what they
@@ -19,6 +19,7 @@ import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
+import "StartHolder.js" as StartHolder
 import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "WantMoves.js" as WantMoves
@@ -2783,6 +2784,20 @@ QtObject {
                 [`${offLine}${addresses.slice(0, 20).join(" ")}`],
                 [`${backLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
                     `${backLine}s-20 (2 of 2)`], []]);
+        // The watch of the asks he answered, refused: said for a refusal alone, the
+        // daemon's words quoted and kept on the line, its code where it gives none.
+        const unwatched = "sessions: the agents daemon refused the watch of the asks it holds "
+            + "an answer to, so until a daemon that serves it starts, an ask the person "
+            + "answered may wait on them again while its session has yet to take the answer: ";
+        const refusing = error => WantTurns.answersHeldUnwatched({ id: "all", error }, 80);
+        expect("a refused watch of the asks he answered is said, and no other telling",
+            [refusing({ code: "unknown-kind", message: outside }),
+                refusing({ code: "unknown-kind" }), refusing(null), refusing(undefined),
+                WantTurns.answersHeldUnwatched({ id: "hello" }, 80),
+                WantTurns.answersHeldUnwatched({ id: "all", records: [] }, 80),
+                WantTurns.answersHeldUnwatched({ id: 7, error: { code: "no" } }, 80),
+                WantTurns.answersHeldUnwatched(null, 80)],
+            [`${unwatched}${heldWord}`, `${unwatched}"unknown-kind"`, "", "", "", "", "", ""]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);
@@ -3846,6 +3861,45 @@ QtObject {
             [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--", "env",
                 "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", chose[0], "pi"],
                 ["mycelium", "--realm", "home", "start", "--", "env", chose[0], "pi"]]);
+        // A start on a hypha a session holds already starts none: the decider names that
+        // session on its last line, and its row is the one gone to (Sessions.qml's
+        // holderGoneTo). Any other line names nobody, so the start goes on as it was asked.
+        expect("the decider's last line names the session holding a hypha, running or parked,"
+            + " a dash for what it can't say",
+            ["held KELPAA tern s-1 live", "held REEFBB - s-2 parked", "held - skiff s-3 live"]
+                .map(last => StartHolder.said(last)),
+            [{ address: "KELPAA", machine: "tern", id: "s-1", parked: false },
+                { address: "REEFBB", machine: "", id: "s-2", parked: true },
+                { address: "", machine: "skiff", id: "s-3", parked: false }]);
+        expect("and any other line, or one out of that shape, names nobody",
+            ["hosted harbour-attended s-1", "opening harbour-attended", "", undefined,
+                "held KELPAA tern s-1", "held KELPAA tern s-1 asleep",
+                "held KELPAA  tern s-1 live", "held KELPAA tern s-1 live more",
+                "it is held KELPAA tern s-1 live"].map(last => StartHolder.said(last)),
+            [null, null, null, null, null, null, null, null, null]);
+        const holders = [{ address: "KELPAA", presence: { session: "s-1" } },
+            { address: "TWINCC", presence: { session: "s-4" } }];
+        const sleepers = [{ address: "REEFBB", presence: { session: "s-2" } },
+            { address: "TWINCC", presence: { session: "s-5" } }, { address: "BAREDD" }];
+        const among = held => StartHolder.among(holders, sleepers, Object.assign(
+            { address: "", machine: "", id: "", parked: false }, held));
+        expect("the row gone to is the one at the address named, one running before one parked"
+            + " whatever the decider said it was, and a parked one is the row woken first",
+            [among({ address: "KELPAA", id: "s-9" }), among({ address: "REEFBB", id: "s-9" }),
+                among({ address: "TWINCC", id: "s-5", parked: true })],
+            [{ session: holders[0], resting: null }, { session: sleepers[0], resting: sleepers[0] },
+                { session: holders[1], resting: null }]);
+        expect("one named by no address, or by one no row is at, is found by its session's id",
+            [among({ id: "s-1" }), among({ address: "GONEEE", id: "s-2" })],
+            [{ session: holders[0], resting: null },
+                { session: sleepers[0], resting: sleepers[0] }]);
+        expect("and one no row is, by address or id, or named by neither, is no row",
+            [among({ address: "GONEEE", id: "s-9" }), among({}), among({ id: "s-9" })],
+            [null, null, null]);
+        expect("who holds a hypha is asked of the decider alone, for a start on another machine",
+            StartHolder.asked(["node", "/a b/spawn-decide.ts"], "QEST-1"),
+            ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "node", "/a b/spawn-decide.ts",
+                "--holder"]);
         // Where two or more realms are linked a start's row draws the realm it starts in,
         // first in its note, and the start says he chose it only where the row he pressed
         // showed that realm there, as it was drawn (Sessions.qml's realmDrawn and chose).

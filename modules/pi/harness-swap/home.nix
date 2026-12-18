@@ -53,11 +53,7 @@ let
   ];
   away = script "away" [ ];
   held = script "held" [ ];
-  read = script "read" [
-    pkgs.gawk
-    pkgs.gnugrep
-    pkgs.gnused
-  ];
+  read = import ./read.nix { inherit lib pkgs; };
 in
 {
   options.jitsusama.pi.harnessSwap = {

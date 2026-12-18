@@ -6,5 +6,13 @@
     "sort": ["direct"],
     "waiting": "count",
     "where": "id"
+  },
+  "about": "Slack, read with the person's own sign-in: slack/WORD/channels/ID is a channel, slack/WORD/channels/ID/STAMP a thread by the stamp of the message that opened it, and slack/WORD/mentions/ID what waits on the person signed in, by their id. No text or name leaves, so read the thread itself once told.",
+  "means": {
+    "latest": "The stamp of a channel's newest message, of a thread's newest reply, or of the newest message that has waited on the person.",
+    "replies": "How many replies a thread has.",
+    "sort": "Said as direct of a conversation Slack says is a direct message, of which nothing else is told.",
+    "waiting": "How many messages wait on the person now.",
+    "where": "The id of the channel the newest message that waits is in."
   }
 }

@@ -164,9 +164,9 @@ fn answering_node(socket: &Path, words: &'static str) -> mpsc::UnboundedReceiver
 /// What a node answers `asked` with: the quest's record, and `words`
 /// where it names a document.
 fn hypha(asked: &Request, words: &str) -> Response {
-    let Request::Hypha {
+    let Request::Hypha(crate::wire::HyphaAsked {
         quest, document, ..
-    } = asked
+    }) = asked
     else {
         panic!("a link asks its node for a quest alone: {asked:?}");
     };
@@ -350,7 +350,7 @@ async fn a_node_that_answers_as_no_quest_is_answered_is_said_gone_and_keeps_no_t
     let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
     let (_opened, open) = watch::channel(true);
     let _asks = node(&socket, open, |asked| match asked {
-        Request::Hypha { quest, .. } if quest == UNDER => Ok(Response::Sessions(Vec::new())),
+        Request::Hypha(of) if of.quest == UNDER => Ok(Response::Sessions(Vec::new())),
         asked => Ok(hypha(asked, "")),
     });
     let answering = Answering::new();
@@ -545,9 +545,9 @@ fn sized(quest: &str, plain: usize) -> Response {
 fn long_winded(socket: &Path, most: usize) -> mpsc::UnboundedReceiver<Request> {
     let (_opened, open) = watch::channel(true);
     node(socket, open, move |asked| {
-        let Request::Hypha {
+        let Request::Hypha(crate::wire::HyphaAsked {
             quest, document, ..
-        } = asked
+        }) = asked
         else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };

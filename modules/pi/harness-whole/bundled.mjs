@@ -12,6 +12,16 @@
 // stays where it was, for what is found by its path: a script run by
 // node, a file read as data, a worker started on its own file.
 //
+// A built file lies where its source does, under `built/`: an
+// extension's entry at `built/extensions/NAME/index.js`, and a file
+// built of several modules under `chunks/` in the folder that is the
+// one owner of them all, an extension's or a pack's own or a top folder
+// of the harness, or under `built/chunks/` where they have several or,
+// lying loose in `extensions`, `packs` or the top folder, none. So
+// whatever reads whose code a path is, a thrown trace's frame or a
+// profile's, reads a built file's as it reads its source's: an
+// extension's by its folder.
+//
 // A module that asks where it is, with `import.meta.url`, `.filename` or
 // `.dirname`, is answered with where its source is, worked out from the
 // built file it ended in, so the folder can stand anywhere and what the
@@ -59,6 +69,14 @@ const { parseAst } = await import(
   pathToFileURL(join(rolldownDir, "dist/parse-ast-index.mjs")).href
 );
 
+if (existsSync(join(root, BUILT))) {
+  // What lay there would be read as built, though no build here made it
+  // and no source names it.
+  fails(
+    `${join(root, BUILT)} is already there, and holds what this build didn't make: to build ` +
+      `again, take it away and give ${join(root, "package.json")} back the names of its source`,
+  );
+}
 const manifestPath = join(root, "package.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 
@@ -119,6 +137,34 @@ for (const [name, target] of Object.entries(manifest.exports ?? {})) {
   exported.set(name, builtAs(file));
   input[builtAs(file)] = file;
 }
+
+// The folders that are each one owner's, an extension's or a pack's by
+// its name; elsewhere a file's owner is its top folder.
+const OWNED_BY_NAME = new Set(["extensions", "packs"]);
+// The folder whose code a source file is: `extensions/NAME`, `lib`. A
+// file lying loose in the harness's top folder, or in `extensions` or
+// `packs` and so in no extension's or pack's own, has none: laid under
+// `extensions/chunks/`, it would read as an extension named `chunks`.
+const ownerOf = (file) => {
+  const [top, next, ...rest] = under(file).split("/");
+  if (next === undefined) {
+    return "";
+  }
+  if (!OWNED_BY_NAME.has(top)) {
+    return top;
+  }
+  return rest.length > 0 ? `${top}/${next}` : "";
+};
+// Where a file built of several modules goes: under the one owner all
+// of them have, or under none where they have several.
+const sharedUnder = ({ moduleIds }) => {
+  const owners = new Set(
+    moduleIds.filter((id) => !id.startsWith("\0")).map((id) => ownerOf(id.split("?")[0])),
+  );
+  const [owner] = owners;
+  const folder = owners.size === 1 && owner !== "" && !owner.startsWith("..") ? `${owner}/` : "";
+  return `${folder}chunks/[name]-[hash].js`;
+};
 
 const isImportMeta = (node) =>
   node?.type === "MetaProperty" && node.meta?.name === "import" && node.property?.name === "meta";
@@ -233,7 +279,7 @@ const { output } = await build.write({
   sourcemap: "hidden",
   sourcemapExcludeSources: true,
   entryFileNames: "[name].js",
-  chunkFileNames: "chunks/[name]-[hash].js",
+  chunkFileNames: sharedUnder,
 });
 await build.close();
 

@@ -340,9 +340,9 @@ fn ask_beside(
 fn viewing_node(socket: &Path) -> mpsc::UnboundedReceiver<Request> {
     let (_opened, open) = watch::channel(true);
     node(socket, open, move |asked| {
-        let Request::Hypha {
+        let Request::Hypha(crate::wire::HyphaAsked {
             quest, document, ..
-        } = asked
+        }) = asked
         else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };
@@ -361,7 +361,7 @@ fn viewing_node(socket: &Path) -> mpsc::UnboundedReceiver<Request> {
 fn saying_node(socket: &Path, document: Value) -> mpsc::UnboundedReceiver<Request> {
     let (_opened, open) = watch::channel(true);
     node(socket, open, move |asked| {
-        let Request::Hypha { quest, .. } = asked else {
+        let Request::Hypha(crate::wire::HyphaAsked { quest, .. }) = asked else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };
         let record = json!({"id": quest, "documents": [{"name": "README.md", "size": 40}]});
@@ -687,7 +687,7 @@ async fn a_view_that_says_its_quest_is_kept_home_crosses_as_its_id_alone() {
     let older = dir.path().join("older.sock");
     let (_opened, open) = watch::channel(true);
     let _asks = node(&older, open, |asked| {
-        let Request::Hypha { quest, .. } = asked else {
+        let Request::Hypha(crate::wire::HyphaAsked { quest, .. }) = asked else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };
         let record = json!({

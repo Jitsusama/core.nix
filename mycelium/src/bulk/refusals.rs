@@ -94,6 +94,27 @@ pub fn no_done_file(here: &str, from: &str, file: &str) -> String {
     )
 }
 
+/// The most of the file of a pass's part a refusal says: a session's
+/// id of 36 letters with `.ahead.`, two numbers of two digits and
+/// `.tar`, which keeps the sentence under its bound.
+const FILE_AHEAD: usize = 52;
+
+/// What `here` says of a part of a pass ahead that no ahead file it
+/// holds from `from` names so, at that pass: the same whatever is
+/// unlike, as of a carry's part ([`no_done_file`]).
+#[must_use]
+pub fn no_ahead_file(here: &str, from: &str, file: &str) -> String {
+    let (here, from, file) = (
+        short(here, MACHINE),
+        short(from, MACHINE),
+        short(file, FILE_AHEAD),
+    );
+    format!(
+        "{here} holds no ahead file from {from} naming {file} with those bytes and sums; send \
+         that pass again once its ahead file has crossed"
+    )
+}
+
 /// What `here` says of a file an act handed, sent by `from`, that no
 /// session of its hypha wrote it awaits from there
 /// ([`super::awaited`]): the same whatever is unlike.

@@ -395,9 +395,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty-three bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 64 "sessions: as it rang "
-heard "no window having the keys as it rang" 61 "sessions: as it rang no window had the keys"
+# Under the sixty-four bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 65 "sessions: as it rang "
+heard "no window having the keys as it rang" 62 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

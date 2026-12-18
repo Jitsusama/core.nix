@@ -1810,6 +1810,30 @@ budget: none
     assert "ties" not in listed[other]
 
 
+def an_ended_hypha_says_the_cells_its_seal_put_its_unticked_lines_to(kept: Kept) -> None:
+    def sealed(name: str, to: str, message: str = "") -> None:
+        keys = {"unticked-put-to": to, "unticked-put-at": '"2026-12-04T10:00:00.000Z"'}
+        keys |= {"unticked-put-as": message} if message else {}
+        kept.quest(name, readme(name, "Over", "- [ ] 1. Shown", status="concluded", **keys))
+
+    bare, odd, none = (f"QEST-20261204-{short}" for short in ("BAREPT", "ODDPUT", "NOPUTS"))
+    sealed(ENDED, "SKIFF1, TERN22, SKIFF1", "ab12cd34")
+    sealed(bare, '"SKIFF1"', "no id at all")
+    # A name in no shape an address has says the line reached someone this can't name.
+    sealed(odd, "SKIFF1, somewhere far")
+    sealed(none, "")
+    # One grown again keeps the keys until it is sealed again: they say nothing of it open.
+    keys = {"unticked-put-to": "SKIFF1"}
+    kept.quest(OPEN, readme(OPEN, "Grown Again", "- [ ] A line", **keys))
+    assert kept.run().returncode == 0
+    left = kept.left()
+    assert left[ENDED]["put"] == {"to": ["SKIFF1", "TERN22"], "as": "ab12cd34"}
+    assert left[bare]["put"] == {"to": ["SKIFF1"]}
+    assert "put" not in left[odd]
+    assert "put" not in left[none]
+    assert "put" not in kept.listed()[OPEN]
+
+
 def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
     lines = [f"- [ ] {at}. " + "a line of some length " * 20 for at in range(40)]
     names = [f"QEST-20261205-{at:06d}" for at in range(30)]
@@ -2266,6 +2290,7 @@ def main() -> None:
         a_quest_larger_than_a_part_lists_what_fits,
         a_quests_seats_are_the_sessions_its_record_calls_active,
         a_quests_ties_are_those_its_record_keeps_to_other_hyphae,
+        an_ended_hypha_says_the_cells_its_seal_put_its_unticked_lines_to,
         many_quests_go_in_parts_no_larger_than_one_may_be,
         a_pass_that_stops_midway_leaves_the_last_list_whole,
         only_a_file_that_moved_is_read_again,

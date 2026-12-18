@@ -194,6 +194,14 @@ in
         ];
         quest = "id";
       };
+      about = "That the person typed a line to a session: typed/WORD/ADDRESS is one session by the address it goes by, and typed/WORD every session of the machine WORD names. No word of the line leaves, so ask its session what was said.";
+      means = {
+        at = "When the line was typed.";
+        chars = "How many characters the line holds.";
+        sha = "A sum that names that one line, and matches none kept of it elsewhere.";
+        how = "typed at the session's window, or outside for a line said to it from outside.";
+        quest = "The last part of the id of the hypha the session had loaded, or NONE.";
+      };
     };
   };
 

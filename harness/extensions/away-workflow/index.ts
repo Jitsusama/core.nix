@@ -142,14 +142,7 @@ import {
 import { FOLDED_ENTRY } from "./folded.ts";
 import { keptBeforeStart, takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
-import {
-	HELD_BACK_ENTRY,
-	HELD_LOOK_MS,
-	type HeldBack,
-	movedOn,
-	moveWaits,
-	sendOnHeldBack,
-} from "./held-back.ts";
+import { heldBacks, movedOn, moveWaits, sendOnHeldBack } from "./held-back.ts";
 import { hereWants } from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
@@ -236,8 +229,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	let restoring = false;
 	let run = NOTHING_RUN;
 	let pendingNudge: Job | undefined;
-	// A send-back held back for a move, looking whether the move is off.
-	let heldLook: ReturnType<typeof setInterval> | undefined;
 	let stopWatching: () => void = () => {};
 	const memory = freshMemory();
 	const reached = freshReach();
@@ -516,10 +507,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (verdict.kind !== "nudge") return;
 		const session = latest?.sessionManager.getSessionId();
-		if (session !== undefined && moveWaits(session)) {
-			holdBack(session, verdict.text);
-			return;
-		}
+		if (session !== undefined && holding.back(session, verdict.text)) return;
 		sendBack(verdict.text);
 	};
 
@@ -534,33 +522,17 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		job.finish({ summary: text });
 	};
 
-	const stopHeldLook = () => {
-		if (heldLook !== undefined) clearInterval(heldLook);
-		heldLook = undefined;
-	};
-
 	/**
-	 * A move waits for this session: write the send-back into its log
-	 * rather than start a run, so the move finds it free, and whichever pi
-	 * opens it next sends it on (held-back.ts). A move called off instead
-	 * leaves the session here, which sends it on itself.
+	 * A send-back held back while a move waits for this session, or a
+	 * start it asked for with the reload tool waits (held-back.ts).
 	 */
-	const holdBack = (session: string, text: string) => {
-		const held: HeldBack = { text };
-		pi.appendEntry(HELD_BACK_ENTRY, held);
-		stopHeldLook();
-		heldLook = setInterval(() => {
-			if (movedOn(session)) {
-				stopHeldLook();
-				return;
-			}
-			if (moveWaits(session)) return;
-			stopHeldLook();
-			if (latest?.sessionManager.getSessionId() === session && isAway())
-				sendBack(text);
-		}, HELD_LOOK_MS);
-		heldLook.unref?.();
-	};
+	const holding = heldBacks(pi, {
+		moveWaits,
+		movedOn,
+		away: (session) =>
+			latest?.sessionManager.getSessionId() === session && isAway(),
+		send: sendBack,
+	});
 
 	const startJob = jobStarter(pi, () => latest);
 
@@ -772,7 +744,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		unlistenKeys?.();
 		unlistenKeys = undefined;
 		stopWaiting();
-		stopHeldLook();
+		holding.stop();
 		stopWatching();
 		stopWatching = () => {};
 		disposeListener();

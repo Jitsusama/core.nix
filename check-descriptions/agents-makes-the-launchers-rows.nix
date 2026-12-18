@@ -1,7 +1,7 @@
 ''
   the agents daemon says how each pi session stands, its acts and what Return does, its place
   on the realm's map among them only where it was told of a map, as a link whole that asks
-  the daemon nothing, and the carry that brings its quest
+  the daemon nothing, and the carry that brings its hypha
   home only where it runs on another machine in reach with a session here to name this one,
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
@@ -27,7 +27,7 @@
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
-  what its quest is about folded then; what a session asks him is served on
+  what its hypha is about folded then; what a session asks him is served on
   its row's record on one line, and as nothing where its line is held back, draws
   nothing or it asks him nothing; one whose machine went out of reach keeps what it asks,
   its standing and its count for a minute from the node's mark of that, or from the node's
@@ -44,7 +44,7 @@
   nothing;
   one the node holds here in no window that
   the boot being restored kept a place of is offered to reopen as that boot's, by its hold,
-  though another runs on its quest, until a window has joined it once this boot or he
+  though another runs on its hypha, until a window has joined it once this boot or he
   forgets it, and never after, none offered by a hold of no plain id, and a restore list
   that is no object read as naming none;
   it makes them again only once what a source holds reads otherwise, a file, the inboxes or
@@ -121,7 +121,7 @@
   who started it said as the node reads it, an address of the node's own length whole
   and a cell the node names no starter of by nobody where a carry says it left where it
   began or the carries are unread,
-  and a quest of no id's shape copied, stepped in to and reopened nowhere, its
+  and a hypha of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has, and saying when he last wrote in it only
   where its presence says a time as text that is after 1970 began and no more than a
@@ -155,7 +155,7 @@
   it, with those at rest folded and the closed orchestrators among them, heading
   Orchestrations alone where none is open, one whose folder is gone saying so
   ahead of all else at its right
-  and, where its quest's start folder is gone too, each of the two in a drawer,
+  and, where its hypha's start folder is gone too, each of the two in a drawer,
   a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
@@ -231,7 +231,7 @@
   while a page or a drawer shows a hold; and Carried is a place of its own, made as
   the contract writes it from the node's carries: a carry stuck or refused leading in
   the alert's role, then one too long on its way in the warning's, and the rest
-  newest first, each named as its cell's row is, else by its quest, and
+  newest first, each named as its cell's row is, else by its hypha, and
   stepping in to that cell's page where the realm holds it, fifty at the most, the
   last then saying how many more and offering nothing, its
   headline counting them by how they stand and saying none on a day of none; a name
@@ -279,11 +279,11 @@
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such
   a cell's own page saying none of each span where the sum counts it nothing, what
-  a cell's own quest delivered said under its spend from the daily measure's newest
-  file of today or yesterday, its counts only of a quest read whole, the unread mark
-  of one read short and of no file read, "not counted" of a cell on another's quest
-  and of a quest the file leaves out, each with why, a
-  cell on its own quest read by that quest where spend-watch's book by quest names
+  a cell's own hypha delivered said under its spend from the daily measure's newest
+  file of today or yesterday, its counts only of a hypha read whole, the unread mark
+  of one read short and of no file read, "not counted" of a cell on another's hypha
+  and of a hypha the file leaves out, each with why, a
+  cell on its own hypha read by that hypha where spend-watch's book by hypha names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying
   a floor of each span that id began inside, in each of those places, with why, a

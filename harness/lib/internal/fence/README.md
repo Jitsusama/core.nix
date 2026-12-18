@@ -68,6 +68,21 @@ would miss what another binds over it.
   and waits for none of it, since that folder is disk and has held
   four hundred thousand entries; starts that come together in one
   process share one pass, and it never rejects.
+- **`temp-code-aging.ts`**: keeps the compiled code pis share in the
+  temporary folder's `jiti` bounded, which jiti only ever adds to and
+  every tree and install of the harness adds a few thousand files to.
+  The rule: a file neither read nor written for a week goes, and
+  while the files hold more than 2 GiB on the disk the least lately
+  read or written go first until they hold no more, but never one
+  read or written within the hour, so a miss costs a compile and
+  never a file a pi is writing. Only a plain file named as jiti
+  names one is taken: no link is followed or removed, no folder
+  entered, and a cache that is a link or another account's is left
+  whole. One pass runs on a machine at a time, by a hold in the
+  folder, an hour after the last began, 20,000 files or 256 MiB at
+  the most, in a process of its own that a session starts as a run
+  of its ends (`scripts/age-temp-code.ts`). node's folder there is
+  left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
   made outside and bound over the person's, so a fenced `dev up` can
@@ -294,6 +309,9 @@ would miss what another binds over it.
 - **`fence-preflight-git.ts`**: the checks of git in a fenced
   worktree: its everyday work still goes, and git outside never sees a
   name planted in the shared git folder.
+- **`fence-preflight-kept.ts`**: the checks that what makes git run
+  code stays read-only: a main checkout's hooks and settings, and the
+  hooks of each store the machine's file keeps.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -387,6 +405,17 @@ would miss what another binds over it.
   door the fence lays or keeps out, and a folder under `/run` that is
   root's alone, in no runtime folder or home; one wrong entry refuses
   the file, and a folder that isn't there is skipped unsaid.
+- **`fence-machine-keeps.ts`**: what a machine keeps read-only to
+  every fenced command though it lies where commands write, read from
+  `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
+  whose settings, hooks and `info` are kept while their objects, refs
+  and logs stay as they were, and single files; an entry the fence
+  can't keep is left out and said while the rest stand, a store's
+  missing code is made empty before a command could make it, and a
+  place that hands no keeps is read the machine's.
+- **`fence-git-code.ts`**: a git folder's entries by what they are to
+  the fence: those that make git run code, kept read-only, and those a
+  commit writes, bound back writable in a repository kept whole.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so

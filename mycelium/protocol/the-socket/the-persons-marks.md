@@ -254,14 +254,16 @@ clock does.
 Beside the marks the node keeps when it last saw the person write
 to a session, for an act its row holds to their line
 (`typed_within_s`, The Socket), and nothing asks it of the node.
-It is laid in two ways and no other. For a steer the node took at
+It is laid in three ways and no other. For a steer the node took at
 its own socket, saw the person's own login say, laid `typed` on
 and proved the surface of, once that steer was written into an
 inbox here or answered as told by its link, and never at the check
 alone: for each session the steer was routed to, by the address the
 node lists that session under and the machine it stands on, never by
 a word the steer says. And for a `Typed` at its own socket that it
-marked `fenced`, by the address it lists that session under. A
+marked `fenced`, by the address it lists that session under. And
+for a `Keyed`, below, that it took from the program it proved, by
+the address and the machine it lists that cell under. A
 steer told on a link's end's word, a mark another node keeps and a
 `Typed` at a worker socket lay none. One time is kept an address,
 the newest, as the node's own clocks stood at the laying and never
@@ -272,6 +274,34 @@ refuses sooner and a time of day set back changes nothing; in
 memory alone, carried by no link and gone at the node's restart;
 and of 4096 addresses at most, the oldest going first.
 
+A key the person types in a window joined to a cell passes one
+program alone, the portal that hands it on to the cell's terminal,
+on this machine or through a link. That program says so to the
+node of the machine it runs on, as `{"Keyed": {"address",
+"machine"}}`: the cell's address and the machine it stands on, each
+as that node's record of the cell says it. The word bears no key
+and no word of the person's, only that keys went. The node answers
+`{"Keyed": {"again_s": 5}}`, the seconds its asker leaves before
+its next word of that cell. The portal says it only while keys go
+to that cell and never on a clock, so a window left alone asks the
+node nothing; a word sooner than `again_s` is taken all the same
+and grows nothing, since one time is kept an address. The node
+takes it only from the one program its machine declares as
+`proves_keys` (The Socket), and proves its asker at each word: a
+process it judges the person's own, with no session, no agents'
+unit and no command's service above it; whose program, as the
+kernel names it, is the one the declared path leads to as the word
+is asked; and still the process that connected, by when it began.
+The portal runs in no unit of its own, in the scope of whatever
+terminal the person opened it in, so no unit is asked of it. A
+machine that declares none takes the word from nobody, and neither
+does one no person works on, whatever it declares, nor one whose
+kernel names no program of a process. The time is kept by the
+address and the machine the node lists the cell under, an address
+read in any case, and a cell it lists none of is refused with
+nothing kept. It is a word of the node's own socket alone: a
+worker socket answers it as it does any word it doesn't know.
+
 Each refusal is one line that ends on what its asker does next, and
 none opens as an unknown word's does, so a reader tells a node from
 before this page by the words every such node says: `not a request`
@@ -281,7 +311,10 @@ never in a parser's, and a word one byte past its bound is refused
 whole. A session or an address is said back cut at 64 characters,
 its control characters escaped. In the rows of `SteerPassed`, HERE
 is this node's machine, MACHINE the one the pick was made on and
-THERE the one its session lives on, each cut the same way.
+THERE the one its session lives on, each cut the same way. In the
+rows of `Keyed`, HERE is this node's machine, cut the same way,
+and the cell the word names is said back cut at 32 characters of
+its ADDRESS and 40 of its MACHINE.
 
 | Asked | Where | Refused as |
 | --- | --- | --- |
@@ -291,13 +324,13 @@ THERE the one its session lives on, each cut the same way.
 | `Typed` | either | `` `at` is when the line was typed, in whole milliseconds since 1970 and within 60 seconds of this node's clock, and this isn't: say `Typed` as the line is typed `` |
 | `Typed` | own | `the node can't tell which process is at the other end, so it marks no line typed: say it from the session's own pi on this machine` |
 | `Typed` | own | `` process PID isn't the pi this node proves owns SESSION, so it marks no line typed for it: only that session's own pi says `Typed`, never a command it runs `` |
-| `Typed`, `WasSteered`, `WasStarted` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
-| `Typed`, `WasSteered`, `WasStarted` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
+| `Typed`, `WasSteered`, `WasStarted`, `Keyed` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
+| `Typed`, `WasSteered`, `WasStarted`, `Keyed` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
 | `Typed` | worker | `` a line is said typed on the connection that holds its session's presence, and this one holds none: say `Typed` after that session's `Presence` `` |
 | `Typed` | worker | `` SESSION isn't the session this connection holds, so no line is marked typed for it: say `Typed` on the connection that holds its presence `` |
 | `WasTyped` | either | `` `WasTyped` names a sha, as {"sha"}, and a session beside it or none, and this doesn't: say the sum asked of `` |
 | `WasTyped` | either | `` `WasTyped` names a sha and a session and nothing else, and this names more: say those two alone `` |
-| `WasSteered`, `SteerCrossed` | either | `` `address` is an address a steer reaches, of letters and digits alone, and this isn't one: say the one the inbox is named by `` |
+| `WasSteered`, `SteerCrossed`, `Keyed` | either | `` `address` is an address a steer reaches, of letters and digits alone, and this isn't one: say the one the inbox is named by `` |
 | `WasSteered`, `SteerCrossed` | either | `` `name` is a steer's file's name as it was delivered, in 1 to 128 bytes with no `/`, and this isn't one: say the file's own name `` |
 | `WasSteered` | either | `` `WasSteered` names an address, a name and a sha, as {"address", "name", "sha"}, and this doesn't: say all three `` |
 | `WasSteered` | own | `the node can't tell which process is at the other end, so it is told nothing of a steer: ask from the session's own pi on this machine` |
@@ -323,6 +356,17 @@ THERE the one its session lives on, each cut the same way.
 | `SteerPassed` | own | `this changed since you saw it, and ADDRESS no longer asks what this pick answers: pick again from what it shows now` |
 | `SteerPassed` | own | `only the shown choices can be picked from here, and ADDRESS shows no such choice: pick one it shows, or answer on THERE` |
 | `SteerPassed` | own | `ADDRESS asks an approval, and HERE passes a yes on from no other machine: approve on THERE` |
+| `Keyed` | own | `` `Keyed` names a cell's address and the machine it stands on, as {"address", "machine"}, and this doesn't: say both `` |
+| `Keyed` | own | `` `machine` is the machine a cell stands on, by its name, and this is no machine's name: say the machine the node's record of the cell names `` |
+| `Keyed` | own | `` HERE is a machine no person works on, so no key of the person's is handed on here and it takes no `Keyed`: say it to the node of the machine the person sits at `` |
+| `Keyed` | own | `` HERE's read of what it declares gave no answer as `Keyed` was asked, so who asks isn't proved: ask again `` |
+| `Keyed` | own | `` HERE declares nothing as proving the person's keys, so it takes no `Keyed`: have its declaration name the portal's program as `proves_keys` `` |
+| `Keyed` | own | `` HERE can't tell which process is at the other end, so it takes no `Keyed`: say it from the portal's own process on this machine `` |
+| `Keyed` | own | `` HERE takes `Keyed` only from a process of the person's own login, and this asker isn't read as one: say it from the portal in a terminal the person opened `` |
+| `Keyed` | own | `` HERE's kernel names no program of a process, so its node can't prove the portal and takes no `Keyed`: say it on a machine whose kernel does, as Linux does `` |
+| `Keyed` | own | `` HERE declares a program as `proves_keys` that leads nowhere, so it takes no `Keyed`: say it again once the program stands where the declaration names it `` |
+| `Keyed` | own | `` HERE takes `Keyed` only from the program it declares as `proves_keys`, and process PID isn't read as running it: say it from the installed portal's own process `` |
+| `Keyed` | own | `HERE lists no session at ADDRESS on MACHINE, so nothing is kept: say both as its record of the cell names them` |
 
 What a mark does not say. A node that restarted holds none of the
 marks said before, so a line typed before it, and a steer delivered
@@ -358,6 +402,25 @@ to another machine is not marked. A
 sum of few words can be guessed, so whoever may ask `WasTyped` can
 learn that words it already holds were typed, in which session and
 when; no words leave the node.
+
+Known wrong: a `Keyed` says a key reached the portal while it
+handed keys on to a cell, not whose hand pressed it; the proof of
+the portal holds against habit and mistake alone. A process of the
+person's account that no fence holds can start the declared program
+on a terminal of its own making and write keys to it, which that
+program can't tell from the person's. A portal started before a
+switch moved the declared program runs the program from before, so
+each word it says is refused, with nothing kept, until it is started
+again. A `Keyed` says nothing of what was typed, and a key that is
+no line counts as one. The time it lays is up to `again_s` seconds
+older than the person's last key to that cell, which only refuses
+an act sooner. It vouches for every act held to the
+person's line that the cell asks within the seconds, not for one
+thing asked. A machine whose kernel names no program of a process,
+as a Mac's, takes none, so a cell is vouched there by a steer from
+a surface alone. And the node keeps nothing of it past its own
+restart, so a cell is refused from then until the person's next key
+to it.
 
 A node does not ask another machine's node for a mark: that is a
 word still to come.

@@ -87,6 +87,21 @@ What it adds:
   256 MiB removed it stops, and the first start an hour on or later
   takes up the rest, as it does a pass its pi ended part-way. So a
   large folder goes over several starts, not at one.
+- **Compiled code shared in the temporary folder.** pi's loader keeps
+  each file it compiles in the temporary folder's `jiti` and never
+  removes one, and every tree and install of the harness adds a few
+  thousand: one cloud machine's held 4.0 GB in 410,550 files after
+  three days. As a run of a session ends, never at its start, the
+  session starts a pass over that folder where none began within the
+  hour, in a process of its own at the lowest priority. A file
+  neither read nor written for a week goes, and past 2 GiB the least
+  lately used go first, but none used within the hour; a file
+  removed is compiled again by the next pi to load it. One pass runs
+  on a machine at a time and takes 20,000 files or 256 MiB at the
+  most, so a large folder drains over hours. Each pass says what it
+  removed and left in one line, kept in `temp-code/passes.log` in
+  this package's state, and in `.aged.json` in the folder itself.
+  `node scripts/age-temp-code.ts` runs a pass by hand.
 
 ## The Agent Fence
 

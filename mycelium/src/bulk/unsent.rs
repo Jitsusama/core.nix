@@ -143,6 +143,31 @@ pub fn not_going(here: &str, session: &str, to: &str) -> String {
     )
 }
 
+/// The most of a machine's name the sentence a pass ahead is unsent
+/// in says, and of its session's id: both machines beside the
+/// session.
+const AHEAD_MACHINE: usize = 34;
+
+/// As [`AHEAD_MACHINE`], of the session's id.
+const AHEAD_SESSION: usize = 36;
+
+/// What `here` says where no ahead file of `session` it holds stands
+/// at the pass asked, names that pass's parts alone and is bound to
+/// `to` as it stands ([`super::ahead`]): the same whatever is
+/// unlike.
+#[must_use]
+pub fn not_bound(here: &str, session: &str, to: &str) -> String {
+    let (here, session, to) = (
+        short(here, AHEAD_MACHINE),
+        short(session, AHEAD_SESSION),
+        short(to, AHEAD_MACHINE),
+    );
+    format!(
+        "{here} sends no pass ahead of {session} to {to}: no ahead file of it here stands at \
+         that pass, bound there; send it ahead again and ask again"
+    )
+}
+
 /// What `here`'s node says where it has as many sends in hand as it
 /// takes.
 #[must_use]
