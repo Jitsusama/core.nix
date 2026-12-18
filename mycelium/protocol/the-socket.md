@@ -9576,7 +9576,8 @@ Itself says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
-as `other`, and which showing of it as `raised`, `at`, `from`, a
+as `other` or `"cleared": true`, and which showing of it as `raised`,
+`at`, `from`, a
 talk's `id`, and of words with no act `now` or `no_turn`, each only
 as `true`), into the
 steer inbox of the session going by `address` on the machine it runs on:
@@ -9612,7 +9613,8 @@ A `laid` tells a session that an ask it raised for the person lies at
 the person's side, said once by whatever lays it there. It names that
 ask as its `want` and which showing of it as `raised`; it answers
 nothing, so one naming no `want`, no `raised` that is a count, or a
-`look`, a `value` or `other`, is refused in words of its own. The node
+`look`, a `value`, `other` or `cleared`, is refused in words of its
+own. The node
 only delivers it. It asks nothing of its session, so a node wakes no
 parked session for one and counts it as no steer that waits; but it
 tells the session what it doesn't hold, so it is written to the inbox
@@ -9626,8 +9628,9 @@ next turn, whatever brings it, and takes none for them. Each is said
 only as `true` and only of words, and the two never together:
 otherwise the steer is refused whole, saying
 ``only words ask no turn, as `"no_turn": true` ``,
-``words are said now or ask no turn, never both`` or the standing
-words of `now`. Words that ask no turn are written to the inbox
+``words are said now or ask no turn, never both`` or
+``only words are said now, as `"now": true` ``.
+Words that ask no turn are written to the inbox
 saying so, by the node first asked and by each link's far end they
 cross. A node wakes no parked session for them and counts them as no
 steer that waits, as it does a `laid`, and writes them to the inbox
@@ -9666,6 +9669,29 @@ an answer naming no showing is its harness's.
 A node from before this word passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
 nothing is refused for it and no order of nodes is owed.
+An answer gives one of three things and no two of them: a choice's
+`value`, the person's words as `other`, or `"cleared": true`, which
+gives neither. Its ask is cleared with no yes and no no, and what its
+session does with that is its harness's. A cleared answer names a
+`want`, never a `look`, and which showing it clears as a `raised`
+that is a count; it says `cleared` only as `true`, and no `value` or
+`other` beside it. Otherwise the steer is refused whole, saying
+``an answer is cleared only as `"cleared": true` ``,
+``a cleared answer gives no choice and no words``,
+``only a want is cleared, never a look`` or
+``a cleared answer names the showing it clears, as `raised` ``; and
+`cleared` beside any other act, or none, is refused as a `want`
+there is. The node writes a cleared answer and wakes a parked
+session for it as it does any answer, bearing who asked as any does.
+It grants nothing. It is no pick of a shown choice, so a node asked
+to pass one on for another machine's session turns it back (The
+Person's Marks, `SteerPassed`). It is no line the person typed,
+since `typed` is said only of words. And the command a node runs for
+a secret ask (A Worker's Secret Ask) is neither answered nor ended
+by it. A node from before this word refuses it, at a link's far end
+as where the steer was first asked, saying
+`an answer gives a choice's value or the person's words`, and
+nothing of it is written.
 A steer's `surface`, beside its `address`, is which of the person's
 surfaces asks it, as its asker says it: one word as a sprout's is
 (`"Sprout"`'s `surface`, above), proved as a sprout's is, of the
