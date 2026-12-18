@@ -22,7 +22,9 @@
 //! ordered by what each uses is, the first each pace this machine's
 //! node is read at and the second far less often, and no other. That
 //! ask crosses a link, so a place only watched, or a drawer out
-//! elsewhere, asks nothing.
+//! elsewhere, asks nothing. So it is with a cell's model calls one by
+//! one: the spend watch is asked for them only as the place of a
+//! cell's turns comes to be shown (`cell_turns.rs`).
 //!
 //! All of it is worked out on a thread of its own, from the rows as
 //! they were last told and the sessions the loop holds, read beside
@@ -49,13 +51,15 @@ use daemon_serve::serve::Shared;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::cell_turns::asked::{self as turns_asked, Asker, Seen};
+use crate::cell_turns::{self, Kept};
 use crate::holds::PACE;
 use crate::inputs::Inputs;
 use crate::ready::{self, Ready};
 use crate::session::{Lives, Session};
 use crate::uses;
 use crate::uses_far::{self, Shown};
-use crate::{cell_page, lens, watching};
+use crate::{cell_page, clock, lens, watching};
 
 /// The shell's ask: the place the launcher shows and the drawer out.
 pub const ASK: &str = "shown";
@@ -131,6 +135,18 @@ impl Said {
         let page = self.place.as_deref().map(ready::parts);
         let page = page.filter(|parts| parts.len() == 2 && parts[0] == cell_page::PLACE);
         page.map(|parts| capitals(&parts[1]))
+    }
+
+    /// The cell whose turns the place lists, by its address as the
+    /// place is named by it.
+    fn turns(&self) -> Option<String> {
+        let parts = self.place.as_deref().map(ready::parts)?;
+        match parts.as_slice() {
+            [page, address, list] if page == cell_page::PLACE && list == cell_turns::LIST => {
+                Some(address.clone())
+            }
+            _ => None,
+        }
     }
 }
 
@@ -290,6 +306,23 @@ impl Reads {
             place,
         }
     }
+
+    /// Pi's id for the session of the cell at `address`, found as its
+    /// page finds the cell it reads its spend by: the realm's cell that
+    /// goes by that address as its own. None where there is none, or it
+    /// says no id.
+    fn session(&self, address: &str) -> Option<String> {
+        let inputs = watching::read(&self.inputs);
+        let now = clock::now_ms();
+        let ms = i64::try_from(now).unwrap_or(i64::MAX);
+        let id = inputs.knowing(now, |known| {
+            let realm = crate::realm::Realm::of(&inputs, known, ms);
+            let cell = realm.cell(address);
+            let cell = cell.filter(|cell| cell.session.address() == address);
+            cell.map(|cell| cell.session.id().to_owned())
+        });
+        id.filter(|id| !id.is_empty())
+    }
 }
 
 /// What the shell said and what the keys are read from, shared with
@@ -322,6 +355,19 @@ impl Held {
         let reads = self.reads.get();
         reads.map_or_else(|| (Shown::new(), PACE), |reads| reads.far(&said))
     }
+
+    /// What the launcher shows, as a cell's turns are asked by it
+    /// (`cell_turns/asked.rs`): the place of a cell's turns only while
+    /// a watch holds it.
+    fn seen(&self) -> Seen {
+        let said = (self.said.lock().unwrap_or_else(PoisonError::into_inner)).clone();
+        if said.is_none() {
+            return Seen::Nothing;
+        }
+        let held = self.reads.get().map(|reads| reads.held(&said));
+        let turns = held.and_then(|held| held.turns());
+        turns.map_or(Seen::Other, Seen::Turns)
+    }
 }
 
 /// What the thread that speaks to the node is told.
@@ -344,6 +390,9 @@ pub struct InView {
     /// The thread that asks other machines' nodes what the sessions
     /// shown use; none where no node is to ask them through.
     far: Option<SyncSender<()>>,
+    /// The thread that asks the spend watch for the turns of the cell
+    /// whose place of them is shown; none until it is started.
+    turns: OnceLock<Asker>,
 }
 
 impl InView {
@@ -353,6 +402,7 @@ impl InView {
             held: Arc::default(),
             to: None,
             far: None,
+            turns: OnceLock::new(),
         }
     }
 
@@ -366,6 +416,7 @@ impl InView {
             held,
             to: Some(to),
             far: None,
+            turns: OnceLock::new(),
         }
     }
 
@@ -387,6 +438,41 @@ impl InView {
         });
         self.far = Some(far);
         self
+    }
+
+    /// Has the spend watch at `socket` asked, from now on, for the
+    /// turns of the cell whose place of them the launcher shows, as it
+    /// comes to show it and as Earlier is pressed there, each answer
+    /// kept in `kept` and `wake` called as that moves
+    /// (`cell_turns/asked.rs`). With no socket named none is asked, and
+    /// the place says the watch can't be reached. Said once; said again
+    /// it changes nothing.
+    pub fn pricing(
+        &self,
+        socket: Option<PathBuf>,
+        kept: Arc<Kept>,
+        wake: impl Fn() + Send + 'static,
+    ) {
+        let (seen, session) = (Arc::clone(&self.held), Arc::clone(&self.held));
+        let found = move |address: &str| {
+            let reads = session.reads.get()?;
+            reads.session(address)
+        };
+        let reads = turns_asked::Reads {
+            seen: Box::new(move || seen.seen()),
+            session: Box::new(found),
+        };
+        let _ = self
+            .turns
+            .get_or_init(|| Asker::start(socket, kept, reads, wake));
+    }
+
+    /// Earlier was pressed on the turns of the cell at `address`,
+    /// asking those before `before`; nothing where no watch is asked.
+    pub fn earlier(&self, address: &str, before: i64) {
+        if let Some(turns) = self.turns.get() {
+            turns.earlier(address, before);
+        }
     }
 
     /// Takes the shell's line `said` of what the launcher shows, whole,
@@ -437,6 +523,9 @@ impl InView {
         if let Some(far) = &self.far {
             // Full means it is woken already, and gone that it ended.
             let _ = far.try_send(());
+        }
+        if let Some(turns) = self.turns.get() {
+            turns.look();
         }
     }
 }

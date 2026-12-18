@@ -77,11 +77,12 @@ const UNDER = byWord({
 
 // The lists a page steps to, which can run past what a page holds, by the
 // kind of thing the page is of: `network/<name>/networks`,
-// `machine/<name>/machines`, and for a cell the networks holding it and
-// the cells it started, `cell/<ADDRESS>/networks` and
-// `cell/<ADDRESS>/started`.
+// `machine/<name>/machines`, and for a cell the networks holding it,
+// the cells it started and its session's model calls one by one,
+// `cell/<ADDRESS>/networks`, `cell/<ADDRESS>/started` and
+// `cell/<ADDRESS>/turns`.
 const LISTS = byWord({
-    cell: ["networks", "started"],
+    cell: ["networks", "started", "turns"],
     machine: ["networks", "machines"],
     network: ["networks", "machines"]
 });

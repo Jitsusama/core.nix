@@ -81,6 +81,7 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
     let [own, runs, turn] = three(&served, "LAMP01");
     let copies = |said: &str| json!({"key": "verb:copy", "copy": said});
     let peek = json!({"key": "verb:details", "step": "drawer"});
+    let steps = json!({"key": "verb:more", "step": "rows", "to": "cell/LAMP01/turns"});
     assert_eq!(
         (&own["side"], &own["acts"], own.get("drawer")),
         (&json!([{"said": "$2.64"}]), &json!([copies("$2.64")]), None),
@@ -102,7 +103,7 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
         (&turn["side"], &turn["acts"], &turn["drawer"]["facts"]),
         (
             &json!([{"said": "$0.16"}]),
-            &json!([copies("$0.16"), peek]),
+            &json!([steps, copies("$0.16"), peek]),
             &json!([{
                 "name": "A Turn",
                 "said": "its last answer at list price, as the spend watch's ledger holds \
@@ -111,8 +112,8 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
                 "as": "moment",
             }]),
         ),
-        "its turn is the ledger's, whatever its harness counts, and its drawer says \
-         what it is and when it answered"
+        "its turn is the ledger's, whatever its harness counts, its drawer says what \
+         it is and when it answered, and Return steps in to its turns one by one"
     );
     let none = near(idle());
     assert_eq!(
@@ -125,8 +126,9 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
     shared.sharing = true;
     assert_eq!(
         three(&shared, "LAMP01").map(|row| (row["side"].clone(), row["acts"].clone())),
-        [(); 3].map(|()| (json!([]), json!([]))),
-        "while the screen is shared none of the three says an amount, or opens why"
+        [json!([]), json!([]), json!([steps])].map(|acts| (json!([]), acts)),
+        "while the screen is shared none of the three says an amount, or opens why: A \
+         Turn still steps in to its turns, which say no amount there"
     );
     for inputs in [&served, &none, &shared] {
         contract::page_caused(inputs, "cell/LAMP01");
@@ -216,6 +218,8 @@ fn a_figure_the_watch_leaves_out_says_the_mark_and_its_true_cause() {
     }
     // A cause the collection gives is of the collection, which a
     // shared screen says nothing of: A Turn opened why it said none.
+    // A Turn still steps in to its turns, which say no amount there.
+    let steps = json!([{"key": "verb:more", "step": "rows", "to": "cell/TIDE01/turns"}]);
     for mut inputs in [far, older, counted] {
         inputs.sharing = true;
         assert_eq!(
@@ -226,7 +230,7 @@ fn a_figure_the_watch_leaves_out_says_the_mark_and_its_true_cause() {
                     row.get("drawer").cloned(),
                 )
             }),
-            [(); 3].map(|()| (json!([]), json!([]), None)),
+            [json!([]), json!([]), steps.clone()].map(|acts| (json!([]), acts, None)),
             "while the screen is shared a figure left out says no amount, no mark and \
              no cause, as one served says no amount"
         );

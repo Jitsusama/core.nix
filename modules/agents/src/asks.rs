@@ -1,7 +1,8 @@
 //! The asks the mycelium's places answer of their own, beside the
 //! daemon's: Favourite and its taking back, the shell saying he went to
 //! a cell, the shell saying which place and drawer the launcher shows
-//! (`in_view.rs`), and Cells' search. With them it keeps the desk (desk.rs): a
+//! (`in_view.rs`), Earlier on a cell's turns (`cell_turns.rs`), and
+//! Cells' search. With them it keeps the desk (desk.rs): a
 //! star as it's given, and whom he was with as he speaks to a cell,
 //! answers one, goes to one or has a portal show one, each written to
 //! its file as it changes so a daemon started again says them as they
@@ -31,6 +32,7 @@ use daemon_serve::serve::{Own, Shared};
 use serde_json::{Value, json};
 
 use crate::address;
+use crate::cell_turns;
 use crate::desk::{self, Desk};
 use crate::in_view::{self, InView};
 use crate::measured::Told;
@@ -277,6 +279,12 @@ impl Asks {
         if ask == in_view::ASK {
             return Some(self.in_view.asked(said));
         }
+        // Earlier on a cell's turns is asked of the spend watch on a
+        // thread of its own, and its rows come by the place's watch:
+        // this answers only that it was taken.
+        if ask == cell_turns::ASK {
+            return Some(self.earlier(said));
+        }
         if !matches!(ask, "favourite" | "unfavourite" | "went") {
             return None;
         }
@@ -298,6 +306,22 @@ impl Asks {
             self.moves();
         }
         Some(json!({ask: address}))
+    }
+
+    /// Takes Earlier pressed on a cell's turns, `said` naming the cell
+    /// by its `address` and the turn its page ends on by `before`, that
+    /// turn's moment as the whole number the watch gave: refused where
+    /// either is missing or of another shape, since asked without one
+    /// the watch would answer the newest page again.
+    fn earlier(&self, said: &Value) -> Value {
+        let address = said["address"].as_str().filter(|one| address::shaped(one));
+        let (Some(address), Some(before)) = (address, said["before"].as_i64()) else {
+            return json!({"error": {"code": "not-an-ask", "message":
+                "a turns names a cell's `address` and `before`, a turn's moment in whole \
+                 milliseconds"}});
+        };
+        self.in_view.earlier(address, before);
+        json!({cell_turns::ASK: address})
     }
 
     /// Keeps that he spoke to a cell or answered one, by the daemon's

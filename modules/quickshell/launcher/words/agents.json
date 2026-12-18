@@ -861,6 +861,42 @@
     { "id": "agents:spend:runs", "in": "agents:spend", "name": "Its Runs" },
     { "id": "agents:spend:turn", "in": "agents:spend", "name": "A Turn" },
     {
+      "id": "agents:spend:turns",
+      "in": "agents:spend",
+      "name": "Model Calls",
+      "said": {
+        "since": "{count} since {time}",
+        "asking": "the spend watch is being asked",
+        "unreached": "the spend watch can't be reached on this machine",
+        "silent": "the spend watch took the ask and didn't answer",
+        "notAnswering": "the spend watch has priced no pass yet",
+        "notDone": "the spend watch couldn't read its history",
+        "refused": "the spend watch refused the ask",
+        "misshapen": "the spend watch's answer couldn't be read",
+        "notCounted": "not counted",
+        "noLog": "the spend watch holds no log of this cell",
+        "noLogFar": "the spend watch here holds no log of this cell, which runs on {machine}",
+        "underCent": "under a cent",
+        "cold": "cache cold",
+        "coldFact": "gone cold: it read nothing from the cache and wrote {written} tokens to it again",
+        "estimate": "each is estimated from that call alone, so they don't add up to what the cell spent"
+      }
+    },
+    { "id": "agents:spend:turns:answer", "in": "agents:spend:turns", "name": "Answer" },
+    { "id": "agents:spend:turns:rebuild", "in": "agents:spend:turns", "name": "Rebuild" },
+    { "id": "agents:spend:turns:side", "in": "agents:spend:turns", "name": "Side Call" },
+    { "id": "agents:spend:turns:call", "in": "agents:spend:turns", "name": "Call" },
+    { "id": "agents:spend:turns:when", "in": "agents:spend:turns", "name": "When" },
+    { "id": "agents:spend:turns:amount", "in": "agents:spend:turns", "name": "Amount" },
+    { "id": "agents:spend:turns:kind", "in": "agents:spend:turns", "name": "Kind" },
+    { "id": "agents:spend:turns:in", "in": "agents:spend:turns", "name": "In" },
+    { "id": "agents:spend:turns:out", "in": "agents:spend:turns", "name": "Out" },
+    { "id": "agents:spend:turns:cache-read", "in": "agents:spend:turns", "name": "Read From Cache" },
+    { "id": "agents:spend:turns:cache-written", "in": "agents:spend:turns", "name": "Written To Cache" },
+    { "id": "agents:spend:turns:median", "in": "agents:spend:turns", "name": "Median" },
+    { "id": "agents:spend:turns:p95", "in": "agents:spend:turns", "name": "95th Percentile" },
+    { "id": "agents:spend:turns:estimate", "in": "agents:spend:turns", "name": "Estimate" },
+    {
       "id": "agents:spend:rent",
       "in": "agents:spend",
       "name": "Rent",
@@ -1367,6 +1403,14 @@
       "name": "Send It On As a Line",
       "verb": "send",
       "glyph": "reply"
+    },
+    {
+      "id": "verb:agent:earlier",
+      "act": "do",
+      "in": "agents",
+      "name": "Earlier",
+      "verb": "show",
+      "glyph": "more"
     },
     {
       "id": "verb:agent:map",

@@ -668,6 +668,7 @@ fn a_making_wakes_the_teller_only_while_something_is_said_shown() {
         held,
         to: Some(to),
         far: None,
+        turns: OnceLock::new(),
     };
     view.moved();
     view.moved();

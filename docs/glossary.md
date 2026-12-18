@@ -300,11 +300,12 @@ session's `seat`: prose and what is shown say machine and session.
 | model | the AI a session or a subagent runs on, such as Claude Opus | | `provider/model` |
 | context | what a session's model is sent each turn: its conversation so far and what it read | | |
 | cache | the part of a session's context its model's provider kept from the turn before, sent again for less | | the prompt cache |
+| cache cold | of a model call, having read nothing from the cache and written to it: its session paid in full again for context the provider had let go; never said of the first call spend-watch keeps of a session, which had nothing to read | | a turn's `cache_read` of 0 with `cache_write` over 0 |
 | rebuild | a session's context summed up and started afresh once it fills, its log kept whole | compaction | pi's compaction |
 | tokens | what a model is sent and writes, counted as OpenTelemetry's gen_ai names them, never money | | `gen_ai.usage.*` |
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
 | rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
-| model call | one request sent to a model and its answer, which a budget pays for; spend-watch keeps each as a turn of its session's log, so its `turns` are model calls and not the rounds of work the word turn names elsewhere | | spend-watch's `turns`, AI Spend's Model Calls |
+| model call | one request sent to a model and its answer, which a budget pays for; spend-watch keeps each as a turn of its session's log, so its `turns` are model calls and not the rounds of work the word turn names elsewhere | | spend-watch's `turns`, AI Spend's Model Calls, Agents' `cell/<ADDRESS>/turns` |
 | All Told | a day's model calls and its machines' rent summed, what the agents' work cost that day; a floor where rent's part is one | total cost | `row:spend:all-told` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec, or not counted yet where nothing counts it | | `agents:spec`, cadence-spec |

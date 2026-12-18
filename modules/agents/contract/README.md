@@ -102,6 +102,7 @@ leads its `side` with the same two items, its line as it last stood.
 | `cell/<ADDRESS>`        | one cell's page                                                 | while stepped in      |
 | `cell/<ADDRESS>/networks` | every network holding it, past the twelve its page lists      | while stepped in      |
 | `cell/<ADDRESS>/started` | every live cell it started, past the twelve its page lists     | while stepped in      |
+| `cell/<ADDRESS>/turns`  | its session's model calls one by one, as the spend watch keeps them | while stepped in; the watch asked as it shows |
 | `lens/<holder>`         | one list of cells, by what holds them                           | while that list shows |
 | `lens/<holder>/rest`    | the cells a lens folded, at rest                                | while stepped in      |
 | `networks`              | every network under its shape's heading                         | while Networks shows  |
@@ -283,8 +284,9 @@ the record.
 - **Rows hold their place.** A part or a check with nothing to say reads
   "none", and one not yet read "…"; neither leaves.
 - **Colour only where wrong.** `alert` for needs you and a bad check;
-  `warning` for stuck, a context four-fifths full and a check worth a
-  look; `muted` for paused, dormant and ended.
+  `warning` for stuck, a context four-fifths full, a model call whose
+  cache had gone cold and a check worth a look; `muted` for paused,
+  dormant and ended.
 - **One judgement of standing**, `standing.rs`'s, for rows, counts, strips,
   lenses and For You alike.
 
@@ -754,6 +756,14 @@ The asks Cells answers, each on the daemon's socket:
   address on this desk, through a restart. A desk file that cannot be
   read is set aside as `desk.json.unread` and said in the journal, never
   written over.
+- `{"ask": "turns", "address": "TIDE01", "before": 1797244200000}` is
+  Earlier pressed on a cell's turns (A Cell's Turns One by One, below),
+  which that row serves whole as its act's `ask`: the cell's address
+  and the moment of the last turn its page holds, as the whole number
+  of milliseconds served. Answered `{"turns": "TIDE01"}` at once, the
+  rows following by the place's watch; an `address` of no address's
+  shape, or a `before` that is no whole number, is `not-an-ask` and
+  asks nothing.
 - `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
   that cell, which only it knows, since Go To is its own doing. The
   daemon keeps Lately from it, from each Talk and answer it sends and
@@ -1080,7 +1090,9 @@ On a cell's page as the daemon makes it today:
   reading says no such figure of the cell, or it has no reading now)
   and then its harness's: it counts cost and has said no answer's yet,
   or counts no cost at all, being older than the figure. A cell that
-  says no usage says the watch's cause alone.
+  says no usage says the watch's cause alone. Its first act, Return's,
+  is a step in to `cell/<ADDRESS>/turns`, whatever the row says and on
+  a shared screen too; its copy and its peek follow.
 - A span the watch says no figure of the cell over says what the
   cell's own harness counts (`own_cost.rs`): its own calls at list
   price by its machine's clock, no run or side call among them, so a
@@ -1582,6 +1594,88 @@ today, Update It with `sure`, since it asks first; Pause All Agents
 carries the ask the safe word's daemon takes,
 `{"ask": {"ask": "pause", "scope": "all"}}`. A figure of a time copies
 the time itself, `{"as", "at"}`.
+
+### A Cell's Turns One by One
+
+`cell/<ADDRESS>/turns` lists what the spend watch keeps of the cell's
+session call by call: its ask `turns` (spend-watch's contract, A
+Session's Turns), which this daemon puts to the watch's local socket on
+its own machine (`--spend-socket`) by pi's id for the session, found as
+the cell's page finds it. What the watch calls a turn is a model call
+(the glossary), and the rows say so. The place has no headline.
+
+- **Asked as it is shown, never by a clock.** The watch prices every
+  kept turn of the session for each answer. So it is asked once as the
+  shell's `shown` says the launcher shows this place, a watch holding
+  it, and once for each Earlier pressed; a place only watched, as the
+  one the selection's row steps to is, asks nothing, and neither does a
+  making. Stepped out of and in to again, the newest page is asked
+  again. One cell's page is held, in memory alone, and let go as the
+  launcher shuts: nothing of a turn is written to any file.
+- `row:cell/<ADDRESS>/turns:over`, a `figure` named "Model Calls", says
+  what the turns are over: "212 since {time}", the count the watch
+  keeps and the moment of the oldest (`{"as": "moment", "at": ms}`),
+  then "about $0.08 · about $0.61 at the 95th", the median and the
+  95th in a hundred, which the watch leaves out under five turns and
+  the row with it. Its drawer says each apart, and that each is
+  estimated from that call alone, so they don't add up to what the
+  cell spent. A session it keeps no turn of says "none".
+- `row:cell/<ADDRESS>/turns:turn:<at>`, a `figure` a turn, newest
+  first, `<at>` its moment as the watch gave it; a further turn of the
+  same millisecond is `…:turn:<at>:2`, and so on. It is named for what
+  it was: "Answer" (`agent`), "Rebuild" (`compaction`, by the
+  glossary's word for it), "Side Call" (`side:…`), and "Call" for a
+  kind the watch may come to say. Its `side` leads with
+  when (`{"as": "moment", "at": ms}`, which the shell words), then
+  about what, "about $0.08", then its model in few words, "opus-4-7",
+  without its maker's name and the day it was cut. Its drawer says When,
+  Amount, Model whole, Budget as he calls it, Kind as its log says it,
+  and the tokens In, Out, Read From Cache and Written To Cache.
+- **An amount is never nothing.** A turn that drew on a plan, which the
+  watch says as `0.0` and not estimated, says the plan by his name for
+  it, "Your plan"; one under half a cent says "under a cent". Every
+  other is "about", being an estimate from that turn alone. No two are
+  summed, and no sum of them is set beside what the session spent.
+- **A cache gone cold.** A turn that read nothing from the cache and
+  wrote to it says "cache cold" in its `side`, in `warning`, and in its
+  drawer under Cache how many tokens it wrote again. The session's
+  first kept turn, the last of a page with none older, had nothing to
+  read and is not marked.
+- `row:cell/<ADDRESS>/turns:earlier`, an `act` named "Earlier"
+  (`verb:agent:earlier`), last, only where the watch keeps older turns
+  (`more`). Its act carries `{"ask": {"ask": "turns", "address",
+  "before"}}`, `before` the last turn's `at`. The page before takes the
+  place of the one shown, so the place holds fifty rows at the most:
+  what they are over, the 48 turns a page asks for, and Earlier. The
+  watch never splits the turns of one millisecond, so a page may run
+  past that by them. While its ask is out, and where it wasn't
+  answered, the row says "…" with why in its drawer, the page standing;
+  pressed again it asks again.
+- **Where turns exist and can't be said**, the one row `over` says "…"
+  with why in its drawer: the watch is being asked; it can't be reached
+  on this machine, or no socket was named; it took the ask and didn't
+  answer in ten seconds; it has priced no pass yet (`not-answering`);
+  it couldn't read its history (`not-done`); it is older than the ask
+  (`unknown-ask`); it refused by another code; its answer couldn't be
+  read, any field of it missing or of another shape. A page in hand
+  stands through any of these.
+- **Where none exists**, a session the watch holds no log of
+  (`no-session`), the row says "not counted" and its drawer that the
+  spend watch holds no log of this cell, naming the cell's machine
+  where that is another: the watch here answers of the logs it was
+  brought, and the one there isn't asked from here. Never "…", and
+  never nothing as a number.
+- **On a shared screen no amount is said**: not a turn's, not the
+  median or the 95th, in no `side`, drawer or copy. The watch's ask has
+  no quiet form, so the daemon leaves each out. When, which model, how
+  many tokens and the cache gone cold stay.
+
+`realm.json` says what the watch answered as `turns`: the cell's
+`address`, pi's id for its `session`, and the watch's `answer` whole,
+as held once the launcher has shown the place. No case asks the
+watch's own `serve`, which refuses this ask (`not-answering`): the
+cases of the asking stand on a stand-in socket that answers this shape
+(`cell_turns/asked_tests.rs`).
 
 ## Networks
 

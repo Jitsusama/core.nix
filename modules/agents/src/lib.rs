@@ -78,6 +78,7 @@
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cell_spend`: what one cell spent, the watch's word or its own floor, for its page and row.
 //! - `day_figures`: a cell's own, its runs and a turn, as the watch's book of today keeps them.
+//! - `cell_turns`: a cell's model calls one by one, asked of the spend watch as their place shows.
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
@@ -147,6 +148,7 @@ pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;
 pub mod cell_traffic;
+pub mod cell_turns;
 pub mod cell_uses;
 pub mod cells;
 pub mod cells_place;

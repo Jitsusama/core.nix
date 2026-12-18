@@ -1827,6 +1827,71 @@
     }
   },
   "busy": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
+  "turns": {
+    "address": "TIDE01",
+    "session": "s-tide01",
+    "answer": {
+      "id": 1,
+      "turns": [
+        {
+          "at": 1797249480000,
+          "model": "claude-opus-4-7",
+          "kind": "agent",
+          "budget": "proxy",
+          "dollars": 0.0834,
+          "estimated": true,
+          "tokens": { "input": 12, "output": 840, "cache_read": 148200, "cache_write": 2100 }
+        },
+        {
+          "at": 1797249300000,
+          "model": "claude-opus-4-7",
+          "kind": "agent",
+          "budget": "proxy",
+          "dollars": 0.9712,
+          "estimated": true,
+          "tokens": { "input": 30, "output": 1200, "cache_read": 0, "cache_write": 151000 }
+        },
+        {
+          "at": 1797247800000,
+          "model": "claude-haiku-4-5-20251001",
+          "kind": "side:watchdog",
+          "budget": "proxy",
+          "dollars": 0.0031,
+          "estimated": true,
+          "tokens": { "input": 900, "output": 60, "cache_read": 0, "cache_write": 0 }
+        },
+        {
+          "at": 1797247800000,
+          "model": "claude-haiku-4-5-20251001",
+          "kind": "side:titles",
+          "budget": "proxy",
+          "dollars": 0.0112,
+          "estimated": true,
+          "tokens": { "input": 2400, "output": 90, "cache_read": 0, "cache_write": 0 }
+        },
+        {
+          "at": 1797246000000,
+          "model": "claude-opus-4-7",
+          "kind": "compaction",
+          "budget": "proxy",
+          "dollars": 0.4219,
+          "estimated": true,
+          "tokens": { "input": 180000, "output": 3000, "cache_read": 0, "cache_write": 0 }
+        },
+        {
+          "at": 1797244200000,
+          "model": "claude-opus-4-7",
+          "kind": "agent",
+          "budget": "plan",
+          "dollars": 0.0,
+          "estimated": false,
+          "tokens": { "input": 8, "output": 410, "cache_read": 96000, "cache_write": 900 }
+        }
+      ],
+      "more": true,
+      "over": { "since": 1796731200000, "count": 212, "median": 0.0796, "p95": 0.6144 }
+    }
+  },
   "starts": {
     "stopped": false
   }

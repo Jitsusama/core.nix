@@ -107,6 +107,7 @@ fn help() -> Help {
         .option("--to-do SOCKET", "the to-do daemon's")
         .option("--windows SOCKET", "the windows daemon's")
         .option("--spend FILE", "spend-watch's collection")
+        .option("--spend-socket SOCKET", "spend-watch's, for a cell's turns")
         .option("--orchestrators FILE", "the harness's orchestrators")
         .option("--restore FILE", "the sessions there are to reopen")
         .option("--kept FILE", "what was said of those, its own")
@@ -146,6 +147,7 @@ struct Args {
     to_do: PathBuf,
     windows: PathBuf,
     spend: PathBuf,
+    spend_socket: Option<PathBuf>,
     orchestrators: PathBuf,
     restore: PathBuf,
     kept: PathBuf,
@@ -185,6 +187,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         to_do: needed("--to-do")?,
         windows: needed("--windows")?,
         spend: needed("--spend")?,
+        spend_socket: named("--spend-socket"),
         orchestrators: needed("--orchestrators")?,
         restore: needed("--restore")?,
         kept: needed("--kept")?,
@@ -499,9 +502,16 @@ fn hear(
 }
 
 /// The inputs as the daemon starts: what it keeps read from its own
-/// files, or from the shell's where it has kept none yet.
-fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> Inputs {
+/// files, or from the shell's where it has kept none yet, with the map
+/// it was told of and what holds a cell's model calls as `given`.
+fn started(
+    words: Words,
+    paths: &Paths,
+    kept: (Keeping, wants::kept::Kept),
+    given: (Option<String>, Arc<agents::cell_turns::Kept>),
+) -> Inputs {
     let (starts, kept_wants) = kept;
+    let (map, turns) = given;
     // What the reading of the wants put off left out is said here, the
     // once it is read: nothing else tells why one he put off rang again.
     let put_off = paths.kept.with_file_name(wants::PUT_OFF_FILE);
@@ -534,6 +544,9 @@ fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> I
         kept_wants,
         rehearsals: Rehearsals::read(&paths.kept.with_file_name(wants::rehearsed::FILE)),
         starts,
+        // Told of no map, or of an empty one, it offers none to open.
+        map: map.filter(|map| !map.is_empty()),
+        turns,
         ..Inputs::default()
     }
 }
@@ -604,6 +617,22 @@ fn answered_by(
     (shared, asks, pressed)
 }
 
+/// Has a cell's model calls asked of the spend watch's own socket on
+/// this machine, as the launcher shows their place, and gives what
+/// holds its answers for the makings to read. The loop is woken, as
+/// that moves, by word that no file landed, which is nobody's doing
+/// and lifts nothing.
+fn calls_asked(
+    asks: &asks::Asks,
+    socket: Option<PathBuf>,
+    to: mpsc::Sender<Heard>,
+) -> Arc<agents::cell_turns::Kept> {
+    let calls = Arc::<agents::cell_turns::Kept>::default();
+    let stir = move || drop(to.send(Heard::Files(Vec::new())));
+    (asks.in_view()).pricing(socket, Arc::clone(&calls), stir);
+    calls
+}
+
 /// Serves the rows until the sources it hears from are gone.
 ///
 /// # Errors
@@ -646,6 +675,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
+    let calls = calls_asked(&asks, args.spend_socket.clone(), to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
     // Borrowed, and the loop's ear kept below, for handing the node his
@@ -675,9 +705,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         shells: args.shells,
     };
     follow_files(&paths, to.clone())?;
-    let mut inputs = started(words, &paths, keeps);
-    // Told of no map, or of an empty one, it offers none to open.
-    inputs.map = args.map.filter(|map| !map.is_empty());
+    let inputs = started(words, &paths, keeps, (args.map, calls));
     // Shared for reading, so a search is answered beside the loop as it
     // makes (watching.rs's `holding`); only the weighing writes them.
     let inputs = mycelium.holding(inputs);
