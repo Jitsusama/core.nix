@@ -550,7 +550,7 @@ describe("pi-carry", () => {
 			expect(asked.lines).toEqual([
 				{
 					kind: "failed",
-					why: "Say who carried it and why together, with --by <the address of the orchestrator that ordered it, or the session's own where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
+					why: "Say who carried it and why together, with --by <the address the session goes by, where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
 				},
 			]);
 		}
