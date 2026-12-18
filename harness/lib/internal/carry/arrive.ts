@@ -366,9 +366,11 @@ async function arriveTimed(
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
 			together: ownInRoom(tree, here, from) || cut.has(tree),
+			// A room's shared trees stay eight together, however many are cut.
+			atMost: cut.has(tree) ? undefined : TREES_AT_ONCE,
 			work: () => turn(bring(tree)),
 		})),
-		TREES_AT_ONCE,
+		Math.max(TREES_AT_ONCE, cut.size),
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");
