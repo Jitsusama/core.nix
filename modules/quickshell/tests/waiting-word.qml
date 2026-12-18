@@ -232,18 +232,17 @@ QtObject {
             due.map(one => one.item.back),
             [{ how: "done", at, anew: false, changed: ["steps"] }]);
         const dueRings = tended(begun.memory, due, [], whole, at + hour);
-        expect("with its time come it rings once",
-            [dueRings.lines, Word.owes(dueRings.memory, due[0].id, due[0].item)],
-            [[`${cable} waits again, asking otherwise than the person's done was given on: its`
-                + " steps (d), a changed ask, so it rings once"], true]);
         const untimed = drawn([folder({ steps: ["Call first"] })], done).map(row);
         const early = [tended(begun.memory, due, [], whole, at + 60 * 1000),
             tended(begun.memory, untimed, [], whole, at + hour)];
-        expect("with its time still to come, or none named, it rings once all the same",
-            [early.map(one => one.lines), Word.owes(early[0].memory, due[0].id, due[0].item),
-                Word.owes(early[1].memory, untimed[0].id, untimed[0].item)],
-            [[0, 1].map(() => [`${cable} waits again, asking otherwise than the person's done was`
-                + " given on: its steps (d), a changed ask, so it rings once"]), true, true]);
+        expect("it is owed a bell with its time come, still to come, or none named",
+            [Word.owes(dueRings.memory, due[0].id, due[0].item),
+                Word.owes(early[0].memory, due[0].id, due[0].item),
+                Word.owes(early[1].memory, untimed[0].id, untimed[0].item)], [true, true, true]);
+        expect("and the journal is told so of each",
+            [dueRings].concat(early).map(one => one.lines),
+            [0, 1, 2].map(() => [`${cable} waits again, asking otherwise than the person's done`
+                + " was given on: its steps (d), a changed ask, so it rings once"]));
         // A put-off he gives on a done that came back by its ask is
         // the later of his two words, so it is his word: read past, his
         // press would be taken and the row stay where it was.
