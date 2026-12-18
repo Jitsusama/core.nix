@@ -140,13 +140,14 @@ fn another(commit: &str, main: &str, fields: usize, commits: usize) -> String {
 
 /// Whether `commit`'s commits past `main` let it merge, by what git
 /// reads: `brought`, how many they are; `fields`, their author's and
-/// committer's addresses, a line each; `mains`, those of main's last
-/// commits that are not merges. What is told of a head that may, and
-/// the refusal of one that may not.
+/// committer's addresses, a line each, and then those of the merges
+/// among them alone; `mains`, those of main's last commits that are
+/// not merges. What is told of a head that may, and the refusal of one
+/// that may not.
 pub fn judged(
     (commit, main): (&str, &str),
     brought: usize,
-    fields: &str,
+    (fields, _merges): (&str, &str),
     mains: &str,
 ) -> Result<String, String> {
     if brought == 0 {
@@ -192,6 +193,10 @@ pub fn here(commit: &str, main: &str) -> Result<String, String> {
         .map_err(|error| format!("git's count of {of_head} is no number: {error}"))?;
     let format = "--format=%ae%n%ce";
     let fields = read(&["log", "--no-show-signature", format, &past], &of_head)?;
+    let merges = read(
+        &["log", "--no-show-signature", "--merges", format, &past],
+        &of_head,
+    )?;
     let mains = read(
         &[
             "log",
@@ -203,7 +208,7 @@ pub fn here(commit: &str, main: &str) -> Result<String, String> {
         ],
         "the last commits under origin's main",
     )?;
-    judged((commit, main), brought, &fields, &mains)
+    judged((commit, main), brought, (&fields, &merges), &mains)
 }
 
 #[cfg(test)]
