@@ -542,6 +542,25 @@ describe("a pass over many keeps", () => {
 		expect(again.went.named).toMatchObject([{ at: at.keep.at }]);
 	});
 
+	it("says in the pass's line where its Journey, told it went whole, didn't take the line that it lies there still", async () => {
+		const { at, now } = await twoNamed();
+		chmodSync(join(at.kept, NAME), 0o555);
+
+		const took = await passAt(at, now, {
+			journal: (_record, line) => {
+				if (line.includes("lies there still")) {
+					throw new Error("the hypha is held by another writer");
+				}
+				return true;
+			},
+		});
+		chmodSync(join(at.kept, NAME), 0o755);
+
+		expect(took.went.stayed[0]?.why).toMatch(
+			/^it couldn't be removed whole \(.+\), and a pass after this one names what is left of it; its hypha's Journey, which says it went whole, didn't take the line that it lies there still \(the hypha is held by another writer\)$/,
+		);
+	});
+
 	it("judges the rest where the keeps of one folder can't be read, which stay, said with why", async () => {
 		const { at, other, now } = await twoNamed();
 		chmodSync(join(at.kept, OTHER), 0o000);

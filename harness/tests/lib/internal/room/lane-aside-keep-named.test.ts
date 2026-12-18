@@ -7,7 +7,13 @@
  * that it goes, or the keep stays.
  */
 
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KEPT_FOR_MS } from "../../../../lib/internal/room/lane-aside-keep.ts";
@@ -221,7 +227,7 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		folderWent(at, NOW);
 		const due = NOW + KEPT_FOR_MS;
 		await namedADay(at, due);
-		rmSync(at.record, { recursive: true });
+		renameSync(at.record, `${at.record}.away`);
 
 		const took = await passAt(at, due + NAMED_FOR_MS);
 
@@ -229,10 +235,38 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		expect(took.went.stayed).toEqual([
 			{
 				at: at.keep.at,
-				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there: it stays until that record is kept here again, or its mark is removed, when a pass names it afresh",
+				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there: it stays until that record is kept here again, when a pass takes it, or goes.json in it is removed, when a pass names it afresh",
 			},
 		]);
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
+	});
+
+	it.each([
+		[
+			"is taken by the pass that finds that record kept here again",
+			(at: { record: string }) => renameSync(`${at.record}.away`, at.record),
+			{ gone: 1, named: 0 },
+		],
+		[
+			"is named afresh, with no record to tell, by the pass that finds its mark removed",
+			(at: { keep: { at: string } }) => rmSync(join(at.keep.at, GOES_NOTE)),
+			{ gone: 0, named: 1 },
+		],
+	])("stays so until released: it %s", async (_title, release, counts) => {
+		const at = await keptAside();
+		folderWent(at, NOW);
+		const due = NOW + KEPT_FOR_MS;
+		await namedADay(at, due);
+		renameSync(at.record, `${at.record}.away`);
+		await passAt(at, due + NAMED_FOR_MS);
+		release(at);
+
+		const { went } = await passAt(at, due + NAMED_FOR_MS + 1);
+
+		expect({ gone: went.gone.length, named: went.named.length }).toEqual(
+			counts,
+		);
+		expect(went.stayed).toEqual([]);
 	});
 
 	it("is told nothing of a keep whose mark can't be written: the line that names it waits for the mark", async () => {

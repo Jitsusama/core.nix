@@ -84,8 +84,8 @@ machine reads it, and where its sessions keep the work tool's trees.
   pass; never taken while a folder of its name lies aside, where
   a note fails, or where it changed under the pass that would
   take it; a removal that fails said, the keep lying there still,
-  and tried no further; and what is no keep's own folder never
-  removed.
+  with why where its Journey doesn't take that, and tried no
+  further; and what is no keep's own folder never removed.
 - **`lane-aside-keep-named.test.ts`**: the day such a keep stands
   named before it goes: never taken with no mark a day old, nor
   before twenty-four passes an hour or more apart are counted;
@@ -93,7 +93,8 @@ machine reads it, and where its sessions keep the work tool's trees.
   times allow; and its hypha's Journey, without whose line, or
   where it throws, said with what it threw, or where its record
   can't be told to be kept here or is kept here no more, the keep
-  stays.
+  stays, until that record is kept here again, when it goes, or
+  its mark is removed, when it is named afresh.
 - **`lane-asked-back.test.ts`**: the file of who asked for which
   folder back: a row added for a session that asks, and dropped
   only once its folder lies nowhere a pass keeps one.
