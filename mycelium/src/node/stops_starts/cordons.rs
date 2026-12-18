@@ -12,8 +12,16 @@
 //! hears its machine's record say so
 //! ([`crate::facts::StopsAndStarts::cordons`]). At a later look where
 //! the machine says, in its own record said now, that it has no
-//! heavy run in hand, the emptying is begun ([`super::empties`]). A
-//! machine that doesn't say its runs, or isn't heard, waits.
+//! heavy run in hand, and that it takes this node as its emptier
+//! ([`super::emptied_by`]), the emptying is begun
+//! ([`super::empties`]). A machine that doesn't say its runs, names
+//! another node or none, or isn't heard, waits.
+//!
+//! Which node cordons a machine to empty it is judged apart from
+//! which stops one ([`super::ToEmpty`]), and such a cordon
+//! asks nothing of how the machine is stopped: root's file naming
+//! the machine is what arms an emptying, so a node that holds no
+//! provider's sign-in empties what another node then stops.
 //!
 //! One machine is cordoned to be emptied at a time: while one is,
 //! the node cordons no other so, whichever machine its watch names
@@ -97,7 +105,7 @@ impl<S: Store> Shared<S> {
 
     /// Whether `machine` is cordoned to be stopped where it stands,
     /// as `hands` holds it and the node cordons it still.
-    fn aside(&self, machine: &str, hands: &Hands) -> bool {
+    pub(super) fn aside(&self, machine: &str, hands: &Hands) -> bool {
         hands.aside.holds(machine) && self.demand.cordoned().iter().any(|one| one == machine)
     }
 
@@ -126,7 +134,7 @@ impl<S: Store> Shared<S> {
     /// machine's record to say. A cordon comes off where root's file
     /// names its machine no more, its machine says it is kept, or
     /// the verdict has turned, whether or not the node is the one
-    /// to act. Where it is, and `with`
+    /// to act. Where it is the one to empty, and `with`
     /// says how it empties, a machine its watch would empty is
     /// cordoned, while none is; and a machine cordoned at an earlier
     /// look, not emptied and waiting for its stop, is to be emptied
@@ -153,7 +161,7 @@ impl<S: Store> Shared<S> {
             };
             self.cordons_no_more(&machine, why, hands, folder).await;
         }
-        let asked = match with.filter(|_| line.acts) {
+        let asked = match with.filter(|_| line.to_empty.empties) {
             Some(with) => {
                 self.cordons_or_empties(line, may, (lands, with), hands, folder)
                     .await
@@ -168,7 +176,9 @@ impl<S: Store> Shared<S> {
     /// `line`: none where no machine is cordoned to be emptied,
     /// when the one its watch would empty is cordoned instead, and
     /// none while the machine cordoned waits for its stop, says a
-    /// heavy run in hand or was emptied inside twenty minutes. A
+    /// heavy run in hand, doesn't name this node as its emptier in
+    /// its own record said now, or was emptied inside twenty
+    /// minutes. A
     /// machine cordoned to be stopped where it stands is one to
     /// empty only once its watch would empty it.
     async fn cordons_or_empties(
@@ -189,12 +199,12 @@ impl<S: Store> Shared<S> {
         };
         hands.aside.forget(&machine);
         let waits = hands.emptied.holds(&machine) || !self.none_in_hand(&machine);
-        if waits || !hands.emptying.begin(&machine, Instant::now()) {
+        let unnamed = !self.names_this_node(&machine);
+        if waits || unnamed || !hands.emptying.begin(&machine, Instant::now()) {
             return None;
         }
         said!("empties {machine}, which it cordons and which says no heavy run in hand");
         Some(Asked {
-            outside: outside(&machine),
             with,
             to: lands.iter().find(|one| **one != machine).cloned(),
             machine,
@@ -202,12 +212,13 @@ impl<S: Store> Shared<S> {
     }
 
     /// Cordons `machine`, which a look would empty or stop as `to`
-    /// says, at its instant, where it is this node's to stop,
-    /// `outside` being what the arming file says of one its book
-    /// doesn't hold, and keeps a line of it in `folder`. One that
-    /// isn't the node's to stop is left as it is, a line kept of
-    /// why, and judged again no sooner than such an act is begun
-    /// again. None is cordoned while an act of its kind is under way
+    /// says, at its instant, and keeps a line of it in `folder`:
+    /// one to stop where it is this node's to stop, `outside` being
+    /// what the arming file says of one its book doesn't hold, and
+    /// one to empty where the node may empty it
+    /// ([`Self::empties_it`]). One that isn't is left as it is, a
+    /// line kept of why, and judged again no sooner than such an
+    /// act is begun again. None is cordoned while an act of its kind is under way
     /// or inside twenty minutes of this machine's last.
     async fn cordons(
         &self,
@@ -226,10 +237,14 @@ impl<S: Store> Shared<S> {
         if !acting.begin(machine, now) {
             return;
         }
-        let ours = self.how_to_stop(machine, outside.as_ref()).await;
+        let ours = if stops {
+            (self.how_to_stop(machine, outside.as_ref()).await).map(|_| ())
+        } else {
+            self.empties_it(machine)
+        };
         let at = Timestamp::now().to_string();
         let line = match ours {
-            Ok(_) => {
+            Ok(()) => {
                 acting.let_go();
                 self.demand.cordon(machine, WHY);
                 let then = if stops {

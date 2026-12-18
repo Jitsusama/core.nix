@@ -21,6 +21,7 @@ mod attended;
 mod booted;
 mod built_from;
 mod declares;
+mod emptied_by;
 mod hardware;
 mod keeps_unattended;
 mod kept_as_said;
@@ -576,29 +577,21 @@ pub struct Machine {
     )]
     pub waited: Option<Box<Waited>>,
     /// Which machine made it, as its node reads for itself from the
-    /// record laid as the machine was made: unknown where that node
-    /// shares nothing, keeps no such record, can't read it, or kept it
-    /// on the first word of an end that said it made it, and from a
-    /// node too old to say. It is the machine's own word, as all it
-    /// says of itself is, and tells one thing alone: a worker that
-    /// says the maker a node reads as its own is a machine beside that
-    /// node, which may begin an agent's lane there in the agent fence
-    /// its record declares. It is no reason to believe anything else
-    /// of the machine, and nothing of a person's goes by it. A record
-    /// put back as ready by a new link says none until its node says
-    /// the machine again ([`crate::store::reached`]), and measuring
-    /// leaves it unknown. A word that is no machine's name reads as
-    /// none.
+    /// record laid as it was made ([`made_by`], which says where it
+    /// is unknown). A word that is no machine's name reads as none.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "made_by::heard"
     )]
     pub made_by: Option<String>,
-    /// The machine whose node it takes as the one that empties it:
-    /// its own node's word alone, none otherwise. No record keeps
-    /// it yet.
-    #[serde(skip)]
+    /// The machine whose node it takes as the one that empties it
+    /// ([`emptied_by`]): its own node's word alone, none otherwise.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "emptied_by::heard"
+    )]
     pub emptied_by: Option<String>,
     /// How much each of its own cells that holds a subject talked
     /// lately, by the address a session is reached at, in capitals:

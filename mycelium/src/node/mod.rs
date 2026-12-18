@@ -12807,7 +12807,7 @@ impl<S: Store> Shared<S> {
         // Whether the person is at it, where the node is told the
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
-        here.stops_and_starts = self.stops_starts.said();
+        self.says_who_acts(&mut here);
         self.demand.saying_waits(here)
     }
 

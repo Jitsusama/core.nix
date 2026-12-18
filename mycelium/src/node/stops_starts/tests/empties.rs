@@ -13,7 +13,7 @@ use jiff::Timestamp;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::acts::{osprey, outside, skiff_beside_osprey, skiff_that_made_osprey};
+use super::acts::{osprey, skiff_beside_osprey, skiff_that_made_osprey};
 use super::armed::{folder, lay, me, mode};
 use crate::balance::{Load, Pack, Reading, moves};
 use crate::declared::Effect;
@@ -25,7 +25,6 @@ use crate::node::stops_starts::empties::{
     emptying_as, landings, stayed,
 };
 use crate::placement::CORDONED;
-use crate::store::Store as _;
 
 /// The file under `dir` that would say how a node empties, in a
 /// folder held as root's would be.
@@ -97,12 +96,11 @@ pub(super) fn cordoned(skiff: &crate::node::Shared<crate::store::memory::Memory>
     })
 }
 
-/// What is asked of an emptying of osprey, a make of the book, with
-/// `with`, its sessions to land on tern.
+/// What is asked of an emptying of osprey with `with`, its sessions
+/// to land on tern.
 fn asked(with: With) -> Asked {
     Asked {
         machine: "osprey".to_owned(),
-        outside: None,
         with,
         to: Some("tern".to_owned()),
     }
@@ -478,13 +476,15 @@ async fn a_program_that_ends_badly_leaves_the_cordon_and_says_its_last_words() {
     );
 }
 
-// Nothing is moved off a machine that isn't this node's to stop,
-// nor off one with nowhere for its sessions to land: the program
-// isn't run and no work is kept off the machine.
+// Nothing is moved off a machine that keeps copies, which is no
+// node's to stop or to empty, nor off one with nowhere for its
+// sessions to land: the program isn't run and no work is kept off
+// the machine.
 #[tokio::test]
 async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 0), "exit 0");
+    skiff.store.tell_copies(Some("osprey"));
     let folder = looks(dir.path());
     let held = || (Acting::default(), Emptied::default());
     let with = program(dir.path(), "exit 0");
@@ -494,7 +494,7 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
     let line = kept_line(&folder);
     assert!(
         line["ended"]["not_ours"].is_string(),
-        "its book holds no make of it, and the file says no place: {line}"
+        "it keeps copies of the hyphae skiff shares: {line}"
     );
     assert_eq!(
         kept_lines(&folder).len(),
@@ -504,13 +504,10 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
     fs::remove_dir_all(&folder).expect("the folder goes");
     let folder = looks(dir.path());
     let nowhere = Asked {
-        outside: Some(outside()),
         to: None,
         ..asked(with)
     };
-    let mut said = osprey(Some(0), 0, 0);
-    said.made_by = Some("skiff".to_owned());
-    skiff.store.put_machine(&said).expect("osprey is kept");
+    skiff.store.tell_copies(None);
     skiff
         .clone()
         .asks_empty(nowhere, held(), folder.clone())
