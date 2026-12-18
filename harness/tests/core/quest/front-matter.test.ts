@@ -134,7 +134,7 @@ describe("on the loaded quest", () => {
 		expect(setLoadedKind(s, "subquest")).toEqual({
 			ok: false,
 			guidance:
-				"A ramus needs a leading hypha to rank within; rebranch it under one first.",
+				"Nothing was changed: a ramus needs a leading hypha to rank within, and this hypha has none. Name one as `leading` in the same call.",
 		});
 		expect(questOnDisk(dir).kind).toBe("quest");
 	});

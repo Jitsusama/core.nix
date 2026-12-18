@@ -51,6 +51,16 @@ describe("the quest tool's declaration", () => {
 		);
 	});
 
+	// A sprouted cell that read «germinate: … rebranch: …» beside a
+	// reclassify it was told to make named the leading hypha anyway and
+	// was refused for having none: 5 times in 5 sessions on one machine
+	// on 18 December 2026. Reclassify takes it now, and says so here.
+	it("says a reclassify to a ramus takes its leading hypha", () => {
+		expect(said("leading")).toContain(
+			"germinate, reclassify: a ramus's leading hypha.",
+		);
+	});
+
 	// A cell that read the declaration to add a section to a README read
 	// only «the heading to replace or add», gave a heading of its own and
 	// learned the four a README gains by being refused, on 17 December

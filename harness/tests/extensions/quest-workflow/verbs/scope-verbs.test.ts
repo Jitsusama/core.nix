@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outside-writes.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { keptCall } from "../../../../extensions/quest-workflow/wiring/tool.ts";
 import { defaultWorkspaceRoot } from "../../../../extensions/quest-workflow/workspace.ts";
 import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
@@ -24,7 +25,13 @@ import {
 } from "../../../../lib/refs/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { registerDraftProvider } from "../../../support/stub-provider.ts";
-import { createEnvGuard, fakeCtx, journeyOf, succeeded } from "../_helpers.ts";
+import {
+	createEnvGuard,
+	fakeCtx,
+	journeyOf,
+	refused,
+	succeeded,
+} from "../_helpers.ts";
 
 let tmpRoot: string;
 
@@ -159,6 +166,99 @@ describe("reclassify verb", () => {
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unreachable");
 		expect(result.guidance).toMatch(/leading hypha/i);
+		// It ends on the way a session can take, in the call it just made.
+		expect(result.guidance).toMatch(/`leading`[^.]*same call\.$/);
+	});
+});
+
+/** A field of a hypha's front matter, as its README holds it. */
+function fieldAt(path: string, key: string): string {
+	const line = readFileSync(path, "utf8")
+		.split("\n")
+		.find((l) => l.startsWith(`${key}:`));
+	return (line ?? "").replace(`${key}:`, "").trim();
+}
+
+/** `hypha reclassify` to a ramus naming a leading hypha, as a session says it. */
+function asRamusOf(state: ReturnType<typeof buildState>, leading: string) {
+	return act(state, keptCall({ action: "reclassify", kind: "ramus", leading }));
+}
+
+// Five sprouted sessions on one machine in a day, each told to make its
+// own hypha a ramus under its asker's, named the kind and the leading
+// hypha in one call and were refused for having no leading hypha.
+describe("reclassify to a ramus naming its leading hypha", () => {
+	it("takes the leading hypha and the kind in the one call", async () => {
+		const state = buildState();
+		const leader = await createQuest(state, "Leader");
+		const { path } = await loadedAsQuest(state);
+
+		const result = await asRamusOf(state, leader.id);
+
+		expect(succeeded(result).message).toContain("is now a ramus");
+		expect(fieldAt(path, "kind")).toBe("subquest");
+		expect(fieldAt(path, "parent")).toBe(leader.id);
+		expect(journeyOf(dirname(path))).toContain(`Rebranched to ${leader.id}.`);
+	});
+
+	it("is put back whole by one undo: kind, leading and rank", async () => {
+		const state = buildState();
+		const leader = await createQuest(state, "Leader");
+		// Two already under the leader hold the rank the mover comes with.
+		for (const title of ["First", "Second"]) {
+			await act(state, { action: "create", title, parent: leader.id });
+		}
+		const { id, path } = await loadedAsQuest(state);
+		const rank = fieldAt(path, "rank");
+		succeeded(await asRamusOf(state, leader.id));
+		expect(fieldAt(path, "rank")).not.toBe(rank);
+
+		succeeded(await act(state, { action: "undo", id }));
+
+		expect(fieldAt(path, "kind")).toBe("quest");
+		expect(fieldAt(path, "parent")).toBe("null");
+		expect(fieldAt(path, "rank")).toBe(rank);
+	});
+
+	it("moves one that is a ramus already under the leading hypha named", async () => {
+		const state = buildState();
+		const leader = await createQuest(state, "Leader");
+		const other = await createQuest(state, "Other");
+		const { path } = await loadedAsQuest(state);
+		succeeded(await asRamusOf(state, leader.id));
+
+		const result = await asRamusOf(state, other.id);
+
+		expect(succeeded(result).message).toContain("already a ramus");
+		expect(fieldAt(path, "parent")).toBe(other.id);
+	});
+
+	it("refuses as rebranch does, changing nothing", async () => {
+		const state = buildState();
+		const { id, path } = await loadedAsQuest(state);
+		const under = await act(state, {
+			action: "create",
+			title: "Under",
+			parent: id,
+		});
+		const below = (succeeded(under).details as { id: string }).id;
+		const unheld = "QEST-20260604-GONE99";
+
+		for (const [leading, why] of [
+			[unheld, /GONE99 not found/],
+			[id, /its own parent/],
+			[below, /would form a cycle/],
+		] as const) {
+			const refusal = refused(await asRamusOf(state, leading)).guidance;
+			expect(refusal).toContain("Nothing was changed: ");
+			expect(refusal).toMatch(why);
+		}
+
+		expect(fieldAt(path, "kind")).toBe("quest");
+		expect(fieldAt(path, "parent")).toBe("null");
+		expect(refused(await act(state, { action: "undo", id })).guidance).toMatch(
+			/Nothing to undo/,
+		);
 	});
 });
 

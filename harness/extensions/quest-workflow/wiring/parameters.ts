@@ -34,7 +34,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	leading: Type.Optional(
 		Type.String({
 			description:
-				"germinate: the leading hypha a ramus branches from. rebranch: the new one, or `null` for none.",
+				"germinate, reclassify: a ramus's leading hypha. rebranch: the new one, or `null` for none.",
 		}),
 	),
 	kind: Type.Optional(
