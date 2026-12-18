@@ -203,6 +203,15 @@ impl<S: Store> Shared<S> {
         holds
     }
 
+    /// The carry each claim laid on a hold here names.
+    pub(in crate::node) fn carries_claimed(&self) -> Vec<String> {
+        let holds = crate::hold::held(&self.held).into_iter();
+        holds
+            .filter_map(|held| claimed::laid(&self.held, &held.id))
+            .map(|claim| claim.carry)
+            .collect()
+    }
+
     /// The hold here claimed for a carry of `session`, where one
     /// is: the mark names the carry by its session and when it was
     /// ordered.
