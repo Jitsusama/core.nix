@@ -22,7 +22,7 @@ use serde::Serialize;
 use super::exchange::{
     Carries, Places, beside_carries, home_from_a_reader, is_attachment, too_large_for_worker,
 };
-use super::ledger::{part::Column, shared_of, stretches::ByKey};
+use super::ledger::{shared_of, stretches::ByKey};
 use super::settle::State;
 use super::version::Standing;
 use crate::client::Client;
@@ -36,6 +36,7 @@ mod landing;
 mod named;
 mod woken;
 
+use above::{README, above_for, held_there};
 pub use landing::Bound;
 use named::withheld;
 
@@ -258,52 +259,6 @@ pub fn awaited(
     Ok(files)
 }
 
-/// The quests above `quest` whose READMEs a wait for `to` may count:
-/// those last kept for `to`, given the quest to write or as a session,
-/// that the line read alone serves it now ([`Places::above_served`]) and
-/// this machine shares still, whatever a look of its link can list, and
-/// where none is kept those the READMEs here name ([`Places::above`]).
-/// [`reach`] counts either once, as its wait begins, and asks at each look.
-fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
-    if places.above_given(to, quest).is_empty() {
-        return places.above(quest);
-    }
-    let ledgers = places.ledgers();
-    let served = places.above_served(to, quest).into_iter();
-    served.filter(|above| ledgers.shares(above)).collect()
-}
-
-/// A quest's README, by its key.
-const README: &str = "record/README.md";
-
-/// What `to` last said it holds of `quest`, if it said it shares it or,
-/// a worker given it, that it holds it ([`super::ledger::Ledger::read`]),
-/// and of the READMEs of the quests above it, keyed as [`awaited`] keys
-/// them.
-fn held_there(
-    places: &Places,
-    quest: &str,
-    to: &str,
-    above: bool,
-) -> io::Result<Option<BTreeMap<String, State>>> {
-    let theirs = |id: &str| -> io::Result<Option<Column<State>>> {
-        let mut ledger = places.ledgers().hold(id)?.ledger;
-        Ok(ledger.theirs.remove(to).or_else(|| ledger.read.remove(to)))
-    };
-    let Some(mut files) = theirs(quest)?.map(BTreeMap::from) else {
-        return Ok(None);
-    };
-    if !above {
-        return Ok(Some(files));
-    }
-    for parent in above_for(places, quest, to) {
-        if let Some(readme) = theirs(&parent)?.and_then(|mut held| held.remove(README)) {
-            files.insert(format!("{parent}/{README}"), readme);
-        }
-    }
-    Ok(Some(files))
-}
-
 /// The keys of `here` that `there` doesn't hold at that version or newer.
 #[must_use]
 pub fn lacking(here: &BTreeMap<String, State>, there: &impl ByKey<State>) -> Vec<String> {
@@ -343,7 +298,9 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &impl ByKey<State>) -> Vec
 /// named as withheld and not waited for. One given the quest only to
 /// read is waited for neither its scratch nor an attachment past
 /// [`READER_LARGEST`](super::exchange::READER_LARGEST), unless it was
-/// sent the quest's attachments whole, which are then waited for.
+/// sent the quest's attachments whole, which are then waited for. A
+/// worker given a session is waited for no README above that it holds
+/// another copy of, which is named and not counted ([`above::behind`]).
 pub fn reach(
     places: &Places,
     quest: &str,
@@ -367,8 +324,7 @@ pub fn reach(
         let waited = watching.waited();
         // Those kept for its gift are served a worker alone, so of an
         // end this machine's node holds as none a wait counts none.
-        let kept = kept && watching.worker(to);
-        let above = kept || !watching.withholds_above(to);
+        let above = (kept && watching.worker(to)) || !watching.withholds_above(to);
         // The link sends a worker no large scratch file no carry names,
         // and of a quest it only reads neither a large attachment nor
         // its scratch, so a wait that counted one would read behind for
@@ -384,6 +340,7 @@ pub fn reach(
         let handed = lacks.iter().any(|key| beside_carries(key));
         let handed = handed && (worker || watching.worker(to));
         let (lacks, spent, cut) = named::lacked(places, quest, to, (lacks, here), handed)?;
+        let (lacks, spent, behind) = above::behind(places, (quest, to), (lacks, spent))?;
         let until = bound.looked(lacks.len(), waited);
         let (withheld, withheld_in_all, larger_than) = withheld(worker, &counted, theirs.as_ref());
         let reached = |reason: Option<Reason>, why: Option<String>| Reached {
@@ -402,7 +359,7 @@ pub fn reach(
             larger_than,
             cut: cut.clone(),
             heavy: counted.heavy.among(here),
-            above_behind: Vec::new(),
+            above_behind: behind.clone(),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
