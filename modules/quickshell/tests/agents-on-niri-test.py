@@ -8260,12 +8260,15 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
             "ref": "core.nix#6052",
             "what": "A Rest Reads Nothing",
             "person": f"{rested} It stays to try.",
+            # Said as one to try: said after the daemon started, one of no kind asks nothing.
+            "noticeKind": "interest",
         },
         {
             "at": landed.isoformat(),
             "ref": "core.nix#6053",
             "what": "A Return Reads",
             "person": f"{pressed} It goes to History.",
+            "noticeKind": "interest",
         },
     ]
     lay("RESTED", "Resting Quest", {"state": "listening", "busy": False, "landings": landings})
