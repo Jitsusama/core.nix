@@ -231,6 +231,18 @@ let
   carriesIn =
     account:
     lib.hasInfix "--eases-carry" (toString account.systemd.user.services.mycelium.Service.ExecStart);
+  # A source's shapes and fields as a machine says them, less what it
+  # says of itself in sentences, which a check of their own holds
+  # (mycelium-sources-say-what-they-are); none where none is said.
+  grammarOf =
+    source:
+    if source == null then
+      null
+    else
+      removeAttrs source [
+        "about"
+        "means"
+      ];
   # A mycelium source as a machine overriding core's input might have it,
   # from tests/stale-mycelium, whose README says what each holds, under a
   # revision naming it. Its package is never built, since the node's
@@ -7242,6 +7254,138 @@ onLinux {
           }
       );
 
+  # A source may say what it is in sentences, `about` and `means`, which
+  # the node says back to a cell that asks what it may sense, so a source
+  # new to a machine explains itself there. They reach the node's table,
+  # and what a made machine may say, only where the source says one and
+  # the node reads them: a table from before them is written as it was,
+  # and a node from before them, which takes no table that says either,
+  # is given the table it reads. The node holds each to a bound and to
+  # one line of plain text and shuts every unit over one past it, so
+  # each is refused here, naming its source. Each source core's own
+  # readers say tells what it is and what every field of it holds.
+  mycelium-sources-say-what-they-are =
+    holds "mycelium-sources-say-what-they-are"
+      "A source that says `about` or `means` isn't written with them into the table its node is given or into what a made machine may say, a node built before it read them is given either, a sentence at its bound or of letters beyond ASCII is refused, one that is empty, past its bound, of more than a line, of a control character or of what is no field of its source isn't refused by an assertion naming the source, or a source core's own readers say doesn't say what it is and what each of its fields holds."
+      (
+        let
+          opened = {
+            open = [ "threads/harbour/channels" ];
+            fenced = [ ];
+            unfenced = [ ];
+          };
+          threads = {
+            units = [
+              [
+                [ "harbour" ]
+                [ "channels" ]
+                "id"
+              ]
+            ];
+            fields = {
+              latest = "stamp";
+              replies = "count";
+            };
+          };
+          sentences = {
+            about = "A channel's threads: threads/harbour/channels/ID is one thread, «as it is».";
+            means.replies = "How many replies the thread has.";
+          };
+          said = sources: {
+            senses = opened // {
+              inherit sources;
+            };
+          };
+          told = said { threads = threads // sentences; };
+          machine = bareNixos [
+            self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = both // told; }
+          ];
+          words = service: lib.splitString " " (toString service.Service.ExecStart);
+          given =
+            at:
+            let
+              started = words at.systemd.user.services.mycelium;
+            in
+            builtins.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
+          holding = table: "${machine.pkgs.writeText "mycelium-senses.json" (builtins.toJSON table)}";
+          made = settings: (linux (both // settings)).jitsusama.mycelium.madeSenses;
+          # The account of a machine whose nodes start as a mycelium from
+          # before a source's sentences.
+          before = settings: withoutAs (both // settings);
+          # Whether a machine whose source says `part` beside its shapes
+          # and fields is refused by the assertion that names the source.
+          refused =
+            part:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.senses.sources says what mycelium takes no table" check.message
+              && lib.hasInfix "threads says of itself or of a field a sentence mycelium takes none of" check.message
+            ) (linux (both // said { threads = threads // part; })).assertions;
+          letters = count: lib.concatStrings (lib.genList (_: "a") count);
+          # Whether the source a machine says by `name` tells what it is
+          # and what each of its fields holds.
+          explains =
+            at: name:
+            let
+              source = at.jitsusama.mycelium.senses.sources.${name};
+            in
+            source.about != null && lib.attrNames source.means == lib.attrNames source.fields;
+        in
+        given (account machine) == holding (opened // { sources.threads = threads // sentences; })
+        && made told == opened // { sources.threads = threads // sentences; }
+        # One of the two said alone is written alone.
+        &&
+          (made (said {
+            threads = threads // {
+              inherit (sentences) about;
+            };
+          })).sources.threads == threads
+          // {
+            inherit (sentences) about;
+          }
+        &&
+          (made (said {
+            threads = threads // {
+              inherit (sentences) means;
+            };
+          })).sources.threads == threads
+          // {
+            inherit (sentences) means;
+          }
+        # A node from before them is given the table it would be were
+        # none said, and a made machine's is told the same.
+        &&
+          given (before told) == given (
+            before (said {
+              inherit threads;
+            })
+          )
+        && (before told).jitsusama.mycelium.madeSenses == opened // { sources = { inherit threads; }; }
+        # Each bound's upper edge is taken.
+        && !refused sentences
+        && !refused { about = letters 480; }
+        && !refused { means.latest = letters 240; }
+        # No byte, one past the bound, a second line, a control character
+        # of one byte and one written in two, and what is no field.
+        && lib.all refused [
+          { about = ""; }
+          { about = letters 481; }
+          { about = "one line\nand another"; }
+          { about = "a tab\tin it"; }
+          { about = "a next line${builtins.fromJSON ''"\u0085"''}in it"; }
+          { means.latest = ""; }
+          { means.latest = letters 241; }
+          { means.latest = "one line\nand another"; }
+          { means.newest = "The newest reply."; }
+        ]
+        && explains refsReading "refs"
+        && explains typedReading "typed"
+        && explains runsReading "runs"
+        && explains spendReading "spend"
+      );
+
   # What reads each host's changes is the machine's to say, in a shape the
   # repositories built on core set, so the shape is held: a host names its
   # programs and may name a credential and how often it is read, a round is
@@ -7821,7 +7965,7 @@ onLinux {
       realmless = linux (worded // { senses.unfenced = [ "typed/kestrel" ]; });
       onMac = mac (both // worded // { senses.unfenced = [ "typed/kestrel" ]; });
       warned = at: lib.filter (lib.hasInfix "the lines typed are read for cells only") at.warnings;
-      source = at: at.jitsusama.mycelium.senses.sources.typed or null;
+      source = at: grammarOf (at.jitsusama.mycelium.senses.sources.typed or null);
       hasReader =
         home:
         home.systemd.user.services ? sense-reader-typed
@@ -7943,7 +8087,7 @@ onLinux {
       };
       onMac = mac (both // road // { senses.open = [ "runs/hand" ]; });
       older = name: settings: named (road // settings // { nodeFrom = standIn name; });
-      source = at: at.jitsusama.mycelium.senses.sources.runs or null;
+      source = at: grammarOf (at.jitsusama.mycelium.senses.sources.runs or null);
       warned = home: lib.any (lib.hasInfix "so no run is sensed by its name here") home.warnings;
       hasReader =
         home:
@@ -8355,7 +8499,7 @@ onLinux {
       ]);
       onMac = mac (both // worded // { senses.open = [ "spend/kestrel" ]; });
       warned = at: lib.filter (lib.hasInfix "spend is read for cells only") at.warnings;
-      source = at: at.jitsusama.mycelium.senses.sources.spend or null;
+      source = at: grammarOf (at.jitsusama.mycelium.senses.sources.spend or null);
       hasReader =
         home:
         home.systemd.user.services ? sense-reader-spend
