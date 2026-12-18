@@ -465,7 +465,6 @@ rmdir "${home}"/locked*
 # patterns left it out: each is carried with no bound held to it, and
 # the run says how many. The tar here is the machine's own with that
 # one line said otherwise, which a shell takes from those before it.
-# shellcheck disable=SC2329 # it is run by the machine's shell, which takes it from this one's export.
 tar() {
   if [[ " $* " == *" --totals "* ]]; then
     command tar "$@" 2>&1 | sed 's/^Total bytes written/Gesamtzahl geschriebener Bytes/' >&2
@@ -474,6 +473,8 @@ tar() {
   fi
 }
 export -f tar
+tar --create --file=/dev/null --totals --directory="${home}" note.txt 2>&1 | grep -q "^Gesamtzahl" ||
+  fail "the stand-in for tar says its total as tar does"
 days_pass 2
 sleep 1
 [[ $(fetches) == 0 ]] || fail "the run with totals it can't read failed: $(<"${here}/said")"
