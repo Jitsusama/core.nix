@@ -575,11 +575,10 @@ fn started_by_said(link: &Shared<Memory>, held: &str) -> Value {
 // A cell at home that starts a session on a cloud machine is named
 // its starter by home's book alone: the machine it began on books its
 // maker's relay as the person's and named no starter, so each machine
-// but home read the session as started by nobody (two such sessions
-// of 17 December 2026, each asked by a cell on the person's laptop).
-// Its line keeps the cell its maker's node said asked, so it says
-// that cell as the hold's starter to a link's end that asks, and its
-// book still names none, so nothing weighs the word.
+// but home read the session as started by nobody. Its line keeps
+// the cell its maker's node said asked, so it says that cell as the
+// hold's starter to a link's end that asks, and its book still names
+// none, so nothing weighs the word.
 #[tokio::test]
 async fn a_machine_says_the_cell_its_makers_node_says_asked_a_start_as_its_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");

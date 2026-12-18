@@ -73,12 +73,10 @@ fn said_started(tern: &Shared<Memory>) -> (Option<String>, Value) {
 // starter by its own machine's book alone. The machine the lane began
 // on counted it toward no cell, so its listing and its links said
 // nobody started it, and every machine but the asker's read the lane
-// as nobody's: of 188 session cells of 17 December 2026 read on one
-// worker, 96 named no starter. That machine's line keeps the cell
-// its sibling's node proved asked, so it says that cell: in its
-// listing and to a link's end that asks. Nothing weighs the word:
-// the book names no starter of the hold, so no end, no reopening and
-// no limit goes by it.
+// as nobody's. That machine's line keeps the cell its sibling's node
+// proved asked, so it says that cell: in its listing and to a link's
+// end that asks. Nothing weighs the word: the book names no starter
+// of the hold, so no end, no reopening and no limit goes by it.
 #[tokio::test]
 async fn a_machine_says_the_cell_a_worker_beside_relayed_a_lane_for_as_its_starter() {
     let start = sent_to_tern().await;
@@ -101,6 +99,57 @@ async fn a_machine_says_the_cell_a_worker_beside_relayed_a_lane_for_as_its_start
         tern.starts.starters().of("tern", HELD),
         None,
         "wanted the book to name no starter of it, so nothing weighs the word"
+    );
+}
+
+/// How many findings of idle lanes `tern` has said.
+fn told_idle(tern: &Shared<Memory>) -> usize {
+    let store = &tern.store;
+    let said = store.message_ids(0);
+    let said = said.iter().filter_map(|id| store.message(id));
+    said.filter_map(|body| crate::mesh::message(&body))
+        .filter(|told| told.text.contains("sat idle"))
+        .count()
+}
+
+// The cell a machine says started a relayed lane may come to run on
+// that machine itself, carried there since it asked. The machine
+// then told it the lane sat idle and to end it by its hold, an end
+// its book refuses, since the book names no starter of that hold:
+// the notice read the starter the listing says. A cell is told of
+// an idle lane by the starter the book counted, so a cell that is
+// only said its starter is told of none.
+#[tokio::test]
+async fn a_cell_only_said_a_relayed_lanes_starter_is_told_nothing_of_its_idling() {
+    let start = sent_to_tern().await;
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let tern = tern_taking(far.path(), &start, true, |_| {}).await;
+    // The cell runs on tern now, and the lane has sat idle 45 minutes.
+    let now = jiff::Timestamp::now();
+    let mut cell = presence("0ce1", SKIFFS_CELL);
+    cell["at"] = json!(now.to_string());
+    cell["state"] = json!("listening");
+    tern.store.start_here("0ce1", cell, true);
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    let mut idle = presence(LANE.0, LANE.1);
+    idle["owner"] = json!({"pid": P4242});
+    idle["at"] = json!(now.to_string());
+    idle["state"] = json!("idle");
+    idle["usage"] = json!({"turns": {"last": {"at": ended.to_string()}}});
+    tern.store.start_here(LANE.0, idle, true);
+    tern.read_sessions();
+
+    tern.tell_idle();
+
+    assert_eq!(
+        said_started(&tern).0.as_deref(),
+        Some(SKIFFS_CELL),
+        "wanted the idle lane still listed as started by the cell that asked"
+    );
+    assert_eq!(
+        told_idle(&tern),
+        0,
+        "wanted that cell, which the book names no starter, told nothing of the lane"
     );
 }
 
