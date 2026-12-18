@@ -5,9 +5,11 @@
 //!
 //! The word hides a session's wants from the person, so it is kept
 //! from nothing that could say it falsely: a session nothing holds
-//! was started by no node, a stub is another node's word passed on,
-//! and an end from before the word lays none, so one in a presence
-//! it sent is the session's own.
+//! was started by no node, and an end from before the word lays
+//! none, so one in a presence it sent is the session's own. A stub
+//! is another node's word passed on: it says the word beside the
+//! hold that joins its session, under a name of its own, and what
+//! it says as a presence does is taken off as any session's is.
 
 use super::*;
 
@@ -137,6 +139,78 @@ async fn a_rehearsal_is_kept_of_no_session_an_end_from_before_the_word_says() {
     })
     .await;
     for (session, body) in kept {
+        assert_eq!(
+            body.get(WRITTEN_AS),
+            None,
+            "an end that never said it keeps the word laid one on {session}: {body}"
+        );
+    }
+}
+
+/// The id of a hold a stub says joins its session.
+const JOINS: &str = "5e55ab01";
+
+/// What skiff keeps of each stub kestrel tells of a session living
+/// on tern, kestrel's hello saying it keeps the word where `keeps`:
+/// `said` with its node's word beside the hold that joins it,
+/// `unjoined` with the word and no hold, `misjoined` beside what
+/// is no id a hold could have, `shaped` with a word that is not
+/// true itself, and `plain` with its hold alone.
+async fn stubs_heard(keeps: bool) -> BTreeMap<String, Value> {
+    let who = json!({"addresses": [], "groups": [], "relayedFrom": "tern"});
+    let stub = |joins: Value| {
+        let mut stub = who.clone();
+        stub["joins"] = joins;
+        stub
+    };
+    let living = ["said", "unjoined", "misjoined", "shaped", "plain"];
+    let frames = vec![
+        present(
+            "said",
+            false,
+            &stub(json!({"held": JOINS, "rehearsal": true})),
+        ),
+        present("unjoined", false, &stub(json!({"rehearsal": true}))),
+        present(
+            "misjoined",
+            false,
+            &stub(json!({"held": "no hold's id", "rehearsal": true})),
+        ),
+        present(
+            "shaped",
+            false,
+            &stub(json!({"held": JOINS, "rehearsal": "true"})),
+        ),
+        present("plain", false, &stub(json!({"held": JOINS}))),
+    ];
+    let hello = hello_saying("kestrel", &[WORD], keeps);
+    heard_of_kestrel(hello, &living, frames, |store| store.presences().len() == 5).await
+}
+
+// A stub's word is kept as the row's where the stub says it true
+// beside a hold that joins its session by an id a hold could have,
+// so the machine told judges a rehearsal's want by both words as
+// the machine that relayed it does; and of no other stub.
+#[tokio::test]
+async fn a_stubs_word_is_kept_beside_the_hold_that_joins_it_and_only_as_true() {
+    let kept = stubs_heard(true).await;
+    let said = |session: &str| kept[session].get(WRITTEN_AS).cloned();
+    assert_eq!(said("said"), Some(json!(true)), "a stub's word is kept");
+    assert_eq!(said("unjoined"), None, "none where no hold joins it");
+    assert_eq!(said("misjoined"), None, "none where its hold's id is none");
+    assert_eq!(said("shaped"), None, "none where it is not true itself");
+    assert_eq!(said("plain"), None, "none where the stub says none");
+    assert_eq!(
+        kept["said"]["joins"]["held"], JOINS,
+        "the hold that joins it is kept as the stub said it"
+    );
+}
+
+// An end from before the word makes no stub that says it, so one a
+// stub it told says is no node's word, and none is laid.
+#[tokio::test]
+async fn a_stubs_word_is_kept_of_no_stub_an_end_from_before_the_word_tells() {
+    for (session, body) in stubs_heard(false).await {
         assert_eq!(
             body.get(WRITTEN_AS),
             None,

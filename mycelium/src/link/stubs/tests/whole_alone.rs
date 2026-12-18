@@ -251,41 +251,85 @@ fn a_stub_says_no_want_that_is_an_answer_and_no_mark_of_one() {
 }
 
 #[test]
-fn a_stub_says_no_want_of_a_rehearsal_and_no_word_of_one() {
-    // Proves a want marked as a rehearsal's crosses by no stub, and
-    // one marked as no rehearsal's crosses without the mark; and
-    // that no stub says its session
-    // is a rehearsal, whatever the presence it is cut from says. A
-    // machine that hears a stub hides a want only where its row
-    // says the word too, and a stub's row says none.
+fn a_stub_says_a_rehearsals_want_with_its_mark_and_its_nodes_word_beside_its_hold() {
+    // Proves a want marked as a rehearsal's crosses by a stub with
+    // its mark, never left out, and one marked as no rehearsal's
+    // crosses without the mark; and that the stub says its session
+    // is a rehearsal only as the presence it is cut from bears the
+    // link's word of it, beside the hold that joins it and never
+    // as a presence says it. A machine told hides a want only
+    // where the mark and that word both say so, so a mark with no
+    // word behind it shows there.
     let mut real = want("The near shore or the far?");
     real["rehearsal"] = json!(false);
     let mut rehearsed = want("The far shore, as a rehearsal.");
     rehearsed["rehearsal"] = json!(true);
+    let held = ("heldAs", json!(HELD));
+    let wants = ("wants", rehearsed.clone());
     let lanes = [
-        saying("reh-w1", "wren", &[("wants", real)]),
+        saying("reh-w1", "wren", &[("wants", real), held.clone()]),
         saying(
             "reh-w2",
             "wren",
-            &[("wants", rehearsed), ("rehearsalAs", json!(true))],
+            &[wants.clone(), held.clone(), ("rehearsalAs", json!(true))],
+        ),
+        saying("reh-w3", "wren", &[wants.clone(), held.clone()]),
+        saying(
+            "reh-w4",
+            "wren",
+            &[wants.clone(), ("rehearsalAs", json!(true))],
+        ),
+        saying(
+            "reh-w5",
+            "wren",
+            &[wants, held, ("rehearsalAs", json!("true"))],
         ),
     ];
 
     let to_tern = told(&lanes, "tern", false, workers, |_| false);
 
+    let stub = &to_tern.stubs["reh-w1"];
     assert_eq!(
-        to_tern.stubs["reh-w1"]["wants"],
+        stub["wants"],
         want("The near shore or the far?"),
         "a want crosses as its presence says it but for the mark"
     );
+    assert_eq!(stub["joins"], joined(HELD), "and no word beside its hold");
     let stub = &to_tern.stubs["reh-w2"];
-    assert!(
-        stub.get("wants").is_none(),
-        "a rehearsal's want crossed by a stub: {stub}"
+    assert_eq!(
+        stub["wants"], rehearsed,
+        "a rehearsal's want crosses with its mark: {stub}"
     );
+    assert_eq!(
+        stub["joins"],
+        json!({"held": HELD, "rehearsal": true}),
+        "its node's word crosses beside the hold that joins it: {stub}"
+    );
+    for (unsaid, why) in [
+        ("reh-w3", "the presence bears no word of the link's"),
+        ("reh-w5", "the word the presence bears is not true itself"),
+    ] {
+        let stub = &to_tern.stubs[unsaid];
+        assert_eq!(stub["wants"], rehearsed, "the marked want crosses: {stub}");
+        assert_eq!(stub["joins"], joined(HELD), "no word where {why}: {stub}");
+    }
+    let stub = &to_tern.stubs["reh-w4"];
+    assert_eq!(stub["wants"], rehearsed, "the marked want crosses: {stub}");
     assert!(
-        stub.get("rehearsalAs").is_none(),
-        "a stub said its session is a rehearsal: {stub}"
+        stub.get("joins").is_none(),
+        "a word crossed of a session no hold keeps: {stub}"
+    );
+    for stub in to_tern.stubs.values() {
+        assert!(
+            stub.get("rehearsalAs").is_none(),
+            "a stub said the word as a presence carried here does: {stub}"
+        );
+    }
+    let to_a_worker = told(&lanes, "kestrel", true, workers, |_| false);
+    let stub = &to_a_worker.stubs["reh-w2"];
+    assert!(
+        stub.get("wants").is_none() && stub.get("joins").is_none(),
+        "a worker was told a rehearsal's want or its node's word: {stub}"
     );
 }
 
