@@ -18,6 +18,14 @@ says and writes it.
   asks its node, the act `review-post` with the pull's page as its
   word and the draft on standard input, and what it says where
   nothing was posted.
+- **`kept.ts`**: a review written down before that machine is
+  asked for it, a file a review in `to-home/` under the review state
+  folder, and asked again, round after round of `asked.ts`, for as
+  long as nothing began there: it was posting for another, its node
+  began no post, its answer was cut, or it could not post. What ends
+  it without a post is that machine's judge, or the same failure in
+  the same words three times running; its file is then set aside in
+  `to-home/ended/`, where its words can still be read.
 - **`wire.ts`**: the draft and the answer as they cross, each read
   whole or not at all, and how each program ends.
 - **`judge.ts`**: the rule the person's machine judges a post by,

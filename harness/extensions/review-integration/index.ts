@@ -59,6 +59,7 @@ import {
 	sessionKey,
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
+import { keepsKept } from "./kept-home.ts";
 import { watchQueued } from "./queued.ts";
 import { endsLandedBranch } from "./queued-ending.ts";
 import { refuseShellPosts } from "./shell-posts.ts";
@@ -462,6 +463,10 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	// which the mesh hands on over the bus (tools/draft-approved.ts).
 	watchWithdrawals(pi);
 
+	// A review kept for the person's own machine is asked of it until
+	// it ends, across a move and a start of its session (kept-home.ts).
+	const takeUpKept = keepsKept(pi);
+
 	// On pi's own lifecycle API rather than the event bus, because the
 	// bus hands a handler the event and nothing else, and which session
 	// this is only comes with the context.
@@ -496,6 +501,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 		rememberSession(ctx.sessionManager.getSessionId());
 		// Again for the session it now is: a switch or fork moves the slot.
 		rememberBus(pi.events);
+		// What this session kept for the person's own machine and nothing
+		// asks for, as after a kill, is asked of it again.
+		takeUpKept(ctx.sessionManager);
 		// Awaited, and before the sweep. Awaited because a fork whose
 		// first review call lands before the copy finishes sees the
 		// refusal this exists to prevent, and before the sweep because

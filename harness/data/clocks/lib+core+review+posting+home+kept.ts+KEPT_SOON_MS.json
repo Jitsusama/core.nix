@@ -1,0 +1,7 @@
+{
+	"name": "KEPT_SOON_MS",
+	"where": "lib/core/review/posting/home/kept.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long a kept review waits before the person's own machine is asked for it again, where that machine may take it any second: it was posting for another, what it read of the person's say was too old, or its answer was cut. It is the wait between two asks of one round (ASK_AGAIN_MS), since what ends the wait is the same: a post there takes two or three seconds, and one act of a name runs there at a time."
+}

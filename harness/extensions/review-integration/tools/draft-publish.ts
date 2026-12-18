@@ -40,6 +40,7 @@ import {
 	dependenciesAsked,
 	workingsComplaint,
 } from "../in-his-name.ts";
+import { keepingFor, keepsHome, keptSaid } from "../kept-home.ts";
 import { notPosted, postedFacts, postingFor, postRefused } from "../posting.ts";
 import {
 	bodiesIn,
@@ -162,11 +163,34 @@ async function viaHome(
 	ctx: ExtensionToolContext,
 	signal: AbortSignal | undefined,
 ): Promise<Answer> {
-	const home = boundHome(bound, head, posts, signal);
+	const home = boundHome(
+		bound,
+		head,
+		posts,
+		signal,
+		undefined,
+		undefined,
+		(asks) => keepsHome(keepingFor(pi, () => ctx.sessionManager, asks)),
+	);
 	if ("refusal" in home) return refuse(home.refusal);
 	const went = (count: number, outcomes: readonly OpOutcome[]) => {
+		const kept = home.kept();
+		if (kept !== undefined) {
+			// Kept, not posted: its job says the post as that machine makes
+			// it, and nothing is said as landed before then.
+			const rest = outcomes.filter(
+				(entry) => !(entry.ok && entry.op.kind === "review"),
+			);
+			const ok = rest.every((entry) => entry.ok);
+			return say(
+				rest.length === 0
+					? keptSaid(kept)
+					: `${keptSaid(kept)}\n${outcomeNarration({ ok, outcomes: rest })}`,
+				{ ok, landed: count - 1, kept: 1 },
+			);
+		}
 		const posted = home.posted();
-		if (posted === undefined) return;
+		if (posted === undefined) return undefined;
 		const post: Posted = {
 			change: label,
 			landed: count,
@@ -177,6 +201,7 @@ async function viaHome(
 		};
 		keepPosted(ctx.sessionManager.getSessionId(), post);
 		sayPosted(pi, ctx.sessionManager.getEntries(), post);
+		return undefined;
 	};
 	const answer = await planned(
 		home.bound,
@@ -250,14 +275,21 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 const noMerge = (parts: readonly string[]): string =>
 	`A review says no merge, and this one would queue its change to merge as it posts: its ${SAID_TOGETHER.format(parts)} ${parts.length === 1 ? "opens" : "open"} with the command that queues a merge. Nothing was sent. Say the summary again with verdict, or drop the remark or reply and write it again, without the command, then publish; where the person asked for the merge, say the command alone with review_say, which on a change not their own goes on a line they typed asking for that merge, or their yes.`;
 
-/** {@link planOrPublish}, once the change may be posted on. */
+/**
+ * {@link planOrPublish}, once the change may be posted on. `went` is
+ * told what landed, and may answer in the place of what is said of
+ * it, as for a review kept and not yet posted.
+ */
 async function planned(
 	bound: BoundTarget,
 	draft: ReviewDraft,
 	action: string,
 	ctx: ExtensionToolContext,
 	signal: AbortSignal | undefined,
-	went: (count: number, outcomes: readonly OpOutcome[]) => void,
+	went: (
+		count: number,
+		outcomes: readonly OpOutcome[],
+	) => Answer | undefined | void,
 ): Promise<Answer> {
 	const diff = await bound.diffModel().catch(() => undefined);
 	const plan = draft.plan({
@@ -335,8 +367,10 @@ async function planned(
 	// and claiming otherwise would mark work as seen that nobody said.
 	if (outcome.ok) await noteVisit(bound);
 	const landed = outcome.outcomes.filter((entry) => entry.ok).length;
-	went(landed, outcome.outcomes);
-	return say(outcomeNarration(outcome), { ok: outcome.ok, landed });
+	return (
+		went(landed, outcome.outcomes) ??
+		say(outcomeNarration(outcome), { ok: outcome.ok, landed })
+	);
 }
 
 /**

@@ -910,7 +910,31 @@ the longest between the read and the post is ten seconds, and a
 decline made inside them is not seen; where the files are laid
 again as they are read, it is.
 
-A review that is not posted leaves the draft whole, and its
+That machine is not always there to take a review: it may be out
+of reach or asleep, its node on an older build, or posting for
+another. On 18 December a session asked it six times, was refused
+by its node each time, was told the machine was busy and to
+publish again, and kept nothing. So a publish writes the review
+down before it asks (`lib/core/review/posting/home/kept.ts`, a
+file a review in `to-home/` under the review state folder), and
+where the first round of asking began nothing there it answers
+that the review is kept, not posted, and hands the asking to a
+background job (`kept-home.ts`). The review leaves the draft
+then, as one that landed does, so it is not published twice. The
+job asks again every 20 s where that machine may take it any
+second and every two minutes where only its keeper mends what
+refused it, for as long as the session lives, and its result
+arrives as a message of its own: the post, written down and said
+as a landing then and not before, or the cause that machine's
+judge gave, with the file the review's words were set aside in
+(`to-home/ended/`). The same failure in the same words three
+times running ends it as a refusal. A session that starts again
+takes up what it kept, a move carries the review in the session's
+log, and stopping its job takes it back. A session that never
+starts again leaves its review in the book, asked by nobody.
+
+A review that is refused at the first round leaves the draft
+whole, and its
 refusal says the machine, the cause and a way on. One held
 because nothing lets a post go is sent to the person's steward
 (`mesh_send` to `person`), which posts it from a machine the

@@ -1,0 +1,7 @@
+{
+	"name": "KEPT_LATER_MS",
+	"where": "lib/core/review/posting/home/kept.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "How long a kept review waits before the person's own machine is asked for it again, where only that machine's keeper mends what refused it: its node began no post, as one on an older build, out of reach or asleep does, or the program there could not post. On 18 December such a node took most of a day to be moved, so asking every 20 s would be some thousands of asks that could not land; at two minutes a day is 720, each one short run of the node's program, and the review goes within two minutes of the machine taking one."
+}
