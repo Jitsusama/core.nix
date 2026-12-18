@@ -14,8 +14,7 @@ What `../ledger.rs` keeps in files of their own:
   the word changes nothing.
 - `held_back.rs`: the ledgers a process changed and has yet to
   write: how a change is held back, and how long a ledger may
-  stand so, by whether a worker's word is among what it holds
-  back or only the copies a worker was sent.
+  stand so.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
 - `part.rs`: the parts of a ledger its copies share, each copied
