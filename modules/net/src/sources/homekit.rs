@@ -47,6 +47,8 @@ pub fn figures(reading: &Reading, answering: bool) -> Thermostat {
                 occupied: sensor.occupied,
             })
             .collect(),
+        // The day is worked out beside the record, from net's own readings.
+        day: None,
     }
 }
 

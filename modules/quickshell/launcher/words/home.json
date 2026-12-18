@@ -16,7 +16,15 @@
         "occupied": "someone there",
         "empty": "nobody there",
         "silent": "not answering",
-        "read": "read {time} ago"
+        "read": "read {time} ago",
+        "percent": "{n}%",
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "heldHeat": "heat to {n} for {time}",
+        "heldCool": "cool to {n} for {time}",
+        "heldAuto": "auto, {low} to {high} for {time}",
+        "heldOther": "{mode} for {time}"
       }
     },
     {
@@ -176,6 +184,31 @@
       "id": "home:thermostat:humidity",
       "in": "home:thermostat",
       "name": "Humidity"
+    },
+    {
+      "id": "home:thermostat:day-temperature",
+      "in": "home:thermostat",
+      "name": "Past Day's Temperature"
+    },
+    {
+      "id": "home:thermostat:day-humidity",
+      "in": "home:thermostat",
+      "name": "Past Day's Humidity"
+    },
+    {
+      "id": "home:thermostat:day-heating",
+      "in": "home:thermostat",
+      "name": "Past Day's Heating"
+    },
+    {
+      "id": "home:thermostat:day-cooling",
+      "in": "home:thermostat",
+      "name": "Past Day's Cooling"
+    },
+    {
+      "id": "home:thermostat:day-settings",
+      "in": "home:thermostat",
+      "name": "Past Day's Settings"
     },
     {
       "id": "home:address",

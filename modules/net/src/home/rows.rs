@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::act::{ASK, PRESSED};
 use super::words::Words;
 use super::{Control, Kind, POWER, Place, away, ink_low, places};
-use crate::model::{Device, Network, Offline, Printer, ScreenApp};
+use crate::model::{Day, Device, Held, Network, Offline, Printer, ScreenApp};
 use crate::television::apps::plain_id;
 
 /// The place Home's rows are in, as the launcher watches it.
@@ -47,6 +47,12 @@ const LEVELS: i32 = 6;
 /// temperature and humidity, and any device's address.
 const TEMPERATURE: &str = "home:thermostat:temperature";
 const HUMIDITY: &str = "home:thermostat:humidity";
+/// The things a thermostat's day is labelled by in its drawer.
+const DAY_TEMPERATURE: &str = "home:thermostat:day-temperature";
+const DAY_HUMIDITY: &str = "home:thermostat:day-humidity";
+const DAY_HEATING: &str = "home:thermostat:day-heating";
+const DAY_COOLING: &str = "home:thermostat:day-cooling";
+const DAY_SETTINGS: &str = "home:thermostat:day-settings";
 const ADDRESS: &str = "home:address";
 /// The thing a game console's model is labelled by in its drawer.
 const MODEL: &str = "home:model";
@@ -368,6 +374,9 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             let n = format!("{humidity:.0}");
             fact(HUMIDITY, words.said(thing, "humidity", &[("n", &n)]))
         }));
+        if let Some(day) = &thermostat.day {
+            facts.extend(day_facts(day, words));
+        }
         for sensor in &thermostat.sensors {
             let presence = sensor.occupied.map(|occupied| {
                 words.said(thing, if occupied { "occupied" } else { "empty" }, &[])
@@ -392,6 +401,76 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
         facts.push(fact(ADDRESS, address.clone()));
     }
     json!({"title": place.name, "facts": facts})
+}
+
+/// How long something lasted, in the launcher's words, to the minute: `12
+/// min`, `3 h`, `2 h 14 min`.
+fn lasted(words: &Words, seconds: u64) -> String {
+    let thing = thing(Kind::Thermostat);
+    let (hours, minutes) = (seconds / 3_600, seconds % 3_600 / 60);
+    let (h, m) = (hours.to_string(), minutes.to_string());
+    match (hours, minutes) {
+        (0, _) => words.said(thing, "minutes", &[("minutes", &m)]),
+        (_, 0) => words.said(thing, "hours", &[("hours", &h)]),
+        _ => words.said(thing, "hoursMinutes", &[("hours", &h), ("minutes", &m)]),
+    }
+}
+
+/// A setting a thermostat held and for how long, as its mode words it.
+fn held(held: &Held, words: &Words) -> String {
+    let thing = thing(Kind::Thermostat);
+    let time = lasted(words, held.held_s);
+    let point = |point: Option<f64>| point.map(|celsius| degrees(words, celsius));
+    match (held.mode.as_deref(), point(held.target_c)) {
+        (Some("heat"), Some(n)) => words.said(thing, "heldHeat", &[("n", &n), ("time", &time)]),
+        (Some("cool"), Some(n)) => words.said(thing, "heldCool", &[("n", &n), ("time", &time)]),
+        (Some("auto"), _) => match (point(held.heat_below_c), point(held.cool_above_c)) {
+            (Some(low), Some(high)) => words.said(
+                thing,
+                "heldAuto",
+                &[("low", &low), ("high", &high), ("time", &time)],
+            ),
+            _ => words.said(thing, "heldOther", &[("mode", "auto"), ("time", &time)]),
+        },
+        // Off, or a mode its point wasn't said for, by its own word.
+        (mode, _) => {
+            let mode = mode.unwrap_or("?");
+            words.said(thing, "heldOther", &[("mode", mode), ("time", &time)])
+        }
+    }
+}
+
+/// A thermostat's day in its drawer: its temperature's and humidity's
+/// range, how long it heated and cooled, and each setting it held, longest
+/// first. A setting held for less than a minute would read as held for no
+/// time, which says nothing, so it is left out. When each low and high
+/// came is the page's and the answer's.
+fn day_facts(day: &Day, words: &Words) -> Vec<Value> {
+    let thing = thing(Kind::Thermostat);
+    let fact = |label: &str, value: String| json!({"name": words.name(label, &[]), "said": value});
+    let between =
+        |low: String, high: String| words.said(thing, "between", &[("low", &low), ("high", &high)]);
+    let percent = |n: f64| words.said(thing, "percent", &[("n", &format!("{n:.0}"))]);
+    let mut facts: Vec<Value> = [
+        day.temperature_c.as_ref().map(|span| {
+            let said = between(degrees(words, span.low), degrees(words, span.high));
+            fact(DAY_TEMPERATURE, said)
+        }),
+        (day.humidity.as_ref())
+            .map(|span| fact(DAY_HUMIDITY, between(percent(span.low), percent(span.high)))),
+        Some(fact(DAY_HEATING, lasted(words, day.heating_s))),
+        Some(fact(DAY_COOLING, lasted(words, day.cooling_s))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    facts.extend(
+        day.settings
+            .iter()
+            .filter(|each| each.held_s >= 60)
+            .map(|each| fact(DAY_SETTINGS, held(each, words))),
+    );
+    facts
 }
 
 /// A game console away from the network: its name, "away" beside it,

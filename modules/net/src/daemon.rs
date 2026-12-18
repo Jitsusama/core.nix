@@ -17,7 +17,8 @@
 //! signing in to the switch takes a password this account never holds.
 //! Each minute's swinging figures are kept for a day in
 //! `$XDG_STATE_HOME/net/day.jsonl` (src/history.rs), so the record can say
-//! what a modem channel lost lately and when each radio was busiest.
+//! what a modem channel lost lately, when each radio was busiest, and each
+//! thermostat's day.
 //!
 //! It serves the record, split by kind, less what the file alone keeps (src/serve.rs), on the
 //! socket systemd holds for it at `$XDG_RUNTIME_DIR/daemons/net.sock`, through daemon-serve, so

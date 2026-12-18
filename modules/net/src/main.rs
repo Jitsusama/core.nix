@@ -44,6 +44,7 @@ mod serve;
 mod sources;
 mod switch_reader;
 mod television;
+mod thermostat_day;
 mod time;
 // Its sockets are read through Linux's sock_diag, which a Mac lacks.
 #[cfg(target_os = "linux")]

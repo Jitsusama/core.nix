@@ -10,7 +10,7 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Room};
 
 use super::*;
-use crate::model::Network;
+use crate::model::{Day, Held, Network, Span};
 
 /// The golden record, its thermostat heating to 22°C and its TV on.
 fn network() -> Network {
@@ -524,6 +524,137 @@ fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network(
         at("Bedroom 20.5°C, empty");
         at("its entry net devices 'thermostat 1'");
     }
+}
+
+/// The golden record with its thermostat's day as `over_s` of net's
+/// readings say it: lowest at 19.6°C eight hours before `now`, heating
+/// 2 h 14 m, never cooling, heating to 22°C for 18 h, then in auto.
+fn with_a_day(over_s: u64) -> Network {
+    let mut network = network();
+    let now = now(&network);
+    let thermostat = (network.devices.iter_mut())
+        .find_map(|device| device.thermostat.as_mut())
+        .expect("the record has a thermostat");
+    thermostat.day = Some(Day {
+        over_s,
+        temperature_c: Some(Span {
+            low: 19.6,
+            low_at: now - 8 * 3_600,
+            high: 22.4,
+            high_at: now - 2 * 3_600,
+        }),
+        humidity: Some(Span {
+            low: 41.0,
+            low_at: now - 6 * 3_600,
+            high: 52.0,
+            high_at: now - 3_600,
+        }),
+        heating_s: 8_040,
+        cooling_s: 0,
+        settings: vec![
+            Held {
+                mode: Some("heat".into()),
+                target_c: Some(22.0),
+                heat_below_c: None,
+                cool_above_c: None,
+                held_s: 18 * 3_600,
+            },
+            Held {
+                mode: Some("auto".into()),
+                target_c: None,
+                heat_below_c: Some(20.0),
+                cool_above_c: Some(25.0),
+                held_s: 5 * 3_600 + 59 * 60,
+            },
+        ],
+    });
+    network
+}
+
+#[test]
+fn a_thermostat_shows_its_day_after_the_house_now_and_before_the_network() {
+    let network = with_a_day(86_400);
+    let house = places(&network);
+    let (place, device) = &house[0];
+    for (text, words) in
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+    {
+        let at = |what: &str| {
+            words
+                .find(what)
+                .unwrap_or_else(|| panic!("{what} isn't shown: {text}"))
+        };
+        assert!(
+            at("NOW") < at("DAY") && at("DAY") < at("NETWORK"),
+            "its day isn't between the house now and the network: {text}"
+        );
+        at("over the last day");
+        at("temperature lowest 19.6°C 8 h ago, highest 22.4°C 2 h ago");
+        at("humidity lowest 41% 6 h ago, highest 52% 1 h ago");
+        at("heating 2 h 14 m");
+        at("cooling not at all");
+        at("held heat to 22.0°C for 18 h held auto, 20.0°C to 25.0°C for 5 h 59 m");
+    }
+    let network = with_a_day(3 * 3_600);
+    let house = places(&network);
+    let (place, device) = &house[0];
+    let text = super::device(
+        &network,
+        place,
+        device,
+        now(&network),
+        &Pen::plain(),
+        Room::Unbounded,
+    );
+    assert!(
+        text.contains("the last 3 h"),
+        "a short day doesn't say how far it reaches: {text}"
+    );
+}
+
+#[test]
+fn a_thermostat_net_hasnt_read_before_shows_no_day() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[0];
+    let text = super::device(
+        &network,
+        place,
+        device,
+        now(&network),
+        &Pen::plain(),
+        Room::Unbounded,
+    );
+    assert!(
+        !text.contains("DAY"),
+        "a day was shown without readings: {text}"
+    );
+}
+
+#[test]
+fn the_answer_carries_a_thermostats_day_among_its_figures() {
+    let network = with_a_day(86_400);
+    let house = places(&network);
+    let (place, device) = &house[0];
+    let answer = device_json(&network, place, device);
+    let day = &answer["device"]["figures"]["day"];
+    assert_eq!(
+        (
+            &day["over_s"],
+            &day["heating_s"],
+            &day["temperature_c"]["low"]
+        ),
+        (&json!(86_400), &json!(8_040), &json!(19.6)),
+        "net.home-device/1 doesn't carry the day: {answer}"
+    );
+    assert_eq!(
+        day["settings"][0],
+        json!({
+            "mode": "heat", "target_c": 22.0, "heat_below_c": null, "cool_above_c": null,
+            "held_s": 64_800,
+        }),
+        "its longest setting isn't said whole"
+    );
 }
 
 #[test]
