@@ -129,9 +129,10 @@ A session reads such a line so:
   answer with `re` set to its id and `to` left out.
 - An answer that names the line in `re` and nowhere a peer hears is
   sent, to its sender's own address alone, and the sender is told
-  so (`answerHome` in `tools/no-answer.ts`). A message names
-  somebody, and the node's name is no address; mycelium carries an
-  answer to a node's line to that node's machine whatever it names.
+  so (`answerHome` in `extensions/mesh-workflow/tools/no-answer.ts`).
+  A message names somebody, and the node's name is no address;
+  mycelium carries an answer to a node's line to that node's machine
+  whatever it names.
   One that names a peer or a group goes there, and reaches the
   program by its `re` all the same.
 
