@@ -91,11 +91,11 @@ async fn a_cell_ends_the_lane_it_sprouted_beside_on_the_machine_a_carry_took_it_
     );
 }
 
-// On 18 December 2026 a cell on a worker sprouted a lane on the
-// worker beside it, carried it to a third and ended it there. Its
-// node noted the end of the hold the lane stood in on the third, and
-// nothing of the machine and the id its book keeps the lane by, so
-// each read after told the cell that lane still, with no address.
+// A cell on a worker sprouts a lane on the worker beside it, carries
+// it to a third and ends it there. Were the end noted of the hold
+// the lane stood in on the third alone, and not of the machine and
+// the id its book keeps the lane by, each read after would tell the
+// cell that lane still, with no address.
 // An end answered where a carry took the lane is kept of the
 // machine it began on and the id its sprout was answered too.
 #[tokio::test]
