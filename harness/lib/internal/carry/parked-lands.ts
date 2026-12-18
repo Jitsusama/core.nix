@@ -26,8 +26,11 @@
  *    was started as this session's arrival, so the park marks no
  *    other hold: the node finds a hold by its asker's forebears, and
  *    a landing asked from inside a session's own hold would park that
- *    session. A hold its node says is another session's own is
- *    refused whatever it was started with.
+ *    session. It is told by the words the hold was started with: the
+ *    line that runs pi-carry's arrive, then the hypha, the machine it
+ *    left and the session, with who carried it and why after them. A
+ *    hold its node says is another session's own is refused whatever
+ *    it was started with.
  * 8. `presence`: its last presence, as its log keeps it, is said to
  *    the node (parked-presence.ts), which judges it as a pi's.
  * 9. `named`: the node names what a wake starts the hold with, the
@@ -175,20 +178,24 @@ const refused = (
 
 /**
  * Whether `command`, the words a hold was started with, are the
- * arrival of `landing`'s session: pi-carry's arrive, given its hypha,
- * the machine it left and the session as its last three words, as a
- * node's start of a parked arrival gives them.
+ * arrival of `landing`'s session, as a node's start of a parked
+ * arrival gives them: a shell's one line that runs pi-carry's arrive,
+ * the name that line runs under, then its hypha, the machine it left
+ * and the session, in that order. Who carried it and why follow those
+ * where a node says them, and are never read: they are any words at
+ * all, so a check that read the last three would take another's
+ * arrival, carried «by» this hypha «for» this session, as this one's.
  */
 function arrivesThis(
 	command: readonly string[],
 	landing: Pick<ParkedLanding, "quest" | "from" | "session">,
 ): boolean {
-	const last = command.slice(-3);
+	const line = command.findIndex((word) => word.includes("pi-carry arrive"));
 	return (
-		command.some((word) => word.includes("pi-carry arrive")) &&
-		last[0] === landing.quest &&
-		last[1] === landing.from &&
-		last[2] === landing.session
+		line >= 0 &&
+		command[line + 2] === landing.quest &&
+		command[line + 3] === landing.from &&
+		command[line + 4] === landing.session
 	);
 }
 
