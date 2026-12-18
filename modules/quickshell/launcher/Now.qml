@@ -5882,7 +5882,8 @@ Provider {
             make: now => provider.keptLook(one, now)
         })), ungiven.map(record => ({
             // An answer of his that reached nobody, only to read: never lifted,
-            // in no count, and in no cell's block, as a look is in none.
+            // counted with what might interest him alone, and in no cell's block,
+            // as a look is in none.
             kind: "read",
             is: record.key,
             thing: { kind: "look", since: record.letGoAt ?? null },

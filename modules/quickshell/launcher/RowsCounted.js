@@ -56,8 +56,8 @@ const LANDING_PARTS = 3;
 
 // What each name For You's items go by opens with (Now.qml's forYouItems), a session's
 // ask by ForYouAsks.js's wantNamed, one standing by NotPresenting.js's named, the
-// sessions to reopen by ForYouGone.js's reopenItem, and a landing by the key Agents.qml
-// gives its row.
+// sessions to reopen by ForYouGone.js's reopenItem, a landing by the key Agents.qml
+// gives its row, and an answer that reached nobody by the agents daemon's key for it.
 const WANT = "want:";
 const TO_DO = "item:";
 const LOOK = "look:";
@@ -67,6 +67,7 @@ const STANDS = "stands:";
 const GIVEN = "given:";
 const LANDING = "given:on:waiting:try:";
 const REOPEN = "agents:to-reopen";
+const UNGIVEN = "answer-ungiven:";
 
 // A part of a name: itself where it is written in an id's letters, and `unnamed` where
 // it holds anything else or nothing.
@@ -114,7 +115,8 @@ const SAID_AS = [
     [NOTICE, rest => `notice:${part(rest)}`],
     [STANDS, rest => `stands:${part(rest.split(":")[0])}`],
     [LANDING, landingNamed],
-    [GIVEN, rest => `given:${part(rest)}`]
+    [GIVEN, rest => `given:${part(rest)}`],
+    [UNGIVEN, rest => `answer-ungiven:${part(rest)}`]
 ];
 
 // An item of a shape none of those is: its kind alone, where that is a word of the
