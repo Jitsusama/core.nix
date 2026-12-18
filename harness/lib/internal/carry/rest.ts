@@ -47,7 +47,12 @@ import type { Exec } from "../../core/exec/index.ts";
 import { readKept } from "../session/kept-wants.ts";
 import { cutTreeDir, snapshotsAmong } from "../work-records.ts";
 import { alongPlace, placeIn } from "./along-placed.ts";
-import { carryAway, carryQuestTrees, type TreeCarried } from "./carry-away.ts";
+import {
+	type Carrying,
+	carryAway,
+	carryQuestTrees,
+	type TreeCarried,
+} from "./carry-away.ts";
 import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { SHARE_TAKES, ZIPPED } from "./log-copy.ts";
@@ -144,7 +149,20 @@ export interface CarryingRest {
 	 * names one.
 	 */
 	readonly waitingFrom?: string;
+	/**
+	 * What more a resting session's carry is given, for one packed
+	 * where it lies parked (pack-parked.ts): what its done file says of
+	 * its park, its hypha's scratch and the fence it ran in, which a pi
+	 * carrying itself would give. None for any other.
+	 */
+	readonly alongOf?: (session: string) => RestAlong | undefined;
 }
+
+/** What {@link CarryingRest.alongOf} gives a resting session's carry. */
+export type RestAlong = Pick<
+	Carrying,
+	"landsParked" | "parked" | "scratch" | "fence"
+>;
 
 /**
  * Carries what the quest's steered sessions left, ending with the done
@@ -313,6 +331,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 					waiting: waitingAlong(session.id, here.quest, carrying.waitingFrom),
 					// What its quest put up is kept beside the looks the same.
 					proposed: proposedAlong(session.id, here.quest, carrying.looksFrom),
+					...carrying.alongOf?.(session.id),
 					largestFile: largest,
 					watch,
 				}),
