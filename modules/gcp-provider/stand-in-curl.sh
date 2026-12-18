@@ -100,7 +100,10 @@
 # - An ask whose method and path match $API_SILENT is never heard and
 #   answered nothing, ending 28 and saying so on its error output as
 #   curl does; one matching $API_UNAVAILABLE is answered 503, and one
-#   matching $API_REFUSES 400, neither heard.
+#   matching $API_REFUSES 400, or the status $API_REFUSES_AS says,
+#   neither heard; one matching $API_SLOW is answered two seconds
+#   late. While $API_IN names a zone, only an ask of that zone
+#   matches any of the four.
 #
 #   bash stand-in-curl.sh --disable --config - WORD... URL...
 set -euo pipefail
@@ -161,11 +164,12 @@ while (($#)); do
     ;;
   --data-binary)
     # A body too large for a word, read whole from the descriptor
-    # the provider holds it on, as curl reads a file named after
-    # an `@`: never from a file another process could write.
-    [[ "${2:-}" = @/dev/fd/3 ]] ||
-      refuse "asked with the body ${2:-nothing}, not on a descriptor of its own"
-    data=$(cat <&3)
+    # the provider holds it on, opened by its path as curl opens a
+    # file named after an `@`: a pipe, so never a file another
+    # process could write.
+    [[ "${2:-}" = @/dev/fd/3 && -p /dev/fd/3 ]] ||
+      refuse "asked with the body ${2:-nothing}, not on a descriptor of its own that is a pipe"
+    data=$(cat /dev/fd/3)
     with_data=yes
     shift 2
     ;;
@@ -277,18 +281,23 @@ for nth in "${!urls[@]}"; do
     answer 401 "$(error 401 "Request had invalid authentication credentials.")"
     continue
   fi
-  if [[ -n "${API_SILENT:-}" && "${method} ${rest}" =~ ${API_SILENT} ]]; then
+  faulty="${method} ${rest}"
+  [[ -z "${API_IN:-}" || "${zone}" = "${API_IN}" ]] || faulty=
+  if [[ -n "${API_SLOW:-}" && "${faulty}" =~ ${API_SLOW} ]]; then
+    sleep 2 # a slow cloud's two seconds, which a case finds gone from what its make has left
+  fi
+  if [[ -n "${API_SILENT:-}" && "${faulty}" =~ ${API_SILENT} ]]; then
     answer 000 ''
     printf 'curl: (28) Operation timed out\n' >&2
     silent=yes
     continue
   fi
-  if [[ -n "${API_UNAVAILABLE:-}" && "${method} ${rest}" =~ ${API_UNAVAILABLE} ]]; then
+  if [[ -n "${API_UNAVAILABLE:-}" && "${faulty}" =~ ${API_UNAVAILABLE} ]]; then
     answer 503 "$(error 503 "The service is currently unavailable.")"
     continue
   fi
-  if [[ -n "${API_REFUSES:-}" && "${method} ${rest}" =~ ${API_REFUSES} ]]; then
-    answer 400 "$(error 400 "stand-in refusal")"
+  if [[ -n "${API_REFUSES:-}" && "${faulty}" =~ ${API_REFUSES} ]]; then
+    answer "${API_REFUSES_AS:-400}" "$(error "${API_REFUSES_AS:-400}" "stand-in refusal")"
     continue
   fi
   said=$(mktemp)

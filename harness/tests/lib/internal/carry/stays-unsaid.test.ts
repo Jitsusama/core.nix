@@ -371,8 +371,17 @@ describe("what a carry about to go leaves here unsaid", () => {
 
 // The note must be in the log a carry takes, so it is written before
 // the carry is known to go, and stays in a conversation nothing is
-// taken out of.
-describe("a carry run once its session is told what it leaves here", () => {
+// taken out of. When it is read and written is in stays-told.test.ts.
+describe("a carry that doesn't go once its session is told what it leaves here", () => {
+	/** A carry that asks to have its session told, then throws. */
+	const refusedOnceTold = async (
+		_didntGo: unknown,
+		tells: () => Promise<void>,
+	): Promise<never> => {
+		await tells();
+		throw new Error("a tree was refused");
+	};
+
 	/** A carry of one tree holding a credentials file git ignores. */
 	const leavingEnv = async () => {
 		const tree = await treeIgnoring();
@@ -391,23 +400,23 @@ describe("a carry run once its session is told what it leaves here", () => {
 	const DID_NOT_GO =
 		"[Automated message, no human input: a carry didn't go.] The carry to skiff didn't go, so this session is still on odysseus, and so is everything named in the note above marked \"a carry takes none of these\": none of it needs making again or copying. Any other note of that carry above speaks of a move that didn't happen.";
 
-	it("tells first, then carries, and answers what the carry answers", async () => {
-		const did: string[] = [];
+	it("says the carry didn't go where it throws after its note, and throws what it threw", async () => {
+		const told: string[] = [];
 
-		const answered = await toldWhatStays(
-			await leavingEnv(),
-			() => void did.push("told"),
-			async () => {
-				did.push("carried");
-				return "a done file";
-			},
-		);
+		await expect(
+			toldWhatStays(
+				await leavingEnv(),
+				(text) => void told.push(text),
+				refusedOnceTold,
+			),
+		).rejects.toThrow("a tree was refused");
 
-		expect(answered).toBe("a done file");
-		expect(did).toEqual(["told", "carried"]);
+		expect(told).toHaveLength(2);
+		expect(told[1]).toBe(DID_NOT_GO);
 	});
 
-	it("says the carry didn't go where it throws after its note, and throws what it threw", async () => {
+	// A tree that keeps a carry here is found as the trees are packed.
+	it("tells nothing of what stays where the carry throws before it asks", async () => {
 		const told: string[] = [];
 
 		await expect(
@@ -418,8 +427,7 @@ describe("a carry run once its session is told what it leaves here", () => {
 			),
 		).rejects.toThrow("a tree was refused");
 
-		expect(told).toHaveLength(2);
-		expect(told[1]).toBe(DID_NOT_GO);
+		expect(told).toEqual([]);
 	});
 
 	it("says no more where nothing was told and the carry throws", async () => {
@@ -463,7 +471,7 @@ describe("a carry run once its session is told what it leaves here", () => {
 					notes += 1;
 					if (notes > 1) throw new Error("the conversation is closed");
 				},
-				() => Promise.reject(new Error("a tree was refused")),
+				refusedOnceTold,
 			),
 		).rejects.toThrow("a tree was refused");
 
@@ -486,7 +494,7 @@ describe("a carry run once its session is told what it leaves here", () => {
 					notes += 1;
 					throw new Error("the conversation is closed");
 				},
-				() => Promise.reject(new Error("a tree was refused")),
+				refusedOnceTold,
 			),
 		).rejects.toThrow("a tree was refused");
 

@@ -638,6 +638,13 @@
 # VM tests' lines are held 27 higher, at 52210: that one test in
 # tests/vm/disks/disk-count-vm-test.py and no more, so the room main
 # had stays what it was.
+# On 18 December 83 crates' packages, which said each its own source
+# cut, took it from one builder, modules/crate-source, and a fleet's
+# activity phrases went to the one place that says them, so main counted
+# 36339 repeated lines under a figure of 36943, and 145 came back within
+# the hour. Repeated lines are held at 36600 from that day: under what
+# main was held at, and with room over what it counts, since a yes
+# weighed before a figure lands can still merge without counting again.
 # A count told to end, as its unit's manager ends one at the end of its
 # span, keeps what it had read apart from the counts that ran to their
 # end, begins no disk after it and, of a disk's trees, keeps nothing:
@@ -661,7 +668,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36943;
+    duplicated-lines = 36600;
     suppressions = 715;
     vm-test-lines = 52233;
   };

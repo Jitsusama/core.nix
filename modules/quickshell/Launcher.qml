@@ -82,6 +82,7 @@ import "launcher/SearchStands.js" as SearchStands
 import "launcher/Showing.js" as Showing
 import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
+import "launcher/ForYouClears.js" as ForYouClears
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
@@ -10139,7 +10140,9 @@ Scope {
         const words = Words.field.operators ?? {};
         const endings = Operators.endings(taken, actionsOf);
         if (endings.length === 0) {
-            operatorSays(words.nothing);
+            operatorSays(ForYouClears.said(held.map(step => step.row),
+                taken.map(one => one.row),
+                row => Operators.endingOf(row, actionsOf(row)) !== null, words));
             return;
         }
         const actions = endings.map(ending => ending.action);
