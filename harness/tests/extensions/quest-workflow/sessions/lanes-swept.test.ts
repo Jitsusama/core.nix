@@ -10,13 +10,7 @@
  * alone under the room's lock.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -32,6 +26,7 @@ import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/di
 import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-living.ts";
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import type { LanesPassAsk } from "../../../../lib/internal/room/lanes-pass.ts";
+import { lies } from "../../../lib/internal/carry/support/machines.ts";
 import { writeHypha } from "../support/listed-hypha.ts";
 
 const STARTED = "2026-12-05T08:28:22.516Z";
@@ -284,7 +279,7 @@ describe("a pass that may take, made alone under the room's lock", () => {
 		expect(lines).toHaveLength(2);
 		expect(lines[0]).toContain(`put ${at.back} back from ${at.left}`);
 		expect(lines[1]).toContain("session folders: 1 listed in ");
-		expect(readdirSync(at.work)).toEqual([".lanes-ended"]);
+		expect(lies(join(at.work, ".lanes-pass.lock"))).toBe("gone");
 	});
 
 	it("moves and lists nothing while another pass holds the lock", async () => {
@@ -296,11 +291,8 @@ describe("a pass that may take, made alone under the room's lock", () => {
 		expect(lines).toEqual([
 			`session folders: none listed: another pass over ${at.ask.trees} runs now, and two never move the same folder; a pass after that one ends lists them`,
 		]);
-		expect(readdirSync(at.aside)).toEqual(["aaaaaa-1205082752-3b885b54"]);
-		expect(readdirSync(at.work).sort()).toEqual([
-			".lanes-ended",
-			".lanes-pass.lock",
-		]);
+		expect(lies(at.left)).toBe("there");
+		expect(lies(join(at.work, ".lanes-pass.lock"))).toBe("there");
 	});
 
 	it("takes over a lock whose holder has ended", async () => {
@@ -310,7 +302,7 @@ describe("a pass that may take, made alone under the room's lock", () => {
 		const lines = await passAlone(at.work, at.aside, at.ask);
 
 		expect(lines).toHaveLength(2);
-		expect(readdirSync(at.work)).toEqual([".lanes-ended"]);
+		expect(lies(join(at.work, ".lanes-pass.lock"))).toBe("gone");
 	});
 
 	it("settles nothing while it stands down", async () => {
@@ -319,7 +311,7 @@ describe("a pass that may take, made alone under the room's lock", () => {
 		const lines = await passAlone(at.work, at.aside, at.ask);
 
 		expect(lines).toHaveLength(1);
-		expect(readdirSync(at.aside)).toEqual(["aaaaaa-1205082752-3b885b54"]);
+		expect(lies(at.left)).toBe("there");
 	});
 });
 

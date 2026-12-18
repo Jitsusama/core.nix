@@ -27,10 +27,10 @@ machine reads it, and where its sessions keep the work tool's trees.
 - **`lane-goes.test.ts`**: a lane's folder goes at its session's
   end only once its capture is kept, and stays, said with why, where
   a session stands in it, a tree is held in it or the capture fails.
-- **`lane-goes-aside.test.ts`**: a lane's folder moved aside whole
-  before its capture, as the machine's sweep has it, put back whole
-  where anything keeps it, a link swapped in for it among that, and
-  a stay its caller says itself.
+  And the same folder moved aside whole before its capture, as the
+  machine's sweep has it: put back whole where anything keeps it, a
+  link swapped in for it among that, and a stay its caller says
+  itself.
 - **`lanes-listed.test.ts`**: a lane's folder judged an ended
   session's, a living one's or not known by what the node and the
   harness's records say of its sessions, and its line in a list.
