@@ -206,6 +206,23 @@ before the rule wait, counted by file, in
 `tests/rules/every-failed-read-says-why-waiting/`, and a count only
 falls.
 
+## A Read After a Reload Waits for It
+
+A Quickshell FileView's `reload()` reads in the background, and its
+`text()` or `data()` right after waits for that read only where the view
+says `blockAllReads: true`; `blockLoading: true` waits for a view's first
+load alone. So a function that reloads a file and reads it at once is
+answered with what the file said before, and whatever it decides is a look
+behind. A view read that way says `blockAllReads: true`, or the function
+calls the view's `waitForJob()` between the two, which waits only where the
+view preloads. `every-read-after-a-reload-waits-for-it` holds QML and the
+JavaScript beside it to this, one function, handler or binding at a time: a
+read whose answer is dropped, which only starts a load, may stand, and a
+read in another function than its reload isn't seen. Those before the rule
+wait, counted by file, in
+`tests/rules/every-read-after-a-reload-waits-for-it-waiting/`, and a count
+only falls.
+
 ## Hardware Addresses Are Made Up
 
 A test, an example or a doc writes a hardware address no device has: one

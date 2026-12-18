@@ -16,7 +16,8 @@ What `../ledger.rs` keeps in files of their own:
   write: how a change is held back, and how long a ledger may
   stand so.
 - `lies.rs`: where a quest's files lie in the folder of this
-  machine's ledgers.
+  machine's ledgers, and how a ledger is set by and laid again
+  under the id its hypha is renamed to.
 - `part.rs`: the parts of a ledger its copies share, each copied
   only as a holder changes it: a map, and each machine's column
   of a map by machine; and the count of ledgers copied from the

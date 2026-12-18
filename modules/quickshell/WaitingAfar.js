@@ -27,11 +27,6 @@
 //   under (`backOf`). The daemon keeps his word in memory alone, by its
 //   session's count, which moves each time the to-do is said: so it is
 //   asked again for each word its record doesn't say (`owed`).
-// - A put-off he takes back leaves his words at that press, and a word
-//   that he took it back stands in its place only until the daemon's
-//   record bears it out: the daemon is asked with the ask its record
-//   gives for that (`back`, modules/to-do's acts/back.rs), and the word
-//   goes once the record says no put-off (`unbacked`).
 // - A done of his is handed to the to-do's session, which may turn it
 //   back: it has nothing waiting for it any more, couldn't write it
 //   down, or can't tell it is his. The daemon's record then says so
@@ -41,6 +36,12 @@
 //   nothing for it, which would only send the same done again. A done
 //   he gives on the row that came back is a new one, and holds (DM2UB0,
 //   2026-12-17: "handed is not taken").
+// - A done of his that hasn't reached its session is his done still: the
+//   daemon tells that to-do as waiting again, its record `owed`, and
+//   sends it on by itself, so here it is away as one told done is and
+//   nothing is asked for it, which would only start its sending over.
+//   History reads where it stands from the record (`answeredOf`; DM2UB0,
+//   2026-12-18: "the row stays away after his Done, never back by time").
 // - The daemon is told each one For You draws, once a saying (`shown`):
 //   it tells that session its to-do is laid at his side only on this
 //   word, never for having served it (0AC8C136 and DM2UB0, 2026-12-17).
@@ -120,15 +121,33 @@ function turnedBack(word, item) {
     return turned !== null && word.how === "done" && word.at < turned.last;
 }
 
+// His done on a far to-do as the daemon's `record` alone says it
+// stands: when he gave it, in milliseconds, and where it stands, "owed"
+// while it hasn't reached its session, "resting" while that has ended
+// and none has its hypha loaded, "handed" while its session has said
+// nothing of it, "" once it has; null where the record says no done of
+// his, or one given at no time that can be read.
+function answeredOf(record) {
+    const unsent = Date.parse(record.owed?.since ?? "");
+    if (!Number.isNaN(unsent)) {
+        return { at: unsent, stands: "owed" };
+    }
+    const his = record.joel;
+    if (record.state !== "done" || his?.said !== "done" || typeof his.at !== "number") {
+        return null;
+    }
+    const marked = name => !Number.isNaN(Date.parse(record[name]?.since ?? ""));
+    const mark = ["resting", "awaiting"].find(marked);
+    return { at: his.at, stands: { resting: "resting", awaiting: "handed" }[mark] ?? "" };
+}
+
 // Each to-do a session on another machine says, from the daemon's
 // `to-do` records by key: its item as its session said it, with who
 // keeps it (`from`), whether the daemon finds it ready, and under `far`
-// what only a far one has: its key, who says it, whether the daemon
-// tells it done, put off or cleared (WaitingCleared.js), each act's ask,
-// those that take a word of his back among them where the record gives
-// one, and a done owed its session.
-// The folder's own records, and one with no title or quest, say nothing.
-// They're listed by quest, then as raised, then by key.
+// its key, who says it, what its record says of his clear, whether the
+// daemon holds his done on it, told or owed its session still, or tells
+// it put off, each act's ask, and where his done stands. None for the
+// folder's own or one with no title or quest. By quest, as raised, by key.
 function served(held) {
     const listed = [];
     for (const key of Object.keys(held ?? {})) {
@@ -139,21 +158,19 @@ function served(held) {
             continue;
         }
         const address = typeof item.owner?.address === "string" ? item.owner.address : "";
+        const answered = answeredOf(record);
         listed.push(Object.assign({}, item, {
             from: address === "" ? Waiting.addressOf(item.quest) : address.toUpperCase(),
             ready: record.ready === true,
-            far: {
+            far: Object.assign(Cleared.farOf(record), {
                 key: key.slice(TO_DO.length),
                 of: typeof record.of === "string" ? record.of : "",
-                done: record.state === "done",
+                done: record.state === "done" || answered?.stands === "owed",
                 putOff: record.joel?.said === "not now" && record.joel.current === true,
-                cleared: Cleared.toldOf(record),
-                clears: Cleared.asksOf(record),
-                asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow"),
-                    back: record.back?.ask ?? null },
-                owed: record.owed ?? null,
+                asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow") },
+                answered,
                 turned: turnedOf(record)
-            }
+            })
         }));
     }
     const raised = item => (typeof item.raisedAt === "string" ? item.raisedAt : "");
@@ -209,8 +226,8 @@ function backOf(word, item) {
     return Object.assign(back, { turned: { at, why, times } });
 }
 
-// His word `how`, "done", "notNow" or that he took his put-off back
-// ("back"), on `item` at `at`, added to the words kept.
+// His word `how`, "done", "notNow" or a put-off taken back ("back",
+// WaitingAfarBack.js), on `item` at `at`, added to the words kept.
 function worded(words, item, how, at) {
     return Object.assign({}, words, {
         [item.far.key]: Object.assign({ how }, saying(item), { at })
@@ -248,9 +265,7 @@ function weighed(home, asked, afar, words) {
             continue;
         }
         const putOff = kept ? word.how === "notNow" : one.far.putOff;
-        const under = Cleared.farBack(one);
-        const back = kept || putOff ? null
-            : word === undefined || under?.at > word.at ? under : backOf(word, one);
+        const back = kept || putOff ? null : Cleared.farBack(one, word, () => backOf(word, one));
         const item = Object.assign({}, one, { listed, verdict: null, putOff, back });
         listed += 1;
         (item.ready && !putOff ? now : later).push(item);
@@ -303,8 +318,7 @@ function shown(lists, told) {
 // the record's own ask for that act, with `of` and `said` as it gave
 // them. None for a record that is another saying, that bears no such
 // act, or whose ask the daemon refused as it stands (`refused`, by key,
-// the `said` of the ask refused), until the record reads otherwise. A
-// put-off taken back is owed while the record says the put-off still.
+// the `said` of the ask refused), until the record reads otherwise.
 function owed(words, afar, refused) {
     const asks = [];
     for (const item of afar) {
@@ -312,8 +326,7 @@ function owed(words, afar, refused) {
         if (!stands(word, item)) {
             continue;
         }
-        const told = word.how === "done" ? item.far.done
-            : word.how === "back" ? !item.far.putOff : item.far.putOff;
+        const told = word.how === "done" ? item.far.done : item.far.putOff;
         const ask = item.far.asks[word.how] ?? null;
         if (told || ask === null || refused[item.far.key] === ask.said) {
             continue;
@@ -360,24 +373,11 @@ function tended(words, afar, whole, now) {
     return { words: moved ? next : words, left };
 }
 
-// His words without each taking back that is his word no longer: one
-// whose record the daemon tells with no put-off, which bears it out, or
-// in another saying, which no word of his stands on. One whose record
-// isn't told is kept, to be asked for once it is. `words` itself where
-// none goes.
-function unbacked(words, afar) {
-    const spent = afar.filter(item => words[item.far.key]?.how === "back"
-        && !(item.far.putOff && stands(words[item.far.key], item)));
-    return spent.reduce((next, item) => unworded(next, item.far.key), words);
-}
-
 // Each of `afar` his word holds on though it is said in other words than
 // it was given on, as Waiting.js's reworded gives the folder's: its key,
-// which word, and what it says now, whether it's ready apart. A put-off
-// taken back is no word a row stands under, so it is none of them.
+// which word, and what it says now, whether it's ready apart.
 function reworded(afar, words) {
     return afar.filter(item => stands(words[item.far.key], item)
-        && words[item.far.key].how !== "back"
         && words[item.far.key].steady !== saying(item).steady)
         .map(item => ({ id: item.far.key, how: words[item.far.key].how,
             says: saying(item).steady, item }));

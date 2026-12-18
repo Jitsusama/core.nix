@@ -150,7 +150,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
+| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -1568,7 +1568,15 @@ own holder holds, as that look reads whether it is on the person's
 screen (A Machine Easing Itself). A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
-link of this node's reaches, and none while no link does. None
+link of this node's reaches, and none while no link does. A machine
+reached only by a link another process carries to this node, as the
+end of a link that machine dialled does, is dialled by nothing here,
+so the words of a hold there say `--joined-back` ahead of their `--`:
+the join asks this node first to have its window joined back
+(`JoinBack`, The Daemon Interface) and goes on by the words where
+no window is joined back. A machine this node keeps a link to in its
+own process is given no such word, nor is a session within a pi host.
+No words are said
 either where the session is held as what is no id a holder gives, 1
 to 64 ASCII letters and digits and never `self`: the hold another
 machine names is one word of the command run here, so one that
@@ -1660,7 +1668,8 @@ tried again. The same answer says the words that join each session
 from here (`attach`), which the node builds as it answers, by the way
 it reaches the session's machine then. Where those of a session
 joined by its hold are `attach --on MACHINE ID -- WORDS` for that
-machine and that hold, with words after the `--`, the try that
+machine and that hold, with words after the `--` and with
+`--joined-back` ahead of it or not, the try that
 follows runs those `WORDS`, kept alive and bound in connecting as
 above, and so does each try after it; where they are other than the
 words it ran last it says `Joining by the node's words of now.` as
@@ -2986,25 +2995,33 @@ name reads as absent and costs a record only the word.
 Its `carried_unwhole` is a count: how many sessions it carried off
 that no settling says whole elsewhere, said by its own node alone.
 The node counts the newest carry of each session that it ordered
-from this machine in the last seven days, where that session left:
-it is seen running on the machine the carry named, or it wrote its
-done file here since the carry was ordered and is seen neither
-here nor refusing. Such a carry is unwhole where the newest line
-the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
-other than `"whole": true`, and where the node keeps neither such
-a line nor an answer of its settling. A carry ordered more than
-seven days ago is not counted, unwhole or not, so a count of 0
-says nothing of a session that left before that. A carry answered
-before the oldest such line the node holds was kept, with no line
-of its own, was settled by a node from before this word and isn't
-counted. The count is made from those files, never from what a run
-of the node remembers, once in 10 s at the most, so a session that
-left inside the last 10 s may not be in it. It changes as a
-session leaves, as a carry settles and as a carry passes its seven
-days. It is absent from a machine only measured, from a node from before
-the key, from one that settles no carries and from one that can't
-read its carries or those lines: absent is no count of none, and
-no node writes 0 for it. A word that is no count from 0 to
+from this machine, where that session left: it is seen running on
+the machine the carry named, or it wrote its done file here since
+the carry was ordered and is seen neither here nor refusing. Such
+a carry is unwhole where the newest line the node kept of it
+(`carried-whole.jsonl`, Carrying a Quest) says other than
+`"whole": true`, and where the node keeps neither such a line nor
+an answer of its settling. A carry answered before the oldest such
+line the node holds was kept, with no line of its own, was settled
+by a node from before this word and isn't counted. A carry counted
+is written down (`left-unwhole.jsonl`, Carrying a Quest) and stays
+counted, however old, until a settling of it says whole or a newer
+carry of its session is kept; it is left out of the count while
+its session is seen running on this machine again. The settle its
+session's machine asks reaches a carry of any age. The node writes
+down 256 carries at the most: one past them is counted
+only for the seven days it reads its carries for, so the count is
+the least there are. A carry ordered more than seven days ago that
+no count wrote down, as one a node from before that file carried,
+is not counted, so a count of 0 says nothing of it. The count is
+made anew whenever what it is made from moves: a carry ordered, a
+settling kept, a session seen to leave or come back. `whole` is
+`pi-carry`'s word, made from files a session's own command can
+write, so a session can make its own carry read whole and no
+other's. It is absent from a machine only measured, from a node
+from before the key, from one that settles no carries and from one
+that can't read its carries or those lines: absent is no count of
+none, and no node writes 0 for it. A word that is no count from 0 to
 4294967295 reads as absent and costs a record only the word.
 Nothing acts on it: it stops and holds no machine.
 
@@ -10044,9 +10061,11 @@ that is a count; it says `cleared` only as `true`, and no `value` or
 `cleared` beside any other act, or none, is refused as a `want`
 there is. The node writes a cleared answer and wakes a parked
 session for it as it does any answer, bearing who asked as any does.
-It grants nothing. It is no pick of a shown choice, so a node asked
-to pass one on for another machine's session turns it back (The
-Person's Marks, `SteerPassed`). It is no line the person typed,
+It grants nothing. It is no pick of a shown choice, and a node asked
+to pass one on for another machine's session passes it on as it
+does a pick, on terms of a clearing's own (The Person's Marks,
+`SteerPassed`); a node from before this turns it back as no pick.
+It is no line the person typed,
 since `typed` is said only of words. And the command a node runs for
 a secret ask (A Worker's Secret Ask) is neither answered nor ended
 by it. A node from before this word refuses it, at a link's far end

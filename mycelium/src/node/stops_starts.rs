@@ -158,7 +158,7 @@ struct Laid {
     empties: Option<Vec<String>>,
     /// The node its own machine takes as the one that empties it.
     taken: emptied_by::Taken,
-    /// How many sessions its machine carried it last counted unwhole.
+    /// What it holds of its count of the sessions carried unwhole.
     unwhole: carried_unwhole::Counted,
 }
 

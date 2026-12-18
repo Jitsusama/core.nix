@@ -94,7 +94,9 @@ folder for each thing asked.
   that word and hands it on.
 - `passed_on.rs`: a steer for a session that lives on another
   machine than the one its link reaches, which the far end's node
-  is to pass on. Why only a pick goes this way, and what the end
+  is to pass on. Why only a pick goes this way, or a clearing of
+  an ask, which is held to all a pick is and said by its own word,
+  and what the end
   that hears one does: nothing of it is written on its own
   machine, one for a session it told no stub of from that machine
   is refused, and any other is handed to its machine's node with

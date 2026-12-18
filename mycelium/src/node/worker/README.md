@@ -39,6 +39,10 @@ What a session does with the hold it runs in:
   with next or take that naming back, mark it parked, and read who
   started it and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
+- `carried_from.rs`: whether such a session was carried from the
+  hold it ran in as its connection closes, so it is let go: only by
+  a carry ordered since that hold began, so one that came back in
+  a new hold stands, and is kept where it parks.
 - `standing.rs`: how sessions stand here, as a worker asks it by
   their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,

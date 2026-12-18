@@ -168,6 +168,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Places { .. }
         | Action::Steer { .. }
         | Action::Orchestrates { .. }
+        | Action::Rename(_)
         | Action::Watch { .. } => Taken::Nodes,
         // A holder is what `holds add` starts below the session that
         // typed it, the worker socket's name in its environment: it

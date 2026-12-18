@@ -33,7 +33,9 @@
   withdrawn at the second end to find its row not one he can do; one back under his word
   rings
   only where a bell is owed that return, which a done asking otherwise is, its time come
-  or not; and the journal is told each notice given and each withheld, with why;
+  or not; one standing so whose time alone moves rings nothing more, and his done's rings
+  again as what it asks him to do changes; and the journal is told each notice given and
+  each withheld, with why;
   and an ask he put off stays put off while its session stands on it or raises one of its
   kind anew, however often and however long after, no clock bringing it back, one of no
   kind held to its name, is let go once it asks something of another kind, one kept as
