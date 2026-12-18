@@ -23,6 +23,7 @@ use crate::hold::in_hand;
 use crate::share::tree::content;
 
 mod handed;
+mod kept_answers;
 
 /// Kestrel, which sends: its scratch and its folder of holds under
 /// a temporary folder, the machines it sends to, and what its dials
@@ -145,14 +146,20 @@ impl Kestrel {
     /// Asks kestrel's node to send `session` to `to`, over a way it
     /// keeps where `kept`.
     async fn asked(&self, session: &str, to: &str, kept: bool) -> Result<Vec<Fared>, String> {
+        self.takes(of(session, to), kept).await
+    }
+
+    /// Asks kestrel's node for the send `of`, over a way it keeps
+    /// where `kept`.
+    async fn takes(&self, of: Of, kept: bool) -> Result<Vec<Fared>, String> {
         let ground = Machine {
             here: "kestrel.example".to_owned(),
             scratch: self.disk.scratch.clone(),
             state: self.disk.state.clone(),
         };
         let way = Way {
-            of: (session.to_owned(), to.to_owned()),
-            far: Arc::clone(if to == "osprey" {
+            of: (of.session.clone(), of.to.clone()),
+            far: Arc::clone(if of.to == "osprey" {
                 &self.osprey
             } else {
                 &self.tern
@@ -162,9 +169,7 @@ impl Kestrel {
             kept,
         };
         let sends = Arc::clone(&self.sends);
-        sends
-            .take(ground, self.held.clone(), of(session, to), way)
-            .await
+        sends.take(ground, self.held.clone(), of, way).await
     }
 
     /// As [`Self::asked`], over a way kestrel keeps.
