@@ -220,26 +220,34 @@ fn whoever_waits_on_a_share_told_no_time_gives_it_two_minutes_past_the_last_file
 fn whoever_waits_on_a_wait_hears_it_past_a_bound_its_looks_moved_while_they_waited() {
     let share = Bound::of(None);
     let mut wait = share.left_after(Duration::ZERO);
-    let (tell, told) = std::sync::mpsc::channel();
-    // Half a second short of the two minutes the share began with.
-    let spent = WITHIN.saturating_sub(Duration::from_millis(500));
-    let began = Instant::now()
-        .checked_sub(spent)
-        .expect("a clock two minutes old");
-    let looks = std::thread::spawn(move || {
-        wait.looked(2, spent);
-        wait.looked(1, spent);
-        // The half second the share's first bound had left runs
-        // out while this sleeps, so whoever waits reads it again.
-        std::thread::sleep(Duration::from_millis(900));
-        let _ = tell.send("held");
-    });
-    let heard = share.heard(&told, began, Duration::ZERO);
-    looks.join().expect("the wait's looks ended");
+    // A second short of the two minutes the share began with, on a
+    // clock that only what is waited out below moves.
+    let second = Duration::from_secs(1);
+    let spent = std::cell::Cell::new(WITHIN.saturating_sub(second));
+    let mut given = Vec::new();
+    let waited = |left| {
+        given.push(left);
+        if given.len() > 1 {
+            return Ok("held");
+        }
+        // The wait's looks find fewer lacked while whoever waits is
+        // in the second the share's first bound had left, which
+        // runs out with nothing said.
+        wait.looked(2, spent.get());
+        wait.looked(1, spent.get());
+        spent.set(spent.get().saturating_add(left));
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    };
+    let heard = share.heard_by(waited, || spent.get(), Duration::ZERO);
     assert_eq!(
         heard,
         Ok("held"),
         "what the wait said past the bound the share began with is heard"
+    );
+    assert_eq!(
+        given,
+        [second, WITHIN.saturating_sub(second)],
+        "the second its first bound had left, and what the looks left of the one they moved it to"
     );
 }
 
