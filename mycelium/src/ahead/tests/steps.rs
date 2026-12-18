@@ -1,0 +1,141 @@
+//! The steps of a pass that goes well, each kind of pass in the
+//! order its steps are taken and with the steps it leaves out.
+
+use super::super::{Laid, Outcome, Packed, pass, refusals};
+use super::{Told, asked, fared, laid, named, packed};
+
+#[test]
+fn a_pass_with_parts_is_bound_sent_laid_and_kept_in_that_order() {
+    let mut road = Told::packing([packed(3, 2)]);
+    road.names = Ok(vec![named(3, 1), named(3, 2)]);
+    road.sends = [Ok(vec![fared(3, 1, 0, false), fared(3, 2, 0, false)])].into();
+    road.looks = [
+        Ok(vec![fared(3, 1, 300, true), fared(3, 2, 120, false)]),
+        Ok(vec![fared(3, 1, 300, true), fared(3, 2, 300, true)]),
+    ]
+    .into();
+    road.lays = [laid(3)].into();
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Stands(3),
+        "a pass packed, sent, laid and kept stands whole at the landing by its number"
+    );
+    assert_eq!(
+        road.did(),
+        "pack, bind, held, send 3, wait moved, fared 3, wait moved, fared 3, named 3, lay, \
+         keep 3",
+        "the steps of a pass are taken in another order, or one of them twice or never"
+    );
+}
+
+#[test]
+fn a_pass_that_stands_already_asks_nothing_more_of_anyone() {
+    let mut road = Told::packing([Ok(Packed::Stands {
+        pass: 2,
+        renamed: false,
+    })]);
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Stands(2),
+        "where nothing changed since a pass, that pass stands"
+    );
+    assert_eq!(
+        road.did(),
+        "pack",
+        "a pass that stands already is bound, sent, laid or kept again"
+    );
+}
+
+#[test]
+fn a_scratch_no_pass_is_due_for_says_why_in_the_harnesss_words_and_asks_nothing_more() {
+    let why = "it packs and lays within two seconds of a move";
+    let mut road = Told::packing([Ok(Packed::Not(why.to_owned()))]);
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Not(why.to_owned()),
+        "no pass is due, which is said otherwise than in the harness's words"
+    );
+    assert_eq!(road.did(), "pack", "a pass not due is taken further");
+}
+
+// The file of a pass that stands, written anew, names the session's
+// trees anew: the landing reads it again, and nothing of the scratch
+// crosses or is kept for it.
+#[test]
+fn a_pass_whose_file_was_written_anew_is_bound_and_laid_and_neither_sent_nor_kept() {
+    let mut road = Told::packing([Ok(Packed::Stands {
+        pass: 2,
+        renamed: true,
+    })]);
+    road.lays = [laid(2)].into();
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Stands(2),
+        "the pass stands as it stood, once the landing read its file again"
+    );
+    assert_eq!(
+        road.did(),
+        "pack, bind, held, lay",
+        "a pass whose file alone was written anew takes other steps than the bind and the lay"
+    );
+}
+
+// A bare pass names the session's trees and holds nothing of the
+// scratch, so the landing is asked to lay it and no pass of the
+// scratch stands there: the carry is ordered with none.
+#[test]
+fn a_bare_pass_is_bound_and_laid_and_no_pass_of_the_scratch_stands() {
+    let mut road = Told::packing([Ok(Packed::Pass {
+        pass: 1,
+        parts: 0,
+        bare: true,
+    })]);
+    // The landing lays a bare pass as one that isn't whole.
+    road.lays = [Ok(Laid {
+        pass: None,
+        whole_next: true,
+        why: Some("pass 1 was laid but for files it left out".to_owned()),
+    })]
+    .into();
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Not(refusals::BARE.to_owned()),
+        "a bare pass leaves a pass standing, or fails, where it holds nothing of the scratch"
+    );
+    assert_eq!(
+        road.did(),
+        "pack, bind, held, lay",
+        "a bare pass is sent, kept or packed again whole"
+    );
+}
+
+// A pass may hold no part: only paths gone since the pass before.
+#[test]
+fn a_pass_of_no_part_is_bound_laid_and_kept_and_no_send_is_asked() {
+    let mut road = Told::packing([packed(4, 0)]);
+    road.lays = [laid(4)].into();
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(outcome, Outcome::Stands(4), "a pass of no part stands too");
+    assert_eq!(
+        road.did(),
+        "pack, bind, held, lay, keep 4",
+        "a pass of no part asks a send, or isn't kept as landed"
+    );
+}
