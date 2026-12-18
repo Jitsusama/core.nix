@@ -26,7 +26,8 @@ read a cell's records. Each module beside it keeps one part apart:
   fives that move only a whole step from the one last said, which
   a node that starts again reads from the line that rested.
 - `moved.rs`: what moved of a cell's records after a count, read by the
-  node to wake a parked cell.
+  node to wake a parked cell, and the count a park newly held is
+  woken after: below the oldest move its cell was never shown.
 - `source.rs`: how each source is read, the node's own `changes` or
   one the machine's table of senses says.
 - `retaken.rs`: the person's table of open units taken again, in place
