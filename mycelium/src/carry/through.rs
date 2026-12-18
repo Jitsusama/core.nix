@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use self::mark_named::{controls, names_a_mark};
+use self::own_name::carrys_name;
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{
@@ -37,6 +38,7 @@ mod looks;
 mod mark_named;
 pub(crate) mod may_be_given;
 mod named_in;
+mod own_name;
 mod pi_carry_said;
 mod stands;
 pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
@@ -184,20 +186,6 @@ enum Gave {
     /// To write, where the machine was given nothing of it: this
     /// carry's own, to take back should its share fail.
     Own,
-}
-
-/// A name no other carry on this machine goes by, for what one
-/// makes to be told from another's: this process, the moment, and
-/// how many it has named.
-fn carrys_name() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NAMED: AtomicU64 = AtomicU64::new(0);
-    format!(
-        "{}-{}-{}",
-        std::process::id(),
-        jiff::Timestamp::now().as_nanosecond(),
-        NAMED.fetch_add(1, Ordering::Relaxed)
-    )
 }
 
 impl Through {

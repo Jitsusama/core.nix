@@ -24,6 +24,8 @@ What `../through.rs` keeps apart from itself for its length:
   made told it of, or why none is.
 - `named_in.rs`: which process the system's list of locks names as
   holding a done file.
+- `own_name.rs`: the name one carry goes by among its machine's
+  carries, which a gift it makes is noted under.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what
   it said of that itself, else its errors, else how it ended.
 - `stands.rs`: an order that stands through its session's refusal,
