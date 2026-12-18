@@ -107,7 +107,7 @@ const STOPPED: &str = "stopped";
 /// short would read as machines gone, so none is taken from one that
 /// failed.
 pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
-    let listed = tokio::time::timeout(LISTED_WITHIN, written(program))
+    let listed = tokio::time::timeout(LISTED_WITHIN, written(program, &[], None))
         .await
         .map_err(|_| {
             format!(
@@ -120,11 +120,17 @@ pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
 
 /// What `program` wrote when asked its list and ended well, read no
 /// further than [`LISTED_AT_MOST`]: a program that writes more is
-/// killed as this returns.
-async fn written(program: &str) -> Result<Vec<u8>, String> {
+/// killed as this returns. It is asked `list` and the words `more`
+/// after it, told who asks only where an `asker` is given.
+async fn written(program: &str, more: &[&str], asker: Option<&str>) -> Result<Vec<u8>, String> {
     let unrun = |error: io::Error| format!("{program} list couldn't run: {error}");
-    let mut child = tokio::process::Command::new(program)
+    let mut command = tokio::process::Command::new(program);
+    if let Some(asker) = asker {
+        command.env(crate::made::ASKER, asker);
+    }
+    let mut child = command
         .arg("list")
+        .args(more)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

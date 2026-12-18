@@ -219,6 +219,9 @@ pub(super) enum By {
     /// holds it any more, the last having said this node made it
     /// ([`super::left`]).
     Left,
+    /// Its provider's, asked as the start was wanted: it bears the
+    /// mark root's file names ([`super::marked`]).
+    Mark,
 }
 
 impl By {
@@ -342,9 +345,9 @@ pub(super) struct Starting {
     /// Whether the last look's reading asked at once for what the
     /// placers' lists lack: that look starts none itself.
     pub(super) at_once: bool,
-    /// The mark whose stopped machines it may start at need.
+    /// The mark root's file arms starts by, as the last look read
+    /// it, and what the node holds of those starts.
     pub(super) mark: Option<Mark>,
-    /// What it holds of its starts by that mark.
     pub(super) marking: Marking,
 }
 
@@ -461,7 +464,9 @@ impl<S: Store> Shared<S> {
         (asking, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        self.dials_none_stopped(may, folder).await;
+        let armed = (may, starting.mark.is_some());
+        self.dials_none_stopped(armed, &starting.marking, folder)
+            .await;
         let wants = |would: &crate::balance::Would| would.act == Act::Start;
         if !line.acts || !line.would.as_ref().is_some_and(wants) || starting.at_once {
             return;
@@ -498,6 +503,8 @@ impl<S: Store> Shared<S> {
                  of its records has held it for twenty minutes or more, and the last said \
                  this node made it"
             ),
+            // No look starts a machine by the mark: a reading at need does.
+            By::Mark => {}
         }
         let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
@@ -692,16 +699,17 @@ impl<S: Store> Shared<S> {
     /// One asking to start `machine`, begun by a reading between
     /// two looks: made and kept as a look's is, and laid in `asks`
     /// as it ends, out until its machine is weighed where it ended
-    /// well.
+    /// well, which it answers.
     pub(super) async fn asks_start_at_need(
         self,
         asked: (String, Option<Outside>, By),
         asks: Asks,
         folder: PathBuf,
-    ) {
+    ) -> bool {
         let machine = asked.0.clone();
         let (began, now) = self.start_kept(asked, Begun::said_at_need, folder).await;
         asks.end(&machine, now, began);
+        began
     }
 
     /// Asks a start of `machine` and keeps how it ended: its end

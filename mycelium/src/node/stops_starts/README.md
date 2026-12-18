@@ -79,6 +79,13 @@ What `../stops_starts.rs` keeps in files of their own:
   machines at once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
+- `marked.rs`: how an armed node starts, at need, stopped
+  machines that bear a mark root's file names and that the file
+  names none of: when its provider is asked which places bear
+  the mark and how seldom, which of them are asked started and
+  in what order, how many may stand started by the mark, counted
+  from the provider's answer alone, and that a machine so
+  started is dialled and filled while the node keeps its way.
 - `listing.rs`: which machines the realm's placers list, as a
   start at need reads them where a reading asks at once for
   what the lists lack: that a started machine is out until a

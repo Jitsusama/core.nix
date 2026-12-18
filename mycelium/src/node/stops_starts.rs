@@ -58,7 +58,9 @@
 //! ([`whys`]), and of one that reads stopped, or that the node
 //! keeps as having left its records, the one thing that holds its
 //! start ([`unstarted`], [`left_unstarted`]). A machine it starts
-//! beside its book it has dialled at once ([`dials`]).
+//! beside its book it has dialled at once ([`dials`]). At need it
+//! starts stopped machines that bear a mark root names too
+//! ([`marked`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -730,8 +732,9 @@ impl<S: Store> Shared<S> {
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
-            let (may, lists) = arming.reads().await;
-            hands.starting.lists = lists;
+            let (may, lets) = arming.reads().await;
+            let lists = lets.lists;
+            (hands.starting.lists, hands.starting.mark) = (lists, lets.mark);
             self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();

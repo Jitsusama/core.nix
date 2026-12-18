@@ -4393,6 +4393,20 @@ list the sentence says who asked for it, or `no asker said` where the
 program names none, and its finding says the same. It stops and
 releases nothing.
 
+A node armed to start stopped machines by a mark asks its one program
+`PROGRAM list --mark WORD`, told who asks in `MYCELIUM_ASKER` as a
+`start` is. The program writes the same line of each of the places
+that bear the mark and of no other machine, and ends within 30
+seconds. The node reads `machine`, `place`, the word a `start` of it
+takes, `state` as above and, of a stopped one, `stopped_since`, the
+time it last stopped. The program says only places it would start for
+that asker, and fails whole, saying none, where a machine bears the
+mark that it wouldn't: the mark says who labelled a machine, never who
+made it. A line that is no such place, a name that is no machine's and
+a machine said twice are each read as the program having failed, since
+the node counts from this one answer how many machines stand started
+by the mark.
+
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
