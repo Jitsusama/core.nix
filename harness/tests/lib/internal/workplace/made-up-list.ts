@@ -22,6 +22,24 @@ export const MADE_UP_LIST = {
 	],
 };
 
+/**
+ * The list with a weighed rule beside its rules: a word naming a key,
+ * then a value of ten characters or more, refused where the value is
+ * as mixed as a key is and passed where it is letters alone.
+ */
+export const WEIGHED_LIST = {
+	...MADE_UP_LIST,
+	weighed: [
+		{
+			rule: "keyed-value",
+			text: "(?:key|token)\\s*[:=]\\s*[\"']?([\\w.=-]{10,})",
+			entropy: 3.5,
+			unless: "^[a-z_.-]+$",
+			anyCase: true,
+		},
+	],
+};
+
 /** What a config settles whose `workplace` section is `section`. */
 export function settledSection(section: Record<string, unknown>) {
 	return settledPublicCommits({

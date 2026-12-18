@@ -18,12 +18,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
 import {
 	addedLines,
+	entropyOf,
 	publicCommitObjection,
 	remoteName,
 } from "../../../../lib/internal/guardian/public-commit.ts";
 import { settledPublicCommits } from "../../../../lib/internal/workplace/public-commits.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
-import { MADE_UP_LIST, settledList } from "../workplace/made-up-list.ts";
+import {
+	MADE_UP_LIST,
+	settledList,
+	WEIGHED_LIST,
+} from "../workplace/made-up-list.ts";
 
 const TOLD = settledList(MADE_UP_LIST);
 const CLEAN = "docs: say how the quay is laid\n\nIt reads from the top.";
@@ -512,5 +517,141 @@ describe("a commit read against the machine's list", () => {
 			),
 		});
 		expect(asked).toEqual([]);
+	});
+});
+
+describe("how mixed a run of characters is", () => {
+	it("is its Shannon entropy, in bits a character", () => {
+		expect(entropyOf("aaaaaaaa")).toBe(0);
+		expect(entropyOf("abababab")).toBe(1);
+		expect(entropyOf("0000aaaa1111bbbb")).toBe(2);
+		expect(entropyOf("0123456789abcdef")).toBe(4);
+		expect(entropyOf("")).toBe(0);
+	});
+});
+
+// A scan of a push takes a value beside a word naming a key for a key
+// only where the value is as mixed as one, which no pattern says.
+describe("a commit bound for a public remote, read against a weighed rule", () => {
+	/** The refusal of a commit that adds `line` as the only line of notes.md. */
+	async function refusedFor(line: string, message = CLEAN) {
+		lay("notes.md", `${line}\n`);
+		await git(repo, "add", "-A");
+		const objection = await publicCommitObjection(
+			exec,
+			{ dir: repo, message },
+			settledList(WEIGHED_LIST),
+		);
+		return objection && "refusal" in objection ? objection.refusal : undefined;
+	}
+
+	// Made whole only as the test runs, so no scanner reads one here.
+	const mixed = ["0123", "4567", "89ab", "cdef"].join("");
+
+	it("is refused for a line whose value is as mixed as the rule's floor, named by the rule", async () => {
+		expect(await refusedFor(`token = "${mixed}"`)).toContain(
+			"- notes.md line 1, by the rule keyed-value\n",
+		);
+	});
+
+	it("is refused for such a line of its message", async () => {
+		expect(
+			await refusedFor("nothing", `docs: say the key\n\nkey: ${mixed}`),
+		).toContain("- line 3 of the message, by the rule keyed-value\n");
+	});
+
+	it("is refused for a later match of a line whose first weighs too little", async () => {
+		expect(
+			await refusedFor(`key = "0000aaaa1111bbbb", token = "${mixed}"`),
+		).toContain("by the rule keyed-value");
+	});
+
+	it.each([
+		["weighs under the floor", 'token = "0000aaaa1111bbbb"'],
+		["is what the rule lets pass", 'token = "Not-A-Real.Token_at-all"'],
+		["stands by no word the pattern names", `digest = "${mixed}"`],
+	])("is made where the value %s", async (_how, line) => {
+		expect(await refusedFor(line)).toBeUndefined();
+	});
+
+	/** What is said of a commit adding `text` as notes.md, by `weighed` alone. */
+	async function saidBy(weighed: unknown[], text: string) {
+		lay("notes.md", text);
+		await git(repo, "add", "-A");
+		const told = settledList({ ...MADE_UP_LIST, weighed });
+		const said = await publicCommitObjection(
+			exec,
+			{ dir: repo, message: CLEAN },
+			told,
+		);
+		return said && "refusal" in said ? said.refusal : undefined;
+	}
+
+	it("is refused for a value that weighs the floor exactly", async () => {
+		const weighed = [{ rule: "keyed", text: "key=(\\w+)", entropy: 1 }];
+
+		expect(await saidBy(weighed, "key=abababab\n")).toContain(
+			"- notes.md line 1, by the rule keyed\n",
+		);
+	});
+
+	it("is refused for each of two lines in a row, the pattern begun anew at each", async () => {
+		const refusal = await saidBy(
+			WEIGHED_LIST.weighed,
+			`token = "${mixed}"\ntoken = "${mixed}"\n`,
+		);
+
+		expect(refusal).toContain("- notes.md line 1, by the rule keyed-value\n");
+		expect(refusal).toContain("- notes.md line 2, by the rule keyed-value\n");
+	});
+
+	it("is refused for a match past ones of no width, which end", async () => {
+		const weighed = [{ rule: "digits", text: "(\\d*)", entropy: 3 }];
+
+		expect(await saidBy(weighed, "ab 0123456789\n")).toContain(
+			"- notes.md line 1, by the rule digits\n",
+		);
+	});
+
+	it("is refused by the first group that took part, where the pattern holds several", async () => {
+		const weighed = [
+			{ rule: "either", text: "key=(\\w+)|token:(\\w+)", entropy: 3.5 },
+		];
+
+		expect(await saidBy(weighed, `token:${mixed}\n`)).toContain(
+			"- notes.md line 1, by the rule either\n",
+		);
+	});
+
+	it("is made where the value holds a word the rule lets pass, in any case, and refused where it holds none", async () => {
+		const weighed = [
+			{ ...WEIGHED_LIST.weighed[0], unlessHolds: ["sample", "made-up"] },
+		];
+
+		expect(
+			await saidBy(weighed, `token = "SAMPLE-${mixed}"\n`),
+		).toBeUndefined();
+		expect(await saidBy(weighed, `token = "simple-${mixed}"\n`)).toContain(
+			"- notes.md line 1, by the rule keyed-value\n",
+		);
+	});
+
+	it("is made where the group took no part in the match", async () => {
+		const told = settledList({
+			...MADE_UP_LIST,
+			weighed: [{ rule: "keyed", text: "token(?:=(\\w+))?", entropy: 0.5 }],
+		});
+		lay("notes.md", "a token of thanks\n");
+		await git(repo, "add", "-A");
+
+		expect(
+			await publicCommitObjection(exec, { dir: repo, message: CLEAN }, told),
+		).toBeUndefined();
+	});
+
+	it("is still refused for what the list's other rules name", async () => {
+		expect(await refusedFor("see tideline.inner.example")).toContain(
+			"- notes.md line 1, by the rule inner-host\n",
+		);
 	});
 });
