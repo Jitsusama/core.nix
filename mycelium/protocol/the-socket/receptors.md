@@ -915,6 +915,7 @@ space between each.
 | term | `key=value,value`, each key named once, at most 8 terms |
 | key | 1 to 16 lowercase letters |
 | value | 1 to 100 letters, digits, `._-:/()`; no `-` first; 1 to 8 a term |
+| range | a value `LEAST..MOST`, either end left out, of a count or a time |
 
 A unit of more than 256 bytes is no unit. A part holds no `:`, so a
 host kept at a port goes by a name its receptor's machine gives it.
@@ -927,6 +928,29 @@ holding by any one of its values, and every term must hold. So
 wants word once that change's checks have settled. A sense is a subset
 of a coarser unit, cut from what was read of that unit, so a finer one
 asks no further reading of its source.
+
+A value may be a range, `LEAST..MOST` with either end left out, its
+ends included: `70..` is 70 or more, `..70` is 70 or fewer and
+`50..70` is 50 to 70. Only a field that holds a count or a time is
+held to a range, each end written as that field holds a value, a time
+as `2026-12-04T19:00:00Z..`; a range of any other field is refused,
+`the field FIELD holds KIND, and only a count or a time is held to a
+range`. A range may stand beside other values of its term, so
+`failing=0,5..` holds by none failing or by five and more. A value
+whose ends are neither two counts nor two times, or whose least is
+past its most, is no range but the value it spells, and in a field
+that holds names, as `failed` does, every value is the name it
+spells.
+
+The term `into` names fields that each have a term of their own. A
+sense with it is told a reading only where, with that reading, one of
+them came into what its term names: before it the field held nothing,
+or held what its term doesn't name. So
+`disks/tern/root into=used used=70..` is told once as the disk reaches
+70, and not again while it moves at or above it, where
+`on=used used=70..` is told at each such move. One that names a field
+with no term of its own is refused, `the term into names fields that
+each have a term of their own`.
 
 A cell says each sense as a standing want in its presence's `wanting`
 list, beside any secret ask: `{"id": "sense@SINCE", "kind": "sense",
@@ -1376,8 +1400,9 @@ same state said twice is never read as a change: a time to the second,
 and the names once each in the order they sort.
 
 Each value is kept as a term's value is written, so a sense's terms
-compare with it letter for letter: a count as its digits, a list as
-its values. A check's name is a stranger's words. It is cut to its
+compare with it letter for letter, a range apart, which holds a count
+by its number and a time by its second: a count as its digits, a list
+as its values. A check's name is a stranger's words. It is cut to its
 first 100 letters, and each letter outside a term's value, a space
 among them, is kept as `_`, as is a `-` it would open with, so
 `build (linux)` is kept as `build_(linux)`. The names are told only to
@@ -1471,9 +1496,10 @@ keep a unit of each name it says, and askers together can fill the
 tray's 2,048 units with them.
 
 A source is named as a unit's source is and a field as a term's key
-is, `on` apart, which is a sense's own term. A word is 1 to 32
-lowercase letters, digits and `-`, a letter first, so it is a part of
-a path and a term's value both. `changes`, `cells` and `machines` are
+is, `on` and `into` apart, which are a sense's own terms. A word is
+1 to 32 lowercase letters, digits and `-`, a letter first, so it is
+a part of a path and a term's value both. `changes`, `cells` and
+`machines` are
 the node's own ([Cells and Machines Are Sensed
 Too](#cells-and-machines-are-sensed-too)), and no table says them; nor
 does one say `sensed`, `mycelium` or `node`, which
@@ -1618,10 +1644,14 @@ can't be a source.
 
 The node keeps what each wanted change holds. Where a line moves it,
 each sense that takes what moved is told: one of that unit or above
-it, whose `on` names a field that moved where it names any, and whose
-other terms each name a value the change now holds. What a sense is
-told changed is cut to the fields it is shown, so a change of names it
-isn't shown is no word to it. A sense newly taken is told at once how
+it, whose `on` names a field that moved where it names any, whose
+other terms each name a value the change now holds or a range it is
+within, and whose `into`, where it says one, names a field that held
+nothing before the line, or what its term doesn't name. What a field
+held before is what the node kept of the unit, so nothing more is
+kept for a sense that says `into`. What a sense is told changed is
+cut to the fields it is shown, so a change of names it isn't shown is
+no word to it. A sense newly taken is told at once how
 each change beneath it stands, where its terms take what the change
 holds, with nothing marked as changed. Of a change nothing here
 sensed, as narrowly as the new sense does, at some time since a
@@ -1986,7 +2016,8 @@ maker's lines and either may run the newer build. A sense of either
 is refused as it is gathered where no line
 could answer it: a unit beneath a cell or a machine, a field the
 source has none of, or a term none of whose values its field could
-hold.
+hold or be held to: `sessions` is held to a range, as any count is,
+and `into` holds for a place's sense as for a cell's.
 
 The units kept of `cells` and `machines` are at most 2,048 together,
 counted apart from changes and from the sources a table says, so a
