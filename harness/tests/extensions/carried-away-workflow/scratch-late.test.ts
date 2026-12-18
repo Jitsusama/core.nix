@@ -396,6 +396,21 @@ describe("what its arrival steered such a session of the archive still on its wa
 		expect(waits(), "what waits once the run is told").toEqual([]);
 	});
 
+	it("waits on in a pi that turned the session away, which tells a run nothing", async () => {
+		const one = await cameOnWithout();
+		const { steers, waits } = steeredOfIt(one.scratch);
+		const { lays } = laying(one.workspaces);
+		const handlers = loaded({ workspaces: one.workspaces, lays, steers });
+		const { ctx } = context("tui");
+		one.lands();
+		turnAway(SESSION, "it runs on kestrel");
+
+		expect(await begins(handlers, ctx)).toBeUndefined();
+		await goesOn(handlers, ctx);
+
+		expect(waits(), "what waits for the pi its copy runs in").toHaveLength(1);
+	});
+
 	it("is taken back as a turn of a run under way is steered that it was laid", async () => {
 		const one = await cameOnWithout();
 		const { steers, waits } = steeredOfIt(one.scratch);

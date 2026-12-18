@@ -113,6 +113,57 @@ describe("the log kept before a carry's copy that then wasn't written", () => {
 		);
 	});
 
+	/**
+	 * The same, where the log that stands ends on a message the log
+	 * that comes holds by its id and begins without: as one rolled
+	 * from it does (lib/internal/carry/log-held.ts).
+	 */
+	const cameBackRolled = async () => {
+		const back = await cameBack();
+		const last = JSON.stringify({ type: "message", id: "m-9" });
+		appendFileSync(back.placed, `${last}\n`);
+		const coming = join(back.from, basename(back.placed));
+		const [header] = readFileSync(coming, "utf8").split("\n");
+		const since = JSON.stringify({ type: "message", id: "m-10" });
+		writeFileSync(coming, `${header}\n${last}\n${since}\n`);
+		return back;
+	};
+
+	it("is named among the logs put aside, and not as one kept first, where the log that came was rolled from it", async () => {
+		const { placed, again } = await cameBackRolled();
+
+		const { whole, said } = await again();
+
+		const lies = `${placed}.aside-19700102T000000000Z`;
+		expect(whole, "it arrived whole").toBe(true);
+		expect(said.at(-1)).toMatchObject({ kind: "sessions", aside: [lies] });
+		expect(said.at(-1)).not.toHaveProperty("before");
+		expect(readFileSync(lies, "utf8"), "what it took is there").toContain(
+			"typed here",
+		);
+		expect(readFileSync(placed, "utf8"), "the one that came").toContain("m-10");
+	});
+
+	it("stands under its own name alone again where such a log couldn't be placed over it", async () => {
+		const { placed, scratch, store, again } = await cameBackRolled();
+		const stood = readFileSync(placed, "utf8");
+		write.instead = () => {
+			throw new Error("ENOSPC: no space left on device, write");
+		};
+
+		const { whole, said } = await again();
+
+		expect(whole, "it placed nothing").toBe(false);
+		expect(said.at(-1)).toEqual({ kind: "sessions", sessions: [] });
+		expect(
+			readdirSync(sessionFolderOf(store, scratch)).filter(
+				(name) => name.endsWith(".writing") === false,
+			),
+			"its second name is gone",
+		).toEqual([`2026-11-07_${SESSION}.jsonl`]);
+		expect(readFileSync(placed, "utf8"), "it is as it stood").toBe(stood);
+	});
+
 	it("stands under its own name alone again, and no line names another", async () => {
 		const { placed, scratch, store, again } = await cameBack();
 		const stood = readFileSync(placed, "utf8");

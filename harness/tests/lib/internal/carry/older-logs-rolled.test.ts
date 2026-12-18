@@ -87,6 +87,10 @@ async function rolledFrom(
 	return logOf([...rolled.slice(1), ...since], "coming");
 }
 
+/** As many entries that are no message as `count`, each after the one before. */
+const since = (count: number) =>
+	Array.from({ length: count }, (_, at) => custom(`k${at}`));
+
 /** What lies beside the log at `stood`, itself among them. */
 const beside = (stood: string) => readdirSync(join(stood, "..")).sort();
 
@@ -96,8 +100,16 @@ describe("a whole log that stands where its session comes back rolled", () => {
 		const text = readFileSync(stood, "utf8");
 		const coming = await rolledFrom(WHOLE, ["d", "e"], [line("f", "rec-1")]);
 
-		expect(keptBefore(stood, coming, NOW)).toBeUndefined();
+		const heard: string[] = [];
+		const aside = (to: string) => {
+			heard.push(to);
+		};
 
+		expect(keptBefore(stood, coming, NOW, { aside })).toBeUndefined();
+
+		expect(heard, "the name whoever places the log is given").toEqual([
+			`${stood}${ASIDE}`,
+		]);
 		expect(beside(stood)).toEqual([NAME, `${NAME}${ASIDE}`]);
 		expect(readFileSync(`${stood}${ASIDE}`, "utf8"), "what was put aside").toBe(
 			text,
@@ -123,6 +135,24 @@ describe("a whole log that stands where its session comes back rolled", () => {
 			[line("y", null), rollRecord("leaf"), line("z", "rec-9")],
 			"coming",
 		);
+
+		expect(keptBefore(stood, coming, NOW)).toBeUndefined();
+		expect(beside(stood)).toEqual([NAME, `${NAME}${ASIDE}`]);
+	});
+
+	// Each case above finds its last message both among the entries
+	// kept and as the roll's record names it: here no record names it.
+	it("is put aside where the log that came holds its last message as an entry of its own, and names no parent", () => {
+		const stood = logOf([...WHOLE, custom("k1")]);
+		const coming = logOf([line("e", "d"), line("f", "e")], "coming");
+
+		expect(keptBefore(stood, coming, NOW)).toBeUndefined();
+		expect(beside(stood)).toEqual([NAME, `${NAME}${ASIDE}`]);
+	});
+
+	it("is put aside where as many entries follow its last message as are looked for", async () => {
+		const stood = logOf([...WHOLE, ...since(64)]);
+		const coming = await rolledFrom(WHOLE, ["d", "e"]);
 
 		expect(keptBefore(stood, coming, NOW)).toBeUndefined();
 		expect(beside(stood)).toEqual([NAME, `${NAME}${ASIDE}`]);
@@ -170,8 +200,14 @@ describe("a log that stands there and holds a message the session's whole log ma
 		const stood = logOf([...WHOLE, line("here", "e")]);
 		const coming = await rolledFrom(WHOLE, ["d", "e"]);
 
-		expect(keptBefore(stood, coming, NOW)).toBe(`${stood}${KEPT}`);
+		const heard: string[] = [];
+		const aside = (to: string) => {
+			heard.push(to);
+		};
+
+		expect(keptBefore(stood, coming, NOW, { aside })).toBe(`${stood}${KEPT}`);
 		expect(lies(`${stood}${ASIDE}`), "one put aside").toBe("gone");
+		expect(heard, "no name is given as one put aside").toEqual([]);
 	});
 
 	it("is kept first where an entry of the log that came lies before a message it took here", async () => {
@@ -212,6 +248,40 @@ describe("a log that stands there and holds a message the session's whole log ma
 			custom("leaf", { data: "x".repeat(300) }),
 		]);
 		const coming = logOf([line("y", null), rollRecord("leaf")], "coming");
+
+		expect(keptBefore(stood, coming, NOW, { longest: 200 })).toBe(
+			`${stood}${KEPT}`,
+		);
+		expect(keptBefore(stood, coming, NOW + 1), "read whole").toBeUndefined();
+	});
+
+	it("is kept first where that line is gathered from pieces of four bytes", () => {
+		const stood = logOf([
+			...WHOLE.slice(0, 3),
+			custom("leaf", { data: "x".repeat(300) }),
+		]);
+		const coming = logOf([line("y", null), rollRecord("leaf")], "coming");
+
+		expect(keptBefore(stood, coming, NOW, { longest: 200, compared: 4 })).toBe(
+			`${stood}${KEPT}`,
+		);
+	});
+
+	// Each id looked for is sought in every line of the log that came,
+	// and a log's lines are a fenced command's to write.
+	it("is kept first where more entries follow its last message than are looked for", async () => {
+		const stood = logOf([...WHOLE, ...since(65)]);
+		const coming = await rolledFrom(WHOLE, ["d", "e"]);
+
+		expect(keptBefore(stood, coming, NOW)).toBe(`${stood}${KEPT}`);
+	});
+
+	it("is kept first where a line of the log that came is past what is held to read one", () => {
+		const stood = logOf([...WHOLE, custom("k1")]);
+		const coming = logOf(
+			[custom("long", { data: "x".repeat(300) }), line("e", "d")],
+			"coming",
+		);
 
 		expect(keptBefore(stood, coming, NOW, { longest: 200 })).toBe(
 			`${stood}${KEPT}`,

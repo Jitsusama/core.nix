@@ -102,32 +102,32 @@ function inboxes() {
 }
 
 describe("the steer an arrival gave of a scratch still on its way", () => {
-	it("is taken back once the session is told its parts were laid", () => {
+	it("is taken back once the session is told its parts were laid", async () => {
 		const { root, told, waits } = inboxes();
 		const name = told(PARTS_FOLLOW);
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
 		expect(waits(), "what waits in its inbox").toEqual([]);
 	});
 
-	it("is taken back once the session is told its archive was laid", () => {
+	it("is taken back once the session is told its archive was laid", async () => {
 		const { root, told, waits } = inboxes();
 		const name = told(ARCHIVE_FOLLOWS);
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
 		expect(waits(), "what waits in its inbox").toEqual([]);
 	});
 
-	it("stays where it was written after the reading the session is told of", () => {
+	it("stays where it was written after the reading the session is told of", async () => {
 		const { root, told, waits } = inboxes();
 		// A later arrival's, whose parts are on their way again.
 		const name = told(PARTS_FOLLOW, "2026-12-18T18:15:44.040Z");
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(waits()).toEqual([name]);
 	});
 
-	it("stays where it says no time, or one that is none", () => {
+	it("stays where it says no time, or one that is none", async () => {
 		const { root, inbox, waits } = inboxes();
 		const text = scratchLacksSaid(SESSION, PARTS_FOLLOW, "kestrel", "/r.json");
 		const from = { text, from: FROM_MACHINE, by: PI_CARRY };
@@ -137,21 +137,21 @@ describe("the steer an arrival gave of a scratch still on its way", () => {
 			JSON.stringify({ ...from, at: "soon" }),
 		);
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(waits()).toEqual(["9-00000000.json", timeless].sort());
 	});
 });
 
 describe("every other steer in the inbox", () => {
-	it("stays: the arrival's of a scratch nothing lays later", () => {
+	it("stays: the arrival's of a scratch nothing lays later", async () => {
 		const { root, told, waits } = inboxes();
 		const name = told(ONE_STAYED);
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(waits()).toEqual([name]);
 	});
 
-	it("stays: the same words from the person, or from another program", () => {
+	it("stays: the same words from the person, or from another program", async () => {
 		const { root, waits } = inboxes();
 		const text = scratchLacksSaid(SESSION, PARTS_FOLLOW, "kestrel", "/r.json");
 		const names = [
@@ -173,11 +173,41 @@ describe("every other steer in the inbox", () => {
 			}),
 		];
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(waits()).toEqual(names.sort());
 	});
 
-	it("stays: one of another session's scratch, in that session's inbox or in this one", () => {
+	// A name a fenced command wrote is said inside other steers of the
+	// machine's, backticks and all: such a steer opens otherwise.
+	it("stays: another steer of the machine's that holds the same words inside", async () => {
+		const { root, waits } = inboxes();
+		const text = scratchLacksSaid(SESSION, PARTS_FOLLOW, "kestrel", "/r.json");
+		const within = giveSteer(root, sessionAddress(SESSION), {
+			text: `An older log of this session stays where it lies: "${text}"`,
+			from: FROM_MACHINE,
+			by: PI_CARRY,
+			at: ARRIVED,
+		});
+
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(waits()).toEqual([within]);
+	});
+
+	it("stays: one longer than any steer an arrival writes, which is never read", async () => {
+		const { root, waits } = inboxes();
+		const text = scratchLacksSaid(SESSION, PARTS_FOLLOW, "kestrel", "/r.json");
+		const long = giveSteer(root, sessionAddress(SESSION), {
+			text: `${text}${" ".repeat(2 ** 20)}`,
+			from: FROM_MACHINE,
+			by: PI_CARRY,
+			at: ARRIVED,
+		});
+
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(waits()).toEqual([long]);
+	});
+
+	it("stays: one of another session's scratch, in that session's inbox or in this one", async () => {
 		const { root, inbox, told, waits } = inboxes();
 		const theirs = told(PARTS_FOLLOW, ARRIVED, OTHER);
 		const text = scratchLacksSaid(OTHER, PARTS_FOLLOW, "kestrel", "/r.json");
@@ -188,13 +218,13 @@ describe("every other steer in the inbox", () => {
 			at: ARRIVED,
 		});
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(waits()).toEqual([strayed]);
 		expect(lying(inboxOf(root, sessionAddress(OTHER)))).toEqual([theirs]);
 		expect(inbox).not.toBe(inboxOf(root, sessionAddress(OTHER)));
 	});
 
-	it("stays: a file that is no steer, one being taken, and a folder", () => {
+	it("stays: a file that is no steer, one being taken, and a folder", async () => {
 		const { root, inbox, told, waits } = inboxes();
 		const name = told(PARTS_FOLLOW);
 		const text = scratchLacksSaid(SESSION, PARTS_FOLLOW, "kestrel", "/r.json");
@@ -209,7 +239,7 @@ describe("every other steer in the inbox", () => {
 		writeFileSync(join(inbox, "3-cccccccc.json.taking"), taking);
 		mkdirSync(join(inbox, "4-dddddddd.json"));
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([name]);
 		expect(waits()).toEqual([
 			"1-aaaaaaaa.json",
 			"2-bbbbbbbb.json",
@@ -220,25 +250,41 @@ describe("every other steer in the inbox", () => {
 });
 
 describe("a session with no inbox, or one that can't be listed", () => {
-	it("has nothing taken back, and nothing made", () => {
+	it("has nothing taken back, and nothing made", async () => {
 		const root = folder(made, "steers");
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 		expect(readdirSync(root), "no inbox was made").toEqual([]);
 	});
 
-	it("has nothing taken back where its inbox is a file", () => {
+	it("has nothing taken back where its inbox is a file", async () => {
 		const root = folder(made, "steers");
 		writeFileSync(inboxOf(root, sessionAddress(SESSION)), "");
 
-		expect(awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
+		expect(await awaitedSteersBack(root, SESSION, LAID)).toEqual([]);
 	});
 
-	it("has nothing taken back for a time that is none", () => {
+	it("stays where the time told isn't written as a late reading's is", async () => {
 		const { root, told, waits } = inboxes();
 		const name = told(PARTS_FOLLOW);
 
-		expect(awaitedSteersBack(root, SESSION, "then")).toEqual([]);
+		// A telling that an archive was kept says its time after a word.
+		for (const time of [
+			`kept ${LAID}`,
+			"kept 2026-12-18 18:13:35Z",
+			"2026-12-18 18:13:35Z",
+			"2026-12-18T18:13:35Z",
+		]) {
+			expect(await awaitedSteersBack(root, SESSION, time), time).toEqual([]);
+		}
+		expect(waits()).toEqual([name]);
+	});
+
+	it("has nothing taken back for a time that is none", async () => {
+		const { root, told, waits } = inboxes();
+		const name = told(PARTS_FOLLOW);
+
+		expect(await awaitedSteersBack(root, SESSION, "then")).toEqual([]);
 		expect(waits()).toEqual([name]);
 	});
 });
