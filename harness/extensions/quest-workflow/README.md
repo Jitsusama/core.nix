@@ -1204,6 +1204,12 @@ while it waits its turn leaves without running.
   gives, said whole where it is short and outlined as a
   document is where it is long
   (`lib/internal/quest/documents/far-attached.ts`). A
+  session can't tell beforehand which machine keeps a hypha,
+  so the same call of a hypha this machine keeps is answered
+  from its own files in the same words, asking no node
+  (`verbs/beneath.ts`): the list names each file under its
+  `attachments` at any depth, following no link, and a file
+  that is no text, or past 4 MiB, is refused with its path. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
   list or a `find` is still the room's own files alone. A

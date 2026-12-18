@@ -9,9 +9,10 @@ one asked for as `show` takes it (`shell-search.ts`), and the Journey (where it
 lives, how an entry is added, the sweep that keeps the README's section a
 pointer, the harness's own log beside it, and a search of one another
 machine keeps, asked of a node file by file), the list a node answers
-of what a far hypha attaches, and the lines the person
-typed that a hypha holds whole beside the Journey's files, with the
-state its cell sets against each, the unticked lines a hypha a cell
+of what a far hypha attaches, the same list and each file of it read
+from the folder of a hypha this machine keeps (`attached-here.ts`),
+and the lines the person typed that a hypha holds whole beside the
+Journey's files, with the state its cell sets against each, the unticked lines a hypha a cell
 asked for leaves at its seal, put whole to that cell
 (`unticked-at-seal.ts`), and what a hypha's primary plan leaves
 unchecked, none where that plan is sporulated, or aborted and stood
