@@ -16,13 +16,17 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { asideRefsKept } from "../../../../lib/core/work/kept-work/aside-refs.ts";
 import {
 	type ArrivalLine,
+	type Arriving,
 	arrive,
 } from "../../../../lib/internal/carry/arrive.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import { tellGaveWay } from "../../../../lib/internal/carry/left-here.ts";
+import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
+import { standOnBranch } from "../../../../lib/internal/carry/settle-tree.ts";
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -37,27 +41,39 @@ afterEach(() => removeAll(made));
 /** The machine the session comes back to, as its carries name their handover. */
 const HERE = "osprey";
 
-/** What a tree's line says of a branch that gave way: the ref its old head is kept under. */
-const KEPT = /^refs\/pi-aside\/\d{8}T\d{6}Z-left-[0-9a-f]{12}$/;
+/** When each arrival of a test keeps a ref, and how a ref's name carries it. */
+const NOW = Date.UTC(2026, 11, 18, 5, 30, 0);
+const STAMPED = "20261218T053000Z";
+
+/** The ref a branch that stood at `commit` is kept under by an arrival at {@link NOW}. */
+const keptAs = (commit: string) =>
+	`refs/pi-aside/${STAMPED}-left-${commit.slice(0, 12)}`;
+
+/** Where the work tool cuts trees, under a home. */
+const TREES = "trees";
 
 /** A session on the machine it began on, and what it is carried with. */
 interface Away {
-	/** Its tree where it began: `~/src/app` on `topic`. */
+	readonly origin: string;
+	/** Its tree where it began, on `topic`. */
 	readonly tree: string;
 	readonly home: string;
 	/** The handover folder that machine writes for the hypha. */
 	readonly from: string;
 }
 
-/** A session with a tree on `topic`, one commit no remote has, nothing uncommitted. */
-async function began(): Promise<Away> {
+/**
+ * A session with a tree on `topic` at `place` under its home, one
+ * commit no remote has, nothing uncommitted.
+ */
+async function began(place = join("src", "app")): Promise<Away> {
 	const origin = await bareOrigin(made);
 	const home = folder(made, "leaving");
-	const tree = await cloneAt(origin, join(home, "src", "app"));
+	const tree = await cloneAt(origin, join(home, place));
 	await git(tree, "checkout", "-q", "-b", "topic");
 	await commit(tree, "work.txt", "unpushed\n");
 	const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
-	return { tree, home, from };
+	return { origin, tree, home, from };
 }
 
 /** Carries the session from `home`, where it holds `tree`, into `into`. */
@@ -88,9 +104,19 @@ function landing() {
 	};
 }
 
-/** Arrives on `here` from `from`, answering whether it was whole and its trees' lines. */
-async function arrives(here: ReturnType<typeof landing>, from: string) {
+/**
+ * Arrives on `here` from `from`, with no pi running the session there
+ * and nothing working in its trees unless `more` says otherwise;
+ * answers whether it was whole, its trees' lines and each line told
+ * of as its tree came.
+ */
+async function arrives(
+	here: ReturnType<typeof landing>,
+	from: string,
+	more: Partial<Arriving> = {},
+) {
 	const said: ArrivalLine[] = [];
+	const told: unknown[] = [];
 	const whole = await arrive({
 		exec,
 		from,
@@ -102,13 +128,17 @@ async function arrives(here: ReturnType<typeof landing>, from: string) {
 		say: (line) => said.push(line),
 		timed: () => {},
 		takeNotes: async (_quest, notes) => notes.length,
-		trees: join(here.home, "trees"),
+		trees: join(here.home, TREES),
 		records: here.records,
 		inUse: () => undefined,
+		runsHere: () => false,
+		working: () => [],
+		moved: (line) => told.push(line),
 		leftFrom: join(dirname(from), HERE),
-		asideNotes: here.notes,
+		aside: { notes: here.notes, now: () => NOW },
+		...more,
 	});
-	return { whole, trees: said.filter((line) => line.kind === "tree") };
+	return { whole, trees: said.filter((line) => line.kind === "tree"), told };
 }
 
 /** Commits a file in the tree at `tree`, as the session working there would. */
@@ -123,16 +153,23 @@ async function commitsIn(tree: string, name: string): Promise<string> {
  * The session arrives on the landing machine, commits there, is
  * carried back to where it began, and there makes another commit on
  * the one it first left with: so what it comes back with lacks the
- * commit it made on the landing. Answers the landing, its tree there,
- * the commit made there, and the commit it comes back at.
+ * commit it made on the landing. Its tree lies at `place` under each
+ * home, and `readied` is given the landing before it first arrives.
+ * Answers the landing, its tree there, the commit made there, the
+ * commit it comes back at, and the folder the landing's own carries
+ * are written in.
  */
-async function wentAndWoundBack() {
-	const away = await began();
+async function wentAndWoundBack(
+	place = join("src", "app"),
+	readied: (away: Away, home: string) => Promise<void> = async () => {},
+) {
+	const away = await began(place);
 	await leaves(away.home, away.tree, away.from);
 	const here = landing();
+	await readied(away, here.home);
 	const first = await arrives(here, away.from);
 	expect(first.whole, "its first arrival is whole").toBe(true);
-	const tree = join(here.home, "src", "app");
+	const tree = join(here.home, place);
 	const madeHere = await commitsIn(tree, "here.txt");
 	const own = join(dirname(away.from), HERE);
 	await leaves(here.home, tree, own);
@@ -152,38 +189,107 @@ async function keptRefs(tree: string): Promise<string[]> {
 	return listed === "" ? [] : listed.split("\n");
 }
 
+/** Each note in `notes` of a checkout whose repository keeps a ref aside. */
+function notedIn(notes: string): unknown[] {
+	return readdirSync(notes)
+		.filter((name) => name.endsWith(".json"))
+		.map((name) => JSON.parse(readFileSync(join(notes, name), "utf8")));
+}
+
+/** Rewrites the done file of the session in `dir` as `change` makes it. */
+function rewritten(
+	dir: string,
+	change: (said: Record<string, unknown>) => Record<string, unknown>,
+): void {
+	const done = doneFileOf(dir, SESSION);
+	writeFileSync(
+		done,
+		JSON.stringify(change(JSON.parse(readFileSync(done, "utf8")))),
+	);
+}
+
+/** A tree's line refused for commits the carried branch lacks, that says `why` it stays. */
+const stays = (why: RegExp) => ({
+	did: "refused",
+	why: expect.stringMatching(
+		new RegExp(
+			`^Its branch topic here has commits the carried one lacks, and stays, since ${why.source}.*: a carry to a machine that holds no such branch lands the tree\\.`,
+		),
+	),
+});
+
 describe("a session carried back to a machine it left", () => {
-	it("has the branch it left there give way to the one it comes back with, its old head kept under a ref", async () => {
+	it("has the branch it left there give way to the one it comes back with, its old head kept under a ref, and is told as the tree comes", async () => {
 		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
 
-		const { whole, trees } = await arrives(here, away.from);
+		const { whole, trees, told } = await arrives(here, away.from);
 
 		expect(whole, "it arrives whole though it dropped a commit").toBe(true);
 		expect(trees).toMatchObject([
-			{ did: "fetched", branch: "topic", gaveWay: expect.stringMatching(KEPT) },
+			{ did: "fetched", branch: "topic", gaveWay: keptAs(madeHere) },
+		]);
+		expect(told, "the line is handed on to be told of").toMatchObject([
+			{ path: tree, gaveWay: keptAs(madeHere) },
 		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
 		expect(await git(tree, "symbolic-ref", "--short", "HEAD")).toBe("topic");
-		const [ref] = await keptRefs(tree);
-		expect(ref, "the line names the ref that is kept").toBe(
-			trees[0]?.kind === "tree" ? trees[0].gaveWay : undefined,
-		);
-		expect(await git(tree, "rev-parse", ref ?? "none")).toBe(madeHere);
+		expect(await keptRefs(tree)).toEqual([keptAs(madeHere)]);
+		expect(await git(tree, "rev-parse", keptAs(madeHere))).toBe(madeHere);
 	});
 
-	it("notes the checkout whose repository keeps the ref, for the sweep that takes it past its days", async () => {
-		const { away, here, tree } = await wentAndWoundBack();
+	it("notes the checkout whose repository keeps the ref, where the sweep of kept work reads it with its day", async () => {
+		const { away, here, tree, madeHere } = await wentAndWoundBack();
 
 		await arrives(here, away.from);
 
-		const notes = readdirSync(here.notes).filter((name) =>
-			name.endsWith(".json"),
+		expect(notedIn(here.notes)).toEqual([{ checkout: tree }]);
+		const { things, unread } = await asideRefsKept(here.notes, exec);
+		expect(unread).toEqual([]);
+		expect(things).toMatchObject([
+			{
+				name: `${keptAs(madeHere)} in ${tree}`,
+				madeAt: NOW,
+				commit: madeHere,
+			},
+		]);
+	});
+
+	it("keeps the ref in the checkout a tree was cut from, and notes that checkout", async () => {
+		const place = join(TREES, "app-topic");
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack(
+			place,
+			async ({ origin }, home) => {
+				await cloneAt(origin, join(home, "src", "origin"));
+			},
 		);
-		expect(
-			notes.map((name) =>
-				JSON.parse(readFileSync(join(here.notes, name), "utf8")),
-			),
-		).toEqual([{ checkout: tree }]);
+		const checkout = join(here.home, "src", "origin");
+
+		const { trees } = await arrives(here, away.from);
+
+		expect(trees).toMatchObject([
+			{ did: "fetched", gaveWay: keptAs(madeHere) },
+		]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await keptRefs(checkout), "the checkout's own refs").toEqual([
+			keptAs(madeHere),
+		]);
+		expect(notedIn(here.notes)).toEqual([{ checkout }]);
+	});
+
+	it("notes nothing of a clone the sweep's git won't run in, whose ref stands all the same", async () => {
+		// A clone of its own where the work tool cuts trees, which that
+		// git takes only worktrees in.
+		const { away, here, tree, madeHere } = await wentAndWoundBack(
+			join(TREES, "app-topic"),
+		);
+
+		const { trees } = await arrives(here, away.from);
+
+		expect(trees).toMatchObject([
+			{ did: "fetched", gaveWay: keptAs(madeHere) },
+		]);
+		expect(await keptRefs(tree)).toEqual([keptAs(madeHere)]);
+		expect(existsSync(here.notes), "no note is written").toBe(false);
 	});
 
 	it("refuses a branch that moved there since the session left, keeping nothing aside", async () => {
@@ -194,26 +300,69 @@ describe("a session carried back to a machine it left", () => {
 
 		expect(whole, "an arrival with a tree refused is not whole").toBe(false);
 		expect(trees).toMatchObject([
-			{
-				did: "refused",
-				why: expect.stringContaining("commits the carried one lacks"),
-			},
+			stays(/the done file of the session's last leaving .* names no tree/),
 		]);
+		expect(trees[0]).not.toHaveProperty("gaveWay");
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(since);
 		expect(await keptRefs(tree)).toEqual([]);
 	});
 
-	it("refuses where the done file this machine wrote names another session", async () => {
+	it.each([
+		[
+			"names another session",
+			"here",
+			{ session: "another" },
+			/the done file in this machine's folder .* names another session or hypha/,
+		],
+		[
+			"names another hypha",
+			"here",
+			{ quest: "QEST-20261101-OTHER1" },
+			/the done file in this machine's folder .* names another session or hypha/,
+		],
+		[
+			"was written after the carry that arrives",
+			"here",
+			{ at: "2999-01-01T00:00:00.000Z" },
+			/the carry arriving isn't one made since the session last left/,
+		],
+		[
+			"is met by a carry whose done file says no time",
+			"away",
+			{ at: undefined },
+			/the carry arriving isn't one made since the session last left/,
+		],
+	] as const)(
+		"refuses where the done file this machine wrote %s",
+		async (_, which, change, why) => {
+			const { away, here, tree, madeHere, own } = await wentAndWoundBack();
+			rewritten(which === "here" ? own : away.from, (said) => ({
+				...said,
+				...change,
+			}));
+
+			const { trees } = await arrives(here, away.from);
+
+			expect(trees).toMatchObject([stays(why)]);
+			expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
+			expect(await keptRefs(tree)).toEqual([]);
+		},
+	);
+
+	it("refuses where the done file this machine wrote names the tree on another branch", async () => {
 		const { away, here, tree, madeHere, own } = await wentAndWoundBack();
-		const done = doneFileOf(own, SESSION);
-		const said = JSON.parse(readFileSync(done, "utf8"));
-		writeFileSync(done, JSON.stringify({ ...said, session: "another" }));
+		rewritten(own, (said) => ({
+			...said,
+			trees: (said.trees as Record<string, unknown>[]).map((one) => ({
+				...one,
+				branch: "other",
+			})),
+		}));
 
 		const { trees } = await arrives(here, away.from);
 
-		expect(trees).toMatchObject([{ did: "refused" }]);
+		expect(trees).toMatchObject([stays(/the done file .* names no tree/)]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
-		expect(await keptRefs(tree)).toEqual([]);
 	});
 
 	it("refuses where the work tool's records name another session on the tree too", async () => {
@@ -230,7 +379,9 @@ describe("a session carried back to a machine it left", () => {
 
 		const { trees } = await arrives(here, away.from);
 
-		expect(trees).toMatchObject([{ did: "refused" }]);
+		expect(trees).toMatchObject([
+			stays(/the work tool's records don't say this session alone holds/),
+		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 		expect(await keptRefs(tree)).toEqual([]);
 	});
@@ -243,11 +394,13 @@ describe("a session carried back to a machine it left", () => {
 			away.from,
 		);
 
-		expect(trees).toMatchObject([{ did: "refused" }]);
+		expect(trees).toMatchObject([
+			stays(/the work tool's records name no tree there/),
+		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 	});
 
-	it("refuses a carry that arrived there before, whatever the session left since", async () => {
+	it("refuses a carry made before the session last left there, whatever it left since", async () => {
 		const { away, here, tree, own } = await wentAndWoundBack();
 		await arrives(here, away.from);
 		const since = await commitsIn(tree, "since.txt");
@@ -256,16 +409,27 @@ describe("a session carried back to a machine it left", () => {
 		const { trees } = await arrives(here, away.from);
 
 		expect(trees).toMatchObject([
-			{
-				did: "refused",
-				why: expect.stringContaining("commits the carried one lacks"),
-			},
+			stays(/the carry arriving isn't one made since the session last left/),
 		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(since);
 		expect(
 			await keptRefs(tree),
 			"only the first return kept a ref",
 		).toHaveLength(1);
+	});
+
+	it("refuses a carry the records say arrived in that tree before, though the branch stands where it was left again", async () => {
+		const { away, here, tree, madeHere } = await wentAndWoundBack();
+		await arrives(here, away.from);
+		// Put back by hand, to where the leaving this machine wrote of left it.
+		await git(tree, "checkout", "-q", "-B", "topic", madeHere);
+
+		const { trees } = await arrives(here, away.from);
+
+		expect(trees).toMatchObject([
+			stays(/this carry arrived in that tree before/),
+		]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 	});
 
 	it("refuses a tree it left there with changes that are gone since", async () => {
@@ -283,38 +447,122 @@ describe("a session carried back to a machine it left", () => {
 
 		const { trees } = await arrives(here, away.from);
 
-		expect(trees).toMatchObject([
-			{
-				did: "refused",
-				why: expect.stringContaining("commits the carried one lacks"),
-			},
-		]);
+		expect(trees).toMatchObject([stays(/the done file .* names no tree/)]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 		expect(await keptRefs(tree)).toEqual([]);
 	});
 
-	it("still refuses a tree it left there with changes never committed", async () => {
-		const away = await began();
-		await leaves(away.home, away.tree, away.from);
-		const here = landing();
-		await arrives(here, away.from);
-		const tree = join(here.home, "src", "app");
-		writeFileSync(join(tree, "draft.txt"), "never added\n");
-		await leaves(here.home, tree, join(dirname(away.from), HERE));
-		await commit(away.tree, "away.txt", "made away\n");
-		await leaves(away.home, away.tree, away.from);
+	it.each([
+		[
+			"a pi there runs the session by now",
+			{ runsHere: () => true },
+			/a pi on this machine runs this session by now/,
+		],
+		[
+			"nothing says whether a pi there runs it",
+			{ runsHere: undefined },
+			/a pi on this machine runs this session by now/,
+		],
+		[
+			"a process works in the tree",
+			{ working: () => [4242] },
+			/process 4242 works in the tree/,
+		],
+	] as const)("refuses where %s", async (_, more, why) => {
+		const { away, here, tree, madeHere } = await wentAndWoundBack();
+
+		const { trees } = await arrives(here, away.from, more);
+
+		expect(trees).toMatchObject([stays(why)]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
+		expect(await keptRefs(tree)).toEqual([]);
+	});
+
+	it("refuses a branch the tree there isn't on, which may be another tree's", async () => {
+		const { away, here, tree, madeHere } = await wentAndWoundBack();
+		await git(tree, "checkout", "-q", "-b", "elsewhere");
+
+		const { trees } = await arrives(here, away.from);
+
+		expect(trees).toMatchObject([stays(/the tree there is on another branch/)]);
+		expect(await git(tree, "rev-parse", "refs/heads/topic")).toBe(madeHere);
+		expect(await keptRefs(tree)).toEqual([]);
+	});
+
+	it("refuses where the commit can't be kept under a ref first, the branch where it stood", async () => {
+		const { away, here, tree, madeHere } = await wentAndWoundBack();
+		const other = await git(tree, "rev-parse", `${madeHere}~1`);
+		await git(tree, "update-ref", keptAs(madeHere), other);
 
 		const { trees } = await arrives(here, away.from);
 
 		expect(trees).toMatchObject([
-			{ did: "refused", why: expect.stringContaining("changes of its own") },
+			stays(/the commit it stands at couldn't be kept under a ref first/),
 		]);
-		expect(existsSync(join(tree, "draft.txt")), "its file stands").toBe(true);
+		expect(trees[0]).not.toHaveProperty("gaveWay");
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
+		expect(
+			await git(tree, "rev-parse", keptAs(madeHere)),
+			"the ref that stood at its name is left as it was",
+		).toBe(other);
+	});
+
+	it("names no ref on a tree whose checkout failed once its ref was made, and keeps the same ref when it is asked again", async () => {
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
+		const lock = join(tree, ".git", "index.lock");
+		writeFileSync(lock, "");
+
+		const failed = await arrives(here, away.from);
+
+		expect(failed.trees).toMatchObject([
+			{ did: "refused", why: expect.stringContaining("couldn't check out") },
+		]);
+		expect(failed.trees[0], "the branch didn't move").not.toHaveProperty(
+			"gaveWay",
+		);
+		expect(failed.told, "so nothing is told of it").toEqual([]);
+		expect(await git(tree, "rev-parse", "refs/heads/topic")).toBe(madeHere);
+		unlinkSync(lock);
+
+		const again = await arrives(here, away.from, {
+			aside: { notes: here.notes, now: () => NOW + 60_000 },
+		});
+
+		expect(again.trees).toMatchObject([
+			{ did: "fetched", gaveWay: keptAs(madeHere) },
+		]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await keptRefs(tree), "one ref, however often asked").toEqual([
+			keptAs(madeHere),
+		]);
+	});
+});
+
+describe("a branch asked to give way", () => {
+	it("stays where it moved while it was asked, since the commit kept is the one asked of", async () => {
+		const away = await began();
+		const git = gitIn(exec, away.tree);
+		const carried = {
+			path: "~/src/app",
+			origin: away.origin,
+			branch: "topic",
+			head: "1".repeat(40),
+			needs: [],
+		};
+
+		const why = await standOnBranch(git, carried, away.from, [], async () => {
+			await commitsIn(away.tree, "meanwhile.txt");
+			return undefined;
+		});
+
+		expect(why).toBe(
+			"Its branch topic here has commits the carried one lacks, and stays, since it moved while it was asked to give way: a carry to a machine that holds no such branch lands the tree.",
+		);
 	});
 });
 
 describe("telling a session its branch gave way", () => {
-	it("names each tree and the ref its old head is kept under, and how long", () => {
+	it("names each tree and the ref its old head is kept under, and what takes that ref", () => {
 		const root = folder(made, "steer");
 
 		const name = tellGaveWay(root, SESSION, [
@@ -336,7 +584,28 @@ describe("telling a session its branch gave way", () => {
 		);
 		expect(steer?.text).toContain("/home/worker/src/app");
 		expect(steer?.text).not.toContain("/home/worker/src/other");
-		expect(steer?.text).toMatch(/kept for \d+ days/);
+		expect(steer?.text).toMatch(/takes such a ref after \d+ days where/);
+		expect(steer?.text).toContain("given back whole at its hypha's end");
+	});
+
+	it("counts the trees past the five it names", () => {
+		const root = folder(made, "steer");
+		const lines = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+			kind: "tree",
+			path: `/home/worker/src/app-${n}`,
+			gaveWay: `refs/pi-aside/20261218T053000Z-left-00000000000${n}`,
+		}));
+
+		tellGaveWay(root, SESSION, lines);
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer?.text).toContain("held 7 trees");
+		expect(steer?.text).toContain("app-5");
+		expect(steer?.text).not.toContain("app-6");
+		expect(steer?.text).toContain("And 2 more trees likewise");
 	});
 
 	it("says nothing where no branch gave way", () => {

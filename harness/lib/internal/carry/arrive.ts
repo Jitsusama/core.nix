@@ -40,7 +40,7 @@ import {
 	treesHere,
 } from "./arrive-tree.ts";
 import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
-import { notOwnEarlier, type Working } from "./earlier-tree.ts";
+import { notOwnEarlier } from "./earlier-tree.ts";
 import {
 	doneFileOf,
 	type HandedTree,
@@ -211,25 +211,10 @@ export interface Arriving extends Placing, TreesArriving {
 	 * line for it.
 	 */
 	readonly wantsLeft?: (why: string) => void;
-	/** Where the work tool cuts trees; its own folder unless a test names one. */
-	readonly trees?: string;
 	/** Makes each tree in this machine's turn (tree-turns.ts); a test gives one. */
 	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
-	/**
-	 * What works in a folder, asked before a returning session's earlier
-	 * tree on a room is put aside; what the machine says unless a test
-	 * says otherwise.
-	 */
-	readonly working?: Working;
-	/**
-	 * Whether a pi on this machine runs the arriving session by now,
-	 * asked before its earlier tree on a room is put aside, which then
-	 * stays. Left out, one counts as running, so a caller that never
-	 * says puts no tree aside, and never moves one from under its pi.
-	 */
-	readonly runsHere?: () => boolean;
 	/**
 	 * Hears of a tree for which a folder was moved, put aside or left
 	 * astray, as soon as its tree came and before the records are
@@ -351,7 +336,7 @@ async function arriveTimed(
 									builtOn,
 								),
 			});
-			if (came.earlier !== undefined || came.stranded !== undefined) {
+			if ((came.earlier ?? came.stranded ?? came.gaveWay) !== undefined) {
 				arriving.moved?.(came);
 			}
 			if (came.did === "refused") return came;

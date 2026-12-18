@@ -54,7 +54,7 @@ import { andLeft, claimed, letGoOf, strayClonesGone } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
-import { type GivesWay, givesWay } from "./left-here.ts";
+import { type GivesWay, givesWay, type LeftArriving } from "./left-here.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
@@ -214,7 +214,7 @@ interface Here {
 }
 
 /** What an arrival is handed of this machine for the trees it makes. */
-export interface TreesArriving {
+export interface TreesArriving extends LeftArriving {
 	/** The session asked to arrive, which a fence is laid for. */
 	readonly session: string;
 	/**
@@ -235,15 +235,6 @@ export interface TreesArriving {
 	) => ArrivalFence | undefined;
 	/** Aborted by a stop told to the arrival. */
 	readonly signal?: AbortSignal;
-	/**
-	 * The folder this machine writes its own carries of the arriving
-	 * session's hypha in, where a tree the session left here is known
-	 * by the done file of its leaving (left-here.ts). Left out, as on
-	 * an arrival from before it, no branch here gives way.
-	 */
-	readonly leftFrom?: string;
-	/** Where a checkout keeping a ref aside is noted; a test names one. */
-	readonly asideNotes?: string;
 }
 
 /** The fence an arriving session's trees are made inside, and whether it is a strict one. */
@@ -266,9 +257,8 @@ export function treesHere(
 	written: <T>(work: () => Promise<T>) => Promise<T>,
 ): Pick<Here, "room" | "inFence" | "strict" | "stopped" | "grants" | "gives"> {
 	const fence = arriving.fenceFor?.(arriving.session, named);
-	const { leftFrom: from, asideNotes: notes } = arriving;
 	return {
-		gives: givesWay({ from, holding, notes }),
+		gives: givesWay(arriving, holding),
 		room: arriving.room,
 		inFence: fence?.at,
 		strict: fence?.strict,
@@ -392,8 +382,10 @@ export async function arriveTree(
 		gives === undefined || readied.kind !== "fetched"
 			? undefined
 			: async (local: string) => {
-					gaveWay = await gives(git, tree, path, local);
-					return gaveWay !== undefined;
+					const gave = await gives(git, tree, path, local);
+					if ("stays" in gave) return gave.stays;
+					gaveWay = gave.ref;
+					return undefined;
 				};
 	if (readied.kind === "already") {
 		return { ...line, ...(await along()), did: "fetched" };
@@ -411,10 +403,16 @@ export async function arriveTree(
 		(made && tree.sparse?.cone === true
 			? await openWhereStood(git.run, git.said, path)
 			: undefined);
-	// Named on a tree refused after it too: the ref stands either way.
-	const gave = () => (gaveWay === undefined ? {} : { gaveWay });
+	// Named only where the branch moved, on a tree refused after it too:
+	// a checkout that failed once the ref was made left it where it stood.
+	const on = `refs/heads/${tree.branch}`;
+	const moved =
+		gaveWay !== undefined &&
+		(why === undefined ||
+			(await git.said("rev-parse", "--verify", "-q", on)) === tree.head);
+	const gave = moved ? { gaveWay } : {};
 	if (why === undefined) {
-		const came = { ...line, ...(await along()), ...gave() };
+		const came = { ...line, ...(await along()), ...gave };
 		if (readied.kind === "cut") return { ...came, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
 			? { ...came, did: readied.kind, unsure: readied.unsure }
@@ -445,7 +443,7 @@ export async function arriveTree(
 	// What was written down of it for a fence goes with it.
 	const fenced = readied.kind === "cloned" && here.inFence !== undefined;
 	if (fenced && atPlace === undefined) await here.grants?.drop(path);
-	return { ...line, ...gave(), did: "refused", why: andLeft(why, atPlace) };
+	return { ...line, ...gave, did: "refused", why: andLeft(why, atPlace) };
 }
 
 /**
@@ -697,7 +695,7 @@ async function settleTree(
 	tree: HandedTree,
 	from: string,
 	left: () => number,
-	givesWay?: (local: string) => Promise<boolean>,
+	givesWay?: (local: string) => Promise<string | undefined>,
 ): Promise<string | undefined> {
 	return (
 		(await takeCommits(git, tree, from, left)) ??

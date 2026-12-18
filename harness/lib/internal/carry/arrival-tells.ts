@@ -48,15 +48,16 @@ type Said = Parameters<typeof tellEarlier>[2][number] &
 /** What tells a session of its trees as its arrival goes. */
 export interface TreeTeller {
 	/**
-	 * Tells the session of the folder `line` says was moved, at once;
-	 * answers the steer's file name, or nothing where it says none or
-	 * the telling failed.
+	 * Tells the session of the folder `line` says was moved, or the
+	 * branch it says gave way, at once; answers the steer's file name,
+	 * or nothing where it says neither or the telling failed.
 	 */
 	said(line: Said): string | undefined;
 	/**
 	 * Tells what is left to tell once the arrival has `said` its last
-	 * line: each folder moved that wasn't told of as it was said, and
-	 * the trees the records don't name the session on by now. Answers
+	 * line: each folder moved and each branch that gave way that wasn't
+	 * told of as it was said, and the trees the records don't name the
+	 * session on by now. Answers
 	 * the steers' file names.
 	 */
 	ended(said: readonly Said[]): readonly string[];
@@ -96,10 +97,31 @@ export function treeTeller(
 			return undefined;
 		}
 	};
+	/** The trees whose branch the session was told gave way, by place. */
+	const gave = new Set<string | undefined>();
+	const gaveWay = (said: readonly Said[]): string | undefined => {
+		const lines = said.filter((line) => !gave.has(line.path));
+		try {
+			const name = tellGaveWay(root, session, lines);
+			for (const line of lines) {
+				if (line.gaveWay !== undefined) gave.add(line.path);
+			}
+			return name;
+		} catch (error) {
+			// As above: each ref stands, and its tree's line names it.
+			warn(
+				`couldn't tell the session which branches here gave way to the ones it came back with: ${messageOf(error)}`,
+			);
+			return undefined;
+		}
+	};
 	return {
-		said: (line) => earlier([line]),
+		// A branch that gave way is told as its tree comes too: an arrival
+		// stopped later finds the tree as carried and has nothing to say.
+		said: (line) =>
+			[earlier([line]), gaveWay([line])].find((name) => name !== undefined),
 		ended(said) {
-			const names = [earlier(said)];
+			const names = [earlier(said), gaveWay(said)];
 			try {
 				names.push(tellUnheld(root, session, said, namedOn(records, session)));
 			} catch (error) {
@@ -114,14 +136,6 @@ export function treeTeller(
 				// As above: the branches that came stand either way.
 				warn(
 					`couldn't tell the session which of its trees' other branches didn't come: ${messageOf(error)}`,
-				);
-			}
-			try {
-				names.push(tellGaveWay(root, session, said));
-			} catch (error) {
-				// As above: each ref stands, and its tree's line names it.
-				warn(
-					`couldn't tell the session which branches here gave way to the ones it came back with: ${messageOf(error)}`,
 				);
 			}
 			return names.filter((name) => name !== undefined);

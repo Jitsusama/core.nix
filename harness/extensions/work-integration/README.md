@@ -2776,11 +2776,16 @@ holding commits the carried one lacks, is refused, never written
 over; a tree that already stands as carried is left as it is. One
 such branch gives way: the arriving session's own, standing with
 nothing uncommitted at the commit the done file of its last leaving
-of this machine names, in a tree the work tool's records say it
-alone holds and this carry never arrived in. The commit it stood at
-is kept under a ref in `refs/pi-aside/`, which the sweep of kept
-work takes past its days, the line names that ref in `gaveWay`, and
-the session is told of it. On a
+of this machine names, in a tree on that branch which the work
+tool's records say it alone holds and this carry never arrived in,
+the carry made since that leaving, no pi here running the session
+and nothing working in the tree. A branch that stays says which of
+these didn't hold. The commit it stood at is kept under a ref in
+`refs/pi-aside/`, which the sweep of kept work takes past its days
+where its git runs in that repository, and which goes sooner with a
+tree given back whole at its hypha's end. The line names that ref
+in `gaveWay` once the branch has moved, and the session is told of
+it as the tree comes. On a
 room, where a tree placed in the trees its sessions share is made
 from the room's store and never written into, the tree its session
 left at that place before, behind what it is carried back with,
