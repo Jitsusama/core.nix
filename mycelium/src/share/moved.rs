@@ -56,8 +56,10 @@ use super::renamed::marks::FOLDER as RENAMED;
 use super::watch::alters;
 use crate::watching::{self, Answer};
 
+mod given_whole;
 mod remembered;
 
+pub(super) use given_whole::Whole;
 use remembered::Writes;
 pub(super) use remembered::{
     Held, Marks, Recalled, Writing, recalled, recalled_apart, writing, wrote,

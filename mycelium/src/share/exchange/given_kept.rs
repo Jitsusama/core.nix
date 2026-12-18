@@ -36,6 +36,16 @@ use super::super::moved::{Held, Marks, recalled};
 use super::{Places, may_be_machine};
 use crate::store::folders::plain::{Files, Named};
 
+mod whole;
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread asked for the names in a
+    /// machine's folder of marks ([`Places::marks_named`]), so a
+    /// test can count the machines' marks listed for a look.
+    pub(crate) static NAMED_ASKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// The longest mark remembered for a look, in bytes: each kind of
 /// mark is a few words, and a longer file laid in one's place is
 /// read at each ask.
@@ -148,6 +158,8 @@ impl Places {
 
     /// The names in worker `worker`'s folder of marks.
     pub(super) fn marks_named(&self, worker: &str) -> io::Result<Arc<Named>> {
+        #[cfg(test)]
+        NAMED_ASKED.set(NAMED_ASKED.get() + 1);
         match self.marks_recalled(worker) {
             Some(named) => Ok(named),
             None => self.gifts_kept().names(&self.given_to(worker)),

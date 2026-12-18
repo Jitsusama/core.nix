@@ -8,7 +8,9 @@ What `../renamed.rs` keeps in files of their own:
 - `marks.rs`: the marks a rename leaves in this machine's state: one
   while its moves are under way, which says whether the record's
   files are still to be rewritten, and one for good once they are
-  made.
+  made. The names in their folder are kept by the folder's stamp,
+  one keeping for the process, so the looks of every link list it
+  once for each time it moves.
 - `mentions.rs`: what a hypha's own record says of its id,
   rewritten under the hypha's lock on the machine the rename was
   asked on and no other.

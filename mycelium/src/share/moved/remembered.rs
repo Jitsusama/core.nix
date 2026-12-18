@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use super::{Moved, What};
+use super::{Moved, What, Whole};
 use crate::store::folders::plain::Named;
 
 /// What this process writes of one state's gifts, counted.
@@ -155,6 +155,13 @@ pub(in crate::share) struct Marks {
     given: HashMap<String, Given>,
     /// The machines that have a folder of gifts.
     machines: Option<Arc<Named>>,
+    /// Who was given what, every machine's marks in one table,
+    /// where a look made it ([`Whole`]).
+    whole: Option<Arc<Whole>>,
+    /// How many gifts were told to have moved since all was last
+    /// forgotten: what a table of them all is kept by
+    /// ([`Asking::keep_gifts`]).
+    gifts: u64,
     /// The marks of hyphae workers began that were found standing.
     begun: HashSet<PathBuf>,
     /// Whether a person's stop of each hypha asked of is marked.
@@ -190,6 +197,8 @@ impl Marks {
                     let heard = |name: &String| name.eq_ignore_ascii_case(&machine);
                     self.given.retain(|name, _| !heard(name));
                     self.machines = None;
+                    self.whole = None;
+                    self.gifts += 1;
                 }
                 What::Ledger(hypha) => {
                     self.stopped.remove(&hypha);
@@ -257,6 +266,17 @@ impl Marks {
     /// Remembers `named` as the machines with a folder of gifts.
     pub(in crate::share) fn keep_machines(&mut self, named: Arc<Named>) {
         self.machines = Some(named);
+    }
+
+    /// Who was given what, whole, where remembered: forgotten as
+    /// any machine's gift is heard to move.
+    pub(in crate::share) fn whole(&self) -> Option<Arc<Whole>> {
+        self.whole.clone()
+    }
+
+    /// Remembers `whole` as who was given what.
+    pub(in crate::share) fn keep_whole(&mut self, whole: Arc<Whole>) {
+        self.whole = Some(whole);
     }
 
     /// Whether the mark at `mark`, of a hypha a worker began, is
@@ -352,6 +372,8 @@ pub(in crate::share) struct Asking {
     at: u64,
     /// How many times all it remembered was forgotten by then.
     forgotten: u64,
+    /// How many gifts it was told had moved by then, since that.
+    gifts: u64,
 }
 
 /// What a look on this thread is answered of the state `state` as
@@ -374,12 +396,13 @@ pub(in crate::share) fn recalled_apart<T>(
     if let Some(found) = kept(&marks) {
         return Recalled::Kept(found);
     }
-    let (at, forgotten) = (marks.at, marks.forgotten);
+    let (at, forgotten, gifts) = (marks.at, marks.forgotten, marks.gifts);
     drop(marks);
     Recalled::Asked(Asking {
         table,
         at,
         forgotten,
+        gifts,
     })
 }
 
@@ -394,6 +417,20 @@ impl Asking {
         let marks = self.table.marks.lock();
         let mut marks = marks.unwrap_or_else(PoisonError::into_inner);
         if (marks.at, marks.forgotten) == (self.at, self.forgotten) {
+            keep(&mut marks);
+        }
+    }
+
+    /// Has `keep` remember what the disk answered this ask of
+    /// who was given what, unless the memory was told of a gift
+    /// that moved, or forgot all it held, since the ask began.
+    /// Anything else that moved meanwhile, as a ledger does many
+    /// times a second, is nothing such an ask read, and an ask of
+    /// every mark is long enough to be told of one each time.
+    pub(in crate::share) fn keep_gifts(self, keep: impl FnOnce(&mut Marks)) {
+        let marks = self.table.marks.lock();
+        let mut marks = marks.unwrap_or_else(PoisonError::into_inner);
+        if (marks.gifts, marks.forgotten) == (self.gifts, self.forgotten) {
             keep(&mut marks);
         }
     }

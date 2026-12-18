@@ -16,9 +16,10 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, Weak};
 use std::time::SystemTime;
 
-use super::super::moved::writing;
+use super::super::moved::{Whole, writing};
 use super::{Gifts, Places};
 
 /// The file in this machine's state that its gifts are held by a
@@ -45,6 +46,12 @@ pub(super) struct Looks {
     woken: bool,
     /// How many looks read the marks ([`Self::read`]).
     read: u64,
+    /// The node's table of who was given what, as the last look
+    /// that read the marks took it ([`Self::reads`]), for as long
+    /// as the node remembers it: a link keeps none alive.
+    whole: Weak<Whole>,
+    /// Whether the log was told that a look had no such table.
+    unmade: bool,
 }
 
 impl Looks {
@@ -78,6 +85,23 @@ impl Looks {
         self.read
     }
 
+    /// Notes `whole` as the table the look now made reads the
+    /// marks from, and says whether it is this end's first look
+    /// that had none: what the log is told once a link.
+    pub(super) fn reads(&mut self, whole: Option<&Arc<Whole>>) -> bool {
+        let first = whole.is_none() && !std::mem::replace(&mut self.unmade, true);
+        self.whole = whole.map_or_else(Weak::new, Arc::downgrade);
+        first
+    }
+
+    /// The table the look now made reads the marks from
+    /// ([`Self::reads`]): none where it had none, or the node has
+    /// forgotten it since, as it does where a gift moved while
+    /// the table was made.
+    pub(super) fn whole(&self) -> Option<Arc<Whole>> {
+        self.whole.upgrade()
+    }
+
     /// Keeps whether the look now made was `woken` ahead of the
     /// link's pace, for the count [`Self::next`] keeps.
     pub(super) fn woken(&mut self, woken: bool) {
@@ -103,7 +127,9 @@ impl Looks {
 impl Places {
     /// When this machine's gifts were last let go ([`Gifts::moved`]);
     /// none where they never were held or the time can't be read.
-    fn gifts_moved(&self) -> Option<SystemTime> {
+    /// A table of who was given what is kept by it
+    /// ([`Self::given_whole`]).
+    pub(super) fn gifts_moved(&self) -> Option<SystemTime> {
         let held_by = fs::metadata(self.state.join(HELD_BY)).ok()?;
         held_by.modified().ok()
     }

@@ -14,6 +14,8 @@ use crate::stand_in::ledgers::{kept_by_another, on_disk};
 use crate::store::folders::plain::{LISTED, OPENED};
 use crate::store::folders::rows::tests::{aged, asked, settled};
 
+mod whole;
+
 /// Another quest, given beside the first.
 const BESIDE: &str = "QEST-20261216-GIVEN2";
 
