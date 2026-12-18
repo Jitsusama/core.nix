@@ -105,6 +105,7 @@ import {
 	tellOfMoved,
 	treesTakenBy,
 } from "../../lib/internal/carry/quest-trees-along.ts";
+import { type RestFrom, restSaid } from "../../lib/internal/carry/rest-said.ts";
 import { rollsFor } from "../../lib/internal/carry/rolls-here.ts";
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
@@ -176,6 +177,7 @@ export type CarriedContext = Pick<
 /** Where carrying looks, given in tests. */
 export interface CarryingPlaces
 	extends StandsFrom,
+		RestFrom,
 		Pick<StartedIn, "reads" | "room"> {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
@@ -754,7 +756,7 @@ async function carryWatched(
 	const sessions = ctx.sessionManager;
 	const file = sessions.getSessionFile();
 	const title = sessions.getSessionName();
-	return carryAway({
+	const carrying = restSaid(await places.rests?.(quest), {
 		exec: spawnExec(),
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
@@ -791,4 +793,5 @@ async function carryWatched(
 		tellsFirst,
 		...(places.notBefore === undefined ? {} : { notBefore: places.notBefore }),
 	});
+	return carryAway(carrying);
 }

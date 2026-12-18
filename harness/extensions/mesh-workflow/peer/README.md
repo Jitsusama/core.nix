@@ -132,6 +132,12 @@ add a level every import then names.
 - `order-bars.ts`: what an order that stands asks of the session's
   background commands: a new one that would hold it is not begun,
   and the order is looked at as the last one ends.
+- `leaves-at-rest.ts`: what a session its node moves while it rests
+  lays as it packs, so it lands parked with no pi started: what
+  waits on it as its mesh state reads it, the presence a parking
+  session leaves in its log, its warming's carry taken from its pi
+  and laid beside its done file, and all of it taken back where the
+  carry doesn't land it parked.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.

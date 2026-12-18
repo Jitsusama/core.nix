@@ -25,6 +25,11 @@ node and with no pi started, so that it lands parked,
 `parked-along.ts` for what of its park goes beside its done file and
 what the done file says of it, `pack-parked-asked.ts` for the two
 words that ask the pack, `--parked` and `--hypha`,
+`rest-said.ts` for a live session at rest that its node moves, which
+says the same two words as it packs itself, so it lands parked too:
+what at rest is, the words read as its done file's are gathered so a
+word that came while it packed is seen, and its warming's carry laid
+beside the done file,
 `park-retired.ts` for the park it left here retired once it stands
 where it went, by `settle --retire`, the last program of its hold,
 `parked-here.ts` for an arrival asked `--parked`, which once whole

@@ -112,7 +112,8 @@ describe("a session's warming, taken by a carry that lands it parked", () => {
 		expect(taken?.carry, "what was handed over").toEqual({
 			sessionId: OSPREY,
 			payload: request,
-			headers: {},
+			// As every warm goes: a request nobody waits on.
+			headers: { "x-pi-attended": null },
 			provider: "a",
 			modelId: request.model,
 			at: sent,

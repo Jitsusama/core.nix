@@ -147,7 +147,7 @@ describe("whether an order saw its session at rest", () => {
 	const UNBROKEN = { ended: false, ran: false };
 
 	it("is so for its node's carry of an idle session with nothing out, to a machine that parks one", () => {
-		expect(sawAtRest(BY_NODE, true, UNBROKEN, 0, false), "at rest").toBe(true);
+		expect(sawAtRest(BY_NODE, true, UNBROKEN, false), "at rest").toBe(true);
 	});
 
 	it.each([
@@ -156,22 +156,15 @@ describe("whether an order saw its session at rest", () => {
 		["the landing's word is unsaid", { ...BY_NODE, takes: "unsaid" }],
 		["the landing gave no word", { by: "node@kestrel" }],
 	])("is not so where %s", (_why, ordered) => {
-		expect(sawAtRest(ordered, true, UNBROKEN, 0, false), "at rest").toBe(false);
+		expect(sawAtRest(ordered, true, UNBROKEN, false), "at rest").toBe(false);
 	});
 
 	it.each([
-		["it was busy at a look", false, UNBROKEN, 0, false],
-		["a run was ended to go", true, { ended: true, ran: false }, 0, false],
-		[
-			"a run started and was ended",
-			true,
-			{ ended: false, ran: true },
-			0,
-			false,
-		],
-		["a command is out", true, UNBROKEN, 1, false],
-		["an end was left for the landing", true, UNBROKEN, 0, true],
-	] as const)("is not so where %s", (_why, rested, taken, out, left) => {
-		expect(sawAtRest(BY_NODE, rested, taken, out, left), "at rest").toBe(false);
+		["it was busy at a look", false, UNBROKEN, false],
+		["a run was ended to go", true, { ended: true, ran: false }, false],
+		["a run started and was ended", true, { ended: false, ran: true }, false],
+		["a command is out, or an end left to say", true, UNBROKEN, true],
+	] as const)("is not so where %s", (_why, rested, taken, out) => {
+		expect(sawAtRest(BY_NODE, rested, taken, out), "at rest").toBe(false);
 	});
 });

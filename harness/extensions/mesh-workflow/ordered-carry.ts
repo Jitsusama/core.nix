@@ -67,6 +67,7 @@ import {
 	unreadBehind,
 } from "../../lib/internal/carry/current-code.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
+import { sawAtRest } from "../../lib/internal/carry/rest-said.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import {
 	type StartAgainAnswer,
@@ -205,9 +206,14 @@ export interface OrderedCarryHost {
 	/**
 	 * Carry its work as `ordered` asks, judged by the word it holds as
 	 * `holds` is, settling once it is carried, its done file saying when
-	 * it is written and no time before `notBefore`.
+	 * it is written and no time before `notBefore`, and that it lands
+	 * parked only where the order saw it `atRest` (rest-said.ts).
 	 */
-	readonly carry: (ordered: OrderedCarry, notBefore?: Date) => Promise<void>;
+	readonly carry: (
+		ordered: OrderedCarry,
+		notBefore?: Date,
+		atRest?: boolean,
+	) => Promise<void>;
 	/**
 	 * Say why it refused where mycelium reads it, in this machine's
 	 * handover beside its done file, whoever chose the carry. Stamped
@@ -643,7 +649,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			// its node began before it was written, so it is dated then,
 			// and at its order only where the clock stands before that.
 			standing.stands(ordered, putEnd(ordered), "carrying");
-			await host.carry(ordered, putEnd(ordered));
+			const out = running.length > 0 || left !== undefined;
+			const atRest = sawAtRest(ordered, rested, taken, out);
+			await host.carry(ordered, putEnd(ordered), atRest);
 		} catch (error) {
 			left?.();
 			if (noted.length > 0) await unsay(ordered, noted);

@@ -97,6 +97,7 @@ import { createTalks, talkUnwritten } from "../talks.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
+import { leavingAtRest, restOfPeer } from "./leaves-at-rest.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { createOrderStanding } from "./order-stands.ts";
 import { orderedHolds } from "./ordered-holds.ts";
@@ -504,6 +505,7 @@ export function createState(
 			: undefined;
 	// A carry the session asked of itself through the node, or the node chose
 	// (ordered-carry.ts), kept through a refusal by order-stands.ts.
+	const jobsOut = carryJobs(pi.events, waitingCalls, sessionOf);
 	const ordering = createOrderStanding({
 		session: sessionOf,
 		idle: () => m.ctx?.isIdle?.() ?? true,
@@ -538,16 +540,24 @@ export function createState(
 				carried: () => hold.carried(),
 			};
 		},
-		carry: async (ordered, notBefore) => {
+		carry: async (ordered, notBefore, atRest) => {
 			if (!m.ctx) throw new Error("the session isn't there to carry.");
+			// Where its order saw it at rest, it says so as it packs, so it
+			// lands parked; what it laid for that is taken back otherwise.
+			const out = () => jobsOut.stopping().length;
+			const rest = leavingAtRest(
+				restOfPeer(m, pi, { to: ordered.to, rested: atRest === true, out }),
+				neverLeft,
+			);
 			// Judged by its holds before its run was waited on.
-			await carryThisSession(m.ctx, ordered, {
+			const carried = carryThisSession(m.ctx, ordered, {
 				...(orderedHold ? { hold: orderedHold } : { timing: { lapsed } }),
 				judged: true,
-				neverLeft,
+				...rest.places,
 				note: carryNoteBy(pi),
 				...(notBefore === undefined ? {} : { notBefore }),
 			});
+			await rest.through(carried);
 		},
 		refuse: async (why, at) => {
 			if (!m.peer) throw new Error("the session isn't on the mesh yet");
@@ -571,7 +581,7 @@ export function createState(
 		carriedHandOver,
 		...startAgainFor(() => m.ctx),
 		carryOn: (text) => pi.sendUserMessage(text),
-		...carryJobs(pi.events, waitingCalls, sessionOf),
+		...jobsOut,
 		note: carryNoteBy(pi),
 		kept: (refusal) => pi.appendEntry(REFUSAL_ENTRY, refusal),
 		stands: (carry) => m.peer?.setCarry(carry),

@@ -461,6 +461,7 @@ export function createHanding(m: MeshState) {
 	 * one under way, or one waiting to act once the mesh settles.
 	 */
 	const hearingNow = () => hearing > 0 || (m.acts?.pending() ?? false);
+	m.hearing = hearingNow;
 
 	/**
 	 * Settles as work on what was heard next ends, or answers nothing

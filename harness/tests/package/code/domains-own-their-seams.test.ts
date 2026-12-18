@@ -95,6 +95,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"compaction:register-provider:v1",
 			"compaction:request:v1",
 			"compaction:status:v1",
+			"compaction:warm-take:v1",
 			"jobs:ask:v1",
 			"jobs:carried:v1",
 			"jobs:finished:v1",

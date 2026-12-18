@@ -24,6 +24,7 @@ import { presence } from "../../support/worker-node.ts";
 const QUIET = {
 	queued: false,
 	hearing: false,
+	held: false,
 	steers: false,
 	senses: 0,
 	out: 0,
@@ -45,6 +46,7 @@ describe("what waits on a session that would land parked", () => {
 	it.each([
 		[{ queued: true }, "a message is queued for its next turn"],
 		[{ hearing: true }, "a word it heard isn't handed over yet"],
+		[{ held: true }, "a pause holds a turn a word asked of it"],
 		[{ steers: true }, "a steer waits in its inbox"],
 		[{ out: 1 }, "a background command of its own is out"],
 		[{ senses: 2 }, "it holds a sense that would wake it by no word"],
@@ -87,6 +89,7 @@ describe("a session's leaving at rest, read from its mesh state", () => {
 			presences: { of: (session: string) => presence(session) },
 			acts: undefined,
 			hearing: () => false,
+			turnHeld: false,
 			steerRoot: root,
 			env: {},
 			...over,
@@ -142,6 +145,12 @@ describe("a session's leaving at rest, read from its mesh state", () => {
 		);
 	});
 
+	it("reads a turn a pause holds", () => {
+		expect(state({ turnHeld: true }).of?.waits(), "a turn it owes").toBe(
+			"a pause holds a turn a word asked of it",
+		);
+	});
+
 	it("reads a steer lying in an inbox of its addresses", () => {
 		const one = state();
 		giveSteer(root, "ATREST", { text: "a word" });
@@ -162,6 +171,7 @@ describe("a session's leaving at rest, read from its mesh state", () => {
 				presences: { of: (session: string) => presence(session) },
 				acts: undefined,
 				hearing: () => false,
+				turnHeld: false,
 				steerRoot: root,
 				env: {},
 			} as unknown as Parameters<typeof restOfPeer>[0],

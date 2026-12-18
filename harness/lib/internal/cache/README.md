@@ -44,3 +44,8 @@ before a lay what it costs each running session's cache.
   next start to record, and the folder neighbours claim a warm in;
   and the same carry read from a file a move brought, for an arrival
   that lands the session parked (`warmingCarryIn`).
+- **`taken-carry.ts`**: a session's warming taken from the pi that
+  holds it, asked on its bus by a carry that lands the session
+  parked on another machine: taken, not copied, so one cache entry is
+  never warmed from two machines, and given back where that carry
+  fails.

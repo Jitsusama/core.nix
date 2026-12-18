@@ -215,6 +215,14 @@ whole prompts, at list prices.
   no header that could hold a credential, and the session's next start
   takes it back once while its entry can still be warm.
   `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
+- **Across a move at rest:** a session its node moves while it rests
+  lands parked on another machine with no pi started, so the carry
+  that moves it takes the warming from this pi before it shuts down
+  (`lib/internal/cache/taken-carry.ts`) and lays it beside the
+  session's done file. Taken, it ends here as at a shutdown and the
+  shutdown writes nothing, so one entry is never warmed from two
+  machines. A carry that fails gives it back, to go on from the warms
+  it had, unless something real came since.
 - **While it is parked:** a pi host warms on the carries of the
   conversations it parks. A session no host runs is warmed on by its
   live neighbours: every such session on the machine looks each 45

@@ -141,8 +141,8 @@ export function createOrderStanding(host: OrderedCarryHost): OrderStanding {
 			judging = takeOf(ordered) ?? judging;
 			return host.holds(ended, ordered);
 		},
-		carry: async (ordered, notBefore) => {
-			await host.carry(ordered, notBefore);
+		carry: async (ordered, notBefore, atRest) => {
+			await host.carry(ordered, notBefore, atRest);
 			const one = takeOf(ordered);
 			if (one) one.went = true;
 		},

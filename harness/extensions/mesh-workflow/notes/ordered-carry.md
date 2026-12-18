@@ -148,6 +148,43 @@ a look as a command ends finds its result waiting to be read
 where the session is in a run, and so leaves the order to the
 next tick.
 
+A session its node moves while it rests says so as it packs, so
+the machine it lands on parks it and starts no pi, which had cost a
+boot and a model turn that bought nothing
+([`lib/internal/carry/rest-said.ts`](../../../lib/internal/carry/rest-said.ts),
+[`peer/leaves-at-rest.ts`](../peer/leaves-at-rest.ts)). At rest is
+all of: its node chose the carry, never the session or its person;
+the order's `takes` says `landsParked`; it was idle when the order
+was taken and no run was ended, waited out or started for it; no
+background command of its own is out, one that only waits
+included, and the carry left no end for the landing to say; no
+message is queued, no word heard is still being handed over, no
+steer lies in its inboxes and no pause holds a turn it owes; and it
+holds no sense, since nothing shows a sense's firing reaching a
+parked session where it lands. Then, before its log is staged, it
+appends the presence a parking session keeps, naming this machine
+and the one it left for, takes its warming from its pi
+([`lib/internal/cache/taken-carry.ts`](../../../lib/internal/cache/taken-carry.ts))
+and lays that carry beside where its done file goes; and its done
+file says `landsParked: true` and, under `parked`, its addresses,
+the instant it packed, the model flags its pi was started with and
+the carry's name and bytes. What waits on it is read again as the
+done file's words are gathered, after its trees are packed: with a
+word come since, the done file says neither. Anything else says
+nothing and lands awake, as every carry did. What it laid is taken
+back (the warming given back to its pi, the carry taken out of the
+handover, the kept presence marked taken) where the carry fails
+before a done file says it rests, where the done file says nothing,
+and once its node says the carry failed before anything started;
+never on the carry's own failing after a done file says it rests,
+since a start may have been asked. Known wrongs: a session that
+says it rests with a turn it meant to go on with stalls where it
+lands until a word comes; a word that comes between the last read
+and its pi's close is its node's to bring on; a pi that dies
+between the kept presence and its taking back leaves that presence
+untaken in a log still here; and a carry that names no budget is
+warmed on by the default of whichever machine it lies on.
+
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never
 as the person, and a node's carry as that node's: `--by` takes

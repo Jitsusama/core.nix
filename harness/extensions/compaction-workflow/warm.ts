@@ -57,6 +57,14 @@
  * the warms it sends for that next start to record here.
  * `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
  *
+ * A session that leaves this machine at rest lands parked on another
+ * with no pi started, so its carry crosses with it: the carry that
+ * moves it takes the warming from here before this pi shuts down
+ * (`lib/internal/cache/taken-carry.ts`). Taken, it ends here as at a
+ * shutdown and the shutdown writes nothing, so one entry is never
+ * warmed from two machines; a carry that fails gives it back, unless
+ * something real came since.
+ *
  * After the fact, a warm that wrote more than 2,000 tokens to the cache
  * did not find its prefix there: warming that session stops and a
  * custom entry says why.
@@ -95,6 +103,10 @@ import {
 } from "../../lib/internal/cache/cache-warming.ts";
 import { CALL_LOOK_MS, callIsOn } from "../../lib/internal/cache/calls.ts";
 import { keepsWarm } from "../../lib/internal/cache/kept-warm.ts";
+import {
+	isWarmTakeAsk,
+	WARM_TAKE_ASK,
+} from "../../lib/internal/cache/taken-carry.ts";
 import {
 	pendingWarmsDir,
 	sweepPendingWarms,
@@ -225,6 +237,8 @@ export function registerIdleWarming(
 	let ended: Carried | null = null;
 	/** What a reload carried here, until `resume` takes it up. */
 	let inherited: Carried | undefined;
+	/** The session's context as warming last began in it. */
+	let beganIn: ExtensionContext | undefined;
 	let last = "waiting for a request";
 
 	/** Leave the run where it is, saying why; nothing real calls `onEnd`. */
@@ -360,6 +374,7 @@ export function registerIdleWarming(
 	 * carries on from where the last extension was.
 	 */
 	const begin = (ctx: ExtensionContext, from: Carried) => {
+		beganIn = ctx;
 		const planned = plan(ctx, from.held);
 		if (!planned.ok) {
 			last = `not warming: ${planned.reason}`;
@@ -464,6 +479,26 @@ export function registerIdleWarming(
 		if (!going) return;
 		if (event.reason === "reload") carried().set(id, going);
 		else if (keepingRequests()) await keep(onDisk(id, going));
+	});
+
+	// A carry that lands the session parked takes the warming with it.
+	pi.events?.on(WARM_TAKE_ASK, (ask: unknown) => {
+		if (!isWarmTakeAsk(ask) || !keepingRequests()) return;
+		const going = carry();
+		const ctx = beganIn;
+		if (!going || !ctx || sessionIdOf(ctx) !== ask.session) return;
+		const warming = run !== null;
+		abandon("a carry took it, to land parked");
+		ask.taken = {
+			carry: onDisk(ask.session, going),
+			giveBack: () => {
+				// Anything real since holds a request of its own, or none.
+				if (held !== null || run !== null || ended !== null) return;
+				held = going.held;
+				if (warming) begin(ctx, going);
+				else ended = going;
+			},
+		};
 	});
 
 	return {

@@ -321,6 +321,12 @@ export interface MeshState {
 	 * waits on it, asking again until it answers nothing.
 	 */
 	heard?: () => Promise<void> | undefined;
+	/**
+	 * Whether a message heard is still on its way to being handed over
+	 * (handing.ts); a carry that would land the session parked says
+	 * nothing of its rest while one is (leaves-at-rest.ts).
+	 */
+	hearing?: () => boolean;
 	steering: Steering | undefined;
 	/** Where the steer inboxes are, once the mesh says. */
 	steerRoot: string | undefined;
