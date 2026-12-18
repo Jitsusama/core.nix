@@ -277,6 +277,9 @@ struct Turn {
     /// The line of its keep's end, said after `stands`, where the
     /// answer was kept.
     let_go: Option<String>,
+    /// The ask as it was kept when this was read, and when that
+    /// was: what a record is made of where it stands no more.
+    was: (Stood, i64),
 }
 
 /// The answers read as turned back at this making and not said yet,
@@ -316,7 +319,7 @@ impl Kept {
             return;
         }
         let went = receipts::each(records);
-        let apart = self.unsaid.2.read(&went, now_ms);
+        let apart = self.unsaid.2.read(&went, &self.ungiven, now_ms);
         self.unsaid.1.extend(apart);
         for at in 0..self.asks.len() {
             let one = &mut self.asks[at];
@@ -349,6 +352,7 @@ impl Kept {
                 String::new()
             };
             let said = letters(&why);
+            let was = (one.clone(), now_ms);
             let let_go = one.turned_ends(now_ms).then(|| one.let_go_turned(now_ms));
             self.unsaid.0.push(Turn {
                 address: one.address.clone(),
@@ -356,6 +360,7 @@ impl Kept {
                 stands: format!("{whose} had the person's answer turned back{again}: {said}"),
                 lowered: parted::lowered(&one.address, &why),
                 let_go,
+                was,
             });
             self.steered.forget(&self.asks[at]);
             self.unwritten = true;
@@ -366,8 +371,9 @@ impl Kept {
     /// turned back, once the asks were heard: by its ask where that
     /// stands marked still, the end of its keep after it, and else
     /// by its session alone, the ask being one it asks no more,
-    /// which has no row to bear a mark or to stand again. The lines
-    /// of what else the reading found come after them.
+    /// which has no row to bear a mark or to stand again: that one
+    /// stands as a record that asks nothing (`ungiven/turned.rs`).
+    /// The lines of what else the reading found come after them.
     #[must_use = "its lines are the journal's"]
     pub fn turned_said(&mut self) -> Vec<String> {
         let unsaid = std::mem::take(&mut self.unsaid.0);
@@ -384,6 +390,8 @@ impl Kept {
             if stands(&turn) {
                 std::iter::once(turn.stands).chain(turn.let_go)
             } else {
+                let (was, at) = &turn.was;
+                self.ungiven.made_turned(was, was.turned.gave_at(), *at);
                 std::iter::once(turn.lowered).chain(None)
             }
         };

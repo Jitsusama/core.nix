@@ -135,8 +135,17 @@ fn one_counted_as_its_ask_left_is_said_no_second_time() {
     );
     let (_, lines) = making(&mut kept, &[], &talks, NOON + 6);
     assert_eq!(lines, Vec::<String>::new(), "it was said a second time");
+    // The hour's line of the record it left is said then, and is none of this.
     let (_, lines) = making(&mut kept, &[], &talks, NOON + 6 + HOUR);
-    assert_eq!(lines, Vec::<String>::new(), "it was waited on for an hour");
+    let waited: Vec<&String> = lines
+        .iter()
+        .filter(|line| line.contains("said nothing"))
+        .collect();
+    assert_eq!(
+        waited,
+        Vec::<&String>::new(),
+        "it was waited on for an hour"
+    );
 }
 
 /// An answer kept and handed later goes under a talk of the
