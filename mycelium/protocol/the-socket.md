@@ -9655,7 +9655,11 @@ handed the steer on. The log counts each such steer on a line opening
 surface the node proved asked it, or that a link handed it over: each
 of the first twenty since the node began is said, and each hundredth
 after, with its count. A node from before this keeps the field on such
-words.
+words. A writer leaves `no_turn` out of words whose `from` claims the
+person, whether it says them to a node or lays them as an inbox file
+itself. A parked session's holder reads an inbox file as the harness
+does (A Held Session), and wakes its session for none that says
+`"no_turn": true` with no `act`, whoever the file says it is from.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
