@@ -138,6 +138,8 @@ times, more asks and a second compaction.
 - Only a session on a model the harness's own summariser can't ask
   is asked through pi's. A summary pi writes for an Anthropic
   session, as when its cache has expired, is still asked no line.
+- Astra at high is the one model asked. Any other model off the
+  Anthropic messages API is asked the same way, unmeasured.
 - Finding-out sessions are few: seven that compacted by one reading
   of the start, five by the other.
 
@@ -152,7 +154,8 @@ times, more asks and a second compaction.
 | Haiku 5.5 at low, a side call on the summary | 481 | 0.63 |
 | sealed runs | 4 | 7.30 |
 | trials of the rig before the measure | 4 | 1.78 |
-| all | | 546.43 |
+| review council over the change, four readers | 1 | 10.25 |
+| all | | 556.68 |
 
 About $3 of cache writes in the first trials were not metered. This
 session's own turns, by the harness's ledger as this was written,
