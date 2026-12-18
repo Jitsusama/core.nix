@@ -29,7 +29,11 @@
  * package config, to read; the review state folder, to read and
  * write, where it keeps what this road posted; and, where the
  * person's biddings are to hold a post or their arrangement to let
- * one go, the node's socket.
+ * one go, the node's socket; or, where the fence gives none, the two
+ * files its row's reader laid, named in PI_REVIEW_BIDDINGS and
+ * PI_REVIEW_ARRANGEMENTS (scripts/pi-review-said-at-node.ts), which
+ * are then read in the sockets' place. One named without the other,
+ * or a file that doesn't read, ends 3 and posts nothing.
  *
  * It ends 0 with what it posted; 3 where its words, the page or the
  * draft are in no shape it reads; 4 where the pull is closed or its
@@ -61,6 +65,7 @@ import {
 	biddingAt,
 	biddingSockets,
 } from "../lib/mesh/biddings.ts";
+import { toldReads } from "../lib/mesh/biddings-told.ts";
 
 /** The draft on standard input, or nothing where it is past its bound. */
 async function draftRead(): Promise<string | undefined> {
@@ -80,6 +85,9 @@ const exec = spawnExec();
 // Both sockets: a hold is read from either, and a post only from the
 // one a command of this account could not listen at in the node's place.
 const sockets = biddingSockets(false);
+// In a fence that gives no socket, what the node lists was read before
+// it and laid as two files, which are then read in the sockets' place.
+const told = toldReads();
 
 const ended =
 	input === undefined
@@ -87,34 +95,38 @@ const ended =
 				code: ENDS.shape,
 				why: `the draft is more than ${DRAFT_MOST_BYTES} bytes`,
 			}
-		: await postAtHome(
-				{
-					exec,
-					provider: createGitHubProvider({ exec }),
-					change: (page) => claimGitHubReference(page),
-					config: async () => {
-						const { config } = await loadReviewConfig();
-						return {
-							listed: config.posting ?? [],
-							own: config.ownAccounts ?? [],
-						};
+		: told !== undefined && "why" in told
+			? { code: ENDS.shape, why: told.why }
+			: await postAtHome(
+					{
+						exec,
+						provider: createGitHubProvider({ exec }),
+						change: (page) => claimGitHubReference(page),
+						config: async () => {
+							const { config } = await loadReviewConfig();
+							return {
+								listed: config.posting ?? [],
+								own: config.ownAccounts ?? [],
+							};
+						},
+						node: async (of) =>
+							told !== undefined
+								? nodeSaid(told.reads, of)
+								: sockets.length === 0
+									? undefined
+									: nodeSaid(
+											{
+												bidding: (page) => biddingAt(sockets, page),
+												arrangement: (whose) => arrangementAt(sockets, whose),
+											},
+											of,
+										),
+						workings: (bodies) => workingsComplaint(bodies, cellAddresses()),
+						record: postedForMachinesFile(),
 					},
-					node: async (of) =>
-						sockets.length === 0
-							? undefined
-							: nodeSaid(
-									{
-										bidding: (page) => biddingAt(sockets, page),
-										arrangement: (whose) => arrangementAt(sockets, whose),
-									},
-									of,
-								),
-					workings: (bodies) => workingsComplaint(bodies, cellAddresses()),
-					record: postedForMachinesFile(),
-				},
-				process.argv.slice(2),
-				input,
-			);
+					process.argv.slice(2),
+					input,
+				);
 
 if ("out" in ended) {
 	process.stdout.write(ended.out, () => process.exit(0));

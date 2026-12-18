@@ -820,6 +820,18 @@ written before the post: where the line can't be written nothing
 is posted, and where the host then takes no review the line is
 taken back.
 
+Run in a fence, that program is given no socket of the node's to
+read the person's biddings and arrangements from. The act's row
+then names a reader its node runs before the fence, once for each
+(`scripts/pi-review-said-at-node.ts bidding` and `arrangement`, with
+`--realm NAME` where the machine holds more than one), and lays
+what each prints as a read-only file the program finds in
+`PI_REVIEW_BIDDINGS` and `PI_REVIEW_ARRANGEMENTS`
+(`lib/mesh/biddings-told.ts`). Both are named or neither: with one,
+or a file that doesn't read, nothing is posted. The reader ends
+without a line where no node lists the kind, so no post is made on
+a guess of what the person said.
+
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
 because nothing lets a post go is sent to the person's steward
