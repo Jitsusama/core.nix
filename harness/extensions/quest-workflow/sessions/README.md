@@ -33,8 +33,14 @@ of every session is here.
   each, how the node says each stands, who stands in one, and the
   take of an ended session's (`lib/internal/room/lanes-pass.ts` has
   the rule). A pass that takes holds a lock, so two never run at
-  once; a folder a mount lies in stays. `scripts/pi-sweep.ts` runs
-  it.
+  once; a folder a mount lies in stays. One that holds more than a
+  capture keeps is set aside whole with a note and goes after seven
+  quiet days its machine's passes counted, unless a repository in it
+  holds work no remote has (`lib/internal/room/lane-aside.ts`); a
+  living session
+  gets it back, under the same lock, by the sweeper's
+  `--session-folders-back=NAME`, and is read from then on as a
+  session of that folder. `scripts/pi-sweep.ts` runs it.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end

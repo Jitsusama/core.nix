@@ -407,6 +407,13 @@ pub struct Hello {
     /// from before the ask skips the frame, so none is asked of it.
     #[serde(default)]
     pub settles: bool,
+    /// Whether, where it dialled this link, it hands its node an ask
+    /// to join back a window that waits on the other end's machine
+    /// ([`Frame::JoinBack`](super::Frame::JoinBack)), or refuses it
+    /// saying why; an end from before the ask skips the frame, so
+    /// none is asked of it.
+    #[serde(default)]
+    pub joins_back: bool,
 }
 
 /// Which machines a node links with.
@@ -621,6 +628,7 @@ impl Membership for Realm {
             got: true,
             swears: true,
             settles: true,
+            joins_back: true,
         }
     }
 

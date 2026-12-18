@@ -97,7 +97,9 @@
  * (extensions/work-integration/sweep-passes.ts). Last, on a cloud
  * machine, it lists the folders a start made sessions under the
  * trees, takes an ended session's that nobody stands in after its
- * capture, and tells a living session of its own once
+ * capture, sets one aside whole with a note where it holds more than
+ * a capture keeps, takes those set aside whose quiet days have
+ * passed, and tells a living session of its own once
  * (extensions/quest-workflow/sessions/lanes-swept.ts). Then it lists
  * each tree of a hypha that is sealed or seven days without a live
  * cell, and asks that hypha's own release of those listed a day before
@@ -117,8 +119,12 @@
  * Given `--folders` it sweeps nothing, takes no turn at the lock and
  * lists every folder under the trees (work-integration/sweep-folders.ts).
  * Given `--session-folders` it makes that last pass alone, and given
- * `--session-folders=list` the pass lists and takes none; `--hypha-trees`
- * and `--hypha-trees=list` ask the same of the pass over hyphae's trees.
+ * `--session-folders=list` the pass lists and takes none. Given
+ * `--session-folders-back=NAME` it sweeps nothing and gives the
+ * folder of that name, set aside by a pass, back to where it stood,
+ * for the living session its PI_SESSION_ID names. `--hypha-trees` and
+ * `--hypha-trees=list` ask of the pass over hyphae's trees what the
+ * first two ask of that one.
  */
 
 import { readFileSync } from "node:fs";
@@ -133,7 +139,7 @@ import {
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
 import {
-	lanesAsked,
+	lanesAlone,
 	lanesTold,
 } from "../extensions/quest-workflow/sessions/lanes-swept.ts";
 import { livingHyphae } from "../extensions/quest-workflow/sessions/living-hyphae.ts";
@@ -755,12 +761,11 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 if (import.meta.main) {
 	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
 	if (listing !== undefined) process.exit(await listing);
-	/** The pass over the session folders under a cloud machine's trees. */
-	const lanes = (listOnly = false) =>
-		lanesTold(lanesAsking(process.env, listOnly), tell);
-	const alone = lanesAsked(process.argv.slice(2));
-	// Asked for alone, the pass's failing is the run's.
-	if (alone !== undefined) process.exit(await lanes(alone.listOnly));
+	/** What the pass over the session folders under a cloud machine's trees is asked with. */
+	const asking = (listOnly = false) => lanesAsking(process.env, listOnly);
+	// Asked for alone, or to give a folder back, its failing is the run's.
+	const alone = lanesAlone(process.argv.slice(2), asking, tell);
+	if (alone !== undefined) process.exit(await alone);
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	/** The pass over the trees of hyphae nobody will come back to. */
@@ -783,7 +788,7 @@ if (import.meta.main) {
 	// folders under a cloud machine's trees.
 	if (swept.end !== "skipped") {
 		await passesAfterSweep(began, process.env, tell, questStatusesNow);
-		await lanes();
+		await lanesTold(asking(), tell);
 		await hyphaTrees();
 	}
 	process.exit(exitCodeOf(swept));
