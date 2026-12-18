@@ -197,6 +197,40 @@ fn a_readme_from_a_landed_worker_given_the_quest_to_read_is_never_taken() {
     );
 }
 
+// Tern holds a README it never changed: a copy under a version
+// that counts a second change of skiff's and none of tern's. A
+// worker's copy is its own writing only where its version counts
+// a change of its own, so this one is a copy passed on, written
+// apart from osprey's, whatever it counts of skiff's.
+#[test]
+fn a_readme_a_landed_worker_holds_and_never_changed_keeps_its_copy_beside() {
+    let mut all = begun_and_carried();
+    all.tern.write("README.md", &put_off());
+    let held = all.tern.places.ledgers().hold(QUEST);
+    let mut held = held.expect("tern's ledger held");
+    let came = held.ledger.files.get(README).cloned();
+    let came = came.expect("the README that came with the session");
+    let passed_on = Entry {
+        hash: Some(content(put_off().as_bytes()).hash),
+        version: came.version.changed_on("skiff"),
+        seen: None,
+    };
+    held.ledger.enter(README.to_owned(), passed_on);
+    held.keep().expect("its copy entered");
+    drop(held);
+    all.with_tern = maker_and(&all.osprey, &all.tern);
+    all.tern_hears_its_maker();
+    given_where_it_landed(&all);
+    for _ in 0..3 {
+        all.tern_hears_its_maker();
+    }
+    assert_eq!(
+        (all.osprey.read("README.md"), beside_as_terns(&all.osprey)),
+        (Some(begun()), Some(put_off())),
+        "osprey keeps its README, with the copy tern passed on beside it"
+    );
+}
+
 /// The README of the quest put off under a section of notes.
 fn noted() -> String {
     readme_with("active", "someday", "\n## Notes\n\nPut off.\n")
