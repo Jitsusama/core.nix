@@ -325,6 +325,7 @@ fn a_run_that_is_laid_names_its_command_inside_its_laying_and_none_of_its_own() 
         command: vec!["nix".to_owned(), "build".to_owned()],
         life: Some(900),
         word: Some("gate-1".to_owned()),
+        stranger: crate::run::stranger::Whose::Own,
     };
     assert_eq!(run.laid.as_deref(), Some(&laid), "{said}");
     assert!(run.command.is_empty() && run.ran.is_none(), "{run:?}");

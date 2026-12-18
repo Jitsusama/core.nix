@@ -3829,7 +3829,16 @@ said, counted, begun in a scratch it keeps for the quest or for this
 machine, and on no machine that doesn't say it runs Linux ([A
 Link](../a-link.md#a-link)); one of a build from before it took a
 worker's run refuses it as `MACHINE runs nothing for a worker`, a
-`Failed` after this node said it runs. One that names a machine
+`Failed` after this node said it runs. One that names a worker
+machine beside this one which no link here reaches is that
+machine's alone: it waits for that link, looking each second for 25
+seconds at the most, where the link was let rest and is dialled
+again, dropped within 120 seconds, or stood before this node
+began, within 120 seconds; it is asked of that machine as its link
+comes, and is refused as naming a machine no link here reaches
+where it doesn't, or where none is on its way. No other machine is
+asked it. Only a hold that may ask a run waits. One that names a
+machine
 which is no worker machine beside this one, and which no link here
 reaches, is asked through the machine this node reads for itself as
 having made it, where a link here reaches that one: a run needing
@@ -3999,7 +4008,10 @@ says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
 run's.
 
 The same ask may lay a run in its command's place, `{"Run": {"on",
-"laid"}}`, or ask of one laid before, `{"Run": {"on", "ran"}}`
+"laid"}}`, lay a stranger's, `{"Run": {"on", "laid_stranger"}}`,
+which the node asks as a stranger's run above and which says no
+`"stranger"` of its own, or ask of one laid before,
+`{"Run": {"on", "ran"}}`
 ([A Laid Run](a-laid-run.md#a-laid-run)): `mycelium run --lay` and
 `mycelium ran NAME` ask them where the node's own socket isn't there
 and `MYCELIUM_WORKER_SOCKET` is told for the realm asked. Each is
@@ -4012,7 +4024,15 @@ names none: this names a command of its own, an act, or both, so
 nothing was asked`, and a `ran` whose name opens with another
 machine than `on` as `"NAME" names no run laid on "MACHINE": a laid
 run's name opens with its machine, and it is asked of that machine`.
-The log line says `ADDRESS in HOLD asks a run to lay on MACHINE`, or
+One that says `"laid"` and `"laid_stranger"` both is refused as
+``a run lays one command, under `laid` or under `laid_stranger`,
+and this ask says both, so nothing is asked: ask again with one of
+them alone``, one that says `"laid_stranger"` as anything that is
+no laying, `null` among them, is refused as an ask that doesn't
+read, and a node from before `"laid_stranger"` refuses the whole
+ask as one it doesn't read. The log line says
+`ADDRESS in HOLD asks a run to lay
+on MACHINE`, `asks a stranger's run to lay on MACHINE`, or
 `asks of the laid run NAME on MACHINE`, then as a run's.
 
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a

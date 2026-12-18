@@ -392,10 +392,6 @@ fn a_laying_takes_no_input_and_a_life_only_where_it_is_laid() {
             "'--lay' cannot be used with '--commit",
         ),
         (
-            &["run", "--lay", "--stranger", "--", "true"],
-            "'--lay' cannot be used with '--stranger'",
-        ),
-        (
             &["run", "--life", "90", "--", "true"],
             "not provided: --lay",
         ),
