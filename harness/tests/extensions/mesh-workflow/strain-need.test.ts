@@ -34,6 +34,7 @@ import {
 	HOUR_READ_FROM,
 	keepStrain,
 	MOST_FROM_ONE,
+	NEED_PUT,
 	OVERLOADED_FROM,
 	overloadedKey,
 	type StrainLine,
@@ -210,7 +211,7 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node([asker, NEAR, FAR], [tiedTo("5HJZ8Z")]);
 		beside();
-		await startSession(env);
+		const session = await startSession(env);
 
 		await putTo(OVERLOADED_FROM);
 
@@ -234,9 +235,19 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		expect(need?.text).toContain(
 			`Of them 0 are questions and findings, which ask something of it, and ${OVERLOADED_FROM} are news, which asks nothing`,
 		);
+		expect(need?.text, "who sent it the most, by its own count").toContain(
+			"The most came from 5HJZ8Z (12), HARBOR (12) and K205V7 (12).",
+		);
+		expect(need?.text, "where its hour is kept").toMatch(
+			/its own log holds it, `mycelium entries \S+ --lean`/,
+		);
 		await until("its record is kept", () => keptStrains().length === 3);
 		const key = overloadedKey("7M6JKG");
 		const id = need === undefined ? undefined : needPutIn(need)?.id;
+		expect(
+			session.entries.filter((entry) => entry.type === NEED_PUT),
+			"its own log keeps that it was put, wherever it runs next",
+		).toMatchObject([{ data: { need: id } }]);
 		expect(keptStrains()).toMatchObject([
 			{
 				strain: key,
@@ -401,6 +412,27 @@ describe("a session that stood overloaded before it started again", () => {
 
 		expect(ownSent()).toEqual([]);
 		expect(puts(), "nothing put or tried today").toEqual([]);
+	}, 30_000);
+
+	// A session moved between two machines was put two needs in five
+	// hours, and a cell was started for each: the bound was kept in the
+	// first machine's record alone.
+	it("puts no second need within a day of one its own log says it put elsewhere", async () => {
+		onItsQuest();
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		const at = strainTime(Date.now() - 5 * HOUR);
+		await startSession(env, {}, [
+			{ type: "custom", customType: NEED_PUT, data: { need: "7M6JKG/a", at } },
+		]);
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("it is said to stand", () => keptStrains().length === 1);
+		await quietFor(200);
+		expect(puts(), "this machine's record holds no need").toEqual([]);
+		expect(ownSent()).toEqual([]);
 	}, 30_000);
 
 	it("puts its next need once a day has passed since its last", async () => {

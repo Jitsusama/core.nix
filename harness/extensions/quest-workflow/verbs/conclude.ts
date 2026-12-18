@@ -19,9 +19,9 @@ import { unmarked } from "../../../lib/core/quest/verbs/shared.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseDocumentFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
+import { gitToGiveBack } from "../../../lib/internal/quest/workspace/carried-git.ts";
 import {
 	type GiveBackGit,
-	gitToGiveBack,
 	workHeld,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import {
@@ -41,7 +41,7 @@ import type { HeldForWord } from "../sessions/held-by-id.ts";
 import {
 	releaseTreesAtEnd,
 	sessionsOnRecord,
-} from "../sessions/trees-at-end.ts";
+} from "../sessions/trees/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
 import { subdirForDocumentId } from "./queries.ts";
@@ -182,7 +182,7 @@ const HOLDS_NO_WORK = "nothing uncommitted or unpushed";
 /**
  * The trees of the loaded quest on this machine as a close would find
  * them, none touched: those it cut, by the judging its sealing makes
- * (`../sessions/trees-at-end.ts`, asked to list only), those a carry
+ * (`../sessions/trees/trees-at-end.ts`, asked to list only), those a carry
  * brought, by the judging their giving back makes, and those it only
  * lists, which a close leaves. The work each holds is read by the git
  * a giving back runs, where the session at `place` runs its commands.

@@ -255,6 +255,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         map: inputs.map.as_deref(),
         now: realm.now_ms,
         found: OnceCell::new(),
+        called: OnceCell::new(),
     };
     read(&survey)
 }
@@ -2276,7 +2277,7 @@ mod tests {
         let names = list.iter().filter_map(|row| row["row"]["name"].as_str());
         assert_eq!(
             names.collect::<Vec<_>>(),
-            ["harbour", "heron", "osprey", "tern"],
+            ["harbour", "heron", "osprey", "petrel"],
             "a row for each reached machine that says a node, as their keys order them; \
              the one that says none and the two out of reach have no row"
         );

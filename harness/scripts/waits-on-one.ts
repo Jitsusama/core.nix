@@ -423,7 +423,7 @@ export function sharedOf(counted: Counted, day: string): Shared {
  * where it is: the mesh read is the first realm's, which this
  * machine's node names.
  */
-function notWorksMesh(): string | undefined {
+export function notWorksMesh(): string | undefined {
 	return nodesRealm() !== "work" || sessionRealm().kind !== "home"
 		? "this machine's mesh is not the work realm's"
 		: undefined;

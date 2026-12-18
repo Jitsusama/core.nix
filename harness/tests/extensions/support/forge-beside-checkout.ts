@@ -7,9 +7,9 @@
  */
 
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { runCommandsWith } from "../../../extensions/review-integration/commands.ts";
 import type {
@@ -17,7 +17,7 @@ import type {
 	ChangeRef,
 	RepoLocator,
 } from "../../../lib/core/review/index.ts";
-import { stateDir } from "../../../lib/internal/paths.ts";
+import { packageConfigPath, stateDir } from "../../../lib/internal/paths.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
@@ -181,6 +181,32 @@ export function stands(at: string, ref: string): boolean {
 		// Git exits non-zero for a ref that is not there.
 		return false;
 	}
+}
+
+/**
+ * A folder under `root` that is no repository, as the scratch folder
+ * a session asks its acts from is.
+ */
+export function scratchUnder(root: string): string {
+	const folder = join(root, "scratch");
+	mkdirSync(folder, { recursive: true });
+	return folder;
+}
+
+/**
+ * Have the machine's review settings say the change's repository is
+ * checked out at `path`; a test that calls it removes
+ * `packageConfigPath()` after.
+ */
+export function settingsName(path: string): void {
+	mkdirSync(dirname(packageConfigPath()), { recursive: true });
+	writeFileSync(
+		packageConfigPath(),
+		JSON.stringify({
+			version: 1,
+			sections: { review: { repos: [{ match: "acme/tern", path }] } },
+		}),
+	);
 }
 
 /** Keep the change as one a tool on this machine proposed. */

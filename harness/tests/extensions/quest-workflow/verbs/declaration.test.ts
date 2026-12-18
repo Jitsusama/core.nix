@@ -26,8 +26,12 @@ import {
  * fence refuses there is said where the start is asked. It rose by 35
  * the same day for the machine a `host` starts a session on: a caller
  * that reads only «the shared pi host» names this machine beside it.
+ * It rose by 18 the same day for the door a machine's owner may lay to
+ * the daemon of the home's devices: the words said those refused
+ * everywhere, which a machine that lays one makes untrue, and a
+ * starter that read them would ask for no fence it didn't need.
  */
-const MOST_DECLARED = 6_955;
+const MOST_DECLARED = 6_973;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
@@ -108,7 +112,7 @@ describe("the quest tool's declaration", () => {
 		);
 		expect(said("dryRun")).toContain("doing nothing");
 		expect(said("dryRun")).toContain(
-			"autolyse/regress (this session's own hypha's close too)",
+			"autolyse/regress (this session's own hypha too)",
 		);
 		expect(said("id")).toContain("trees pruned");
 	});

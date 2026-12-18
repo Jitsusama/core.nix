@@ -126,8 +126,13 @@ pub fn unnamed<S: BuildHasher>(
 /// was refused or is stuck. `by` is who carried it as a row names them,
 /// or none where no row does. A cell stuck on its carry notes the same
 /// (`cell_row.rs`), so the one fact is said in the same words in both
-/// places.
-pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
+/// places. The machine it went to is said as `called` says one
+/// (called.rs).
+pub fn noted(
+    record: &Value,
+    by: Option<String>,
+    (words, called): (&Words, &dyn Fn(&str) -> String),
+) -> String {
     let said = &words.carried;
     // A carry Joel asked himself says so, as the node judged who asked.
     let by = if text(record, "by") == "person" {
@@ -135,7 +140,8 @@ pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
     } else {
         by.unwrap_or_else(|| said.word("someone").to_owned())
     };
-    let to = text(record, "to");
+    let to = called(text(record, "to"));
+    let to = to.as_str();
     let (lead, why) = match record["state"].as_str() {
         Some("refused") => (
             said.fill("refusedTo", &[("machine", to)]),
@@ -163,7 +169,13 @@ pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
 /// it was ordered at its right, and where it went, by whom (`by`, as a
 /// row names them) and why as its note, with its Carry Back where it
 /// has arrived.
-pub fn listed(record: &Value, place: &str, name: &str, by: Option<String>, words: &Words) -> Value {
+pub fn listed(
+    record: &Value,
+    (place, name): (&str, &str),
+    by: Option<String>,
+    worded: (&Words, &dyn Fn(&str) -> String),
+) -> Value {
+    let words = worded.0;
     let said = &words.carried;
     let id = text(record, "key").trim_start_matches("carry:");
     let to = text(record, "to");
@@ -174,7 +186,7 @@ pub fn listed(record: &Value, place: &str, name: &str, by: Option<String>, words
     if let Some(at) = clock::ms_of(&record["at"]) {
         side.push(json!({"at": at, "as": "came", "keep": 1}));
     }
-    let note = noted(record, by, words);
+    let note = noted(record, by, worded);
     json!({
         "key": format!("row:{place}:{id}"), "thing": format!("carry:{id}"),
         "place": place, "kind": "carry", "name": name, "glyph": "agent",
@@ -222,7 +234,13 @@ mod tests {
     /// The row of `record` in the place Carried, going by `name`, its
     /// carrier named `by` where a row names them.
     fn row(record: &Value, name: &str, by: Option<&str>) -> Value {
-        listed(record, "carried", name, by.map(str::to_owned), &words())
+        let short = |name: &str| name.strip_prefix("provider-").unwrap_or(name).to_owned();
+        listed(
+            record,
+            ("carried", name),
+            by.map(str::to_owned),
+            (&words(), &short),
+        )
     }
 
     /// What `record` goes by where no row names its session and the

@@ -119,6 +119,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-rounds-here.ts": () =>
 		import("../../../scripts/pi-rounds-here.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
+	"scripts/pi-sweep-carried-trees.ts": () =>
+		import("../../../scripts/pi-sweep-carried-trees.ts"),
 	"scripts/pi-sweep-hypha-trees.ts": () =>
 		import("../../../scripts/pi-sweep-hypha-trees.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
@@ -140,6 +142,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/strains-of-realm.ts": () =>
+		import("../../../scripts/strains-of-realm.ts"),
 	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/hyphae-standing.ts": () =>
 		import("../../../scripts/hyphae-standing.ts"),

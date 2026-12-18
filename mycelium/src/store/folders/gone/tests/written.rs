@@ -74,7 +74,7 @@ fn ids_in(path: &Path) -> Vec<String> {
 fn answered(store: &Folders) -> Vec<String> {
     settled();
     let gone = store.let_go();
-    gone.into_iter().map(|one| one.presence.session).collect()
+    gone.into_iter().map(|one| one.session).collect()
 }
 
 /// The ids `lane-0000` to the one before `count`, as [`laid`] names

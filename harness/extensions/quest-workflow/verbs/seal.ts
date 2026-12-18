@@ -23,11 +23,12 @@ import {
 	recordStructuralOp,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { gitToGiveBack } from "../../../lib/internal/quest/workspace/carried-git.ts";
 import {
 	carriedTo,
 	type GiveBackGit,
-	gitToGiveBack,
 	givenBack,
+	wouldStand,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
 import { standsHereUnrecorded } from "../../../lib/internal/quest/workspace/tree-place.ts";
@@ -63,7 +64,7 @@ import { recordBreakage } from "../record-watch.ts";
 import {
 	sessionsOnRecord as readSessionsFromQuest,
 	releaseTreesAtEnd,
-} from "../sessions/trees-at-end.ts";
+} from "../sessions/trees/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { sproutedLanesAtEnd } from "./lanes.ts";
@@ -204,9 +205,10 @@ export async function carriedGivenBack(
 	let git: GiveBackGit | string | undefined;
 	const read = async (path: string) => {
 		git ??= await gitToGiveBack(place, signal, state.fenceOf);
-		return typeof git === "string"
-			? git
-			: givenBack(path, git, undefined, listOnly);
+		if (typeof git === "string") return git;
+		return listOnly
+			? wouldStand(path, git, undefined, true)
+			: givenBack(path, git);
 	};
 	const sessions = readSessionsFromQuest(state).map((one) => one.id);
 	const listing = listTreesOnQuest(questDir);

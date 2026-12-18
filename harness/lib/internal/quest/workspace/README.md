@@ -20,3 +20,8 @@ what it answered of each tree (`tree-there.ts`). What closing a
 hypha would do to all of that, with its record and its documents,
 is said to a session that asks with a dry run, from what the seal's
 own judging read and with nothing changed (`close-previewed.ts`).
+A tree a carry brought is judged and given back by `carried-here.ts`,
+at a hypha's end and by the machine's sweep alike; the git a hypha's
+end runs it by, inside its session's fence where one is laid, is made
+by `carried-git.ts`, apart, since a fence's start reads pi's shell and
+the sweep is a script that loads no pi.

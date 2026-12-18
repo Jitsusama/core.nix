@@ -429,7 +429,7 @@ describe("a start with no screen of pi's", () => {
 			// given, which its host was told: said again, a session would
 			// hear its first words twice.
 			"--without",
-			"PI_SCREEN,PI_SESSION_FILE,PI_SESSION_ID,QUEST_WORKFLOW_AUTOLOAD_ID,QUEST_WORKFLOW_FIRST_WORDS,QUEST_WORKFLOW_FIRST_TEXT,QUEST_WORKFLOW_SPROUT,QUEST_WORKFLOW_ORCHESTRATE",
+			"PI_SCREEN,PI_SESSION_FILE,PI_SESSION_ID,QUEST_WORKFLOW_AUTOLOAD_ID,QUEST_WORKFLOW_FIRST_WORDS,QUEST_WORKFLOW_FIRST_TEXT,QUEST_WORKFLOW_SPROUT",
 			"--",
 			...plain,
 		]);

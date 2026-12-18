@@ -69,15 +69,23 @@ posts the one notice for it;
 a peer can read it, and `mesh_groups` lists it, so none is
 waited on as though it were free.
 
-`writtenTo`, present only on a `question` the session itself asked,
-is when a line of the person's came for it, as an ISO time. Their
-line ends no such ask: the want stays as it was, `id`, `since` and
-`ask` unmoved, and carries this from their line until the reply to
-it ends. A reply that ends on the same ask says the want without
-it; one that asks no more, or asks something else, ends the want.
-A reader shows the want as written to and waiting for its reply,
-and rings nothing for the field coming or going. An older harness
-ends the want at their line instead and never says it.
+`writtenTo`, present only on a `question` the session itself asked
+and on a `blocked`, is when a line of the person's came for it, as
+an ISO time. Their line ends no such ask: the want stays as it was,
+`id`, `since` and `ask` unmoved, and carries this from their line
+until it ends. From that second a reader shows it as answered then
+and never as waiting on them, and rings nothing for the field. Only
+the session's reply settles it, and every reply ends the want: one
+that asks the same again raises a want anew as it ends, with a new
+`since` and `id` and with `firstSince`, when the ask first stood,
+which a reader shows as asked again and rings for once. A run that
+ends with no reply (stopped, wordless, or ended with its process)
+leaves the want as it is, mark and all, so the field never leaves
+a want that goes on standing. `mesh_groups` lists such a peer as
+answered by its person, not as waiting on them. An older harness
+says the want without the field as such a run ends, or as a reply
+ends on the same ask, and one older still ends the want at their
+line and never says it.
 
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
