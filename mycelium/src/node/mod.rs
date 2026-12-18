@@ -21437,19 +21437,17 @@ impl<S: Store> Shared<S> {
     /// run an agent asked from another machine stands in a work tree here
     /// only where that tree's quests are shared with it, as this node finds
     /// the folder, never as the ask says, and it enters the very folder
-    /// found. An agent's run, which goes through its fence's launcher, is
-    /// refused a folder that launcher's account can't enter
-    /// ([`Self::enterable`]).
+    /// found. A run its launcher runs as another account than the node's,
+    /// an agent's or the person's, is refused a folder that account can't
+    /// enter ([`Self::enterable`]).
     async fn ground(
         &self,
         folder: PathBuf,
         by: By,
         far: Option<&str>,
     ) -> Result<(run::Folder, Option<spares::Ground>), String> {
-        if let By::Agent(_) = by {
-            self.enterable(&self.machine, &folder, enters::Begin::Run)
-                .inspect_err(|why| refused(why))?;
-        }
+        self.enterable(&self.machine, &folder, enters::Begin::Run)
+            .inspect_err(|why| refused(why))?;
         let (By::Agent(_), Some(far)) = (by, far) else {
             return Ok((run::Folder::At(folder), None));
         };
@@ -21753,7 +21751,7 @@ impl<S: Store> Shared<S> {
                 return Err(begins_nowhere(&from, started["untemporary"].as_str()));
             }
             let named = self.folder_named(by, &asked, temporary.as_deref())?;
-            let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
+            let folder = self.run_begins_in(named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             let strays = run_beside::strays(&asked, ground.as_ref(), temporary.as_deref());
             if let Some(other) = strays.filter(|_| bounds) {
@@ -21761,7 +21759,7 @@ impl<S: Store> Shared<S> {
             }
             let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
-            let shell = run_launcher::shell_for(asked.asked_by, &home);
+            let shell = self.shell(by, asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
             let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
