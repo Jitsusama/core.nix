@@ -31198,11 +31198,11 @@ esac
         })
     }
 
-    // Council F29 on #609: a starter carried to another machine runs there
-    // under a new address, and its open quest's record still attaches its
-    // session, so it stands and keeps its start's end.
+    // A starter carried to another machine runs there under a new address,
+    // and the book names it by its old one, so its own ask is refused: a
+    // known wrong, turned by VTE40Q's mend of who a starter is.
     #[tokio::test]
-    async fn a_starter_carried_under_a_new_address_still_keeps_its_starts_end() {
+    async fn a_starter_carried_under_a_new_address_is_refused_its_starts_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
@@ -31216,13 +31216,14 @@ esac
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
-        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
-        assert!(
-            refused
-                .as_ref()
-                .is_err_and(|why| why.contains("and OSPHT4 is neither: tell that session")),
-            "KESTRL stands as STAND1 and keeps its start's end: {refused:?}"
-        );
+        let neither = "skiff ends e0d4 for the session that runs in it or the cell that started \
+                       it, and STAND1 is neither: tell that session to end its own, or end the \
+                       hypha, whose end ends its holds; the person ends it too";
+        let refused = ends_e0d4(&socket, P7006).await;
+        assert_eq!(refused, Err(neither.to_owned()), "the book names KESTRL");
+        let said = "STAND1 asked to end \"e0d4\", refused: it neither runs in it nor started it";
+        let logged = crate::lines::said_holding(said);
+        assert_eq!(logged, [said], "the log says it of the address it asks by");
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
     }
 
