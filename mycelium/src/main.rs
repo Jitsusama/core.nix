@@ -2125,7 +2125,7 @@ impl Node {
     fn discovery(&self) -> Filed {
         Filed {
             listed: self.dials(),
-            file: self.vias_file.clone(),
+            file: self.vias_file.iter().cloned().collect(),
             ssh_file: (!self.ssh_file.is_empty()).then(|| SshFile {
                 files: self.ssh_file.clone(),
                 options: self.options.clone(),

@@ -35,7 +35,7 @@ fn written(dir: &Path, said: &str) {
 fn followed(dir: &Path, listed: Vec<Way>) -> Finds {
     Filed {
         listed,
-        file: Some(dir.join("vias")),
+        file: vec![dir.join("vias")],
         ssh_file: None,
         every: Duration::from_millis(10),
     }
@@ -682,7 +682,7 @@ async fn an_ssh_line_that_changes_anything_of_its_destination_is_a_way_of_its_ow
     written(dir.path(), "mycelium@192.0.2.5\n");
     let mut found = Filed {
         listed: Vec::new(),
-        file: None,
+        file: Vec::new(),
         ssh_file: Some(SshFile {
             files: vec![dir.path().join("vias")],
             options: Vec::new(),
