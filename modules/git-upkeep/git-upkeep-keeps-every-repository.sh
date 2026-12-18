@@ -778,7 +778,8 @@ mkdir -p "${cut%/*}"
 "${git}" -C "${cut}" rev-list --objects --all --reflog | cut -d' ' -f1 | sort >"${here}/shallow-reached"
 comm -23 "${here}/shallow-all" "${here}/shallow-reached" >"${here}/shallow-hidden"
 hidden=$(wc -l <"${here}/shallow-hidden")
-[[ ${hidden} == 105 ]] || fail "the cut hid ${hidden} objects of the clone's $(wc -l <"${here}/shallow-all"), not 105"
+held=$(wc -l <"${here}/shallow-all")
+[[ ${hidden} == 105 ]] || fail "the cut hid ${hidden} objects of the clone's ${held}, not 105"
 # The one pack the clone came with, which holds everything the cut hid.
 came_with=("${cut}"/.git/objects/pack/pack-*.pack)
 ((${#came_with[@]} == 1)) || fail "the cut clone holds ${#came_with[@]} packs before any work in it, not the 1 it came with"
@@ -884,7 +885,8 @@ ended 0 "a repository git doesn't say the depth of in its time"
 says "shallow and only packed: 1;" "a repository git doesn't say the depth of in its time"
 holds "${root}/unanswered/.git" "1 packs, 15002 loose" "a repository git doesn't say the depth of in its time"
 given=$(grep -cF -- "maintenance run --auto --task=loose-objects --task=incremental-repack" "${here}/depth-given" || true)
-[[ ${given} == 2 && $(wc -l <"${here}/depth-given") == 2 ]] ||
+calls=$(wc -l <"${here}/depth-given")
+[[ ${given} == 2 && ${calls} == 2 ]] ||
 	fail "git was given other than its two packing tasks in a repository it didn't say the depth of: $(<"${here}/depth-given")"
 root=${here}/closed-shallow-file
 cluttered "${root}/closed"
