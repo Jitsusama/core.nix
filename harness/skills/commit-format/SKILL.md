@@ -106,7 +106,9 @@ The quotes around `'EOF'` are what stop the shell expanding
 `$variable`, a backtick or `$(command)` inside the message. An
 unquoted delimiter is refused, because the corruption is silent:
 the commit lands with the expansion already applied and looks
-fine until somebody reads it.
+fine until somebody reads it. Write no `Co-Authored-By` trailer by
+either road: the commit hook adds it to a session's commits, and
+adds none to a message that already holds it.
 
 Staging in the same call is fine (`git add -A && git commit -F-
 ...`). Chaining a second reviewable command is not: each `git
