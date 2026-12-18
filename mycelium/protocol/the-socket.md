@@ -1417,14 +1417,14 @@ the rest of the record.
 Beside the scope's counts `uses` says `log_bytes`, the bytes its
 session's own log file holds. It is absent from a node from before
 the key. The log is the one plain file whose name ends `_<id>.jsonl`,
-the session's id, in the folder pi keeps its sessions in or in the
-folder of that one named for where the session's presence says it
-began (`cwd`), looked for in the home of the account the machine's
-launchers run sessions as where that is another than the node's own.
-`log_bytes` is that file's length, read with the scope and kept as
-long, and `null` where no such file is found, several go by the id,
-or what is named so is a link: it is not nought. A hidden file is no
-log, and no other folder is looked in.
+`<id>` the session's id, in the folder pi keeps its sessions in or in
+the folder of that one named for where the session's presence says it
+began (`cwd`). Where the machine's launchers run sessions as another
+account than the node's own, both are looked for in that account's
+home. `log_bytes` is that file's length, read with the scope and kept
+as long, and `null` where no such file is found, several go by the
+id, or what is named so is a link: it is never nought. A hidden file
+is no log, and no other folder is looked in.
 
 A
 held session of this machine's has as its `window` the latest window
