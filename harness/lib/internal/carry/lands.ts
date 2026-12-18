@@ -505,8 +505,8 @@ async function causeOf(
 	}
 	if (!stands) {
 		if (within(path, trees)) {
-			// As an arrival finds what the tree would share
-			// ([`stands-there.ts`](stands-there.ts)), its two looks apart.
+			// As an arrival finds the checkout the tree is cut from
+			// ([`cut-beside.ts`](cut-beside.ts)), its two looks apart.
 			const { origin, branch } = tree;
 			const checkout = await guardedCheckoutOf(searching, path, origin, home);
 			const holder =

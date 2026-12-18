@@ -75,6 +75,22 @@ function settled(state, talks) {
     return changed ? { drafts: state.drafts, sending } : state;
 }
 
+// The keys of the drafts written in `text` that are a week old or older, which read
+// leaves out: what one of them kept is gone with it, so whoever must say that reads
+// them here (Drafts.qml), and none for a file that's missing or isn't one written here.
+function agedOut(text, now) {
+    let written = null;
+    try {
+        written = JSON.parse(text || "{}");
+    } catch (_error) {
+        return [];
+    }
+    return Object.entries(written?.drafts ?? {})
+        .filter(([_key, draft]) => typeof draft?.text === "string"
+            && !(now - Number(draft.at) < keptFor))
+        .map(([key]) => key);
+}
+
 // The state from what was written, keeping only what's under a week old;
 // none for a file that's missing or isn't one written here.
 function read(text, now) {

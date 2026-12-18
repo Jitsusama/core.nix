@@ -6,6 +6,7 @@ use serde_json::json;
 use super::*;
 
 mod names;
+mod ranged;
 mod stays;
 
 /// A source of threads kept in channels, as a table might say one.

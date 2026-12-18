@@ -20,6 +20,7 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+pub(in crate::node) mod extended;
 mod its_cell;
 mod off_home;
 
@@ -327,7 +328,7 @@ impl<S: Store> Shared<S> {
         patience: Duration,
         fed: Option<DeskStart>,
     ) -> Answer {
-        if let Some(refused) = self.refused_unread(&asked) {
+        if let Some(refused) = self.refused_unread(&asked, fed.is_some()) {
             return refused;
         }
         let (by, strictly, home) = match self.sprouts_asker(&mut asked, fed.is_some()).await {
@@ -458,8 +459,11 @@ impl<S: Store> Shared<S> {
     }
 
     /// What refuses `asked` before who asks is read, where anything
-    /// does.
-    fn refused_unread(&self, asked: &Sprout) -> Option<Answer> {
+    /// does: the quest it names where that is no quest's id, or is
+    /// one a session this node holds extends and the node doesn't
+    /// ask the sprout itself for a desk, `fed`
+    /// ([`Self::sprout_extended`]); and what it names past a bound.
+    fn refused_unread(&self, asked: &Sprout, fed: bool) -> Option<Answer> {
         // One refused before who asks is read says its line here,
         // since no line after says it: the quest's by a clause that
         // says no letter of the word, the taints' whole.
@@ -467,6 +471,9 @@ impl<S: Store> Shared<S> {
         if let Some((refused, said)) = sprout::quest_refused(asked, &self.realm, &self.machine) {
             self.logs(|log| here.tell(said, log));
             return Some(Answer::Refused(refused));
+        }
+        if let Some(extended) = self.sprout_extended(asked, fed) {
+            return Some(extended);
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.

@@ -303,14 +303,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     match sent::elsewhere(options, &root, &base, &system).map_err(broke)? {
         Went::Ended(0) => return Ok(()),
         Went::Ended(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
-        Went::TurnedAway => {
-            return Err(Failure::new(
-                Exit::TryAgain,
-                "this machine builds for itself and turned the run away, so nothing was run \
-                 here",
-            )
-            .because("take it where nix-offload said, above"));
-        }
+        Went::TurnedAway(ended) => return Err(ended),
         Went::Nowhere => {}
     }
     // Asked to, or the far side's run, which runs where it was sent.
@@ -385,8 +378,8 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
         // replaces one, or a builder the keep is counted on lacks its
         // record: either is sent again in minutes. So is a machine that
         // builds for itself, having waited its longest for a turn and
-        // given up.
-        Went::Ended(UNANSWERED) | Went::TurnedAway => false,
+        // given up, or holding sessions for now.
+        Went::Ended(UNANSWERED) | Went::TurnedAway(_) => false,
         Went::Ended(_) => return Err("the far side's run failed".to_owned()),
         // Not sent at all, for a reason that holds as long as the head
         // does, so it waits as long as a failure.

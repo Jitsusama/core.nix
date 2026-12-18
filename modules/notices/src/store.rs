@@ -98,13 +98,33 @@ pub fn read(file: &Path, now: i64) -> Result<Kept, String> {
     Ok(Kept::SetAside(aside, why, past(now)))
 }
 
+/// What's written, as `Saved` reads it back, of notices still held.
+#[derive(Serialize)]
+struct Saving<'a> {
+    next: u32,
+    notices: Vec<&'a Notice>,
+}
+
+/// What's held as the history's text, those passing unkept left out.
+/// Written straight from the notices, since it's made under the
+/// daemon's lock at every change: made by way of a JSON value of each
+/// first, a thousand took 12 to 17 ms where this takes about one.
+///
+/// # Errors
+///
+/// Why a notice couldn't be written as JSON, which none held can be:
+/// said rather than a history written short.
+pub fn text(holding: &Holding) -> std::io::Result<String> {
+    let saving = Saving {
+        next: holding.next(),
+        notices: holding.kept().collect(),
+    };
+    Ok(serde_json::to_string(&saving)?)
+}
+
 /// Writes what's held, those passing unkept left out.
 pub fn write(file: &Path, holding: &Holding) -> std::io::Result<()> {
-    let saved = serde_json::json!({
-        "next": holding.next(),
-        "notices": holding.kept().collect::<Vec<_>>(),
-    });
-    lay(file, &saved.to_string())
+    lay(file, &text(holding)?)
 }
 
 /// What each chat program's daemon last said Joel set in it, by the
@@ -137,7 +157,7 @@ pub fn keep(file: &Path, said: &BTreeMap<String, Set>) -> std::io::Result<()> {
 }
 
 /// Writes `text` whole to a file beside `file` and moves it over it.
-fn lay(file: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn lay(file: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }

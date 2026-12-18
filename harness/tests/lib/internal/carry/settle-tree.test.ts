@@ -290,6 +290,24 @@ describe("checking a carried tree out on its branch", () => {
 		expect(await manyHands(tree, 3), "of three").toEqual([]);
 	});
 
+	it("tells git its share of half the cores where trees are cut together", async () => {
+		const tree = kept(await machines(made));
+
+		expect(await manyHands(tree, 96, 4), "one of four, of 96").toEqual([
+			"-c",
+			"checkout.workers=8",
+		]);
+		expect(await manyHands(tree, 48, 4), "one of four, of 48").toEqual([
+			"-c",
+			"checkout.workers=6",
+		]);
+		expect(await manyHands(tree, 48, 8), "one of eight, of 48").toEqual([
+			"-c",
+			"checkout.workers=3",
+		]);
+		expect(await manyHands(tree, 8, 4), "one of four, of eight").toEqual([]);
+	});
+
 	it("tells git nothing where the tree's own settings say how many", async () => {
 		const there = await machines(made);
 		await git(there.here, "config", "checkout.workers", "2");

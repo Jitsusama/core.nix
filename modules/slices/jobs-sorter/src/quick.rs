@@ -38,9 +38,6 @@
 use std::ffi::{c_int, c_long, c_uint};
 use std::fs;
 use std::io;
-use std::path::Path;
-
-use crate::real_time;
 
 /// Looked for on every fifth pass, as real time is: a new thread asks at
 /// once from the one that started it, so only a thread the program moved
@@ -252,8 +249,8 @@ fn starter(
 pub struct Asking<'a> {
     /// The cgroup asked in, below the user manager's, as the flag names it.
     pub quick: &'a str,
-    /// Its directory.
-    pub dir: &'a Path,
+    /// The processes in it and in the cgroups below it.
+    pub pids: &'a [u32],
     /// The user manager's cgroup.
     pub manager: &'a str,
     /// The programs that ask.
@@ -268,7 +265,7 @@ pub struct Asking<'a> {
 /// thread that left meanwhile is no loss; anything else is said once.
 pub fn ask(asking: &Asking, warned: &mut bool) -> bool {
     let mut heard = true;
-    for pid in real_time::processes_under(asking.dir) {
+    for &pid in asking.pids {
         let comm = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
         if !named(&comm, asking.names) {
             continue;

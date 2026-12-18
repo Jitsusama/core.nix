@@ -551,13 +551,7 @@ fn records_are_numbered_by_one_count_and_read_only_by_their_own_cell() {
         "a session reads no cell it doesn't keep"
     );
     assert_eq!(seqs("cccccc", "AAAAAA"), [0; 0], "nor does another session");
-    let mut refused = cell("AAAAAA", &[]);
-    refused.refused.push(Refused {
-        id: "sense@9".to_owned(),
-        why: "it isn't open here".to_owned(),
-        named: None,
-    });
-    tray.stand(&cells(&[("aaaaaa", refused)]), 3_000);
+    tray.stand(&again::refusing("it isn't open here", None), 3_000);
     let said = read(&tray, 4);
     assert_eq!(
         (&said[0]["state"], &said[0]["why"], &said[0]["seq"]),

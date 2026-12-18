@@ -1,7 +1,7 @@
 /**
  * What an arrival reads of the place a tree is bound for before it
- * writes anything there: what shares its branch, whether a fenced
- * session may have a checkout made, which git reads a tree that
+ * writes anything there: whether a fenced session may have a
+ * checkout made, which git reads a tree that
  * stands there, and whether that tree is one of its origin with
  * nothing of its own changed.
  *
@@ -16,39 +16,8 @@ import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { real, treeGit } from "../sandbox/tree-git.ts";
-import { holderOf } from "./cut.ts";
 import { unrunInFence } from "./fenced-git.ts";
-import type { HandedTree } from "./handover.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
-import { guardedCheckoutOf } from "./twin.ts";
-
-/** What shares the branches of a tree made in the work broker's trees. */
-interface Sharing {
-	/** The checkout the fence guards that the tree would be cut from. */
-	readonly checkout: string | undefined;
-	/** The checkout or worktree of it that has the tree's branch checked out. */
-	readonly holder: string | undefined;
-}
-
-/**
- * The guarded checkout of `tree`'s origin that a tree at `path`, in
- * the work broker's trees, would be cut from, and what has its branch
- * checked out there. A tree cut beside that one shares its branches,
- * so settling it would move the branch from under its holder.
- */
-export async function sharedAt(
-	exec: Exec,
-	tree: Pick<HandedTree, "origin" | "branch">,
-	path: string,
-	home: string,
-): Promise<Sharing> {
-	const checkout = await guardedCheckoutOf(exec, path, tree.origin, home);
-	const holder =
-		checkout === undefined
-			? undefined
-			: await holderOf(exec, checkout, tree.branch);
-	return { checkout, holder };
-}
 
 /**
  * Why no clone is made for a session at a place where nothing

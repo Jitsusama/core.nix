@@ -84,11 +84,11 @@
  * It writes its sweep's line to the sweep's log, as a host's does, and
  * says each sweep that had its turn in its unit's journal, in one line
  * of counts. A line for any module it passed over, provider that
- * failed, stamp it couldn't write or reason it didn't sweep goes both
- * there and to the journal, and it exits 1 after any of those or a
- * sweep that failed or left trees unjudged, so its unit shows it. Such
- * a sweep, and a run that wouldn't sweep, is said into the machine's
- * count of its own pains too (extensions/work-integration/sweep-pain.ts).
+ * failed, stamp it couldn't write or reason it didn't sweep goes to
+ * both. It exits 0 after a tree a release refused saying why, and 1
+ * after any of those or a sweep that failed or left trees unjudged, so
+ * its unit shows it. Such a sweep, and a run that wouldn't sweep, is in
+ * the machine's count of its pains (extensions/work-integration/sweep-pain.ts).
  * At every run that swept it also marks the host engine's folders
  * no roster holds and, at a moment that may carry a pass, removes
  * the ones long let go, a bounded pass at a time; and it says, in
@@ -438,7 +438,7 @@ export async function sweepOutside({
 		tell(
 			`can't ask whether the person is on a call (${trouble.why}), so this run sweeps through one`,
 		);
-	});
+	}, env);
 	if (await call.look()) {
 		logSweep({ ms: 0, stoodDownFor: ON_A_CALL });
 		tell(`didn't sweep: stood down for ${ON_A_CALL}; a run after it sweeps`);
@@ -519,7 +519,8 @@ export async function sweepOutside({
 		for (const line of rows.lines) tell(line);
 		if (rows.trouble !== undefined) troubles.push(rows.trouble);
 	}
-	// Any call that failed shows in the unit's state. A tree whose call
+	// Any call that failed shows in the unit's state; a release that said
+	// why it left its tree answered (tree-ended.ts). A tree whose call
 	// threw is kept, and asked about again next run, so its provider is
 	// stamped still where the same kind of call answered for another
 	// tree. One that hung, or whose judging or taking failed every time,
