@@ -23,7 +23,8 @@ read a cell's records. Each module beside it keeps one part apart:
   its sessions, from the record the node keeps of it: the commits
   its system and its harness were built from, its last update, its
   node's build and start, and each disk's hundredths in use, by
-  fives that move only a whole step from the one last said.
+  fives that move only a whole step from the one last said, which
+  a node that starts again reads from the line that rested.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
