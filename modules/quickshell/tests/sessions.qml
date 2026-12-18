@@ -1430,7 +1430,12 @@ ShellRoot {
     // by the bell, of a sum that did under another want of its kind,
     // is judged as any new ask is, the journal told both wants: a
     // want is named by its start, which is the harness's to keep
-    // (sessions-heard.sh counts each line).
+    // (sessions-heard.sh counts each line). Where that one sounds it
+    // is a pain of the bell's own, said in fixed words for the
+    // machine's count: he is rung again for an act he heard, or, its
+    // first bell held behind the lock, hears now what was asked then
+    // (WantMoves.js's pain). One held itself says no pain: he heard
+    // nothing twice.
     function bellLeavesWhatAStartSaysAgain(live, bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -1467,7 +1472,9 @@ ShellRoot {
             () => told([ask("anew", later, "13579bdf02468ace")]),
             () => locked([ask("locked", started, "aaaaaaaaaaaaaaa1")]), () => told(null),
             () => told([ask("locked", restarted, "aaaaaaaaaaaaaaa2")]), () => told(null),
-            () => told([ask("moved", restarted, "0123456789abcdef")])].map(step => {
+            () => told([ask("moved", restarted, "0123456789abcdef")]), () => told(null),
+            () => told([ask("shifted", restarted, "aaaaaaaaaaaaaaa1")]), () => told(null),
+            () => locked([ask("hushed", restarted, "0123456789abcdef")])].map(step => {
             step();
             return bells() - before;
         });
@@ -1476,8 +1483,10 @@ ShellRoot {
         expect("the bell rings for nothing as a later start says an ask that rang again "
             + "under another sum, nor for one held behind the lock, nor as a start says "
             + "that one again under another sum with his screen unlocked; and once for an "
-            + "ask of a want that never went by the bell, though its sum did under another",
-            JSON.stringify(spent) === "[2,2,2,2,2,2,3]", JSON.stringify(spent));
+            + "ask of a want that never went by the bell, though its sum did under another, "
+            + "whether that one's bell rang or was held behind the lock; and for nothing "
+            + "for such a one that comes behind the lock itself",
+            JSON.stringify(spent) === "[2,2,2,2,2,2,3,3,4,4,4]", JSON.stringify(spent));
         expect("the bell rings for nothing for an ask that stood before the shell, nor as its "
             + "session's harness, started again, says it under a new count; once for a new "
             + "ask and for nothing as a start says that one again; and again for one worded "
@@ -1992,7 +2001,8 @@ ShellRoot {
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
-                    { first: 3, newest: 3, belled: 3, asked: 3 }, [8, 2], 0, [false, false], 0,
+                    { first: 3, newest: 3, belled: 3, asked: 3, sounded: "rung" }, [8, 2], 0,
+                    [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
     }

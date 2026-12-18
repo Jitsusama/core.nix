@@ -1985,6 +1985,44 @@ QtObject {
                 WantMoves.wantElsewhere(heard, address, one)),
             ["approval@second", "approval@kept", "question@kept", "", "", "", "", "", "", "",
                 "", "", ""]);
+        // What became of the bell asked for an ask is kept beside its
+        // want, so one that sounds for the same act under another want
+        // is told as the pain it is: he is rung twice for one act, or
+        // first hears now what a bell held then. The machine's count
+        // hears each by fixed words (Q7BIQQ's table, 2026-12-18).
+        const bellOf = (heard, want, bell) => WantMoves.sounded(heard, "nw0krt",
+            summed(started, sameSum, want), bell);
+        const sounds = [["approval@first", "rung"], ["approval@second", "locked"],
+            ["question@kept", "held"], ["question@kept", "rung"], ["approval@first", ""],
+            ["approval@never", "rung"]]
+            .reduce((heard, [want, bell]) => bellOf(heard, want, bell), moved);
+        expect("what became of an ask's bell is kept beside its want, rung or held, the "
+            + "newest of them, beside what was kept of it: nothing where no sound was "
+            + "asked, and no want is made of one nothing is kept of",
+            [["approval@first", "approval@second", "question@kept", "approval@never"]
+                .map(want => sounds[`NW0KRT ${want}`]?.sounded),
+                sounds["NW0KRT approval@first"].belled, sounds["OTHER1 approval@theirs"],
+                WantMoves.sounded(undefined, "nw0krt", summed(started, sameSum), "rung"),
+                bellOf(moved, "approval@first", "") === moved],
+            [["rung", "held", "rung", undefined], started, moved["OTHER1 approval@theirs"],
+                {}, true]);
+        expect("a bell that rang for an ask whose sum went by under another want is a "
+            + "held bell rung at a later raising where that one's bell was held, and an "
+            + "ask he heard rung again where it rang: none where no sound was asked for "
+            + "that one, where nothing is kept of it, for another session's or for none",
+            [[sounds, "nw0krt", "approval@second"], [sounds, "NW0KRT", "approval@first"],
+                [moved, "NW0KRT", "approval@first"], [sounds, "NW0KRT", "approval@gone"],
+                [sounds, "OTHER1", "approval@first"], [sounds, "NW0KRT", ""],
+                [undefined, "NW0KRT", "approval@first"]]
+                .map(([heard, address, under]) => WantMoves.pain(heard, address, under)),
+            ["held", "moved", "", "", "", "", ""]);
+        expect("each pain of the bell is said in fixed words that name no session, want "
+            + "or sum, and nothing is said of none",
+            ["held", "moved", "", "constructor", undefined].map(what =>
+                WantMoves.painSaid(what)),
+            ["sessions: own pain: A held bell rang at a later raising",
+                "sessions: own pain: An ask the person had heard rang again under another "
+                + "want", "", "", ""]);
         // A want that stands for days, as a look's does, sees ask after
         // ask raised over it: the sums kept of it are bounded, the
         // newest staying, and one that goes by again is the newest.

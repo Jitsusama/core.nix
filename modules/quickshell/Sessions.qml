@@ -8616,7 +8616,15 @@ Singleton {
                     continue;
                 }
                 rung = WantRaisings.wantKeptBy(session.address, thing);
-                root.sounds(session, thing);
+                // One that sounds, its sum gone by the bell under another
+                // want before, is a pain of the bell's own, said in fixed
+                // words for the machine's count (WantMoves.js's pain).
+                root.sounds(session, thing, bell => {
+                    const pain = bell === "rung"
+                        ? WantMoves.pain(before, session.address, under) : "";
+                    if (pain !== "")
+                        console.info(WantMoves.painSaid(pain));
+                });
             }
         }
         rungStood = rung !== "" && stopped.some(session => key(session) === rung);
@@ -8641,6 +8649,9 @@ Singleton {
         const said = bell => {
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // Kept beside its want, so a later bell for the same act
+            // under another want is told as the pain it is.
+            raisings = WantMoves.sounded(raisings, session.address, thing, bell);
             if (heard)
                 heard(bell);
         };

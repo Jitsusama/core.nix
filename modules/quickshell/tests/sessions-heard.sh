@@ -102,9 +102,11 @@ heard "the want bell held while his screen is locked" 2 \
 # And once for an ask back after an answer of his its session turned
 # back, which came while his screen was locked, and once for one back
 # after an answer of his the agents daemon let go, which did too.
-heard "the want bell held for an ask for his yes while his screen is locked" 3 \
+# And once for one of a want that never went by the bell, whose sum
+# did under another, which came while his screen was locked.
+heard "the want bell held for an ask for his yes while his screen is locked" 4 \
   "sessions: held the want bell for LIVE01 (approval), since his screen is locked"
-heard "a sound held by the lock, the five above and no other" 5 \
+heard "a sound held by the lock, the six above and no other" 6 \
   ", since his screen is locked"
 # Once, free to ring otherwise, where the calls program said a call is on.
 heard "the want bell held while a call is on" 1 \
@@ -164,7 +166,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # says its session turned back and one he answered with no visit here;
 # one a shell finds let go as it begins; and one as its session's own
 # word turns his answer back before the daemon says so.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 37 more" 41 \
+# And one more of a want that never went by the bell, whose sum did
+# under one held behind the lock.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 38 more" 42 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -239,12 +243,30 @@ heard "an ask held behind the lock, said again by a start under another sum, say
 heard "an ask said again under another sum, the two above and no other" 2 "${moved}"
 # One whose want never went by the bell, of a sum that did under another
 # want of its session and kind, says both wants, once, and rings as any
-# new ask does (counted with the rings above).
+# new ask does (counted with the rings above). Three do: one whose sum
+# went by under a want that rang, one under a want whose bell was held
+# behind the lock, and one that comes behind the lock itself.
 under=" as one that went by the want bell under "
 heard "an ask under a want that never went by the bell, its sum gone by under another" 1 \
   "sessions: an ask of LIVE01 (approval) under the want \"approval@moved\" says the sum \
 0123456789abcdef,${under}\"approval@anew\" did"
-heard "an ask under another want than its sum went by under, that one and no other" 1 "${under}"
+heard "an ask under a want that never went by the bell, its sum gone by under one held" 1 \
+  "sessions: an ask of LIVE01 (approval) under the want \"approval@shifted\" says the sum \
+aaaaaaaaaaaaaaa1,${under}\"approval@locked\" did"
+heard "an ask under a want that never went by the bell, held behind the lock itself" 1 \
+  "sessions: an ask of LIVE01 (approval) under the want \"approval@hushed\" says the sum \
+0123456789abcdef,${under}\"approval@moved\" did"
+heard "an ask under another want than its sum went by under, those three and no other" 3 \
+  "${under}"
+# The first two sounded, so each is a pain of the bell's own, said in
+# the fixed words the machine's count hears: he is rung again for an
+# act he heard, and hears now what a bell held then asked. The third
+# was held, and says none.
+heard "an ask he heard, rung again under another want, said as a pain of the bell's" 1 \
+  "sessions: own pain: An ask the person had heard rang again under another want"
+heard "a held bell rung at a later raising, said as a pain of the bell's" 1 \
+  "sessions: own pain: A held bell rang at a later raising"
+heard "a pain of the bell's own, the two above and no other" 2 "sessions: own pain: "
 # One of LIVE01's that rang, put off after and named anew says no such
 # line, and one put off before it could ring says it once and not again
 # under its next name: the line is asked of by the raising. And one of
@@ -354,9 +376,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the fifty-seven bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 58 "sessions: as it rang "
-heard "no window having the keys as it rang" 55 "sessions: as it rang no window had the keys"
+# Under the fifty-eight bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 59 "sessions: as it rang "
+heard "no window having the keys as it rang" 56 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
