@@ -36,6 +36,7 @@ use crate::wire::{
 };
 
 pub mod chemosense;
+pub mod heard;
 mod run_asked;
 mod settle;
 mod steer_asked;
