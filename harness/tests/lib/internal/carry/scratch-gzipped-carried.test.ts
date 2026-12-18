@@ -36,7 +36,6 @@ import {
 	doneFileOf,
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
-import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
 import {
 	awaitsArchive,
 	laysLate,
@@ -58,6 +57,13 @@ import {
 	placesIn,
 	wrote,
 } from "./support/scratch-archive.ts";
+import {
+	doneIn,
+	HIDDEN,
+	LAID,
+	leftScratch,
+	toldArriving,
+} from "./support/scratch-left.ts";
 
 const ARCHIVE = `${SESSION}.scratch.tar`;
 /** The name the archive crosses under gzipped. */
@@ -73,27 +79,10 @@ afterEach(() => removeAll(made));
 const { carried, arriveAt } = arrivals(made);
 
 /** The scratch a session leaves: a lab's output, and a hidden file. */
-function left(): string {
-	const scratch = join(folder(made, "left"), QUEST);
-	wrote(scratch, "labs/out.txt", "ran\n");
-	wrote(scratch, ".env", "TOKEN=1\n");
-	return scratch;
-}
+const left = () => leftScratch(made);
 
-/** What a done file says stayed where {@link left}'s scratch was packed. */
-const HIDDEN = {
-	stayed: [{ path: ".env", why: "a hidden name", needed: true }],
-};
-
-/** What an arrival is told of {@link left}'s scratch, laid whole. */
-const LAID = {
-	laid: true,
-	files: 1,
-	bytes: 4,
-	stayed: [],
-	stayedNeeded: 1,
-	packed: HIDDEN,
-};
+/** Arrives from a handover folder, keeping what it was told of the scratch. */
+const arriving = toldArriving(made, arriveAt);
 
 /** What an arrival is told of {@link left}'s scratch, not laid for `why`. */
 const notLaid = (why: string) => ({
@@ -104,10 +93,6 @@ const notLaid = (why: string) => ({
 	stayedNeeded: 2,
 	packed: HIDDEN,
 });
-
-/** What the done file in `from` says, as it was written. */
-const doneIn = (from: string) =>
-	JSON.parse(readFileSync(doneFileOf(from, SESSION), "utf8"));
 
 /** Each form of the archive that lies in the handover folder `from`. */
 const formsIn = (from: string) =>
@@ -122,19 +107,6 @@ const copiesBeside = (scratch: string) =>
 	readdirSync(stagingOf(scratch)).filter((name) =>
 		name.startsWith("unzipped-"),
 	);
-
-/** Arrives from `from`, keeping what it was told of the scratch. */
-async function arriving(from: string) {
-	const told: ScratchLaid[] = [];
-	const { whole } = await arriveAt(
-		folder(made, "arriving"),
-		from,
-		undefined,
-		[],
-		{ scratchLaid: (laid) => told.push(laid) },
-	);
-	return { whole, told };
-}
 
 describe("a scratch's archive, leaving for a machine that says its arrival unzips one", () => {
 	it("crosses gzipped: its done file names and sizes the gzipped file, and the plain one is gone", async () => {
@@ -156,6 +128,10 @@ describe("a scratch's archive, leaving for a machine that says its arrival unzip
 		);
 		expect(done.sizes, "no size of a plain one").not.toHaveProperty(ARCHIVE);
 		expect(formsIn(from)).toEqual([CROSSED]);
+		// As a plain one is made, so a node of another account reads it.
+		expect(statSync(join(from, CROSSED)).mode & 0o777, "its mode").toBe(
+			0o666 & ~process.umask(),
+		);
 		const plain = join(folder(made, "read"), ARCHIVE);
 		writeFileSync(plain, gunzipSync(readFileSync(join(from, CROSSED))));
 		expect(heldIn(plain)).toEqual({ labs: "/", "labs/out.txt": "ran\n" });
