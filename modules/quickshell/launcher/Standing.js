@@ -176,9 +176,10 @@ function savingKey(key, word) {
 // room such a row keeps - up where another keeps the colon, which is
 // meant: the colon is typed from anywhere and Space ? lists it. A save
 // (savingKey) outlasts the colon as well and gives way just before
-// such a d: ss is the one way to save an entry for later, and first to
-// go it left a look's foot at 1.5 naming none (2026-12-18, Joel: "no
-// indication of something for later").
+// such a d, ss being the one way to save an entry for later
+// (2026-12-18, Joel: "no indication of something for later"). A look's
+// foot at 1.5, 413 across, has no room for it beside - up and that d,
+// and Space ? names it there.
 function restYielding(into, keys, commands) {
     const saves = keys.filter(key => key[SAVES] === true);
     const outlasting = saves.concat(keys.filter(key => key[LASTS] === true));
