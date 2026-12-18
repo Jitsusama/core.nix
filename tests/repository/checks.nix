@@ -20,8 +20,12 @@
   # every check's meta.description reads the folder (descriptions.nix), and
   # so is the table come back beside the folder, which descriptions-beside/
   # plants: nothing reads it, so a sentence a rebase kept there is lost.
+  # Each other fault the reader tells, for core and for a repository built
+  # on it, is planted in descriptions-planted/plantings.nix, which says
+  # every planting judged wrongly.
   check-descriptions-hold-one-check-a-file =
     let
+      reader = import ./descriptions.nix { inherit lib; };
       planted =
         names:
         builtins.path {
@@ -29,7 +33,7 @@
           path = ./descriptions-planted;
           filter = path: _: lib.elem (baseNameOf path) ([ "README.md" ] ++ names);
         };
-      read = names: import ./descriptions.nix { inherit lib; } (planted names);
+      read = names: reader.folder { folder = planted names; };
       wrapped = {
         wrapped = "a planted sentence, wrapped over two lines";
       };
@@ -44,8 +48,8 @@
           (read [
             "wrapped.nix"
             "counted.nix"
-          ]).descriptions != wrapped
-          || !tells [ "counted.nix" ] "counted.nix";
+          ]).descriptions != wrapped // { counted = null; }
+          || !tells [ "counted.nix" ] "counted.nix:1";
         "a file that isn't a description was read" =
           (read [
             "wrapped.nix"
@@ -54,15 +58,14 @@
           || !tells [ "stray.txt" ] "stray.txt";
         "the table back beside the folder went unsaid" =
           let
-            reads = import ./descriptions.nix { inherit lib; };
-            beside = reads ./descriptions-beside/told;
+            beside = reader.folder { folder = ./descriptions-beside/told; };
             # The same folder copied alone, with nothing beside it.
-            alone = reads (
-              builtins.path {
+            alone = reader.folder {
+              folder = builtins.path {
                 name = "told";
                 path = ./descriptions-beside/told;
-              }
-            );
+              };
+            };
           in
           beside.descriptions != wrapped
           || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
@@ -72,7 +75,11 @@
               wrong = [ ];
             };
       };
-      wrong = lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly);
+      wrong =
+        lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly)
+        ++ map (planting: "the reader judged ${planting} wrongly") (
+          import ./descriptions-planted/plantings.nix { inherit lib; }
+        );
     in
     holds "check-descriptions-hold-one-check-a-file"
       "Reading check-descriptions/, ${lib.concatStringsSep "; " wrong}."
@@ -176,6 +183,7 @@
   docs-name-what-exists =
     (pkgs.callPackage ./docs-name-what-exists.nix { } {
       src = ../..;
+      descriptions = "check-descriptions";
       exempt = [
         # A module a reader would add, as an example.
         "docs/modules.md modules/jq/checks.nix"

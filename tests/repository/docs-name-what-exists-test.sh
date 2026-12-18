@@ -10,7 +10,9 @@
 # that lies nowhere is refused from the crate's docs; a place on a page
 # is left off the path looked for and kept in what is named and
 # exempted; and an exemption whose mention now names something there is
-# refused as stale.
+# refused as stale. A folder of check descriptions is read only where it is
+# named, each .nix file in it for its backticked paths from the root and
+# for no link, and a path there that lies nowhere is refused by its file.
 # Usage: docs-name-what-exists-test.sh CHECK
 set -euo pipefail
 
@@ -94,5 +96,56 @@ fi
 if ! grep -qxF '  held/crate/README.md docs/page.md#part' "$work/said"; then
   echo "It didn't name the stale exemption it refused:" >&2
   cat "$work/said" >&2
+  exit 1
+fi
+
+sed -i '$d' "$work/exempt"
+mkdir -p "$tree/described/deeper"
+: >"$tree/docs/there.md"
+cat >"$tree/described/a-check.nix" <<'DESCRIPTION'
+''
+  the page `docs/there.md` is read,
+  and [no link](gone.md) is
+''
+DESCRIPTION
+cat >"$tree/described/deeper/unread.nix" <<'DESCRIPTION'
+''
+  nothing is at `docs/gone.md`
+''
+DESCRIPTION
+cat >"$tree/described/stray.txt" <<'DESCRIPTION'
+nothing is at `docs/gone.md`
+DESCRIPTION
+if ! bash "$check" "$tree" "$work/exempt" described; then
+  echo "It refused a description naming a path that is there, read a link in one," \
+    "or read a file that is no description of the folder named." >&2
+  exit 1
+fi
+cat >"$tree/described/another-check.nix" <<'DESCRIPTION'
+''
+  nothing is at `docs/gone.md`,
+  nor at `tests/gone.rs`
+''
+DESCRIPTION
+if ! bash "$check" "$tree" "$work/exempt"; then
+  echo "It read a folder of descriptions it wasn't told of." >&2
+  exit 1
+fi
+if bash "$check" "$tree" "$work/exempt" described 2>"$work/said"; then
+  echo "It passed a description naming a path that lies nowhere." >&2
+  exit 1
+fi
+cat >"$work/refused" <<'SAID'
+  described/another-check.nix: `docs/gone.md`
+  described/another-check.nix: `tests/gone.rs`
+SAID
+sed 1d "$work/said" >"$work/named"
+if ! diff "$work/named" "$work/refused"; then
+  echo "It refused other than the two paths a description names that lie nowhere," \
+    "as the lines above show." >&2
+  exit 1
+fi
+if bash "$check" "$tree" "$work/exempt" described/gone 2>/dev/null; then
+  echo "It passed a folder of descriptions that isn't there." >&2
   exit 1
 fi
