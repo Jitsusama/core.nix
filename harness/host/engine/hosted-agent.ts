@@ -41,6 +41,7 @@ import {
 } from "./hosted-agent/compaction-head.ts";
 import {
 	defaultConvertToLlm,
+	givableAsInput,
 	jsonCopy,
 	normalizePromptInput,
 	userContent,
@@ -93,6 +94,14 @@ export type {
 	ShowQueued,
 } from "./hosted-agent/binding.ts";
 export type { HostedAgentState } from "./hosted-agent/state.ts";
+
+/** Why durable settles a continue it made no request for: its transcript ends on an answer. */
+const NOTHING_TO_ANSWER = "nothing_to_answer";
+
+/** What a continue durable can't answer is said as, in the conversation and to the host. */
+const UNANSWERABLE_CONTINUE =
+	"The run could not go on: pi asked to continue on messages the host's durable transcript " +
+	"lacks, and durable found nothing to answer, so no request was made.";
 
 /** A tool's parameters as durable sees them: pi validates the arguments itself, with its own texts. */
 const ANY_ARGUMENTS = { type: "object" } as const;
@@ -398,6 +407,14 @@ export class HostedAgent {
 			}
 			throw new Error("Cannot continue from message role: assistant");
 		}
+		// A word a boundary's handler had pi commit after the answer, asking to go on, is pi's
+		// alone: durable's transcript ends on the answer, so a bare continue had nothing to answer
+		// and ended quiet, twice in one conversation on 18 December.
+		const unheard = await this.transcript.unheard();
+		if (unheard.length > 0 && givableAsInput(unheard)) {
+			await this.continueOnUnheard(unheard);
+			return;
+		}
 		await this.continueOrThrow();
 	}
 
@@ -548,6 +565,38 @@ export class HostedAgent {
 		});
 	}
 
+	/**
+	 * pi's continue on `messages` pi holds and durable never heard: given
+	 * to durable as the run's input, which pi already shows and its next
+	 * request already carries, so durable has them to answer and keeps them
+	 * for a restart. A refused admission throws once the run has failed, as
+	 * `continueOrThrow` does.
+	 */
+	private async continueOnUnheard(messages: AgentMessage[]): Promise<void> {
+		let refused: { readonly error: unknown } | undefined;
+		await this.runWithLifecycle(async (run) => {
+			await this.emit({ type: "agent_start" });
+			await this.emit({ type: "turn_start" });
+			const hostId = randomUUID();
+			const data: InputData = { hostId, messages };
+			// pi holds them already: marked before admission, so the mirror never shows them again.
+			this.transcript.markShown(hostId);
+			try {
+				await this.admit(run, {
+					type: "input",
+					content: userContent(messages),
+					whenBusy: "reject",
+					entry: { kind: INPUT_KINDS.prompt, data },
+				});
+			} catch (error) {
+				run.refused = true;
+				refused = { error };
+				throw error;
+			}
+		});
+		if (refused) throw refused.error;
+	}
+
 	/** pi's continue: a run that asks the model again on what the session holds. */
 	private continueRun(): Promise<Run> {
 		return this.continueRunRefusing(false).then(({ run }) => run);
@@ -584,7 +633,8 @@ export class HostedAgent {
 			await this.emit({ type: "agent_start" });
 			await this.emit({ type: "turn_start" });
 			try {
-				await this.admit(started, { type: "continue" });
+				const continued = await this.admit(started, { type: "continue" });
+				if (marked) started.continued = continued;
 			} catch (error) {
 				started.refused = marked;
 				refused = { error };
@@ -702,8 +752,27 @@ export class HostedAgent {
 			for (const message of run.placed.splice(0))
 				await this.transcript.show(run, message);
 		}
+		await this.sayNothingToAnswer(run);
 		await this.emit({ type: "agent_end", messages: run.newMessages });
 		run.ended = true;
+	}
+
+	/**
+	 * Throw, for the run to end on as a failed answer, where durable settled
+	 * pi's continue with nothing to answer: pi asked on a context ending in
+	 * something to answer that durable doesn't hold, as an answer it never
+	 * committed, so the run that ended with no request is said in the
+	 * conversation and to the host rather than ended quiet. Told to the host
+	 * here, since the failed answer reaches only the conversation.
+	 */
+	private async sayNothingToAnswer(run: Run): Promise<void> {
+		if (!run.continued || run.newMessages.length > 0) return;
+		const settled = await run.continued.wait(this.durable.context);
+		if (settled.status !== "unanswered" || settled.reason !== NOTHING_TO_ANSWER)
+			return;
+		const error = new Error(UNANSWERABLE_CONTINUE);
+		this.reportJoined?.(error);
+		throw error;
 	}
 
 	private async fail(run: Run, error: unknown): Promise<void> {
