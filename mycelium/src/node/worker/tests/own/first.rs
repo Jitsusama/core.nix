@@ -162,6 +162,15 @@ fn the_first_goes_and_the_second_waits(machine: &Shared<Memory>, dir: &Path) {
     );
 }
 
+/// The first hold ends with no session present from it, and the
+/// second, asking again, is told the lay stopped: what it was told.
+fn the_first_ends_and_the_lay_stops(machine: &Shared<Memory>) -> Value {
+    ends(&machine.held, FIRST);
+    let stopped = follows(machine, "01b2");
+    assert_eq!(stopped["lay"], "stopped", "the lay stopped: {stopped}");
+    stopped
+}
+
 // Every session of a cloud machine sees a harness laid within the
 // same minutes and quits to follow it. A harness that starts nothing
 // then leaves the machine no session to say so. One goes, and the
@@ -218,10 +227,7 @@ async fn where_the_first_hold_ends_unpresented_the_rest_are_told_the_lay_stopped
     let dir = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
         the_first_goes_and_the_second_waits(&machine, &dir);
-        ends(&machine.held, FIRST);
-
-        let stopped = follows(&machine, "01b2");
-        assert_eq!(stopped["lay"], "stopped", "the lay stopped: {stopped}");
+        let stopped = the_first_ends_and_the_lay_stops(&machine);
         let why = stopped["Err"].as_str().unwrap_or_default();
         assert!(
             why.contains(FIRST) && why.contains("the hold ended"),
@@ -247,9 +253,7 @@ async fn a_lay_that_stopped_is_followed_again_once_a_harness_is_laid_anew() {
     let dir = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
         the_first_goes_and_the_second_waits(&machine, &dir);
-        ends(&machine.held, FIRST);
-        let stopped = follows(&machine, "01b2");
-        assert_eq!(stopped["lay"], "stopped", "the lay stopped: {stopped}");
+        the_first_ends_and_the_lay_stops(&machine);
 
         lays(&dir, "two");
         let goes = follows(&machine, "01b2");
