@@ -6,22 +6,19 @@
  */
 
 import * as disk from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	type EndedLine,
-	shedEndedTemp,
-} from "../../../../lib/internal/carry/shed-ended.ts";
+import type { EndedLine } from "../../../../lib/internal/carry/shed-ended.ts";
 import { removeNamedIn } from "../../../../lib/internal/files/remove-tree.ts";
 import {
 	endedScratch,
-	HYPHA,
 	machine,
 	machineThatListed,
 	made,
 	recordedIn,
 	recordSays,
 	shed,
+	sweptTemp,
 	tempApart,
 } from "./support/ended.ts";
 import { removeAll } from "./support/machines.ts";
@@ -215,21 +212,11 @@ describe("an ended hypha's temporary folder that lies apart from its scratch", (
 		const at = machineThatListed();
 		endedScratch(at);
 		const { temps, temp } = tempApart(at);
-		const lines: EndedLine[] = [];
 
-		const why = await shedEndedTemp(
-			{
-				hypha: HYPHA,
-				root: at.root,
-				temps,
-				records: at.records,
-				state: at.state,
-				seated: () => undefined,
-				working: () => [],
-				say: (line) => lines.push(line),
-			},
-			true,
-		);
+		const { lines, why } = await sweptTemp(at, temps, true, {
+			// A root that isn't there holds no scratch in use.
+			roots: [at.root, join(at.home, "no-such-root")],
+		});
 
 		expect(why).toBeUndefined();
 		expect(lines).toEqual([
@@ -239,25 +226,70 @@ describe("an ended hypha's temporary folder that lies apart from its scratch", (
 		expect(disk.existsSync(join(at.scratch, "notes")), "it stands").toBe(true);
 	});
 
+	it("stays at the machine's own sweep while a process works in its scratch under any root, the second as the first", async () => {
+		const at = machineThatListed();
+		endedScratch(at);
+		const { temps, temp } = tempApart(at);
+		// Where a session is told its scratch lies, beside its node's own.
+		const cache = join(at.home, "cache-scratch");
+		const told = join(cache, basename(at.scratch));
+		disk.mkdirSync(told, { recursive: true });
+		const swept = async (busy: string): Promise<string | undefined> => {
+			const { why } = await sweptTemp(at, temps, true, {
+				roots: [at.root, cache],
+				working: (folder) => (folder === busy ? [4321] : []),
+			});
+			return why;
+		};
+		const inUse = "Its hypha's scratch is in use, so it stays with it.";
+
+		expect(await swept(at.scratch), "under its node's root").toBe(inUse);
+		expect(await swept(told), "under the cache's own").toBe(inUse);
+		expect(disk.existsSync(join(temp, "lab", "core")), "it stands").toBe(true);
+	});
+
+	it("asks the word that is waited on once it is looked through, before what is read last, and stays by it", async () => {
+		const at = machineThatListed();
+		endedScratch(at);
+		const { temps, temp } = tempApart(at);
+		const order: string[] = [];
+		const waitedOn = `waited on for ${basename(at.scratch)}`;
+		const swept = async (
+			waited: string | undefined,
+		): Promise<string | undefined> => {
+			const { why } = await sweptTemp(at, temps, true, {
+				seated: () => {
+					order.push("seated");
+					return undefined;
+				},
+				seatedLast: async (hypha) => {
+					order.push(`waited on for ${hypha}`);
+					return waited;
+				},
+			});
+			return why;
+		};
+
+		const kept = await swept("Its node says a session of its hypha runs.");
+
+		expect(kept).toBe("Its node says a session of its hypha runs.");
+		expect(disk.existsSync(join(temp, "lab", "core")), "it stands").toBe(true);
+		expect(order, "once, and nothing read after it is older than it").toEqual([
+			"seated",
+			waitedOn,
+		]);
+
+		expect(await swept(undefined)).toBeUndefined();
+		expect(order.slice(2)).toEqual(["seated", waitedOn, "seated"]);
+		expect(disk.existsSync(temp), "it is gone").toBe(false);
+	});
+
 	it("is listed by the sweep's first pass on a machine, which takes none and spends no ask's first listing", async () => {
 		const at = machine();
 		endedScratch(at);
 		const { temps, temp } = tempApart(at);
-		const lines: EndedLine[] = [];
 
-		const why = await shedEndedTemp(
-			{
-				hypha: HYPHA,
-				root: at.root,
-				temps,
-				records: at.records,
-				state: at.state,
-				seated: () => undefined,
-				working: () => [],
-				say: (line) => lines.push(line),
-			},
-			false,
-		);
+		const { lines, why } = await sweptTemp(at, temps, false);
 
 		expect(why).toMatch(/^No ask on this machine had named/);
 		expect(lines).toEqual([

@@ -71,6 +71,16 @@
  * that was only listed, or that stayed, under an ask whose scratch
  * went is asked for by no node again, and waits on the machine's own
  * sweep of such folders (quest/workspace/temps-swept.ts).
+ *
+ * That sweep's taking is this one's, of the temporary folder alone,
+ * and differs in two things. No node asked it, so it hands in its
+ * node's word of how the hypha's sessions stand, asked once the
+ * folder is looked through and before anything read last, since a
+ * word that is waited on can't be asked at each look as a park's
+ * marker is. And it names every root this machine keeps scratches
+ * under, since a session is told its scratch lies under the cache's
+ * own where a node writes another: a process working in the hypha's
+ * scratch under any of them keeps the temporary folder.
  */
 
 import {
@@ -149,6 +159,14 @@ export interface EndedShed {
 	readonly state: string;
 	/** Why a session of a hypha may run here, or nothing. */
 	readonly seated: (hypha: string) => string | undefined;
+	/**
+	 * Why a session of a hypha keeps its folder by a word that is
+	 * waited on, as a node's of how its sessions stand, or nothing:
+	 * asked once, after the folder is looked through and before what
+	 * is read last. An ask of a node's hands in none, since its node
+	 * has said the hypha ended at both ends of a link.
+	 */
+	readonly seatedLast?: (hypha: string) => Promise<string | undefined>;
 	/** Who works in a folder: a process by its pid, a conversation by its id. */
 	readonly working: (folder: string) => readonly (number | string)[];
 	readonly say: (line: EndedLine) => void;
@@ -191,8 +209,14 @@ function saysEnded(readme: string): boolean | undefined {
 		);
 }
 
+/**
+ * This machine's ways for one taking, whichever of a hypha's folders
+ * it takes and wherever its scratches lie.
+ */
+type Ways = Omit<EndedShed, "root">;
+
 /** Why the hypha's record or a session of it keeps its scratch, or nothing. */
-function heldBy(at: EndedShed): string | undefined {
+function heldBy(at: Ways): string | undefined {
 	const ended = saysEnded(join(at.records, at.hypha, "README.md"));
 	if (ended === undefined) {
 		return "Its hypha's record here can't be read, so whether it has ended can't be told.";
@@ -269,7 +293,7 @@ async function lookedThrough(
  * `scratch` itself, which is never opened.
  */
 function ownClosed(
-	at: EndedShed,
+	at: Ways,
 	scratch: string,
 	refused: string,
 ): string | undefined {
@@ -297,7 +321,7 @@ function ownClosed(
  * that was to be opened and couldn't be.
  */
 async function lookedOpening(
-	at: EndedShed,
+	at: Ways,
 	path: string,
 	names: readonly string[],
 	until: number,
@@ -326,7 +350,7 @@ async function lookedOpening(
 }
 
 /** Why what works in `folder` keeps it, or nothing where nothing does. */
-function workedIn(at: EndedShed, folder: string): string | undefined {
+function workedIn(at: Ways, folder: string): string | undefined {
 	const [first] = at.working(folder);
 	if (first === undefined) return undefined;
 	return typeof first === "number"
@@ -350,7 +374,7 @@ function left(why: string): Went {
  * as the ask names it, and `keeps` says which names stay in it.
  */
 function removed(
-	at: EndedShed,
+	at: Ways,
 	path: string,
 	said: string,
 	names: readonly string[],
@@ -415,13 +439,20 @@ function liesAt(
 	return folder === undefined ? undefined : join(folder, hypha);
 }
 
-/** Why the hypha's other folder, in use, keeps the one of `kind`, or nothing. */
+/**
+ * Why one of the hypha's other folders, in use, keeps the one of
+ * `kind`, or nothing. `beside` holds each place its other folder may
+ * lie: its temporary folder apart for a scratch, and for a temporary
+ * folder its scratch under each root asked of.
+ */
 function usedBeside(
-	at: EndedShed,
-	beside: string | undefined,
+	at: Ways,
+	beside: readonly string[],
 	kind: EndedLine["kind"],
 ): string | undefined {
-	if (beside === undefined || at.working(beside).length === 0) return undefined;
+	if (!beside.some((folder) => at.working(folder).length > 0)) {
+		return undefined;
+	}
 	return kind === "temp"
 		? "Its hypha's scratch is in use, so it stays with it."
 		: "Its hypha's temporary folder is in use, so it stays with it.";
@@ -429,7 +460,7 @@ function usedBeside(
 
 /** One ask as it goes: whether the machine had listed one, and whether this lists. */
 interface Pass {
-	readonly at: EndedShed;
+	readonly at: Ways;
 	/** Whether an ask before this one listed a folder that would go. */
 	readonly before: boolean;
 	/** Whether this ask listed one, and wrote it down. */
@@ -446,19 +477,20 @@ interface Pass {
 export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 	const mark = join(at.state, ".listed");
 	const pass: Pass = { at, before: existsSync(mark), listed: false };
-	const lying = (root: string, kind: EndedLine["kind"]): string | undefined => {
+	const lying = (root: string, kind: EndedLine["kind"]): string[] => {
 		try {
-			return liesAt(root, at.hypha, kind);
+			const lies = liesAt(root, at.hypha, kind);
+			return lies === undefined ? [] : [lies];
 		} catch {
 			// Not to be told: the look at that folder itself says why.
-			return undefined;
+			return [];
 		}
 	};
 	const { temps } = at;
 	if (temps !== undefined) {
 		await shedOne(pass, temps, "temp", lying(at.root, "scratch"));
 	}
-	const temp = temps === undefined ? undefined : lying(temps, "temp");
+	const temp = temps === undefined ? [] : lying(temps, "temp");
 	const why = await shedOne(pass, at.root, "scratch", temp);
 	if (pass.listed) {
 		try {
@@ -479,22 +511,31 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
  * this pass began, read once for every folder of the pass, so the
  * pass that lists a machine's first takes none. The mark an ask's
  * own listing leaves is neither read nor left: the sweep keeps its
- * own, so neither's first listing is spent by the other's. Answers
- * why it stays, or nothing once it is gone or let go.
+ * own, so neither's first listing is spent by the other's. `roots`
+ * are the folders this machine keeps scratches under, every one of
+ * them: a process working in the hypha's scratch under any keeps
+ * its temporary folder. Answers why it stays, or nothing once it is
+ * gone or let go.
  */
 export async function shedEndedTemp(
-	at: EndedShed & { readonly temps: string },
+	at: Ways & {
+		readonly temps: string;
+		readonly roots: readonly string[];
+	},
 	before: boolean,
 ): Promise<string | undefined> {
 	const pass: Pass = { at, before, listed: false };
-	let scratch: string | undefined;
-	try {
-		scratch = liesAt(at.root, at.hypha, "scratch");
-	} catch {
-		// No folder of scratches to follow: none is in use beside it.
-		scratch = undefined;
+	const scratches = new Set<string>();
+	for (const root of at.roots) {
+		try {
+			const lies = liesAt(root, at.hypha, "scratch");
+			if (lies !== undefined) scratches.add(lies);
+		} catch {
+			// No folder of scratches to follow there: none under it is
+			// in use beside the temporary folder.
+		}
 	}
-	return shedOne(pass, at.temps, "temp", scratch);
+	return shedOne(pass, at.temps, "temp", [...scratches]);
 }
 
 /**
@@ -502,14 +543,15 @@ export async function shedEndedTemp(
  * folder apart as `kind` says, or says why it stays; answers that
  * why. Of a temporary folder apart nothing is said where none lies
  * there or a link does, and nothing in it is a copy aside. `beside`
- * is the hypha's other folder, which in use keeps this one, as both
- * stay at the hypha's own end while a process works in either.
+ * holds each place the hypha's other folder may lie, which in use
+ * keeps this one, as both stay at the hypha's own end while a
+ * process works in either.
  */
 async function shedOne(
 	pass: Pass,
 	root: string,
 	kind: EndedLine["kind"],
-	beside: string | undefined,
+	beside: readonly string[],
 ): Promise<string | undefined> {
 	const { at } = pass;
 	const now = at.now ?? Date.now;
@@ -589,10 +631,15 @@ async function shedOne(
 		}
 		bytes = looked.bytes;
 		// Asked again, and who works in it last, since a look through a
-		// large one takes a while.
+		// large one takes a while. A word that is waited on is asked
+		// before the rest, so nothing read after it is older than it.
+		const waited = await at.seatedLast?.(at.hypha);
 		if (standing(path) === "gone") return gone();
 		const since =
-			heldBy(at) ?? workedIn(at, path) ?? usedBeside(at, beside, kind);
+			waited ??
+			heldBy(at) ??
+			workedIn(at, path) ??
+			usedBeside(at, beside, kind);
 		if (since !== undefined) return stays(since);
 	}
 	const entry = { hypha: at.hypha, path: said };

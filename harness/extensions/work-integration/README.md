@@ -2623,14 +2623,18 @@ here was gone, or made again after, stood for good: on 18 December
 2026 one cloud machine held 93 of them, 57.5 GiB. The pass takes a
 hypha's where its record here says it is sealed, no session of it
 runs, may run or is parked here by the records of every realm, a
-park's marker of any boot and the node's word, nothing stands in a
+park's marker of any boot and the node's word, asked of every sealed
+hypha's sessions as the pass begins and again of that hypha's alone
+once its folder is looked through to go, nothing stands in a
 tree its record names whose folder is here, whichever machine the
 record says, no carry of it from this machine is owed
 a settle, and nothing in it was written within a day; the taking is
 the one the node's ask makes (`lib/internal/carry/shed-ended.ts`),
 which reads the record again, keeps it for a process that works in
-it or in its scratch, and writes its going in the machine's record
-first. A folder of a hypha that is not sealed, or that no record
+it or in its scratch, under the node's store or the cache's own,
+and writes its going in the machine's record first. A folder whose
+node gives no word as it is to go stays, said with why, and the pass
+goes on to the next. A folder of a hypha that is not sealed, or that no record
 here names, is never taken, and a hypha any realm's store says is
 under way is read as under way. Each folder is judged just before
 it goes, and what stands the sweep down is asked before each. Where

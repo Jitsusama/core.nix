@@ -2,153 +2,28 @@
  * What the machine's sweep takes of hyphae's temporary folders where
  * those lie apart from the scratches: a sealed hypha's, a day after
  * its last write, where nothing of the hypha is seated, stood in or
- * owed here; and each way it takes nothing, said with why.
+ * owed here; and each way it takes nothing, said with why. What its
+ * node's word keeps is in temps-swept-node.test.ts.
  */
 
 import * as disk from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import type { Standing } from "../../../../../lib/core/work/node-stands.ts";
+import { describe, expect, it } from "vitest";
 import {
-	type HyphaRead,
-	TEMP_QUIET_MS,
-	type TempsSight,
-	type TempsSweptAsking,
-	tempsSweptPass,
-} from "../../../../../lib/internal/quest/workspace/temps-swept.ts";
-
-const SEALED = "QEST-20261203-AAAAAA";
-const OTHER = "QEST-20261203-BBBBBB";
-const SESSION = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
-
-/** A time well past the day a folder must lie quiet. */
-const LONG_AGO = new Date(Date.now() - 3 * TEMP_QUIET_MS);
-
-const made: string[] = [];
-
-afterEach(() => {
-	for (const dir of made.splice(0)) {
-		disk.rmSync(dir, { recursive: true, force: true });
-	}
-});
-
-/** A machine: its temporary folders apart, its hyphae's records and what it keeps. */
-function machine() {
-	const home = disk.realpathSync(
-		disk.mkdtempSync(join(tmpdir(), "temps-swept-")),
-	);
-	made.push(home);
-	const at = {
-		home,
-		temps: join(home, "temps"),
-		records: join(home, "hyphae"),
-		registry: join(home, "sessions"),
-		root: join(home, "scratch"),
-		state: join(home, "state"),
-		hyphae: new Map<string, HyphaRead>(),
-	};
-	for (const dir of [at.temps, at.registry, at.root, at.state]) {
-		disk.mkdirSync(dir);
-	}
-	// A pass of the sweep before these listed one that would go.
-	disk.writeFileSync(join(at.state, ".listed-by-sweep"), "");
-	return at;
-}
-
-type Machine = ReturnType<typeof machine>;
-
-/** Writes a hypha's record on the machine, saying `status`, and has the pass read it. */
-function hypha(
-	at: Machine,
-	id: string,
-	status: string,
-	trees: readonly string[] = [],
-): void {
-	disk.mkdirSync(join(at.records, id), { recursive: true });
-	disk.writeFileSync(
-		join(at.records, id, "README.md"),
-		`---\nid: ${id}\nstatus: ${status}\n---\n\n# A Hypha\n`,
-	);
-	at.hyphae.set(id, { status, records: at.records, trees });
-}
-
-/** A hypha's temporary folder holding 4 bytes, nothing of it written since long ago. */
-function temp(at: Machine, id: string): string {
-	const folder = join(at.temps, id);
-	disk.mkdirSync(join(folder, "lab"), { recursive: true });
-	disk.writeFileSync(join(folder, "lab", "core"), "dump");
-	for (const one of [
-		join(folder, "lab", "core"),
-		join(folder, "lab"),
-		folder,
-	]) {
-		disk.utimesSync(one, LONG_AGO, LONG_AGO);
-	}
-	return folder;
-}
-
-/** Writes a session's record naming `quest`, closed on purpose unless `open`. */
-function session(at: Machine, quest: string, open = false, id = SESSION): void {
-	disk.writeFileSync(
-		join(at.registry, `${id}.json`),
-		JSON.stringify({
-			sessionId: id,
-			instanceId: "i-1",
-			cwd: at.home,
-			openedAt: "2026-12-03T10:00:00.000Z",
-			quest,
-			...(open ? {} : { closedAt: "2026-12-03T11:00:00.000Z" }),
-		}),
-	);
-}
-
-/** One pass over the machine; answers what it said and what it logged. */
-async function pass(
-	at: Machine,
-	over: Partial<TempsSweptAsking> = {},
-	sight: TempsSight = {},
-): Promise<{ lines: string[]; logged: Record<string, unknown>[] }> {
-	const lines: string[] = [];
-	const logged: Record<string, unknown>[] = [];
-	await tempsSweptPass({
-		temps: at.temps,
-		listOnly: false,
-		tell: (line) => lines.push(line),
-		log: (line) => logged.push(line),
-		hyphae: async () => at.hyphae,
-		nodeSays: async (ids) =>
-			new Map(ids.map((id): [string, Standing] => [id, "ended"])),
-		stoodIn: async () => undefined,
-		...over,
-		sight: {
-			registries: [at.registry],
-			runs: () => "gone",
-			parked: () => [],
-			roots: [at.root],
-			owed: () => ({ owed: [], unread: 0 }),
-			state: at.state,
-			working: () => [],
-			...sight,
-		},
-	});
-	return { lines, logged };
-}
-
-/** Whether anything lies at `path`, said so a failed expect names which. */
-const lies = (path: string): string =>
-	disk.existsSync(path) ? "there" : "gone";
-
-/** How a line names the sealed hypha's folder. */
-const named = (folder: string, id = SEALED): string =>
-	`temporary folders: ${folder}, of hypha ${id}, autolysed`;
-
-/** The line of counts a pass over `at` ends on. */
-const counts = (at: Machine, took: string, rest: string): string =>
-	`temporary folders: under ${at.temps} this machine ${took}; ${rest}`;
-
-const NONE_ELSE =
-	"of a hypha under way, never taken, 0; of a hypha no record here names 0; not a hypha's folder 0";
+	counts,
+	hypha,
+	LONG_AGO,
+	lies,
+	machine,
+	named,
+	OTHER,
+	pass,
+	SEALED,
+	SEALED_ONLY,
+	SESSION,
+	session,
+	temp,
+} from "../support/swept-temps.ts";
 
 describe("the sweep's pass over hyphae's temporary folders", () => {
 	it("takes a sealed hypha's a day after its last write, said with its bytes", async () => {
@@ -163,7 +38,7 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 			counts(
 				at,
 				"took 1, 4 bytes",
-				`left of a hypha autolysed or regressed 0; ${NONE_ELSE}`,
+				`left of a hypha autolysed or regressed 0; ${SEALED_ONLY}`,
 			),
 		]);
 		expect(disk.existsSync(folder), "it is gone").toBe(false);
@@ -239,29 +114,6 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 			"temporary folders: this machine took none, since the hyphae at /kept can't be listed; a pass once that is mended judges them.",
 		]);
 		expect(lies(folder)).toBe("there");
-	});
-
-	it("takes nothing where its node gives no word of how sessions stand, and says so", async () => {
-		const at = machine();
-		hypha(at, SEALED, "concluded");
-		const folder = temp(at, SEALED);
-		const asked: string[][] = [];
-
-		const { lines } = await pass(at, {
-			nodeSays: async (ids) => {
-				asked.push([...ids]);
-				return "no node's socket stands on this machine";
-			},
-		});
-
-		expect(lines).toEqual([
-			"temporary folders: this machine took none, since its node gave no word of how sessions stand: no node's socket stands on this machine; a pass once its node gives that word judges them.",
-		]);
-		expect(lies(folder)).toBe("there");
-		expect(
-			asked,
-			"asked of an id no session bears, so a node with nothing to say still answers",
-		).toEqual([["00000000-0000-0000-0000-000000000000"]]);
 	});
 
 	it("takes nothing where this run is told no store the scratches lie in, and says so", async () => {
@@ -390,38 +242,6 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 			/: stays\. Session .* runs on this machine, or may\./,
 		);
 		expect(lies(folder)).toBe("there");
-	});
-
-	it("leaves it where its node says a session of its hypha is parked, whatever the records here say", async () => {
-		const at = machine();
-		hypha(at, SEALED, "concluded");
-		const folder = temp(at, SEALED);
-		session(at, SEALED);
-		const asked: string[][] = [];
-
-		const { lines } = await pass(at, {
-			nodeSays: async (ids) => {
-				asked.push([...ids]);
-				return new Map<string, Standing>([[SESSION, "parked"]]);
-			},
-		});
-
-		expect(asked[0]).toContain(SESSION);
-		expect(lines[0]).toBe(
-			`${named(folder)}: stays. This machine's node says session ${SESSION} of its hypha is parked. A pass once no session of its hypha runs or is parked here judges it afresh.`,
-		);
-		expect(lies(folder)).toBe("there");
-	});
-
-	it("takes it where its sessions' records are closed and its node says they ended", async () => {
-		const at = machine();
-		hypha(at, SEALED, "concluded");
-		const folder = temp(at, SEALED);
-		session(at, SEALED);
-
-		const { lines } = await pass(at);
-
-		expect(lines[0]).toBe(`${named(folder)}: taken, 4 bytes.`);
 	});
 
 	it("leaves it where something stands in a tree of its hypha on this machine", async () => {
@@ -560,6 +380,29 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 		expect(lies(folder)).toBe("there");
 	});
 
+	it("leaves it where a process works in its hypha's scratch under any root this machine keeps scratches under", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+		// Where a session is told its scratch lies, beside its node's own.
+		const cache = join(at.home, "cache-scratch");
+		disk.mkdirSync(join(cache, SEALED), { recursive: true });
+
+		const { lines } = await pass(
+			at,
+			{},
+			{
+				roots: [at.root, cache],
+				working: (where) => (where === join(cache, SEALED) ? [4242] : []),
+			},
+		);
+
+		expect(lines[0]).toBe(
+			`${named(folder)}: stays. Its hypha's scratch is in use, so it stays with it.`,
+		);
+		expect(lies(folder)).toBe("there");
+	});
+
 	it("leaves it where the record read again as it goes doesn't say its hypha ended", async () => {
 		const at = machine();
 		hypha(at, SEALED, "concluded");
@@ -611,7 +454,7 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 			counts(
 				at,
 				"would take 1, 4 bytes",
-				`left of a hypha autolysed or regressed 0; ${NONE_ELSE}`,
+				`left of a hypha autolysed or regressed 0; ${SEALED_ONLY}`,
 			),
 		]);
 		expect(lies(join(folder, "lab", "core"))).toBe("there");
@@ -644,7 +487,7 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 			counts(
 				at,
 				"took 1, 4 bytes",
-				`left of a hypha autolysed or regressed 1; ${NONE_ELSE}`,
+				`left of a hypha autolysed or regressed 1; ${SEALED_ONLY}`,
 			),
 		]);
 		expect(lies(second)).toBe("there");
