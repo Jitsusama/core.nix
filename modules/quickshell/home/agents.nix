@@ -61,6 +61,8 @@
   # The one bell of an ask whose answer was turned back, read by Sessions.qml.
   "WantTurns.js"
   "WantSums.js"
+  # What an ask he cleared is owed and says, read by both.
+  "WantsCleared.js"
   "WantsLeft.js"
   # What an ask he saved for later says of its telling, read by both.
   "WantsSaved.js"

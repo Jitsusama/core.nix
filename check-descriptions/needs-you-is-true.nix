@@ -18,14 +18,22 @@
   his press laid over what the daemon last told until the daemon kept it and tells it so,
   a press it refused let go, and the foot and the journal saying which refusal by its code;
   and an ask he put off stays put off while its session stands on it or raises one of its
-  kind anew within twelve hours of his putting it off, one of no kind held to its name, is
-  let go once it asks something of another kind or one raised later, is from his being at its
-  session the one standing then alone, an ask begun after he left being none he saw, one
-  kept as a name alone is held to that name, one under the very name of an ask he put off is
-  shown to be it only where the daemon's sums of the two agree or either says none, a
-  question there that sums otherwise being held and asked of nothing at the daemon and a
-  call there a new ask, each is read back from its file as written,
+  kind anew, however often and however long after, no clock bringing it back, one of no
+  kind held to its name, is let go once it asks something of another kind, one kept as
+  been to, by its name with no mark, is held to that name alone and read without what it
+  said of his being there, one kept as a name alone is held to that name, one under the
+  very name of an ask he put off is shown to be it only where the daemon's sums of the two
+  agree or either says none, a question or a call there that sums otherwise being a new ask
+  that rings and lets the one put off go, each is read back from its file as written,
   and an entry saying less than a whole one is read the way that hides least;
+  and an ask he cleared says so and is owed its telling, none saved for later, one he had
+  saved cleared from there, told owed no more and cleared still, its session awake in reach
+  told and one out of reach, parked or listed no more not, each said by why, stays out
+  raised anew the same a week on, ringing nothing, and is let go for one that asks something
+  new, is held by the daemon's hour and saved for no later, is kept through more savings and
+  more sessions than are kept while its session is served, the oldest of those served no
+  more let go past five hundred, an ask Agents' row held carried in as what its name stood
+  for and no name that is no ask's, and the journal saying each, quoting what it was given;
   and a want whose machine is marked out of reach rides it out for a minute from the node's
   mark, or from the node's sight of the machine gone where that is later by under three
   minutes and earlier runs of the node saw it gone for under a minute, less what of that the

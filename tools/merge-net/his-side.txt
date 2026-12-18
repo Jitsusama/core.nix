@@ -86,6 +86,7 @@ modules/quickshell/WantMoves.js
 modules/quickshell/WantRaisings.js
 modules/quickshell/WantSums.js
 modules/quickshell/WantsLeft.js
+modules/quickshell/WantsCleared.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingCleared.js ?

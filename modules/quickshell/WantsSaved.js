@@ -64,10 +64,12 @@ function without(was, address, known) {
     return changed(was, address, known, () => null);
 }
 
-// Each ask whose session is owed its telling, with its session's address.
+// Each ask he saved whose session is owed its telling, with its
+// session's address. One he cleared is owed another (WantsCleared.js).
 function owed(was) {
     return [].concat(...Object.keys(was ?? {}).map(address => each(was[address])
-        .filter(entry => typeof entry === "object" && entry !== null && entry.told === false)
+        .filter(entry => typeof entry === "object" && entry !== null && entry.told === false
+            && entry.cleared !== true)
         .map(entry => ({ address, known: String(entry.known ?? "") }))));
 }
 
@@ -78,9 +80,11 @@ function savedAt(was, address, known) {
     return Number.isFinite(entry?.at) ? entry.at : 0;
 }
 
-// How many asks stand put off, each thing a session asks counted by itself.
+// How many asks stand saved, each thing a session asks counted by
+// itself, none he cleared among them.
 function count(was) {
-    return Object.keys(was ?? {}).reduce((sum, address) => sum + each(was[address]).length, 0);
+    return Object.keys(was ?? {}).reduce((sum, address) => sum + each(was[address])
+        .filter(entry => entry?.cleared !== true).length, 0);
 }
 
 // What the telling of the ask named `known` comes to for its session as
@@ -108,25 +112,16 @@ function gone(was, is) {
     return (was === "" ? [] : was.split("\n")).filter(line => !held.includes(line));
 }
 
-// Why an ask he saved is back in what needs him, where its session asks
-// something that isn't it: he has been to its session since, so what it
-// asks after needs him ("visited"); the ask was raised twelve hours or
-// more after he saved it ("aged", WantsLeft.js's OUT_FOR, `outFor`); or
-// what it asks changed ("changed"). `kept` is { at, visited } of the one
-// saved and `since` when the one standing was raised, in milliseconds.
-function backWhy(kept, since, outFor) {
-    return kept.visited ? "visited" : kept.at > 0 && since >= kept.at + outFor ? "aged" : "changed";
-}
-
 // The journal's sentences of an ask saved for later, each of one ask,
 // { address, since } as its session's record says them, quoted whole as
 // every text the shell was handed is: that he saved it, with how many
 // asks then stand in Later; that its session is told, or is owed the
 // telling still and why; that it left Later, by `why`, his bringing it
 // back ("back"), his u ("undone"), the daemon keeping as many as it will
-// and so not this one ("full") or its session asking it no more; and
-// that it is back in what needs him, by backWhy, `at` when he saved it,
-// said as no time where its record says none, as the daemon's alone does.
+// and so not this one ("full"), his clearing it there ("cleared") or
+// its session asking it no more; and that it is back in what needs him,
+// asking something new, `at` when he saved it, said as no time where
+// its record says none, as the daemon's alone does.
 function savedSaid(ask, standing) {
     return `launcher: an ask of ${JSON.stringify(ask.address)} raised at `
         + `${JSON.stringify(ask.since)} saved for later by him; asks standing in Later: `
@@ -147,12 +142,12 @@ function leftSaid(ask, why, standing) {
         + `${JSON.stringify(ask.since)} left Later, `
         + `${why === "back" ? "brought back by him" : why === "undone" ? "undone"
             : why === "full" ? "the agents daemon saving it no longer"
+            : why === "cleared" ? "cleared there"
             : "its session asks it no more"}; asks standing in Later: ${Number(standing)}`;
 }
 
-function backSaid(ask, why) {
+function backSaid(ask) {
     return `launcher: an ask of ${JSON.stringify(ask.address)} saved for later at `
         + `${JSON.stringify(ask.at > 0 ? new Date(ask.at).toISOString() : "")} is back, `
-        + `${why === "visited" ? "he has been to its session since"
-            : why === "aged" ? "raised again twelve hours on" : "asking something new"}`;
+        + "asking something new";
 }

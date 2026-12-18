@@ -3975,6 +3975,53 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **dd clears a session's ask, and its session is told**
+  (2026-12-18, Joel: "some just hovering over them marks them as
+  read"). dd on what a session ends a reply asking him, a question
+  or a run stopped for him that offers no answers, and on a look a
+  session raised only to show him something, clears it as it clears
+  any entry: out of Needs You and every count at once, in History
+  with "cleared by you" and when, and back where it stood on u. A
+  clear grants nothing and declines nothing, and its session is told
+  so by the machine, never as a line he typed: "The person cleared
+  this without answering: it is no yes and no no. Go on by a road
+  that does not need it. The same thing asked again in other words
+  is not new: ask anew only if what you ask changes." It is told
+  only as the launcher closes, so u before then tells nothing, and
+  the foot says which: "cleared · its session is told as this
+  closes · u brings it back" where its session is awake and in
+  reach at the press, and "cleared · its session is told once it's
+  back · u brings it back" where it isn't. A parked session is not
+  woken to be told, and one gone or out of reach is owed the
+  telling until it is back. The clear is kept at his side, where
+  his saves are, and never let go for room while its ask is served;
+  the agents daemon is asked to hold the ask by its hour, again
+  while the clear stands, and never to save it. So a cleared ask
+  rings for nothing, counts in nothing and is not in Later. It
+  comes back by itself only once what it asks is new, by the
+  daemon's sum of it, and says "changed since you cleared it" with
+  its title at its side. dd on an ask in Later clears it from
+  there. Three asks are not cleared from here yet, and each says so
+  on the foot with the keys that do act, the entry standing: one a
+  panel in its session's window holds, a call or a secret asked
+  for, "only its window answers this"; one that offers answers, "a
+  clear can't close its question from here yet"; and one whose
+  session this machine only hears of, "a clear can't reach its
+  machine from here yet", each ending on ↵ with the word the
+  entry's own Return goes by and "ss saves it for later". Being at
+  a session reads nothing: an ask he saved was back in Needs You
+  once his keys had stayed in its session's window, or twelve hours
+  on, neither a thing he did to it, and it now stays in Later until
+  its session asks something new or he brings it back. One kept
+  with nothing it was weighed by, neither a mark nor a sum, is held
+  to its name alone. dd on Agents' own row is refused as on any
+  menu, "dd clears an entry, not a menu · ↵ in", and the asks that
+  row held as taken out by dd are carried into the record of asks
+  cleared as the shell starts. Known, and
+  left: a session is told by its address, so one that takes up its
+  hypha under another address is told nothing; and an ask cleared
+  before the shell heard its record is in History only once it has.
+
 - **dd clears every entry of For You that is no session's ask**
   (2026-12-18, Joel: "not all things react to a dd"). A to-do, a look,
   a landing to try, a session's notice under its cell, an answer that
@@ -3997,8 +4044,8 @@ What each studio round settled, newest first, with the reason.
   never asked of the agents daemon, whose record stays. Its Return
   goes to its session. A row whose source's own ending is a clear
   already, as a start that failed, keeps that clear and is in History
-  no longer, its source keeping nothing of it. A session's ask is not
-  cleared yet: dd on it saves it for later still.
+  no longer, its source keeping nothing of it. A session's ask is
+  cleared as the entry above says.
 
 - **What he saves for later stands in a menu of its own, Later**
   (2026-12-18, Joel: "things like Later are grouped under with no
@@ -4017,9 +4064,8 @@ What each studio round settled, newest first, with the reason.
   record of what is saved is the truth through a start of the shell:
   where the shell's and the daemon's differ, the ask shows in Later
   and stays silent. The daemon holds 64 at most and the launcher
-  says so in its own words, nothing leaving Needs You. dd on an ask
-  saves it too, as Save It for Later, which Put It Off became, until
-  clearing an ask is built. A to-do he saves is kept by
+  says so in its own words, nothing leaving Needs You. Save It for
+  Later is what Put It Off became. A to-do he saves is kept by
   the to-do daemon and comes back when its owner says something new,
   or when he brings it back, by u or by ss in Later: his put-off
   leaves what the shell keeps at that press and the daemon is asked
