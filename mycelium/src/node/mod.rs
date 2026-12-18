@@ -9850,8 +9850,8 @@ impl<S: Store> Shared<S> {
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
         let marks = self.store.marks();
-        let read = abreast::made(&self.store, &unread, |said| {
-            let said = marks.handed(said);
+        let read = abreast::made(&self.store, &unread, |id, said| {
+            let said = marks.as_proved(id, said);
             mesh::message(&said).map(|line| (link::is_filed(&said), line))
         });
         let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
@@ -12369,7 +12369,7 @@ impl<S: Store> Shared<S> {
     /// Reads a message that landed and sends it to those who hear it.
     fn read_message(&self, id: &str) {
         let marks = self.store.marks();
-        let Some(body) = self.store.message(id).map(|said| marks.handed(said)) else {
+        let Some(body) = self.store.message(id).map(|said| marks.as_proved(id, said)) else {
             return;
         };
         // One a link here filed is told to nobody

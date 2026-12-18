@@ -6188,7 +6188,7 @@ impl<S: Store> End<S> {
         // Whatever the other end said of where the word was heard is
         // struck: that is this machine's own to say. So is its word
         // that the line was filed.
-        let body = self.proved_as_taken(&id, unfiled(body));
+        let body = unfiled(body);
         let body = if self.hears_a_worker() {
             said_on_worker(body, &self.other)
         } else if self.homed.marks_heard() {
@@ -6196,7 +6196,7 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(&id, &body, path).await;
+        self.hear_as_taken(&id, body, path).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await

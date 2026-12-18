@@ -426,6 +426,14 @@ pub struct Hello {
     /// none is asked of it.
     #[serde(default)]
     pub joins_back: bool,
+    /// Whether its node writes `from_proved` only into a line whose
+    /// sender it proved, and strikes the key from every other line
+    /// it hands on; an end from before this sends a file whole, so
+    /// no key is taken from it. It holds of an end newer than its
+    /// node too: an end sends the key only for what the memory of
+    /// its own process keeps as proved, which no file feeds.
+    #[serde(default)]
+    pub proves_from: bool,
 }
 
 /// Which machines a node links with.
@@ -643,6 +651,7 @@ impl Membership for Realm {
             swears: true,
             settles: true,
             joins_back: true,
+            proves_from: true,
         }
     }
 

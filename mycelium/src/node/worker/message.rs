@@ -166,7 +166,7 @@ pub(super) fn kept<S: Store>(
     })?;
     if proved {
         body[FROM_PROVED] = json!(true);
-        shared.store.marks().prove(&id);
+        shared.store.marks().prove(&id, &body);
     }
     let store = &shared.store;
     if store.message(&id).is_some() {

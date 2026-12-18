@@ -123,7 +123,7 @@ impl<S: Store> Shared<S> {
         }
         if proved {
             body[FROM_PROVED] = json!(true);
-            self.store.marks().prove(&id);
+            self.store.marks().prove(&id, &body);
         }
         let sent = self.put(&id, &body)?;
         Ok(Response::Sent(Box::new(sent)))
