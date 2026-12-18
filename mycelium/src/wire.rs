@@ -751,15 +751,7 @@ pub enum Request {
     },
     /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
-    /// Say the entries of the log a session writes, as the reader
-    /// of the machine that runs it says them: this machine's, or
-    /// that of another machine, asked over the link that reaches
-    /// it. Answered [`Response::Entering`], which names
-    /// that machine, and then an [`Entered`] a line until one ends
-    /// it. Only the person's own login is answered. An asker that
-    /// hangs up, or says anything more, ends the reader.
-    /// A variant of its own: a node too old to know it refuses it
-    /// whole.
+    /// A session's entries, as [`Entries`]'s note says them.
     Entries(Entries),
     /// Say the entries of the log a session on this machine writes,
     /// as the node of the linked machine `from` asks for the person,
