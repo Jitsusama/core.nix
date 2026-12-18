@@ -1,0 +1,406 @@
+/**
+ * A pass ahead of a carry: what of a scratch is sent to the machine
+ * its session would land on before any carry is ordered, how both
+ * machines name it, and what the machine it leaves keeps of it.
+ *
+ * A carry packs its scratch as its session leaves and the machine it
+ * lands on lays it once it came. On 18 December 2026 five gibibytes
+ * took 8 to 61 seconds to pack and 16 to 270 to lay, by how many
+ * files held them, with the road between: no move of seconds lays a
+ * byte after it is asked. So where a landing is named ahead, the
+ * scratch is sent there in passes while its session still runs. Each
+ * pass packs only what changed since the last one that landed, in
+ * parts as a carry's are (scratch-parts.ts), named by a file of its
+ * own in the handover, `<session>.ahead.json`. The landing lays each
+ * pass in a folder of the harness's own beside the scratch, and the
+ * carry, when it comes, brings only what changed since the pass that
+ * stands there.
+ *
+ * The ahead file has a done file's shape where a node reads it
+ * (`session`, `scratch.parts`), so one reader serves both, and says
+ * the rest under `ahead`: the pass's number, counted from one; the
+ * pass it follows, none where it holds the scratch whole; the
+ * machine it is for; and the paths gone since. A pass's parts are
+ * named for it, `<session>.ahead.<pass>.<n>.tar`, so none is taken
+ * for a part of another pass or of a carry.
+ *
+ * What a pass sent is kept by each file's size, its two times and
+ * its place on the disk ({@link signatureOf}), which a file written
+ * again changes whatever a command sets its time to. A pass that
+ * never landed is not built on: whoever asks a pass says which
+ * stands at the landing, and what later passes sent goes again. A
+ * path told gone in a pass that never landed is told again, so the
+ * folder at the landing never keeps a file its scratch has lost.
+ *
+ * A pass says no sum of the whole: a session's files change under
+ * it. The sum that counts is the one a carry's done file says, from
+ * its last walk with the session's jobs stopped ({@link wholeOf}),
+ * which the arrival counts its folder against.
+ */
+
+import { createHash } from "node:crypto";
+import type { BigIntStats } from "node:fs";
+import { join } from "node:path";
+import { isRecord } from "../record.ts";
+import { type Part, partsFolderOf, partsListed } from "./scratch-parts.ts";
+
+/** The most paths a pass names as gone; past it the pass goes whole. */
+export const GONE_MOST = 4096;
+
+/** The most bytes of a path a pass names as gone. */
+const PATH_MOST = 4096;
+
+/** What a pass's name in the handover ends with, after its session. */
+const AHEAD_ENDS = ".ahead.json";
+
+/** A machine's name, as a handover's folder bears it. */
+const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/**
+ * What a scratch costs a move that packs and lays it, by the
+ * figures of 18 December 2026: seconds a gibibyte, and seconds a
+ * file.
+ */
+const MOVED_AT = { gibibyte: 5.4, file: 0.0015 } as const;
+
+/** The seconds of a move a scratch may cost before a pass is worth asking. */
+const WORTH_PAST_SECONDS = 2;
+
+const GIBIBYTE = 1024 ** 3;
+
+/** What a pass says of itself, beside its parts. */
+export interface Ahead {
+	/** Its number, counted from one for a session and a landing. */
+	readonly pass: number;
+	/** The number of the pass it follows; 0 where it holds the scratch whole. */
+	readonly after: number;
+	/** The machine it is sent to. */
+	readonly to: string;
+	/** The paths gone from the scratch since the pass it follows. */
+	readonly gone: readonly string[];
+}
+
+/** A pass as its file names it: itself, and its parts in their order. */
+export interface AheadSaid extends Ahead {
+	readonly parts: readonly Part[];
+}
+
+/** The name of the file that names `session`'s pass, in its handover. */
+export function aheadFileOf(session: string): string {
+	return `${session}${AHEAD_ENDS}`;
+}
+
+/** The name of part `n`, counted from one, of `session`'s pass `pass`. */
+export function aheadPartOf(session: string, pass: number, n: number): string {
+	return `${session}.ahead.${pass}.${n}.tar`;
+}
+
+/**
+ * The folder the passes `session` sent from `machine` are laid in,
+ * under the scratch at `scratch` on the machine it would land on:
+ * beside its parts, under the harness's own name there.
+ */
+export function aheadFolderOf(
+	scratch: string,
+	machine: string,
+	session: string,
+): string {
+	return join(partsFolderOf(scratch, machine), `${session}.ahead`);
+}
+
+/** The ahead file's text for `session`'s pass `said` of `quest`'s scratch. */
+export function aheadWritten(
+	session: string,
+	quest: string,
+	said: AheadSaid,
+): string {
+	const { parts, ...ahead } = said;
+	return `${JSON.stringify({ session, quest, scratch: { parts }, ahead })}\n`;
+}
+
+/** Whether `count` is a whole number no less than `least`. */
+function isCount(count: unknown, least: number): count is number {
+	return (
+		typeof count === "number" && Number.isSafeInteger(count) && count >= least
+	);
+}
+
+/**
+ * Whether `path` is one a pass may name as gone: a path of the
+ * scratch by slashes, with none first or last, that climbs nowhere.
+ */
+export function isGonePath(path: unknown): path is string {
+	if (typeof path !== "string" || path === "" || path.includes("\u0000")) {
+		return false;
+	}
+	if (Buffer.byteLength(path) > PATH_MOST) return false;
+	return path
+		.split("/")
+		.every((piece) => piece !== "" && piece !== "." && piece !== "..");
+}
+
+/**
+ * The pass `said` names for `session`, as an ahead file read whole;
+ * or why it is none a pass writes, so no part of it is laid.
+ */
+export function aheadNamedIn(
+	said: unknown,
+	session: string,
+): AheadSaid | string {
+	const file = "its ahead file";
+	if (!isRecord(said) || said.session !== session) {
+		return `${file} is not this session's`;
+	}
+	const { ahead, scratch } = said;
+	if (!isRecord(ahead) || !isRecord(scratch)) {
+		return `${file} names no pass as a pass is written`;
+	}
+	const { pass, after, to, gone } = ahead;
+	if (!isCount(pass, 1) || !isCount(after, 0) || after >= pass) {
+		return `${file} numbers its pass as no pass is numbered`;
+	}
+	if (typeof to !== "string" || !MACHINE.test(to)) {
+		return `${file} names no machine it is for`;
+	}
+	if (!Array.isArray(gone) || gone.length > GONE_MOST) {
+		return `${file} names what is gone in no list a pass writes`;
+	}
+	if (!gone.every(isGonePath)) {
+		return `${file} names as gone a path that is none of a scratch`;
+	}
+	const named = (n: number) => aheadPartOf(session, pass, n);
+	const parts = partsListed(scratch.parts, named, file) ?? [];
+	if (typeof parts === "string") return parts;
+	return { pass, after, to, gone, parts };
+}
+
+/**
+ * What tells a file written again from the one a pass sent: its
+ * size, when it was last written and last changed, to the
+ * nanosecond, and its place on the disk.
+ */
+export function signatureOf(stat: BigIntStats): string {
+	return `${stat.size}.${stat.mtimeNs}.${stat.ctimeNs}.${stat.ino}`;
+}
+
+/** A file as a walk found it: its bytes, and what tells it written again. */
+export interface Standing {
+	readonly size: number;
+	readonly signature: string;
+}
+
+/** A file as a pass sent it, and the pass that did. */
+export interface SentFile extends Standing {
+	readonly pass: number;
+}
+
+/** What the machine a session runs on keeps of the passes it sent. */
+export interface Sent {
+	/** The machine they were sent to. */
+	readonly to: string;
+	/** The last pass written, landed or not. */
+	readonly pass: number;
+	/** The last pass that sent the scratch whole, which those after build on. */
+	readonly base: number;
+	/** The last pass known to have landed whole; 0 where none has. */
+	readonly landed: number;
+	/**
+	 * Each file sent, by its path, as its latest pass sent it; one a
+	 * pass left out since bears no signature, so it goes again.
+	 */
+	readonly files: ReadonlyMap<string, SentFile>;
+	/** Each path told gone, with the pass that told it. */
+	readonly gone: ReadonlyMap<string, number>;
+}
+
+/** What a pass is to send. */
+export interface Changed {
+	/** The number of the pass it follows; 0 where it sends the scratch whole. */
+	readonly after: number;
+	/** The paths of the files that go in it. */
+	readonly goes: ReadonlySet<string>;
+	/** The paths it names as gone, sorted. */
+	readonly gone: readonly string[];
+}
+
+/**
+ * What a pass sends of `now`, the files that go as a walk found
+ * them, after the passes `sent` remembers: each file no pass sent,
+ * each written again since, and each a pass sent that isn't known
+ * to have landed; and as gone, each path a pass sent or named that
+ * the walk no longer found, but for those a landed pass already
+ * named. The scratch whole, following nothing, where no pass is
+ * remembered, none has landed since the last that went whole, or
+ * more paths are gone than a pass names.
+ */
+export function changedSince(
+	now: ReadonlyMap<string, Standing>,
+	sent: Sent | undefined,
+): Changed {
+	const whole = { after: 0, goes: new Set(now.keys()), gone: [] };
+	const stands = sent?.landed ?? 0;
+	if (sent === undefined || stands < Math.max(sent.base, 1)) return whole;
+	const goes = new Set<string>();
+	for (const [path, found] of now) {
+		const was = sent.files.get(path);
+		if (
+			was === undefined ||
+			was.pass > stands ||
+			was.signature !== found.signature
+		) {
+			goes.add(path);
+		}
+	}
+	const gone = [
+		...[...sent.files.keys()].filter((path) => !now.has(path)),
+		...[...sent.gone]
+			.filter(([path, pass]) => pass > stands && !now.has(path))
+			.map(([path]) => path),
+	].sort();
+	if (gone.length > GONE_MOST) return whole;
+	return { after: stands, goes, gone };
+}
+
+/** The number of the pass that follows those `sent` remembers. */
+export function nextPass(sent: Sent | undefined): number {
+	return (sent?.pass ?? 0) + 1;
+}
+
+/**
+ * `sent` once its pass `pass` is known to have landed whole: a
+ * number past its last pass is none of its own and changes nothing.
+ */
+export function landedAt(sent: Sent, pass: number): Sent {
+	if (pass > sent.pass || pass <= sent.landed) return sent;
+	return { ...sent, landed: pass };
+}
+
+/**
+ * What is kept once pass `pass` to `to` sent `changed` of `now`,
+ * after `sent`: each file that went as the walk found it, but for
+ * those in `unsent`, which its packing left out and the next pass
+ * sends; each it named gone, with this pass; and of what was kept
+ * before, the files that still stand unchanged. A pass that sent
+ * the scratch whole keeps nothing from before, and is the one
+ * later passes build on.
+ */
+export function sentAfter(
+	sent: Sent | undefined,
+	now: ReadonlyMap<string, Standing>,
+	changed: Changed,
+	{ to, pass }: Pick<Ahead, "to" | "pass">,
+	unsent: ReadonlySet<string> = new Set(),
+): Sent {
+	const before = changed.after === 0 ? undefined : sent;
+	const files = new Map<string, SentFile>();
+	for (const [path, found] of now) {
+		const was = before?.files.get(path);
+		if (!changed.goes.has(path)) {
+			if (was !== undefined) files.set(path, was);
+		} else if (!unsent.has(path)) {
+			files.set(path, { ...found, pass });
+		} else if (was !== undefined) {
+			// The landing may hold it as an earlier pass sent it.
+			files.set(path, { ...was, signature: "" });
+		}
+	}
+	const gone = new Map(changed.gone.map((path) => [path, pass]));
+	const base = before?.base ?? pass;
+	return { to, pass, base, landed: before?.landed ?? 0, files, gone };
+}
+
+/** `sent` as the text its record holds. */
+export function sentWritten(sent: Sent): string {
+	const files = [...sent.files].map(([path, one]) => [
+		path,
+		one.size,
+		one.signature,
+		one.pass,
+	]);
+	const { to, pass, base, landed } = sent;
+	const gone = [...sent.gone];
+	return `${JSON.stringify({ to, pass, base, landed, files, gone })}\n`;
+}
+
+/**
+ * What the record `text` remembers of the passes sent to `to`;
+ * nothing where none was written, it is of another machine, or it
+ * can't be read as one, so the next pass sends the scratch whole.
+ */
+export function sentRead(
+	text: string | undefined,
+	to: string,
+): Sent | undefined {
+	if (text === undefined) return undefined;
+	let read: unknown;
+	try {
+		read = JSON.parse(text);
+	} catch {
+		// No record a pass wrote: nothing is remembered.
+		return undefined;
+	}
+	if (!isRecord(read) || read.to !== to) return undefined;
+	const { pass: last, base, landed } = read;
+	if (!isCount(last, 1) || !isCount(base, 1) || !isCount(landed, 0)) {
+		return undefined;
+	}
+	if (base > last || landed > last) return undefined;
+	if (!Array.isArray(read.files) || !Array.isArray(read.gone)) return undefined;
+	const files = new Map<string, SentFile>();
+	for (const one of read.files) {
+		if (!Array.isArray(one)) return undefined;
+		const [path, size, signature, pass] = one;
+		if (typeof path !== "string" || typeof signature !== "string") {
+			return undefined;
+		}
+		if (!isCount(size, 0) || !isCount(pass, 1)) return undefined;
+		files.set(path, { size, signature, pass });
+	}
+	const gone = new Map<string, number>();
+	for (const one of read.gone) {
+		if (!Array.isArray(one)) return undefined;
+		const [path, pass] = one;
+		if (typeof path !== "string" || !isCount(pass, 1)) return undefined;
+		gone.set(path, pass);
+	}
+	return { to, pass: last, base, landed, files, gone };
+}
+
+/** What a scratch holds in all, and the sum that says so. */
+export interface Whole {
+	readonly files: number;
+	readonly bytes: number;
+	/** The SHA-256, in lower-case hex, of each path and size, sorted. */
+	readonly sha256: string;
+}
+
+/**
+ * What `files` hold in all, each a path and its bytes, in whatever
+ * order they come: the count, the bytes of all, and the SHA-256 of
+ * each path with its size, a line each, sorted by path. Two
+ * scratches that hold the same files at the same sizes say the
+ * same one; what each file holds is held by the sum of the part
+ * that brought it.
+ */
+export function wholeOf(files: Iterable<readonly [string, number]>): Whole {
+	const sorted = [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	const hash = createHash("sha256");
+	let bytes = 0;
+	for (const [path, size] of sorted) {
+		hash.update(`${path}\u0000${size}\n`);
+		bytes += size;
+	}
+	return { files: sorted.length, bytes, sha256: hash.digest("hex") };
+}
+
+/**
+ * Whether a scratch of `files` files holding `bytes` is worth a
+ * pass: packing and laying it at the move would cost that move more
+ * than two seconds, by the figures above. One under that goes with
+ * its carry as it always has.
+ */
+export function worthAhead(files: number, bytes: number): boolean {
+	const seconds =
+		(bytes / GIBIBYTE) * MOVED_AT.gibibyte + files * MOVED_AT.file;
+	return seconds > WORTH_PAST_SECONDS;
+}
