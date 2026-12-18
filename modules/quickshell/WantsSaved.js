@@ -7,7 +7,7 @@
 // which its row in Later says at its side; and the record without one
 // he brought back. One kept before any was told says nothing of a
 // telling and is owed none, so a switch to this tells no session of an
-// ask he put off days ago. Apart from Sessions.qml, so tests/wants-left.qml
+// ask he put off days ago. Apart from Sessions.qml, so tests/wants-saved.qml
 // holds it in Qt's own engine.
 .pragma library
 

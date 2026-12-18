@@ -477,7 +477,8 @@ in
   # own files, as the mycelium node serves them. What he saved for later,
   # and what the bell rings for, modules/quickshell/tests/wants-left.qml
   # holds WantsLeft.js to, with the WantSums.js it tells one sum from
-  # another by and the WantsSaved.js that says what a saved one is owed.
+  # another by; what a saved one is owed and what the journal says of it,
+  # modules/quickshell/tests/wants-saved.qml holds WantsSaved.js to.
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
@@ -499,6 +500,7 @@ in
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
+      cp ${../tests/wants-saved.qml} wants-saved.qml
       cp ${../tests/ask-life.qml} ask-life.qml
       cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
@@ -517,6 +519,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-saved.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';
