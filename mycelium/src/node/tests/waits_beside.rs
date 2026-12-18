@@ -93,16 +93,7 @@ fn told_times(words: &str) -> usize {
 /// The starts the placements' log in `folder` keeps, none where it
 /// has kept no day.
 fn starts_kept(folder: &Path) -> Vec<placements::Record> {
-    let Ok(days) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    days.flat_map(|day| {
-        fs::read_to_string(day.expect("an entry").path())
-            .expect("a day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect::<Vec<placements::Record>>()
-    })
-    .filter(|record| record.start)
-    .collect()
+    let (mut kept, _) = placements::read(folder, jiff::civil::Date::MIN).expect("the log reads");
+    kept.retain(|record| record.start);
+    kept
 }

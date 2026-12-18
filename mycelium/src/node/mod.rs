@@ -3957,8 +3957,8 @@ async fn rested(
 /// none, as each does when its node starts, so its first dial may take the
 /// other's link over the once, as that machine's does this one's when it
 /// comes again; a claim that can't be looked at rests nothing, said where
-/// it ends a rest; and only a machine beside is rested on, never its
-/// machine or the maker this machine keeps.
+/// it ends a rest; and only a machine beside is rested on, never a
+/// machine this one made or the maker this machine keeps.
 ///
 /// The room is the one the way keeps the name of
 /// ([`Dial::machine`]) or, of a way that keeps none, as the node's
@@ -4018,8 +4018,8 @@ async fn resting_on_its_dial(
 /// one it was given and didn't make, no worker of its own by its way in,
 /// that said it declares itself a worker as this machine does, and that the
 /// record of which machine made this one, which must be read, doesn't name.
-/// So a maker's dial of its machine and an agents' machine's of the maker
-/// it keeps are never this, nor is a machine yet to say what it declares,
+/// So a maker's dial of the machine it made and an agents' machine's of the
+/// maker it keeps are never this, nor is a machine yet to say what it declares,
 /// or any where that record can't be read or this node keeps no folder it
 /// would stand in.
 ///
@@ -52032,18 +52032,9 @@ esac
         let Ok(Response::Placement(placement)) = answer else {
             panic!("a placement: {answer:?}");
         };
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("one placement kept: {records:?}");
         };
@@ -52171,15 +52162,8 @@ esac
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
         );
-        let mut records: Vec<placements::Record> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .flat_map(|entry| {
-                let day = fs::read_to_string(entry.expect("an entry").path()).expect("a day");
-                day.lines()
-                    .map(|line| serde_json::from_str(line).expect("a record"))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let (mut records, _) =
+            placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         // A day's file each, so asks crossing midnight are put back in order.
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
@@ -54748,18 +54732,9 @@ exec sleep 30 >/dev/null 2>&1
                 && why.ends_with(&format!("osprey lacks 7 cores free{NO_FLAG}")),
             "a refusal recast opens with the words all the same: {why}"
         );
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("the run's placement kept, once: {records:?}");
         };
@@ -64031,19 +64006,12 @@ esac
 
     /// How many placements the log kept in `kept` placed on `name`.
     fn logged_on(kept: &Path, name: &str) -> usize {
-        let mut placed = 0;
-        for day in fs::read_dir(kept).expect("the log's folder") {
-            let day = day.expect("an entry").path();
-            for line in fs::read_to_string(day).expect("the day's file").lines() {
-                let record: placements::Record = serde_json::from_str(line).expect("a record");
-                if matches!(&record.decision.placement,
-                    Placement::Placed { machine, .. } if machine == name)
-                {
-                    placed += 1;
-                }
-            }
-        }
-        placed
+        let (records, _) = placements::read(kept, jiff::civil::Date::MIN).expect("the log reads");
+        let on = |record: &&placements::Record| {
+            matches!(&record.decision.placement,
+                Placement::Placed { machine, .. } if machine == name)
+        };
+        records.iter().filter(on).count()
     }
 
     #[test]

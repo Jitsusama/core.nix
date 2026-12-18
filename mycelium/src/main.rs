@@ -6701,7 +6701,8 @@ fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()
 /// Prints what hindsight says of the placements kept over the last
 /// `hours`, judged by the balance kept beside them, or, given a file of
 /// weights to `replay`, what placing them again under those says, each
-/// machine judged by what the node read through `reads` guards now.
+/// machine judged by what the node read through `reads` guards now. A
+/// day's file whose lines name facts it doesn't say is said first.
 fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
     let PlacementsAsked {
         hours,
@@ -6723,16 +6724,19 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
         .map_err(io::Error::other)?;
     let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let records: Vec<mycelium::placements::Record> =
-        kept_lines(&state.join("placements"), since_day)?
-            .into_iter()
-            .filter(|record: &mycelium::placements::Record| {
-                record
-                    .at
-                    .parse()
-                    .is_ok_and(|at: jiff::Timestamp| at >= since)
-            })
-            .collect();
+    let (records, lacking) = mycelium::placements::read(&state.join("placements"), since_day)?;
+    for file in &lacking {
+        tell!("mycelium: {file}");
+    }
+    let records: Vec<mycelium::placements::Record> = records
+        .into_iter()
+        .filter(|record: &mycelium::placements::Record| {
+            record
+                .at
+                .parse()
+                .is_ok_and(|at: jiff::Timestamp| at >= since)
+        })
+        .collect();
     let readings: Vec<mycelium::balance::Reading> = kept_lines(&state.join("balance"), since_day)?
         .into_iter()
         .filter(|reading: &mycelium::balance::Reading| {
@@ -6761,28 +6765,8 @@ fn kept_lines<T: serde::de::DeserializeOwned>(
     folder: &Path,
     since: jiff::civil::Date,
 ) -> io::Result<Vec<T>> {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    let mut days: Vec<(jiff::civil::Date, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let day = path
-                .file_name()?
-                .to_str()?
-                .strip_suffix(".jsonl")?
-                .parse()
-                .ok()?;
-            Some((day, path))
-        })
-        .filter(|&(day, _)| day >= since)
-        .collect();
-    days.sort();
     let mut lines = Vec::new();
-    for (_, path) in days {
+    for path in mycelium::placements::days_since(folder, since)? {
         let text = std::fs::read_to_string(path)?;
         lines.extend(
             text.lines()

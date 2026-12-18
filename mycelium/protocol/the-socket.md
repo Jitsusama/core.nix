@@ -4987,12 +4987,29 @@ said, one without `running` weighed each session running as a start,
 by `session`, and one without `keeps` chose among those with the most
 headroom, whether or not they cost money). A record without `met`
 is judged in hindsight by `preferred`, how many each machine met.
+A line says no machine's facts whole: `machines` is written empty and
+`moved` says each machine in its place, in the order they were
+weighed, as a pair of the `hash` of facts the day's file says before
+the line and a JSON merge patch of what moved in them since. Those
+facts are a line of their own in the same file, `{"hash", "facts"}`:
+`facts` a machine's facts as placing read them, and `hash` the first
+16 hex letters of the SHA-256 of them as JSON. A node writes a
+machine's facts before the first line of a day that names them, since
+a day's file is read alone, and again once what moved in them runs
+past 1024 bytes or, laid over them, would not read back as the very
+machine placing read, or once 1000 lines have named them, so facts
+lost to a torn write cost a machine no more lines than that. A reader
+lays each patch over the facts of its hash. A line that names a hash
+its file doesn't say before it is passed over, and `placements` says
+on its error output, once for the file, how many such lines it holds
+and which hashes they named. A line kept by a node from before this,
+which says each machine whole in `machines`, is read as it stands.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
 `"Takes"`, is kept at most once a minute, by its `at`, since a
-line of work that names no machine holds every machine's facts and
-a busy node is asked thousands of times an hour; work placed to
+line of work that names no machine says something of every machine
+and a busy node is asked thousands of times an hour; work placed to
 start or to run is kept each time.
 An ask to start or to run that is placed nowhere is kept at most
 once a minute too, since one held for a machine that is gone is
