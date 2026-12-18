@@ -156,7 +156,11 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
-import { reachesNoPerson } from "../../../lib/internal/session/rehearsal.ts";
+import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
+import {
+	rehearsalGate,
+	rehearsalHere,
+} from "../../../lib/internal/session/rehearsal.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
@@ -658,7 +662,7 @@ export function sealHeld(
 	if (action === "conclude" && noneBeside && notOn.length === 0) {
 		return goesOn();
 	}
-	if (reachesNoPerson() || !wantsShown()) return goesOn();
+	if (noPersonHere() || !wantsShown()) return goesOn();
 	// A cell's hypha is its cell's to close, whatever a row said of it
 	// while its record named the person: but not one whose start they
 	// may have asked, or one where the newest line they typed in its
@@ -692,6 +696,9 @@ export function sealHeld(
 		action === "conclude"
 			? `autolysing ${named}, with ${with_("you")}`
 			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
+	// A close is a release, which no rehearsal's hand gives: refused as
+	// an approval is there, with no row and no yes taken.
+	if (rehearsalHere()) return refuse(rehearsalGate(asked));
 	// A yes they gave on a row that came back is for what it showed.
 	yesForWhatItShowed(state, session, key, asked);
 	const yes = yesTo(session, key, Date.now());

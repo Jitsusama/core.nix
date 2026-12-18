@@ -107,6 +107,7 @@ import {
 import { sessionLeft } from "../../lib/internal/session/left.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
+import { rehearsalHere } from "../../lib/internal/session/rehearsal.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
 import { UNWOKEN_ENTRY, unwokenOf } from "../../lib/internal/session/wakers.ts";
 import {
@@ -288,7 +289,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 * launcher can lead from it to this session.
 	 */
 	const reach = (kind: NoticeKind, notice: Notice | undefined) => {
-		if (!notice || !latest?.hasUI) return;
+		if (!notice || !latest?.hasUI || rehearsalHere()) return;
 		void raiseNotice(
 			kind,
 			signed(notice, latest.sessionManager.getSessionId()),

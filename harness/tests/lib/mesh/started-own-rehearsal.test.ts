@@ -53,15 +53,15 @@ describe("asking a node whether this session's start is a rehearsal", () => {
 		]);
 	});
 
-	it("asks again of a start still going, and reads the word once it is kept", async () => {
-		let asks = 0;
-		const heard = await node(() => {
-			asks += 1;
-			return [JSON.stringify(asks < 3 ? going() : kept({ rehearsal: true }))];
-		});
+	// A node says the word from the line it marked the hold with, before
+	// the start is done: no start waits a second time on a going one.
+	it("asks once of a start still going that has not said the word, which is none", async () => {
+		const heard = await node(() => [JSON.stringify(going())]);
 
-		expect(await startRehearsal(socket(), 2_000, 20), "once kept").toBe(true);
-		expect(heard.connections.length).toBe(3);
+		expect(await startRehearsal(socket()), "a start like any other").toBe(
+			false,
+		);
+		expect(heard.connections.length).toBe(1);
 	});
 
 	it("asks once of a start still going that says the word already", async () => {
@@ -69,7 +69,7 @@ describe("asking a node whether this session's start is a rehearsal", () => {
 			JSON.stringify(going({ rehearsal: true })),
 		]);
 
-		expect(await startRehearsal(socket(), 2_000, 20), "said early").toBe(true);
+		expect(await startRehearsal(socket()), "said early").toBe(true);
 		expect(heard.connections.length).toBe(1);
 	});
 

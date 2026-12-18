@@ -117,18 +117,29 @@ describe("a session started as a rehearsal", () => {
 		expect(rehearsalHere(), "a start like any other").toBe(false);
 	});
 
+	// The node's word either way, whatever the session was started with.
 	it.each([
-		["PI_REHEARSAL", "1"],
-		["MYCELIUM_REHEARSAL", "true"],
-		["rehearsal", "true"],
+		["a rehearsal", "none", true, "0"],
+		["none", "a rehearsal", false, "1"],
 	])(
-		"believes no claim of its own, as %s in what it was started with",
-		async (name, value) => {
-			await learnRehearsal({ ...ROOM, [name]: value }, async () => false);
+		"is %s by its node's word where what it was started with says %s",
+		async (_is, _claimed, word, claim) => {
+			const env = { ...ROOM, PI_REHEARSAL: claim, MYCELIUM_REHEARSAL: claim };
 
-			expect(rehearsalHere(), "the node's word alone").toBe(false);
+			await learnRehearsal(env, async () => word);
+
+			expect(rehearsalHere(), "the node's word alone").toBe(word);
 		},
 	);
+
+	it("is none where its start has no person, whatever its node says of one", async () => {
+		await learnNoPerson(ROOM, async () => true);
+
+		const said = await learnRehearsal(ROOM, async () => true);
+
+		expect(said, "the node's word, kept").toBe(true);
+		expect(rehearsalHere(), "no person is that and nothing more").toBe(false);
+	});
 
 	it("is never one under a host, which is asked nothing", async () => {
 		const host = installTestHost();

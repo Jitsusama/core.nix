@@ -73,9 +73,11 @@
  *
  * A session started as a rehearsal runs the road an ask takes and
  * reaches nobody (lib/internal/session/rehearsal.ts): its log says so
- * before its first ask, in a `session-rehearsal` entry. None of its
- * asks is in any count above; `rehearsal` counts them apart, those
- * raised and those held first together.
+ * in a `session-rehearsal` entry, before its first ask wherever its
+ * node answered as it started. No ask it made from that entry on is
+ * in any count above; `rehearsal` counts them apart, those raised and
+ * those held first together. What a log asked before the entry
+ * reached him, and is counted as any ask is.
  *
  * Both readings are high-precision patterns, as the convention sensor's
  * are: a trend that bends is the goal, not a census. What it gets
@@ -119,6 +121,7 @@ import {
 	DAY_MS,
 	eventOf,
 	type Outcome,
+	reachedHim,
 	type SessionRead,
 	sessionReader,
 } from "./ask-session.ts";
@@ -228,15 +231,15 @@ export function tally(
 			bareYesByKind: zeroes(KINDS),
 		});
 	}
-	for (const read of reads) {
-		if (read.rehearsal) {
-			// Nothing it asked reached him: counted apart, and nowhere else.
-			for (const { at } of [...read.asks, ...read.heldFirst]) {
-				const row = days.get(dayOf(at));
-				if (row) row.rehearsal += 1;
-			}
-			continue;
+	for (const whole of reads) {
+		// What a rehearsal asked reached nobody: counted apart, and
+		// nowhere else.
+		const from = whole.rehearsal ?? Number.POSITIVE_INFINITY;
+		for (const { at } of [...whole.asks, ...whole.heldFirst]) {
+			const row = at >= from ? days.get(dayOf(at)) : undefined;
+			if (row) row.rehearsal += 1;
 		}
+		const read = reachedHim(whole);
 		for (const ask of read.asks) {
 			const row = days.get(dayOf(ask.at));
 			if (!row) continue;
@@ -508,7 +511,7 @@ function samplesOf(reads: readonly SessionRead[]): string {
 	const cut = (said: string) =>
 		said.replace(/\s+/g, " ").slice(0, SAMPLE_CHARS);
 	// A rehearsal's asks reached nobody, so none is a sample of his.
-	const his = reads.filter((read) => !read.rehearsal);
+	const his = reads.map(reachedHim);
 	const asked = his
 		.flatMap((read) => read.asks)
 		.map((ask) => ({

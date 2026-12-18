@@ -332,18 +332,26 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(row(), "a row was said for nobody").toBeUndefined();
 	});
 
-	// A row held for their word releases its act on a yes: none is
-	// promised, and none is said, marked or not.
-	it("promises no row where the session was started as a rehearsal", async () => {
-		await learnRehearsal(
-			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
-			async () => true,
-		);
-		const { offer, row } = await over([59], HEADLESS);
+	// A row held for their word releases its act on a yes, as a yes
+	// typed in its window does: neither is promised, and nothing is kept.
+	it.each([
+		["with no window", HEADLESS],
+		["at a window", WINDOW],
+	])(
+		"keeps nothing for a yes where the session was started as a rehearsal, %s",
+		async (_where, ctx) => {
+			await learnRehearsal(
+				{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+				async () => true,
+			);
+			const { offer, row } = await over([59], ctx);
 
-		const refused = await offer(59, "close");
+			const refused = await offer(59, "close");
 
-		expect(refused).not.toContain(ON_A_ROW);
-		expect(row(), "a row was said in a rehearsal").toBeUndefined();
-	});
+			expect(refused).toContain("a rehearsal asks for none");
+			expect(refused).not.toContain(ON_A_ROW);
+			expect(refused).not.toContain("a plain yes typed there");
+			expect(row(), "a row was said in a rehearsal").toBeUndefined();
+		},
+	);
 });

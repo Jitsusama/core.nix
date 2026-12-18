@@ -901,16 +901,27 @@ sent back once, then said. Three things differ.
   machine reads to keep the want off every list, bell and count of
   yours.
 - What releases something is refused as it is laid and never said:
-  an approval gate and a secret's ask, each in a sentence that says
-  to take no other way round. A look, a to-do, a landing, the done
-  chime, a seal held for your word and a review held for it are
-  refused or left out as they are where a start has no person.
+  an approval gate, a secret's ask, and an act or a hypha's close
+  held for your word, each in a sentence that says to take no other
+  way round. No yes typed in its window is taken for one.
+- Nothing else of it reaches you. A look and a to-do are refused. A
+  question nobody answers comes down after the time it would have
+  been parked, and is never parked on your look list, whatever your
+  screen says of you. No notice is raised on your desktop and the
+  done chime stays silent. What it lands is told to its repository's
+  network and kept on no list of yours.
 - Its log says so in a `session-rehearsal` entry, written once a
-  session and before its first ask, and the session is told once,
-  in a message of the same name. Its `away-settle-first`,
+  session as its node answers, which is before its first ask unless
+  the node was silent as it started, and the session is told once,
+  in a message of the same name. The ask sensor counts apart every
+  ask a log makes from that entry on; what it asked before reached
+  you and is counted so. Its `away-settle-first`,
   `away-ask-carried` and `away-blocked-unwoken` entries each say
-  `rehearsal: true`, so the ask sensor counts a rehearsal's asks
-  apart from those that reached you.
+  `rehearsal: true` too, for a reader of one entry alone.
+
+A start its node says has no person is no rehearsal, whatever the
+node says of one: it is refused as the paragraph before this says
+and nothing here changes it.
 
 ## When an Approval Panel Goes Unanswered
 

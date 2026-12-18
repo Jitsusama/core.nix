@@ -589,7 +589,8 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		expect(row(), "a row was raised that nobody reads").toBeUndefined();
 	});
 
-	it("concludes as before in a session its node says is a rehearsal", async () => {
+	// A close is a release: no rehearsal's hand gives it, and no row asks.
+	it("is refused, with no row, in a session its node says is a rehearsal", async () => {
 		const { state, plans, concludes, row } = await quest();
 		await plans("- [ ] open item");
 		await learnRehearsal(
@@ -597,10 +598,11 @@ describe("a hypha the person asked for, closed by its own session", () => {
 			async () => true,
 		);
 
-		const sealed = succeeded(await concludes());
+		expect(refusal(await concludes())).toContain(
+			"waits on a person's yes, and a rehearsal asks for none",
+		);
 
-		expect(sealed.message).toContain("autolysed anyway");
-		expect(state.questStatus).toBe("concluded");
+		expect(state.questStatus).not.toBe("concluded");
 		expect(row(), "a row was raised in a rehearsal").toBeUndefined();
 	});
 });

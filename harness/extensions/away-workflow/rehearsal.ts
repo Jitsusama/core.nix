@@ -30,6 +30,7 @@ import {
 	learnRehearsal,
 	REHEARSAL_ENTRY,
 	REHEARSAL_TOLD,
+	rehearsalHere,
 } from "../../lib/internal/session/rehearsal.ts";
 import { getLastEntry } from "../../lib/internal/session/state.ts";
 import { startRehearsal } from "../../lib/mesh/started-own.ts";
@@ -63,7 +64,9 @@ export function learnsRehearsal(
 	// Whether the session is still to be told: it is once its log is.
 	let untold = false;
 	const learn = async (ctx: ExtensionContext) => {
-		if (!(await learnRehearsal(env, ask)) || logged(ctx)) return;
+		await learnRehearsal(env, ask);
+		// Read after the asking: a start with no person is no rehearsal.
+		if (!rehearsalHere() || logged(ctx)) return;
 		pi.appendEntry(REHEARSAL_ENTRY, { rehearsal: true });
 		untold = true;
 	};

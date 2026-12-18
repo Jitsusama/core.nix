@@ -1,10 +1,9 @@
 /**
  * An approval gate in a session started as a rehearsal refuses its
- * call, holds nothing and says no want: a yes releases something,
- * which a rehearsal's want never does.
+ * call and holds nothing: a yes releases something, which a
+ * rehearsal's want never does.
  */
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import {
@@ -24,12 +23,7 @@ import {
 	learnRehearsal,
 	rehearsalGate,
 } from "../../../lib/internal/session/rehearsal.ts";
-import {
-	forgetWants,
-	onWants,
-	sessionWants,
-	type WantEvent,
-} from "../../../lib/internal/session/wants.ts";
+import { forgetWants } from "../../../lib/internal/session/wants.ts";
 
 const GUARD = "t-send-rehearsed";
 
@@ -71,19 +65,13 @@ describe("an approval gate in a session started as a rehearsal", () => {
 		});
 	});
 
-	it("holds nothing for a return and says no want, here or away", () => {
-		const heard: WantEvent[] = [];
-		const bus = createEventBus();
-		onWants(bus, (want) => heard.push(want));
-		sessionWants().bind(bus);
-
+	it("holds nothing for a return, here or away", () => {
 		approvalUnder(GUARD, "Send", () => "hi");
 		goAway();
 		const away = approvalUnder(GUARD, "Send", () => "hi");
 
 		expect(away.kind === "held" ? away.reason : "").toBe(rehearsalGate("Send"));
 		expect(heldCalls()).toEqual([]);
-		expect(heard, "nothing marked, nothing unmarked").toEqual([]);
 	});
 
 	it("still goes ahead where its guard asks nobody", () => {

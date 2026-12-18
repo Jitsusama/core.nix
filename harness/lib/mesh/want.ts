@@ -143,7 +143,11 @@ export interface Want {
 	 * list, bell and count of theirs. Read only of a question and a
 	 * blocked run, and only as `true`: an approval or a secret's ask
 	 * that says it is the want it is, shown as any other. Absent from
-	 * every other session's wants, and from older harnesses.
+	 * every other session's wants, and from older harnesses. It is its
+	 * session's own word, written by that session: a reader keeps a
+	 * want off the person's lists only where its own node says that
+	 * session's start was a rehearsal too, and shows it as any want
+	 * where the two disagree.
 	 */
 	readonly rehearsal?: true;
 }

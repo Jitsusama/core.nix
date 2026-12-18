@@ -19,6 +19,10 @@ import {
 	sentBackSaid,
 } from "../../../../extensions/away-workflow/settle-first.ts";
 import {
+	forgetNoPerson,
+	learnNoPerson,
+} from "../../../../lib/internal/session/no-person.ts";
+import {
 	forgetRehearsal,
 	learnRehearsal,
 	REHEARSAL_ENTRY,
@@ -71,10 +75,12 @@ const SAID: Entry = {
 
 beforeEach(() => {
 	forgetRehearsal();
+	forgetNoPerson();
 });
 
 afterEach(() => {
 	forgetRehearsal();
+	forgetNoPerson();
 });
 
 describe("a session learning whether it was started as a rehearsal", () => {
@@ -151,6 +157,19 @@ describe("a session learning whether it was started as a rehearsal", () => {
 
 		expect(log).toEqual([SAID]);
 		expect(told).toMatchObject({ message: { content: REHEARSAL_TOLD } });
+	});
+
+	// A start with no person is that and nothing more: its log and its
+	// session hear nothing of a rehearsal.
+	it("says and tells nothing where its start has no person", async () => {
+		await learnNoPerson(ROOM, async () => true);
+		const { fire, log } = loaded(async () => true);
+
+		await fire("session_start");
+		const told = await fire("before_agent_start");
+
+		expect(log).toEqual([]);
+		expect(told).toBeUndefined();
 	});
 
 	it.each([

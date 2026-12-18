@@ -87,7 +87,7 @@ describe("tally", () => {
 	// A rehearsal's asks reached nobody: counted apart, in no other count.
 	it("counts a rehearsal's asks apart, those raised and those held first", () => {
 		const both = tally(
-			[read, { ...read, rehearsal: true }],
+			[read, { ...read, rehearsal: 0 }],
 			Date.parse("2026-12-10"),
 			Date.parse("2026-12-12T01:00:00Z"),
 		);
@@ -100,6 +100,26 @@ describe("tally", () => {
 		expect(days.map((day) => day.rehearsal)).toEqual([0, 0, 0]);
 		expect(renderReport(both)).toContain(
 			"- Asks of rehearsals, which reached nobody and are in no count above: 5\n",
+		);
+	});
+
+	// A node that answered late: what the log asked before it said so
+	// stood on his list, and is his in every count.
+	it("counts as his what a log asked before it said it was a rehearsal", () => {
+		const at = Date.parse("2026-12-11T12:00:00Z");
+		const late = tally(
+			[{ ...read, rehearsal: at }],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-12T01:00:00Z"),
+		);
+		const after = [...read.asks, ...read.heldFirst].filter(
+			(one) => one.at >= at,
+		).length;
+
+		expect(late.map((day) => day.rehearsal)).toEqual([0, after, 0]);
+		expect(late[0], "the day before it said so").toEqual(days[0]);
+		expect(late.reduce((sum, day) => sum + day.asks, 0)).toBe(
+			read.asks.filter((ask) => ask.at < at).length,
 		);
 	});
 
@@ -205,7 +225,7 @@ describe("readSessions", () => {
 		expect(
 			reads.map((one) => [one.asks.length, one.rehearsal ?? false]),
 		).toEqual([
-			[1, true],
+			[1, Date.parse("2026-12-09T11:00:00Z")],
 			[1, false],
 		]);
 	});

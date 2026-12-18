@@ -13,13 +13,14 @@
  *   reads to keep it off every list, bell and count of theirs
  *   ({@link saidOfStart}). The mark is on those two kinds and no
  *   other, since they are words only.
- * - What releases something is refused as it is laid, never marked:
- *   an approval and a secret's ask ({@link rehearsalGate}). Every
- *   other road to the person, a look, a to-do, a landing, the bell, a
- *   row held for their word, is refused as it is where a start has no
- *   person ({@link reachesNoPerson}, {@link unreachedRefusal}), so one
- *   road is rehearsed and nothing comes by another. An approval said
- *   all the same is said to nobody.
+ * - What releases something is refused as it is laid, never marked
+ *   ({@link rehearsalGate}): an approval, a secret's ask, and an act
+ *   or a close held for their word. Every other road to the person, a look, a to-do, a question
+ *   parked for their return, a landing's place on their list, a
+ *   notice on their desktop and the bell, is refused or left out
+ *   ({@link reachesNoPerson}, {@link unreachedRefusal}), so one road
+ *   is rehearsed and nothing comes by another. An approval said all
+ *   the same is said to nobody.
  *
  * Read from the node and from nothing else, as no-person.ts reads its
  * word and for its reason: no variable, flag, tool or word of the
@@ -31,9 +32,9 @@
  *
  * Learnt as no-person.ts learns its word and kept apart from it, each
  * in a slot of its own, so a copy loaded over an older one keeps what
- * that one learnt. A start its node says has no person is refused
- * everything there, whatever it says of a rehearsal: its wants are
- * said to nobody.
+ * that one learnt. A start its node says has no person is no
+ * rehearsal, whatever its node says of one: it is refused everything
+ * there and nothing here changes it.
  */
 
 import { hosted, sessionSlot } from "../../core/session/index.ts";
@@ -65,7 +66,7 @@ export const REHEARSAL_ENTRY = "session-rehearsal";
 
 /** What a rehearsal is told as it starts. */
 export const REHEARSAL_TOLD =
-	"This session's node says it was started as a rehearsal: it runs the road an ask takes to the person, and nothing it asks reaches one. Ask as you would: a question, a `Needs you:` line and a run ended `Blocked:` are each said as a rehearsal's want, which no list, bell or count of the person's shows, and whoever started the rehearsal answers. An approval and a secret's ask are refused, since each releases something; so are a look, a to-do, a landing's line for the person and a row held for their word. What this work truly needs, send as a finding to the cell that asked for it, or with none to need (mesh_send to: need, about: what it is about).";
+	"This session's node says it was started as a rehearsal: it runs the road an ask takes to the person, and nothing it asks reaches one. Ask as you would: a question, a `Needs you:` line and a run ended `Blocked:` are each said as a rehearsal's want, which no list, bell or count of the person's shows, and whoever started the rehearsal answers. An approval, a secret's ask and an act or a close held for the person's word are refused, since each releases something; so are a look and a to-do, and a question nobody answers is taken down, never kept for the person. What this work truly needs, send as a finding to the cell that asked for it, or with none to need (mesh_send to: need, about: what it is about).";
 
 /** What a refused `what` says: that it reaches nobody, and where a need goes. */
 export function rehearsalSaid(what: string): string {
@@ -140,9 +141,12 @@ export function learnRehearsal(
 	return asking;
 }
 
-/** Whether this session was started as a rehearsal, once learnt. */
+/**
+ * Whether this session was started as a rehearsal, once learnt. Never
+ * where its start has no person, which is that and nothing more.
+ */
 export function rehearsalHere(): boolean {
-	return !hosted() && learnt().rehearsal;
+	return !hosted() && learnt().rehearsal && !noPersonHere();
 }
 
 /** Forget what was learnt, for a test. */
@@ -157,7 +161,7 @@ export function forgetRehearsal(): void {
 /**
  * Whether nothing this session lays for the person beside an ask may
  * reach one: it was started with no person, or as a rehearsal. Read
- * by each road that is refused the same in both.
+ * by each road that is left out the same in both.
  */
 export function reachesNoPerson(): boolean {
 	return noPersonHere() || rehearsalHere();

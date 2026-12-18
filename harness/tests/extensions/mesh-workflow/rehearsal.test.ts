@@ -1,20 +1,21 @@
 /**
  * The mesh's two roads to the person, `mesh_wait` and `show_person`,
  * in a session started as a rehearsal: refused before anything is
- * kept, as where a start has no person; and what `mesh_groups` says
- * of a peer whose want is a rehearsal's.
+ * kept, as where a start has no person; and a rehearsal's landing,
+ * which its repository's network hears and no list of the person's
+ * keeps.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { wantsText } from "../../../extensions/mesh-workflow/tools/groups.ts";
 import { registerTools } from "../../../extensions/mesh-workflow/tools.ts";
+import { SESSION_LANDED } from "../../../lib/internal/session/landings.ts";
 import {
 	forgetRehearsal,
 	learnRehearsal,
 	REHEARSAL,
 } from "../../../lib/internal/session/rehearsal.ts";
-import type { Presence } from "../../../lib/mesh/presence.ts";
+import { ownPresence, sentOut, startSession } from "./support/mesh.ts";
 
 interface Tool {
 	name: string;
@@ -93,34 +94,34 @@ describe("the mesh's roads to the person in a rehearsal", () => {
 	});
 });
 
-describe("the peers mesh_groups says wait on their person", () => {
-	const since = "2026-12-18T16:00:00.000Z";
-	/** A peer whose presence says a question, with `more` on the want. */
-	const waiting = (address: string, more: object = {}) =>
-		({
-			session: `session-${address}`,
-			addresses: [address],
-			wants: {
-				id: `question@${since}`,
-				kind: "question",
-				since,
-				said: "Which scope?",
-				...more,
-			},
-		}) as unknown as Presence;
+describe("a landing of a session started as a rehearsal", () => {
+	const page = "https://github.com/acme/widgets/pull/7";
+	const merged = {
+		at: "2026-12-18T16:00:00.000Z",
+		ref: "widgets#7",
+		what: "Count the Widgets Twice",
+		person: "The count is right.",
+		url: page,
+	};
+	/** The landings this session's presence keeps for its person's list. */
+	const listed = () => ownPresence()?.landings?.map((one) => one.ref) ?? [];
 
-	it("names a peer whose want is its person's, and none whose want is a rehearsal's", () => {
-		const text = wantsText([
-			waiting("WCJQSG"),
-			waiting("P9R1KI", { rehearsal: true }),
-		]);
+	// The control: any other session's landing is kept for the list.
+	it("is kept in the presence of a session that is none", async () => {
+		forgetRehearsal();
+		const { emit } = await startSession();
 
-		expect(text).toContain("Waiting on their person:");
-		expect(text).toContain("WCJQSG: asked");
-		expect(text).not.toContain("P9R1KI");
+		emit(SESSION_LANDED, merged);
+
+		expect(listed()).toEqual(["widgets#7"]);
 	});
 
-	it("says no such section where only a rehearsal waits", () => {
-		expect(wantsText([waiting("P9R1KI", { rehearsal: true })])).toBe("");
+	it("is told to its repository's network and kept on no list", async () => {
+		const { emit } = await startSession();
+
+		emit(SESSION_LANDED, merged);
+
+		expect(sentOut().map((note) => note.to)).toEqual([["#repo/widgets"]]);
+		expect(listed()).toEqual([]);
 	});
 });
