@@ -12,10 +12,9 @@
 #                                 hands on as SSH_ORIGINAL_COMMAND
 #   second-copy check SETTINGS    fail where an ask found something
 #                                 wrong, or the newest copy is stale
-#   second-copy status SETTINGS   what the keeper holds, the roots the
-#                                 newest copy carried and left out, each
-#                                 with its bytes, and what a restore
-#                                 waits on
+#   second-copy status SETTINGS   what the keeper holds, what the newest
+#                                 copy carried and left out, and what a
+#                                 restore waits on
 #   second-copy restore SETTINGS PATH INTO
 #                                 ask for PATH out of the newest copy
 #                                 holding it, into the new folder INTO
@@ -55,13 +54,12 @@
 # A copy is made of roots: what the settings name, and by the plain rule
 # what lies at the top of the home. Each is weighed as tar would write
 # it, opening no file, and one past a root's bound is not carried whole:
-# a file is left out, and a folder is taken apart, as many folders down
-# as the settings say, so each entry in it is weighed as a root of its
-# own. A copy takes the list of what it carried and what it left out
-# along, each root with its bytes, and `status` says the newest copy's.
-# A file named as a root is in a differential only where it changed
-# since the full, so a full is made anew where the roots are chosen
-# otherwise than when the last was made.
+# a file is left out, and a folder is taken apart as far down as the
+# settings say, losing only the entries themselves past the bound. A
+# copy takes along the list of what it carried and left out, with the
+# bytes of each, which `status` says and the keeper is never told. A
+# full is made anew where the roots are chosen otherwise than when the
+# last was made (chosen_by).
 #
 # serve ends 0 when it answered, 1 when something is wrong and 64 when
 # asked in words it doesn't take; check ends 1 while something is wrong.
@@ -169,10 +167,11 @@ fi
 
 # What is wrong, kept where check reads it: `kept` for what the keeper
 # holds, cleared by the next ask that finds it right, and `fetch` for a
-# copy that couldn't be made, cleared once one is kept.
+# copy that couldn't be made, cleared once one is kept. $3 goes to check
+# alone: the keeper hears what is said, and a home's paths stay here.
 wrong() {
   say "$2"
-  echo "$2" >"${state}/wrong-$1"
+  echo "$2${3:+ $3}" >"${state}/wrong-$1"
   exit 1
 }
 
@@ -233,25 +232,28 @@ resting() {
 # What tar would write for a root, read without opening a file: tar reads
 # no contents for an archive that is /dev/null. In blocks of 512 bytes
 # and less the two that close every archive, so it is what the root adds
-# to a copy, the entries of a folder sum to the folder less its own
-# block, and what the patterns leave out whole measures nothing.
+# to a copy, and what the patterns leave out whole measures nothing. The
+# name is taken as it is spelled, a backslash in it being no escape.
+# What tar can't read, or an entry gone since it was listed, ends
+# nothing here: the copy's own tar fails on what it can't read.
 measured() {
   local written
-  written=$(tar --create --file=/dev/null --totals --blocking-factor=1 --anchored \
+  written=$(tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
     --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1 |
-    sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p')
+    sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p') || true
   echo "$((${written:-1024} - 1024))"
 }
 
 # One root and its bytes, as the lists of what a copy carried and left
-# out keep it: where status reads them, and where a refusal names them.
-weighed() { printf '%s\t%s\n' "$1" "$2"; }
+# out keep it, for status and a refusal to say on a terminal: a name
+# holding a tab, the end of a line or another mark that is no letter is
+# listed with a ? for each, and the copy itself takes the name as it is.
+weighed() { printf '%s\t%s\n' "$1" "${2//[[:cntrl:]]/?}"; }
 
 # Such a list as it is said, a root a line, the largest first and the
-# first $2 of them where it is given. Each line is this shell's own: one
-# a child wrote reaches the journal once the child is gone, which then
-# can't name the unit it was said in, and a reader of the unit sees a
-# heading with nothing under it.
+# first $2 of them where it is given. Each line is this shell's own: a
+# child's reaches the journal once the child is gone, which then can't
+# name its unit, and the unit's reader sees a heading with nothing under.
 named() {
   local bytes root
   while IFS=$'\t' read -r bytes root; do
@@ -262,9 +264,9 @@ named() {
 # The bytes of such a list on its input, summed.
 summed() { awk -F '\t' '{ total += $1 } END { printf "%d\n", total }'; }
 
-# The list of what a copy carries as it is said: a folder taken apart
-# can hold thousands of entries, so the 40 largest roots are named and
-# the rest counted and summed.
+# The list of what a copy carries as it is said: the top of a home can
+# hold more than a reader wants a line each of, so the 40 largest roots
+# are named and the rest counted and summed.
 carried() {
   local roots most=40
   roots=$(wc -l <"$1")
@@ -274,39 +276,66 @@ carried() {
   fi
 }
 
-# Weighs the path $1, from the home down and $2 folders below the root
-# it is of, and lists it as carried or left out. A folder past a root's
-# bound is taken apart while it is no further down than the settings
-# say: each entry in it is weighed as a root of its own, so what is
-# small beside something large is carried, and only what is itself past
-# the bound is left out. The folder's own name, times and rights are
-# then no part of the copy, and a restore makes it anew.
-weigh() {
-  local path=$1 down=$2 bytes entry
-  bytes=$(measured "${path}")
-  # Nothing of it would be written: the patterns leave it out whole.
-  ((bytes > 0)) || return 0
-  if ((bytes <= root_most)); then
-    printf '%s\0' "${path}" >>"${work}/roots"
-    weighed "${bytes}" "${path}" >>"${work}/carried"
-    total=$((total + bytes))
-  elif ((down < root_depth)) && [[ -d ${home}/${path} && ! -L ${home}/${path} ]]; then
-    say "took apart ${path}: ${bytes} bytes, past a root's bound of ${root_most}"
-    while IFS= read -r -d '' entry; do
-      weigh "${path}/${entry}" "$((down + 1))"
-    done < <(find "${home}/${path}" -mindepth 1 -maxdepth 1 -printf '%f\0' | sort -z)
-  else
-    say "left out ${path}: ${bytes} bytes, past a root's bound of ${root_most}"
-    weighed "${bytes}" "${path}" >>"${work}/left-out"
-  fi
+# Leaves the path $1 out of the copy, with its bytes $2: listed where
+# status reads it, and named, as it is spelled and from the home down,
+# where the copy's tar passes it by.
+left_out() {
+  weighed "$2" "$1" >>"${work}/left-out"
+  printf '%s\0' "$1" >>"${work}/past"
 }
 
-# The roots a copy holds, NUL-ended in ${work}/roots, and their size in
-# ${work}/total. What is past a root's bound is left out and said, a
-# folder past it taken apart first. Each root is listed with its bytes
-# as tar measured it, in ${work}/carried or ${work}/left-out, which the
-# copy takes along as its own once it is made and status reads once it
-# is counted.
+# Takes the folder $1 apart, which is past a root's bound and whose
+# entries are $2 folders below their root: each entry itself past the
+# bound is left out, a folder among them taken apart in its turn while
+# it is no further down than the settings say, and the bytes left out
+# are added to ${left}. A file is weighed by its length first, so that
+# only a folder, or a file near the bound, costs a tar of its own.
+apart() {
+  local folder=$1 down=$2 kind size entry bytes
+  while IFS=/ read -r -d '' kind size entry; do
+    [[ ${kind} == d ]] || ((size + 65536 > root_most)) || continue
+    bytes=$(measured "${folder}/${entry}")
+    ((bytes > root_most)) || continue
+    if [[ ${kind} == d ]] && ((down < root_depth)); then
+      apart "${folder}/${entry}" "$((down + 1))"
+    else
+      left_out "${folder}/${entry}" "${bytes}"
+      left=$((left + bytes))
+    fi
+  done < <(find "${home}/${folder}" -mindepth 1 -maxdepth 1 -printf '%y/%s/%f\0')
+}
+
+# Weighs the root $1, from the home down, and lists it as carried or
+# left out. One past a root's bound is left out where it is a file, or
+# where the settings take no folder apart; a folder is otherwise taken
+# apart, and stays one root less what was left out of it. Tar is never
+# handed an entry of it by name: a file so named is in a differential
+# only where it changed since the full, and one that came to its place
+# unchanged, in a folder moved there, would be in neither copy.
+weigh() {
+  local root=$1 bytes left=0
+  bytes=$(measured "${root}")
+  # Nothing of it would be written: the patterns leave it out whole.
+  ((bytes > 0)) || return 0
+  if ((bytes > root_most)); then
+    if ((root_depth == 0)) || [[ ! -d ${home}/${root} || -L ${home}/${root} ]]; then
+      left_out "${root}" "${bytes}"
+      return 0
+    fi
+    apart "${root}" 1
+  fi
+  printf '%s\0' "${root}" >>"${work}/roots"
+  weighed "$((bytes - left))" "${root}" >>"${work}/carried"
+  total=$((total + bytes - left))
+}
+
+# The roots a copy holds, NUL-ended in ${work}/roots, what is left out
+# from within them, NUL-ended in ${work}/past, and their size in
+# ${work}/total. ${work}/carried lists each root with the bytes of it
+# that are carried and ${work}/left-out what is left out, which the copy
+# takes along once it is made and status reads once it is counted. The
+# keeper, which may be unable to read the copy, is told how much was
+# left out and no name.
 gather() {
   local root entry total=0 root_most root_depth
   local -a candidates
@@ -322,12 +351,16 @@ gather() {
     done
   fi
   : >"${work}/roots"
+  : >"${work}/past"
   : >"${work}/carried"
   : >"${work}/left-out"
   for root in "${candidates[@]}"; do
     [[ -e ${home}/${root} ]] || continue
-    weigh "${root}" 0
+    weigh "${root}"
   done
+  if [[ -s ${work}/left-out ]]; then
+    say "left out $(wc -l <"${work}/left-out") entries past a root's bound of ${root_most}, $(summed <"${work}/left-out") bytes in all, which status on ${machine} names"
+  fi
   echo "${total}" >"${work}/total"
 }
 
@@ -374,13 +407,14 @@ count_pending() {
     grep -qF "\"${old}\"" "${work}/kept" || rm -f "${state}/signatures/${old}.sig"
   done < <(jq -r .name "${kept}")
   mv "${pending}.sig" "${state}/signatures/${name}.sig"
-  cp "${work}/kept" "${kept}.new"
-  mv "${kept}.new" "${kept}"
-  # What status says of the newest copy is this one's from here on. A
-  # copy made by a second-copy from before a copy took its lists along
-  # has none, and the list that one laid as it gathered is this copy's.
+  # What status says of the newest copy is this one's from here on, laid
+  # before the copy is listed, so a run stopped between the two lays
+  # them again. A copy an older second-copy made took no lists along,
+  # and the list that one laid as it gathered stays this copy's.
   [[ ! -e ${pending}.carried ]] || mv "${pending}.carried" "${state}/carried"
   [[ ! -e ${pending}.left-out ]] || mv "${pending}.left-out" "${state}/left-out"
+  cp "${work}/kept" "${kept}.new"
+  mv "${kept}.new" "${kept}"
   forget_pending
   rm -f "${state}/wrong-fetch"
   say "${keeper} holds ${name}, a ${kind} copy, as it was sent"
@@ -411,15 +445,15 @@ check_lost() {
   rm -f "${state}/wrong-lost"
 }
 
-# What chooses a copy's roots, as one sum: the settings that name them
-# and the way this program reads those, counted up by whatever change to
-# it has the same settings name other roots. A differential holds a
-# file named as a root only where it changed since the full, as tar
-# reads one, so a file that became a root since, by a setting or by a
-# folder being taken apart that was left out whole, would be in neither
-# copy while status said it was carried: a full made under another sum
-# is replaced by a new full, and no differential is made against it. A
-# full from before a copy kept its sum is such a one.
+# What chooses a copy's roots and what is left out of them, as one sum:
+# the settings that say so and the way this program reads them, counted
+# up by any change that has the same settings carry other files. A
+# differential holds a file only where tar finds it changed since the
+# full, or in a folder new since, so a file the settings newly bring
+# in, as one a pattern no longer leaves out or the files of a folder
+# newly taken apart, would be in neither copy while status said its
+# root was carried. A full made under another sum, or before a copy
+# kept one, is so replaced by a new full.
 chosen_by() {
   jq -cS '{way: 1, roots, plain, leaveOut, without, rootMost, rootDepth}' "${settings}" |
     sha256sum | cut -d' ' -f1
@@ -468,9 +502,13 @@ owed() {
     local full_stamp=${full_name%-full.tar.zst.age}
     name=${name}-on-${full_stamp##*-}.tar.zst.age
   fi
+  # With what chose its roots, and the bound and the depth they were
+  # weighed by, which status words what it left out with.
   jq -cn --arg name "${name}" --arg kind "${kind}" --argjson at "${now}" --arg chosen "${chosen}" \
     --argjson room "$(sed -n 's/^room //p' "${work}/holds" | head -n 1 | grep . || echo 0)" \
-    '{name: $name, kind: $kind, at: $at, room: $room, chosen: $chosen}' >"${pending}.json"
+    --argjson most "$(setting .rootMost)" --argjson depth "$(setting .rootDepth)" \
+    '{name: $name, kind: $kind, at: $at, room: $room, chosen: $chosen, rootMost: $most, rootDepth: $depth}' \
+    >"${pending}.json"
   echo "owed ${name}"
 }
 
@@ -478,10 +516,17 @@ owed() {
 # and its signature for the asks that follow. The keeper reads the sum
 # for itself and takes the copy only where the signature is over it.
 fetch() {
-  local name=$1 list=${work}/list.snar rate recipient total room sha bytes key written
-  local -a seal=(age --encrypt) pace=(cat) ended
+  local name=$1 list=${work}/list.snar rate recipient total room sha bytes key written passed
+  local -a seal=(age --encrypt) pace=(cat) past=() ended
   if [[ $(of_pending .name) != "${name}" || -n $(of_pending .sha256) ]]; then
     say "${name} is not the copy owed; ask owed again"
+    exit 1
+  fi
+  # The roots are gathered now by the settings as they are now, and the
+  # copy was owed, as a full or on one, by the settings as they were.
+  if [[ $(of_pending .chosen) != "$(chosen_by)" ]]; then
+    forget_pending
+    say "the roots are chosen otherwise than when ${name} was owed; ask owed again"
     exit 1
   fi
   date +%s >>"${state}/begun"
@@ -495,7 +540,8 @@ fetch() {
   total=$(<"${work}/total")
   if ((total > $(setting .fullMost))); then
     forget_pending
-    wrong fetch "the roots hold ${total} bytes, past a full copy's bound of $(setting .fullMost); nothing sent. The roots, the largest first:$(carried "${work}/carried" | sed 's/^ //' | paste -sd, -)"
+    wrong fetch "the roots hold ${total} bytes, past a full copy's bound of $(setting .fullMost), so nothing is sent and no copy is made until they fit: raise fullMost, with the keeper's room for it, or say what need not be copied in leaveOut or without. second-copy check on ${machine} names the roots." \
+      "The roots, the largest first:$(carried "${work}/carried" | sed 's/^ //' | paste -sd, -)"
   fi
   room=$(of_pending .room)
   if ((total > room)); then
@@ -510,6 +556,9 @@ fetch() {
   done < <(setting '.recipients[]')
   rate=$(setting '.rate // empty')
   [[ -z ${rate} ]] || pace=(pv --quiet --rate-limit "${rate}")
+  while IFS= read -r -d '' passed; do
+    past+=("--exclude=${passed}")
+  done <"${work}/past"
   mkfifo "${work}/summed" "${work}/counted"
   sha256sum <"${work}/summed" >"${work}/sum.out" &
   local summing=$!
@@ -519,8 +568,12 @@ fetch() {
   # Leaving out is by pattern from a root's own name down, which tar does
   # unasked for what it leaves out; asking for patterns outright would make
   # one of every root's name too, and tar then lists no folder it saw.
+  # What is past a root's bound within a root is left out by its name as
+  # it is spelled, no mark in it a pattern's, and whatever lies under it:
+  # a word each, since tar reads a file of them by the line, which a
+  # name can hold the end of.
   tar --create --file=- --listed-incremental="${list}" --anchored \
-    --exclude-from="${work}/without" --directory="${home}" \
+    --exclude-from="${work}/without" --no-wildcards "${past[@]}" --directory="${home}" \
     --null --files-from="${work}/roots" 2>"${work}/tar.err" |
     zstd -3 -T1 -q |
     "${seal[@]}" |
@@ -680,7 +733,7 @@ check() {
 }
 
 status() {
-  local now name kind bytes at
+  local now name kind bytes at most depth
   now=$(date +%s)
   if [[ ! -s ${kept} ]]; then
     echo "${keeper} has fetched no copy yet."
@@ -692,15 +745,18 @@ status() {
     echo "${keeper} last asked $(((now - $(<"${state}/asked")) / 60)) minutes ago."
   fi
   # Of the newest copy counted, and of what was whole in each root as it
-  # was made: a differential's own bytes are what moved since its full,
-  # and reading the two back gives these. What is left out is past a
-  # root's bound each, so few, and all of it is named.
+  # was made: a differential's own bytes are what moved since its full.
+  # What is left out is past a root's bound each, so few, and all of it
+  # is named, by the bound and the depth that copy was weighed by; one
+  # made before a copy kept those is worded without them.
   if [[ -s ${state}/carried ]]; then
-    echo "The newest copy carried $(wc -l <"${state}/carried") roots of $(summed <"${state}/carried") bytes in all, each as tar writes it whole, before it is packed and sealed:"
+    echo "The newest copy carried $(wc -l <"${state}/carried") roots of $(summed <"${state}/carried") bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:"
     carried "${state}/carried"
   fi
   if [[ -s ${state}/left-out ]]; then
-    echo "Left out of it, each past a root's bound of $(setting .rootMost) bytes; a folder past it is taken apart $(setting .rootDepth) deep and no further:"
+    most=$(jq -rs 'last | .rootMost // empty' "${kept}")
+    depth=$(jq -rs 'last | .rootDepth // empty' "${kept}")
+    echo "Left out of the newest copy, each past a root's bound${most:+ of ${most} bytes}${depth:+; a folder past it is taken apart ${depth} deep and no further}:"
     named "${state}/left-out"
   fi
   if [[ -s ${state}/wanted.json ]]; then

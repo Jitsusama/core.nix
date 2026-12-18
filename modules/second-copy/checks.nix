@@ -29,28 +29,48 @@ let
       "someone-there"
     ];
   };
-  keeperMac = account (bareDarwin [ (alone keeps) ]);
-  # What a keeper's ask ends on, whichever ssh it asks by: the machine's
-  # one host key, then what the account adds for that machine, which
-  # can say no other key after it, ssh keeping the first it is given.
-  endsOnItsHostKey =
-    asks:
+  keeperMac = bareDarwin [ (alone keeps) ];
+  # The settings a keeper's account hands its program, whole, as the file
+  # it is run with: made here the way the module makes it, by its
+  # machine's own packages, so the two are one store path exactly where
+  # every word is the same. It asks by the ssh given, then by the
+  # machine's one host key, then with what the account adds for that
+  # machine, which comes after the key because ssh keeps the first
+  # value it is given of a setting.
+  handed =
+    machine: asksBy:
     let
-      last = lib.sublist (lib.length asks - 8) 8 asks;
-      known = lib.elemAt last 1;
+      inherit (machine) pkgs;
+      home = (account machine).home.homeDirectory;
     in
-    lib.head last == "-o"
-    && lib.hasPrefix "UserKnownHostsFile=/nix/store/" known
-    && lib.hasSuffix "-second-copy-a-machine-host-key" known
-    &&
-      lib.drop 2 last == [
-        "-o"
-        "GlobalKnownHostsFile=/dev/null"
-        "-o"
-        "StrictHostKeyChecking=yes"
-        "-l"
-        "someone-there"
-      ];
+    "${pkgs.writeText "second-copy-keeps-a-machine.json" (
+      builtins.toJSON {
+        machine = "a-machine";
+        from = "a-machine.local";
+        most = 8 * 1024 * 1024 * 1024;
+        signer = "ssh-ed25519 AAAAsigner";
+        folder = "${home}/.local/state/second-copy/a-machine";
+        key = "${home}/.ssh/second-copy-a-machine";
+        ssh = asksBy ++ [
+          "-o"
+          "BatchMode=yes"
+          "-o"
+          "ConnectTimeout=10"
+          "-o"
+          "ServerAliveInterval=30"
+          "-o"
+          "ServerAliveCountMax=4"
+          "-o"
+          "UserKnownHostsFile=${pkgs.writeText "second-copy-a-machine-host-key" "a-machine.local ssh-ed25519 AAAAhost\n"}"
+          "-o"
+          "GlobalKnownHostsFile=/dev/null"
+          "-o"
+          "StrictHostKeyChecking=yes"
+          "-l"
+          "someone-there"
+        ];
+      }
+    )}";
 in
 {
   # A Mac that keeps a machine's copies asks it each hour from a launchd
@@ -60,27 +80,24 @@ in
   # home network from a Mac (home.nix's asksBy).
   second-copy-is-fetched-by-a-mac =
     let
-      keep = keeperMac.jitsusama.second-copy.keeps.a-machine;
-      agent = keeperMac.launchd.agents.second-copy-keeps-a-machine;
+      agent = (account keeperMac).launchd.agents.second-copy-keeps-a-machine;
       starts = agent.config.ProgramArguments;
       # launchd's interval carries every field, null where none is said.
       each = lib.filterAttrs (_: said: said != null) (lib.head agent.config.StartCalendarInterval);
     in
     holds "second-copy-is-fetched-by-a-mac"
-      "a Mac's account that keeps a machine's copies doesn't ask it each hour at the minute named, with second-copy-keep run and its settings, at the lowest priority and saying how each run went in ~/Library/Logs/second-copy-keeps-a-machine.log; or it asks by another ssh than Apple's /usr/bin/ssh with -F /dev/null, as the bare ssh nix builds, which reaches no machine of the home network from a Mac; or its ask doesn't go on with that ssh's words, then the machine's one host key and no other, then what the account adds for the machine."
+      "a Mac's account that keeps a machine's copies doesn't ask it each hour at the minute named, with second-copy-keep run and its settings, at the lowest priority and saying how each run went in ~/Library/Logs/second-copy-keeps-a-machine.log; or it asks by another ssh than Apple's /usr/bin/ssh with -F /dev/null, as the bare ssh nix builds, which reaches no machine of the home network from a Mac; or the settings its program is handed don't go on with that ssh's words, then the machine's one host key and no other, then what the account adds for the machine, or say another folder, key, bound or signer than the account does."
       (
-        lib.take 3 keep.ssh == [
-          "/usr/bin/ssh"
-          "-F"
-          "/dev/null"
-        ]
-        && lib.take (lib.length keep.ssh) keep.asks == keep.ssh
-        && lib.length keep.asks == lib.length keep.ssh + 8
-        && endsOnItsHostKey keep.asks
-        && agent.enable
+        agent.enable
         && lib.length starts == 3
         && lib.hasSuffix "/bin/second-copy-keep" (lib.head starts)
         && lib.elemAt starts 1 == "run"
+        &&
+          lib.elemAt starts 2 == handed keeperMac [
+            "/usr/bin/ssh"
+            "-F"
+            "/dev/null"
+          ]
         && lib.length agent.config.StartCalendarInterval == 1
         && each == { Minute = 7; }
         && agent.config.ProcessType == "Background"
@@ -115,11 +132,13 @@ in
   # key pinned to serve and to no shell, in a unit bounded in processor
   # and memory, and looks each hour at what the asks found; a Linux
   # account that keeps a machine's copies asks it each hour in the
-  # background, by the ssh nix builds, catching up on an hour slept
-  # through; one that names neither runs nothing and lets no key in. A
-  # folder past a root's bound is taken apart two folders down, which is
-  # what carries the small things beside a large folder where both lie
-  # in a folder that holds nothing else.
+  # background, by the ssh nix builds, which a Linux machine has no
+  # other than, catching up on an hour slept through; one that names
+  # neither runs nothing and lets no key in. A folder past a root's
+  # bound is taken apart two folders down, held here because it is a
+  # ruling and not a taste: one fewer and the small things beside a large
+  # folder are left out with it, where both lie in a folder that holds
+  # nothing else.
   second-copy-stays-in-the-background =
     let
       named = account (bareNixos [
@@ -137,29 +156,24 @@ in
           };
         })
       ]);
-      keeper = account (bareNixos [
+      keeper = bareNixos [
         self.nixosModules.workstation
         (alone keeps)
-      ]);
+      ];
       unnamed = account (bareNixos [
         self.nixosModules.workstation
         (alone { machine = "a-machine"; })
       ]);
       copy = named.jitsusama.second-copy;
       looks = named.systemd.user.services.second-copy.Service;
-      asks = keeper.systemd.user.services.second-copy-keeps-a-machine;
-      keep = keeper.jitsusama.second-copy.keeps.a-machine;
-      timer = keeper.systemd.user.timers.second-copy-keeps-a-machine.Timer;
+      asks = (account keeper).systemd.user.services.second-copy-keeps-a-machine;
+      timer = (account keeper).systemd.user.timers.second-copy-keeps-a-machine.Timer;
     in
     holds "second-copy-stays-in-the-background"
-      "second-copy answers its keeper outside background.slice, on more than one core or with no bound on its memory, or by a line that isn't the keeper's key pinned to serve with no shell; or takes a folder past a root's bound apart other than two folders down; or its hourly look does more than check; or a Linux keeper asks outside background.slice, by another ssh than the one nix builds or with other than that ssh's words, the machine's one host key and what the account adds for the machine after it, counts a run that stood down as failed, misses an hour slept through or is restarted by a switch; or an account that names neither runs something or lets a key in."
+      "second-copy answers its keeper outside background.slice, on more than one core or with no bound on its memory, or by a line that isn't the keeper's key pinned to serve with no shell; or takes a folder past a root's bound apart other than two folders down; or its hourly look does more than check; or a Linux keeper asks outside background.slice, by another ssh than the one nix builds or with settings that don't go on with that ssh's words, the machine's one host key and what the account adds for the machine after it, counts a run that stood down as failed, misses an hour slept through or is restarted by a switch; or an account that names neither runs something or lets a key in."
       (
         copy.bounds.Slice == "background.slice"
         && copy.rootDepth == 2
-        && lib.head keep.ssh == "ssh"
-        && lib.take (lib.length keep.ssh) keep.asks == keep.ssh
-        && lib.length keep.asks == lib.length keep.ssh + 8
-        && endsOnItsHostKey keep.asks
         && copy.bounds.CPUQuota == "100%"
         && copy.bounds.IOSchedulingClass == "idle"
         && copy.bounds.MemoryMax == "3G"
@@ -169,7 +183,7 @@ in
         && named.systemd.user.timers.second-copy.Timer.Persistent
         && asks.Service.Slice == "background.slice"
         && asks.Service.SuccessExitStatus == "75"
-        && lib.hasPrefix "${program "second-copy-keep"} run " (toString asks.Service.ExecStart)
+        && toString asks.Service.ExecStart == "${program "second-copy-keep"} run ${handed keeper [ "ssh" ]}"
         && asks.Unit.X-RestartIfChanged == false
         && timer.OnCalendar == "*-*-* *:07:00"
         && timer.Persistent
