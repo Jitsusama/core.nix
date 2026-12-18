@@ -127,10 +127,8 @@ pub struct Said {
 
 /// Whether `count` is none, so an answer that leaves nothing out
 /// doesn't say so.
-// Serde hands a field by reference.
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde's signature")]
-const fn is_none(count: &usize) -> bool {
-    *count == 0
+fn is_none<T: Default + PartialEq>(count: &T) -> bool {
+    *count == T::default()
 }
 
 impl Said {
