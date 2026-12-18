@@ -5110,6 +5110,7 @@ fn run_link(
     // A folder the link is told itself stands; the rest are its node's,
     // or its own environment's where its node is from before the ask.
     let kept = kept_by_node(&socket, awaited, account)?;
+    let relays = kept.as_ref().is_some_and(|keeps| keeps.relays);
     let (held, parked, said, copies) = match kept {
         Some(keeps) => {
             here.steer.get_or_insert(keeps.steers);
@@ -5170,9 +5171,8 @@ fn run_link(
         lender: None,
         // Nor answers any gate, which only the node's own links answer.
         gates: None,
-        // Nor tells of other machines' sessions, which only the node's
-        // own links know whether to.
-        relays: false,
+        // And tells of other machines' sessions where its node relays.
+        relays,
         shown: None,
     };
     let proven = |far: &String| Proven {

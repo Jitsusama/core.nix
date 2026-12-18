@@ -6561,7 +6561,11 @@ Three seams shape a link:
   seldom link each other, so what a session on one says to a session
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
-  which link each other themselves. A stub is built field by field:
+  which link each other themselves. An end of a link another machine
+  dialled is a process of its own, and tells them where its node
+  answers that it relays (`Keeps`, The Socket): none where its node
+  is another's worker, or from before that word. A stub is built
+  field by field:
   `session`, of the `addresses` its session is judged by, 64 at most
   as a worker's refusal reads them, those no other session living,
   parked or woken goes by, which may be none, in upper case, each once

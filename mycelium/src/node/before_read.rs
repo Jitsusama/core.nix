@@ -34,8 +34,9 @@
 //!   ([`super::Shared::started_by`]).
 //! - `Returns` reads those sessions' rows
 //!   ([`super::Shared::returns_told`]).
-//! - `Keeps` says the folders the node was started with and the
-//!   name it was told the machine that keeps copies says, and
+//! - `Keeps` says the folders the node was started with, the name
+//!   it was told the machine that keeps copies says and whether it
+//!   relays, and
 //!   `Guarded` the networks it was started to guard: both worked
 //!   out as the node is made ([`super::folders_said`],
 //!   [`crate::guarded::Guards`]), and neither reads the store. An
