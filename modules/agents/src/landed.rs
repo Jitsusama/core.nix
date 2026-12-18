@@ -134,17 +134,18 @@ impl Reading {
         })
     }
 
-    /// What a daemon starting at `now`, in milliseconds, takes up: what
-    /// `path` keeps, else what the launcher kept under `shells`. The
+    /// What a daemon starting at `now`, the clock's milliseconds as it
+    /// gives them, takes up: what `path` keeps, else what the launcher
+    /// kept under `shells`. The
     /// first start to find no turn kept turns at `now` and keeps that,
     /// so a landing of no kind said before this daemon knew to read it
     /// as asking nothing stays where it rose, and no later start moves
     /// the turn. One it can't keep is journalled and turns again at the
     /// next start, which leaves in To Try what was said between.
-    pub fn starting(path: &Path, shells: &Path, now: i64) -> Self {
+    pub fn starting(path: &Path, shells: &Path, now: u128) -> Self {
         let mut kept = Self::read(path).unwrap_or_else(|| Self::from_shell(shells));
         if kept.quiet_from.is_none() {
-            kept.quiet_from = Some(now);
+            kept.quiet_from = Some(i64::try_from(now).unwrap_or(i64::MAX));
             if let Err(why) = kept.write(path) {
                 eprintln!("agents: can't keep {}: {why}", path.display());
             }
