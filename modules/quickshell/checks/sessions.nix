@@ -648,8 +648,12 @@ in
       ''
         # The talk line, read as text for where it tells the sessions it
         # took the keys and gave them back; the pacing case reads the
-        # launcher's card for the same.
+        # launcher's card for the same. And the other layers of the
+        # shell's that take his keys, each read for the same telling.
         cp ${../TalkLine.qml} talk-line-view.txt
+        cp ${../Polkit.qml} polkit-view.txt
+        cp ${../Askpass.qml} askpass-view.txt
+        cp ${../Picker.qml} picker-view.txt
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1
       ''
