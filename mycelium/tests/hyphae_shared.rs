@@ -32,8 +32,8 @@ struct Node(Child);
 
 impl Drop for Node {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // One that ended by itself is ended all the same.
+        let _ = self.0.kill().and_then(|()| self.0.wait());
     }
 }
 
