@@ -3,29 +3,20 @@
  * in one line with how many runs, and counted beside the sweep's lock.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	REFUSED_AGAIN,
 	refusedAgain,
 } from "../../../lib/core/work/sweep-refused-again.ts";
+import { namesUnder, scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("sweep-refused-again-");
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "sweep-refused-again-"));
-});
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = scratch();
 });
 
 /** A run's outcome that refused `refused` and kept `kept`. */
@@ -246,6 +237,6 @@ describe("a tree refused again", () => {
 	it("keeps no file where nothing was ever refused", () => {
 		refusedAgain(dir, run([]), at(6));
 
-		expect(existsSync(join(dir, REFUSED_AGAIN)), "its file").toBe(false);
+		expect(namesUnder(dir), "what its folder holds").toEqual([]);
 	});
 });

@@ -24,15 +24,9 @@
  * written says nothing, and the run ends as it would have.
  */
 
-import { randomBytes } from "node:crypto";
-import {
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { writeWhole } from "../../internal/write-whole.ts";
 import type { LeftTree, SweepOutcome } from "./sweep.ts";
 
 /** The file beside the sweep's lock that keeps the count. */
@@ -207,22 +201,15 @@ function isRefusal(one: unknown): one is Refusal {
  * where nothing is counted; whether that was done.
  */
 function write(file: string, counted: ReadonlyMap<string, Refusal>): boolean {
-	// A name of its own, so two sweeps' writes never share a part file.
-	const next = `${file}.${randomBytes(4).toString("hex")}`;
 	try {
-		if (counted.size === 0) {
-			rmSync(file, { force: true });
-			return true;
-		}
-		// A machine's first sweep counts before anything made the folder.
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(next, JSON.stringify(Object.fromEntries(counted)));
-		renameSync(next, file);
+		if (counted.size === 0) rmSync(file, { force: true });
+		// It makes the folder too, which a machine's first sweep counts
+		// before anything else has.
+		else writeWhole(file, JSON.stringify(Object.fromEntries(counted)));
 		return true;
 	} catch {
 		// A full disk or a folder gone: the count is lost, and a run
 		// that says a number it couldn't keep would say it wrong next.
-		rmSync(next, { force: true });
 		return false;
 	}
 }

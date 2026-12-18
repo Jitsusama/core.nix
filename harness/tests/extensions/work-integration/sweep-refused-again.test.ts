@@ -10,17 +10,22 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sweepAndLog } from "../../../extensions/work-integration/sweep.ts";
 
-const stand = vi.hoisted(() => ({
-	/** What the library's sweep answers, a run at a time. */
-	outcome: {} as object,
-}));
+const REFUSED = {
+	path: "/trees/w-kept/src",
+	why: "/trees/w-kept holds 6 commits no remote has, so it isn't removed. Push them, then release it again.",
+};
 
-// As the library's sweep does: it asks who claims what, once, as it runs.
+/** The trees the library's sweep is refused, a run at a time. */
+const swept = vi.hoisted(() => ({ refused: [] as object[] }));
+
 vi.mock("../../../lib/core/work/sweep.ts", () => ({
-	sweepEndedTrees: async (deps: { claims: () => Promise<unknown> }) => {
-		await deps.claims();
-		return stand.outcome;
-	},
+	sweepEndedTrees: async () => ({
+		taken: [],
+		refused: swept.refused,
+		kept: [],
+		dropped: [],
+		branches: [],
+	}),
 }));
 
 let root: string;
@@ -38,14 +43,9 @@ afterEach(() => {
 /** The sweep's own folder, where its log and its memories lie. */
 const work = () => join(root, "state", "pi", "agentic-harness.pi", "work");
 
-const REFUSED = {
-	path: "/trees/w-kept/src",
-	why: "/trees/w-kept holds 6 commits no remote has, so it isn't removed. Push them, then release it again.",
-};
-
 /** One sweep that was refused `refused`; what it told its journal. */
 async function sweepRefused(refused: (typeof REFUSED)[]): Promise<string[]> {
-	stand.outcome = { taken: [], refused, kept: [], dropped: [], branches: [] };
+	swept.refused = refused;
 	const told: string[] = [];
 	await sweepAndLog({
 		claimed: () => ({ held: [], untilSpent: [], claimedBy: new Map() }),
