@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{End, SESSIONS_MOST, ended, sound};
+use super::{End, SESSIONS_MOST, began, ended, sound};
 use crate::timings::{Act, Carry, Moved};
 
 /// When a carry was asked, and when it ended where its line says.
@@ -64,10 +64,10 @@ fn apart((asked, ended): Leg, at: jiff::Timestamp) -> jiff::SignedDuration {
 
 impl Legs {
     /// Takes what `carry` records among the carries read, a session
-    /// of it a leg: nothing of a line that is no carry's or names
-    /// anything unplainly.
+    /// of it a leg: nothing of a line that is no carry's, names
+    /// anything unplainly or is an order refused.
     pub(super) fn take(&mut self, carry: &Carry) {
-        if carry.record.act != Act::Carry || !sound(carry) {
+        if carry.record.act != Act::Carry || !sound(carry) || !began(carry) {
             return;
         }
         for moved in carry.sessions.iter().take(SESSIONS_MOST) {

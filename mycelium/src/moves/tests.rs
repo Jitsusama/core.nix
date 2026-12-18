@@ -56,6 +56,17 @@ fn line(by: &str, sessions: &[Value]) -> Value {
     })
 }
 
+/// The line of an order to carry [`QUEST`] from skiff to tern that
+/// was refused as its sessions were sought, naming `sessions`.
+fn refused(sessions: &[Value]) -> Value {
+    let mut refused = line("7KX2QD", sessions);
+    refused["failed"] = json!("find");
+    refused["ms"] = json!(40);
+    let steps = refused["steps"].as_array_mut().expect("its steps");
+    steps.truncate(1);
+    refused
+}
+
 /// The steps a move of the carry [`line`] and [`moved`] say keeps,
 /// in order, where its third step and its handover's fourth are
 /// named unplainly.
@@ -419,6 +430,21 @@ fn only_the_hours_carries_are_moves_and_only_a_files_newest() {
         ],
         "the last eight lines of a file laid, and a line no more than a minute ahead, oldest first"
     );
+}
+
+// An order refused as its sessions were sought told no session and
+// carried nothing, so the hour counts it neither as a move nor as
+// one that failed.
+#[test]
+fn an_order_that_failed_at_find_is_no_move() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let ran = line("node@skiff", &[moved("01b2")]);
+    let own = [carry(&refused(&[])), carry(&ran)];
+
+    let moves = moves(&own, dir.path(), "skiff");
+
+    let of: Vec<&str> = moves.iter().map(|one| one.of.as_str()).collect();
+    assert_eq!(of, ["01b2"], "only the carry that began is a move");
 }
 
 #[test]
