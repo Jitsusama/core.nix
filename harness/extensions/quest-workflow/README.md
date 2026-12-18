@@ -723,7 +723,9 @@ shipped and tested.
   and `pi-fence census` says it. Said with the id of a hypha
   whose session was begun fenced by default, it begins that
   session again with none, on its own conversation and log, from
-  its next start. A reopen, a start on another machine, a room
+  its next start. A reopen, a start on another machine, a room,
+  a machine whose declaration says pi fences itself
+  (`lib/internal/fence/fence-machine-says.ts`)
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.
