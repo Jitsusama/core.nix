@@ -507,8 +507,8 @@ impl<Out: Write> Window<Out> {
         square: (u16, u16),
         tell: Sender<Told>,
     ) -> io::Result<Self> {
-        let joined = Joined::start(&opens.words, room(columns, rows, square), hears(&tell, 0))?;
-        let recorded = Recorded::of(&opens.reach.node.socket);
+        let mut recorded = Recorded::of(&opens.reach.node.socket);
+        let joined = recorded.joins(0, &opens.words, room(columns, rows, square), &tell)?;
         let asks = reach::asking(opens.reach.clone(), answers(&tell));
         let looks = reach::looking(opens.reach.clone(), answers(&tell));
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
