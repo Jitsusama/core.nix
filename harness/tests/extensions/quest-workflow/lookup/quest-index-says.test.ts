@@ -4,40 +4,25 @@
  * so a reader of the list can say them where no session holds it.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { questsIn } from "../../../../extensions/quest-workflow/quest-index.ts";
+import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
-	clearDiscoveryCache,
-	discoverQuests,
-} from "../../../../lib/internal/quest/discovery/discovery.ts";
-import type { LivenessSnapshot } from "../../../../lib/internal/quest/sessions/session-liveness.ts";
-
-const MISSION = "QEST-20260101-MISSON";
-const CHILD = "QEST-20260101-CHILDQ";
-const OLD = "QEST-20260101-OLDONE";
-const MIDDLE = "QEST-20260101-MIDDLE";
+	CHILD,
+	listedIn,
+	MIDDLE,
+	MISSION,
+	OLD,
+	questAt,
+} from "./listed-quests.ts";
 
 let root: string;
 
-const nothingKnown: LivenessSnapshot = {
-	now: new Date("2026-01-02T00:00:00Z"),
-	activity: new Map(),
-	observations: new Map(),
-	conflicted: new Set(),
-};
-
-/** A quest's README; a quest unless its head says another kind. */
-function quest(id: string, head: string, body: string): void {
-	mkdirSync(join(root, id), { recursive: true });
-	const kind = /^kind: /m.test(head) ? "" : "kind: quest\n";
-	writeFileSync(
-		join(root, id, "README.md"),
-		`---\nid: ${id}\n${kind}priority: active\nrank: 1\nstarted: 2026-01-01\nupdated: 2026-01-01T03:00:00Z\n${head}\n---\n\n${body}\n`,
-	);
-}
+/** A quest's README in this case's folder. */
+const quest = (id: string, head: string, body: string): void =>
+	questAt(root, id, head, body);
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "quest-index-says-"));
@@ -69,7 +54,7 @@ describe("the quests the desktop lists", () => {
 			"# A child",
 		);
 
-		const listed = questsIn(discoverQuests(root).index, nothingKnown, root);
+		const listed = listedIn(root);
 		const stated = listed.find((entry) => entry.id === MISSION);
 		const unstated = listed.find((entry) => entry.id === CHILD);
 
@@ -94,7 +79,7 @@ describe("the quests the desktop lists", () => {
 		quest(MIDDLE, "status: active\nsplit-from: misson", "# Split off");
 		quest(OLD, "status: active", "# Asked by nobody it names");
 
-		const listed = questsIn(discoverQuests(root).index, nothingKnown, root);
+		const listed = listedIn(root);
 		const asker = (id: string) =>
 			listed.find((entry) => entry.id === id)?.asker;
 

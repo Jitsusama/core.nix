@@ -9,19 +9,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	keepOwnLine,
-	type OwnLine,
-} from "../../../../lib/internal/session/own-lines.ts";
+import type { OwnLine } from "../../../../lib/internal/session/own-lines.ts";
 import {
 	askingOf,
 	countAsking,
 } from "../../../../lib/internal/session/own-lines-asking.ts";
-
-const ALPHA = "019a0000-0000-7000-8000-0000abcd1234";
-const BRAVO = "019a0000-0000-7000-8000-0000dcba4321";
-const GATE = "QEST-20261211-GATE01";
-const PAGE = "QEST-20261211-PAGE02";
+import { ALPHA, BRAVO, GATE, keepSaid, PAGE } from "./own-line-kept.ts";
 
 /** Noon on a Friday, UTC. */
 const NOON = Date.UTC(2026, 11, 11, 12);
@@ -110,15 +103,9 @@ describe("the lines of a span, by what they ask", () => {
 		rmSync(join(folder, ".."), { recursive: true, force: true });
 	});
 
-	/** Keep a line said `at`, as the record's writer does. */
-	function said(at: number, words: string, given: Partial<OwnLine> = {}): void {
-		const why = keepOwnLine(
-			folder,
-			{ at, session: ALPHA, machine: "kestrel", words, how: "typed", ...given },
-			"UTC",
-		);
-		expect(why, "the line was kept").toBeUndefined();
-	}
+	/** Keep a line said `at` in this case's record. */
+	const said = (at: number, words: string, given?: Partial<OwnLine>): void =>
+		keepSaid(folder, at, words, given);
 
 	it("are counted a kind each, under the hypha whose session was asked", () => {
 		said(NOON, "where are we at", { quest: GATE });

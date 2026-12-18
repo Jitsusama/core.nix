@@ -7,10 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	keepOwnLine,
-	type OwnLine,
-} from "../../lib/internal/session/own-lines.ts";
+import type { OwnLine } from "../../lib/internal/session/own-lines.ts";
 import {
 	type AskedPlaces,
 	askedOfDay,
@@ -19,12 +16,14 @@ import {
 	dayIn,
 } from "../../scripts/asks-of-cells.ts";
 import { notHeld, wordsOf } from "../../scripts/counts-shared.ts";
+import {
+	BRAVO,
+	GATE,
+	keepSaid,
+	PAGE,
+} from "../lib/internal/session/own-line-kept.ts";
 
 const DAY = "2026-12-11";
-const ALPHA = "019a0000-0000-7000-8000-0000abcd1234";
-const BRAVO = "019a0000-0000-7000-8000-0000dcba4321";
-const GATE = "QEST-20261211-GATE01";
-const PAGE = "QEST-20261211-PAGE02";
 
 /** Noon of the day, UTC. */
 const NOON = Date.parse(`${DAY}T12:00:00Z`);
@@ -45,15 +44,9 @@ describe("a machine's day of lines that ask a cell where it stands", () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	/** Keep a line said `at`, as the record's writer does. */
-	function said(at: number, words: string, given: Partial<OwnLine> = {}): void {
-		const why = keepOwnLine(
-			places.lines,
-			{ at, session: ALPHA, machine: "kestrel", words, how: "typed", ...given },
-			"UTC",
-		);
-		expect(why, "the line was kept").toBeUndefined();
-	}
+	/** Keep a line said `at` in this case's record. */
+	const said = (at: number, words: string, given?: Partial<OwnLine>): void =>
+		keepSaid(places.lines, at, words, given);
 
 	/** The day's lines: three that ask, of two hyphae and of none, and one that asks nothing. */
 	function aDay(): void {

@@ -53,12 +53,10 @@ import {
 import { questAddress } from "../lib/mesh/address.ts";
 import type { Counted, LeftOut } from "./counts-shared.ts";
 import { nodesRealm } from "./runs-by-pair.ts";
+import type { AskMachine, Listed, ReadOf } from "./waits-of-realm.ts";
 import {
-	type AskMachine,
 	amount,
 	gaveNone,
-	type Listed,
-	type ReadOf,
 	readEach,
 	readyHere,
 	rowsIn,
