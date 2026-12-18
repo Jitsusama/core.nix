@@ -12817,6 +12817,19 @@ runs only words <machine> declares: ask the act alone, as
 `mycelium act NAME --on <machine>` ``. `--stranger` goes beside
 `--commit` and `--input` as it goes beside a command alone.
 
+A stranger's run that names no commit begins in a scratch its
+machine makes for it alone, `stranger.<the nanosecond it began>`
+in the hyphae's scratch, whose `tmp` it is told as its temporary
+folder and begins in whatever folder it named: never the scratch
+of the hypha it names, nor the one kept for the machine that asked,
+where a later run of the person's own code begins. That scratch is removed whole as the run ends, before
+its asker reads how, and one a node that stopped mid-run left goes
+as the next stranger's run begins there. A machine that keeps no
+scratch refuses it: ``<machine> keeps no scratch to begin a
+stranger's run in, so nothing ran; ask it on a machine that keeps
+one, and say the lack here as a finding``. One at a commit begins
+in the folder its commit was laid in, as any run at a commit does.
+
 The machine that runs it reads its repositories from the declaration
 only root writes, as it reads its acts: `"repositories": {"<name>":
 {"lays": [words], "says": "a line", "others_push": true}}`, `says`
