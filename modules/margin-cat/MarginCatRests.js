@@ -382,6 +382,52 @@ function fewest(passes, most) {
     return holds;
 }
 
+// How much of a plan is made in one turn of the shell's main thread, which hears
+// Joel's keys: sixty hundreds of pixels of way (costs()), some 15 ms in a lab VM
+// (E6N55C, 2026-12-18: "no one stretch of his planning over a frame"; a slow walk of
+// hers took a tenth of a second whole, a way round a stack more). A plan cut short
+// is thrown LATER and made on a frame on from what it keeps, for her as she was at
+// its first turn while that's no older than STALE ms.
+const ROOM = 60;
+const STALE = 500;
+const LATER = { later: true };
+
+// What a way from so far out costs a plan's turn: one for each hundred pixels begun.
+function costs(from) {
+    return 1 + Math.floor(from / 100);
+}
+
+// What a plan keeps from turn to turn: what it `made`, by name, and its `room` left.
+function plans(room) {
+    return { made: {}, room };
+}
+
+// What a plan `holds` under `name`: made now where it isn't kept yet and there's room
+// for its `cost` (a way's, costs()); LATER is thrown where there isn't.
+function kept(holds, name, make, cost) {
+    if (!(name in holds.made)) {
+        if (holds.room < cost) {
+            throw LATER;
+        }
+        holds.room -= cost;
+        holds.made[name] = make();
+    }
+    return holds.made[name];
+}
+
+// What a turn at `now`, in ms, plans with for what the ledge `wants` and her `chase`:
+// what the turn before `held` where it was cut short on the same want, her chase as
+// it was then and all it made, with a turn's room again; else anew. Made over the
+// turns it takes, a plan is for her as she was at its first, so it's shown that much
+// behind her, never ahead: a frame for most, a third of a second for the longest.
+function slices(held, wants, chase, now) {
+    const same = held !== null && held.wants === wants && now - held.at < STALE;
+    const sliced = same ? held : { wants, chase, at: now, memo: plans(ROOM), cuts: -1 };
+    sliced.memo.room = ROOM;
+    sliced.cuts += 1;
+    return sliced;
+}
+
 // It stands with its bag on and watches her go, `frames` long, its tail
 // wagging now and then so it's never a dead hold (halts()), LOOKS frames
 // stood between the wags of a long wait.

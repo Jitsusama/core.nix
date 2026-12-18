@@ -1186,6 +1186,10 @@ ShellRoot {
                                     seen.some(on => /Springing/.test(on.pose)),
                                     seen[seen.length - 1].up, ledge.lie.length],
                                 [0, true, true, false, 0, 2]);
+                            expect("and by now a plan of his was cut short at a turn's room "
+                                + "and made on a frame later, the thread that hears Joel's "
+                                + "keys let go between (E6N55C, 2026-12-18)",
+                                ledge.cutShort > 0, true);
                             MarginSays.letters = 0;
                             until("gone from the middle stack", () => ledge.showing === null
                                 && !ledge.up, chainsOn);

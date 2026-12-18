@@ -421,7 +421,14 @@ wagging now and then. How long it stands is found by halving between
 none and her whole walk, each way made once (`Rests.fewest`, in
 `Follows.paces` and `Leaps.bides`): tried four frames at a time, a long
 slow walk of hers held the shell's main thread nine seconds on his
-laptop (2026-12-18), and two cases count the tries. Once she has sat it gallops to 64 pixels short of
+laptop (2026-12-18), and two cases count the tries. No plan holds that
+thread, which hears his keys, a frame: a turn of it makes sixty hundreds
+of pixels of way at the most (`Rests.ROOM`, `Rests.kept`), a plan cut
+short there is made on next frame from what it keeps (`Rests.slices`, the
+ledge's `slice`), and it's shown when whole, for her as she was at its
+first turn: behind her by the frames it took, seven for a slow walk or a
+way round a stack, never ahead (E6N55C, 2026-12-18: "no one stretch of
+his planning over a frame"). Once she has sat it gallops to 64 pixels short of
 its stop, no pile lying there yet. It gallops once in a run: of closing
 first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only

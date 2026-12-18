@@ -280,9 +280,11 @@ function clears(to, letters, waited) {
 // has set off for another window, to go `after`. `at` gives the
 // theme's `slowdown` and how far out her top `ends` on the pile's side
 // and how far `back` on her other. Its `steps` in turn, when it `ends`,
-// in ms, and how the ledge stands once they're `done`.
+// in ms, and how the ledge stands once they're `done`; or Rests.LATER
+// thrown where `at.plans` has no room left this turn (Rests.slices).
 function shows(from, wanted, at) {
-    const to = Object.assign(Mail.script(from, at), { chase: at.chase ?? null });
+    const to = Object.assign(Mail.script(from, at),
+        { chase: at.chase ?? null, plans: at.plans ?? Rests.plans(Infinity) });
     const { now } = to;
     const here = now.puppy !== null;
     if (!here) {

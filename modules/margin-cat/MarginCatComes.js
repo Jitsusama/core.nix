@@ -104,21 +104,25 @@ function trails(to, chase) {
     const bears = Boolean(chase.waited);
     const tick = Trots.TICK * to.slow;
     const end = Rounds.ended(to, 1);
-    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
-        sits: Math.max(0, chase.left / tick) };
     // Its jump is counted from where it's whole past the screen's edge.
     const edge = end.past + Math.max(0, end.gap);
     const gaps = end.gap > 0 ? [{ from: end.past, to: edge }] : [];
+    // Each way is made once and kept where its plan is cut short (Rests.kept).
+    to.plans = to.plans ?? Rests.plans(Infinity);
+    const scope = `trails ${JSON.stringify([edge, gaps, bears, tick, to.screen])}`;
+    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
+        sits: Math.max(0, chase.left / tick), plans: to.plans, scope };
     // Its way in has no stand to set off from, so it's her pace all the
     // way or, with no trot asked `out` from its start, its gallop down
     // to its trot that far `back` from its stop (Trots.far).
-    const hurried = (out, back) => {
+    const hurried = (out, back) => Rests.kept(to.plans, `${scope}${her.pace} ${out > 0
+        ? "trots" : Math.max(Trots.HURRIES, back)}`, () => {
         const after = out > 0 ? { most: 1, pace: her.pace }
             : { from: Math.max(Trots.HURRIES, back), pace: her.pace };
         const paced = Object.assign(Rounds.gaited(bears, to),
             { stops: true, settles: true, slowdown: to.slow, trails: after });
         return Follows.jumps(to, Trots.way(edge, Mail.OVER, paced), gaps, bears);
-    };
+    }, Rests.costs(edge));
     now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], edge, "laden");
     const { wait, way } = Follows.paces(edge, her, hurried);
     now.puppy = null;

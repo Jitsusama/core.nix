@@ -17,6 +17,7 @@ import "MarginCatLeaps.js" as Leaps
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRests.js" as Rests
 import "MarginCatTrots.js" as Trots
 import "MarginCatWaits.js" as Waits
 
@@ -90,7 +91,7 @@ QtObject {
             head.puppy), head.puppy.lifted);
         return Posts.shows(begun, Object.assign({ along: "there" }, off, { side: head.side }),
             paced(lies, { chase: Object.assign({ legs: head.legs, her: 0, left: 0, pace: 2 },
-                chase) }));
+                chase), plans: chase.plans }));
     }
     // Every frame of a showing: his drawing short of its bag or letter,
     // where he is and how far over her top, and whether it may stop.
@@ -596,6 +597,24 @@ QtObject {
         expect("how long he holds back before his legs is found in a dozen askings at the "
             + "most, each his whole way played, not one for every four frames of it",
             [round.asked <= 12, round.steps[0].ms > 0], [true, true]);
+        // The same, a turn's room at a time: cut short, it's made on from what it keeps.
+        const whole = shown(from, "under", 420, { her: 300, left: 10000 });
+        const plans = Rests.plans(Rests.ROOM);
+        let turns = 0;
+        let cut = null;
+        while (cut === null && turns < 40) {
+            turns += 1;
+            plans.room = Rests.ROOM;
+            try {
+                cut = shown(from, "under", 420, { her: 300, left: 10000, plans });
+            } catch (late) {
+                cut = late === Rests.LATER ? null : late;
+            }
+        }
+        expect("planned a turn's room at a time his way round is the way planned whole, in "
+            + "a few turns of the thread that hears Joel's keys",
+            [turns > 1 && turns <= 12, cut.ends, cut.steps.length],
+            [true, whole.ends, whole.steps.length]);
     }
 
     // Her mind changed as he waited, and there's no way to her from his
