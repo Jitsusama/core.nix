@@ -304,10 +304,9 @@ function run(failures) {
     machine("and words a place leaves unsaid are left out",
         worded(Standing.restYielding(undefined, [["d", "close"]], undefined)), ["close"]);
     // ss, the one way to save an entry for later, outlasts the colon as
-    // well and gives way just before a d that lasts (Y2YBTS, 2026-12-18:
-    // first to go, a look's foot at 1.5 named no way to save it). Each of
-    // a row's own keys gives way by itself and never by its word, since
-    // an ask's d and its s both say "later".
+    // well and gives way just before a d that lasts (Y2YBTS, 2026-12-18).
+    // Each of a row's own keys gives way by itself and never by its word,
+    // since an ask's d and its s both say "later".
     const saving = Standing.savingKey("ss", "later");
     const lasting = Standing.endingKey("dd", "later", { lasts: true });
     const owned = [lasting, saving, ["yy", "copy"]];
