@@ -21,13 +21,16 @@ import {
 	gatherMissions,
 	type MissionsSources,
 } from "../../../extensions/spend-workflow/missions-input.ts";
+import { hyphaeSaid } from "../../../extensions/spend-workflow/reports.ts";
 import {
 	openLedgerReader,
 	openTurnStore,
 } from "../../../lib/core/observability/ledger/index.ts";
+import { createQuestState } from "../../../lib/core/quest/state.ts";
 import { sharedChangesFrom } from "../../../lib/internal/carry/shared-changes.ts";
 import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges, type Stands } from "../../../lib/mesh/looks/own-landed.ts";
+import { seedQuest } from "../../core/quest/support/quests.ts";
 import {
 	fileFrom,
 	keepStanding,
@@ -681,6 +684,33 @@ describe("the missions report", () => {
 			{ from: bounds.from - DAY, to: bounds.from },
 			true,
 			"  on 15 Dec (UTC): no mission spent",
+		]);
+	});
+});
+
+describe("what the rows are told of this machine's hyphae", () => {
+	it("is each one's title and who each is under, and neither on a machine that holds no hypha", async () => {
+		const state = createQuestState({ questsRoot: join(dir, "quests") });
+		seedQuest(state, "Talks", { id: TALKS });
+		seedQuest(state, "Ships", { id: SHIPS, _extra: { asker: "TALKS1" } });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 3, [TALKS]: 2 } }),
+			sources(hyphaeSaid(state.questsRoot)),
+		);
+		const none = hyphaeSaid(join(dir, "gone"));
+
+		expect([
+			input.rows.map((one) => [one.title, one.parent, one.under?.quests]),
+			none.titleOf?.(TALKS),
+			[...(none.above ?? [])],
+		]).toEqual([
+			[
+				["Ships", TALKS, undefined],
+				["Talks", undefined, 1],
+			],
+			undefined,
+			[],
 		]);
 	});
 });

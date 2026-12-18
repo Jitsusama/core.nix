@@ -6,15 +6,21 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { MissionRow } from "../../../extensions/spend-workflow/missions.ts";
+import { discoverQuests } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	type HyphaAbove,
 	hyphaeAbove,
+	type RowCounted,
+	type RowPlace,
 	rowsPlaced,
-} from "../../../extensions/spend-workflow/missions-under.ts";
-import { hyphaeSaid } from "../../../extensions/spend-workflow/reports.ts";
-import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
-import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
+} from "../../../../lib/internal/spend/missions-under.ts";
+import {
+	seedQuest,
+	useQuestsRoot,
+} from "../../../core/quest/support/quests.ts";
+
+/** A mission's row as far as these tests read it. */
+type Row = RowCounted & RowPlace & { readonly title?: string };
 
 const LEAD = "QEST-20261201-LEAD01";
 const MID = "QEST-20261202-MID002";
@@ -29,11 +35,10 @@ const landing = (number: number) => ({
 });
 
 /** A row that spent a dollar here and landed nothing, but for what `over` says. */
-const row = (quest: string, over: Partial<MissionRow> = {}): MissionRow => ({
+const row = (quest: string, over: Partial<Row> = {}): Row => ({
 	quest,
 	here: 1,
 	said: 0,
-	day: 0,
 	live: [],
 	merged: [],
 	unknown: [],
@@ -48,7 +53,7 @@ const kept = (said: Readonly<Record<string, HyphaAbove>>) =>
 	new Map(Object.entries(said));
 
 /** Each row's `parent` by its hypha, the rows that say none left out. */
-const parents = (rows: readonly MissionRow[]) =>
+const parents = (rows: readonly Row[]) =>
 	Object.fromEntries(
 		rows.flatMap((one) =>
 			one.parent === undefined ? [] : [[one.quest, one.parent]],
@@ -56,7 +61,7 @@ const parents = (rows: readonly MissionRow[]) =>
 	);
 
 /** Each row's `under` by its hypha, the rows that say none left out. */
-const unders = (rows: readonly MissionRow[]) =>
+const unders = (rows: readonly Row[]) =>
 	Object.fromEntries(
 		rows.flatMap((one) =>
 			one.under === undefined ? [] : [[one.quest, one.under]],
@@ -225,12 +230,7 @@ describe("what a lead's row says of the rows under it", () => {
 
 	it("is not whole where any row beneath it is in part, however deep", () => {
 		const placed = rowsPlaced(
-			[
-				row(LEAD),
-				row(MID),
-				row(LOW, { whole: false, partly: "gone" }),
-				row(SIDE),
-			],
+			[row(LEAD), row(MID), row(LOW, { whole: false }), row(SIDE)],
 			kept({
 				[LEAD]: {},
 				[MID]: { leading: LEAD },
@@ -371,31 +371,5 @@ describe("what a machine's hyphae say of who each is under", () => {
 			[LOW]: { asker: "MID002", splitFrom: "MID002" },
 			[SIDE]: {},
 		});
-	});
-
-	it("reaches the missions' rows beside each hypha's title, and a machine that holds no hypha says neither", () => {
-		const state = questState();
-		seedQuest(state, "Lead", { id: LEAD });
-		seedQuest(state, "Low", { id: LOW, _extra: { asker: "LEAD01" } });
-
-		const said = hyphaeSaid(state.questsRoot);
-		const none = hyphaeSaid(`${state.questsRoot}-gone`);
-
-		expect([
-			[LEAD, LOW].map((id) => said.titleOf?.(id)),
-			rowsPlaced([row(LEAD), row(LOW)], said.above ?? new Map()).rows.map(
-				(one) => [one.parent, one.under?.quests],
-			),
-			none.titleOf?.(LEAD),
-			[...(none.above ?? [])],
-		]).toEqual([
-			["Lead", "Low"],
-			[
-				[undefined, 1],
-				[LEAD, undefined],
-			],
-			undefined,
-			[],
-		]);
 	});
 });

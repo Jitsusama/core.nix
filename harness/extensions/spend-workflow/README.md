@@ -160,7 +160,8 @@ dollars, and the report prints it as one line under the row. The head
 counts the rows that are **unplaced**: those that name an asker or a
 maker no hypha this machine keeps answers to, and those of hyphae
 under each other in a loop, each of which is counted once and says
-what is under it as not whole (`missions-under.ts`).
+what is under it as not whole
+(`lib/internal/spend/missions-under.ts`).
 
 What those figures get wrong:
 
@@ -1089,9 +1090,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `missions.ts`: the missions' rows and how they read, pure;
   `missions-input.ts` gathers them from the ledger (the three
   `missions-*.sql`), the record of what each hypha proposed and what
-  the machines are built from, over `lib/mesh/looks/reach.ts`;
-  `missions-under.ts` says the hypha each row is under and what the
-  rows beneath a lead's came to, pure.
+  the machines are built from, over `lib/mesh/looks/reach.ts`, and
+  over `lib/internal/spend/missions-under.ts`, which says the hypha
+  each row is under and what the rows beneath a lead's came to.
 
 The store, the turn and session types live in `agentic-harness.core`'s
 `observability` module, since a billable turn is not a pi-specific idea.

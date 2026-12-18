@@ -17,7 +17,7 @@
  *
  * Where it is told what this machine's hyphae say of who each is
  * under, each row says the hypha it is under and a row with rows
- * beneath it what they came to (./missions-under.ts).
+ * beneath it what they came to (lib/internal/spend/missions-under.ts).
  *
  * Where it is told this machine's quests, it first makes a pass over
  * each quest with spend (lib/mesh/looks/changes-shared.ts): what this
@@ -30,6 +30,10 @@
 
 import { join } from "node:path";
 import { sqlFile } from "../../lib/core/internal/sqlite/sql-file.ts";
+import {
+	type HyphaeAbove,
+	rowsPlaced,
+} from "../../lib/internal/spend/missions-under.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import {
 	type ShareRead,
@@ -64,7 +68,6 @@ import {
 	type MissionsInput,
 	missionRow,
 } from "./missions.ts";
-import { type HyphaeAbove, rowsPlaced } from "./missions-under.ts";
 
 /** The most asks of GitHub one gathering makes about pull requests. */
 const MOST_PULL_ASKS = 4;
@@ -95,7 +98,7 @@ export interface MissionsSources {
 	readonly titleOf?: (quest: string) => string | undefined;
 	/**
 	 * What each hypha this machine keeps says of who it is under
-	 * (./missions-under.ts); left out, no row says the hypha it is under
+	 * (lib/internal/spend/missions-under.ts); left out, no row says the hypha it is under
 	 * or what is under it.
 	 */
 	readonly above?: HyphaeAbove;

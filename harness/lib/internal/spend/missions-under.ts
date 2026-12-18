@@ -1,5 +1,6 @@
 /**
- * What a lead's row says of the hyphae under it: each mission's row
+ * What a lead's row says of the hyphae under it, for spend-workflow's
+ * missions (extensions/spend-workflow/missions.ts): each mission's row
  * gains `parent`, the one hypha its record puts it under, and a row
  * with rows beneath it gains `under`, what they spent and landed.
  *
@@ -37,15 +38,73 @@
  * names none.
  */
 
-import { tagOf } from "../../lib/core/quest/said.ts";
-import type { QuestIndex } from "../../lib/internal/quest/discovery/discovery.ts";
-import { ASKER } from "../../lib/internal/quest/fields/asker.ts";
-import {
-	SPLIT_FROM,
-	splitFromOf,
-} from "../../lib/internal/quest/fields/split-from.ts";
-import { isAddress } from "../../lib/mesh/address.ts";
-import type { MissionRow, MissionsUnder } from "./missions.ts";
+import { tagOf } from "../../core/quest/said.ts";
+import { isAddress } from "../../mesh/address.ts";
+import type { QuestIndex } from "../quest/discovery/discovery.ts";
+import { ASKER } from "../quest/fields/asker.ts";
+import { SPLIT_FROM, splitFromOf } from "../quest/fields/split-from.ts";
+
+/** What of a mission's row is counted under the rows above it. */
+export interface RowCounted {
+	/** The row's hypha, by its whole id. */
+	readonly quest: string;
+	/** Dollars in this machine's logs. */
+	readonly here: number;
+	/** Dollars sessions on other machines said they took. */
+	readonly said: number;
+	/** Its landings that are live. */
+	readonly live: readonly unknown[];
+	/** Its landings merged and no further. */
+	readonly merged: readonly unknown[];
+	/** Its landings nothing can place. */
+	readonly unknown: readonly unknown[];
+	/** Changes it proposed that are still open. */
+	readonly open: number;
+	/** Changes it proposed whose host is not yet read. */
+	readonly unread: number;
+	/** Whether what is read is the whole of what it proposed. */
+	readonly whole: boolean;
+}
+
+/**
+ * What the rows beneath a row came to, at EVERY DEPTH beneath it by
+ * `parent`, its own left out: counts and dollars, never a list.
+ */
+export interface MissionsUnder {
+	/** How many rows are beneath it. */
+	readonly quests: number;
+	/** Their dollars in this machine's logs. */
+	readonly here: number;
+	/** Their dollars as sessions on other machines said them. */
+	readonly said: number;
+	/** How many landings of theirs are live. */
+	readonly live: number;
+	/** How many are merged and no further. */
+	readonly merged: number;
+	/** How many nothing here can place. */
+	readonly unknown: number;
+	/** How many changes of theirs are still open. */
+	readonly open: number;
+	/** How many of their changes' hosts this machine has not yet read. */
+	readonly unread: number;
+	/**
+	 * Whether every row beneath it is whole; never where the row sits
+	 * in a loop of hyphae each under the next.
+	 */
+	readonly whole: boolean;
+}
+
+/** What a row says of where it sits among the others. */
+export interface RowPlace {
+	/**
+	 * The whole id of the one hypha it is under, as its record says:
+	 * the hypha leading it, else its asker's, else the one its work
+	 * split from. Left out where its record names none.
+	 */
+	readonly parent?: string;
+	/** What the rows beneath it came to; left out where none is. */
+	readonly under?: MissionsUnder;
+}
 
 /** What a hypha's record says of who it is under. */
 export interface HyphaAbove {
@@ -61,8 +120,8 @@ export interface HyphaAbove {
 export type HyphaeAbove = ReadonlyMap<string, HyphaAbove>;
 
 /** The rows with what each is under and what is under it, and how many are unplaced. */
-export interface RowsPlaced {
-	readonly rows: MissionRow[];
+export interface RowsPlaced<Row extends RowCounted> {
+	readonly rows: (Row & RowPlace)[];
 	/**
 	 * How many rows name an asker or a maker that no hypha this machine
 	 * keeps answers to, or sit in a loop of hyphae each under the next.
@@ -144,7 +203,7 @@ const NOTHING_UNDER: MissionsUnder = {
 };
 
 /** What is `under` a row once `row` is counted beneath it too. */
-function withBeneath(under: MissionsUnder, row: MissionRow): MissionsUnder {
+function withBeneath(under: MissionsUnder, row: RowCounted): MissionsUnder {
 	return {
 		quests: under.quests + 1,
 		here: under.here + row.here,
@@ -164,10 +223,10 @@ function withBeneath(under: MissionsUnder, row: MissionRow): MissionsUnder {
  * row whose hypha `kept` doesn't hold says neither, and is not
  * unplaced: nothing here says whom it names.
  */
-export function rowsPlaced(
-	rows: readonly MissionRow[],
+export function rowsPlaced<Row extends RowCounted>(
+	rows: readonly Row[],
 	kept: HyphaeAbove,
-): RowsPlaced {
+): RowsPlaced<Row> {
 	const { parent, unanswered } = aboveOf(kept);
 	const spent = new Set(rows.map((row) => row.quest));
 	const under = new Map<string, MissionsUnder>();

@@ -16,6 +16,7 @@ import { citeListing } from "../../lib/core/result/listing.ts";
 import type { openSessionStore } from "../../lib/core/result/location.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
+import { hyphaeAbove } from "../../lib/internal/spend/missions-under.ts";
 import { ledgerScope, toldLedgerTools } from "../../lib/ledger/index.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
@@ -26,7 +27,6 @@ import { gatherAudit } from "./audit-input.ts";
 import { sessionsDir } from "./indexer.ts";
 import { formatMissions, missionsOrdered } from "./missions.ts";
 import { gatherMissions, type MissionsSources } from "./missions-input.ts";
-import { hyphaeAbove } from "./missions-under.ts";
 import {
 	formatPaybackReplay,
 	formatQueryAnswer,

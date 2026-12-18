@@ -40,7 +40,7 @@
  * A lead's row would read as near nothing where its work was built on
  * hyphae of their own, so each row says the one hypha it is under and
  * a row with rows beneath it says what they came to, at every depth
- * (./missions-under.ts).
+ * (lib/internal/spend/missions-under.ts).
  *
  * One line of the head is the day's count, of the whole UTC day before
  * the reading: of the missions that spent on it, how many rows this
@@ -50,6 +50,10 @@
  * live is falling; the window's own figures move too slowly to say.
  */
 
+import type {
+	MissionsUnder,
+	RowPlace,
+} from "../../lib/internal/spend/missions-under.ts";
 import { isCodeGround } from "../../lib/mesh/looks/grounds.ts";
 import {
 	type OwnChange,
@@ -143,36 +147,11 @@ export interface Delivered {
 }
 
 /**
- * What the rows beneath a row came to, at EVERY DEPTH beneath it by
- * `parent`, its own left out: counts and dollars, never a list
- * (./missions-under.ts).
+ * One mission's row. It says the one hypha it is under and, with rows
+ * beneath it, what they came to at every depth
+ * (lib/internal/spend/missions-under.ts).
  */
-export interface MissionsUnder {
-	/** How many rows are beneath it. */
-	readonly quests: number;
-	/** Their dollars in this machine's logs. */
-	readonly here: number;
-	/** Their dollars as sessions on other machines said them. */
-	readonly said: number;
-	/** How many landings of theirs are live. */
-	readonly live: number;
-	/** How many are merged and no further. */
-	readonly merged: number;
-	/** How many nothing here can place. */
-	readonly unknown: number;
-	/** How many changes of theirs are still open. */
-	readonly open: number;
-	/** How many of their changes' hosts this machine has not yet read. */
-	readonly unread: number;
-	/**
-	 * Whether every row beneath it is whole; never where the row sits
-	 * in a loop of hyphae each under the next.
-	 */
-	readonly whole: boolean;
-}
-
-/** One mission's row. */
-export interface MissionRow {
+export interface MissionRow extends RowPlace {
 	readonly quest: string;
 	/** The quest's title, where this machine holds the quest. */
 	readonly title?: string;
@@ -201,14 +180,6 @@ export interface MissionRow {
 	readonly whole: boolean;
 	/** Why it isn't the whole, where it isn't. */
 	readonly partly?: string;
-	/**
-	 * The whole id of the one hypha it is under, as its record says:
-	 * the hypha leading it, else its asker's, else the one its work
-	 * split from. Left out where its record names none.
-	 */
-	readonly parent?: string;
-	/** What the rows beneath it came to; left out where none is. */
-	readonly under?: MissionsUnder;
 }
 
 /** What a machine the person works at is built from, as the report says it. */

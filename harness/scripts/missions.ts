@@ -17,7 +17,7 @@
  * its own left out, in counts and dollars. The file's top says
  * `unplaced`, how many rows name an asker or a maker no hypha this
  * machine keeps answers to or sit in a loop
- * (extensions/spend-workflow/missions-under.ts, which says what the
+ * (lib/internal/spend/missions-under.ts, which says what the
  * figures get wrong). Keys were added for it and none moved, so the
  * version stayed.
  *
