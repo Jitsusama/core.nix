@@ -105,7 +105,8 @@
 # at its make and one more at each start, kept while it is stopped as
 # the cloud may keep it: the boot before's for the first $BOOT_LATE
 # reads after a start, as a boot not yet said, and none at all, failing
-# as gcloud does of an attribute not there, while $BOOT_UNSAID is set.
+# as gcloud does of an attribute not there, while $BOOT_UNSAID is set;
+# while $BOOT_HANGS is set, a read after a start hangs for 30 s.
 # Each VM's id is its name's and zone's checksum, as create
 # says it, unless $INSTANCE_ID says another, as of a VM made again under
 # the name, or $REMADE_AFTER_KEY is set and its host key was read already;
@@ -897,6 +898,7 @@ start)
   [[ ! -s "${CLOUD}-beside/${name}.boots" ]] || boots=$(<"${CLOUD}-beside/${name}.boots")
   printf '%s\n' "$((boots + 1))" >"${CLOUD}-beside/${name}.boots"
   : >"${CLOUD}-beside/${name}.boot-reads"
+  printf '%s\n' "${BOOT_LATE:-0}" >"${CLOUD}-beside/${name}.boot-late"
   if [[ -n "${START_CROSSES_A_SECOND:-}" ]]; then
     asked=$(date +%s)
     until answered=$(date +%s) && ((answered > asked)); do
@@ -1029,14 +1031,20 @@ get-guest-attributes)
     boots=1
     [[ ! -s "${CLOUD}-beside/${name}.boots" ]] || boots=$(<"${CLOUD}-beside/${name}.boots")
     # Counted only once a start has begun the count, and while the VM
-    # runs, so a read before a start says the last boot's word.
+    # runs: the boot says its word at the read past the lateness its
+    # start was given, and the word is kept, so a read while the VM is
+    # stopped, before a start or during one a stop overtook, says the
+    # last word a boot said, the make's while none has.
     if [[ -e "${CLOUD}-beside/${name}.boot-reads" && ! -e "${CLOUD}-beside/${name}.stopped" ]]; then
+      [[ -z "${BOOT_HANGS:-}" ]] || exec sleep 30
       printf 'read\n' >>"${CLOUD}-beside/${name}.boot-reads"
       reads=$(wc -l <"${CLOUD}-beside/${name}.boot-reads")
-      ((reads > ${BOOT_LATE:-0})) || boots=$((boots - 1))
+      late=$(cat "${CLOUD}-beside/${name}.boot-late" 2>/dev/null) || late=0
+      ((reads <= late)) || printf '%s\n' "${boots}" >"${CLOUD}-beside/${name}.boot-said"
     fi
-    ((boots > 0)) || exit 1
-    printf '%08d-0000-4000-8000-000000000000\n' "${boots}"
+    said=1
+    [[ ! -s "${CLOUD}-beside/${name}.boot-said" ]] || said=$(<"${CLOUD}-beside/${name}.boot-said")
+    printf '%08d-0000-4000-8000-000000000000\n' "${said}"
     exit 0
   fi
   if [[ -n "${KEY_ONCE_STARTED:-}" && -e "${CLOUD}-beside/${name}.started" ]]; then

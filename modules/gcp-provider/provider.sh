@@ -373,6 +373,9 @@ boot_within=240
 # The seconds between two reads of a boot's word: the cloud answers ten
 # reads of one VM's guest attributes a minute at the most.
 boot_every=7
+# The longest gcloud is given to read a boot's word: under its own 600 s
+# one read could hold a start past the five minutes mycelium gives it.
+boot_read_within=20
 # An agents' room is a machine kept for days, as the person's is, so the
 # sessions carried to it outlive any twelve hours (WCJQSG b5f0e58a, after
 # Joel's ruling of 25 November that cloud hosts live for days): its offer
@@ -2036,25 +2039,50 @@ host_key() {
   mv -f "${new}" "${dir}/known_hosts"
 }
 
-# The boot's word of the VM named $1 in zone $2: the id its last boot
-# said it answers by, as gcp-node's boot-answers-said says it last at
-# each boot, or nothing where it said none, said what is no boot's id,
-# or the cloud didn't answer. Read by the API where this verb read the
-# VM by it and the API answers, and else by gcloud, which is given 20 s:
-# under its own 600 s a read could hold a start past the five minutes
-# mycelium gives one. A verb that left the API is never asked it again
-# here, so a read goes by one road and counts once against the ten a
-# minute the cloud answers.
+# The boot's word of the VM named $1 in zone $2, kept in boot_word: the
+# id its last boot said it answers by, as gcp-node's boot-answers-said
+# says it last at each boot, or nothing where it said none, said what
+# is no boot's id, or the cloud didn't answer. Read by the API where
+# this verb read the VM by it and the API hasn't failed such a read,
+# and else by gcloud, given $3 seconds or `boot_read_within`, the
+# fewer. Once the API fails a read, boot_by says so and the reads after
+# go by gcloud alone, so no read but that one asks both roads, each
+# counting against the ten a minute the cloud answers.
+boot_word=
+boot_by=
 boot_said() {
-  local name=$1 zone=$2 word
-  if ! api_open || [[ "${api_of}" != "${name}" ]] ||
-    ! word=$(api_boot_said "${name}" "${zone}"); then
-    word=$(timeout -k 2 20 gcloud compute instances get-guest-attributes "${name}" \
-      --project="${project}" --zone="${zone}" --query-path=room/boot \
-      --format='value(value)' 2>/dev/null) || word=
+  local name=$1 zone=$2 within=${boot_read_within} left=${3:-}
+  [[ -z "${left}" ]] || ((left >= within)) || within=${left}
+  ((within > 0)) || within=1
+  boot_word=
+  if [[ -z "${boot_by}" ]] && api_open && [[ "${api_of}" = "${name}" ]]; then
+    if boot_word=$(api_boot_said "${name}" "${zone}"); then
+      boot_shaped
+      return 0
+    fi
+    boot_by=gcloud
   fi
-  [[ "${word}" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || word=
-  printf '%s' "${word}"
+  boot_word=$(timeout -k 2 "${within}" gcloud compute instances get-guest-attributes "${name}" \
+    --project="${project}" --zone="${zone}" --query-path=room/boot \
+    --format='value(value)' 2>/dev/null) || boot_word=
+  boot_shaped
+}
+
+# Empties boot_word where it isn't a boot's id, as a process on the VM
+# could write anything there.
+boot_shaped() {
+  [[ "${boot_word}" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || boot_word=
+}
+
+# Whether the start of the place in folder $1, which wrote $2 to its
+# `start-ended`, was overtaken since: its folder gone, the place marked
+# released, which a release does before it deletes anything, marked
+# stopped, or started again, which writes `start-ended` anew.
+start_overtaken() {
+  local dir=$1 mine=$2 ended
+  [[ -d "${dir}" && ! -e "${released}/${dir##*/}" && ! -e "${dir}/stopped" ]] || return 0
+  ended=$(cat "${dir}/start-ended" 2>/dev/null) || ended=
+  [[ "${ended}" != "${mine}" ]]
 }
 
 # Waits for the VM named $1 in zone $2, which the cloud has started, to
@@ -2063,15 +2091,21 @@ boot_said() {
 # word of the boot before, which the cloud may keep while the VM is
 # stopped, never passes for this one's. Read every `boot_every` seconds
 # until `boot_within` seconds after $4, the time the start was asked,
-# and once at least. Says how many seconds after that the word came;
-# fails where none came in time. The word is no proof of whose machine
-# it is, as the host key is: it only says when to dial, and a word
-# forged by a process on the VM can only have it dialled sooner.
+# and once at least, each read given no more than the time left. Says
+# how many seconds after that the word came; fails where none came in
+# time, or at once, with 2, once the start, which wrote $6 to its
+# place's `start-ended` in folder $5, is overtaken (start_overtaken),
+# since nothing it would say then is for the node. The word is no proof
+# of whose machine it is, as the host key is: it only says when to
+# dial, and a word forged by a process on the VM can only have it
+# dialled sooner.
 boot_answers() {
-  local name=$1 zone=$2 before=$3 since=$4 word now gone
+  local name=$1 zone=$2 before=$3 since=$4 dir=$5 mine=$6 now gone
   while :; do
-    word=$(boot_said "${name}" "${zone}")
-    if [[ -n "${word}" && "${word}" != "${before}" ]]; then
+    ! start_overtaken "${dir}" "${mine}" || return 2
+    printf -v now '%(%s)T' -1
+    boot_said "${name}" "${zone}" "$((${since%.*} + boot_within - now))"
+    if [[ -n "${boot_word}" && "${boot_word}" != "${before}" ]]; then
       # In milliseconds, of the microseconds each time is read in.
       gone=$(((${EPOCHREALTIME//[!0-9]/} - ${since//[!0-9]/}) / 1000))
       printf '%d.%03d' "$((gone / 1000))" "$((gone % 1000))"
@@ -3650,8 +3684,9 @@ stop_place() {
 # sshd that greeted it and then said nothing for 74 s as the boot went
 # on (0KURZN, 18 December). A VM that said no such word before the
 # start, as one whose disk holds an older image, is said started at the
-# cloud's word, as before, and `stops` says so; one stopped or released
-# while its boot is waited for isn't said started at all. The system it
+# cloud's word, as before, and `stops` says so; one stopped, released
+# or started again while its boot is waited for stops waiting and isn't
+# said started at all. The system it
 # comes back on is read by `system`, once its node answers, not here.
 # Where the cloud's API is read (api.sh), the three guards read what it
 # said of the VM and its boot disk in one curl, the start is asked by
@@ -3674,7 +3709,7 @@ stop_place() {
 # read 137 place folders.
 start_place() {
   local name=${1:-} dir zone at said asker kept as answer status lasting lock mark now fold failed ended reading begun
-  local asks=() was answered
+  local asks=() was answered mine
   local asked=${EPOCHREALTIME} heard went=no
   said=$(asker_said)
   dir=$(made "${name}")
@@ -3734,7 +3769,12 @@ start_place() {
   # then the boot isn't waited for: any word read after could be the
   # boot before's, and a VM that never says one would hold every start
   # to the end of its wait.
-  was=$(api_boot_kept "${name}") || was=$(boot_said "${name}" "${zone}")
+  if boot_word=$(api_boot_kept "${name}"); then
+    boot_shaped
+  else
+    boot_said "${name}" "${zone}"
+  fi
+  was=${boot_word}
   fold=${name#"${prefix}"}
   hold_places "${now}"
   # The kept list may say a VM stopped since runs still, so no refusal
@@ -3830,7 +3870,8 @@ start_place() {
   ended=$(date +%s)
   # Written before the mark goes, so a read that overtook this start
   # finds it when it would mark (mark_stopped).
-  printf '%s\n' "${EPOCHREALTIME//[!0-9]/}" >"${dir}/start-ended" 2>/dev/null || true
+  mine=${EPOCHREALTIME//[!0-9]/}
+  printf '%s\n' "${mine}" >"${dir}/start-ended" 2>/dev/null || true
   rm -f "${dir}/stopped"
   if [[ "${lasting}" =~ ^[1-9][0-9]{0,8}$ ]]; then
     printf '%s\n' "$((ended + lasting))" >"${dir}/ends"
@@ -3850,20 +3891,24 @@ start_place() {
   elif [[ -z "${was}" ]]; then
     printf '%s %s %s boot not waited for, it said no word before the start%s\n' "${at}" \
       "${name}" "${asker}" "${as}" >>"${stops}"
-  elif answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}"); then
+  elif answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}" "${dir}" "${mine}"); then
     printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
       "${asker}" "${answered}" "${as}" >>"${stops}"
-  else
+  elif (($? == 1)); then
     printf '%s %s %s boot said nothing within %s s of the start being asked%s\n' "${at}" \
       "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
   fi
-  # A stop or a release asked while the boot was waited for has said its
-  # own word to the node by now, and a start said after it would have
-  # the node dial a VM that is stopped or gone.
-  if [[ ! -d "${dir}" || -e "${dir}/stopped" ]]; then
-    printf '%s %s %s start overtaken by a stop while its boot was waited for%s\n' "${at}" \
+  # A stop, a release or another start asked while the boot was waited
+  # for has said its own word to the node by now, and this start said
+  # after it would have the node dial a VM that is stopped, gone or
+  # booting again. A stop asked between this and the word below can
+  # still be heard first: nothing here holds a stop off while the node
+  # is told, as nothing did before the wait.
+  if start_overtaken "${dir}" "${mine}"; then
+    printf '%s %s %s start overtaken while its boot was waited for%s\n' "${at}" \
       "${name}" "${asker}" "${as}" >>"${stops}"
-    fail "${name} was stopped or released while its boot was waited for, so its start isn't said"
+    fail "${name} was stopped, released or started again as its boot was waited for:" \
+      "this start isn't said"
   fi
   # Said of a start the cloud failed too, since it is kept as one
   # that went: the node dials the place once and hears how it is.

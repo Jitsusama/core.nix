@@ -210,8 +210,9 @@ let
   # seconds, read each second, so the case of a boot that never says
   # it answers sees the start give it up in seconds, and the case of a
   # boot said late sees it read again with room to spare on a busy
-  # builder, where three seconds left it one. Refused when either is no longer
-  # written as it is here.
+  # builder, where three seconds left it one; and with gcloud given two
+  # seconds to read the word, so the case of a read that hangs sees it
+  # cut off. Refused when any is no longer written as it is here.
   hastyBoot =
     script:
     let
@@ -219,14 +220,16 @@ let
       written = [
         "boot_within=240\n"
         "boot_every=7\n"
+        "boot_read_within=20\n"
       ];
     in
     assert lib.assertMsg (lib.all (
       wait: writtenIn wait text
-    ) written) "provider.sh no longer holds each wait the check hurries: boot_within and boot_every";
+    ) written) "provider.sh no longer holds each boot wait the check hurries";
     lib.replaceStrings written [
       "boot_within=8\n"
       "boot_every=1\n"
+      "boot_read_within=2\n"
     ] text;
   # The provider's script with one word more in its create than the
   # API's body holds a translation of (create-body.jq), as a make

@@ -297,35 +297,62 @@ lost=$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /' | tail -n 2)
 [[ "${lost}" = "${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start whose boot's word the API lost wrote: $(wrote)"
 
-# A stop asked while the boot is waited for has said its own word to
-# the node, so the start, overtaken, says none after it.
+# A read of the word that hangs is cut off at its bound, two seconds
+# here, so the start still gives the boot up at the end of its wait.
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
-  fail "it didn't stop ${place} before an overtaken start"
+  fail "it didn't stop ${place} before a hanging read"
 afresh
-# The count of reads the stand-in cloud begins at a start, gone until
-# this one begins it, so a read counted is one after the start.
-rm -f "${CLOUD}-beside/${place}.boot-reads"
-PATH=${work}/node:${PATH} BOOT_LATE=99 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" \
-  2>/dev/null &
-starting=$!
-for _ in {1..100}; do
-  [[ ! -s "${CLOUD}-beside/${place}.boot-reads" ]] || break
-  sleep 0.1
-done
-[[ -s "${CLOUD}-beside/${place}.boot-reads" ]] || fail "its start never began to wait for the boot"
-PATH=${work}/node:${PATH} MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
-  fail "it didn't stop ${place} while its boot was waited for"
-if wait "${starting}"; then
-  fail "its start said ${place} started though a stop overtook it"
-fi
-! grep -q '^started ' "${ASKED}.node" ||
-  fail "its node heard an overtaken start: $(<"${ASKED}.node")"
-overtaken="${place} ${owner} start overtaken by a stop while its boot was waited for"
-[[ "$(wrote | tail -n 1)" = "${overtaken}" ]] ||
-  fail "its overtaken start wrote: $(wrote)"
-rm -f "${ASKED}.node"
+began=$(date +%s)
+API_UNAVAILABLE='/getGuestAttributes$' BOOT_HANGS=1 MYCELIUM_ASKER=${owner} \
+  "${provider}" start "${place}" ||
+  fail "it didn't start ${place} whose boot's word hung"
+held=$(($(date +%s) - began))
+((held < 20)) || fail "its start held ${held} s for reads of the word that hung, past their bound"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 8 s of the start being asked
+${place} ${owner} started" ]] || fail "its start whose boot's word hung wrote: $(wrote)"
+
+# A stop, or a stop and another start, asked while the boot is waited
+# for has said its own word to the node, so the start, overtaken, stops
+# waiting and says none after it; the start that overtook it is said
+# once. $1 says what overtakes it.
+overtaken() {
+  local by=$1 starting heard want=1
+  [[ "${by}" != "a stop" ]] || want=0
+  MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+    fail "it didn't stop ${place} before a start overtaken by ${by}"
+  afresh
+  # The count of reads the stand-in cloud begins at a start, gone
+  # until this one begins it, so a read counted is one after the start.
+  rm -f "${CLOUD}-beside/${place}.boot-reads"
+  PATH=${work}/node:${PATH} BOOT_LATE=99 MYCELIUM_ASKER=${owner} \
+    "${provider}" start "${place}" 2>/dev/null &
+  starting=$!
+  for _ in {1..100}; do
+    [[ ! -s "${CLOUD}-beside/${place}.boot-reads" ]] || break
+    sleep 0.1
+  done
+  [[ -s "${CLOUD}-beside/${place}.boot-reads" ]] ||
+    fail "its start never began to wait for the boot"
+  PATH=${work}/node:${PATH} MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+    fail "it didn't stop ${place} while its boot was waited for"
+  if [[ "${by}" = "a stop and a start" ]]; then
+    PATH=${work}/node:${PATH} MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+      fail "it didn't start ${place} again while its first start waited for the boot"
+  fi
+  if wait "${starting}"; then
+    fail "its start said ${place} started though ${by} overtook it"
+  fi
+  heard=$(grep -c '^started ' "${ASKED}.node" 2>/dev/null) || true
+  [[ "${heard:-0}" = "${want}" ]] ||
+    fail "its node heard ${heard:-no} starts where ${by} overtook one: $(cat "${ASKED}.node")"
+  [[ "$(wrote | grep -c " start overtaken while its boot was waited for$")" = 1 ]] ||
+    fail "its start overtaken by ${by} wrote: $(wrote)"
+  rm -f "${ASKED}.node"
+}
+overtaken "a stop"
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
   fail "it didn't start ${place} after an overtaken start"
+overtaken "a stop and a start"
 
 # Each refusal asks for no start, of the API or of gcloud, and is
 # written down once as $1, the start asked with the words after it.
