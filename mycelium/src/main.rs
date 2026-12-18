@@ -9887,6 +9887,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        joined_back: _,
         piped,
         back,
     } = asked;
