@@ -20,6 +20,7 @@ import "answers/colours.js" as ColoursCases
 import "answers/command-examples.js" as CommandExamplesCases
 import "answers/common.js" as Common
 import "answers/core.js" as CoreCases
+import "answers/foot.js" as FootCases
 import "answers/heat.js" as HeatCases
 import "answers/keep-awake.js" as KeepAwakeCases
 import "answers/machine.js" as MachineCases
@@ -51,12 +52,12 @@ QtObject {
         const places = {
             accessories: AccessoriesCases, addresses: AddressesCases, cameras: CamerasCases,
             characters: CharactersCases, clock: ClockCases, colours: ColoursCases,
-            "command-examples": CommandExamplesCases, core: CoreCases, heat: HeatCases,
-            "keep-awake": KeepAwakeCases, machine: MachineCases, measures: MeasuresCases,
-            networks: NetworksCases, "now-drawers": NowDrawersCases, power: PowerCases,
-            shortcuts: ShortcutsCases, sound: SoundCases, subnets: SubnetsCases,
-            sums: SumsCases, throws: ThrowsCases, times: TimesCases, waits: WaitsCases,
-            warp: WarpCases
+            "command-examples": CommandExamplesCases, core: CoreCases, foot: FootCases,
+            heat: HeatCases, "keep-awake": KeepAwakeCases, machine: MachineCases,
+            measures: MeasuresCases, networks: NetworksCases, "now-drawers": NowDrawersCases,
+            power: PowerCases, shortcuts: ShortcutsCases, sound: SoundCases,
+            subnets: SubnetsCases, sums: SumsCases, throws: ThrowsCases, times: TimesCases,
+            waits: WaitsCases, warp: WarpCases
         };
         // A place whose cases throw is said by its file and the rest still run: thrown
         // past here, the error never reached Qt.exit, so the check sat out its limit
