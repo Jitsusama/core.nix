@@ -82,8 +82,10 @@ fn one_nothing_is_said_of_in_an_hour_is_said_once_and_read_no_more() {
     let (_, lines) = making(&mut kept, &[], &[], NOON + 5 + HOUR);
     assert_eq!(
         lines,
-        ["agents: SKIFF said nothing in an hour of an answer of the person's to an ask it \
-          asks no more, and what it says of it later is not read"],
+        [
+            "agents: SKIFF said nothing in an hour of an answer of the person's to an ask it \
+          asks no more, and what it says of it later is not read"
+        ],
         "an answer nothing was said of in an hour went unsaid"
     );
     let talks = [went(FIRST, "failed", WHY)];
@@ -129,7 +131,11 @@ fn a_kept_answer_handed_later_is_read_after_its_ask_left_too() {
     );
     let talks = [went(&receipts::minted(NOON + 3), "failed", WHY)];
     let (_, lines) = making(&mut kept, &[], &talks, NOON + 5);
-    assert_eq!(lines, [lowered()], "a handing turned back after its ask left");
+    assert_eq!(
+        lines,
+        [lowered()],
+        "a handing turned back after its ask left"
+    );
 }
 
 /// An ask said otherwise is another ask, which no answer of his
@@ -164,11 +170,16 @@ fn the_thirty_third_waited_on_lets_the_oldest_go_and_says_so() {
         kept.took(&named(at), &question(), Some(&talk(at)));
     }
     let (_, lines) = making(&mut kept, &[], &[], NOON + 40);
-    let crowded: Vec<&String> = lines.iter().filter(|line| !line.contains(" left: ")).collect();
+    let crowded: Vec<&String> = lines
+        .iter()
+        .filter(|line| !line.contains(" left: "))
+        .collect();
     assert_eq!(
         crowded,
-        ["agents: SKIFF0 said nothing yet of an answer of the person's to an ask it asks no \
-          more, and what it says of it later is not read: more than 32 such are waited on"],
+        [
+            "agents: SKIFF0 said nothing yet of an answer of the person's to an ask it asks no \
+          more, and what it says of it later is not read: more than 32 such are waited on"
+        ],
         "the oldest of thirty-three wasn't let go, or went unsaid"
     );
     let failed = |at: i64| {
@@ -178,8 +189,10 @@ fn the_thirty_third_waited_on_lets_the_oldest_go_and_says_so() {
     let (_, lines) = making(&mut kept, &[], &[failed(0), failed(32)], NOON + 41);
     assert_eq!(
         lines,
-        ["agents: SKIFF32 turned back an answer of the person's to an ask it asks no more: 18 \
-          letters of why"],
+        [
+            "agents: SKIFF32 turned back an answer of the person's to an ask it asks no more: 18 \
+          letters of why"
+        ],
         "the newest wasn't read, or the oldest still was"
     );
 }

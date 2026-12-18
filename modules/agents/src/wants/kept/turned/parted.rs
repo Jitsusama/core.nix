@@ -90,9 +90,8 @@ impl Parted {
     /// being past the most.
     fn part(&mut self, before: &[Stood], asks: &[Stood], now_ms: i64) -> Vec<String> {
         for was in before.iter().filter(|was| was.turned.unread()) {
-            let borne = |one: &Stood| {
-                one.address == was.address && one.turned.handed == was.turned.handed
-            };
+            let borne =
+                |one: &Stood| one.address == was.address && one.turned.handed == was.turned.handed;
             if !asks.iter().any(borne) {
                 self.0.push(Left {
                     address: was.address.clone(),
