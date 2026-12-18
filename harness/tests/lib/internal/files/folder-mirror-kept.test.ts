@@ -137,6 +137,30 @@ describe("what a folder read as asked keeps", () => {
 		expect(folder.file(join(dir, "a.txt"))).toBe("first by osprey");
 	});
 
+	it("hands each read what its parses went by at the ask it is of", async () => {
+		const handed: (string | undefined)[] = [];
+		const folder = folderRead(dir, {
+			...KEYED,
+			read: (path, _was, by) => {
+				handed.push(by);
+				return said(path, readFileSync(path, "utf8"));
+			},
+			readOff: async (path, _was, by) => {
+				handed.push(by);
+				return said(path, await readFile(path, "utf8"));
+			},
+		});
+		lay("a.txt", "first");
+		folder.files();
+
+		goesBy = "osprey";
+		await folder.refresh();
+		lay("b.txt", "second");
+		folder.file(join(dir, "b.txt"));
+
+		expect(handed).toEqual(["kestrel", "osprey", "osprey"]);
+	});
+
 	it("takes no file's stat off the thread for a listing off it", async () => {
 		const folder = folderRead(dir, WHOLE);
 		lay("a.txt", "first");
