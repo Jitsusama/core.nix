@@ -215,7 +215,7 @@ describe("the clock a start sets over a session's looks", () => {
 			peer,
 			transport: { send: () => undefined },
 			seen: new Set<string>(),
-			presences: { listed: () => [] },
+			presences: { listed: () => [], all: () => [] },
 		} as unknown as MeshState;
 		return { m, peer, told };
 	}
@@ -264,7 +264,8 @@ describe("the clock a start sets over a session's looks", () => {
 		const { m, peer } = mesh();
 		Object.assign(m, {
 			presences: {
-				listed: () => [
+				listed: () => [],
+				all: () => [
 					{
 						session: "seat-1",
 						machine: "room-a",
@@ -292,7 +293,8 @@ describe("the clock a start sets over a session's looks", () => {
 		const { m, peer } = mesh();
 		Object.assign(m, {
 			presences: {
-				listed: () => [
+				listed: () => [],
+				all: () => [
 					{
 						session: "seat-1",
 						machine: "room-a",
@@ -390,7 +392,7 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 			peer,
 			transport: { send: () => undefined },
 			seen: new Set<string>(),
-			presences: { listed: () => [] },
+			presences: { listed: () => [], all: () => [] },
 		} as unknown as MeshState;
 		return { m, peer, told };
 	}

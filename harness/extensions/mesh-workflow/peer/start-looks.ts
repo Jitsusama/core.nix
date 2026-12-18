@@ -6,7 +6,7 @@
  * word.
  */
 
-import { withSession } from "../../../lib/core/session/index.ts";
+import { hosted, withSession } from "../../../lib/core/session/index.ts";
 import { takeSeatsWord } from "../../../lib/internal/away/from-seats.ts";
 import { onRoom } from "../../../lib/internal/away/room.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
@@ -164,7 +164,14 @@ export function keepLooksClock(
 			// What he said of himself in a seat on another machine is this
 			// machine's word once read here; a room keeps no word.
 			if (!onRoom()) {
-				Promise.resolve(m.presences.listed())
+				// A plain pi lists the folder off the thread once a minute, at
+				// its minute's look, and keeps each file's parse by its stamp:
+				// here it asks what is kept, a stat a file on the thread, which
+				// reads a seat's word as this tick finds it on disk. A second
+				// listing off the thread each minute was, at 393 presences,
+				// 7.5 of the 17.4 CPU seconds an hour such a pi spent at rest.
+				// A host's sessions ask its one mirror, off the thread.
+				Promise.resolve(hosted() ? m.presences.listed() : m.presences.all())
 					.then((all) => takeSeatsWord(seatsSaying(all)))
 					.catch(() => {
 						// Unreadable now: read again on the next tick.
