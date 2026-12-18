@@ -11,10 +11,56 @@
   noFonts,
   passesClippy,
   pkgs,
+  qs,
   shellFolderLint,
+  singleton,
   ...
 }:
 {
+  # A copy a session makes to his clipboard is signed where a node's act
+  # asks the shell: one line naming the session as his launcher does, never
+  # by its address, with the bytes it copied, shown for its moment and
+  # answered `shown`; dropped, never held, while his desktop marks him
+  # away, his screen is locked, a call is heard here or his screen is
+  # shared, each read where the want bell and the copies read it, and
+  # answered `dropped` with which; an ask naming no session's address or
+  # no count of bytes a copy may hold is answered `unsigned` and shows
+  # nothing; and each ask is one line in the journal, the address it was
+  # handed quoted (modules/quickshell/tests/copy-sign-said.sh reads the
+  # lines in order), as modules/quickshell/tests/copy-sign.qml drives
+  # CopySign.qml through Quickshell itself, with the sessions, a call,
+  # niri's casts and the recorder stood in for.
+  each-copy-a-session-makes-is-signed =
+    let
+      standIns = pkgs.linkFarm "each-copy-a-session-makes-is-signed" {
+        "shell.qml" = ../tests/copy-sign.qml;
+        "Expect.js" = ../../../tests/lib/Expect.js;
+        "Sessions.qml" = singleton "Sessions.qml" ''
+          property bool markedAway: false
+          property bool behindTheLock: false
+          property var running: []
+          property var parked: []
+          function named(presence) { return { title: presence.title, folder: "" }; }
+        '';
+        "CallHeard.qml" = singleton "CallHeard.qml" "property bool on: false";
+        "Niri.qml" = singleton "Niri.qml" ''
+          property var casts: ({})
+          property bool castsHeard: true
+        '';
+        "Recorder.qml" = singleton "Recorder.qml" "property var windowSession: null";
+      };
+    in
+    pkgs.runCommandLocal "each-copy-a-session-makes-is-signed" { } ''
+      cp -L ${standIns}/* .
+      ${copied [ "CopySign.qml" ]}
+      mkdir -m 700 runtime
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime
+      export LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      ${lib.getExe pkgs.bash} ${../tests/copy-sign-said.sh} ${qs}
+      touch $out
+    '';
+
   # Super+V's paste lands in the terminal under within 50 ms of Return though the
   # shell is held stopped once it has asked, a stand-in for its thread busy after
   # an opening: the clipboard's history serves the copy and presses the paste
