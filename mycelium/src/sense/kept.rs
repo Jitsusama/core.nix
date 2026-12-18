@@ -254,12 +254,7 @@ pub fn open_where_shut(
     for wanted in kept {
         match answers(&wanted.sense) {
             Ok(()) => taken.push(wanted),
-            Err(why) => refused.push(Refused {
-                id: wanted.id,
-                why,
-                named: None,
-                shut: false,
-            }),
+            Err(why) => refused.push(Refused::of_the_sense(wanted.id, why)),
         }
     }
     rest

@@ -461,23 +461,13 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         if open.opens(unit, fence.kind()) {
             match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
-                Some(why) => cell.refused.push(Refused {
-                    id: wanted.id,
-                    why,
-                    named: None,
-                    shut: false,
-                }),
+                Some(why) => cell.refused.push(Refused::of_the_sense(wanted.id, why)),
             }
             continue;
         }
         let (why, named) = shut_to(unit, open, fence);
         let waits = matches!(fence, Fence::Unshown(known) if open.opens(unit, known));
-        let refused = Refused {
-            id: wanted.id,
-            why,
-            named,
-            shut: true,
-        };
+        let refused = Refused::of_a_shut_unit(wanted.id, why, named);
         if waits {
             cell.unshown.push(refused);
         } else {
@@ -1113,12 +1103,8 @@ impl Sensing {
                     Some((unit, why)) => {
                         let at = refused.entry(unit).or_insert(fence);
                         *at = (*at).max(fence);
-                        cell.refused.push(Refused {
-                            id: wanted.id,
-                            why,
-                            named: None,
-                            shut: true,
-                        });
+                        cell.refused
+                            .push(Refused::of_a_shut_unit(wanted.id, why, None));
                     }
                     None => taken.push(wanted),
                 }
