@@ -398,13 +398,7 @@ async fn a_document_that_would_take_the_kept_store_past_its_most_is_not_kept() {
     )
     .await;
     read_whole(&machine, ("osprey", &mut osprey), (OSPREY, PLAN), &long).await;
-    read_whole(
-        &machine,
-        ("osprey", &mut osprey),
-        (OSPREY, SECOND),
-        &longer,
-    )
-    .await;
+    read_whole(&machine, ("osprey", &mut osprey), (OSPREY, SECOND), &longer).await;
 
     let anew = tempfile::tempdir().expect("a temporary folder");
     let again = begun_again(anew.path(), dir.path());
