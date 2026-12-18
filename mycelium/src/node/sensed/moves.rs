@@ -275,8 +275,8 @@ fn counted_live(rested: &mut Value, line: &Value) {
     let again: BTreeSet<String> = again.iter().map(Value::to_string).collect();
     let records = rested.get_mut("records").and_then(Value::as_array_mut);
     for record in records.into_iter().flatten() {
-        let live = record_key(record).is_some_and(|key| !again.contains(&key));
-        if live && record.is_object() {
+        let held_here = record_key(record).is_some_and(|key| !again.contains(&key));
+        if held_here && record.is_object() {
             record["as"] = seq.clone();
         }
     }
