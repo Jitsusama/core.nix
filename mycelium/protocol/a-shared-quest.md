@@ -680,8 +680,22 @@ or waited on any longer, nor of a quest the worker names no more; its
 saying what it shares again, as it does each time that changes, lets
 go nothing asked of a quest it still names. Whether one was built on
 this machine's copy is judged by this machine's own record of the
-copy the worker last said it held, never by the version it sends, and
-of that version only the worker's own changes are kept. One built on
+copy the worker last said it held, and of the version it sends only
+the worker's own changes are kept. A worker a session was carried to
+from the worker beside it holds copies that came with the session,
+which this machine never sent it and never heard it hold. What it
+writes on one of those is read as built on this machine's copy where
+this machine keeps no copy as held by that worker, the file is one
+of the record that only workers given the quest ever changed here,
+and the version it comes under counts each change of another
+machine's that this machine's counts and a change of the worker's
+own that this machine's doesn't. So a quest closed where its session
+landed reads ended here, and a plan rewritten there is the plan
+here. One written on a copy from before a change this machine took,
+and one of a file this machine or another of the person's changed,
+is written apart. The version a worker says only narrows this:
+whatever it says, no copy is taken of a file that this machine's own
+record doesn't hold as workers' writing alone. One built on
 the copy as it stands is taken, landing as a file nobody may run,
 whatever mode the worker says and whatever file it lands on: read and
 written as the file it replaces was, and as any new file is where there

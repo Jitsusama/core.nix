@@ -14,6 +14,13 @@
 //! held at that very count has not been changed here since. It is
 //! kept by file and by no machine, so it follows a session carried
 //! from one worker to another.
+//!
+//! A session carried from one worker to another takes the record
+//! with it over the two workers' own link, so the worker it lands on
+//! holds copies this machine never sent it and never heard it hold.
+//! What it writes on one of those is read as written on this
+//! machine's copy all the same ([`Ledger::written_on`]), by the
+//! file and its counts, where the file is only workers' writing.
 
 use std::collections::BTreeMap;
 
@@ -155,6 +162,44 @@ impl Ledger {
         self.held_by.get(worker)?.get(key).map(String::as_str)
     }
 
+    /// Whether `theirs`, the copy of file `key` that `worker` sends,
+    /// was written on `ours`, this machine's copy as it stands. One
+    /// written on the copy that worker last said it held is
+    /// ([`Self::built_on`]), and one of a file held by neither. So is
+    /// one of a file this machine keeps no copy of as held by that
+    /// worker, which came to it with the quest's session from the
+    /// worker it left, where three things hold. Only workers ever
+    /// changed the file on `machine`, this one
+    /// ([`Self::only_workers_changed`]), so nothing this machine or
+    /// another of the person's wrote is written over. `theirs` counts
+    /// each worker's changes that `ours` counts, so it is no copy from
+    /// before a change taken here. And it counts a change of
+    /// `worker`'s own that `ours` doesn't, so it is that worker's
+    /// writing and no other's copy passed on. What the worker says of
+    /// its version only narrows this: whatever it says, no copy is
+    /// taken of a file that this machine's own record doesn't hold as
+    /// workers' writing alone.
+    #[must_use]
+    pub fn written_on(
+        &self,
+        worker: &str,
+        key: &str,
+        (ours, theirs): (&State, &State),
+        machine: &str,
+    ) -> bool {
+        let held = self.built_on(worker, key);
+        if ours.hash.as_deref() == held {
+            return true;
+        }
+        let count = |name: &str| (ours.version.count_of(name), theirs.version.count_of(name));
+        let seen = |name: &str| name == machine || count(name).0 <= count(name).1;
+        held.is_none()
+            && theirs.hash.is_some()
+            && self.only_workers_changed(key, machine)
+            && ours.version.machines().all(seen)
+            && count(worker).0 < count(worker).1
+    }
+
     /// Whether every change `machine`, this one, entered of file `key`
     /// of the record was a worker's copy taken whole: its version
     /// names a machine beside this one, each of them a worker that
@@ -216,5 +261,133 @@ impl Ledger {
         if self.by_workers.contains_key(key) {
             self.by_workers.remove(key);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::version::Version;
+    use super::super::Entry;
+    use super::*;
+
+    /// A plan skiff's session wrote, as osprey's ledger names it.
+    const KEY: &str = "record/plans/PLAN-20261013-LANDED.md";
+
+    /// A copy holding `text` that each of `machines` changed once
+    /// for each time it is named.
+    fn copy(text: &str, machines: &[&str]) -> State {
+        let changed = |version: Version, machine: &&str| version.changed_on(machine);
+        State {
+            hash: Some(content(text.as_bytes()).hash),
+            version: machines.iter().fold(Version::default(), changed),
+        }
+    }
+
+    /// Has `ledger` hold [`KEY`] as `ours`.
+    fn holds(ledger: &mut Ledger, ours: &State) {
+        let entry = Entry {
+            hash: ours.hash.clone(),
+            version: ours.version.clone(),
+            ..Entry::default()
+        };
+        ledger.files.insert(KEY.to_owned(), entry);
+    }
+
+    /// Osprey's ledger of a quest skiff began, with the copy of
+    /// [`KEY`] it holds: skiff's, taken once, which osprey heard
+    /// skiff hold.
+    fn taken_from_skiff() -> (Ledger, State) {
+        let ours = copy("a draft\n", &["osprey", "skiff"]);
+        let mut ledger = Ledger::default();
+        holds(&mut ledger, &ours);
+        let path = KEY.trim_start_matches("record/").to_owned();
+        ledger.written.hold("skiff", path, 8);
+        ledger.read_by("skiff", BTreeMap::from([(KEY.to_owned(), ours.clone())]));
+        (ledger, ours)
+    }
+
+    /// Whether `ledger`, osprey's, reads `theirs`, which `worker`
+    /// sends, as written on `ours`.
+    fn written_on(ledger: &Ledger, worker: &str, ours: &State, theirs: &State) -> bool {
+        ledger.written_on(worker, KEY, (ours, theirs), "osprey")
+    }
+
+    // Tern holds the copy skiff's session came with, which osprey
+    // never heard it hold, and rewrote it.
+    #[test]
+    fn a_copy_written_on_one_that_came_with_a_session_is_written_on_this_machines() {
+        let (ledger, ours) = taken_from_skiff();
+        let theirs = copy("rewritten\n", &["osprey", "skiff", "tern"]);
+        assert!(
+            written_on(&ledger, "tern", &ours, &theirs),
+            "wanted tern's copy, which counts all osprey's does and tern's own change, \
+             read as written on osprey's"
+        );
+        assert!(
+            written_on(&ledger, "skiff", &ours, &theirs),
+            "and one from skiff, which osprey heard hold its copy, as any built on it"
+        );
+    }
+
+    #[test]
+    fn a_copy_that_counts_no_change_of_its_workers_own_is_written_apart() {
+        let (ledger, ours) = taken_from_skiff();
+        let passed_on = State {
+            hash: Some(content(b"rewritten\n").hash),
+            ..ours.clone()
+        };
+        assert!(
+            !written_on(&ledger, "tern", &ours, &passed_on),
+            "wanted a copy under a version tern changed nothing of read as no writing of tern's"
+        );
+    }
+
+    #[test]
+    fn a_copy_from_before_a_change_taken_here_is_written_apart() {
+        let (mut ledger, _) = taken_from_skiff();
+        let ours = copy("a second draft\n", &["osprey", "osprey", "skiff", "skiff"]);
+        holds(&mut ledger, &ours);
+        ledger.by_workers.insert(KEY.to_owned(), 2);
+        assert!(
+            ledger.only_workers_changed(KEY, "osprey"),
+            "the control: the file is workers' writing alone"
+        );
+        let theirs = copy("rewritten\n", &["osprey", "skiff", "tern"]);
+        assert!(
+            !written_on(&ledger, "tern", &ours, &theirs),
+            "wanted a copy that counts one change of skiff's, where osprey took two, read \
+             as written apart"
+        );
+    }
+
+    #[test]
+    fn a_copy_of_a_file_this_machine_changed_is_written_apart() {
+        let (mut ledger, _) = taken_from_skiff();
+        let ours = copy("what osprey wrote\n", &["osprey", "osprey", "skiff"]);
+        holds(&mut ledger, &ours);
+        let theirs = copy("rewritten\n", &["osprey", "osprey", "skiff", "tern"]);
+        assert!(
+            !written_on(&ledger, "tern", &ours, &theirs),
+            "wanted a copy read as written apart from a file osprey changed itself, \
+             whatever version it comes under"
+        );
+    }
+
+    // Osprey heard tern hold its first copy, so tern's writing is
+    // judged by that copy, whatever version it says.
+    #[test]
+    fn a_copy_from_a_worker_heard_to_hold_an_earlier_one_is_written_apart() {
+        let (mut ledger, first) = taken_from_skiff();
+        ledger.read_by("tern", BTreeMap::from([(KEY.to_owned(), first)]));
+        let ours = copy("a second draft\n", &["osprey", "osprey", "skiff", "skiff"]);
+        holds(&mut ledger, &ours);
+        ledger.by_workers.insert(KEY.to_owned(), 2);
+        let said = ["osprey", "osprey", "skiff", "skiff", "tern"];
+        let theirs = copy("rewritten\n", &said);
+        assert!(
+            !written_on(&ledger, "tern", &ours, &theirs),
+            "wanted tern's copy read as written apart, though its version counts all \
+             osprey's does: osprey heard it hold the copy before this one"
+        );
     }
 }

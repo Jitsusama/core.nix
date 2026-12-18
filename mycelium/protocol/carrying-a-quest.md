@@ -336,7 +336,9 @@ in order and says each step:
    workers may hold one quest to write at once, as where it is
    shared with the made machine a session is to move to while the made
    machine it is on writes it still, and that is meant. This machine
-   takes each worker's writing by the copy that worker last said it held
+   takes each worker's writing by the copy that worker last said it held,
+   or by the file's own counts where the copy came to the worker with
+   a session and only workers ever changed the file
    (A Shared Quest): where both wrote one file apart, the writing
    that comes second is merged with what stands here or put beside
    it, as any not built on the copy as it stands is, and neither
