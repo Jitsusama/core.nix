@@ -597,6 +597,7 @@ mod record_tests;
 #[cfg(test)]
 mod tests {
     mod back;
+    mod hands;
     mod kit_followed;
     mod listed_anew;
     mod listed_once;
