@@ -292,7 +292,9 @@ fn record_with_a_number_shows_that_buffer_s_record_over_the_cell_shown() {
     notes(&opened, &["nothing cancelled", whose]);
     // Anything else sent there goes nowhere too, and is said
     // as what it is: only an Escape would have cancelled, however
-    // the terminal spells one.
+    // the terminal spells one. Words have a road to the session
+    // he reads, and the line names it; a cancel has none.
+    let says = ":Say tells it your words";
     for (sent, said) in [
         (&b"this\n"[..], "nothing sent"),
         (b"\x1b[27u", "nothing cancelled"),
@@ -303,7 +305,9 @@ fn record_with_a_number_shows_that_buffer_s_record_over_the_cell_shown() {
     ] {
         let rest = opened.window.recording(vec![Does::Send(sent.to_vec())]);
         assert_eq!(rest, [], "what was sent went on");
-        notes(&opened, &[said, whose]);
+        let road = (said == "nothing sent").then_some(says);
+        let parts: Vec<&str> = [said, whose].into_iter().chain(road).collect();
+        notes(&opened, &parts);
     }
     opened.type_in("j");
     assert_eq!(under(&opened), mirrors, "what the line says after");

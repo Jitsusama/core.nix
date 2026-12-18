@@ -261,7 +261,8 @@ impl<Out: Write> Window<Out> {
     /// screen asks, which is as a terminal asked for nothing is sent
     /// them. Over the record of another session they go nowhere,
     /// and the line says so and why: the cell under is one he can't
-    /// see, and the key was meant for what he reads. So it is over
+    /// see, and the key was meant for what he reads; words are told
+    /// what says them to that session. So it is over
     /// what the window told him, which is no cell's.
     /// It says nothing was cancelled only of the Escape that would
     /// have cancelled, and of anything else that nothing was sent.
@@ -294,13 +295,19 @@ impl<Out: Write> Window<Out> {
                     Some(shown) if shown.whose == Whose::TheCell && ended => self.says_it_ended(),
                     Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),
                     Some(shown) => {
-                        let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
+                        let cancels = cancels(&bytes);
+                        let kept = if cancels { "cancelled" } else { "sent" };
                         let why = match shown.whose {
                             Whose::TheWindow => "these are the ostiole's messages",
                             _ => "the record is another session's",
                         };
-                        let why = why.to_owned();
-                        self.modes.note = Some(vec![format!("nothing {kept}"), why]);
+                        let mut note = vec![format!("nothing {kept}"), why.to_owned()];
+                        // Words for the session he reads have a road
+                        // of their own (finding/saying.rs).
+                        if shown.whose == Whose::Another && !cancels {
+                            note.push(":Say tells it your words".to_owned());
+                        }
+                        self.modes.note = Some(note);
                     }
                     // A wait keeps it, and it goes behind what
                     // one kept (rejoined/kept.rs).
