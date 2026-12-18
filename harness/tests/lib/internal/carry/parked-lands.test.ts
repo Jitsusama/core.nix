@@ -65,6 +65,8 @@ interface Goes {
 	done?: unknown;
 	recordedWhole?: boolean;
 	copyHere?: boolean;
+	/** When the park a marker here is of began, where one stands. */
+	markedAt?: string;
 	log?: string | undefined;
 	warm?: WarmLaid[];
 	presence?: Record<string, unknown> | undefined;
@@ -105,6 +107,7 @@ function landing(goes: Goes = {}) {
 				: { session: SESSION, landsParked: true, parked: kept(goes.parked) },
 		recordedWhole: () => goes.recordedWhole ?? true,
 		copyHere: goes.copyHere ?? false,
+		markedAt: () => goes.markedAt,
 		cwd: "/home/tern/work",
 		log: "log" in goes ? goes.log : LOG,
 		warm: (_parked, madeAlike) => {
@@ -426,6 +429,12 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			"may answer its address",
 		],
 		[
+			"a marker here of this very park, which only an arrival started again finds",
+			{ markedAt: "2026-12-18T14:00:00.000Z" },
+			"again",
+			"is its wake",
+		],
+		[
 			"a cache carry that is refused",
 			{ warm: [{ kind: "refused", why: "it is no cache carry" }] },
 			"warm",
@@ -499,14 +508,22 @@ describe("a parked landing refused before anything is asked of its node", () => 
 		).toBeLessThan(2);
 	});
 
-	it("lays no cache carry for an arrival that didn't come whole, or beside a copy", async () => {
+	it("lays no cache carry for an arrival that didn't come whole, beside a copy, or started again", async () => {
 		const unwhole = landing({ recordedWhole: false });
 		const copied = landing({ copyHere: true });
+		const again = landing({ markedAt: "2026-12-18T14:00:00.000Z" });
 
 		await landParked(unwhole.given);
 		await landParked(copied.given);
+		await landParked(again.given);
 
-		expect([unwhole.did, copied.did]).toEqual([[], []]);
+		expect([unwhole.did, copied.did, again.did]).toEqual([[], [], []]);
+	});
+
+	it("parks beside a marker an earlier park of it left here", async () => {
+		const one = landing({ markedAt: "2026-12-17T09:00:00.000Z" });
+
+		expect(await landParked(one.given)).toMatchObject({ parked: true });
 	});
 
 	it("looks again for a carry that hasn't landed whole, and lays it once it has", async () => {

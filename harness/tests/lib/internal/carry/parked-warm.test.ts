@@ -8,7 +8,6 @@
 
 import { execFileSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	rmSync,
 	statSync,
@@ -27,7 +26,7 @@ import {
 	writeWarmingCarry,
 } from "../../../../lib/internal/cache/warming-carry.ts";
 import { layWarm } from "../../../../lib/internal/carry/parked-warm.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder, lies, removeAll } from "./support/machines.ts";
 
 const SESSION = "01a19111-pi-warm";
 const WARM = `${SESSION}.warm.json.gz`;
@@ -92,7 +91,7 @@ function withNumber(
 
 /** Whether anything was laid in either folder of `at`. */
 function laidAny(at: { warming: string; pending: string }): boolean {
-	return existsSync(at.warming) || existsSync(at.pending);
+	return lies(at.warming) === "there" || lies(at.pending) === "there";
 }
 
 /** The bytes of `held`'s file exactly as it lay on the machine left. */

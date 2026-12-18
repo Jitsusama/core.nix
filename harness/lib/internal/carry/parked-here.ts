@@ -66,7 +66,12 @@ import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { isRecord } from "../record.ts";
 import { againCommand } from "../reload/laid.ts";
 import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
-import { clearParked, PARKED_EXIT, sayParked } from "../session/park.ts";
+import {
+	clearParked,
+	PARKED_EXIT,
+	readParked,
+	sayParked,
+} from "../session/park.ts";
 import { markParked } from "../session/park-marker.ts";
 import { wakeNamed } from "../session/park-wake.ts";
 import { ARRIVALS, recordRead, writeWithArrivals } from "./arrival-record.ts";
@@ -305,6 +310,7 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		done,
 		recordedWhole: () => recordedWhole(scratch, session),
 		copyHere: arrived.copyHere,
+		markedAt: () => readParked(session)?.parkedAt,
 		cwd,
 		log: logPlaced(home, cwd, session),
 		warm: (parked, madeAlike) =>

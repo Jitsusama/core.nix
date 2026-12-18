@@ -56,15 +56,15 @@ import {
 	piCarrySaid,
 } from "./support/carry-machines.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
 const QUEST = "QEST-20261218-LANDPK";
 const SESSION = "01a19111-lands-parked";
 const ELSEWHERE = "elsewhere-machine";
 const LOG = `2026-11-07T20-00-00-000Z_${SESSION}.jsonl`;
 /** What the stand-in pi exits with, so its end is told from pi-carry's own. */
 const PI_ENDED = 7;
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
 
 /** A machine's harness state folder. */
 const stateOf = (home: string): string =>
@@ -327,6 +327,10 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			ran.printed.at(-1)?.startsWith("{"),
 			"no folder or fence is said after it, since nothing starts there",
 		).toBe(true);
+		expect(
+			ran.printed.at(-1),
+			"a line its launcher tells a park by without reading it whole",
+		).toMatch(/^\{"kind":"landed",.*"parked":true/);
 		expect(ran.lines.at(-1), "its last line says how it landed").toEqual({
 			kind: "landed",
 			session: SESSION,
@@ -475,6 +479,41 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			warm: "not one maker's rooms",
 		});
 		expect(readWarmingCarry(warmingOf(one.home), SESSION)).toBeNull();
+	});
+
+	it("lands it awake where its arrival is started again after it landed parked, since that start is its wake", {
+		timeout: 90_000,
+	}, async () => {
+		const one = await packedParked();
+		const heard = await node(nodeTaking());
+		const first = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+		expect(first.code, first.stderr).toBe(PARKED_EXIT);
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(0);
+		expect(ran.lines.at(-1)).toMatchObject({
+			kind: "landed",
+			parked: false,
+			step: "again",
+		});
+		expect(
+			ran.printed.slice(-2),
+			"its launcher is told what to start its pi with",
+		).toEqual(await one.arrivedWith());
+		expect(
+			heard.connections.flatMap((on) => on.said),
+			"its node is asked nothing the second time",
+		).toEqual([
+			{ HeldOwn: expect.anything() },
+			{ Presence: expect.anything() },
+			{ AgainOwn: expect.anything() },
+			{ ParkOwn: expect.anything() },
+		]);
+		expect(
+			readParked(SESSION, parkOf(one.home))?.parkedAt,
+			"the marker its pi wakes by still stands",
+		).toBe("2026-12-18T14:00:00.000Z");
 	});
 
 	it("starts the session's pi in its place where its node refuses a step, having taken back what it laid", {
