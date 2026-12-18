@@ -720,7 +720,7 @@ come back where its hold ended, or where the node's judge says its
 session isn't presenting in a program its holder began since. A
 first that takes its naming back (`UnnameOwn`) went nowhere, so the
 next hold to ask goes first; so does the next where the first, a
-quarter of an hour on, still runs the program it ran as it was
+quarter of an hour on, runs the same program it ran as it was
 named. Only a naming that would otherwise be answered `Named` is
 held so: one refused for another reason is refused in its own words
 with no `lay`, one that names `--harness-tree` follows no lay, and
