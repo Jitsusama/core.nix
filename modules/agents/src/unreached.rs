@@ -126,9 +126,10 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// Where the node took it, the loop is told which want of which
 /// session he answered (`Heard::WantTaken`), so the keep says that
 /// want's leaving as answered and not as its session's taking back
-/// (wants/kept/left.rs). Only the node's taking tells it, never a
-/// send alone: one the node never answered may have gone, which is
-/// no word that it did.
+/// (wants/kept/left.rs), and under which talk, so what its session
+/// then says of that talk marks the want (wants/kept/turned.rs).
+/// Only the node's taking tells it, never a send alone: one the
+/// node never answered may have gone, which is no word that it did.
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -145,7 +146,11 @@ pub fn kept(
         if let Some((address, answer)) = told_of
             && let Some(want) = answer["want"].as_str()
         {
-            let _ = told.send(Heard::WantTaken(address, want.to_owned()));
+            // The talk it named, where its shell named one: what its
+            // session says of that talk is said of this want.
+            let talk = crate::receipts::id_of(&asked["talk"]).ok().flatten();
+            let talk = talk.map(str::to_owned);
+            let _ = told.send(Heard::WantTaken(address, want.to_owned(), talk));
         }
         return said(asked, answered);
     };
@@ -357,20 +362,23 @@ mod tests {
             "answers": {"want": "which"}});
         let wants = Wants::default();
         let _ = wants.hold([&want].into_iter(), 0);
-        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true});
+        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true,
+            "talk": "answer-7-1"});
         let told_of = |answered: Value| {
             let (told, heard) = mpsc::channel();
             let _ = kept(&wants, &asked, answered, (0, None), &told);
             let taken = heard.try_iter().filter_map(|said| match said {
-                Heard::WantTaken(address, want) => Some((address, want)),
+                Heard::WantTaken(address, want, talk) => Some((address, want, talk)),
                 _ => None,
             });
             taken.collect::<Vec<_>>()
         };
+        let talk = Some("answer-7-1".to_owned());
         assert_eq!(
             told_of(json!({"steered": "SKIFF"})),
-            [("SKIFF".to_owned(), "which".to_owned())],
-            "the loop wasn't told, once, which want the node took his answer to"
+            [("SKIFF".to_owned(), "which".to_owned(), talk)],
+            "the loop wasn't told, once, which want the node took his answer to, and \
+             under which talk"
         );
         for code in [
             "unanswered",

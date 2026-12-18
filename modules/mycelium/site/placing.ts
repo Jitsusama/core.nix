@@ -4,13 +4,24 @@
 // one that goes frees its place, and a window resized keeps the picture. A
 // reload lays it out afresh, to the same picture while the record is the
 // same.
+//
+// A web of another moment is drawn on these same places (playing.ts): the
+// marks it holds that the web now doesn't, cells that ended since, are lent
+// places beside the kept ones, settled once and kept by nothing, so the
+// web's own places stand as they were when the lending ends. A day's ended
+// cells are several hundred, so they are settled in slices as the laying
+// is, and a place once lent is lent again as it was while the window
+// stands.
 
-import { refitted, withComers } from "./kept.ts";
+import { Comers, refitted, withComers } from "./kept.ts";
 import { type Frame, Laying, type Place } from "./layout.ts";
 import { bodiesOf, springsOf, type Web } from "./web.ts";
 
 /** How long a slice of the laying may run before it gives the page a frame, in milliseconds. */
 const SLICE_MS = 8;
+
+/** How many marks are lent places at once whatever the clock says: the few of a quiet day. */
+const FEW = 8;
 
 /** Whether two frames are one window: the same size, and the head's words in the same place. */
 function sameFrame(one: Frame, other: Frame): boolean {
@@ -27,6 +38,11 @@ function sameFrame(one: Frame, other: Frame): boolean {
 /** The web's places, kept. */
 class Placing {
   #places: Map<string, Place> | undefined;
+  /** A web whose marks are lent places beside the kept ones. */
+  #beside: Web | undefined;
+  /** The places last lent, with the kept ones among them, and a lending under way. */
+  #lent: Map<string, Place> | undefined;
+  #lending: Comers | undefined;
   #frame: Frame | undefined;
   #laying: Laying | undefined;
   /** The web and frame last asked for, which a laying under way takes up once it ends. */
@@ -40,7 +56,55 @@ class Placing {
 
   /** Where each mark sits, or nothing until the web is first laid out. */
   get places(): ReadonlyMap<string, Place> | undefined {
-    return this.#places;
+    return (this.#beside === undefined ? undefined : this.#lent) ?? this.#places;
+  }
+
+  /**
+   * Lends a place to each mark of `beside` the web's own places hold none for, settled
+   * once among them, for as long as it is lent; with none, the web's own places alone
+   * stand again, as they were. Whoever lends draws, and `placed` is told only where the
+   * marks were too many to settle at once, when the last of them has its place.
+   */
+  lend(beside: Web | undefined): void {
+    if (beside !== this.#beside) {
+      this.#beside = beside;
+      this.#settle();
+    }
+  }
+
+  /**
+   * Settles the places lent, of the places kept as they now stand. A mark lent a place
+   * before keeps it, so a reading of now under an earlier moment, or the day played a
+   * second time, settles only what it never placed; until a lending ends, the places
+   * lent before it stand.
+   */
+  #settle(): void {
+    const [beside, places, frame] = [this.#beside, this.#places, this.#frame];
+    this.#lending = undefined;
+    if (beside === undefined || places === undefined || frame === undefined) {
+      return;
+    }
+    const held = new Map([...(this.#lent ?? []), ...places]);
+    const lending = new Comers(held, bodiesOf(beside, frame.phone), springsOf(beside), frame);
+    this.#lending = lending;
+    const slice = (told: boolean): void => {
+      if (this.#lending !== lending) {
+        return;
+      }
+      const began = performance.now();
+      for (let settled = 0; !lending.done; settled += 1) {
+        if (settled >= FEW && performance.now() - began >= SLICE_MS) {
+          globalThis.setTimeout(slice, 0, true);
+          return;
+        }
+        lending.step();
+      }
+      [this.#lent, this.#lending] = [lending.places, undefined];
+      if (told) {
+        this.#placed();
+      }
+    };
+    slice(false);
   }
 
   /** The window the places were laid out in. */
@@ -63,11 +127,13 @@ class Placing {
       return;
     }
     const bodies = bodiesOf(web, frame.phone);
-    const kept = sameFrame(this.#frame, frame)
-      ? this.#places
-      : refitted(this.#places, bodies, this.#frame, frame);
+    const same = sameFrame(this.#frame, frame);
+    const kept = same ? this.#places : refitted(this.#places, bodies, this.#frame, frame);
+    // A place lent in another window is no place in this one.
+    this.#lent = same ? this.#lent : undefined;
     this.#places = withComers(kept, bodies, springsOf(web), frame);
     this.#frame = frame;
+    this.#settle();
     this.#placed();
   }
 
@@ -87,6 +153,7 @@ class Placing {
       this.#laying = undefined;
       this.#places = laying.places;
       this.#frame = frame;
+      this.#settle();
       // What came, went or was resized while it was laid out is taken up now.
       const asked = this.#asked;
       if (asked !== undefined && (asked.web !== web || !sameFrame(asked.frame, frame))) {

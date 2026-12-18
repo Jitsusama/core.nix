@@ -99,16 +99,28 @@ fn a_markers_folder_that_wont_list_rules_no_session_out_as_parked() {
          name the hypha as worked on and lived on, and hold the tree cut for its \
          session"
     );
-    let mut unheld = found(&at("absent")).3;
-    unheld.0.sort();
-    assert_eq!(
-        unheld,
-        (both(), Ok(vec![])),
-        "with no folder of markers, a tree cut for a session whose process ended was held"
-    );
+    // A link to a folder that is there hides nothing: what isn't in
+    // that folder isn't there.
+    std::os::unix::fs::symlink(at("quests"), at("linked")).unwrap();
+    for absent in ["absent", "absent/parked", "linked/parked"] {
+        let mut unheld = found(&at(absent)).3;
+        unheld.0.sort();
+        assert_eq!(
+            unheld,
+            (both(), Ok(vec![])),
+            "with no folder of markers at {absent}, a tree cut for a session whose \
+             process ended was held"
+        );
+    }
+    // A folder past a link to one that is gone is there as the link
+    // is, as a state folder kept on a volume that isn't mounted.
     for (folder, fault) in [
         (at("a-file"), "Not a directory (os error 20)"),
         (at("a-link"), "No such file or directory (os error 2)"),
+        (
+            at("a-link/state/parked"),
+            "No such file or directory (os error 2)",
+        ),
     ] {
         assert_eq!(
             found(&folder),

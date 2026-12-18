@@ -1,0 +1,7 @@
+{
+	"name": "READ_PAUSE_MS",
+	"where": "extensions/model-roles-workflow/machine-default.ts",
+	"number": 100,
+	"unit": "ms",
+	"why": "How long a session started on a role waits before it reads pi's settings again, where pi said it couldn't read them. pi gives up its lock on them after about 200 ms, so three waits outlast a reader that held it, and a start is held no longer than a third of a second for settings that stay unreadable."
+}

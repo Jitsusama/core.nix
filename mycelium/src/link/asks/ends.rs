@@ -50,16 +50,17 @@ impl<S: Store> End<S> {
                 self.here
             ))
         };
-        // A session's end is proved only where both run, by that node's
-        // record of orchestrations, so across a link only the person's is.
+        // The session a hold runs asks its end where it is held, so one
+        // that comes here across a link is some other session's.
         let may = match by {
             hold::end::Asker::Person => folder,
             hold::end::Asker::Orphaned(_) => Err(older::for_no_ended_starter(&self.here)),
             hold::end::Asker::Session(address) | hold::end::Asker::Starter(address) => {
                 Err(folder.err().unwrap_or_else(|| {
                     format!(
-                        "{} ends a held session over a link only for the person, not for \
-                         {address}, whose orchestration is proved only where both run",
+                        "{} ends a held session over a link for the person or the cell \
+                         that started it, and {address} is neither: tell that session to \
+                         end its own",
                         self.here
                     )
                 }))

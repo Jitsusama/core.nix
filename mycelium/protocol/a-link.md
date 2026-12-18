@@ -47,7 +47,8 @@ The lines are:
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
    "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here", "got", "swears"}}`,
+   "steers_surface", "steers_on", "ended_here", "got", "swears",
+   "settles"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -239,6 +240,12 @@ The lines are:
    end older than it drops the word unread and delivers the steer
    with no mark, which its session reads as the person's own line,
    so no steer a page asked is sent to an end that doesn't say it.
+   `steers_on` says it passes on a steer whose frame names another
+   machine as the one its session lives on (`Steer`, frame 10); an
+   end older than it drops the word unread and writes the steer
+   into an inbox of its own machine, where no session reads it, so
+   no steer for another machine is sent to an end that doesn't say
+   it. No end says it yet.
    `ended_here` says it takes how the holds its machine's relayed
    starts began on the other end's machine ended (`EndedHere`,
    frame 41) for its own node; an end older than it skips the
@@ -255,6 +262,11 @@ The lines are:
    an end older than it skips both frames, as ones it can't read,
    so neither is sent to an end that doesn't say it. Each end says
    `"swears": true`.
+   `settles` says it hands its node an ask to let go the trees a
+   carry left on its machine (`Settle`, frame 47), or refuses it
+   saying why; an end from before it would skip the frame, and its
+   asker would wait on an answer that never comes, so it is asked
+   none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -511,7 +523,13 @@ The lines are:
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
-   answers (`re`) a message from a peer there; where it answers any,
+   answers (`re`) a message from a peer there; where it answers a
+   line a node said under its own name, as it says one for a program
+   that is no session (The Socket), and the other end is that node's
+   machine, or is no worker, which may pass it on to that machine,
+   and which keeps one that this machine's own node said and passes
+   it nowhere;
+   where it answers any,
    this end reached the other as a worker, or both are workers and
    the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its
@@ -2057,7 +2075,8 @@ The lines are:
 9. `{"Started": {"ask", "reply"}}`: the other end's reply to the ask
    of that number: its node's, as its socket answered, for a start, and
    its own for a steer.
-10. `{"Steer": {"ask", "address", "steer", "checked", "surface"}}`:
+10. `{"Steer": {"ask", "address", "steer", "checked", "surface",
+    "on"}}`:
     put what the
     person says into the inbox of the session going by `address` on the
     other end's machine, as a `"Steer"` request says it. The other end
@@ -2105,7 +2124,36 @@ The lines are:
     say and nothing here proves it again, so it tells which surface
     a steer came by and guards nothing against a node that lies. An
     end built before the word says none and drops it unread, so its
-    reply names no surface and its steer is written as before. A
+    reply names no surface and its steer is written as before.
+    `on`, left out of a steer for the other end's own machine, is
+    the machine the steer's session lives on: one whose session the
+    other end's node told the sending end of by a stub, which says
+    where it lives as `relayedFrom`. The sending end's node lays it
+    from that stub and never from an asker's word, and the steer's
+    own words don't bear it. Only a pick goes so, an answer that
+    gives a `value` and no `other`, no `text` and no `typed`: what
+    the person types stays on the machine they typed it on, and any
+    other steer its node laid a machine on is answered `HERE passes
+    on only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`, HERE the sending
+    machine, A the address and M the machine, and crosses no link.
+    A pick goes only to an end whose hello says `steers_on`; of any
+    other its asker is answered `T's mycelium is too old to pass a
+    steer on`, T the other machine. The end that hears a steer
+    naming a machine writes nothing of it into an inbox of its own
+    machine. It refuses one that is no pick in the same words,
+    HERE its own machine, and one for a session it told the
+    sending end no stub of, by that address and living on that
+    machine: `HERE told T of no session A living on M, so it passes
+    no steer there and writes none here: make the pick on that
+    machine`. It reads `on` whatever its shape, a null among them,
+    and never as left out, so one that is no name refuses the steer
+    in those words, M what was said, and fails no frame. In each
+    refusal A and M are cut to their first 40 characters. A pick
+    for a session it
+    did tell it refuses too, as no end passes one on yet: `HERE
+    passes no steer on to M yet, so this pick for A is said to no
+    session: make the pick on that machine`. A
     steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
@@ -2592,9 +2640,12 @@ The lines are:
     or `{"Starter": address}` for the cell this end's book of starts
     names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
-    an update, and `by` is the person or the starter, since a session's
-    orchestration is proved only where both run; otherwise it refuses,
-    saying why. A worker machine takes of a sibling machine a starter's
+    an update, and `by` is the person or the starter, since the session
+    a hold runs asks its end where it is held; otherwise it refuses,
+    saying why: a session's end is refused as `HERE ends a held session
+    over a link for the person or the cell that started it, and ADDRESS
+    is neither: tell that session to end its own`. A worker machine
+    takes of a sibling machine a starter's
     end alone, by the proofs its whole start goes by (see what a worker
     is asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
@@ -3925,10 +3976,10 @@ The lines are:
     is waited on as a steer's is, thirty seconds, and an ask whose
     link dropped before it answered is not asked again: its asker
     tells a silence as one (RETRIES.md).
-32. `{"StartsOf": {"ask", "act"}}`: stop the starts agents ask of
-    the other end's machine, let them again, or only say how they
-    stand, as a `"StartsOf"` request says it: `act` is `"stop"`,
-    `"resume"` or `"list"`. It is answered by `Started` with
+32. `{"StartsOf": {"ask", "act", "machine"?}}`: stop the starts
+    agents ask of the other end's machine, let them again, or only
+    say how they stand, as a `"StartsOf"` request says it: `act` is
+    `"stop"`, `"resume"` or `"list"`. It is answered by `Started` with
     `{"StartsOf": {"machine", "ended"}}`, how it ended there. An end
     sends it only to one saying `starts_of`; where the other end
     didn't say it, the ask is answered at the asking end that its
@@ -3960,6 +4011,25 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
+    `machine`, where it is said, names the machine whose starts they
+    are in place of the other end's own: a worker machine's node
+    says it to the machine that made it, for a session of its own
+    (The Worker Socket), and no end says it otherwise. The other end
+    hands such an ask to its node's socket, the worker's name as
+    `from`, only for a worker it dialled, and its node takes it as an
+    agent's. An end weighed as a worker that it didn't dial is
+    answered `not-its-maker` as above, and any other end
+    `{"StartsOf": {"machine", "ended": {"refused": {"why"}}}}`,
+    `HERE has another machine's starts stopped, resumed or listed
+    only for a worker it dialled, which OTHER isn't to it; ask from
+    a session on a worker it made`, its node asked nothing. An end
+    from before `machine` reads past it, and answers a worker
+    `not-its-maker`. Its log says `OTHER, a worker
+    this machine dialled, asked HERE to stop agents' starts on
+    "MACHINE"`, and of one it refused, `OTHER asked HERE to stop
+    agents' starts on "MACHINE", refused: WHY`. A link the other
+    machine dialled carries one that names a machine where it said
+    `starts_named` as it connected.
 33. `{"Entries": {"ask", "asked", "asker", "looser"}}`: say the
     entries of a session's log on the other end's machine, as an
     `"Entries"`
@@ -4507,7 +4577,6 @@ The lines are:
     here, refused: WHY` once a reason while the link stands, and
     says so. The node judges for itself who hands it the ask, and
     weighs it as a cell's whatever `by` says (The Socket).
-
 41. `{"EndedHere": {"ended": [{"held", "after_ms", "exit",
     "signal"}]}}`: how holds ended on the sending end's machine,
     those the other end's machine's relayed starts began there, told
@@ -4733,6 +4802,45 @@ The lines are:
     on as a steer's is, thirty seconds, and an ask whose link
     dropped before it answered is not asked again: its asker reads
     a silence as sessions unread, which stay where they are.
+47. `{"Settle": {"ask", "session", "tree"}}`: let go now the trees
+    a carry of the other end's machine left there of `session`,
+    which runs on the sending end's machine, or the one `tree`
+    alone, as its whole path there and left out for every tree. It
+    is answered by `Started` with `{"Settled": {"trees", "scratch",
+    "let"}}`, what that machine's node says became of each
+    (`SettleAsked`, The Socket), or an error saying why none was
+    let go. A session asks it through its own machine's node ([A
+    Session Asks the Machine It Left to
+    Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)).
+    An end hands the ask to its node, naming as `from` the machine
+    its link proved and never a word of the frame, only where
+    something proved which machine the other end is, the key its
+    link came in by or its own dial of a line of its SSH file:
+    `HERE lets a carry's trees go as asked only over a link
+    something proved the other end of, which this one isn't`. Nor
+    does it hand on one that names no session, a session past 128
+    bytes, or a tree by no whole path or past 4096: `HERE takes no
+    ask to settle that names no session or one past 128 bytes, or a
+    tree by no whole path or one past 4096`. An end with no node
+    beside it answers `HERE runs beside no node to let a carry's
+    trees go as asked`; one whose node couldn't be asked, or went
+    before it answered, says that some trees may be gone and others
+    kept, and to ask again. Its log says `OTHER asked that a carry's
+    trees be let go here, refused: WHY; said once a reason while
+    this link stands`, each of the three reasons once a link, and
+    says nothing of an ask it handed on. An end sends it only to
+    one saying `settles`; where the other end didn't say it, the
+    ask is answered at the asking end, `OTHER runs a node from
+    before this ask, so it was asked nothing and let no tree go; ask
+    again once its node starts on a build that holds the ask`, and
+    nothing crosses. A link the other machine dialled carries one
+    where it said `settles` as it connected. The answer is waited
+    on two minutes, since the node asked runs a program that takes
+    each tree's lock and removes the tree. The ask is made once: it
+    is put to no second link where the first dropped it, and
+    nothing asks it again, since a settling begun runs to its end
+    there whether or not its answer comes, so its asker is told
+    that it may run there yet.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -6130,9 +6238,10 @@ Three seams shape a link:
   before comes all at once as the link catches up, and is told once
   for each such name while the link stands, as is what comes past the
   64 and a message whose id isn't as the mesh writes ids. A message is
-  never kept when it
-  steers this machine's sessions: a hold, a pivot, the end of a hold,
-  or anything to the machine-wide group or answering what was. Nor is
+  never kept when it is a pivot, which turns this machine's sessions,
+  or anything to the machine-wide group or answering what was, which
+  is its own machine's alone. A hold and the end of one are kept as a
+  session's here are; an end from before this kept neither. Nor is
   one kept unless its `intent` is one of the mesh's five, exactly, and
   any `to` is a list of words, `endsHold` true or false, and `re` and
   `supersedes` words, so no reader can take it for a steer where the
@@ -6244,21 +6353,30 @@ Three seams shape a link:
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict` and the machine told isn't linked as a worker, so a
   machine that lasts can read what ground a worker machine's lane runs
-  on. To such a machine a stub says two fields more, each where its
-  session's presence says it. `wants` is what the session asks of
-  the person, as the presence says it but for `answer`, which is
-  taken off, and it is left out where the want is an answer to a
-  line of the person's. `looks` is the looks it laid for them. Each
-  is told whole or left out: `wants` is left out past 262,144 bytes
-  as JSON, and `looks` where it is no list, lists none, lists more
-  than 16 or holds one past 8,192 bytes. The `since` a stub's
-  `wants` says is its session's own, so the machine told dates the
-  want as the session's own machine does.
+  on. To such a machine a stub says two fields of its session's
+  presence more, each where the presence says it. `wants` is what
+  the session asks of the person, as the presence says it but for
+  `answer`, which is taken off, and it is left out where the want
+  is an answer to a line of the person's. `looks` is the looks it
+  laid for them. Each is told whole or left out: `wants` is left
+  out past 262,144 bytes as JSON, and `looks` where it is no list,
+  lists none, lists more than 16 or holds one past 8,192 bytes.
+  The `since` a stub's `wants` says is its session's own, so the
+  machine told dates the want as the session's own machine does.
+  To such a machine a stub says the hold that joins its session
+  too, as `joins`: an object whose `held` is the id the session's
+  holder keeps it by on the machine it lives on, 1 to 64 letters
+  and digits, so the machine told can give the words that open the
+  session's window. It is left out of a session no holder keeps,
+  and where the id is no such word. It is no `heldAs`, which says
+  a hold of the machine at the link's far end and which an end
+  takes off whatever it hears.
   A machine linked as a worker, by its way in, is told no `fence`,
-  `wants` or `looks` of a session living through another link: it
-  is lent, `fence` told it only which lanes of other machines run
-  unfenced, and what a session asks of the person and lays for them
-  is theirs to read and no worker's. This
+  `wants`, `looks` or `joins` of a session living through another
+  link: it is lent, `fence` told it only which lanes of other
+  machines run unfenced, and what a session asks of the person and
+  lays for them is theirs to read and no worker's, as the opening
+  of the session's window is theirs to do. This
   node's own sessions go to it without theirs too, whole or cut
   to who they are. Nor is it told the `title` of a session living
   through another link on a quest this node keeps home, as it is

@@ -15,7 +15,9 @@ use super::*;
 use crate::share::exchange::AskedGiven;
 
 mod order_stands;
+mod settle_asked;
 mod taken_back_by;
+mod told_no_second;
 
 /// The unit the program that asks runs in, on kestrel.
 const UNIT: &str = "mover.service";

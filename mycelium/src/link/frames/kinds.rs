@@ -255,6 +255,22 @@ pub enum Frame {
             skip_serializing_if = "Option::is_none"
         )]
         surface: Option<String>,
+        /// The machine the steer's session lives on, where that is
+        /// another than the other end's: one whose session the
+        /// other end's node told this one of by a stub, and passes
+        /// the steer on to. Left out of a steer for the other end's
+        /// own machine, and said only to an end that says
+        /// `steers_on`: one older drops it unread and writes the
+        /// steer into an inbox of its own machine. Read whatever
+        /// its shape, a null among them, and never as left out: a
+        /// word that names no machine the hearing end told a stub
+        /// from refuses the steer, and fails no frame.
+        #[serde(
+            default,
+            deserialize_with = "as_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        on: Option<Value>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -309,6 +325,9 @@ pub enum Frame {
         ask: u64,
         /// What is asked of the starts there.
         act: crate::wire::StartsAct,
+        /// Whose starts, where a worker asks its maker of a machine's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<String>,
     },
     /// Say the entries of a session's log on the other end's machine
     /// ([`crate::wire::Entries`]), answered by [`Frame::Entered`] a
@@ -436,6 +455,17 @@ pub enum Frame {
     Sessions {
         /// Which ask, so its answer finds it.
         ask: u64,
+    },
+    /// Ask the other end's node to let go the trees a carry left
+    /// there ([`crate::wire::SettleAsked`]); [`Frame::Started`] answers.
+    Settle {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session whose carry left the trees.
+        session: String,
+        /// The one tree to let go, where the ask names one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<String>,
     },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
@@ -747,39 +777,17 @@ where
     crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
-/// Whether a presence says no lease: an end says a stub with a list of
-/// no leases, and a word that says no list says none either.
-fn unleased(leases: Option<&[Value]>) -> bool {
-    leases.is_none_or(<[Value]>::is_empty)
+/// The word `said` is, whatever its shape, so one an end says as
+/// null reads as said and never as one left out.
+fn as_said<'de, D>(said: D) -> Result<Option<Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(Some)
 }
 
-/// Whether `frame`, a presence, says its body alone: no lease, no
-/// hold, no starter, no hold stood in before and no return beside
-/// it. A word that is no presence says none of them, and is none.
-/// What its node says it is stuck on is not weighed: this weighs a
-/// worker's word of a session elsewhere, which is kept for the
-/// node's list alone and in no store, so nothing is kept of such a
-/// word there, one that bears it says no more that is taken than
-/// one that doesn't, and it stands with it as it does at an end
-/// older than the key.
-/// Every word of a presence is named, so one added later is weighed
-/// here or let by here by a line that says so.
-pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
-    matches!(
-        frame,
-        Frame::Presence {
-            session: _,
-            body: _,
-            leases,
-            held: None,
-            stuck: _,
-            started_by: None,
-            held_before,
-            returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
-    )
-}
-
+mod alone;
+pub(in crate::link) use alone::says_its_body_alone;
 #[cfg(test)]
 mod built;
 #[cfg(test)]

@@ -95,6 +95,13 @@ pub trait Holds: Send + Sync + 'static {
     /// What changes each time `kind`'s records may have, or none for a
     /// kind it doesn't hold.
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>>;
+    /// Why no watch is kept of `kind`, for one it answers a get or a
+    /// list of and makes anew at each, holding nothing of it between:
+    /// what a watch of it is refused with, in the place of a kind it
+    /// doesn't hold. None, unless it says.
+    fn unwatched(&self, _kind: &str) -> Option<String> {
+        None
+    }
     /// How it and each of its sources stand, as the interface's `health`
     /// answers beside its `id`.
     fn health(&self) -> Map<String, Value>;
@@ -427,6 +434,14 @@ enum Answer {
     },
 }
 
+/// What a watch of `kind` is refused with where `holds` tells of no
+/// change to it: its own words where it answers the kind only when
+/// asked, and else that it holds no such kind.
+fn unwatched(holds: &impl Holds, kind: String) -> Refusal {
+    let why = holds.unwatched(&kind);
+    why.map_or(Refusal::UnknownKind(kind), Refusal::Refused)
+}
+
 /// The answer to `ask`, said now or made in its turn, or none for a
 /// watch, which answers through `answering` for as long as it lasts, a
 /// steer, which answers through it once its session's machine has it
@@ -505,7 +520,7 @@ fn answer<H: Holds + Steers + Shows>(
                     watches.insert(id.to_string(), running);
                     return None;
                 }
-                None => Err(Refusal::UnknownKind(kind)),
+                None => Err(unwatched(holds.as_ref(), kind)),
             }
         }
         What::Unwatch => {

@@ -24,6 +24,10 @@ of every session is here.
 - `seeded-hypha-end.ts`: the hypha a sprout's start made goes as
   abandoned when its session quits, where a cell asked the start,
   nobody is behind it and nothing was written under it.
+- `lane-ends.ts`: the folder a spawn made for a session on a cloud
+  room goes at that session's end for good and at the settle of its
+  carry, as this machine reads itself for either
+  (`lib/internal/room/lane-goes.ts` has the rule).
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
@@ -32,12 +36,19 @@ of every session is here.
   as a hypha that names nobody closes.
 - `wrote-on-hypha.ts`: whether the person wrote in a session on a
   hypha, read as it closes: the closing session's own log, then
-  the logs of the sessions its record lists.
+  the logs of the sessions its record lists, without the lines
+  that only answered what a session asked them, which its Journey
+  names as it closes.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
-  is read as the person's.
+  is read as the person's, and what a hypha that stays open with
+  no row is told: one nobody is named for, and one they may have
+  written in a session of whose log this machine can't read.
 - `held-by-id.ts`: a hypha closed by id, from a session that doesn't
   have it loaded, is held for their word as a close by its own
   session is, and not closed where another session holds its row.
+- `one-ring.ts`: the rows one close by id raises ring the person
+  once between them, each after the first said as that ask said
+  again.
 - `answered-in-log.ts`: on a session with no window, a plain yes or
   no of theirs in its log answers the row that holds a close, where
   the session says they answered with `answered`.

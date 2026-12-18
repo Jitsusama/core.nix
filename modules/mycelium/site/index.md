@@ -110,6 +110,20 @@ on it acts on the network.
   Closer, the view follows the keys: where they land on a cell out of
   sight, by an arrow past the window's edge, a find or stepping out of
   a cell, it moves just far enough to show that cell and its name.
+- **The day can be played back.** At the map's left edge stands a
+  scale of the day, a hair for each hour since midnight, now at its
+  head. A drag down it, or `[`, draws the map as it stood then, ten
+  minutes a step: the cells that were there, one that has ended since
+  by its address, the pairs that had talked and how strong, the
+  questions that waited, the work landed by then and a bud on a cell
+  just made. The title and the foot say the moment. How a cell stood
+  then the node doesn't keep: one that sent a message in those ten
+  minutes is drawn at work, every other as waiting, and none as needing
+  him; the foot still counts who needs him now. No mark moves as the
+  day is played. A cell is opened at now alone, the outline is of now,
+  and Escape or the scale's head comes back to it. The node folds the
+  day when it is first asked and keeps nothing after; a phone draws no
+  scale.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
   name, whole; under it what it asks of him, where it needs him or is
@@ -177,6 +191,8 @@ on it acts on the network.
 | /                | Find a cell by its name; Return goes to the first found      |
 | Esc              | Let go of a name being found, then of the keys' cell         |
 | m                | Hide every name on the map, or bring them back               |
+| [ and ]          | Play the day back ten minutes, or on toward now              |
+| { and }          | The same by an hour                                          |
 | .                | The same cells as an outline, and back to the map            |
 | o                | Talk to the open cell in the launcher                        |
 | g                | Go to the open cell's own window                             |
@@ -212,7 +228,8 @@ one's row.
 The page watches the machine's mycelium node through the sites' server,
 which core.nix's local-sites module carries: its `cell`, `machine`,
 `tie`, `fed`, `forage`, `unanswered`, `landing`, `builder` and `balance`
-kinds. The server passes
+kinds, and asks it once for the day's talk, `talked`, when the day is
+first played back. The server passes
 cells whole and of the rest only the fields the page reads, never what a
 message said. The foot's line says whether it is live and since when,
 and when the node or the server can't be reached it keeps the last map

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	answerText,
+	homeAnswerText,
 	noKept,
+	ranHereText,
+	strictRefusal,
+	UNOPENED,
 } from "../../../extensions/secret-run-workflow/index.ts";
 
 describe("what the agent hears of an answer", () => {
@@ -96,6 +100,124 @@ describe("what the agent hears of an answer", () => {
 		expect(text).toBe(
 			"The ask ended stopped: stopped once Joel had said yes, with its command running; how that ended isn't known.",
 		);
+	});
+});
+
+// The person, 17 December 2026, of a cloud cell given less than one at
+// home: a cloud machine's cell is given the same, so its command runs
+// on its own machine, in its own tree.
+describe("what the agent hears of a command run on its own machine", () => {
+	it("says the yes, where it ran, its exit and its masked output", () => {
+		expect(
+			ranHereText({ exit: 0, output: "published [released value]", cut: true }),
+		).toBe(
+			"The person said yes and the command ran on this machine. It exited 0. Its output, with the value masked:\npublished [released value]\n(The output was cut at its cap.)",
+		);
+	});
+
+	it("says a run stopped at its limit", () => {
+		expect(ranHereText({ exit: null, output: "", cut: false })).toContain(
+			"It was stopped at its time limit.",
+		);
+	});
+
+	it("says a run stopped as its ask was taken back", () => {
+		expect(
+			ranHereText({ exit: null, output: "", cut: false, stopped: true }),
+		).toContain("It was stopped as the ask was taken back.");
+	});
+
+	it("says a command that never started, and that the value went nowhere", () => {
+		expect(
+			ranHereText({
+				exit: null,
+				output: "",
+				cut: false,
+				refused: "PATH can't carry a value",
+			}),
+		).toBe(
+			"The person said yes, and the command didn't start on this machine: PATH can't carry a value. Nothing ran, and the value was dropped.",
+		);
+	});
+
+	it("says a sealed value that didn't open, in words that end on a way to take", () => {
+		expect(UNOPENED).toMatch(/^The person said yes, /);
+		expect(UNOPENED).toContain("Nothing ran");
+		expect(UNOPENED).toMatch(/Ask again.*mesh_send to: need/);
+	});
+});
+
+describe("what the agent hears from a home that doesn't yet take such an ask", () => {
+	it.each([
+		[
+			"an older harness there",
+			"refused before it reached Joel: the ask holds a field no ask has",
+		],
+		[
+			"an older passwords daemon there",
+			"not an ask: a tree named by an ask from another machine",
+		],
+	])("says so of %s, and a way to take", (_what, why) => {
+		const text = homeAnswerText({ state: "refused", why });
+
+		expect(text).toContain("saw nothing of it");
+		expect(text).toMatch(
+			/The person's own machine doesn't yet take an ask whose command runs on this machine.*say to the person in words what needs the secret\.$/,
+		);
+	});
+
+	it("says any other end as an ask made anywhere says it", () => {
+		const answer = { state: "refused", why: "refused by Joel" };
+
+		expect(homeAnswerText(answer)).toBe(answerText(answer));
+	});
+});
+
+describe("a session whose commands run strict", () => {
+	it.each([
+		["one in the strict sandbox", { kind: "strict" as const }],
+		[
+			"one asked strict whose commands run as they are",
+			{ kind: "none" as const, asked: "strict" as const },
+		],
+		[
+			"one asked strict on a machine that lays each command's own profile",
+			{ kind: "seatbelt" as const, asked: "strict" as const },
+		],
+	])(
+		"is refused, for %s, in words that end on a way to take",
+		(_what, sandbox) => {
+			const refused = strictRefusal(sandbox);
+
+			expect(refused).toMatch(
+				/^This machine runs this session's commands strict, /,
+			);
+			expect(refused).toContain("reads what strangers wrote");
+			expect(refused).toMatch(/mesh_sprout\)\.$/);
+		},
+	);
+
+	it("is refused where the machine runs none of its commands, saying why", () => {
+		expect(
+			strictRefusal({ kind: "refused", reason: "No fence can be laid." }),
+		).toBe(
+			"This machine runs none of this session's commands: No fence can be laid. So secret_run is refused, and the person is asked nothing. Say to the person in words what needs the secret.",
+		);
+	});
+
+	it.each([
+		["the agent fence", { kind: "fence" as const }],
+		["no fence", { kind: "none" as const }],
+		[
+			"no fence, asked the agent fence",
+			{ kind: "none" as const, asked: "fence" as const },
+		],
+		[
+			"a profile of the agent fence",
+			{ kind: "seatbelt" as const, asked: "fence" as const },
+		],
+	])("is not refused in %s", (_what, sandbox) => {
+		expect(strictRefusal(sandbox)).toBeUndefined();
 	});
 });
 

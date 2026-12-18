@@ -22,7 +22,10 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * had outgrown one cell (splits-on-sign.ts), then that day's
+ * overlaps between cells: the hyphae sessions were told they share
+ * and whether each said what it holds, who found what was settled and
+ * how long it took (overlaps-day.ts), and after it how many of
  * that day's recalls here named a record another machine keeps, with
  * how long this machine's node took over each (recalls-elsewhere.ts).
  * It then writes the counts a run asked from another machine may
@@ -74,7 +77,10 @@
  * cell's hours the UTC day before: the most one cell heard in an hour,
  * the cell-hours over a bar, what was handed over that bears on
  * nothing the cell holds, and the busiest five's share of talk, by
- * this machine's logs and by the presences it holds (`cell-load.ts`).
+ * this machine's logs and by the presences it holds (`cell-load.ts`),
+ * then what the most-addressed cells were sent that day, by what it
+ * asks of them, and how much of the day a program wrote
+ * (`talk-sorted.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -118,12 +124,14 @@ import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { overlapsSection } from "./overlaps-day.ts";
 import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
+import { talkOfDay } from "./talk-sorted.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { realmSection } from "./waits-of-realm.ts";
 import { waitsOfSpan } from "./waits-on-one.ts";
@@ -316,9 +324,9 @@ export async function measure(opts: {
 }
 
 /**
- * What a day's measure ends on: each cell's load, the runs across
- * machines, what each node's judge let leave the machine, the cells
- * started, the recalls that named a record another machine keeps,
+ * What a day's measure ends on: each cell's load, what the busiest
+ * cells were sent, the runs across machines, what each node's judge let leave the machine, the cells
+ * started, the overlaps between cells, the recalls that named a record another machine keeps,
  * and the counts written where a run from another machine may read
  * them, each section offered there by the count it is of: `above`
  * are the waits on one named cell or machine and the asks that
@@ -334,8 +342,11 @@ async function daysEnd(
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
 	const left = leftOfDay(day);
+	const talk = talkOfDay(day);
 	return [
 		(await loadSection(now)).trimEnd(),
+		"",
+		talk.section.trimEnd(),
 		"",
 		runs.section.trimEnd(),
 		"",
@@ -343,11 +354,13 @@ async function daysEnd(
 		"",
 		splitsSection(day).trimEnd(),
 		"",
+		overlapsSection(day).trimEnd(),
+		"",
 		recallsSection(day).trimEnd(),
 		"",
 		shareCounts(
 			day,
-			[runs.counted, left.counted, ...above],
+			[runs.counted, left.counted, talk.counted, ...above],
 			runs.machines,
 		).trimEnd(),
 		"",

@@ -34,5 +34,6 @@ What `../stubs.rs` keeps apart from itself for its length:
 - `whole_alone.rs`: the fields of a stub that only a machine that
   is no worker is told, its session's fence, what it asks of the
   person and the looks it laid, each as its presence says it, whole
-  or left out.
+  or left out, and the id its session's holder keeps the session
+  by, said as `joins`.
 - `tests/`: modules of its tests kept apart.

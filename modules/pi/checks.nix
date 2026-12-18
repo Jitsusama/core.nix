@@ -51,6 +51,20 @@ import ./host-checks.nix args
       "pi-carry, which mycelium carry runs, isn't on the path of an account with pi."
       (carries (account workstation) && carries (account macWorkstation));
 
+  # gitleaks is among the account's packages on every machine with pi,
+  # which the system lays in its own profile: a session's carry reads
+  # each file never added with it before the file goes
+  # (harness/lib/internal/carry/credential-files.ts), takes it from that
+  # profile alone, and leaves every such file where it lies on a
+  # machine that has none there.
+  gitleaks-is-on-the-path =
+    let
+      reads = home: lib.any (package: lib.getName package == "gitleaks") home.home.packages;
+    in
+    holds "gitleaks-is-on-the-path"
+      "gitleaks, which a session's carry reads a file never added with, isn't among the packages of an account with pi."
+      (reads (account workstation) && reads (account macWorkstation));
+
   # A pi started from a shell compiles into pi's state, never the
   # temporary folder a fenced command can write, since node runs what it
   # reads back from there outside the fence. That the fence holds pi's
@@ -116,13 +130,13 @@ import ./host-checks.nix args
   # after them however many blank lines they begin or end with, and
   # the standards whole after that; notes of blank lines alone are
   # none, and notes that name a store path keep it as something the
-  # text needs, in what a switch lays and in what a repository is given. A repository built on core is given the same text, for
-  # a machine with no such account. The file is written over what
-  # stands there, and the
-  # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
-  # it) is handed the declared file, after the switch's checks and
-  # before its links. It proves what a switch lays, not that a pi reads
-  # the file or heeds it.
+  # text needs, in what a switch lays and in what a repository is
+  # given. A repository built on core is given the same text, for a
+  # machine with no such account. The file is written over what stands
+  # there, and the step that keeps a hand's notes
+  # (pi-keeps-the-notes-a-hand-laid runs it) is handed the declared
+  # file, after the switch's checks and before its links. It proves
+  # what a switch lays, not that a pi reads the file or heeds it.
   pi-s-own-notes-are-the-kept-standards =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";

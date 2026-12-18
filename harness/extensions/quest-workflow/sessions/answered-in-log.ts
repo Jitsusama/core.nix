@@ -41,7 +41,7 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
-import { ownLineOf } from "../../../lib/internal/session/own-lines.ts";
+import { theirWordsIn } from "../../../lib/internal/session/own-lines.ts";
 import { personsNewestAfter } from "../../../lib/internal/session/person-behind.ts";
 import { writtenAt } from "../../../lib/internal/session/word-came-in.ts";
 import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
@@ -61,23 +61,6 @@ const MOST_QUOTED = 120;
 /** What a held close says last, on a session with no window. */
 const HOW =
 	"Where they answer in a line to this session rather than on the row, say the call again with `answered: true`. Their newest line is read: a plain yes closes it, a plain no keeps it open, and any other line answers nothing.";
-
-/** What ends the frame a launcher puts over a line of theirs. */
-const FRAME_ENDS = "]\n\n";
-
-/**
- * The person's own words in `line`, a line of theirs as its session
- * read it: what follows the launcher's frame where one is over them,
- * and nothing of an answer picked from the look list, which holds no
- * words of theirs.
- */
-function theirWords(line: string): string {
-	const { how, words } = ownLineOf(line, []);
-	if (how === "look") return "";
-	if (how !== "outside") return words;
-	const ends = words.indexOf(FRAME_ENDS);
-	return ends < 0 ? "" : words.slice(ends + FRAME_ENDS.length);
-}
 
 /** The quests `params` names to conclude or retire by id. */
 function named(params: QuestToolParams): string[] {
@@ -141,7 +124,7 @@ export function takenInLog(
 			"No line of the person's stands in this session's log since the row rose, so their answer is read from the row alone: leave it there.",
 		);
 	}
-	const words = theirWords(line.text);
+	const words = theirWordsIn(line.text);
 	const yes = saysPlainYes(words);
 	if (!yes && !saysPlainNo(words)) {
 		return refuse(

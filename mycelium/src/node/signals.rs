@@ -11,6 +11,7 @@
 //! reads the store's folder itself, as a session does, isn't the node's
 //! to vouch for.
 
+mod accounts;
 mod program;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

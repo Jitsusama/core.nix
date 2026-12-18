@@ -42,14 +42,13 @@ import { sessionSlot } from "../../../lib/core/session/index.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { isSenseId, unitRefusal } from "../../../lib/mesh/sense.ts";
 import {
-	type Held,
-	heldOf,
 	markOf,
 	news,
 	type Sensed,
 	saysSomething,
 	type Tray,
 } from "../../../lib/mesh/sensed.ts";
+import { type Held, heldOf } from "../../../lib/mesh/sensed-held.ts";
 import { letPass } from "./sense-judged.ts";
 
 /** How each record the cell has read stood then, by its want's id. */

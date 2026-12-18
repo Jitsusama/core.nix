@@ -35,6 +35,67 @@ pub struct Asked {
     pub from: Option<String>,
 }
 
+/// What one machine's node asks another's of agents' starts, as it
+/// crosses to the link that reaches it: of the starts of the machine
+/// asked, where it names none, as the machine that made it asks; or
+/// of the machine it names, as a worker machine asks the one that
+/// made it, for a session of its own. One that names none is written
+/// as its act alone, as it was before any named one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "OfSaid", into = "OfSaid")]
+pub struct Of {
+    /// What is asked of them.
+    pub act: StartsAct,
+    /// The machine whose starts they are, where it isn't the one
+    /// asked.
+    pub machine: Option<String>,
+}
+
+/// [`Of`] as it is written: an act, or a machine and an act.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum OfSaid {
+    /// Of the machine asked.
+    Own(StartsAct),
+    /// Of the machine named.
+    Named {
+        /// Whose starts.
+        machine: String,
+        /// What is asked of them.
+        act: StartsAct,
+    },
+}
+
+impl From<OfSaid> for Of {
+    fn from(said: OfSaid) -> Self {
+        match said {
+            OfSaid::Own(act) => act.into(),
+            OfSaid::Named { machine, act } => Self {
+                act,
+                machine: Some(machine),
+            },
+        }
+    }
+}
+
+impl From<Of> for OfSaid {
+    fn from(of: Of) -> Self {
+        match of.machine {
+            None => Self::Own(of.act),
+            Some(machine) => Self::Named {
+                machine,
+                act: of.act,
+            },
+        }
+    }
+}
+
+impl From<StartsAct> for Of {
+    fn from(act: StartsAct) -> Self {
+        Self { act, machine: None }
+    }
+}
+
 /// How an ask of a worker machine's starts ended
 /// ([`crate::wire::Response::StartsOf`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

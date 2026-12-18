@@ -478,6 +478,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Stands { .. }
         | Frame::Uses { .. }
         | Frame::Sessions { .. }
+        | Frame::Settle { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::Carry { .. }

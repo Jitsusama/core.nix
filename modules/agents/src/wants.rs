@@ -39,6 +39,7 @@ use crate::receipts;
 use crate::session::{Lives, Session};
 
 mod bid;
+mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
@@ -105,6 +106,9 @@ impl Wants {
     ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
+        if let Some(line) = gave_way::line(said, &held.records, &steer) {
+            eprintln!("{line}");
+        }
         let bid = steer.as_ref().ok().and_then(|steer| {
             let address = steer["address"].as_str().unwrap_or("");
             bid_of(&held.records, address, said, &steer["steer"]["value"])
@@ -171,6 +175,13 @@ impl Wants {
     /// where it hands one on (`handed_of`). The keep takes it a turn
     /// of the loop later, and holds it for that raising alone
     /// (kept/unreached.rs).
+    ///
+    /// His own words bear none where their ask says no `raised`: a
+    /// line that lists no choice says its count for his words alone
+    /// (`ownRaised`, `own_words::offered`), which the keep holds no
+    /// ask by. Bearing the count they named, they read there as
+    /// pressed on another raising than their ask stands at and were
+    /// let go, his words turned back for a count.
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -192,8 +203,13 @@ impl Wants {
                 answer[field] = ask["steer"][field].clone();
             }
         }
-        if let (None, Some(stood)) = (answer.get("raised"), stood) {
-            answer["raised"] = json!(stood);
+        let words = answer.get("value").is_none();
+        match (answer.get("raised"), stood) {
+            (None, Some(stood)) => answer["raised"] = json!(stood),
+            (Some(_), None) if words => {
+                answer.as_object_mut()?.remove("raised");
+            }
+            _ => {}
         }
         Some((address, answer))
     }
@@ -223,6 +239,12 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
+        // Only one refused: his words naming an earlier raising are kept
+        // here, sent nowhere yet, and say how they went as they are handed.
+        let told = gave_way::line(said, std::slice::from_ref(record), &steer);
+        if let Some(line) = told.filter(|_| steer.is_err()) {
+            eprintln!("{line}");
+        }
         // What the thing it names offers, the first or one beside it.
         let chose = |ask: &Value| {
             let choices = &offered(record, &ask["steer"]["want"])["choices"];
@@ -1014,13 +1036,28 @@ pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     (wants["kind"] == "question").then_some(came)
 }
 
+/// When a word of Joel's own reached a question's session, where the
+/// session says this ask is one it raised in place of another, saying
+/// something else after that word: a line he typed there, a pick or
+/// his key (its `changedAfterPersonsWord`): a time, as text. He has
+/// reason to think the ask done, so his row says it changed (VV0WMB's
+/// ruling, 2026-12-17). Anything else under that name says nothing,
+/// and none is read on another kind, for the reason `first_since`
+/// gives: what is served here words his row.
+pub(crate) fn changed_after_word(wants: &Value) -> Option<&str> {
+    let came = wants["changedAfterPersonsWord"].as_str()?;
+    clock::ms_of(&json!(came))?;
+    (wants["kind"] == "question").then_some(came)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
 /// when, and since when it was first asked where that is earlier
 /// (`firstSince`, there only then); when a line of his own reached its
 /// session, until the reply settles it (`writtenTo`, there only
-/// then); the answers it offers; the parts
+/// then); when a word of his came that it was raised changed after
+/// (`changedAfterPersonsWord`, there only then); the answers it offers; the parts
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
@@ -1056,6 +1093,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     }
     if let Some(came) = written_to(wants) {
         record["writtenTo"] = json!(came);
+    }
+    if let Some(came) = changed_after_word(wants) {
+        record["changedAfterPersonsWord"] = json!(came);
     }
     if let Some(was) = was {
         record["sumWas"] = json!(was);
@@ -1734,11 +1774,16 @@ fn raising(said: &Value) -> Option<u64> {
 /// yes to whatever its session led with, an `Allow bash?` among them
 /// (a council, 2026-12-12). None for any other ask.
 ///
-/// One naming the raising he was shown, `raised`, is refused the same way
-/// where its session's ask now counts another, and is steered with the
+/// One naming the raising he was shown, `raised`, is steered with the
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
-/// ask to be one to its next. One naming none goes naming none: which
+/// ask to be one to its next. A pick naming one is refused the same way
+/// here where its session's ask now counts another. His own words are
+/// not: a raising moves where what is asked does not, as at a session's
+/// start, and which ask his words answer is the session's to read, by
+/// the count beside what it asked then, so none of his words are turned
+/// back for a count (VV0WMB's ruling, 2026-12-17). One naming none goes
+/// naming none: which
 /// raising he read is its asker's to say, the row that drew it, and the
 /// count this ask says here by the time he presses is only what stands
 /// now. Filled in here, as it was, it told the session he had read a
@@ -1803,9 +1848,16 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     };
     let standing = raising(&offered["raised"]);
     let other_want = named.is_some_and(|named| named != want);
-    let other_raising = raised
-        .zip(standing)
-        .is_some_and(|(named, now)| named != now);
+    // Only a pick is held to the raising standing: his words go on
+    // with the count they name, and its session reads which ask they
+    // answer.
+    let picks = said["value"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty());
+    let other_raising = picks
+        && raised
+            .zip(standing)
+            .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
     }
@@ -2113,6 +2165,72 @@ mod tests {
         assert_eq!(
             beside[0]["also"][0]["writtenTo"], came,
             "an ask beside its session's first doesn't say when his line came"
+        );
+    }
+
+    /// A question its session raises in place of one that stood, saying
+    /// something else after a line, a pick or a key of Joel's reached
+    /// it, says when that came (`changedAfterPersonsWord`, on a question
+    /// alone): he has reason to think the ask done, so his row says it
+    /// changed (VV0WMB's ruling, 2026-12-17). The record carries that
+    /// time and nothing else moves by it: who the ask is, its answers
+    /// and its ring are the raising's own.
+    #[test]
+    fn a_question_changed_after_his_word_says_when_that_came() {
+        let came = json!("2026-12-17T21:20:00.000Z");
+        let changed = json!({"kind": "question", "said": "which tide now?",
+            "since": "2026-12-17T21:23:28.000Z", "changedAfterPersonsWord": came});
+        let mut plain = changed.clone();
+        let _ = plain
+            .as_object_mut()
+            .expect("a want")
+            .remove("changedAfterPersonsWord");
+        let wants = served(&[asking("SKIFF", "running", &changed)]);
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        assert_eq!(
+            (
+                wants[0].get("changedAfterPersonsWord"),
+                as_plain[0].get("changedAfterPersonsWord")
+            ),
+            (Some(&came), None),
+            "an ask changed after his word doesn't say when that came, or a plain one says one"
+        );
+        for part in ["known", "answers", "rings", "since", "said"] {
+            assert_eq!(
+                wants[0][part], as_plain[0][part],
+                "saying it changed after his word moved an ask's `{part}`"
+            );
+        }
+        let said = |at: Value, kind: &str| {
+            let mut want = changed.clone();
+            want["changedAfterPersonsWord"] = at;
+            want["kind"] = json!(kind);
+            served(&[asking("SKIFF", "running", &want)])[0]
+                .get("changedAfterPersonsWord")
+                .cloned()
+        };
+        for (at, kind, why) in [
+            (json!("after his line"), "question", "no time"),
+            (json!(true), "question", "a yes"),
+            (json!(""), "question", "nothing"),
+            (came.clone(), "approval", "on an approval"),
+        ] {
+            assert_eq!(
+                said(at, kind),
+                None,
+                "a time his word came that is {why} isn't dropped"
+            );
+        }
+        let lead = json!({"kind": "approval", "said": "Run it",
+            "since": "2026-12-17T20:50:00.000Z"});
+        let beside = served(&[asking_all(
+            "SKIFF",
+            &lead,
+            &[standing(&lead, true), standing(&changed, true)],
+        )]);
+        assert_eq!(
+            beside[0]["also"][0]["changedAfterPersonsWord"], came,
+            "an ask beside its session's first doesn't say it changed after his word"
         );
     }
 
@@ -4843,6 +4961,25 @@ mod tests {
             ))),
             "his own words to an unheard line that offers no answers weren't kept"
         );
+        // Words naming the raising their row drew are kept as any are: a row
+        // drawn while its session was heard names one (own_words.rs), and
+        // one beside choices may name a raising the ask counts no more.
+        let mut counted = said("other");
+        counted["raised"] = json!(2);
+        let mut listed = skiff_raised(&json!(3));
+        listed[0]["unheard"] = json!(true);
+        let beside = Wants::default();
+        let _ = beside.hold(listed.iter(), 0);
+        for wants in [&held, &beside] {
+            assert_eq!(
+                wants.kept_answer(&counted, 0),
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": want, "other": "the blue key"})
+                ))),
+                "his words naming a raising weren't kept, or were kept naming it"
+            );
+        }
         assert_eq!(
             held.kept_answer(&said("value"), 0),
             Some(Err(

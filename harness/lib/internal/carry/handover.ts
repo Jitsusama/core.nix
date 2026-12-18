@@ -166,6 +166,18 @@ export interface Handover {
 	 */
 	readonly treesLeft?: unknown;
 	/**
+	 * The files never added in the checkout its session was started
+	 * in (never-added.ts): how many went in its patch, their bytes in
+	 * all and each of the first five hundred by its name with its
+	 * bytes; how many stayed as read for a credential or unread, and
+	 * why; and how many were made after that read and stayed. Counts
+	 * alone where that checkout was read inside its session's fence;
+	 * absent from older harnesses, and where there is none of any.
+	 * Nothing here reads it: it is for whoever reads what a carry
+	 * took and left, and is not judged with the rest.
+	 */
+	readonly neverAdded?: unknown;
+	/**
 	 * How long packing it took up to this file's writing, step by step,
 	 * under `handover` (timings.ts's `timedAs`), for the node that
 	 * ordered the carry to say in its one line of the move; absent from

@@ -296,7 +296,7 @@ impl Answering {
                 return reply(Err(why));
             }
         };
-        let telling = self.clone();
+        let (telling, quests) = (self.clone(), places.quests.clone());
         tokio::spawn(async move {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
             let (end, ends) = (between.other.clone(), between.clone());
@@ -341,7 +341,8 @@ impl Answering {
                         Went::Late,
                     )
                 };
-            telling.tell_judged(said(&between, &asked, &went), &went);
+            let held = (quests.as_path(), asked.quest.as_str());
+            telling.tell_judged(said(&between, &asked, &went), &went, held);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });

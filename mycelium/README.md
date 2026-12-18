@@ -402,7 +402,12 @@ The harness mesh's messages and presence, carried between machines:
   none from ten minutes before it or more, the line's verdict was
   said of the same machines weighed, the same of them saying their
   figures and, where it is `one_fewer`, of the same
-  emptiest; its `verdict` is that verdict where that is eight or more,
+  emptiest; but where the line says `one_fewer` of an emptiest
+  that holds no session, in how many `one_fewer` was said of that
+  machine, whatever was weighed beside it, since nothing lands
+  anywhere when it goes and a realm whose machines change every
+  few minutes would else stop none; its `verdict` is that verdict
+  where that is eight or more,
   and null otherwise; its `machine` is the emptiest, said only where
   `one_fewer` is held. `one_fewer` isn't held while any of those
   readings said `one_more`, was `short` or kept the machine it
@@ -447,7 +452,8 @@ The harness mesh's messages and presence, carried between machines:
   or `empty` only once `one_fewer` has been held of the same machine
   in every line since one read twenty minutes before or earlier:
   `stop` where the pack's emptiest, that machine, holds no session
-  and has under one core taken in each of those lines, and `empty`
+  and has under one core taken in each of those lines, but for
+  one carried past as below, and `empty`
   where it holds some in each, which would move first, whatever
   heavy runs it says `in_hand`: runs are lent to whichever machine
   has cores free, so few machines say none for twenty minutes
@@ -458,10 +464,18 @@ The harness mesh's messages and presence, carried between machines:
   dated before the one it follows or more than two and a half
   minutes after it begins the twenty minutes again, and so does one
   in which the machine holds sessions where it held none, or none
-  where it held some, or holds none and has a core or more taken or
-  says a run in hand, as by a run lent to it: a machine just
+  where it held some, or holds none and says a run in hand, or
+  holds none and has a core or more taken in two lines running or
+  in a line that says no count of its runs, as by a run lent to
+  it: a machine just
   emptied, or one with no session just done with its work, is quiet
   for twenty minutes before it would stop or be emptied. One line
+  alone in which it holds none, says no run `in_hand` and has a
+  core or more taken is carried past and says no `would`: a core
+  is taken where one was busy over the five seconds the machine
+  last measured, which a machine that only keeps itself is now
+  and then, so a run begun outside its queue is seen a minute
+  later than it was. One line
   that holds nothing doesn't begin them again: a line whose `held`
   says no verdict, fewer than eight `readings` and no `taken`, while
   its own `verdict` is `one_fewer` and its emptiest that machine,
@@ -558,7 +572,9 @@ The harness mesh's messages and presence, carried between machines:
   `another` where the watch counts one fewer of another machine,
   named under `of`; `at-work` for the machine that would go first
   with work in
-  hand; `no-fewer` where the watch counts one fewer of none;
+  hand, with the seconds counted under `quiet` where the watch
+  carried its count past this look; `no-fewer` where the watch
+  counts one fewer of none;
   `quiet` where it counts one fewer of this machine and hasn't for
   twenty minutes, with the seconds it has under `quiet`; and `due`
   where its watch would stop or empty the machine at this look,
@@ -746,12 +762,13 @@ The harness mesh's messages and presence, carried between machines:
   which stands while it is stopped: that mark lifts only once
   a person starts the machine and the machine says itself
   without the mark. It reads so by its maker's marks, for as
-  long as the make stands. And it reads so by a line of the
-  node's taints file (`--vias-taints`), which a person takes
-  out again while the machine is stopped, and which bars only
-  a machine whose record is there and declares something. The
-  node's own cordon only prefers not and bars no start, nor
-  does a taint of any other key, whatever it says. While the
+  long as the make stands. And it reads so by a `never` line
+  of the node's taints file (`--vias-taints`), which a person
+  takes out again while the machine is stopped, and which bars
+  only a machine whose record is there and declares something.
+  The node's own cordon only prefers not and bars no start, nor
+  does a `prefer_not` line of that file, nor a taint of any
+  other key, whatever it says. While the
   taints file has not been read the node starts none, as it
   makes none: it can't tell which machines the file sets
   aside. A start is one of its

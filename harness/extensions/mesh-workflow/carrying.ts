@@ -96,6 +96,7 @@ import {
 } from "../../lib/internal/carry/notes.ts";
 import {
 	alongTaken,
+	type StartedIn,
 	startGoesFor,
 	type Taken,
 	type TreeLeft,
@@ -170,7 +171,7 @@ export type CarriedContext = Pick<
 >;
 
 /** Where carrying looks, given in tests. */
-export interface CarryingPlaces extends StandsFrom {
+export interface CarryingPlaces extends StandsFrom, Pick<StartedIn, "reads"> {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
 	readonly trees?: string;
@@ -698,7 +699,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, ...leavingFrom(places), reads: places.reads },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);

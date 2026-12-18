@@ -67,6 +67,7 @@ import {
 	stood,
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
+import { keptToWindow } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 
 /** How long an approval panel stands with nobody seen before it is taken back. */
@@ -304,6 +305,7 @@ export function askInTime(asking: Asking): AskInTime {
 			ask: {
 				title: asking.title,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				since: Date.now(),
 			},
 			takeBack: () => takeBack("withdrawn"),
 		};
@@ -370,6 +372,7 @@ export function askInTime(asking: Asking): AskInTime {
 				// Listed above and followed here, where the cause is known.
 				listed: true,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				...(keptToWindow(asking.guard ?? "") ? { atWindow: true } : {}),
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},

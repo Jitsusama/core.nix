@@ -50,27 +50,10 @@ import { changedPaths } from "./changed-paths.ts";
 import { reviewEngine, sessionKey } from "./engine.ts";
 
 /**
- * The command that sends a change to the merge queue, opening what
- * is said, alone or before an option or more lines.
- */
-const MERGE_COMMAND = /^\s*\/merge(?:\s|$)/i;
-
-/**
- * Whether `said` sends a change to the merge queue: a comment, a
- * reply, a line note, or a review's own words. It is read wider
- * than the queue is known to read, since a miss here would queue a
- * merge as a remark: in any case of letter, and with a NUL byte
- * taken as the blank a parser that strips its line takes it for.
- * The queue's parser is not in this repository; a peer read it.
- */
-export function queuesMerge(said: string): boolean {
-	return MERGE_COMMAND.test(said.replaceAll("\u0000", " "));
-}
-
-/**
  * The command with nothing after it but its options, each opening
- * with a hyphen. Read narrowly, where {@link queuesMerge} is read
- * wide: what this misses is refused as a comment and queues nothing.
+ * with a hyphen. Read narrowly, where `queuesMerge`
+ * (lib/core/review/posting/merge-command.ts) is read wide: what this
+ * misses is refused as a comment and queues nothing.
  */
 const MERGE_ALONE = /^\s*\/merge(?:[ \t]+-\S+)*\s*$/i;
 

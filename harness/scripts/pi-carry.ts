@@ -9,7 +9,7 @@
  *       [--by <address>|node@<machine> --why <reason>]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
- *   node scripts/pi-carry.ts settle <quest> --session <id>
+ *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts left [--session <id>]
@@ -76,7 +76,8 @@
  * The fifth, run on the machine a session left once its arrival is
  * confirmed and its carry has passed the Carried day, lets go of each
  * worktree its done file names that holds only what went
- * (lib/internal/carry/settle.ts), ending with `{"kind": "settled"}`.
+ * (lib/internal/carry/settle.ts), or the one `--tree` names, as its
+ * session asks from where it landed, ending with `{"kind": "settled"}`.
  * It exits 1, letting none go, when any holds work the carry lacks or
  * something live here stands in one, or a pi runs the session here
  * again (KP0L6A [e034b3f1], [893e1f9f]).
@@ -109,9 +110,9 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
-import { createTreeMemory } from "../lib/core/work/memory.ts";
 import { onRoom } from "../lib/internal/away/room.ts";
 import {
 	type AboveTold,
@@ -169,21 +170,11 @@ import {
 } from "../lib/internal/carry/older-logs.ts";
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
-import {
-	questHere,
-	runsAgain,
-	runsHere,
-} from "../lib/internal/carry/quest-here.ts";
+import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
-import {
-	holderIn,
-	type ProcessCwd,
-	processCwds,
-	settle,
-} from "../lib/internal/carry/settle.ts";
-import { shedsHere } from "../lib/internal/carry/settle-temp.ts";
+import { settledHere } from "../lib/internal/carry/settle-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -244,6 +235,7 @@ const asked = (() => {
 				to: { type: "string" },
 				from: { type: "string" },
 				session: { type: "string" },
+				tree: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
 				say: { type: "string", multiple: true },
@@ -254,6 +246,11 @@ const asked = (() => {
 	}
 })();
 const { say: saying, ...values } = asked.values;
+if (values.tree !== undefined && asked.positionals[0] !== "settle") {
+	refuse(
+		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
+	);
+}
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
 if (positionals[0] === "takes") {
@@ -307,7 +304,7 @@ if (
 	positionals.length > (arriving || settling ? 2 : 1)
 ) {
 	refuse(
-		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, or pi-carry settle <hypha> --session <id>.",
+		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, or pi-carry settle <hypha> --session <id> [--tree <path>].",
 	);
 }
 
@@ -326,34 +323,13 @@ const home = homedir();
 const workspaces = questWorkspacesRoot();
 
 if (settling) {
-	const { session } = values;
+	const { session, tree } = values;
 	if (session === undefined || !SESSION_ID.test(session)) {
 		refuse("Say which session's old place to let go, with --session.");
 	}
-	let cwds: Promise<ProcessCwd[]> | undefined;
-	const settled = await settle({
-		exec,
-		from: handoverOf(workspaces, quest, thisMachine()),
-		session,
-		home,
-		runsHere: runsAgain(sessionRegistryDir(), session),
-		holderOf: (folder) =>
-			holderIn(folder, {
-				brokerHolds: async (tree) =>
-					(await createTreeMemory(treeRecordDir()).otherHolders(tree)).length,
-				// Read once a settle, since lsof on a Mac takes about a second.
-				cwds: () => {
-					cwds ??= processCwds(exec);
-					return cwds;
-				},
-				self: process.pid,
-			}),
-		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
-		say,
-		room: roomShared(),
-		...shedsHere(workspaces),
-	});
-	process.exit(settled ? 0 : 1);
+	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
+	const lane = laneAtSettle();
+	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {

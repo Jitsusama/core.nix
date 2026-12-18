@@ -105,7 +105,10 @@ const OFFER_PARAMETERS = Type.Object({
 		}),
 	),
 	comment: Type.Optional(
-		Type.String({ description: "For close: why, said on the change." }),
+		Type.String({
+			description:
+				"For close: why, said on the change. For ready: one line of why its tests, comments and documents outweigh its program, said on the change as a remark only where they do: five to one and 100 lines, or past 800.",
+		}),
 	),
 	which: Type.Optional(
 		Type.String({

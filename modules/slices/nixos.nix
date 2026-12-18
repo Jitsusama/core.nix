@@ -574,18 +574,9 @@ in
       Nix's own (jobs-sorter/src/door.rs), and knows no program but Nix's
       and those named here. A program is a name, never a path, and a verb
       a plain word: any other is refused as the machine is evaluated. A
-      machine that names any names every one it runs, since what it gives
-      stands in place of the default.
+      machine that names none has the door hold Nix's programs alone.
     '';
-    # What the door knew by name before a machine could say so here, kept
-    # until each machine that runs one names it itself: then this is empty.
-    default = {
-      tec = [
-        "eval"
-        "instantiate"
-        "build"
-      ];
-    };
+    default = { };
     example = {
       dex = [
         "eval"

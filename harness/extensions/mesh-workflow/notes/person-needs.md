@@ -42,7 +42,19 @@ picks ([`needs-command.ts`](../needs-command.ts)): a cell's want, or
 something he said, goes
 to that cell by the map's link, `mycelium:cell/<address>@<machine>/go`,
 where he answers it, since the node takes a person's word from no
-agent process. It says "Nothing waits on you." only when every
+agent process. An ask of a session this machine's node holds only
+a relayed record of, as a cloud machine's session listed on a
+laptop's node, is answered on the machine the session runs on and
+not here: the node's record of such a session says where it was
+relayed from, `presence.relayedFrom`, and the cell's row names its
+session's `id` (`lib/mesh/relayed-sessions.ts`). Its row reads
+"needs your answer · on MACHINE", its wait unmoved, and neither the
+row, what a pick shows nor the record a model queries holds the
+answers it offers, since none can be given here. A pick goes to its
+window where this machine has a display to open one on; where it
+has none the row ends "not opened from here" and a pick does
+nothing. Where the node's sessions can't be read, every ask is
+drawn as it was listed. It says "Nothing waits on you." only when every
 part was read, and warns of each part that wasn't. A look opens,
 shown with its target, only by a web address for a pull request,
 page or diff and by an absolute path for a file, marked opened as the launcher marks it,

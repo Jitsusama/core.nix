@@ -20,8 +20,9 @@ impl Exchange {
     /// and said, since trying again won't help. Once this taking has
     /// ended, the scratch gone, absent or stuck, the account this
     /// machine's sessions run as is asked of it, where that is another
-    /// than the node's ([`Sheds::ask`]): never before, so this node
-    /// alone judges that the scratch goes.
+    /// than this process's, which keeps the scratches ([`shed::here`],
+    /// [`Sheds::ask`]): never before, so this end alone judges that
+    /// the scratch goes.
     ///
     /// [`Sheds::ask`]: shed::Sheds::ask
     pub(super) fn swept(&mut self, id: &str) -> bool {
@@ -60,7 +61,7 @@ impl Exchange {
             }
         }
         self.sweep_again.remove(id);
-        if let Some(sheds) = shed::here() {
+        if let Some(sheds) = shed::here(&self.places.scratch) {
             sheds.ask(id, &scratch);
         }
         true

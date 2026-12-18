@@ -441,6 +441,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
         git-upkeep-once-free = script "git-upkeep-once-free" ../../modules/git-upkeep/once-free.sh { };
+        git-upkeep-unkept = script "git-upkeep-unkept" ../../modules/git-upkeep/unkept.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";
@@ -509,6 +510,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "niri-off-cpu-as-root" ../../modules/niri-off-cpu/off-cpu-as-root.sh
             { };
         niri-off-cpu-begun = script "niri-off-cpu-begun" ../../modules/niri-off-cpu/off-cpu-begun.sh { };
+        open-page = script "open-page" ../../modules/desktop-acts/open-page.sh { };
         option-rom-check = script "option-rom-check" ../../modules/lanzaboote/option-rom-check.sh { };
         own-subvolumes = script "own-subvolumes" ../../modules/subvolumes/own-subvolumes.sh { };
         pi-agent-proxy-os-login =

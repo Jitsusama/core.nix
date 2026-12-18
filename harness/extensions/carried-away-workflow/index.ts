@@ -338,26 +338,45 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 			...looks,
 			...(looking.lookMs === undefined ? {} : { heldMs: looking.lookMs }),
 		});
-		pi.on("before_agent_start", async (_event, ctx) => {
+		const toldLate = async (
+			ctx: ExtensionContext,
+			at: { readonly heldMs?: number; readonly beside?: () => void },
+		) => {
 			const session = ctx.sessionManager.getSessionId();
 			if (turnedAway(session) !== undefined) return undefined;
-			const telling = late(session, (at) =>
-				toldLateIn(ctx.sessionManager.getEntries()).has(at),
+			const telling = late(
+				session,
+				(time) => toldLateIn(ctx.sessionManager.getEntries()).has(time),
+				at.heldMs,
 			);
-			parents(session);
+			at.beside?.();
 			const told = await telling;
 			if (told === undefined || turnedAway(session) !== undefined) {
 				return undefined;
 			}
 			if (ctx.sessionManager.getSessionId() !== session) return undefined;
 			return {
-				message: {
-					customType: told.at === undefined ? LAYING_TOLD : LAID_LATE_TOLD,
-					content: told.said,
-					display: true,
-					details: told.at === undefined ? {} : { late: told.at },
-				},
+				customType: told.at === undefined ? LAYING_TOLD : LAID_LATE_TOLD,
+				content: told.said,
+				display: true,
+				details: told.at === undefined ? {} : { late: told.at },
 			};
+		};
+		pi.on("before_agent_start", async (_event, ctx) => {
+			const session = ctx.sessionManager.getSessionId();
+			const message = await toldLate(ctx, { beside: () => parents(session) });
+			return message && { message };
+		});
+		// A session that arrives at work begins its run before its parts
+		// have landed, and that run may go on for hours: so each turn it
+		// begins looks too, held for nothing, and the run is steered of
+		// what a beginning would have been told. In a real move of 6.9 GB
+		// eight parts lay whole and unlaid while the run worked without.
+		pi.on("turn_start", async (_event, ctx) => {
+			const message = await toldLate(ctx, { heldMs: 0 });
+			if (message !== undefined) {
+				pi.sendMessage(message, { deliverAs: "steer" });
+			}
 		});
 	};
 }

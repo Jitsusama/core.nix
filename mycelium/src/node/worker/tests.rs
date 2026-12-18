@@ -9,7 +9,7 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
 mod client;
-pub(in crate::node) use client::{Client, served};
+pub(in crate::node) use client::{Client, served, served_to};
 mod as_written;
 mod asker;
 mod beside;
@@ -34,6 +34,7 @@ mod said;
 mod sensed;
 mod shares_none;
 mod stands;
+mod starts_of;
 mod stood;
 mod stops;
 mod tidy;
@@ -129,33 +130,57 @@ fn a_fenced_lanes_message_names_the_process_the_kernel_knows_it_by() {
     );
 }
 
+// A session on a worker machine says what one on a machine made for
+// the person does: a hold, to its own machine's group too, the end of
+// one, and word to every group of a kind at once.
 #[test]
-fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
+fn a_worker_says_a_hold_its_end_and_to_a_whole_kind_and_nothing_beyond_its_reach() {
+    let mut ending = message(NOW, &["#All"], "fyi");
+    ending["endsHold"] = json!(true);
+    ending["re"] = json!("1-P9R1KI-1-a");
+    for (said, to, ends) in [
+        (message(NOW, &["@P9R1KI"], "hold"), json!(["@P9R1KI"]), None),
+        (
+            message(NOW, &["#quest/wcjqsg", "#MACHINE"], "hold"),
+            json!(["#quest/wcjqsg", "#machine"]),
+            None,
+        ),
+        (ending, json!(["#all"]), Some(true)),
+        (
+            message(NOW, &["#quest", "#Repo"], "fyi"),
+            json!(["#quest", "#repo"]),
+            None,
+        ),
+        (
+            message(NOW, &["#orchestration", "#peer"], "question"),
+            json!(["#orchestration", "#peer"]),
+            None,
+        ),
+    ] {
+        let (_, body) = rebuilt(&said, &holding(), PID, NOW).expect("a worker may say it");
+        assert_eq!(
+            (&body["to"], &body["intent"], body["endsHold"].as_bool()),
+            (&to, &said["intent"], ends),
+            "kept as it was said: {said}"
+        );
+    }
     let long = format!("#repo/{}", "r".repeat(123));
     let long_peer = format!("@{}", "P".repeat(128));
     let many: Vec<String> = (0..65).map(|n| format!("#repo/r{n}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     for (said, why) in [
-        (message(NOW, &["@P9R1KI"], "hold"), "hold"),
         (message(NOW, &["@P9R1KI"], "pivot"), "pivot"),
-        (message(NOW, &["#quest/wcjqsg"], "hold"), "hold"),
         (message(NOW, &["#orchestration/wcjqsg"], "pivot"), "pivot"),
         (message(NOW, &["#machine"], "fyi"), "whole machine's"),
+        (message(NOW, &["#machine"], "pivot"), "whole machine's"),
         (message(NOW, &["#MACHINE"], "fyi"), "whole machine's"),
         (message(NOW, &["#global"], "fyi"), "whole machine's"),
         (
             message(NOW, &["#repo/mycelium", "#All"], "fyi"),
             "whole machine's",
         ),
-        // Every group of a kind at once reaches wider than the machine's.
-        (message(NOW, &["#quest"], "fyi"), "every group of its kind"),
-        (message(NOW, &["#Repo"], "fyi"), "every group of its kind"),
-        (
-            message(NOW, &["#orchestration"], "question"),
-            "every group of its kind",
-        ),
-        // Our round on #802 (F35): the receptors' network is as wide
-        // as a kind, and a hearer weighs a word there as a fact.
+        // Our round on #802 (F35): a hearer weighs a word on the
+        // receptors' network as a fact.
         (message(NOW, &["#outside"], "fyi"), "receptors' network"),
         (
             message(NOW, &["#Outside/github"], "fyi"),
@@ -165,11 +190,9 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
         // naming the bound.
         (message(NOW, &[long.as_str()], "fyi"), "at most 128"),
         // Our round on #819 (F40, F49): an address is bounded as a
-        // group is, a message goes to so many at most, and every
-        // peer's own group at once is a whole kind too.
+        // group is, and a message goes to so many at most.
         (message(NOW, &[long_peer.as_str()], "fyi"), "at most 128"),
         (message(NOW, &many, "fyi"), "at most 64 groups and peers"),
-        (message(NOW, &["#peer"], "fyi"), "every group of its kind"),
         (message(NOW, &["#peer/p9r1ki"], "fyi"), "no group"),
         // Our second round on the answer to a presence (F22): nor one
         // under a peer's own, spelled from its address.
@@ -183,13 +206,6 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
             rebuilt(&said, &holding(), PID, NOW).expect_err("a message a worker can't say");
         assert!(refused.contains(why), "{refused:?} doesn't say {why}");
     }
-    let mut ending = message(NOW, &["@P9R1KI"], "fyi");
-    ending["endsHold"] = json!(true);
-    ending["re"] = json!("1-P9R1KI-1-a");
-    assert!(
-        rebuilt(&ending, &holding(), PID, NOW).is_err(),
-        "a worker ended a hold"
-    );
 }
 
 #[test]
@@ -250,12 +266,12 @@ fn a_workers_line_that_names_a_program_is_refused() {
 #[test]
 fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() {
     let mut invite = message(NOW, &["@P9R1KI"], "fyi");
-    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a"] {
+    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a", "#quest"] {
         invite["invite"] = json!(group);
         let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("a group it may say to");
         assert_eq!(body["invite"], group);
     }
-    for beyond in ["#machine", "#quest", "#outside/github", "harness"] {
+    for beyond in ["#machine", "#outside/github", "harness"] {
         invite["invite"] = json!(beyond);
         let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("an invite beyond it");
         let said = rebuilt(&message(NOW, &[beyond], "fyi"), &holding(), PID, NOW);
@@ -375,8 +391,8 @@ async fn a_worker_is_present_and_speaks_within_its_reach_through_the_node() {
             "{again}"
         );
         let refused =
-            present.ask(&json!({"Send": {"message": message(now + 1, &["@P9R1KI"], "hold")}}));
-        assert!(refused["Err"].is_string(), "a worker held: {refused}");
+            present.ask(&json!({"Send": {"message": message(now + 1, &["@P9R1KI"], "pivot")}}));
+        assert!(refused["Err"].is_string(), "a worker pivoted: {refused}");
 
         let mut to_it = message(now + 2, &["#quest/kp0l6a"], "fyi");
         let omni = json!({"ask": {"title": "Review it", "choices": ["Keep It"]}});

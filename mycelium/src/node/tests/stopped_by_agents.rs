@@ -48,8 +48,19 @@ async fn starts_cross(
     act: &str,
     asks: &[(u64, &str, &str)],
 ) -> Value {
-    let asked = json!({"StartsOf": {"machine": "wren", "act": act}});
-    let mut asking = std::pin::pin!(asks_to_carry(who, &asked));
+    asked_crosses(who, link, &of_wren(act), asks).await
+}
+
+/// What `who` hears asking `asked` of wren's starts, where the link
+/// is handed each of `asks` in turn, its number and its act, and
+/// wren answers each that its starts stand as it says.
+async fn asked_crosses(
+    who: &Shared<Memory>,
+    link: &mut Link,
+    asked: &Value,
+    asks: &[(u64, &str, &str)],
+) -> Value {
+    let mut asking = std::pin::pin!(asks_to_carry(who, asked));
     for &(ask, act, stand) in asks {
         assert_eq!(
             handed(&mut link.0, &mut asking).await,
@@ -100,6 +111,12 @@ async fn crosses_no_link(who: &Shared<Memory>, link: &mut Link, asked: &Value) -
 /// An ask of wren's starts by name.
 fn of_wren(act: &str) -> Value {
     json!({"StartsOf": {"machine": "wren", "act": act}})
+}
+
+/// An ask of wren's starts by name as the end of the link with
+/// tern, a worker machine, hands it on for a session there.
+fn of_wren_for_tern(act: &str) -> Value {
+    json!({"StartsOf": {"machine": "wren", "act": act, "from": "tern"}})
 }
 
 /// A stop's record, to keep on wren under `id`.
@@ -368,4 +385,76 @@ async fn an_agent_drops_and_writes_over_no_record_the_person_kept() {
         no_agents_record(),
         "the person's word stands over the agent's"
     );
+}
+
+// A session on a worker machine has no node socket of its own
+// account, so its node hands its ask up the link to the machine that
+// made it, and the end of that link hands it to this node saying the
+// worker it came from. It is taken as an agent's whoever the end
+// runs as: it lists first, its word is kept as an agent's, and it
+// lifts no stop the person laid.
+#[tokio::test]
+async fn a_worker_machines_ask_of_a_machines_starts_is_taken_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let mut link = carried(&shared, &carries()).await;
+    let stopped = starts_ended(&json!({"stopped": {"newest": []}}));
+    assert_eq!(
+        asked_crosses(
+            &shared,
+            &mut link,
+            &of_wren_for_tern("stop"),
+            &[(0, "list", "allowed"), (1, "stop", "stopped")]
+        )
+        .await,
+        stopped,
+        "wren's starts, found allowed, are stopped for the session on tern"
+    );
+    assert_eq!(
+        asked_crosses(
+            &shared,
+            &mut link,
+            &of_wren_for_tern("resume"),
+            &[(2, "resume", "allowed")]
+        )
+        .await,
+        starts_ended(&json!({"allowed": {"newest": []}})),
+        "and what its word stopped its word lets go"
+    );
+    assert_eq!(
+        starts_cross(&shared, &mut link, "stop", &[(3, "stop", "stopped")]).await,
+        stopped,
+        "the person stops wren's starts by name"
+    );
+    assert_eq!(
+        crosses_no_link(&shared, &mut link, &of_wren_for_tern("resume")).await,
+        starts_ended(&json!({"unasked": {"why": NO_AGENTS_STOP}})),
+        "a stop the person laid is lifted for no session on a worker machine"
+    );
+}
+
+// What says a worker machine asked is the end of this machine's link
+// with it, which hands on only what a worker it dialled asks. An
+// asker that says a machine it comes from and isn't proved a
+// link's end is taken for none.
+#[tokio::test]
+async fn a_worker_machines_ask_of_a_machines_starts_is_taken_from_a_links_end_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let mut link = carried(&shared, &carries()).await;
+    // As its node reads an asker where no person works, and nothing
+    // shows this one a link's end.
+    let mut unshown = shared.clone();
+    unshown.processes = Arc::new(Processes::Folder(dir.path().join("proc")).unattended());
+    for act in ["stop", "list", "resume"] {
+        assert_eq!(
+            crosses_no_link(&unshown, &mut link, &of_wren_for_tern(act)).await,
+            starts_ended(&json!({"refused": {"why":
+                "skiff takes a worker machine's ask of another machine's starts only from \
+                 the end of its link with that worker, and this asker isn't proved that \
+                 end; ask from a session on the worker machine"
+            }})),
+            "an asker no link's end is refused to {act} them, and wren asked nothing"
+        );
+    }
 }

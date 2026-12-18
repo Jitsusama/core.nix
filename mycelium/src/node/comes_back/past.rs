@@ -42,7 +42,7 @@ use crate::store::Store;
 
 /// The kind of file a line laid aside is kept as, after its hold's
 /// id.
-const KIND: &str = "past";
+pub(super) const KIND: &str = "past";
 
 /// How long a line stays laid aside after its hold ended: a day, so
 /// a session that went in the night is still regrown by in the
@@ -56,14 +56,15 @@ const ASIDE_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 const ASIDE_MOST: usize = 256;
 
 impl Kept {
-    /// Every line laid aside that reads, and the hold's id of each
-    /// file named as one that doesn't: none where the folder isn't
-    /// there yet, and at most [`super::KEPT_MOST`] files read.
+    /// Every line kept as a file of the kind `kind` that reads, as
+    /// one laid aside is, and the hold's id of each file named as
+    /// one that doesn't: none where the folder isn't there yet, and
+    /// at most [`super::KEPT_MOST`] files read.
     ///
     /// # Errors
     ///
     /// As [`Self::lines`].
-    fn asides(&self) -> io::Result<(Vec<Line>, Vec<String>)> {
+    pub(super) fn laid_as(&self, kind: &str) -> io::Result<(Vec<Line>, Vec<String>)> {
         let Some(folder) = self.there()? else {
             return Ok((Vec::new(), Vec::new()));
         };
@@ -74,11 +75,11 @@ impl Kept {
             }
             let entry = entry?;
             let name = entry.file_name().to_str().ok();
-            let id = name.and_then(|name| name.strip_suffix(KIND)?.strip_suffix('.'));
+            let id = name.and_then(|name| name.strip_suffix(kind)?.strip_suffix('.'));
             let Some(id) = id.filter(|id| hold::is_an_id(id)) else {
                 continue;
             };
-            match Self::line_as(&folder, id, KIND) {
+            match Self::line_as(&folder, id, kind) {
                 Ok(line) => lines.push(line),
                 Err(_) => unread.push(id.to_owned()),
             }
@@ -98,7 +99,7 @@ impl Kept {
     /// read here: as this file opens by saying. The log says each.
     /// Nothing goes at a look that can't list them.
     pub(super) fn asides_swept(&self, kept: &[Line], now: jiff::Timestamp) {
-        let Ok((asides, unread)) = self.asides() else {
+        let Ok((asides, unread)) = self.laid_as(KIND) else {
             return;
         };
         let mut stay = Vec::new();
@@ -180,7 +181,7 @@ impl<S: Store> Shared<S> {
         };
         // One keeps lines at a time, a look, a judgement or this.
         let _keeping = self.kept_sessions.keeping();
-        let (asides, _) = lines.asides()?;
+        let (asides, _) = lines.laid_as(KIND)?;
         let newest = (asides.into_iter().filter(its)).max_by_key(ended);
         let Some(aside) = newest.filter(|aside| !kept.iter().any(|line| line.id == aside.id))
         else {
