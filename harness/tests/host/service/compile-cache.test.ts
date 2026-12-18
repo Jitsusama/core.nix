@@ -187,9 +187,12 @@ describe("a host's compile cache", () => {
 			const login = `/run/user/${process.getuid?.()}`;
 			vi.stubEnv("XDG_STATE_HOME", join(dir, "state"));
 			// A realm of the test's own, so the start sweeps no folder of a
-			// host this login runs, and its own is removed after. What node's
-			// cache there holds unused for a day is swept, as any host start
-			// sweeps it.
+			// host this login runs, and its own is removed after. Node's cache
+			// there is the machine's own, 49,489 files on one room, and the
+			// walk of it took this case past its five seconds twice on rooms
+			// under load. The start is handed a sweep that only says where it
+			// was sent: the first case here holds what the real one takes.
+			const swept: string[] = [];
 			let folder = "";
 			try {
 				folder = folderOf(
@@ -203,12 +206,16 @@ describe("a host's compile cache", () => {
 						},
 						harnessRoot: harness,
 						enable,
+						sweep: (node) => swept.push(node),
 					}),
 				);
 				expect(
 					folder.startsWith(`${join(login, "pi-compile", "host")}/`),
 					`the cache folder ${folder} sits in the login's pi-compile/host`,
 				).toBe(true);
+				expect(swept, "the sweep is sent to node's cache there, once").toEqual([
+					join(login, "pi-compile", "node"),
+				]);
 			} finally {
 				vi.unstubAllEnvs();
 				if (folder) rmSync(folder, { recursive: true, force: true });
