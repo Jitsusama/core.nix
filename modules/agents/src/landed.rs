@@ -68,7 +68,8 @@ use std::sync::{Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::approval;
-use crate::carried::Carried;
+use crate::back_to_try::Returns;
+use crate::carried::{Carried, Lacks};
 use crate::clock;
 use crate::posted;
 use crate::row::Words;
@@ -141,8 +142,17 @@ impl Reading {
     /// so a landing of no kind said before this daemon knew to read it
     /// as asking nothing stays where it rose, and no later start moves
     /// the turn. One it can't keep is journalled and turns again at the
-    /// next start, which leaves in To Try what was said between.
+    /// next start, which leaves in To Try what was said between. What
+    /// the daemon holds off To Try is kept beside `path` from here on
+    /// (`back_to_try.rs`).
     pub fn starting(path: &Path, shells: &Path, now: u128) -> Self {
+        Returns::keep_beside(path);
+        Self::turned(path, shells, now)
+    }
+
+    /// That reading, with its turn kept: the start's own, apart from
+    /// where the daemon keeps what it holds off.
+    fn turned(path: &Path, shells: &Path, now: u128) -> Self {
         let mut kept = Self::read(path).unwrap_or_else(|| Self::from_shell(shells));
         if kept.quiet_from.is_none() {
             kept.quiet_from = Some(i64::try_from(now).unwrap_or(i64::MAX));
@@ -791,20 +801,35 @@ fn tried(record: &Value) -> Option<Value> {
 /// tried before then fails (WCJQSG, 2026-11-13). Its `try` record goes
 /// too, so it isn't shown as coming either. What these rows then hold
 /// off To Try, by kind and for what couldn't be read, is journalled
-/// from here, where both counts are whole, as it changes.
+/// from here, where both counts are whole, as it changes; and so is
+/// each one that comes back to To Try once held off it though the
+/// system carried it (`back_to_try.rs`).
 pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
-    let untold = held_for_switch(records, carried);
+    let (untold, lacking) = held_for_switch(records, carried);
     HeldOff::journal(kept_quiet(records), untold);
+    if let Some(lacking) = lacking {
+        Returns::journal(lacking, records);
+    }
 }
 
 /// Holds those landings back, and gives how many of them wait for what
-/// the daemon couldn't read rather than for a switch it can name.
-fn held_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
+/// the daemon couldn't read rather than for a switch it can name, and
+/// what each lacks that is held though the system carries it, by its
+/// key: none where nothing is told of the system's core, so what was
+/// held before is held to have stayed so.
+fn held_for_switch(
+    records: &mut Vec<Value>,
+    carried: &Carried,
+) -> (usize, Option<BTreeMap<String, Lacks>>) {
     let mut waiting = HashSet::new();
     let mut untold = 0;
+    let mut lacking = BTreeMap::new();
     for record in records.iter_mut() {
         if record["landed"]["tries"] == true && !carried.carries(&record["landed"]) {
             untold += usize::from(carried.untold(&record["landed"]));
+            if let Some(lacks) = carried.lacks(&record["landed"]) {
+                lacking.insert(text(record, "key"), lacks);
+            }
             record["landed"]["tries"] = json!(false);
             waiting.insert(text(record, "key"));
         }
@@ -814,7 +839,7 @@ fn held_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    untold
+    (untold, carried.says_core().then_some(lacking))
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
@@ -1379,7 +1404,27 @@ mod tests {
         };
         let landings = [core(1), core(2), core(4)];
         let (mut records, _) = landed(landings.iter(), &[], &Reading::default(), now());
-        let untold = held_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
+        let (untold, lacking) =
+            held_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
+        let second = records
+            .iter()
+            .find(|record| record["landed"]["ref"] == "core.nix#2")
+            .map(|record| text(record, "key"))
+            .expect("the second landing listed");
+        assert_eq!(
+            lacking,
+            Some(BTreeMap::from([(second, Lacks::Reading)])),
+            "what is held though the system carries it isn't given by its key with what \
+             it lacks: #2 a reading, and #4, which only waits for its switch, not at all"
+        );
+        let (mut untold_core, _) = landed(landings.iter(), &[], &Reading::default(), now());
+        assert_eq!(
+            held_for_switch(&mut untold_core, &Carried::default()),
+            (0, None),
+            "with nothing told of the system's core nothing is held back, which was given \
+             as nothing being held: each one kept as held would be journalled as returned, \
+             though nothing came to hold it"
+        );
         let mut tries: Vec<(String, bool)> = records
             .iter()
             .filter(|record| record["kind"] == "landed")
@@ -1418,7 +1463,7 @@ mod tests {
         let (path, shells) = (folder.join("landed.json"), folder.join("shells"));
         let before = json!({"read": {"s o#1 t": 5, "s o#2 t": null}, "withdrawn": {"s o#3 t": 6}});
         fs::write(&path, before.to_string()).expect("what was kept before the rule");
-        let first = Reading::starting(&path, &shells, 1_000);
+        let first = Reading::turned(&path, &shells, 1_000);
         assert_eq!(
             (first.quiet_from, first.at.len(), first.withdrawn.len()),
             (Some(1_000), 2, 1),
@@ -1426,7 +1471,7 @@ mod tests {
              read and what was withdrawn as kept"
         );
         assert_eq!(
-            Reading::starting(&path, &shells, 2_000),
+            Reading::turned(&path, &shells, 2_000),
             first,
             "a later start moved the turn, or lost what was kept"
         );
@@ -1439,7 +1484,7 @@ mod tests {
             "keeping a read of his lost the turn"
         );
         let fresh = folder.join("fresh").join("landed.json");
-        let started = Reading::starting(&fresh, &shells, 3_000);
+        let started = Reading::turned(&fresh, &shells, 3_000);
         assert_eq!(
             (started.quiet_from, Reading::read(&fresh)),
             (Some(3_000), Some(started.clone())),
