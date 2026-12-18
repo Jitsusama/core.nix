@@ -13,9 +13,7 @@
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts left [--session <id>]
- *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine>
- *       [--whole | --landed <pass>]
- *   node scripts/pi-carry.ts ahead <quest> --session <id> --from <machine> [--dropped]
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -110,10 +108,8 @@
  * runs, whether a tree bound for the room's shared trees is made
  * there. It reads none of the person's state.
  *
- * The last two send a session's scratch ahead of any carry, asked by
- * a node on the machine the session runs on and then on the one its
- * scratch is sent to (lib/internal/carry/scratch-ahead-asked.ts), so
- * a carry ordered later brings only what changed since.
+ * The last sends a session's scratch ahead of any carry, each way
+ * and word of it said in lib/internal/carry/scratch-ahead-asked.ts.
  *
  * Each exits 64 when it was asked wrongly. `--help` says how to ask it,
  * on stdout, before any of the person's state is read.
