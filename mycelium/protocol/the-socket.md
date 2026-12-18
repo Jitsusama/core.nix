@@ -6112,7 +6112,19 @@ nothing; where what keeps the make linked runs still, that dials it as
 its wait ends, 60 s at the most where the machine linked ever and 600
 s where it never has, and where one of its dials says the machine
 stopped within 60 s of the word, the make is dialled once more, and
-once only. `released` has the book keep the make released, its why
+once only. `started` of a place the book holds no make standing at
+is kept where a way this node keeps reaches the machine there, as
+a line of a links file names one made beside the node: the machine
+is the one a link over the way this node's provider has to the
+place said last. Each way to it is then dialled at once: one whose
+way in said the machine stopped is dialled once more, a link let
+rest is dialled again, and one waiting out a drawn wait is dialled
+early. Each waits 2 s after a dial that fails, for 60 s from the
+word or until a link to the machine stands, four machines so at a
+time (A Link). The word
+moves no record, so the machine reads as that dial says, and keeps
+no way for its asker. `released` has the book keep the make
+released, its why
 `its maker says it is released (BY)`, and the machine leave the
 realm's machines, where nothing keeps the make linked. `kept` is
 false, and nothing is refused or lost, since the way in says the same
@@ -6131,7 +6143,9 @@ says its realm may hide this realm's make, whichever realm wrote
 it, and another realm's release ends no doubt here), the book
 saying so already, in words
 that name the place and no machine; for `started` while
-this node is itself letting the make go; for `stopped` and `started`
+this node is itself letting the make go, and for `started` of a
+machine made beside the node that a link holds, nothing
+more being dialled; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
 alone, the later make's machine as it was; and for `stopped` of a make
@@ -6139,8 +6153,12 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, a release said once more apart,
-so a place the book never held is refused whatever is said of it, or
+holds no make standing at the place, a release said once more and a
+start that a way kept takes up, as above, apart, so a place the
+book never held is refused whatever is said of it, a start among
+them where no machine is known at the place, no way kept
+reaches that machine or its name is the one of the machine that
+keeps copies of the hyphae this machine shares, or
 can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the

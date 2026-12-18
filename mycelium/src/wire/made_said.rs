@@ -1,6 +1,8 @@
-//! What the program that made a machine says of it to the node that
-//! asked for the make, between that node's dials: that the machine
-//! is stopped, started or released, and in whose words.
+//! What the program that made a machine says of it to a node that
+//! dials it, between that node's dials: that the machine is
+//! stopped, started or released, and in whose words. The node is
+//! the one that asked for the make, or, for a start alone, one that
+//! keeps a way to a machine no make of its book made.
 //!
 //! A node learns the three from the way in to a machine, which says
 //! them only as it is dialled. The maker's program knows each the
@@ -62,8 +64,10 @@ impl MadeWord {
 }
 
 /// What [`super::Request::MadeSaid`] asks a node to keep: the place
-/// of the make as the node's book names it, what was done to the
-/// machine there, and the maker's own words for who or what did it.
+/// of the make as the node's book names it, or for a start the
+/// place its provider's way reaches a machine made beside that book
+/// at, what was done to the machine there, and the maker's own
+/// words for who or what did it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeSaid {
     /// The place the maker's program gave the make.
@@ -80,8 +84,11 @@ pub struct MadeSaid {
 /// the word, and one line a person reads of what it did with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeKept {
-    /// Whether the word was kept. Where it wasn't, nothing is lost
-    /// and the maker did nothing wrong, as `words` says.
+    /// Whether the word was kept: in the node's book, or, for a start
+    /// of a machine no make of that book made, by the way the node
+    /// keeps to it being dialled, the book holding nothing of it.
+    /// Where it wasn't, nothing is lost and the maker did nothing
+    /// wrong, as `words` says.
     pub kept: bool,
     /// What the node did with the word, and why.
     pub words: String,
