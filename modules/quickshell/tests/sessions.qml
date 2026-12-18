@@ -3681,7 +3681,11 @@ ShellRoot {
     // and a word of another session's ask leaves this one's showing. Once its session
     // has read his answer and asks no more, nothing of it is anywhere. A look that only
     // shows him something, listed out of reach by its session, is listed no more while
-    // the daemon says it holds his seeing it. Last, the session
+    // the daemon says it holds his seeing it. An ask he answers in reach is steered at
+    // once, so the daemon serves its want on and says the ask held until its session says
+    // it read his answer: while it says so the session is in none of those lists, counts
+    // or marks either, and at that word's end it shows again with no bell, its want never
+    // having left. Last, the session
     // is put out of reach again with its want served and what the bell keeps put back,
     // as the case before leaves them.
     function anAnsweredAskStaysGone(bells) {
@@ -3750,6 +3754,18 @@ ShellRoot {
             JSON.stringify([unheld, servedAgain])
                 === JSON.stringify([shows, [1, 1, 0, 0, 1, 1, 1]]),
             JSON.stringify([unheld, servedAgain]));
+        // In reach his answer is steered at once and kept by nobody: the daemon serves the
+        // want on, and says the ask held until its session says it read his answer.
+        holds({ changed: [held] });
+        const steered = reads();
+        holds({ changed: [], gone: [held.key] });
+        const read = reads();
+        expect("an ask he answered in reach, its want served on, is among none of those "
+            + "wanting or needing him and in no count while the daemon says it held, and "
+            + "shows again with no bell more once the daemon says so no longer",
+            JSON.stringify([steered, read])
+                === JSON.stringify([[0, 0, 0, 0, 1, 0, 1], [1, 1, 0, 0, 1, 1, 1]]),
+            JSON.stringify([steered, read]));
         // Held again and served no more, its session raises an ask anew, and the daemon's
         // word names another session's ask: each shows.
         wants({ changed: [], gone: [served.key] });

@@ -10,6 +10,10 @@ pub enum Standing {
     /// seen a look that asks nothing of him: a list's own reading
     /// (looks/shows.rs), which the node never says.
     Shows,
+    /// The node says it needs him, and he has answered whole what
+    /// it asks, the answer kept until its session takes it: a
+    /// list's own reading too (window/waiting.rs).
+    Answered,
     Stuck,
     Moving,
     Quiet,
@@ -40,6 +44,7 @@ impl Standing {
         match self {
             Self::NeedsYou => "needs you",
             Self::Shows => "shows you a look",
+            Self::Answered => "has your answer",
             Self::Stuck => "stuck",
             Self::Moving => "moving",
             Self::Quiet => "quiet",
@@ -71,5 +76,13 @@ mod tests {
             assert_eq!(standing_mark(standing), pending, "{unsaid:?}'s mark");
             assert_ne!(standing, unreachable, "{unsaid:?} is out of reach");
         }
+    }
+
+    #[test]
+    fn a_cell_whose_ask_he_answered_says_it_has_his_answer_and_waits_as_a_quiet_one_does() {
+        let answered = Standing::Answered;
+        assert_eq!(answered.word(), "has your answer", "what a row says");
+        let pending: (&[&str], &str) = (&["pending"], "muted");
+        assert_eq!(standing_mark(answered), pending, "what it wears");
     }
 }

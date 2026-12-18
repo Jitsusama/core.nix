@@ -119,7 +119,7 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `together.rs`: what moved in the claims folder since each record
   there was written whole, held by the node's own store and written
   out in one file, `moved.together`, once the oldest of it has
-  stood unwritten 30 seconds, as a claim is let go, and never where
+  stood unwritten 60 seconds, as a claim is let go, and never where
   nothing moved. Every reader lays what the file says of a record
   over the whole it follows; the node writes a machine's records
   whole, and says nothing more of them, as its claim is taken and
