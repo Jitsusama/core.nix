@@ -398,14 +398,17 @@ turn, and one head's gate took 2416 s on sixteen cores (1334 s, 80 s
 and 869 s, with about 133 s for Biome, the counts and the rules)
 while main took a merge a minute. Each lane has a checkout, a home, a
 temporary folder and a runtime folder of its own, and the lanes'
-workers together are held to the room's cores: eight files of
-`test:host` at once, or sixteen from 64 cores, four for the rest,
-and four unit files. The unit tests are the longest lane, and ran
+workers together are held to the room's cores: `test:host` runs
+as many files at once as it did in turn (one for each two cores, at
+most eight, or sixteen on a machine of 64 cores or more, whatever
+share of it the run was given), the rest four, and the unit tests
+four. The unit tests are the longest lane, and ran
 four files at once on every machine while the rest of a room's
 cores stood idle, so the gate names that lane a count of its own
 (`PI_UNIT_WORKERS`) once the head's `vitest.config.ts` reads one:
 what the other two lanes leave, a file for each two cores at most
-and never past 32, which is 16 on a room of 32 cores. Only a gate's
+and never past 32, which is 12 for a run given 32 of a machine's 96
+cores. Only a gate's
 unit lane is named one, and only its first run; every other run of
 the unit tests, a session's own among them, keeps four.
 `GATE_UNIT_WORKERS` in that script is the one word that puts the

@@ -299,6 +299,31 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		},
 	);
 
+	// vitest.config.ts counts the machine's cores, so a run given a
+	// share of a large machine ran sixteen files of test:host in turn.
+	it.each([
+		[16, [4, 4, 8]],
+		[32, [12, 4, 16]],
+		[48, [24, 4, 16]],
+	])(
+		"runs test:host as wide as it ran in turn, given %i of a machine's 96 cores",
+		async (cores, [unit = 0, rest = 0, host = 0]) => {
+			const on = await machine();
+			const sha = await laned(on, HOSTED, CONFIG);
+
+			const answered = await judged(on, LENT_GATE, sha, cores, {
+				FAKE_MACHINE_CORES: "96",
+			});
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.said).toContain(
+				`on ${cores} cores: the unit tests it reaches ${unit} files at once, the rest of the check ${rest}, and test:host ${host} where it is owed`,
+			);
+			expect(unit + rest + host).toBeLessThanOrEqual(cores);
+			expect(kept(on, sha, "test-host")).toContain(`, ${host} at once,`);
+		},
+	);
+
 	// A door lets other runs in by what a gate asked it for, whatever
 	// the room has.
 	it("holds the lanes to the cores its door was asked for, on a room of more", async () => {

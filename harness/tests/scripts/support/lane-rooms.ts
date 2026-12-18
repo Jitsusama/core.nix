@@ -36,14 +36,21 @@ export const LANED_CHECK = readFileSync(
 const PNPM = join(import.meta.dirname, "..", "gate-lanes-pnpm.sh");
 
 /**
- * A cloud room whose cores are what a gate's `FAKE_CORES` says, which
- * goes with what `made` holds.
+ * A cloud room whose cores are what a gate's `FAKE_CORES` says, a
+ * run's share of the machine's where `FAKE_MACHINE_CORES` says more,
+ * which goes with what `made` holds.
  */
 export async function lanedRoom(made: string[]): Promise<Machine> {
 	const on = await room(made);
 	copyFileSync(PNPM, join(on.bin, "pnpm"));
 	chmodSync(join(on.bin, "pnpm"), 0o755);
-	program(on.bin, "nproc", 'echo "$FAKE_CORES"');
+	program(
+		on.bin,
+		"nproc",
+		"machine=$FAKE_MACHINE_CORES\n" +
+			"if [[ $* != --all || -z $machine ]]; then machine=$FAKE_CORES; fi\n" +
+			'echo "$machine"',
+	);
 	return on;
 }
 

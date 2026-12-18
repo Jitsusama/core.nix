@@ -163,20 +163,28 @@ gate_lane_done() {
 
 # Sets gate_lane_unit, gate_lane_rest and gate_lane_host, the files
 # each lane runs at once on a room of CORES, which together never
-# pass CORES. The rest's is as named above. test:host's is what the
-# cores leave beside the rest's and the unit lane's four, at most what
-# vitest.config.ts lets a machine of that size run
-# (MOST_PROCESS_WORKERS: sixteen from 64 cores, eight below); a count
+# pass CORES. The rest's is as named above. test:host's is what it
+# runs in turn, so the lane is no slower beside the others for running
+# fewer: a file for each two of CORES (host-gate.sh), at most what
+# vitest.config.ts lets the machine run (MOST_PROCESS_WORKERS: sixteen
+# from 64 cores, eight below). That config counts the machine's cores,
+# and CORES are a run's share of them where the room gives it one, so
+# the most is read from the machine's: a run given 32 of a machine's
+# 96 ran sixteen files in turn, in 595 s where eight took 850 s on 18
+# December. A count
 # the gate's shell names (PI_HOST_WORKERS) holds the process files of
 # both those lanes to it. The unit lane's is four, and where the gate
 # names it a count (gate_lane_widens), what the cores then leave: a
 # file for each two cores at most, and never past GATE_LANE_UNIT_MOST.
 gate_lanes_allot() {
-  local cores=$1 most=8 named=${PI_HOST_WORKERS:-} left
-  if ((cores >= 64)); then most=16; fi
+  local cores=$1 most=8 named=${PI_HOST_WORKERS:-} left machine
+  machine=$(nproc --all 2> /dev/null) || machine=$cores
+  [[ $machine =~ ^[1-9][0-9]*$ ]] || machine=$cores
+  if ((machine >= 64)); then most=16; fi
   gate_lane_unit=$GATE_LANE_UNIT_WORKERS
   gate_lane_rest=$GATE_LANE_REST_WORKERS
   gate_lane_host=$((cores - gate_lane_unit - gate_lane_rest))
+  if ((gate_lane_host > cores / 2)); then gate_lane_host=$((cores / 2)); fi
   if ((gate_lane_host > most)); then gate_lane_host=$most; fi
   if [[ $named =~ ^[1-9][0-9]*$ ]]; then
     if ((gate_lane_host > named)); then gate_lane_host=$named; fi
