@@ -48,6 +48,8 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use crate::clock;
+
 /// How an answer's talk id begins.
 const BEGINS: &str = "answer-";
 
@@ -141,6 +143,9 @@ pub struct Went {
     pub id: String,
     /// Why its session took nothing of it; none where it took it.
     pub why: Option<String>,
+    /// When its session first said it took it, by that session's own
+    /// clock; none where it took nothing, or its line bears no time.
+    pub at: Option<i64>,
 }
 
 /// How each answer among the node's talk `records` went, whole and
@@ -154,6 +159,7 @@ pub fn each<'a>(records: impl Iterator<Item = &'a Value>) -> Vec<Went> {
             address: record["address"].as_str()?.to_uppercase(),
             id: receipt["id"].as_str()?.to_owned(),
             why: failed.then(|| receipt["why"].as_str().unwrap_or("").to_owned()),
+            at: taken_at(record).filter(|_| !failed),
         })
     };
     records.filter_map(went).collect()
@@ -167,15 +173,26 @@ fn sent(id: &str) -> (u64, u64) {
     (number(), number())
 }
 
+/// Whether `line`, of a talk, says its session took what the talk
+/// carried.
+fn took(line: &Value) -> bool {
+    line["stage"] == "delivered" || line["stage"] == "replied"
+}
+
+/// When the session of the talk `record` first said it took what the
+/// talk carried, as the lines that say so time it.
+fn taken_at(record: &Value) -> Option<i64> {
+    let lines = record["lines"].as_array()?.iter().filter(|line| took(line));
+    lines.filter_map(|line| clock::ms_of(&line["at"])).min()
+}
+
 /// One talk record as a receipt, where it's an answer's and its session
 /// has said how it went.
 fn receipt_of(record: &Value) -> Option<Value> {
     let id = record["id"].as_str().filter(|id| is_answers(id))?;
     let lines = record["lines"].as_array()?;
     let failed = lines.iter().rfind(|line| line["stage"] == "failed");
-    let taken = lines
-        .iter()
-        .any(|line| line["stage"] == "delivered" || line["stage"] == "replied");
+    let taken = lines.iter().any(took);
     match (failed, taken) {
         (Some(line), _) => Some(json!({"id": id, "stage": "failed",
             "why": line["why"].as_str().unwrap_or("")})),
@@ -411,6 +428,7 @@ mod tests {
             address: "SKIFF".to_owned(),
             id: id.to_owned(),
             why: why.map(str::to_owned),
+            at: None,
         };
         assert_eq!(
             each(records.iter()),
@@ -422,6 +440,37 @@ mod tests {
                 went("answer-4-1", None),
             ],
             "read whole, each answer's going is there, the daemon's own too, and no talk's"
+        );
+    }
+
+    /// An answer taken says when by its session's own clock, the
+    /// first of the lines that say so, for the keep to set a presence
+    /// against (`wants/kept/answer_held.rs`). One refused says no such
+    /// time, whatever its other lines bear, nor does one whose lines
+    /// bear none.
+    #[test]
+    fn an_answer_taken_says_when_its_session_first_said_so() {
+        let line = |stage: &str, at: &str| json!({"stage": stage, "at": at});
+        let (early, late) = ("2026-12-15T12:00:04.000Z", "2026-12-15T12:00:09.500Z");
+        let records = [
+            record(
+                "SKIFF",
+                "answer-5-1",
+                &json!([line("replied", late), line("delivered", early)]),
+            ),
+            record(
+                "SKIFF",
+                "answer-6-1",
+                &json!([line("delivered", early), line("failed", late)]),
+            ),
+            record("SKIFF", "answer-7-1", &json!([{"stage": "delivered"}])),
+        ];
+        let at: Vec<Option<i64>> = each(records.iter()).iter().map(|one| one.at).collect();
+        assert_eq!(
+            at,
+            [Some(1_797_336_004_000), None, None],
+            "as when each answer was taken: one delivered and then replied to, one \
+             delivered and then refused, and one whose line bears no time"
         );
     }
 

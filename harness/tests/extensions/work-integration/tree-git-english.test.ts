@@ -9,6 +9,7 @@
 
 import {
 	chmodSync,
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -26,8 +27,10 @@ import {
 	HEADLESS,
 	toolNamed,
 } from "../support/review-extension.ts";
+import { keptUnder, type OwnHome, ownHome } from "./own-home.ts";
 
 let root: string;
+let own: OwnHome | undefined;
 let source: string | undefined;
 let savedState: string | undefined;
 let savedLanguage: string | undefined;
@@ -37,10 +40,12 @@ beforeEach(() => {
 	savedState = process.env.XDG_STATE_HOME;
 	process.env.XDG_STATE_HOME = join(root, "state");
 	savedLanguage = process.env.LANGUAGE;
+	own = ownHome(root);
 	forgetTreeBroker();
 });
 afterEach(async () => {
 	forgetTreeBroker();
+	own?.restore();
 	if (savedState === undefined) delete process.env.XDG_STATE_HOME;
 	else process.env.XDG_STATE_HOME = savedState;
 	if (savedLanguage === undefined) delete process.env.LANGUAGE;
@@ -54,7 +59,12 @@ describe("the git a cut runs", () => {
 	it("is told English when the person reads French", async () => {
 		// A post-checkout hook runs in git's own environment, so what it
 		// reads is what git was told.
-		source = await freshRepo("work-english-source");
+		// Kept where the sandbox keeps a checkout read-only, since the
+		// tool cuts a tree from no other.
+		const made = await freshRepo("work-english-source");
+		source = keptUnder(own?.home ?? "", "english");
+		cpSync(made, source, { recursive: true });
+		disposeRepo(made);
 		await git(source, "branch", "told");
 		const heard = join(root, "language");
 		const hooks = join(root, "hooks");

@@ -1839,7 +1839,7 @@ Provider {
             } else {
                 Niri.spawn(copy.by.concat([at]));
             }
-        } else if (LookPlaces.goesTo(one)) {
+        } else if (LookPlaces.goesTo(one, LookStands.stood(one))) {
             // One that couldn't be shown opened nothing, so it's answered nothing
             // and stays his to press, as a copy that couldn't be written does.
             if (!placeShown(one))
@@ -2004,9 +2004,9 @@ Provider {
         quests: Words.name("quests"),
         spend: Words.name("spend")
     })
-    // Shows the place of the launcher's own that look `one`, a session's want, names,
-    // inside the launcher, as a door goes through (Doors.qml's toPlace), and says
-    // whether it did. Its Return runs with the launcher up, and the desktop's handler
+    // Shows the place of the launcher's own that look `one`, a session's want or one
+    // its presence says once that want is gone, names, inside the launcher, as a door
+    // goes through (Doors.qml's toPlace), and says whether it did. Its Return runs with the launcher up, and the desktop's handler
     // for its link would ask the launcher from outside, which opens nothing over a
     // launcher in use: so it never goes by the link. Only his own Return shows it: a
     // walk from outside would move his launcher to a place under his next Return, so
@@ -2032,8 +2032,9 @@ Provider {
             delete wholeTold[one.id];
             // What becomes of its row, so a reader of a leaving knows why it left.
             console.info(`Now: ${named} was shown its place ${Presented.quoted(one.target)} `
-                + "in the launcher, and it " + (LookWants.openAnswers(one) === null
-                    ? "stays on his list for his pick" : "is answered as seen"));
+                + "in the launcher, and it " + (LookStands.seenSettles(one)
+                    || LookWants.openAnswers(one) !== null ? "is answered as seen"
+                    : "stays on his list for his pick"));
             return true;
         }
         const tells = standsAsRead(one) ? pressTells(one, `place ${how}`,
@@ -2381,14 +2382,16 @@ Provider {
     // look's own words where it says them, else Go To for a terminal's and
     // Open for any other's.
     function lookOpenName(one) {
-        return LookForm.actOf(one, lookActNames) || Words.name(lookOpens(one), undefined,
-            LookPlaces.goesTo(one) ? { place: LookPlaces.stepsOf(one.place, placeNames)[0] } : {});
+        const opens = lookOpens(one);
+        return LookForm.actOf(one, lookActNames) || Words.name(opens, undefined,
+            opens === "verb:on:look:place"
+                ? { place: LookPlaces.stepsOf(one.place, placeNames)[0] } : {});
     }
     // The launcher's word for what Return does on a look: goes to a terminal's
-    // session, shows a place of the launcher's own that a session's want names,
-    // which it names by the collection it's in, and opens any other.
+    // session, shows a place of the launcher's own that a session's want or its
+    // presence names, which it names by the collection it's in, and opens any other.
     function lookOpens(one) {
-        if (LookPlaces.goesTo(one))
+        if (LookPlaces.goesTo(one, LookStands.stood(one)))
             return "verb:on:look:place";
         return one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
     }
@@ -3054,7 +3057,7 @@ Provider {
         // of the launcher's, ends with Save It for Later (inside); the rest of those only
         // show him something and end as he opens them, which dd on one says
         // (ForYouClears.js).
-        const placed = LookPlaces.goesTo(one);
+        const placed = LookPlaces.goesTo(one, LookStands.stood(one));
         const putsOff = waits && one.want !== undefined
             && (one.asks || one.whole && one.text === "" || placed);
         const shown = one.want !== undefined && !putsOff;

@@ -13,6 +13,7 @@ import { execFile } from "node:child_process";
 import {
 	chmodSync,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	writeFileSync,
@@ -94,6 +95,8 @@ async function judged(
 	ran: string[];
 	asked: (stage: string) => string;
 	workers: (stage: string) => string;
+	unitWorkers: (stage: string) => string;
+	commands: string[];
 }> {
 	const on = await repository();
 	for (const [stage, text] of Object.entries(stages))
@@ -120,15 +123,43 @@ async function judged(
 		code = typeof error.code === "number" ? error.code : -1;
 		said = `${String(error.stdout ?? "")}${String(error.stderr ?? "")}`;
 	}
-	const ran = readFileSync(join(on.scenario, "log"), "utf8")
-		.split("\n")
-		.filter(Boolean);
+	const lines = (file: string): string[] =>
+		existsSync(join(on.scenario, file))
+			? readFileSync(join(on.scenario, file), "utf8")
+					.split("\n")
+					.filter(Boolean)
+			: [];
+	const ran = lines("log");
 	const asked = (stage: string) =>
 		readFileSync(join(on.scenario, `asked-${stage}`), "utf8").trim();
 	const workers = (stage: string) =>
 		readFileSync(join(on.scenario, `workers-${stage}`), "utf8").trim();
-	return { code, said, ran, asked, workers };
+	const unitWorkers = (stage: string) =>
+		readFileSync(join(on.scenario, `unit-workers-${stage}`), "utf8").trim();
+	return {
+		code,
+		said,
+		ran,
+		asked,
+		workers,
+		unitWorkers,
+		commands: lines("commands"),
+	};
 }
+
+/**
+ * The runs of a check that fails what fails alone at the head twice
+ * and not at the base, in their order.
+ */
+const ALONE_TWICE = [
+	"head",
+	"head-again",
+	"base",
+	"head-alone",
+	"base-alone",
+	"head-alone-again",
+	"base-alone",
+];
 
 describe("lent-check-run.sh", () => {
 	it("passes where nothing fails, running the changed tests and the package rules once", async () => {
@@ -167,15 +198,7 @@ describe("lent-check-run.sh", () => {
 		});
 
 		expect(answered.code, answered.said).toBe(1);
-		expect(answered.ran).toEqual([
-			"head",
-			"head-again",
-			"base",
-			"head-alone",
-			"base-alone",
-			"head-alone-again",
-			"base-alone",
-		]);
+		expect(answered.ran).toEqual(ALONE_TWICE);
 		expect(answered.said).toContain("tests/a.test.ts > a case");
 		expect(answered.said).toContain("those fail here alone, twice");
 	});
@@ -370,6 +393,194 @@ describe("lent-check-run.sh", () => {
 			answered.asked("base-errors"),
 			"the base runs the same files",
 		).toMatch(/--no-file-parallelism tests\/b\.test\.ts$/);
+	});
+
+	// A room's gate runs the check as two lanes at once, beside
+	// test:host, each in a checkout of its own (scripts/gate-lanes.sh).
+	describe("told a lane", () => {
+		it("runs the whole check in turn where it is told none", async () => {
+			const answered = await judged({});
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.commands).toEqual([
+				"install",
+				"typecheck",
+				"knip",
+				"load-check",
+			]);
+			expect(answered.asked("head")).toMatch(
+				/^--project unit --project process /,
+			);
+		});
+
+		it("runs the unit tests the change reaches, and nothing else, as the unit lane", async () => {
+			const answered = await judged({}, { LENT_CHECK_LANE: "unit" });
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.ran).toEqual(["head"]);
+			expect(answered.commands).toEqual(["install"]);
+			expect(answered.asked("head")).toMatch(
+				/^--project unit --passWithNoTests /,
+			);
+			expect(answered.asked("head")).toMatch(/--changed [0-9a-f]{40}$/);
+			expect(
+				answered.workers("head"),
+				"no process file is there to count",
+			).toBe("unset");
+			expect(answered.said).not.toContain("process files run");
+		});
+
+		it("runs everything but those unit tests as the rest", async () => {
+			const answered = await judged(
+				{},
+				{ LENT_CHECK_LANE: "rest", PI_HOST_WORKERS: "4" },
+			);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.ran).toEqual(["head", "package"]);
+			expect(answered.commands).toEqual([
+				"install",
+				"typecheck",
+				"knip",
+				"load-check",
+			]);
+			expect(answered.asked("head")).toMatch(
+				/^--project process --passWithNoTests /,
+			);
+			expect(
+				answered.asked("package"),
+				"the rules run in both lanes, as they always did",
+			).toMatch(/^--project unit --project process /);
+			expect(answered.workers("head")).toBe("4");
+		});
+
+		it.each(["unit", "rest"])(
+			"ends the %s lane on the two lines a gate reads",
+			async (lane) => {
+				const answered = await judged({}, { LENT_CHECK_LANE: lane });
+
+				expect(answered.code, answered.said).toBe(0);
+				expect(answered.said.trimEnd().split("\n").slice(-2)).toEqual([
+					expect.stringMatching(
+						/^lent-check-run: nothing here was held against [0-9a-f]{40}, whose own checkout was never run$/,
+					),
+					"lent-check-run: passed",
+				]);
+			},
+		);
+
+		it("judges what fails in a lane as the whole check would, in that lane", async () => {
+			const answered = await judged(
+				{
+					head: FAILS,
+					"head-again": FAILS,
+					"head-alone": FAILS,
+					"head-alone-again": FAILS,
+				},
+				{ LENT_CHECK_LANE: "unit" },
+			);
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.ran).toEqual(ALONE_TWICE);
+			expect(answered.asked("head-again")).toMatch(/^--project unit /);
+			expect(answered.said).toContain("those fail here alone, twice");
+		});
+
+		// Every test of a lane runs again after errors no file is named
+		// for, and those are the lane's own tests, at the head and the base.
+		it("keeps to its lane where every test runs again", async () => {
+			const answered = await judged(
+				{
+					"head.errors": "2\n",
+					"head.from": "?\n",
+					"head-errors.errors": "2\n",
+					"base-errors.errors": "2\n",
+				},
+				{ LENT_CHECK_LANE: "rest" },
+			);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head-errors")).toMatch(/^--project process /);
+			expect(answered.asked("base-errors")).toMatch(/^--project process /);
+		});
+
+		it("runs the unit lane's first run as many files at once as its gate names", async () => {
+			const answered = await judged(
+				{},
+				{ LENT_CHECK_LANE: "unit", PI_UNIT_WORKERS: "12" },
+			);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.unitWorkers("head")).toBe("12");
+			expect(answered.said).toContain(
+				"lent-check-run: a first run's unit files run 12 at once, as its gate names, which vitest.config.ts holds to the cores",
+			);
+		});
+
+		// What failed is judged beside a run at the base, which would
+		// differ from one given a count in more than the commit.
+		it("gives the count to no run past the lane's first", async () => {
+			const answered = await judged(
+				{
+					head: FAILS,
+					"head-again": FAILS,
+					"head-alone": FAILS,
+					"head-alone-again": FAILS,
+				},
+				{ LENT_CHECK_LANE: "unit", PI_UNIT_WORKERS: "12" },
+			);
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.unitWorkers("head")).toBe("12");
+			for (const stage of ["head-again", "base", "head-alone", "base-alone"])
+				expect(answered.unitWorkers(stage), stage).toBe("unset");
+		});
+
+		it.each([
+			["the rest", { LENT_CHECK_LANE: "rest", PI_UNIT_WORKERS: "12" }],
+			["a check told no lane", { PI_UNIT_WORKERS: "12" }],
+			[
+				"a unit lane named no whole number",
+				{ LENT_CHECK_LANE: "unit", PI_UNIT_WORKERS: "12 --run" },
+			],
+		])(
+			"gives %s no count of unit files, whatever its shell names",
+			async (_, given) => {
+				const answered = await judged({}, given);
+
+				expect(answered.code, answered.said).toBe(0);
+				expect(answered.unitWorkers("head")).toBe("unset");
+				expect(answered.said).not.toContain("unit files run");
+			},
+		);
+
+		it("refuses a lane it doesn't know, checking nothing", async () => {
+			const on = await repository();
+			const ended = await run("bash", ["scripts/lent-check-run.sh", on.base], {
+				cwd: on.checkout,
+				env: {
+					PATH: `${on.bin}:${process.env.PATH ?? ""}`,
+					LENT_CHECK_INSIDE: "1",
+					LENT_CHECK_LANE: "browser",
+					SCEN: on.scenario,
+				},
+			}).then(
+				() => ({ code: 0, stderr: "" }),
+				(error: unknown) =>
+					isRecord(error)
+						? { code: error.code, stderr: String(error.stderr ?? "") }
+						: { code: -1, stderr: "" },
+			);
+
+			expect(ended.code).toBe(2);
+			expect(ended.stderr).toContain(
+				"LENT_CHECK_LANE is 'browser', which is neither unit nor rest nor nothing, so nothing was checked",
+			);
+			expect(
+				existsSync(join(on.scenario, "commands")),
+				"a check told a lane it doesn't know ran a command all the same",
+			).toBe(false);
+		});
 	});
 
 	// A pass made against one main stands against a later one only where

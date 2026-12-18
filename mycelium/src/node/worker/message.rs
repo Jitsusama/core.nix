@@ -21,6 +21,7 @@ use super::{Holdings, Reply, SENT_WITHIN, Said, own, unlike};
 use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
 use crate::store::Store;
+use crate::store::leaves::FROM_PROVED;
 use crate::unlike::Kind;
 // The one reading of an id's shape, which the store's tidy shares: a
 // message is kept only where a tidy will later move it and let it go.
@@ -106,6 +107,9 @@ impl Holdings {
             from.is_some_and(answers)
         };
         let holding = present.iter().find(named).or(present.first());
+        // Which of several sessions in one hold asks is only what
+        // the line names, so none of them is proved its sender.
+        let alone = present.len() == 1;
         let holding = holding.ok_or_else(|| {
             format!(
                 "{} holds no session present in {hold}, so a line from a process in it is \
@@ -113,7 +117,7 @@ impl Holdings {
                 shared.machine
             )
         })?;
-        kept(shared, holding, client.0, message)
+        kept(shared, holding, (client.0, alone), message)
     }
 
     /// Answers on `writing` a connection whose first ask is a line
@@ -139,20 +143,31 @@ impl Holdings {
 /// refusal a session on a machine made for the
 /// person wouldn't meet is counted as that, by the first address the
 /// session's connection took.
+///
+/// Where the process is `proved` to be that session, the line is
+/// kept saying so ([`FROM_PROVED`]), which this node keeps in its
+/// memory before the line is kept: it is on the connection that
+/// holds the session's presence, or in a hold where no other
+/// session presents. What the session said under the key itself
+/// went as the line was written again.
 pub(super) fn kept<S: Store>(
     shared: &Shared<S>,
     holding: &Holding,
-    pid: i32,
+    (pid, proved): (i32, bool),
     message: &Value,
 ) -> Reply {
     let unlike = |kind| unlike::counted(shared, kind, holding.first.as_deref());
     let now = jiff::Timestamp::now().as_millisecond();
-    let (id, body) = rebuilt(message, holding, pid, now).map_err(|unsaid| {
+    let (id, mut body) = rebuilt(message, holding, pid, now).map_err(|unsaid| {
         if let Some(kind) = unsaid.unlike {
             unlike(kind);
         }
         unsaid.why
     })?;
+    if proved {
+        body[FROM_PROVED] = json!(true);
+        shared.store.marks().prove(&id, &body);
+    }
     let store = &shared.store;
     if store.message(&id).is_some() {
         return Err(format!(

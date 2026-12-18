@@ -507,8 +507,8 @@ impl<Out: Write> Window<Out> {
         square: (u16, u16),
         tell: Sender<Told>,
     ) -> io::Result<Self> {
-        let joined = Joined::start(&opens.words, room(columns, rows, square), hears(&tell, 0))?;
-        let recorded = Recorded::of(&opens.reach.node.socket);
+        let mut recorded = Recorded::of(&opens.reach.node.socket);
+        let joined = recorded.joins(0, &opens.words, room(columns, rows, square), &tell)?;
         let asks = reach::asking(opens.reach.clone(), answers(&tell));
         let looks = reach::looking(opens.reach.clone(), answers(&tell));
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
@@ -589,8 +589,8 @@ impl<Out: Write> Window<Out> {
             window.shows.begun_on(&window.cell.address);
         }
         // Before the first frame, so a bell rung as the window opens
-        // on a cell finds it said.
-        window.shows.keep(&window.cell.address);
+        // on a cell's screen finds it said.
+        window.says_his_look(true);
         window.takes_up_buffers();
         let at = |kept: &str| window.where_he_was.beside(kept);
         window.modes.takes_up_lines(at("history"), at("searches"));
@@ -671,16 +671,10 @@ impl<Out: Write> Window<Out> {
             }
             ended => ended,
         };
-        // Which cell the window is on is said looked at or not.
-        self.shows.runs_on(&self.cell.address);
         // The cell shown is said while he looks at a window still open
-        // on one: a record over it is what he looks at, not its cell.
+        // on one, where it is a cell's screen he looks at.
         let looks = self.focus.watched() && matches!(ended, Ok(None));
-        let changed = if looks && !self.reads_a_record() {
-            self.shows.keep(&self.cell.address)
-        } else {
-            self.shows.gone()
-        };
+        let changed = self.says_his_look(looks);
         self.journals_his_look(changed);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);

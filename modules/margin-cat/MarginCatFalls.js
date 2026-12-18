@@ -188,8 +188,15 @@ function rides(way, cols, at) {
         return;
     }
     const was = at.before[held.c];
+    // Where the window it stood on is now, or, hung by a side or that window gone, where
+    // any of its column is: put out of a stack to the right with every tile heard, the
+    // first column with any of them was the one it left, its own row not in it, and it
+    // fell to the floor (a real niri, 2026-12-18, a step short of its seat on a walk;
+    // sat, it hears only its own window, and rode).
+    const own = held.kind === "side" ? undefined : was.rows[held.row]?.id;
     const ids = was.rows.map(one => one.id).filter(id => id !== undefined);
-    const column = cols.find(one => one.rows.some(row => ids.includes(row.id)));
+    const holds = wanted => one => one.rows.some(row => wanted.includes(row.id));
+    const column = cols.find(holds(own === undefined ? [] : [own])) ?? cols.find(holds(ids));
     if (!column) {
         return;
     }

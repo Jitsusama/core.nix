@@ -31,10 +31,12 @@
 //! reads it.
 
 mod apart;
+mod going;
 pub mod handed;
 #[cfg(test)]
 mod hands_a_file;
 pub mod hyphae;
+pub mod input;
 #[cfg(test)]
 mod left_out;
 pub mod most_a_line;
@@ -44,6 +46,8 @@ mod most_a_line_row;
 mod names_hyphae;
 mod refused;
 pub mod takes;
+#[cfg(test)]
+mod takes_input;
 #[cfg(test)]
 mod takes_word;
 pub mod typed_within;
@@ -55,10 +59,10 @@ mod unread;
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
 
+pub use going::{Going, Held};
 use refused::{undeclared, untaken};
 
 /// The most letters an act's name holds.
@@ -133,8 +137,8 @@ pub struct Act {
     /// any ([`hyphae`]): left out, it runs for any session.
     #[serde(default)]
     pub hyphae: Option<Vec<String>>,
-    /// The one word it takes of whoever asks, where it takes one
-    /// ([`takes`]): left out, it takes none.
+    /// The one word it takes of whoever asks ([`takes`]) and the
+    /// input it is fed ([`input`]): left out, it takes neither.
     #[serde(default, deserialize_with = "takes::declared")]
     pub takes: Option<takes::Takes>,
     /// Whether it hands its asker a file ([`handed`]): written as
@@ -218,99 +222,10 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     if act.hyphae.as_deref().is_some_and(hyphae::unnamed) {
         return Err(hyphae::refuses_all(machine, name));
     }
-    if (act.takes.as_ref()).is_some_and(|takes| takes.https.is_empty()) {
-        return Err(takes::refuses_all(machine, name));
+    if let Some(why) = (act.takes.as_ref()).and_then(|takes| takes.unread(machine, name)) {
+        return Err(why);
     }
     Ok(act.clone())
-}
-
-/// The acts running on this machine now, each by its name with who
-/// asked it: what holds a machine to one act of a name at a time.
-/// With them, when each last ended here, which holds apart the runs
-/// of an act whose machine declares that (`apart_s`).
-#[derive(Debug, Default)]
-pub struct Going(Mutex<Kept>);
-
-/// What [`Going`] keeps under its one lock, so an act is taken as
-/// running and judged by when its last ended in one step.
-#[derive(Debug, Default)]
-struct Kept {
-    /// Who asked each act running now, by its name.
-    asked_by: BTreeMap<String, String>,
-    /// When this node started and when each act last ended.
-    ends: apart::Ends,
-}
-
-impl Going {
-    /// Takes the act `name` as running here on `machine`, asked by
-    /// `asker`, as a refusal says who asked: a cell's address, or the
-    /// person. It runs until what this answers is dropped, and its
-    /// end is kept then. `apart` is the seconds its machine declares
-    /// its runs are held apart, where it names any.
-    ///
-    /// # Errors
-    ///
-    /// When an act of that name runs here now, saying who asked that
-    /// one, or when fewer seconds than `apart` have passed since its
-    /// last ended here, or since this node started where it has run
-    /// none, saying which it counts from, when that was and the
-    /// second to ask it again at. Each ends with the ask that works
-    /// ([`asked_as`]): it is never queued and never begun twice.
-    pub fn begin(
-        self: &Arc<Self>,
-        name: &str,
-        asker: &str,
-        machine: &str,
-        apart: Option<NonZeroU32>,
-    ) -> Result<Held, String> {
-        let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(first) = going.asked_by.get(name) {
-            // «Once that one ends» alone would send an act held apart
-            // straight into the refusal below, and no second can be
-            // said of an end that hasn't come. The run going may mend
-            // what this ask met, so it is told to look again first:
-            // told only when to ask, each cell refused would ask.
-            let then = apart.map_or_else(
-                || "so ask it again once that one ends".to_owned(),
-                |apart| {
-                    format!(
-                        "and that run may mend what this ask is for, so look again once \
-                         it ends; where it still stands it runs no sooner than {apart} s \
-                         after that end, and an ask before then is told the second"
-                    )
-                },
-            );
-            return Err(format!(
-                "{machine} runs {name} now, asked by {first}: nothing is queued, {then}, {}",
-                asked_as(name, machine)
-            ));
-        }
-        let now = jiff::Timestamp::now();
-        if let Some(why) = apart.and_then(|apart| going.ends.refuses(machine, name, apart, now)) {
-            return Err(why);
-        }
-        going.asked_by.insert(name.to_owned(), asker.to_owned());
-        Ok(Held {
-            going: Arc::clone(self),
-            name: name.to_owned(),
-        })
-    }
-}
-
-/// An act taken as running ([`Going::begin`]), until this is dropped,
-/// which is kept as when the act ended.
-#[derive(Debug)]
-pub struct Held {
-    going: Arc<Going>,
-    name: String,
-}
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        let mut going = self.going.0.lock().unwrap_or_else(PoisonError::into_inner);
-        going.asked_by.remove(&self.name);
-        going.ends.ended(&self.name, jiff::Timestamp::now());
-    }
 }
 
 #[cfg(test)]
@@ -318,6 +233,7 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
     use std::path::PathBuf;
+    use std::sync::Arc;
 
     use serde_json::json;
 

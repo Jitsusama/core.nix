@@ -23,7 +23,8 @@
  * release and no more. Its provider is never told its work has ended,
  * and force isn't taken for it, since either may discard work that
  * only this folder holds; what is said of one is at this file's end.
- * A sealing asks the same plain release of one (seal.ts), and leaves
+ * A sealing asks the same plain release of one
+ * (`../sessions/trees-at-end.ts`), as the machine's sweep does, and leaves
  * it standing, said with why, where its provider refuses.
  *
  * A tree whose folder is already gone leaves the quest's record of
@@ -73,6 +74,7 @@ import {
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
+import { appendHarnessLog } from "../../../lib/internal/quest/documents/harness-log.ts";
 import {
 	localProcessDeps,
 	probeProcess,
@@ -101,10 +103,18 @@ import {
 import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
-import { logHarnessEntry } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { ok, type QuestResult, refuse } from "./shared.ts";
 import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
+
+/**
+ * Notes bookkeeping in the hypha's harness log, as lifecycle.ts's
+ * `logHarnessEntry` does. Said here since that file loads pi, and the
+ * sweeper outside every host reads this one and runs without pi.
+ */
+function logHarnessEntry(state: QuestState, text: string): void {
+	if (state.questDir) appendHarnessLog(state.questDir, text);
+}
 
 /** The most of a provider's line the record keeps. */
 const LINE_MOST = 400;

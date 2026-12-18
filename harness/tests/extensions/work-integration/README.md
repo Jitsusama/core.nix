@@ -3,7 +3,9 @@
 The work tool and its broker, one behaviour a file: cutting, holding
 and giving back trees, recording, pushing, the stack, the sweeps and
 what a session is told. `worked.ts` is the support they share,
-`park-shown.ts` shows a session parked on the mesh, and `trust/`
+`park-shown.ts` shows a session parked on the mesh, `own-home.ts`
+stands up a home of a test's own, whose checkouts the tool cuts a
+tree from, and `trust/`
 holds how a pi answers its folder's trust in a tree the tool cut.
 
 Many entries because each file is one behaviour of the one tool,

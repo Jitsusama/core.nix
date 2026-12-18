@@ -16,7 +16,7 @@ never from its sources:
 
 - **Machines**, every machine of the realm, from `mycelium machines`.
 - **Mycelium**, its links and sessions, from `mycelium health`.
-- **Network**, the home network, from `net --json`.
+- **Network**, the home network, from `net status --json`.
 - **Code**, the repositories and their trees, from `repos --json`.
 
 `system status` asks all four together, each given twenty seconds, and judges each

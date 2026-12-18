@@ -183,7 +183,7 @@ impl Watch {
             let leaving = Arc::clone(&left);
             let read = move |id: &str| {
                 let stays = !leaving.load(Ordering::Relaxed);
-                stays.then(|| store.message(id)).flatten()
+                stays.then(|| handed(&store, id)).flatten()
             };
             let began = Instant::now();
             let walked = tokio::select! {
@@ -220,7 +220,7 @@ impl Watch {
                         Event::MessagesChanged { .. } => first.take(),
                         _ => None,
                     };
-                    let read = |id: &str| shared.store.message(id);
+                    let read = |id: &str| handed(&shared.store, id);
                     let Some(heard) = walked.or_else(|| self.heard(&event, read)) else {
                         continue;
                     };
@@ -330,6 +330,14 @@ impl Watch {
     }
 }
 
+/// The message `id` as `store` holds it and this node hands it to
+/// a session: saying its sender was proved only where the node
+/// keeps that it was ([`crate::store::leaves::Marks::as_proved`]).
+fn handed<S: Store>(store: &S, id: &str) -> Option<Value> {
+    let body = store.message(id)?;
+    Some(store.marks().as_proved(id, body))
+}
+
 /// Whether `message` comes after the marker `since`, where a watch
 /// names one: a later time, or the same time and a later id, so a
 /// marker the node doesn't hold starts from its time.
@@ -390,7 +398,7 @@ impl Answered {
         let watch = Arc::new(self);
         let walking = Arc::clone(&watch);
         let walked = tokio::task::spawn_blocking(move || {
-            let file = |id: &str| store.message(id);
+            let file = |id: &str| handed(&store, id);
             let answers = held.iter().rev().filter(|message| {
                 after(walking.since.as_deref(), message) && walking.hears(message, &machine, file)
             });
@@ -405,7 +413,7 @@ impl Answered {
             .await
             .ok()
             .map(|messages| Heard::MessagesChanged { messages });
-        let file = |id: &str| shared.store.message(id);
+        let file = |id: &str| handed(&shared.store, id);
         let answers = |message: &Message| watch.hears(message, &shared.machine, file);
         loop {
             tokio::select! {

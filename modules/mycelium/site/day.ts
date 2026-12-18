@@ -7,16 +7,36 @@
 // screen reader it is one slider, "The day, 14:10", which Tab reaches and
 // the arrows move, Home and End going to midnight and to now. It draws no
 // box and no button: ticks as thin as a hair, in the quiet ink, as the
-// scale of the view's steps at the other edge does (scale.ts). What is
-// drawn of a moment is past.ts's; this writes the moment and hears it.
+// scale of the view's steps at the other edge does (scale.ts). A phone's
+// edge has no room for a press, and the system takes a swipe from it, so
+// there the same scale lies across the window over the foot, where a thumb
+// reaches it: midnight at its left, now its right end, a drag along it
+// going through the day. What is drawn of a moment is past.ts's; this
+// writes the moment and hears it.
 
 import { SPAN_MS } from "./talked.ts";
 import { clock } from "./when.ts";
 
 const HOUR_MS = 3_600_000;
 
-/** How far apart two hours' ticks stand, in px: a day is as tall as the view's scale. */
+/** How far apart two hours' ticks stand at a desk, in px: a day is as tall as the view's scale. */
 const PITCH = 8;
+
+/** The window the scale lies across the foot of, as day.css has it: a phone's. */
+const ACROSS = "(max-width: 40rem)";
+
+/** The edge a phone's ground keeps at each side, in px (layout.ts), which its scale keeps too. */
+const EDGE = 12;
+
+/** The hours a whole day's scale has room for. */
+const DAY_HOURS = 24;
+
+/**
+ * How far apart two hours' ticks stand across a window `width` px wide: a whole day as
+ * wide as the window's ground, so ten minutes are as far apart as a thumb can tell, and a
+ * whole number of px, so every hair is as sharp as at a desk.
+ */
+const pitchAcross = (width: number): number => Math.floor((width - 2 * EDGE) / DAY_HOURS);
 
 /** How many spans a longer step goes: an hour. */
 const HOUR_SPANS = HOUR_MS / SPAN_MS;
@@ -48,14 +68,17 @@ function stepped(at: Moment, spans: number, now: number): Moment {
   return at === null && spans > 0 ? null : held(from + spans * SPAN_MS, now);
 }
 
-/** How far up the scale `at` stands, in px from its foot, which is the day's midnight. */
-function heightOf(at: Moment, now: number): number {
-  return (((at ?? now) - dayStartOf(now)) / HOUR_MS) * PITCH;
+/**
+ * How far along the scale `at` stands, in px from its foot, which is the day's midnight,
+ * its hours `pitch` px apart: up it at a desk, across it on a phone.
+ */
+function heightOf(at: Moment, now: number, pitch = PITCH): number {
+  return (((at ?? now) - dayStartOf(now)) / HOUR_MS) * pitch;
 }
 
-/** The moment `height` px up the scale names, on the ten minutes. */
-function momentAt(height: number, now: number): Moment {
-  const at = dayStartOf(now) + (Math.max(0, height) / PITCH) * HOUR_MS;
+/** The moment `height` px along the scale names, on the ten minutes, its hours `pitch` apart. */
+function momentAt(height: number, now: number, pitch = PITCH): Moment {
+  const at = dayStartOf(now) + (Math.max(0, height) / pitch) * HOUR_MS;
   return held(Math.round(at / SPAN_MS) * SPAN_MS, now);
 }
 
@@ -78,10 +101,12 @@ const KEYS: Readonly<Record<string, number>> = {
 class Day {
   readonly #scale: HTMLElement;
   readonly #go: (at: Moment) => void;
-  readonly #thumb: HTMLElement;
   readonly #when: HTMLElement;
   #at: Moment = null;
   #now = Date.now();
+  /** Whether it lies across the window's foot, as a phone's does, and its hours' pitch there. */
+  readonly #across = globalThis.matchMedia(ACROSS);
+  #pitch = PITCH;
   /** The pointer that drags it, while one is held down on it. */
   #dragging: number | undefined;
 
@@ -94,7 +119,6 @@ class Day {
     this.#scale = scale;
     this.#go = go;
     scale.innerHTML = '<span class="at"><span class="when"></span></span>';
-    this.#thumb = scale.querySelector<HTMLElement>(".at") ?? scale;
     this.#when = scale.querySelector<HTMLElement>(".when") ?? scale;
     scale.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) {
@@ -120,11 +144,12 @@ class Day {
     scale.addEventListener("keydown", (event) => this.#key(event));
   }
 
-  /** Goes to the moment the pointer is at, by how far up the scale it is. */
+  /** Goes to the moment the pointer is at, by how far along the scale it is from midnight. */
   #point(event: PointerEvent): void {
     event.preventDefault();
-    const foot = this.#scale.getBoundingClientRect().bottom;
-    const at = momentAt(foot - event.clientY, this.#now);
+    const box = this.#scale.getBoundingClientRect();
+    const along = this.#across.matches ? event.clientX - box.left : box.bottom - event.clientY;
+    const at = momentAt(along, this.#now, this.#pitch);
     if (at !== this.#at) {
       this.#go(at);
     }
@@ -151,7 +176,9 @@ class Day {
 
   /**
    * Says the moment `at` on the scale as `now` stands, or hides it for none: a cell open,
-   * or the outline. The hours' hairs are the sheet's, painted as far up as the day has run.
+   * or the outline. The hours' hairs are the sheet's, painted as far along as the day has
+   * run, at the pitch said here: a desk's, or what a phone's window gives a whole day. A
+   * screen reader is told the same day by the same numbers whichever way it lies.
    */
   say(shown: { readonly at: Moment; readonly now: number } | undefined): void {
     this.#scale.hidden = shown === undefined;
@@ -159,9 +186,16 @@ class Day {
       return;
     }
     [this.#at, this.#now] = [shown.at, shown.now];
+    const across = this.#across.matches;
+    // The page's own width, as the ground is laid in: a window's less its scrollbar's room.
+    const page = this.#scale.offsetParent ?? document.documentElement;
+    const pitch = across ? pitchAcross(page.clientWidth) : PITCH;
+    this.#pitch = pitch;
     const words = momentWords(shown.at);
-    this.#scale.style.setProperty("--tall", `${heightOf(null, shown.now).toFixed(1)}px`);
-    this.#thumb.style.setProperty("--up", `${heightOf(shown.at, shown.now).toFixed(1)}px`);
+    this.#scale.style.setProperty("--pitch", `${pitch}px`);
+    this.#scale.style.setProperty("--tall", `${heightOf(null, shown.now, pitch).toFixed(1)}px`);
+    this.#scale.style.setProperty("--up", `${heightOf(shown.at, shown.now, pitch).toFixed(1)}px`);
+    this.#scale.setAttribute("aria-orientation", across ? "horizontal" : "vertical");
     this.#when.textContent = words;
     this.#scale.classList.toggle("past", shown.at !== null);
     this.#scale.setAttribute("aria-valuemax", String(Math.round(heightOf(null, shown.now))));
@@ -171,4 +205,4 @@ class Day {
 }
 
 export type { Moment };
-export { Day, dayStartOf, heightOf, momentAt, momentWords, PITCH, stepped };
+export { Day, dayStartOf, heightOf, momentAt, momentWords, PITCH, pitchAcross, stepped };
