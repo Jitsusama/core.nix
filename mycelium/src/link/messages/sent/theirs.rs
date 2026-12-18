@@ -2,13 +2,28 @@
 //! on: which lines kept here were said under a name only another
 //! machine's session holds, the count of those left, and what the
 //! log is told of them; and who holds a name, for the node that
-//! judges a line as a client says it.
+//! judges a line as a client says it. Those names are made once for
+//! each reading of presence rather than once by each link that sends
+//! a line, and kept for the last reading asked of.
 
 use crate::link::{End, answers_to, cut, id_said, kept_standing, names, stands};
 use crate::store;
 use crate::store::{Reading, Store};
 use serde_json::Value;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::sync::Arc;
+
+thread_local! {
+    /// The names this thread last made of a reading
+    /// ([`held_elsewhere_alone`]), and that reading's id. A node's
+    /// links share one thread with what the node asks of a line a
+    /// client says ([`holder`]), so they share this; a link on a
+    /// thread of its own makes its own, which costs it only the
+    /// making. A reading's id is never another's in its process, so
+    /// the names of one are never given for another.
+    static MADE: RefCell<Option<(u64, Arc<BTreeSet<String>>)>> = const { RefCell::new(None) };
+}
 
 /// What one sending left to other machines of the lines kept here
 /// with no word of a link ([`End::said_by_anothers`]).
@@ -18,7 +33,7 @@ pub(in crate::link) struct LeftToTheirs {
     /// answers to ([`held_elsewhere_alone`]), each in lower case,
     /// once a line of the sending was judged by them:
     /// none where the reading of presence came up short.
-    names: Option<BTreeSet<String>>,
+    names: Option<Arc<BTreeSet<String>>>,
     /// How many lines were left.
     pub(in crate::link) many: usize,
     /// The first left, by its id, and the name it was said under:
@@ -52,11 +67,34 @@ impl LeftToTheirs {
 /// long as that session holds the name there ([`holds_name`];
 /// council 000010: F3).
 ///
+/// They are made by the first on this thread to ask them of that
+/// reading and shared with each that asks after, until the store
+/// reads presence anew: each link of a machine sends the line a
+/// session there says, and each would else walk every presence held
+/// for it, one after another on the node's one thread. Both that ask
+/// them ask of a reading that is whole and leaves no file out, so
+/// none are kept of one that came up short.
+///
 /// [`said_elsewhere_alone`]: crate::link::messages::sent::read_back::said_elsewhere_alone
 /// [`holds_name`]: crate::link::presence::heard::names::holds_name
-fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
+fn held_elsewhere_alone(reading: &Reading) -> Arc<BTreeSet<String>> {
+    MADE.with_borrow_mut(|made| {
+        if let Some((id, names)) = made
+            && *id == reading.id
+        {
+            return Arc::clone(names);
+        }
+        let names = Arc::new(elsewhere_alone(&reading.presences));
+        *made = Some((reading.id, Arc::clone(&names)));
+        names
+    })
+}
+
+/// The names [`held_elsewhere_alone`] gives of `presences`, by one
+/// walk of them.
+fn elsewhere_alone(presences: &[store::Presence]) -> BTreeSet<String> {
     let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
-    for presence in &reading.presences {
+    for presence in presences {
         let names = names(&presence.session, &presence.body);
         if presence.elsewhere.is_some() {
             let held = names
@@ -166,7 +204,7 @@ impl<S: Store> End<S> {
             if reading.whole && !reading.left_out {
                 held_elsewhere_alone(&reading)
             } else {
-                BTreeSet::new()
+                Arc::default()
             }
         });
         names.contains(&from.to_ascii_lowercase())
