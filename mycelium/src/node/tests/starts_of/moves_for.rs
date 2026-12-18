@@ -12,9 +12,11 @@
 //! answer holds, each landed as the machine it went to told the
 //! node, and to keeping nothing of the ask.
 
+use super::super::machines_stopped::works_here;
 use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::super::starter_said::ends_link_with;
 use super::super::*;
+use crate::declared::Kind;
 
 /// Why skiff refuses an asker that is no end of its link with a
 /// machine it made, or says no machine.
@@ -48,6 +50,25 @@ fn skiff_asked_by_wrens_end(dir: &Path, made: bool) -> Shared<Memory> {
         let made = made_by("/usr/bin/lend", BESIDE, a_day_out());
         machine.book.made(&made).expect("the make is kept");
     }
+    machine
+}
+
+/// Skiff where the person works, its asker judged as `by`, keeping
+/// its timings in `dir` and a book there that holds wren standing.
+/// Its sessions run as its node's own account, as the person's do.
+fn skiff_a_person_works_at(dir: &Path, by: By) -> Shared<Memory> {
+    let mut machine = works_here(dir);
+    let state = dir.join("state");
+    machine.carries = state.join("carries.jsonl");
+    machine.timings = Arc::new(crate::timings::Log::at(state.join("timings")));
+    let made = made_by("/usr/bin/lend", BESIDE, a_day_out());
+    machine.book.made(&made).expect("the make is kept");
+    machine.vouched = Some(Arc::new(Vouched {
+        by,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
     machine
 }
 
@@ -135,6 +156,51 @@ async fn an_asker_not_proved_the_end_of_a_made_machines_link_is_said_no_moves() 
     assert!(
         !logged.iter().any(|line| line.contains("the moves")),
         "and the log says nothing of an asker it didn't prove: {logged:?}"
+    );
+}
+
+// The machine a person works at made every worker of its realm, and
+// its sessions run as its node's own account, so no claim held tells
+// a link's end from another process there: proved by a claim alone,
+// it refused every worker it made. Its node judges the asker as it
+// judges one that hands up a worker's ask of a machine's starts: the
+// person's own, as a link's end is, is answered, an agent's process,
+// as a session's is, is refused, and its book is held to as ever.
+#[tokio::test]
+async fn a_maker_a_person_works_at_answers_a_links_end_and_no_agents_process() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_a_person_works_at(dir.path(), By::Person);
+    carried_ago(&skiff, "s-harbour", 120);
+    let asked = json!({"hours": 24, "from": BESIDE});
+    let answer = asked_of_moves(&skiff, asked.clone()).await;
+    let answer = answer.expect("an asker judged the person's, as a link's end is, is answered");
+    assert_eq!(
+        answer["Moves"]["moves"].as_array().map(Vec::len),
+        Some(1),
+        "the one move the machine holds is said: {answer}"
+    );
+    for fence in [Kind::None, Kind::Fence, Kind::Strict] {
+        let mut agents = skiff.clone();
+        agents.vouched = Some(Arc::new(Vouched {
+            by: By::Agent(fence),
+            charged: None,
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        assert_eq!(
+            asked_of_moves(&agents, asked.clone()).await,
+            Err(NO_END.to_owned()),
+            "an agent's process, fenced {fence:?}, is no link's end and is said none"
+        );
+    }
+    assert_eq!(
+        asked_of_moves(&skiff, json!({"hours": 24, "from": MAKER})).await,
+        Err(
+            "skiff's book of the machines it made holds none standing as \"tern\", so it \
+             says its moves to none by that name: run `mycelium timings --moves` on skiff"
+                .to_owned()
+        ),
+        "and a machine its book never made is refused there too"
     );
 }
 
