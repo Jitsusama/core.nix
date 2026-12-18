@@ -15,10 +15,7 @@
  * yes runs the act once, in the call that asked first.
  */
 
-import {
-	type AgentToolResult,
-	createEventBus,
-} from "@earendil-works/pi-coding-agent";
+import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import { approvalUnder, askedUnguarded } from "../../../lib/guardian/apply.ts";
@@ -39,18 +36,15 @@ import {
 	type WantEvent,
 	waitedOn,
 } from "../../../lib/internal/session/wants.ts";
-import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, jobStopReason } from "../../../lib/jobs/index.ts";
+import { jobStopReason } from "../../../lib/jobs/index.ts";
 import { until } from "../../support/until.ts";
+import { said, scriptHandedOff, stoppableHost } from "../jobs/support/calls.ts";
 import { declareApproval } from "./declared-approval.ts";
 
 const GUARD = "t-asked-already";
 const OTHER_GUARD = "t-asked-already-other";
 const TITLE = "Send message to #ops";
 const BODY = "the pumps are back";
-
-/** The conversation calling: one per test process, as each pi has its own. */
-const SESSION = `test-${process.pid}`;
 
 /** How long a panel's row or a stop gets to be seen. */
 const WITHIN_MS = 2_000;
@@ -144,49 +138,17 @@ async function refusal(asking: Asking): Promise<string> {
  * `twice` makes the same call again as a job, its first still up.
  */
 async function scriptAsking(twice = false) {
-	const bus = createEventBus();
-	const jobs: AbortController[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start() {
-				const controller = new AbortController();
-				jobs.push(controller);
-				return {
-					id: `j${jobs.length}`,
-					signal: controller.signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
-	disposers.push(() => {
-		for (const job of jobs) job.abort(jobStopReason("agent"));
-	});
+	const { bus, jobs } = stoppableHost();
 	const told: unknown[] = [];
 	let first: Asking | undefined;
-	await runOrHandOff({
-		kind: "codemode",
-		label: "a script",
-		noun: "background script",
-		stopping: (jobId) => `Stop it with ${jobId}.`,
-		filePrefix: "pi-test",
-		session: SESSION,
-		nested: false,
-		signal: undefined,
-		onUpdate: undefined,
-		bus,
-		afterMs: 10,
-		run: async (): Promise<AgentToolResult<undefined>> => {
-			first = asked();
-			if (twice) {
-				await until("the script to be a job", () => jobs.length > 0);
-				told.push(await asked().answer);
-			}
-			told.push(await first.answer);
-			return { content: [{ type: "text", text: "done" }], details: undefined };
-		},
+	await scriptHandedOff(bus, async () => {
+		first = asked();
+		if (twice) {
+			await until("the script to be a job", () => jobs.length > 0);
+			told.push(await asked().answer);
+		}
+		told.push(await first.answer);
+		return said("done");
 	});
 	if (!first) throw new Error("the script asked nothing");
 	return { jobs, told, first };

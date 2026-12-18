@@ -9,10 +9,6 @@
  * says it moved, and wherever its state is asked after.
  */
 
-import {
-	type AgentToolResult,
-	createEventBus,
-} from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder, askedUnguarded } from "../../../lib/guardian/apply.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
@@ -21,18 +17,17 @@ import {
 	resetUnanswered,
 } from "../../../lib/guardian/unanswered.ts";
 import { resetAway } from "../../../lib/internal/away/state.ts";
-import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
 import { until } from "../../support/until.ts";
 import { declareApproval } from "../guardian/declared-approval.ts";
+import {
+	disposers,
+	recordingHost,
+	said as saying,
+	scriptHandedOff,
+} from "./support/calls.ts";
 
 const GUARD = "t-waits-on-approval";
 const OTHER_GUARD = "t-waits-on-approval-other";
-
-/** The conversation calling: one per test process, as each pi has its own. */
-const SESSION = `test-${process.pid}`;
-
-const disposers: (() => void)[] = [];
 
 beforeEach(() => {
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
@@ -42,7 +37,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	for (const dispose of disposers.splice(0)) dispose();
 	vi.unstubAllEnvs();
 	setGuardReportSink(undefined);
 	resetUnanswered();
@@ -64,22 +58,7 @@ function under(guard: string, title: string): AskInTime {
  * spec and the panels' picks.
  */
 async function scriptAsking(askers: readonly AskInTime[], afterMs = 10) {
-	const bus = createEventBus();
-	const specs: JobSpec[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start(spec) {
-				specs.push(spec);
-				return {
-					id: `j${specs.length}`,
-					signal: new AbortController().signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
+	const { bus, specs } = recordingHost();
 	const picks: ((answer: string) => void)[] = [];
 	let end: () => void = () => {};
 	const ended = new Promise<void>((resolve) => {
@@ -89,33 +68,21 @@ async function scriptAsking(askers: readonly AskInTime[], afterMs = 10) {
 		for (const pick of picks) pick("reject");
 		end();
 	});
-	const answer = await runOrHandOff({
-		kind: "codemode",
-		label: "a script",
-		noun: "background script",
-		stopping: (jobId) => `Stop it with ${jobId}.`,
-		filePrefix: "pi-test",
-		session: SESSION,
-		nested: false,
-		signal: undefined,
-		onUpdate: undefined,
-		bus,
-		afterMs,
-		run: async (): Promise<AgentToolResult<undefined>> => {
-			await Promise.all([
-				ended,
-				...askers.map((asked) =>
-					asked(
-						() =>
-							new Promise<string>((resolve) => {
-								picks.push(resolve);
-							}),
-					),
+	const work = async () => {
+		await Promise.all([
+			ended,
+			...askers.map((asked) =>
+				asked(
+					() =>
+						new Promise<string>((resolve) => {
+							picks.push(resolve);
+						}),
 				),
-			]);
-			return { content: [{ type: "text", text: "done" }], details: undefined };
-		},
-	});
+			),
+		]);
+		return saying("done");
+	};
+	const answer = await scriptHandedOff(bus, work, afterMs);
 	const [said] = answer.content;
 	return {
 		handOff: said?.type === "text" ? said.text : "",
