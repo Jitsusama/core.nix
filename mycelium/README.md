@@ -1440,7 +1440,10 @@ The harness mesh's messages and presence, carried between machines:
   the node holds, each row opening with the machine it was last read
   from, `show ID` says `read from` and the machine on its first
   line, and a document read so is said on stderr to be that
-  machine's copy. Those lines are for a person; a program asks for
+  machine's copy. One read of what the worker machine's own node
+  kept, the machine it hangs from giving no answer, says in both
+  that it is this machine's copy, how new, and which machine gave
+  no answer. Those lines are for a person; a program asks for
   JSON. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a

@@ -24,11 +24,14 @@
 //! its name, and neither it nor its folder is synced: a machine
 //! that stops may leave a file empty, which is read as not kept. A
 //! copy is as old as when it was kept, and nothing here asks
-//! whether its quest moved since.
+//! whether its quest moved since. Every folder and file of it is
+//! made for the node's account alone, whatever mask the node runs
+//! under, since the node answers what lies there as a document of
+//! the machine it hangs from.
 
 use std::fs;
-use std::io;
-use std::os::unix::fs::DirBuilderExt as _;
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -55,10 +58,10 @@ const README: &str = "README.md";
 /// the folder it lists: a text made as it is asked, kept as no file.
 const LISTED: &str = "attachments";
 
-/// The most bytes the store holds: a gibibyte, five times what
-/// every README and journey of a realm of four thousand quests
-/// came to on 18 December 2026. A test's store holds eight
-/// thousand, so a case fills one with two plans.
+/// The most bytes the store holds: a gibibyte, some five times what
+/// the README and the journey of each quest of a realm of four
+/// thousand come to. A test's store holds eight thousand, so a
+/// case fills one with two plans.
 pub(in crate::node) const MOST_KEPT: u64 = if cfg!(test) {
     8 * 1024
 } else {
@@ -238,8 +241,10 @@ impl Keep {
         let turn = self.laid.fetch_add(1, Ordering::Relaxed);
         let made = laying.join(format!("{}-{turn}", std::process::id()));
         let lay = || {
-            fs::write(&made, text)?;
-            fs::create_dir_all(to.parent().unwrap_or(&folder))?;
+            let mut alone = fs::OpenOptions::new();
+            let alone = alone.write(true).create(true).truncate(true).mode(0o600);
+            alone.open(&made)?.write_all(text.as_bytes())?;
+            private.create(to.parent().unwrap_or(&folder))?;
             fs::rename(&made, &to)
         };
         let laid = lay();
@@ -376,9 +381,9 @@ mod tests {
     /// A quest's id.
     const OSPREY: &str = "QEST-20261101-OSPREY";
 
-    // KP0L6A's term for the kept store, 18 December: «the keep stops
-    // taking at 63% of the machine's disk», the mark his disks are
-    // held under with room to spare.
+    // The store stops taking at 63 parts in a hundred of its
+    // machine's disk: the mark a disk is held under, with room to
+    // spare.
     #[test]
     fn a_disk_at_its_fill_takes_no_more_copies() {
         let gib = 1024 * 1024 * 1024_u64;

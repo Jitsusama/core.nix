@@ -1442,9 +1442,10 @@ session reads a quest its machine was never given, one ended long
 since among them, while that machine sleeps or can't be reached, with
 no machine laid to keep copies. Kept is each document that machine
 itself said whole (`Said`, with text), as a file
-`kept-of/<machine>/<quest>/<name>` under the node's own folder, which
-only the node's account reads, the quest by the id the answered record
-is keyed by. Only what the machine hung from answered whole is kept,
+`kept-of/<machine>/<quest>/<name>` under the node's own folder, each
+folder and file of it made for the node's account alone whatever mask
+the node runs under, the quest by the id the answered record is keyed
+by. Only what the machine hung from answered whole is kept,
 so nothing reaches a cloud machine by this that had not already: what
 a machine beside answers is never kept, nor a document that machine
 kept back, nor the list of a quest's attachments, nor a view. A
@@ -1478,16 +1479,26 @@ was kept, as a view read from a copy says them, above. It is listed
 with no quests read elsewhere, and the log says `read a document of
 <quest> from <machine>'s copy, <asked> having given no answer` or
 `read <machine>'s copy of <quest>'s record, <asked> having given no
-answer`. Known
+answer`. The hyphae command says a record or a document read so as
+this machine's copy, how new, and which machine gave no answer. Known
 wrongs: a copy is as old as when it was kept, and nothing asks whether
 the quest moved since; it is read ahead of any machine beside, which
 may hold a newer one; a machine hung from whose link stands but is
 asked nothing, as one too old for a quest's ask, has the kept copy
-read only after the two seconds; a quest marked to keep its documents
+read only after the two seconds, and so has one that is reached and
+slow: its newer answer is then dropped, and the older copy is what the
+reader has; a quest marked to keep its documents
 home after it was kept is read from the copy until that machine next
-answers for it; and a quest is kept only as far as its documents were
+answers for it; a quest is kept only as far as its documents were
 asked for while that machine answered, so one never read then is not
-read without it.
+read without it; a copy is answered to every hold on this machine that
+is not strict, where the machine hung from judged only the session
+that first read it, by its own record of what that session was started
+for; a kept document lies as a file, so a command of the node's
+account that is fenced and not strict reads it without asking the
+node; and a store at its gibibyte, or on a disk at its mark, keeps no
+more until something of it is let go, which only a quest coming to
+keep its documents home does.
 
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record
