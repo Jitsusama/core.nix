@@ -39,6 +39,11 @@
 //! session's ahead file before such a word stood is kept on the
 //! link, one entry a session, and heard at a whole look after.
 
+mod landed;
+
+#[cfg(test)]
+pub(super) use landed::begun_again;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
