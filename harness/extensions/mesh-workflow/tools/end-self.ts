@@ -36,7 +36,10 @@
  *   turn is over.
  *
  * A session on no quest holds nothing a record names, so it closes at
- * once, as it did before 16 December 2026.
+ * once, as it did before 16 December 2026. One told the person has
+ * their say first that has since put its hypha down is held all the
+ * same, before any step here, and told to extend it again
+ * (lib/mesh/told-put-down.ts).
  *
  * No step is taken on the session's own word alone. The person had
  * their say only where the session was told their row settled by
@@ -76,7 +79,11 @@ import {
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
-import { beforeRow, toldCarriesOn } from "../../../lib/mesh/told-theirs.ts";
+import {
+	beforeRow,
+	toldCarriesOn,
+	UNDELIVERED_SAID,
+} from "../../../lib/mesh/told-theirs.ts";
 import { YES_ASKED, YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
@@ -194,6 +201,12 @@ export interface OwnEnding {
 	close(by: string): void;
 	/** Take back a close still to come, since it carries on. */
 	stay(): void;
+	/**
+	 * What the call answers where the person's say holds it for a hypha
+	 * it has put down (lib/mesh/told-put-down.ts); nothing where none
+	 * does, and where left out.
+	 */
+	heldDown?(): Promise<string | undefined>;
 }
 
 /**
@@ -232,8 +245,7 @@ const LINE_UNANSWERED =
 	"The newest line you typed in this session got no finished reply: its run failed, was cut short or never began.";
 
 /** What to say in `undelivered`, as each ask for it says. */
-const UNDELIVERED_ASK =
-	"Call mesh_end again with `undelivered` saying in plain words they can read cold what they asked for that is not delivered and what ending now leaves undone; it is laid as that row, and this session waits on it.";
+const UNDELIVERED_ASK = `Call mesh_end again ${UNDELIVERED_SAID}`;
 
 /**
  * Whether the person had their say, with what became of a `row` the
@@ -756,6 +768,8 @@ export async function ownEnd(
 		toldCarriesOn(own);
 		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
 	}
+	const down = await own.heldDown?.();
+	if (down !== undefined) return down;
 	const say: Said =
 		own.quest === undefined ? { had: false } : await hisSay(own, params);
 	if ("waits" in say) return say.waits;

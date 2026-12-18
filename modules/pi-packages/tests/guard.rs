@@ -1,9 +1,12 @@
 //! A guarded package's updates, run against a package in a local
 //! repository: what its guard holds a swap on and what each command is
 //! told. What its reading after does to a swap already made, and what a
-//! turn back keeps, is in guard/read.rs.
+//! turn back keeps, is in guard/read.rs; what a swap says before it is
+//! made is in guard/first.rs.
 
 mod common;
+#[path = "guard/first.rs"]
+mod first;
 #[path = "guard/read.rs"]
 mod read;
 

@@ -1,6 +1,7 @@
 //! A door lock in the house: its place, with the bolt as its one control,
 //! how `home devices` lists it and shows it in full, its answer, and its
-//! three acts, a read, locking and unlocking (src/locks/). A lock isn't
+//! acts: a read, of it or its history (`locks_history.rs`), locking,
+//! unlocking, and setting its auto-lock or beeps (src/locks/). A lock isn't
 //! on the network, so it's found by its name or Bluetooth address among
 //! the record's locks rather than its devices, and its page names no
 //! entry on the network.
@@ -19,7 +20,7 @@ use terminal_kit::{Context, Exit, Failure, Pen};
 use super::views::{known, read};
 use super::{Control, Kind, Place};
 use crate::locks::wire::{Bolt, Code};
-use crate::locks::{self, Failed, heard};
+use crate::locks::{self, Failed, Setting, heard};
 use crate::model::{Lock, Network};
 
 /// The words the bolt is set to, as a person says them.
@@ -56,7 +57,7 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Lock)> {
 
 /// The lock `word` names: by its name in any case, its Bluetooth address
 /// or its id.
-fn named<'a>(network: &'a Network, word: &str) -> Option<&'a Lock> {
+pub(crate) fn named<'a>(network: &'a Network, word: &str) -> Option<&'a Lock> {
     let address = word.strip_prefix("mac:").unwrap_or(word);
     network.locks.iter().find(|lock| {
         lock.name.eq_ignore_ascii_case(word)
@@ -170,6 +171,8 @@ pub fn command(
     Some(match rest {
         [] => shown(context, &place, lock),
         ["read"] => acted(context, lock, None),
+        ["read", "history"] => super::locks_history::read(context, lock),
+        ["set", setting, value] => set(context, lock, setting, value),
         ["lock"] => acted(context, lock, Some(Bolt::Locked)),
         ["unlock"] => asked(context, lock)
             .and_then(|()| owned(lock))
@@ -179,7 +182,7 @@ pub fn command(
         }
         _ => Err(
             Failure::new(Exit::Usage, format!("{} is a lock", lock.name))
-                .because("a lock is read, locked or unlocked")
+                .because("a lock is read, locked, unlocked or set")
                 .try_this(format!("home devices {} lock", word(lock))),
         ),
     })
@@ -351,8 +354,8 @@ impl Drop for Unshown {
     }
 }
 
-/// Reads the lock now, or turns its bolt first, and says where it ended.
-fn acted(context: &Context, lock: &Lock, to: Option<Bolt>) -> Result<(), Failure> {
+/// The lock's Bluetooth address and the owner's code kept for it.
+pub(super) fn opened(lock: &Lock) -> Result<(String, Code), Failure> {
     let address = lock.id.get(4..).unwrap_or_default().to_uppercase();
     let code = locks::code(&address)
         .map_err(|why| {
@@ -365,6 +368,91 @@ fn acted(context: &Context, lock: &Lock, to: Option<Bolt>) -> Result<(), Failure
         .ok_or_else(|| {
             Failure::new(Exit::NotFound, format!("no code is kept for {}", lock.name))
         })?;
+    Ok((address, code))
+}
+
+/// The setting `setting` set to `value` names, or why it names none.
+fn setting_of(lock: &Lock, setting: &str, value: &str) -> Result<Setting, Failure> {
+    let wrong = |why: &str| {
+        Failure::new(
+            Exit::Usage,
+            format!("{} can't set {setting} to {value}", lock.name),
+        )
+        .because(why.to_owned())
+        .try_this(format!("home devices {} set auto-lock 30", word(lock)))
+    };
+    match (setting, value) {
+        ("auto-lock", "off") => Ok(Setting::AutoLock(None)),
+        ("auto-lock", seconds) => match seconds.parse::<u16>() {
+            Ok(seconds) if seconds > 0 => Ok(Setting::AutoLock(Some(seconds))),
+            _ => Err(wrong(
+                "auto-lock is off or the seconds it waits, 1 to 65535",
+            )),
+        },
+        ("beeps", "on") => Ok(Setting::Beeps(true)),
+        ("beeps", "off") => Ok(Setting::Beeps(false)),
+        ("beeps", _) => Err(wrong("beeps are on or off")),
+        _ => Err(wrong("a lock sets its auto-lock and its beeps")),
+    }
+}
+
+/// Sets one of the lock's settings and says where it stands after, by the
+/// lock's own word.
+fn set(context: &Context, lock: &Lock, which: &str, value: &str) -> Result<(), Failure> {
+    let setting = setting_of(lock, which, value)?;
+    let (address, code) = opened(lock)?;
+    let waiting = context
+        .wait(&format!("setting {which} on {}", lock.name))
+        .ok();
+    let (after, failed) = locks::set(&address, &code, setting);
+    if let Some(failed) = failed {
+        if let Some(waiting) = waiting {
+            let _ = waiting.failed(&format!("{} didn't answer", lock.name));
+        }
+        return Err(Failure::new(
+            Exit::Unavailable,
+            format!("{}'s {which} wasn't set", lock.name),
+        )
+        .because(heard::why(&failed))
+        .try_this(format!("home devices {}", word(lock))));
+    }
+    if let Some(waiting) = waiting {
+        let _ = waiting.done(&format!("{} answered", after.name));
+    }
+    let (stands, held) = match setting {
+        Setting::AutoLock(seconds) => (
+            after.auto_lock_s.map_or_else(
+                || format!("{} doesn't lock by itself", after.name),
+                |seconds| format!("{} locks by itself after {seconds} s", after.name),
+            ),
+            after.auto_lock_s == seconds,
+        ),
+        Setting::Beeps(on) => (
+            format!(
+                "{}'s beeps are {}",
+                after.name,
+                if on { "on" } else { "off" }
+            ),
+            after.muted == Some(!on),
+        ),
+    };
+    if !held {
+        return Err(Failure::new(
+            Exit::Failed,
+            format!("{}'s {which} didn't change", after.name),
+        )
+        .because("the lock answered, and read back as it was"));
+    }
+    written(if context.format().is_json() {
+        context.answer(&json!({"schema": "net.lock/1", "lock": after}))
+    } else {
+        context.say(&format!("{stands}.\n"))
+    })
+}
+
+/// Reads the lock now, or turns its bolt first, and says where it ended.
+fn acted(context: &Context, lock: &Lock, to: Option<Bolt>) -> Result<(), Failure> {
+    let (address, code) = opened(lock)?;
     let doing = match to {
         None => format!("reading {}", lock.name),
         Some(Bolt::Locked) => format!("locking {}", lock.name),

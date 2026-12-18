@@ -4,7 +4,9 @@
 //! not where that session's record says it's refused, a list of
 //! its sessions with since when each wants its person, and a watch
 //! of sessions by their keys, told each change the test says while
-//! its watcher keeps the connection, which the stand-in counts.
+//! its watcher keeps the connection, which the stand-in counts. A
+//! steer it hands on only where a session it was given says what
+//! the node answers one with.
 
 use std::io::{BufRead, BufReader, Lines, Write};
 use std::net::Shutdown;
@@ -196,6 +198,18 @@ fn answer(mut stream: UnixStream, stood: &Stood) {
                     .filter_map(|record| cut(record, "murmur", asked["fields"].as_array()))
                     .collect();
                 json!({"id": id, "records": listed})
+            }
+            // A steer is handed on as a session given says a node
+            // answers one (`steered`), and is no ask of this node's
+            // where none says so.
+            Some("steer")
+                if sessions(session)
+                    .iter()
+                    .any(|held| held["steered"].is_object()) =>
+            {
+                let held = sessions(session);
+                let steered = held.iter().find_map(|held| held.get("steered"));
+                json!({"id": id, "steered": steered})
             }
             _ => json!({"id": id, "error": "not here"}),
         };

@@ -121,6 +121,7 @@ keyed, and costs its ask that word alone.
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Settle": {"machine", "tree"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of the trees a carry left on `machine`, which the session asking was carried from, or of the one `tree`, as that machine's node said it: this node asks that machine for the session it proves asks and for no other, or an `Err` saying why none was let go ([A Session Asks the Machine It Left to Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)) |
 | `{"SettleAsked": {"session", "tree"?, "from"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of each tree the carry of `session` left on this machine, or of the one `tree`, settled now, to the end of its link with `from` alone and only where this node sees `session` running on `from`, or an `Err` saying why none is let go (the same section) |
+| `{"SettleLanded": {"session", "arrival", "from"}}` | `{"Settled": {"trees", "scratch_left"?, "let"}}`, what became of each entry right in the scratch the carry of `session` left on this machine, taken by `pi-carry settle --landed` on `arrival`, the session's arrival file as `from`, the machine it landed on, wrote it, an object of 262144 bytes at the most; to the end of its link with `from` alone, only where this node's own record says that carry left for `from`, it sees `session` running there and it sees no session of that carry's hypha running here, or an `Err` saying why nothing is taken. One that says any other key is no request. No session and no client asks it: a node asks it by itself ([A Node Asks the Machine a Session Left to Take Its Scratch](carrying-a-quest.md#a-node-asks-the-machine-a-session-left-to-take-its-scratch)) |
 | `{"LayAhead": {"quest", "session", "to", "drop"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of the pass ahead of `session`'s scratch of the hypha `quest` asked laid on the machine `to`, where that session will land, or with `drop` of that pass asked dropped, as that machine's node said it: `pass` the pass that stands laid whole, or with `no_scratch` a pass with no scratch, which names trees and holds nothing of it, or `why` none was, and `trees` what cutting that session's trees ahead came to there. This node asks only for a session that stands here, for the person, its own programs or that session itself, and waits with no bound of its own: the run's end there ends the wait, or the link's, said as an `Err` once no link holds for it, as is why nothing was asked ([A Node Asks the Landing Machine to Lay a Pass Ahead](carrying-a-quest.md#a-node-asks-the-landing-machine-to-lay-a-pass-ahead)) |
 | `{"LayAheadAsked": {"quest", "session", "fence", "drop"?, "from"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of `pi-carry ahead` run here for `session`, as a session's account in `fence` or a stricter one, to the end of its link with `from` alone and only where `session` neither stands here nor has a start in hand and `quest` is shared here with `from`, or an `Err` saying why nothing ran (the same section) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
@@ -154,7 +155,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -858,6 +859,11 @@ it can't read a `LayAhead`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is from before this ask,
 so <machine> was asked nothing and laid no pass; send nothing ahead
 and carry without a pass`.
+A link says `settles_landed` as it connects too, since one from
+before it can't read a `SettleLanded`, and to one that doesn't the
+node answers that ask itself as `<machine>'s link here is from
+before this ask, so <machine> was asked nothing and took no scratch;
+it is asked again once that link is made afresh`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -2797,7 +2803,11 @@ says its runs need than it lists to place on, the file's `need` less
 its `listed` where it says both as whole numbers, nought where it
 lists enough; a reader may only lower what it says of machines more
 by it, never raise, and it is left out where the file says neither
-figure, or either in another way. The whole word is the
+figure, or either in another way. A node that stops and starts
+the machines that cost money believes it only of a machine a file
+of root's on its own machine names a placer's: of another it
+believes nought, and reads any other count as not said. The whole
+word is the
 worker account's word and no measure of the node's, so a reader
 weighs it as a session's, as it does a queue's record another account
 keeps: no node places, starts or opens anything by it. It is said for
@@ -2837,7 +2847,10 @@ or starts a machine by its being said. It is said for a node that
 stops the machines that cost money, which reads the balance past
 each machine a list names and doesn't let go, so a machine a
 placer counts on is never the one it stops. That node takes a
-list only from a machine a link reaches as it looks, so the word
+list only from a machine a file of root's on its own machine
+names a placer's, of that list only as many names as the file
+lets and only the names of machines it holds, and only while a
+link reaches the placer's machine as it looks, so the word
 can keep a machine up for as long as its placer's machine says it
 and no longer, and can have none stopped that the node wouldn't
 have stopped unlisted. A file laid more than 5 minutes behind the
@@ -3082,12 +3095,24 @@ line the node holds was kept, with no line of its own, was settled
 by a node from before this word and isn't counted. A carry counted
 is written down (`left-unwhole.jsonl`, Carrying a Quest) and stays
 counted, however old, until a settling of it says whole or a newer
-carry of its session is kept; it is left out of the count while
-its session is seen running on this machine again. The settle its
-session's machine asks reaches a carry of any age. The node writes
-down 256 carries at the most: one past them is counted
-only for the seven days it reads its carries for, so the count is
-the least there are. A carry ordered more than seven days ago that
+carry of its session is kept. One whose session came back is
+marked `back_at` in its line and is out of the count, whether or
+not the session ends on this machine after that, until the
+session is seen running on another machine. What says it came
+back is this machine's own record of the sessions on it, never
+another node's word of where one runs. A carry whose line the
+node reads among its carries is judged back as any carry is: its
+session runs here, with its done file written here since the
+carry was ordered. A carry marked back whose session ends on
+another machine,
+with no count having seen it run there, stays out of the count.
+The settle its session's machine asks reaches a carry of any age.
+The node writes down 256 carries at the most. Where it holds as
+many, a carry marked back gives way to one found left, the one
+marked longest ago first, and nothing knows of it after; with none
+marked, one past them is counted only for the seven days the node
+reads its carries for, so the count is the least there are. A
+carry ordered more than seven days ago that
 no count wrote down, as one a node from before that file carried,
 is not counted, so a count of 0 says nothing of it. The count is
 made anew whenever what it is made from moves: a carry ordered, a
@@ -4576,12 +4601,16 @@ that bear the mark and of no other machine, and ends within 30
 seconds. The node reads `machine`, `place`, the word a `start` of it
 takes, `state` as above and, of a stopped one, `stopped_since`, the
 time it last stopped. The program says only places it would start for
-that asker, and fails whole, saying none, where a machine bears the
-mark that it wouldn't: the mark says who labelled a machine, never who
-made it. A line that is no such place, a name that is no machine's and
-a machine said twice are each read as the program having failed, since
-the node counts from this one answer how many machines stand started
-by the mark.
+that asker: the mark says who labelled a machine, never who made it.
+A machine that bears the mark and that it wouldn't start is passed
+over: the program writes no line of it, names it on its error output
+with why, a line each, and ends well all the same, so one stray mark
+stops no start of the places that hold. The node counts and starts
+nothing by a machine so passed over, and its log says those lines
+once for as long as they stand. A line that is no such place, a name
+that is no machine's and a machine said twice are each read as the
+program having failed, since the node counts from this one answer how
+many machines stand started by the mark.
 
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
@@ -14352,7 +14381,14 @@ asker. The session is found by its address and, together, the
 machine the ask came from or the worker it says it was asked on, so
 a session of the same address on another machine lets nothing. The
 person asking at the node's own socket is no session and is held to
-no line: an act they ask runs. An asker the node judged strictly
+no line: an act they ask runs. A run a line let says when that
+line was seen: the machine that declares the act keeps `"typed_at"`
+beside `"at"` in its record of that run, when its node saw the
+line, read on that node's own clock in the look that judged the
+line's age and written as `"at"` is. A run that rested on no line,
+as the person's own or one of a row that names no seconds, keeps no
+`"typed_at"`, and no other machine the act crosses keeps one.
+An asker the node judged strictly
 fenced itself, or one a machine it didn't dial says is, is refused
 whatever line the node holds, as `<machine> runs <name> only for a
 session the person sent a line to, and no strictly fenced session is

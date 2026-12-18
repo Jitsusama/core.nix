@@ -692,7 +692,7 @@ pub fn run(
     waiting: Waiting,
     scratch: &Path,
     [ssh, nix]: [&str; 2],
-    signatures: Signatures,
+    taking: Taking,
 ) -> Ran {
     let mut outage: Option<std::time::Instant> = None;
     // Whether the last builder tried refused the host key its line pins,
@@ -740,7 +740,7 @@ pub fn run(
                     if let Some(why) = resent(&sending, scratch, spent) {
                         break Err(Untaken::Stays(why));
                     }
-                    let bring = Bring::asked(asked, nix, signatures);
+                    let bring = Bring::asked(asked, nix, taking);
                     tried = std::time::Instant::now();
                     let ran = on_with(&lent, &sending, bring, scratch, ssh, asked.alone.wrap());
                     spent = ran.as_ref().is_ok_and(Ran::left);
@@ -4450,44 +4450,55 @@ pub enum Bring<'a> {
     Nothing,
     /// Its output, unpacked into this folder.
     Folder(&'a Path),
-    /// Its output paths, copied into this machine's store by this nix,
-    /// their signatures taken so.
-    Store(&'a str, Signatures),
+    /// Its output paths, brought into this machine's store, taken so, by
+    /// this nix where the account's own copies them.
+    Store(&'a str, Taking),
 }
 
 impl<'a> Bring<'a> {
     /// What `asked` wants back: its output in the folder it named, its
-    /// output paths in this store through `nix`, taken by `signatures`,
+    /// output paths in this store through `nix`, taken as `taking` says,
     /// when it prints them, or else nothing.
-    fn asked(asked: &'a Asked, nix: &'a str, signatures: Signatures) -> Self {
+    fn asked(asked: &'a Asked, nix: &'a str, taking: Taking) -> Self {
         match (&asked.out, asked.print) {
             (Some(out), _) => Bring::Folder(out),
-            (None, true) => Bring::Store(nix, signatures),
+            (None, true) => Bring::Store(nix, taking),
             (None, false) => Bring::Nothing,
         }
     }
 }
 
-/// Whether what a builder built is checked for a signature Nix here
-/// trusts as it comes back into this store.
+/// How what a builder built is taken as it comes back into this store.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Signatures {
+pub enum Taking {
+    /// Copied by the account's own Nix, each path checked for a signature
+    /// Nix here trusts: a machine nearby's work always, and a lent
+    /// builder's where the machine names the keys the builders sign with.
     Checked,
-    /// Taken as it comes, as only an account Nix here trusts may: what a
-    /// lent builder built while its lender names no key it signs with.
-    /// A machine nearby's work is never taken so; it comes back checked
-    /// or not at all.
+    /// Brought by root over its own link to the builder, whatever signs
+    /// it, as root's build hook takes what it sends there (`bring.rs`):
+    /// a lent builder's work where the machine names no key and root's
+    /// door stands, so Nix here trusts no builder's key and the account
+    /// none the more.
+    ByRoot,
+    /// Copied by the account's own Nix as it comes, as only an account
+    /// Nix here trusts may: a lent builder's work on a machine that names
+    /// no key and has no door of root's. A machine nearby's work is never
+    /// taken so; it comes back checked or not at all.
     Unchecked,
 }
 
-/// How what the lent builders build is taken, as the lender's folder
-/// `dir` says in `builder-keys`: checked where it names the keys they
-/// sign with, which Nix here trusts, and unchecked where it names none.
-pub fn signatures(dir: &Path) -> Signatures {
+/// How what the lent builders build is taken: checked where the lender's
+/// folder `dir` names, in `builder-keys`, the keys they sign with, which
+/// Nix here trusts; by root where it names none and root's door stands;
+/// and unchecked where neither does.
+pub fn taking(dir: &Path) -> Taking {
     if fs::read_to_string(dir.join("builder-keys")).is_ok_and(|keys| !keys.trim().is_empty()) {
-        Signatures::Checked
+        Taking::Checked
+    } else if crate::bring::door().is_some() {
+        Taking::ByRoot
     } else {
-        Signatures::Unchecked
+        Taking::Unchecked
     }
 }
 
@@ -4543,7 +4554,7 @@ pub fn on_with(
     let status = match bring {
         Bring::Nothing => command.status(),
         Bring::Folder(out) => unpacked_into(&mut command, out),
-        Bring::Store(nix, signatures) => brought_from(&mut command, &lent.store, nix, signatures),
+        Bring::Store(nix, taking) => brought_from(&mut command, &lent.store, nix, taking),
     };
     let log = fs::read_to_string(&said).unwrap_or_default();
     let (sent, reached) = (sent(&log), reached(&log));
@@ -4732,7 +4743,7 @@ fn vouched(file: &Path, lender: &str, host_key: &str, patience: Duration) -> Res
 
 /// Whether root's `text`, read from [`VOUCHED`], names `lender`'s builder
 /// with `host_key`.
-fn names(text: &str, lender: &str, host_key: &str) -> bool {
+pub(crate) fn names(text: &str, lender: &str, host_key: &str) -> bool {
     let wanted = format!("{lender} ");
     text.lines().any(|line| {
         line.strip_prefix(&wanted)
@@ -4914,21 +4925,22 @@ const COPY_TRIES: u32 = 3;
 /// from `store` into this machine's, trying again up to [`COPY_TRIES`]
 /// times when the copy breaks off, and prints them once they're here, so
 /// a caller never reads a path this store lacks. Its status is the build's,
-/// or 1 when every copy fails. Each path comes signed or, `Unchecked`,
-/// however it comes, which this machine's daemon allows only an account
-/// it trusts. A machine nearby's paths go through [`signed_for_here`]
-/// and [`copied_back`] instead, checked always.
+/// or 1 when every copy fails. Each path comes as `taking` says: signed;
+/// by root, however it's signed; or, `Unchecked`, however it comes, which
+/// this machine's daemon allows only an account it trusts. A machine
+/// nearby's paths go through [`signed_for_here`] and [`copied_back`]
+/// instead, checked always.
 fn brought_from(
     command: &mut Command,
     store: &str,
     nix: &str,
-    signatures: Signatures,
+    taking: Taking,
 ) -> std::io::Result<std::process::ExitStatus> {
     let (built, paths) = built_paths(command)?;
     if !built.success() {
         return Ok(built);
     }
-    copied_back(built, &paths, store, nix, signatures)
+    copied_back(built, &paths, store, nix, taking)
 }
 
 /// Runs `command`, a build that prints its output paths, and gives its
@@ -4981,12 +4993,12 @@ fn copied_back(
     paths: &[String],
     store: &str,
     nix: &str,
-    signatures: Signatures,
+    taking: Taking,
 ) -> std::io::Result<std::process::ExitStatus> {
     use std::os::unix::process::ExitStatusExt;
     let mut tries = 1;
     loop {
-        if copy_back(paths, store, nix, signatures, None)?.success() {
+        if copy_back(paths, store, nix, taking, None)?.success() {
             break;
         }
         // A builder that handed over still stands behind its own way,
@@ -5005,7 +5017,7 @@ fn copied_back(
                  through the builder's own way, on port {port}"
             );
             let way = host.as_deref().map(|host| (port, host));
-            if copy_back(paths, store, nix, signatures, way)?.success() {
+            if copy_back(paths, store, nix, taking, way)?.success() {
                 // Said path by path, since a builder root vouches for over
                 // a switch only brings back through its way (`carry.rs`).
                 eprintln!(
@@ -5032,7 +5044,7 @@ fn copied_back(
              ({tries} of {COPY_TRIES}): the paths that came whole stay, and one cut off \
              part way comes again from its start"
         );
-        if signatures == Signatures::Checked {
+        if taking == Taking::Checked {
             let within = signed_within();
             eprintln!(
                 "nix-offload: what came back may hold a path the builder signs only as it \
@@ -5051,21 +5063,34 @@ fn copied_back(
 
 /// One copy of `paths` back from `store`, through a `way`'s port in place
 /// of the one ssh is told where one is given, its host key looked up as
-/// the way's host.
+/// the way's host. Taken by root, it's root's copy, asked for at its
+/// door, and none of this account's.
 fn copy_back(
     paths: &[String],
     store: &str,
     nix: &str,
-    signatures: Signatures,
+    taking: Taking,
     way: Option<(u16, &str)>,
 ) -> std::io::Result<std::process::ExitStatus> {
+    use std::os::unix::process::ExitStatusExt;
+    if taking == Taking::ByRoot {
+        let brought = brought_by_root(paths, store, way.map(|(port, _)| port));
+        let status = match brought {
+            Ok(()) => 0,
+            Err(why) => {
+                eprintln!("nix-offload: root didn't bring back what was built: {why}");
+                1 << 8
+            }
+        };
+        return Ok(std::process::ExitStatus::from_raw(status));
+    }
     let mut copy = Command::new(nix);
     // ssh's control socket goes in TMPDIR, and a long one is past what
     // a socket's path may be.
     copy.arg("copy")
-        .args(match signatures {
-            Signatures::Checked => &[][..],
-            Signatures::Unchecked => &["--no-check-sigs"][..],
+        .args(match taking {
+            Taking::Checked | Taking::ByRoot => &[][..],
+            Taking::Unchecked => &["--no-check-sigs"][..],
         })
         .args(["--from", store])
         .args(paths)
@@ -5079,10 +5104,32 @@ fn copy_back(
     copy.status()
 }
 
+/// Asks root, at its door, to bring `paths` from the lent builder `store`
+/// names, through the `port` of its own way where one is given: root
+/// copies them over its own link to that builder, which it finds by the
+/// lender's name and the host key the store pins, never by this store
+/// (`bring.rs`). Root's copy says what it does here, as this account's
+/// would. Why nothing came, otherwise.
+fn brought_by_root(paths: &[String], store: &str, port: Option<u16>) -> Result<(), String> {
+    let door = crate::bring::door().ok_or("root's door is gone")?;
+    let lent = builder(store.trim()).ok_or("its store names no builder")?;
+    let lender = lent.host.rsplit('@').next().unwrap_or(&lent.host);
+    let host_key = lent.host_key.as_deref().ok_or(
+        "its store pins no host key, and root brings only from a builder it vouches for by one",
+    )?;
+    let asked = crate::bring::Asked {
+        lender: lender.to_owned(),
+        host_key: host_key.trim().to_owned(),
+        paths: paths.to_vec(),
+        port,
+    };
+    crate::bring::ask(&door, &asked, &mut std::io::stderr())
+}
+
 /// `NIX_SSHOPTS` as `given`, sending ssh to `port` on the host it's told,
 /// its host key looked up as `host`'s, the one the store pins, rather
 /// than under the port as ssh would: so it rests on no ssh config.
-fn through_port(given: Option<&str>, port: u16, host: &str) -> String {
+pub(crate) fn through_port(given: Option<&str>, port: u16, host: &str) -> String {
     format!(
         "{} -o Port={port} -o HostKeyAlias={host}",
         crate::asking::sshopts(given)
@@ -7090,7 +7137,7 @@ fn sent_nearby(
             ));
         }
         if built.success() {
-            copied_back(built, &paths, &store, nix, Signatures::Checked).map_err(unrun)?
+            copied_back(built, &paths, &store, nix, Taking::Checked).map_err(unrun)?
         } else {
             built
         }
@@ -11702,7 +11749,7 @@ mod tests {
             QUICK,
             folder.path(),
             [ssh.to_str().unwrap(), "false"],
-            Signatures::Unchecked,
+            Taking::Unchecked,
         );
         assert_eq!(ran.status, 0);
         let sinces = sinces.into_inner();
@@ -11752,7 +11799,7 @@ mod tests {
             QUICK,
             folder.path(),
             [ssh.to_str().unwrap(), "false"],
-            Signatures::Unchecked,
+            Taking::Unchecked,
         );
         let count = fs::read_to_string(folder.path().join("count")).unwrap_or_default();
         (ran, count.lines().count())

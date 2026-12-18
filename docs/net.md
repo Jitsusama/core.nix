@@ -54,6 +54,10 @@ a day at main's pace of 17 December, where whole they would hold each of
 36 heads seventeen minutes for a red a revert mends. No desktop test owns
 a crate's source, so on 16 December a change to that one named no VM
 test, and the two failed on main for three hours and twelve minutes.
+What the daemon keeps of an ask, `modules/agents/src/wants` with
+`receipts.rs` and `sources.rs`, owes `vm-desktop-launcher-holds-meetings`
+the same way beside those two, since a change to them left it failing on
+main for an hour and fifty-eight minutes with neither of the two red.
 `merge-net needs` says such tests apart from those that own a file, under
 the area and the files that named them, since none owns a file of the
 change and which subtests walk it is the writer's to pick. Those four
@@ -932,7 +936,12 @@ the call that lists each commit's, the four names to export and the call
 that writes each commit again under them, since a rebase or an amend alone
 keeps the author's. A head rewritten so keeps its tree, and so the pass
 changed-checks gave it; its VM tests and its writers' gate, held to a
-commit's own name, are owed again. Where main holds fewer than 20 such
+commit's own name, are owed again. Where only the merges among a head's
+commits bear another address, as the merge a host makes when asked to bring
+a branch up from its base does, the refusal says so and names the two ways
+out in place of the four names: the head's other commits written again onto
+main, which leaves each merge out, or the merge made again in the head's own
+checkout. Where main holds fewer than 20 such
 commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).

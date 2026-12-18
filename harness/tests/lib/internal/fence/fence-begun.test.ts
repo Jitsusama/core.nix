@@ -211,6 +211,14 @@ describe("a refusal in a session begun fenced by default", () => {
 		expect(FENCED_AT_HOME).toContain("senses on Slack and mail.");
 	});
 
+	// A machine's owner may let the daemon of the home's devices through
+	// its fence (`fence-machine-through.ts`), so the words say them
+	// refused only where no door is laid: said refused everywhere, a
+	// starter on a machine that lays one would ask for no fence at all.
+	it("says home devices are refused only where no door is laid", () => {
+		expect(FENCED_AT_HOME).toContain("home devices where no door is laid,");
+	});
+
 	// 18 December: the words said a fenced cell at home is refused senses
 	// on changes, and the proof start there, fenced by default, was taken
 	// one: its node's table opens that repository's changes to every cell,

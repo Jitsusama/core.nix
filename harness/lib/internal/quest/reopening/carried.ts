@@ -39,6 +39,7 @@ import { parseQuestDoc } from "../documents/quest-doc.ts";
 import { noteWriteMadeElsewhere } from "../io.ts";
 import { ancestorTreesOf, resolveSpawnCwd } from "./reopen.ts";
 import { carriedEntry, type RestoreEntry } from "./restore-file.ts";
+import { sessionFolderOf } from "./session-folder.ts";
 
 /** A session another machine carried here, found in a handover folder. */
 export interface CarriedHome {
@@ -94,13 +95,9 @@ export function carriedSessions(
 	return found;
 }
 
-/** The session folder pi keeps for `cwd`, under the store `sessions`. */
-export function sessionFolderOf(sessions: string, cwd: string): string {
-	return join(
-		sessions,
-		`--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`,
-	);
-}
+// Named from here still by what places a session, as it was before it
+// moved to a file of its own.
+export { sessionFolderOf };
 
 /**
  * Places `carried` for `homeCwd` in the store `sessions`: a copy of its

@@ -120,36 +120,28 @@ pub(super) async fn sprout<S: Store>(
     let apart = told_apart(shared, &session.id, beside);
     let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
+    let work = Work {
+        needs: needs.chain(asked.needs.iter().cloned()).collect(),
+        prefers: Vec::new(),
+        tolerates: asked.tolerates.clone(),
+        may_wait: false,
+        lasts: None,
+        fence: Some(DeclaredFence {
+            kind: fence,
+            from: FenceFrom::Spawn,
+        }),
+    };
     let mut start = Start {
-        work: Work {
-            needs: needs.chain(asked.needs.iter().cloned()).collect(),
-            prefers: Vec::new(),
-            tolerates: asked.tolerates.clone(),
-            may_wait: false,
-            lasts: None,
-            fence: Some(DeclaredFence {
-                kind: fence,
-                from: FenceFrom::Spawn,
-            }),
-        },
         folder,
         strict: true,
         asked: Some(stood.asked((&session.id, &session.address), hashed)),
-        command,
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        behind: false.into(),
         once: asked.once.clone(),
-        title: None,
-        owner: None,
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
-        starter: None,
-        arrival_kept: false.into(),
         // Its asker's word; the node says it too, as it counts this,
         // of a hold it keeps so.
         unattended: asked.unattended,
+        ..Start::bare(work, command)
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.

@@ -6,6 +6,7 @@
 //! the program runs on.
 
 mod began;
+pub mod claimed;
 mod falls_back;
 mod proxy;
 mod record;
@@ -29,7 +30,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::io::unix::AsyncFd;
 use tokio::net::UnixStream;
 use tokio::signal::unix::{Signal, SignalKind, signal};
-use tokio::sync::{broadcast, mpsc, watch};
+use tokio::sync::{broadcast, watch};
 use tokio::task::JoinSet;
 
 use super::environment::Environment;
@@ -38,7 +39,6 @@ use super::launcher::Launcher;
 use super::modes::Modes;
 use super::named::{seat, standing};
 use super::outcome::{self, Outcome, Tail};
-use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::went::starting_line_went;
 use super::{
@@ -52,7 +52,7 @@ pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
 use starting::{not_started, starting};
 use twice::{keeps, keeps_twice};
-use waking::woken_within;
+use waking::{Woke, woken_within};
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -837,8 +837,8 @@ pub async fn hold(
                 let mut woke = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
-                    let waking =
-                        told.before(woken_within(holding.id, parked, &terminal, &files, again));
+                    let waking = woken_within(&record, &shown, parked, &terminal, &files, again);
+                    let waking = told.before(waking);
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
@@ -1352,77 +1352,6 @@ async fn joining_until<T, Serving: Future<Output = ()> + Send + 'static>(
             Some(_) = joined.join_next(), if !joined.is_empty() => {}
         }
     }
-}
-
-/// Waits while the program is `parked`, as [`Terminal::parks`] answered,
-/// until a key is typed in a joined terminal, the file `waking` appears,
-/// or a steer that wakes it lands in an inbox it named in `steering`,
-/// then spends the wake, answering which it was. A key typed since it
-/// parked wakes it at once, and counts as the key however else it woke.
-async fn woken(
-    mut parked: watch::Receiver<bool>,
-    terminal: &Terminal,
-    waking: &Path,
-    steering: &Path,
-) -> Woke {
-    let steers = Steers::read(steering);
-    let (mut watching, mut heard) = steers
-        .as_ref()
-        .and_then(Watching::of)
-        .map_or((None, None), |(watching, heard)| {
-            (Some(watching), Some(heard))
-        });
-    // Looked at once the watch is set, so a steer that landed as the
-    // program parked, which no watch heard, wakes it too.
-    let mut steered = watching.as_mut().is_some_and(Watching::arm);
-    let mut look = tokio::time::interval(WAKE_LOOK);
-    while !steered {
-        tokio::select! {
-            _ = parked.wait_for(|parked| !*parked) => break,
-            _ = look.tick() => {
-                if waking.exists() {
-                    break;
-                }
-                // An inbox made since, or made again, is watched from now.
-                steered = watching.as_mut().is_some_and(Watching::arm);
-            }
-            event = hearing(&mut heard) => {
-                steered = watching
-                    .as_mut()
-                    .is_some_and(|watching| watching.heard(&event));
-            }
-        }
-    }
-    let woke = if terminal.parked.send_replace(false) {
-        Woke::Word
-    } else {
-        Woke::Key
-    };
-    // The wake is spent once it has woken the program. One that can't be
-    // taken away would only wake it again at its next park.
-    let _ = fs::remove_file(waking);
-    woke
-}
-
-/// What woke a parked program.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Woke {
-    /// A key typed in a joined window, which starts it now.
-    Key,
-    /// Its wake file, or a steer landing in an inbox it named: a word
-    /// sent to it, which waits its turn where its node gives turns.
-    Word,
-}
-
-/// What the watch of a parked program's inboxes hears next; never, for a
-/// program with none watched.
-async fn hearing(heard: &mut Option<mpsc::UnboundedReceiver<Heard>>) -> Heard {
-    if let Some(heard) = heard
-        && let Some(event) = heard.recv().await
-    {
-        return event;
-    }
-    std::future::pending().await
 }
 
 /// The longest a program joined at the size it has is kept one column
@@ -2360,6 +2289,7 @@ fn size_of(size: Size) -> pty_process::Size {
 
 #[cfg(test)]
 mod tests {
+    mod claimed;
     mod falls_back;
     mod kept_twice;
     mod named_again;
@@ -2741,17 +2671,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_key_typed_as_soon_as_its_window_is_told_it_parked_wakes_it() {
-        let (pty, _pts) = pty_process::open().expect("a terminal");
-        let (_, writing) = pty.into_split();
-        let (drawn, _) = broadcast::channel(OUTPUT_BACKLOG);
-        let terminal = Terminal {
-            writing: tokio::sync::Mutex::new(writing),
-            size: Mutex::new(WINDOW),
-            drawn,
-            parked: watch::Sender::new(false),
-            running: AtomicU32::new(0),
-        };
         let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = claimed::waited::Parked::held_in(dir.path());
+        let (wait, terminal) = (held.wait(WAKE_LOOK), &held.terminal);
         // Parked before a window is told, the key it types once told, before
         // anything waits for one, is still the wake rather than the program's.
         let parked = terminal.parks();
@@ -2759,17 +2681,13 @@ mod tests {
             terminal.wakes(),
             "the key is a wake, never typed to no program"
         );
-        tokio::time::timeout(
-            PATIENCE,
-            woken(
-                parked,
-                &terminal,
-                &dir.path().join("waking"),
-                &dir.path().join("steering"),
-            ),
-        )
-        .await
-        .expect("the key typed before the wait still wakes it");
+        let woke = tokio::time::timeout(PATIENCE, wait.woken(parked, None))
+            .await
+            .expect("the key typed before the wait still wakes it");
+        assert!(
+            matches!(woke, Some(Woke::Key)),
+            "wanted: the key said as what woke it"
+        );
         assert!(!terminal.is_parked(), "woken, it is no longer parked");
     }
 

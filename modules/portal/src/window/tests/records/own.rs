@@ -25,7 +25,7 @@ const UNSCREENED: &str = "this session has no screen of pi's";
 
 /// The node's answer that the cell at `address` is opened as its
 /// record: by the window's own program for one and its session.
-fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
+pub(super) fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
     let cell = cells::at(&opened.window.held, address).expect("it's held");
     let mut words = opened.window.recorded.program.clone();
     words.push(cell.session.clone());

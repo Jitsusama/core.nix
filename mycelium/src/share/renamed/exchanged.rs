@@ -450,7 +450,7 @@ impl Exchange {
         self.unseen_said.remove(id);
         self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
-        self.settled.remove(id);
+        self.settled.forget(id);
         self.held_journeys.remove(id);
         self.rest.awaited.forget(id);
         self.watch.forget(id);

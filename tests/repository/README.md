@@ -24,6 +24,7 @@ repositories built on core, through `core.lib` in `lib-outputs.nix`.
 | `stands-alone-holds.{nix,sh}`               | no top folder says more names than its row   |
 | `stands-alone-holds-test.sh`                | that check refuses more, and passes fewer    |
 | `stands-alone-holds-waiting/`               | the folders that say them, each with its row |
+| `stands-alone-holds-bare-waiting/`          | the folders that say the bare name, likewise |
 | `stands-alone.{nix,sh}`                     | no file names what builds on core, but those |
 | `stands-alone-refuses.sh`                   | a planted tree's every line was refused      |
 | `stands-alone-dated.sh`                     | each file taken in naming it keeps to a row  |
@@ -36,6 +37,11 @@ repositories built on core, through `core.lib` in `lib-outputs.nix`.
 | `descriptions-planted/`                     | what that reader's check reads and plants    |
 | `descriptions-beside/`                      | one read with the old table back beside it   |
 | `checks.nix`                                | each of these, run on core itself            |
+
+Many entries because each check keeps what it's made of under one name, side by
+side: its Nix file, its script, the test that shows the script refusing and the
+folder of what still waits on it, so the four are found and changed together,
+and the table above is their index.
 
 The checks that hold every file to a rule, with a shrinking list of the files
 still waiting on it, live in `tests/rules/`.

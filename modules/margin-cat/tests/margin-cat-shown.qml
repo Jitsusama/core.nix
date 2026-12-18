@@ -124,6 +124,22 @@ QtObject {
             Shown.glass(Paths.columns([
                 { left: -200, top: 16, width: 600, height: 768, column: 0 }], 0), 1440),
             [{ left: 0, top: 16, width: 400 }]);
+        // Her window put out of its stack as she walked on it: her walk is planned anew
+        // to open with the ride, and the step kept is still the old walk's.
+        const strolls = { beats: [{ name: "goes" }, { name: "lands" }] };
+        const ridden = { beats: [{ name: "rides" }, { name: "lands" }] };
+        const landing = { beat: "lands" };
+        expect("planned anew mid-walk to ride her window, she's borne in that very turn, "
+            + "before a frame steps the new walk, and from her seat the same",
+            [Shown.borne(ridden, landing, strolls), Shown.borne(ridden, null, null)],
+            [true, true]);
+        expect("a step of the ride itself says so, one past the ride doesn't, and neither "
+            + "does a walk with no ride, a play or no walk",
+            [Shown.borne(ridden, { beat: "rides" }, ridden), Shown.borne(ridden, landing, ridden),
+                Shown.borne(strolls, { beat: "rides" }, ridden),
+                Shown.borne(Object.assign({ kind: "stroll" }, ridden), null, null),
+                Shown.borne(null, landing, strolls)],
+            [true, false, false, false, false]);
         expect("a play tells the beats it went through beside its frames",
             Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
                 .said.passed, whole);

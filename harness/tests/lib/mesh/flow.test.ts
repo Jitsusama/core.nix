@@ -3,45 +3,13 @@
  * across through it.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { socketName } from "../../../lib/internal/socket-name.ts";
+import { describe, expect, it } from "vitest";
 import { crossAt, flowsAt } from "../../../lib/mesh/flow.ts";
-
-let root: string;
-let servers: Server[];
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "mesh-flow-"));
-	servers = [];
-});
-
-afterEach(async () => {
-	await Promise.all(
-		servers.map((server) => new Promise((done) => server.close(done))),
-	);
-	rmSync(root, { recursive: true, force: true });
-});
+import { useAnsweringNode } from "./support/answering-node.ts";
 
 /** A node at a socket in the test's folder, answering each line it reads. */
-async function serving(answer: (line: string) => string | undefined) {
-	const socket = join(root, "personal.sock");
-	const server = createServer((client) => {
-		client.setEncoding("utf8");
-		client.on("data", (line: string) => {
-			const said = answer(line.trim());
-			if (said !== undefined) client.write(`${said}\n`);
-		});
-	});
-	servers.push(server);
-	await new Promise<void>((listening) =>
-		server.listen(socketName(socket), listening),
-	);
-	return socket;
-}
+const { folder, serving } = useAnsweringNode("mesh-flow-", "personal.sock");
 
 const crossing = {
 	realm: "work",
@@ -66,7 +34,7 @@ describe("asking the node which realms this one may send to", () => {
 			JSON.stringify({ Err: "not a request: unknown variant `Flows`" }),
 		);
 		expect(await flowsAt(socket)).toEqual([]);
-		expect(await flowsAt(join(root, "nobody.sock"), 100)).toEqual([]);
+		expect(await flowsAt(join(folder(), "nobody.sock"), 100)).toEqual([]);
 		expect(await flowsAt(undefined)).toEqual([]);
 	});
 });
@@ -84,10 +52,12 @@ describe("sending across through the node", () => {
 	});
 
 	it("says so when no node answers, rather than taking it as sent", async () => {
-		expect(await crossAt(join(root, "nobody.sock"), crossing, 100)).toEqual({
-			ok: false,
-			code: "unanswered",
-			why: "no mycelium node answered this realm's socket",
-		});
+		expect(await crossAt(join(folder(), "nobody.sock"), crossing, 100)).toEqual(
+			{
+				ok: false,
+				code: "unanswered",
+				why: "no mycelium node answered this realm's socket",
+			},
+		);
 	});
 });

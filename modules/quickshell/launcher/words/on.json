@@ -450,6 +450,7 @@
         "backUnreadPutOff": "what it asked when you put it off can't be read",
         "backTurned": "its session turned your done back",
         "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
+        "changedUnanswered": "{changed} changed since it first asked",
         "doneKept": "a done is kept and sent once its session is back in reach",
         "doneOwed": "kept, its session is out of reach",
         "doneHanded": "handed to its session, which has said nothing of it",
@@ -639,6 +640,16 @@
       "id": "on:waiting:putOff",
       "in": "on:waiting",
       "name": "You Put It Off"
+    },
+    {
+      "id": "on:waiting:changed",
+      "in": "on:waiting",
+      "name": "What Changed"
+    },
+    {
+      "id": "on:waiting:changedAt",
+      "in": "on:waiting",
+      "name": "Last Changed"
     },
     {
       "id": "on:waiting:resolved",

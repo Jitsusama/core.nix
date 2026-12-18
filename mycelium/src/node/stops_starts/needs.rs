@@ -329,7 +329,9 @@ impl<S: Store> Shared<S> {
         held: (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        let machines = armed::read_by(self.as_heard(self.machines()), held.1.lists);
+        let machines = self.as_heard(self.machines());
+        let machines = held.1.believes.read(machines, Instant::now());
+        let machines = armed::read_by(machines, held.1.lists);
         let sessions = self.lock().state.sessions();
         let reading = balance::read(&machines, &sessions, Timestamp::now());
         self.starts_as_read((&reading, &machines), may, held, folder)
@@ -383,12 +385,13 @@ impl<S: Store> Shared<S> {
         }
         let now = Instant::now();
         let others = self.others();
-        let lists = Lists::of(pack, &others);
+        let said = starting.believes.of(self.machines(), now);
+        let lists = Lists::of(pack, &said);
         let settling = !starting.started.settled(now);
         if settling && lists.is_none() {
             return;
         }
-        let out = (starting.asks).out(now, |one| settled(one, pack, &others));
+        let out = (starting.asks).out(now, |one| settled(one, pack, &said));
         let wanted = wanted.saturating_sub(out.saturating_add(usize::from(settling)));
         let most = starting.lists.unwrap_or(0);
         let spare = |lists: &Lists| lists.spare(&starting.asks, now, settling, most).least();

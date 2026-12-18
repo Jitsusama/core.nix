@@ -2,11 +2,10 @@
  * The machine's mycelium node, asked who is there over its socket.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	agentsFrom,
@@ -29,38 +28,17 @@ import {
 	tiesAt,
 	tiesFrom,
 } from "../../../lib/mesh/node.ts";
-
-let root: string;
-let servers: Server[];
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "mesh-node-"));
-	servers = [];
-});
-
-afterEach(async () => {
-	await Promise.all(
-		servers.map((server) => new Promise((done) => server.close(done))),
-	);
-	rmSync(root, { recursive: true, force: true });
-});
+import { useAnsweringNode } from "./support/answering-node.ts";
 
 /** A node at a socket in the test's folder, answering each line it reads. */
-async function serving(answer: (line: string) => string | undefined) {
-	const socket = join(root, "work.sock");
-	const server = createServer((client) => {
-		client.setEncoding("utf8");
-		client.on("data", (line: string) => {
-			const said = answer(line.trim());
-			if (said !== undefined) client.write(`${said}\n`);
-		});
-	});
-	servers.push(server);
-	await new Promise<void>((listening) =>
-		server.listen(socketName(socket), listening),
-	);
-	return socket;
-}
+const { folder, servers, serving } = useAnsweringNode("mesh-node-");
+
+/** The test's folder, made before each test by the stand-in above. */
+let root: string;
+
+beforeEach(() => {
+	root = folder();
+});
 
 const sessions = (...held: object[]) =>
 	JSON.stringify({ Ok: { Sessions: held } });
