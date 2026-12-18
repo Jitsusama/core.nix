@@ -44,8 +44,18 @@ impl Quiet {
     /// How long to sleep before the next look, told whether the last
     /// found the parts further on than the one before: nothing once
     /// they have stood still for as long as they may.
-    pub fn sleeps(&mut self, _moved: bool) -> Option<Duration> {
-        None
+    pub fn sleeps(&mut self, moved: bool) -> Option<Duration> {
+        if moved {
+            (self.next, self.still) = (FIRST, Duration::ZERO);
+        } else if self.still >= self.most {
+            return None;
+        }
+        let slept = self
+            .next
+            .min(self.most.saturating_sub(self.still).max(FIRST));
+        self.still += slept;
+        self.next = (slept * 2).min(EVERY);
+        Some(slept)
     }
 }
 

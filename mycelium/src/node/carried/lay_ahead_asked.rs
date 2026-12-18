@@ -7,7 +7,9 @@
 //! id runs here yet. So the node of the machine it runs on asks this
 //! one over their link ([`crate::wire::Request::LayAheadAsked`]),
 //! and with `drop` asks that a landing no carry will follow be taken
-//! away.
+//! away. With `bind` it asks neither: this machine comes to hold
+//! the hypha for a pass and runs no program
+//! ([`Shared::held_for_a_pass`]).
 //!
 //! This node honours the ask by four things of its own, each read
 //! here and none taken from the asker's word: the asker is proved
@@ -231,6 +233,15 @@ impl<S: Store> Shared<S> {
                 "{here} reads that session as standing here, or a start of it in hand, so it \
                  has arrived and no pass is laid ahead of it: send nothing ahead"
             ));
+        }
+        if asked.bind && asked.drop {
+            return Err(format!(
+                "{here} takes no ask that says both to hold a hypha for a pass ahead and to \
+                 drop a pass ahead, and reads it as neither: ask for one of them"
+            ));
+        }
+        if asked.bind {
+            return self.held_for_a_pass(&from, &asked.quest).await;
         }
         let running = loop {
             match self.in_hand_or_begun(&asked) {

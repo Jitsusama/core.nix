@@ -50,7 +50,7 @@ The lines are:
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts", "lays_ahead",
-   "settles_landed"}}`,
+   "settles_landed", "binds_ahead"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -294,6 +294,9 @@ The lines are:
    (`LayAhead`, frame 49), or refuses it saying why; an end from
    before it would skip the frame, and its asker, which waits with
    no bound, would wait until the link fell, so it is asked none.
+   `binds_ahead` says it hands on that ask's `bind` as it was said;
+   an end from before the word reads the frame without it, as an ask
+   to lay, so no bind is sent it.
    `settles_landed` says it hands its node an ask to take the
    scratch a carry left on its machine, on the arrival file handed
    (`SettleLanded`, frame 50), or refuses it saying why; an end
@@ -5188,16 +5191,20 @@ The lines are:
     is made once, of no second link: a window that isn't joined
     falls back to the words `mycelium sessions` gives, or is opened
     again.
-49. `{"LayAhead": {"ask", "quest", "session", "fence", "drop"}}`:
+49. `{"LayAhead": {"ask", "quest", "session", "fence", "drop",
+    "bind"}}`:
     lay the pass ahead of `session`'s scratch of the hypha
     `quest` whose parts lie on the other end's machine, where that
     session will land and which it runs in `fence` on the sending
     end's machine; or with `drop`, left out where it isn't asked,
-    take that pass away and lay none. It is answered by `Started`
+    take that pass away and lay none; or with `bind`, left out the
+    same way, lay none and come to hold the hypha on the sending
+    machine's word, so the ahead file that names a pass's parts
+    crosses before the parts do. It is answered by `Started`
     with `{"LaidAhead": {"pass", "no_scratch", "whole_next",
-    "dropped", "files", "bytes", "why", "trees"}}`, what that
-    machine's node says came of it (`LayAheadAsked`, The Socket),
-    or an error saying why nothing ran. A node asks it for a
+    "dropped", "bound", "files", "bytes", "why", "trees"}}`, what
+    that machine's node says came of it (`LayAheadAsked`, The
+    Socket), or an error saying why nothing ran. A node asks it for a
     session that runs on its machine ([A Node Asks the Landing
     Machine to Lay a Pass
     Ahead](carrying-a-quest.md#a-node-asks-the-landing-machine-to-lay-a-pass-ahead)).
@@ -5222,9 +5229,14 @@ The lines are:
     other end didn't say it, the ask is answered at the asking end,
     `OTHER runs a node from before this ask, so it was asked
     nothing and laid no pass; send nothing ahead and carry without
-    a pass`, and nothing crosses. A link the other machine dialled
-    carries one where it said `lays_ahead` as it connected. The
-    answer is waited on with no bound of its own, since a laying
+    a pass`, and nothing crosses. One that says `bind` is sent only
+    to an end saying `binds_ahead` too, since an end from before
+    that word would lay: `OTHER runs a node from before a hypha
+    could be held for a pass ahead, so it was asked nothing and
+    holds none; carry the session with no pass`. A link the other
+    machine dialled carries one where it said `lays_ahead` as it
+    connected, and one that says `bind` where it said `binds_ahead`.
+    The answer is waited on with no bound of its own, since a laying
     takes seconds to minutes: it comes when the run there ends, and
     the link's fall ends the wait. An ask its link dropped is asked
     once more where another link reaches that machine as it drops,

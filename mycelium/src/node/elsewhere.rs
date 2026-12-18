@@ -104,7 +104,8 @@ fn kept(asked: &Request) -> Reply {
         Request::CarryAsked(_)
         | Request::CarryStart(_)
         | Request::Settle(_)
-        | Request::LayAhead(_) => Err(carried::ANSWERED_BY.into()),
+        | Request::LayAhead(_)
+        | Request::SendAhead(_) => Err(carried::ANSWERED_BY.into()),
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
         Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),
         // An ask given no arm, which a case of `tests/sources` fails on.

@@ -3841,9 +3841,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             though_unshown,
             order,
         } => {
-            if order.withdrawn {
-                let taken = program_carries::Order::take_back(&socket, (&quest, &to));
-                return taken.map(|()| ExitCode::SUCCESS);
+            if let Some(ended) = order.asked_apart(&socket, (&quest, &to)) {
+                return ended;
             }
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of

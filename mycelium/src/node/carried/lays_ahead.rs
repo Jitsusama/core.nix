@@ -30,6 +30,7 @@ use tokio::sync::watch;
 
 use super::super::{Shared, link_end};
 use super::asks_left::{MACHINE_MOST, handed};
+use super::binds_ahead;
 use crate::link::starts::LINKED_STAYS;
 use crate::store::Store;
 use crate::wire::{By, LaidAhead, LayAhead, LayAheadAsked, Reply, Request, Response};
@@ -40,15 +41,25 @@ use crate::wire::{By, LaidAhead, LayAhead, LayAheadAsked, Reply, Request, Respon
 /// rather than kept.
 const ASKS_MOST: usize = 3;
 
+/// Whether `of` is an ask [`Shared::left_asked`] answers.
+pub(in crate::node) fn is_one(of: &Request) -> bool {
+    matches!(
+        of,
+        Request::Settle(_) | Request::LayAhead(_) | Request::SendAhead(_)
+    )
+}
+
 impl<S: Store> Shared<S> {
     /// Answers what a process here asks of another machine for a
     /// session that runs here: to let go the trees its carry left
-    /// there ([`Self::settle_for_asker`]), or to lay a pass ahead of
-    /// it there ([`Self::lay_ahead_for_asker`]).
+    /// there ([`Self::settle_for_asker`]), to lay a pass ahead of it
+    /// there ([`Self::lay_ahead_for_asker`]), or to take one there
+    /// ([`Self::send_ahead_for_asker`]).
     pub(in crate::node) async fn left_asked(&self, of: Request) -> Reply {
         match of {
             Request::Settle(asked) => self.settle_for_asker(asked).await,
             Request::LayAhead(asked) => self.lay_ahead_for_asker(asked).await,
+            Request::SendAhead(asked) => self.send_ahead_for_asker(asked).await,
             _ => Err(super::ANSWERED_BY.to_owned()),
         }
     }
@@ -95,6 +106,19 @@ impl<S: Store> Shared<S> {
     /// says more than one; and where its link dropped and none took
     /// its place, with what is known of the lay.
     pub(in crate::node) async fn lay_ahead_as_node(&self, asked: LayAhead) -> Reply {
+        let (machine, asked) = self.named_to_lay(asked)?;
+        self.laid_there(&machine, asked).await
+    }
+
+    /// The machine `asked` names and what this node asks of it,
+    /// saying the fence it reads the session running in; the bind of
+    /// a pass asks by it too ([`Self::bind_ahead_as_node`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::lay_ahead_as_node`] says of an ask that names what
+    /// it may not, and of a session that doesn't stand here.
+    pub(super) fn named_to_lay(&self, asked: LayAhead) -> Result<(String, LayAheadAsked), String> {
         let here = &self.machine;
         let LayAhead {
             quest,
@@ -133,9 +157,10 @@ impl<S: Store> Shared<S> {
             session,
             fence,
             drop,
+            bind: false,
             from: None,
         };
-        self.laid_there(&machine, asked).await
+        Ok((machine, asked))
     }
 
     /// Whether who asks may ask for any session that stands here:
@@ -161,8 +186,11 @@ impl<S: Store> Shared<S> {
     /// answers what it says, asking again, [`ASKS_MOST`] times at
     /// the most, each time a link took the ask and dropped it and a
     /// link takes that machine's asks again within [`LINKED_STAYS`].
-    async fn laid_there(&self, machine: &str, asked: LayAheadAsked) -> Reply {
+    /// An ask that says `bind` lays nothing, so what went amiss with
+    /// one is said of a hold ([`binds_ahead`]) and never of a lay.
+    pub(super) async fn laid_there(&self, machine: &str, asked: LayAheadAsked) -> Reply {
         let here = &self.machine;
+        let bind = asked.bind;
         let mut lost = String::new();
         for nth in 1..=ASKS_MOST {
             // Read before the ask, so a link that takes that
@@ -174,6 +202,7 @@ impl<S: Store> Shared<S> {
                 Ok(Ok(Response::LaidAhead(laid))) if laid.said_within() => {
                     return Ok(Response::LaidAhead(laid));
                 }
+                Ok(Ok(_)) if bind => return Err(binds_ahead::misanswered(machine, here)),
                 Ok(Ok(Response::LaidAhead(_))) => {
                     return Err(format!(
                         "{machine} answered more than a lay says, a why past {} bytes or \
@@ -195,21 +224,32 @@ impl<S: Store> Shared<S> {
             // Only the first ask says nothing went: once one went,
             // an ask after it that reached no link is one more lost.
             if !unsent.sent && nth == 1 {
+                let why = handed(&unsent.why);
+                if bind {
+                    return Err(binds_ahead::unasked(here, &why));
+                }
                 return Err(format!(
                     "{here} asked nothing, so no pass was laid; ask again once a link \
-                     reaches that machine: {}",
-                    handed(&unsent.why)
+                     reaches that machine: {why}"
                 ));
             }
             lost = handed(&unsent.why);
             if nth == ASKS_MOST || !self.reached_again(machine, &mut taken).await {
                 break;
             }
-            said!(
-                "an ask to lay a pass ahead lost its link to {} unanswered and a link \
-                 reaches it again, so it is asked again, which joins what runs there",
-                machine.escape_debug()
-            );
+            let again = if bind {
+                binds_ahead::asked_again(machine)
+            } else {
+                format!(
+                    "an ask to lay a pass ahead lost its link to {} unanswered and a link \
+                     reaches it again, so it is asked again, which joins what runs there",
+                    machine.escape_debug()
+                )
+            };
+            said!("{again}");
+        }
+        if bind {
+            return Err(binds_ahead::unheard(here, machine, &lost));
         }
         Err(format!(
             "{here} heard no answer to its ask and no link held to {machine} for it, so the \

@@ -6,7 +6,7 @@
 mod landed;
 mod lay_ahead;
 pub use landed::SettleLanded;
-pub use lay_ahead::{LaidAhead, LayAhead, LayAheadAsked};
+pub use lay_ahead::{BoundAhead, LaidAhead, LayAhead, LayAheadAsked};
 mod send_ahead;
 pub use send_ahead::{SendAhead, SentAhead};
 mod settle;

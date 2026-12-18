@@ -59,6 +59,9 @@
 //! - `order_stands.rs`: an order that stands through its session's
 //!   refusal: what the session is told, what the node holds of it
 //!   while it carries the carry on, and how it is taken back.
+//! - `stands_ahead.rs`: the pass ahead that stands whole where a
+//!   session will land, as this run of the node took it there, which
+//!   the node lays on that session's order.
 //! - `settle_asked.rs`: a carry settled now, as the node of the
 //!   machine its session runs on asks over its link, honoured by what
 //!   this node itself keeps of the carry and sees of the session.
@@ -80,6 +83,12 @@
 //!   dropped, as the node of the machine its session runs on asks
 //!   over its link, honoured by what this node itself sees of the
 //!   asker and the session.
+//! - `sends_ahead.rs`: a pass ahead of a session that runs here
+//!   taken to the machine it will land on by this node itself, for
+//!   a client that asks one and before a carry a program asked.
+//! - `binds_ahead.rs`: the bind of such a pass, both halves: the
+//!   landing comes to hold the hypha as this node asks, and this
+//!   node binds the session's ahead file to it.
 //! - `fixed_word.rs`: a fixed word of `pi-carry` run here for
 //!   another machine's node, as a session's account and in its
 //!   fence.
@@ -103,6 +112,7 @@ mod arrival_said;
 pub(super) mod asks_landed;
 mod asks_left;
 mod back;
+mod binds_ahead;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
@@ -111,7 +121,7 @@ mod gave_beside;
 pub(super) mod judged;
 mod kept;
 mod lay_ahead_asked;
-mod lays_ahead;
+pub(super) mod lays_ahead;
 mod looked_at;
 mod moved;
 mod on;
@@ -134,8 +144,9 @@ mod told_beside;
 mod unended;
 mod whys;
 
-/// What the node's one answer says of three asks answered elsewhere.
+/// What the node's one answer says of four asks answered elsewhere.
 pub(super) const ANSWERED_BY: &str = "an asked carry is answered by `carry_asked`, an ask to \
-    settle by `settle_for_asker`, one to lay a pass ahead by `lay_ahead_for_asker`";
+    settle by `settle_for_asker`, one to lay a pass ahead by `lay_ahead_for_asker`, one to \
+    take a pass ahead by `send_ahead_for_asker`";
 
 pub(super) use own_failed::OwnFailed;

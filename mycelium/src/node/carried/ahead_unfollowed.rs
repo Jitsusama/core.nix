@@ -242,6 +242,7 @@ impl<S: Store> Shared<S> {
             session: one.session.clone(),
             fence: one.fence,
             drop: true,
+            bind: false,
             from: Some(one.from.clone()),
         };
         // A run in hand for the session is an ask that names it.

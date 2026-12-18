@@ -43,7 +43,13 @@ pub struct HoldEnded {
 }
 
 /// Which machine's relayed starts are asked of
-/// ([`crate::wire::Request::RelayedEnded`]).
+/// ([`crate::wire::Request::RelayedEnded`]): how the holds that one
+/// machine's relayed starts began on this one ended, answered
+/// [`crate::wire::Response::RelayedEnded`] by this node's own book
+/// of starts. A node answers it only to the end of its link with
+/// that machine, which says the machine as `from`; a client that
+/// says no `from` is refused: how another session's hold ended is
+/// no session's to read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asked {
     /// The machine that relayed the starts, as the end of its link
