@@ -47,14 +47,17 @@ of every session is here.
 - `lanes-kept-go.ts`: what outlasts such a folder, at the same
   pass and under its lock: a keep of git work past its thirty days
   is named in the pass's line and its hypha's Journey, and taken
-  by a pass a day or more of this machine's running later, never
-  while a folder of its name lies aside
+  by a pass a day or more later, once twenty-four passes an hour
+  or more apart have found it named, never while a folder of its
+  name lies in either folder a pass moves one to, which this file
+  names with the keeps' own
   (`lib/internal/room/lane-aside-keep-goes.ts`); and a row of who
   asked a folder back is dropped once that folder lies nowhere
   (`lib/internal/room/lane-asked-back.ts`). A keep whose notes
   name no hypha this machine keeps is said in the Journey of the
   one its folder was named for, and stays where the machine's
-  records of hyphae can't be read. Neither by a pass that only
+  records of hyphae can't be read, which a pass reads once.
+  Neither by a pass that only
   lists or stands down.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
