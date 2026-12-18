@@ -28,6 +28,7 @@ export {
 export {
 	isWorkKind,
 	KIND_SAYS,
+	KINDS_MEAN,
 	roleOfKind,
 	WORK_KINDS,
 	type WorkKind,

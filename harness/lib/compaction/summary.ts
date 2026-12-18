@@ -19,6 +19,12 @@
  * session without answering more of it wrongly. A sized summary also
  * folds the one before it by carrying what still holds rather than
  * compressing it again, and by letting the latest state win.
+ *
+ * A summary may be asked one thing more, on a last line of its own:
+ * the kind of work the stretch it covers has mostly been. The model
+ * writing it has just read every step of that stretch, so the line
+ * costs a few tokens of output and no request, and it is taken off
+ * before the summary is kept ({@link takeKindLine}).
  */
 
 /**
@@ -41,6 +47,12 @@ export interface SummaryInstructionOptions {
 	 * this the summary is asked to keep each section concise, as pi asks.
 	 */
 	readonly length?: SummaryLength;
+	/**
+	 * What each kind of work means, where the summary is to end on a
+	 * line naming the kind its stretch has mostly been. Without this no
+	 * line is asked for and the instruction is as it was before one.
+	 */
+	readonly kinds?: string;
 }
 
 /** What a summary's length is sized from. */
@@ -228,8 +240,67 @@ export function summaryInstruction(options: SummaryInstructionOptions): string {
 	if (options.customInstructions) {
 		parts.push(`Additional focus: ${options.customInstructions}`);
 	}
-	parts.push("Reply with the summary only.");
+	if (options.kinds === undefined) {
+		parts.push("Reply with the summary only.");
+	} else {
+		parts.push(
+			kindAsked(options.hasPreviousSummary, options.kinds),
+			"Reply with the summary and that line only.",
+		);
+	}
 	return parts.join("\n\n");
+}
+
+/**
+ * The paragraph asking for the kind line, worded as it was measured:
+ * over one week's real compactions, the model a session started on a
+ * lesser role runs on named the move right at 185 of 210 of them. It
+ * asks of the stretch since the last summary, which is the stretch
+ * this summary is about, and not of the work ahead, which was named
+ * no better.
+ */
+function kindAsked(folding: boolean, kinds: string): string {
+	const since = folding
+		? "the summary this conversation opens with"
+		: "this conversation began";
+	return `After the summary, on a last line of its own, name the kind the work since ${since} has mostly been, judged by where its steps went and not by what the session was started for, as \`Kind of work: <kind>\`. The kinds: ${kinds}`;
+}
+
+/**
+ * A reply's last line where it is the kind line: the label, and what
+ * follows it on that line. Code marks and bold around either are the
+ * model's dressing, and so is a stop after the word.
+ */
+const KIND_LINE = /(?:^|\n)[`*_ \t]*Kind of work:([^\n]*)$/u;
+
+/** What dresses a kind's word on its line. */
+const DRESSING = /^[`*_ \t]+|[`*_. \t]+$/gu;
+
+/** A kind's word as it was measured: one word in small letters. */
+const KIND_WORD = /^[a-z]+$/u;
+
+/** A summary less its kind line, and the word the line named. */
+export interface KindLineTaken {
+	/** The summary, whole where it ends on no kind line. */
+	readonly summary: string;
+	/** The one word the line named; nothing where it named none. */
+	readonly word?: string;
+}
+
+/**
+ * Take the kind line off the end of a summary's text, where it ends
+ * on one, and say the word it named. The line goes whatever it names,
+ * since it is an answer to the harness and no part of the checkpoint;
+ * whether the word is a kind is its caller's to say. A text that
+ * ends on no such line is given back as it came.
+ */
+export function takeKindLine(text: string): KindLineTaken {
+	const ended = text.trimEnd();
+	const line = KIND_LINE.exec(ended);
+	if (line === null) return { summary: text };
+	const summary = ended.slice(0, line.index).trimEnd();
+	const word = (line[1] ?? "").replace(DRESSING, "");
+	return KIND_WORD.test(word) ? { summary, word } : { summary };
 }
 
 /** How a fold carries the summary before it: pi's way unsized, held under a ceiling that binds, else in full. */
