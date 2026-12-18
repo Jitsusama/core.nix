@@ -22,7 +22,8 @@
  * that command would find the seat's conversation (`startMisses`). The
  * ask of who started the hold (`StartedOwn`) goes the same way, and is
  * read by lib/mesh/started-own.ts; so does the ask of where the hold
- * was begun (`HeldOwn`), which begins-held.ts judges a start by.
+ * was begun (`HeldOwn`), which begins-held.ts judges a start by, and
+ * what else the node's record says of that hold (held-answer.ts).
  *
  * Nothing here imports pi: a carry's arrival, which plain node runs,
  * puts these asks too. The folder a start reads, which pi alone says,
@@ -37,6 +38,7 @@ import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
 import { socketName } from "../socket-name.ts";
+import { type HeldAnswer, heldAnswerIn } from "./held-answer.ts";
 import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
 import { type LayMark, layMarkOf } from "./lay-mark.ts";
 
@@ -562,75 +564,18 @@ export function askHereMark(
 }
 
 /**
- * What the node answered an ask for the record of the hold a process
- * runs in: the command it starts with and, where the node says one,
- * the session it holds as that hold's own (`own_session`). A node
- * from before that word says none, as does one that holds none so.
- * And, only where its node says so ({@link FROM_MADE_ALIKE}), that
- * the machine the hold's session left was made by the machine that
- * made this one.
- */
-export type HeldAnswer =
-	| {
-			readonly ok: true;
-			readonly command: readonly string[];
-			readonly ownSession?: string;
-			readonly madeAlike?: true;
-	  }
-	| { readonly ok: false; readonly why: string };
-
-/**
- * The key by which a node says, of a hold whose start landed a
- * carried session parked, that the machine the session left was made
- * by the machine that made this one: by its own book of starts and
- * its own record of that machine, never by the words the hold was
- * started with. It says the key only where that is so, and true;
- * anything else, and a node from before the key, reads as not said.
- * It vouches for the two machines and for nothing they share: what a
- * reader takes from it is that reader's own rule (as the cache
- * carry's, ../carry/parked-warm.ts).
- */
-const FROM_MADE_ALIKE = "from_made_alike";
-
-/**
  * Ask the node at `socket` for the record its holder keeps of the hold
  * this process runs in (`HeldOwn`), which it answers to any process in
- * that hold and writes nothing for. Answers the command that hold
- * starts with, as the record says it, with the hold's own session
- * where the node says it and whether it says the machine the hold's
- * session left was made as this one was, or why none was read.
+ * that hold and writes nothing for. Answers what that record says of
+ * the hold (held-answer.ts), or why none was read.
  */
 export function askHeld(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<HeldAnswer> {
 	return said<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
-		const unread: HeldAnswer = {
-			ok: false,
-			why: "its node answered what doesn't read",
-		};
-		let heard: unknown;
-		try {
-			heard = JSON.parse(line);
-		} catch {
-			return unread;
-		}
-		const record = field(field(heard, "Ok"), "HeldOwn");
-		const command = field(record, "command");
-		if (
-			Array.isArray(command) &&
-			command.every((word) => typeof word === "string")
-		) {
-			const own = field(record, "own_session");
-			return {
-				ok: true,
-				command,
-				...(typeof own === "string" ? { ownSession: own } : {}),
-				...(field(record, FROM_MADE_ALIKE) === true ? { madeAlike: true } : {}),
-			};
-		}
-		const why = field(heard, "Err");
-		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
+		const held = heldAnswerIn(line);
+		return held.ok ? held : { ok: false, why: oneLine(held.why) };
 	});
 }
 
