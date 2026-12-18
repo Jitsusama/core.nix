@@ -33,8 +33,15 @@ import {
 	lanesLine,
 	lanesPass,
 } from "../../../../lib/internal/room/lanes-pass.ts";
-import { exec, lies, removeAll } from "../carry/support/machines.ts";
-import { ENDED, listed, pass, type Room, roomIn } from "./support/pass.ts";
+import { lies, removeAll } from "../carry/support/machines.ts";
+import {
+	ENDED,
+	listed,
+	pass,
+	type Room,
+	roomIn,
+	taking,
+} from "./support/pass.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -76,19 +83,8 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 			now: () => now,
 			take: (lane) =>
 				laneGoes({
-					exec,
-					folder: lane.folder,
-					session: lane.sessions[0]?.id ?? "",
-					trees: at.trees,
-					aside: at.aside,
-					made: () => true,
-					record: at.record,
-					ended: "the machine's sweep found its session ended",
-					machine: "kestrel",
-					standsIn: async () => undefined,
-					held: () => [],
+					...taking(at, lane),
 					journal,
-					staysUnsaid: true,
 					now: () => new Date(now),
 					bounds: { files: 0 },
 					overAside: {
