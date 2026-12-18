@@ -21,8 +21,10 @@ use super::dialled::{ACT, ASKER, act_from};
 use super::takes_word::asks_as_a_session_in;
 use super::*;
 
-// Kept apart for this file's length: an act held to the person's
-// line where its node is told the file that says they went away.
+// Kept apart for this file's length: what a run's record keeps of
+// the line that let it, and an act held to the person's line where
+// its node is told the file that says they went away.
+mod kept_at;
 mod went_away;
 
 /// The agent fence, as a machine that isn't the asker's maker says
