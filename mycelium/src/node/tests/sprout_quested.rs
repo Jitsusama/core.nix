@@ -1,11 +1,269 @@
-//! The tests of the quest a sprout names at the node's own socket,
-//! held to a quest's id before anything of it is judged.
+//! The tests of the hypha a new session is asked onto at the node's
+//! own socket: the quest a sprout names, held to a quest's id before
+//! anything of it is judged, and that hypha, or the one a start's
+//! new pi is told to load, held to one session, so a second is
+//! refused before anything starts and told to sprout naming none.
 //!
 //! The lead's term of 12 December 2026 on the words: a refusal ends
 //! on the call that shows its asker what works where it stands, and
 //! one a socket makes names its node's own realm in that call.
 
 use super::*;
+
+/// The hypha the sessions of these cases extend.
+const HYPHA: &str = "QEST-20261106-HARBOR";
+
+/// Stands in `skiff`'s store the session `id` on `machine`, saying
+/// it goes by `address` and works on [`HYPHA`], with `more` of its
+/// presence, living or not where it is skiff's own; and has the
+/// node read it.
+fn works(skiff: &Shared<Memory>, (id, address, machine): (&str, &str, &str), more: &Value) {
+    let mut said = json!({"session": id, "addresses": [address], "groups": [],
+                          "busy": false, "state": "listening", "quest": HYPHA,
+                          "at": jiff::Timestamp::now().to_string()});
+    for (field, value) in more.as_object().into_iter().flatten() {
+        said[field] = value.clone();
+    }
+    if machine == "skiff" {
+        let lives = said["ended"].is_null();
+        skiff.store.start_here(id, said, lives);
+    } else {
+        skiff.store.start_elsewhere(id, machine, said);
+    }
+    skiff.read_sessions();
+}
+
+/// A person's sprout on skiff, begun in `dir`'s harbour, that names
+/// `hypha` as the one its session works.
+fn sprout_onto(dir: &Path, hypha: &str) -> Sprout {
+    let mut asked = serde_json::to_value(sprout_on_skiff(dir)).expect("a sprout said");
+    asked["quest"] = json!(hypha);
+    serde_json::from_value(asked).expect("a sprout may name its quest")
+}
+
+/// A person's start on skiff, in `dir`'s harbour, of `command`.
+fn start_of(dir: &Path, command: &[&str]) -> Start {
+    let folder = dir.join("harbour");
+    fs::create_dir_all(&folder).expect("a folder to work in");
+    Start {
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        folder: Some(folder),
+        command: command.iter().map(|word| (*word).to_owned()).collect(),
+        ..bare_start()
+    }
+}
+
+/// The command of a harness's held spawn that opens a new pi told
+/// to load `hypha`.
+fn loading(hypha: &str) -> [String; 3] {
+    let loads = format!("QUEST_WORKFLOW_AUTOLOAD_ID={hypha}");
+    ["env".to_owned(), loads, "pi".to_owned()]
+}
+
+/// The hold the holder in `dir` is given once `asking` starts a
+/// session, held for real until what is answered with it is let
+/// go: the proof that the ask was refused nothing.
+async fn started<T: std::fmt::Debug>(dir: &Path, asking: impl Future<Output = T>) -> LetGo {
+    tokio::pin!(asking);
+    let given = holder_given(dir, &mut asking).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), &held);
+    let_go.0.extend([holder, program]);
+    let_go
+}
+
+// A handover is no second session: the session that extended the
+// hypha ended, or its machine is out of reach, and nothing says it
+// runs. A sprout onto its hypha starts, as it did before a second
+// session was refused.
+#[tokio::test]
+async fn pin_that_a_sprout_naming_a_hypha_whose_session_ended_or_is_out_of_reach_starts() {
+    let ended = json!({"ended": "2026-11-06T07:00:00Z"});
+    let parked = json!({"state": "parked"});
+    for (what, machine, more, unreached) in [
+        ("a session that ended here", "skiff", &ended, false),
+        (
+            "one parked in no hold the node knows",
+            "kestrel",
+            &parked,
+            false,
+        ),
+        ("one on a machine out of reach", "kestrel", &json!({}), true),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        works(&skiff, ("s-lead", "4UHC5Q", machine), more);
+        if unreached {
+            let now = jiff::Timestamp::now().as_second();
+            (skiff
+                .store
+                .mark_unreachable("s-lead", machine, now, None, now))
+            .expect("marked out of reach");
+            skiff.read_sessions();
+        }
+
+        let asking = skiff.sprouted_within(sprout_onto(dir.path(), HYPHA), PATIENCE);
+        let _let_go = Box::pin(started(dir.path(), asking)).await;
+
+        assert!(
+            dir.path().join("given").exists(),
+            "{what}: its hypha takes a new session"
+        );
+    }
+}
+
+// A sprout that names no hypha is new work, whatever the sessions
+// beside it extend, and one that names a hypha no session extends
+// is that hypha's first.
+#[tokio::test]
+async fn pin_that_a_sprout_naming_no_hypha_or_one_no_session_extends_starts() {
+    let other = "QEST-20261107-TIDES1";
+    for (what, asked) in [
+        ("no hypha named", None),
+        ("another hypha named", Some(other)),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        works(&skiff, ("s-lead", "4UHC5Q", "skiff"), &json!({}));
+        let asked = asked.map_or_else(
+            || sprout_on_skiff(dir.path()),
+            |hypha| sprout_onto(dir.path(), hypha),
+        );
+
+        let asking = skiff.sprouted_within(asked, PATIENCE);
+        let _let_go = Box::pin(started(dir.path(), asking)).await;
+
+        assert!(
+            dir.path().join("given").exists(),
+            "{what}: a session is started beside one that extends a hypha"
+        );
+    }
+}
+
+// A start that reopens a session opens no new pi, whatever hypha it
+// is told to load: a regrow and a session the node brings back each
+// name the session they reopen, and a carry's arrival runs the
+// script that takes its session up again. Each is a handover of a
+// session that stands, and starts beside a session that extends
+// its hypha as it did before.
+#[tokio::test]
+async fn pin_that_a_start_that_reopens_a_session_starts_beside_one_on_its_hypha() {
+    let loads = format!("QUEST_WORKFLOW_AUTOLOAD_ID={HYPHA}");
+    let moved = crate::carry::Done {
+        session: "s-moved".to_owned(),
+        started_before: None,
+    };
+    let arrival = crate::carry::arriving(HYPHA, "kestrel", "skiff", &moved, None).command;
+    let commands: [(&str, Vec<&str>); 3] = [
+        (
+            "a regrow, or a session brought back",
+            vec!["pi", "--session", "s-moved"],
+        ),
+        (
+            "a session reopened and told its hypha",
+            vec!["env", &loads, "pi", "--session", "s-moved"],
+        ),
+        (
+            "a carry's arrival",
+            arrival.iter().map(String::as_str).collect(),
+        ),
+    ];
+    for (what, command) in commands {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        works(&skiff, ("s-lead", "4UHC5Q", "skiff"), &json!({}));
+        let asked = start_of(dir.path(), &command);
+
+        let asking = answered(&skiff, Ok(Request::Start(asked)));
+        let _let_go = Box::pin(started(dir.path(), asking)).await;
+
+        assert!(
+            dir.path().join("given").exists(),
+            "{what}: a session that stands is taken up again"
+        );
+    }
+}
+
+// A new pi told to load a hypha whose session ended is that hypha's
+// one session, and one told to load none is new work.
+#[tokio::test]
+async fn pin_that_a_start_whose_new_pi_loads_a_hypha_no_live_session_extends_starts() {
+    let ended = json!({"ended": "2026-11-06T07:00:00Z"});
+    let loads = loading(HYPHA);
+    let loads: Vec<&str> = loads.iter().map(String::as_str).collect();
+    for (what, more, command) in [
+        ("a hypha whose session ended", &ended, loads.clone()),
+        ("no hypha told", &json!({}), vec!["pi"]),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        works(&skiff, ("s-lead", "4UHC5Q", "skiff"), more);
+        let asked = start_of(dir.path(), &command);
+
+        let asking = answered(&skiff, Ok(Request::Start(asked)));
+        let _let_go = Box::pin(started(dir.path(), asking)).await;
+
+        assert!(
+            dir.path().join("given").exists(),
+            "{what}: a new pi is started"
+        );
+    }
+}
+
+// An asker that hears no answer asks again under the name it gave
+// its start, and by then the session that start began is the one
+// that extends the hypha. The ask again is answered that session,
+// a sprout's and a start's alike, and is no second one to refuse:
+// refused, its asker would sprout again naming no hypha, and a
+// second cell would begin for the one piece of work.
+#[tokio::test]
+async fn pin_that_an_ask_again_under_its_name_is_answered_the_session_its_first_began() {
+    let loads = loading(HYPHA);
+    let loads: Vec<&str> = loads.iter().map(String::as_str).collect();
+    for sprouted in [true, false] {
+        let what = if sprouted { "a sprout" } else { "a start" };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let asks = || async {
+            if sprouted {
+                let mut asked = sprout_onto(dir.path(), HYPHA);
+                asked.once = Some("01J-harbour".to_owned());
+                skiff.sprouted_within(asked, PATIENCE).await
+            } else {
+                let mut asked = start_of(dir.path(), &loads);
+                asked.once = Some("01J-harbour".to_owned());
+                answered(&skiff, Ok(Request::Start(asked))).await
+            }
+        };
+        let held_by = |answer: Answer| match answer {
+            Answer::Ok(Response::Started(started)) => started.held,
+            other => panic!("{what}: it is answered a session: {other:?}"),
+        };
+        let first = asks();
+        tokio::pin!(first);
+        let given = holder_given(dir.path(), &mut first).await;
+        fs::remove_file(dir.path().join("given")).expect("what the holder was given");
+        let held = given_after(&given, "--id").to_owned();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let _let_go = LetGo(vec![holder, program]);
+        // The session its first ask began says the hypha it works.
+        let runs = json!({"owner": {"pid": program}});
+        works(&skiff, ("s-lane", "LANE01", "skiff"), &runs);
+        let first = tokio::time::timeout(PATIENCE, first).await;
+        let first = held_by(first.expect("the first is answered within patience"));
+
+        let again = tokio::time::timeout(PATIENCE, Box::pin(asks())).await;
+
+        let again = held_by(again.expect("the ask again is answered within patience"));
+        assert_eq!(first, held, "{what}: the first is answered its session");
+        assert_eq!(again, held, "{what}: asked again, the same session");
+        assert!(
+            !dir.path().join("given").exists(),
+            "{what}: one holder is started for the two asks"
+        );
+    }
+}
 
 #[tokio::test]
 async fn a_quest_that_is_no_id_is_refused_at_the_nodes_own_socket_naming_its_realms_list() {

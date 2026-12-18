@@ -2,7 +2,9 @@
 //! other's id ends, and cells named alike but for their case, which a
 //! session that says its own address can make of any other. What is
 //! said of them names each, says that no word picks one, and says who
-//! is told.
+//! is told. And sessions doubled on one hypha, which its title says
+//! alike: a line that draws one says what it works on or who started
+//! it, so the list tells them apart.
 
 use super::*;
 use crate::acts::TELLS;
@@ -74,6 +76,29 @@ fn cells_named_alike_but_for_case_are_said_as_twins_whichever_was_found() {
             "what is said of {found}, found by {asked}"
         );
     }
+}
+
+// A session alone on its hypha is drawn by its title, whatever it
+// says it works on and whoever started it.
+#[test]
+fn pin_that_a_session_alone_on_its_hypha_is_drawn_by_its_title() {
+    let mut alone = session("LONE01", 1, "Deck", "idle", &[]);
+    alone["quest"] = json!("QEST-20261112-DREDGE");
+    alone["working_on"] = json!("Sound the bar at low water");
+    alone["started_by"] = json!("LEAD01");
+    let sessions = [on_quest(alone, "dredge", "Harbour Works")];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]);
+
+    let shown = cells(&mycelium, &look(), true, &[]);
+
+    let line = shown.lines().find(|line| line.contains("LONE01"));
+    let line = line.unwrap_or_else(|| panic!("its line:\n{shown}"));
+    assert!(
+        line.trim_end().ends_with("LONE01  Harbour Works"),
+        "its title alone: {line}"
+    );
+    let told = json!(mycelium.cell("LONE01").expect("its cell"));
+    assert_eq!(told.get("doubles"), None, "and it says no doubles: {told}");
 }
 
 // A cell is a twin only of one whose name is its own but for case. A
