@@ -22,7 +22,12 @@ rebuilt ledger hears each session's latest day only.
 ## What It Answers
 
 The `spend` tool reports the overall total, or spend grouped by repo,
-hypha, model, day, session or kind. Grouped by budget it quotes
+hypha, document, model, day, session, kind, thinking level or role.
+By role it says what each kind of work cost and on which model: the
+role each session was started under, then each role with each model
+that answered under it (see
+[The Role a Session Was Started Under](#the-role-a-session-was-started-under)).
+Grouped by budget it quotes
 spend-watch's bill alone, since only spend-watch reads which budget each
 turn drew on; `/budget` says how the session's budget stands. Each slice carries its turn count and
 its cost per turn, which is the figure worth watching: cost per turn is
@@ -277,6 +282,68 @@ at the store's top behind a link is passed by, and no folder deeper
 than one is listed. A pass over a store that stands and can't be listed
 fails, saying why; the audit reads such a store as holding no logs.
 
+### The Role a Session Was Started Under
+
+A session may be started on a role in a model's place: a name for the
+kind of work it is for, which its machine resolves to a model. pi
+writes what a new session was started on as its log's first
+`model_change`, and a role there is a model of the provider `role`, so
+the log already says it. A pass keeps it on the session's row of the
+ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
+`lib/ledger/role.ts`):
+
+- **Read from the log's head, once.** After its logs are read, a pass
+  reads the first lines of each log whose session's row holds no word
+  of a role: up to the first `model_change`, or the first answer where
+  one comes before any. What they say is kept and never changed, so a
+  log is read for it once. A log that says neither yet is read again
+  by the next pass, and so is one with a line before them that will
+  not read, which may have been the start itself.
+- **No further than the head.** A head is a log's first 64 KiB, read
+  four at a time, and pi writes what a session was started on within
+  the first of them. A log that has not said by the end of its head
+  was started under no role, so no pass reads a log whole for this.
+- **Three things a row can say.** A role's name; the empty string for
+  a session started under none, as one a person opens on a model by
+  name is; and null where no log was read for it. Spend by role says
+  `no role` for the last two alike. On a machine where no session was
+  started on a role, every slice says `no role`.
+- **Not read by the scan of a log's turns.** A scan carries on from
+  where the last pass stopped and never meets the head again, and an
+  idle pi runs passes on the harness it started with. So a session
+  whose log's head an older harness read, or that ended before this
+  was kept, still gets its role from the first pass of a harness that
+  keeps it, while its log is on disk.
+- **A log that continues another's says its history's role.** A rolled
+  log and a fork open with the entries of the log they continue, its
+  first `model_change` among them. A turn both logs hold is in the
+  ledger once, under whichever log gave it first, and both say one
+  role, so spend by role counts it once and under that role.
+- **On the session's row, in either shape.** The column is added where
+  a ledger lacks it, as a turn's later facts are, and the ledger's
+  shape number does not move. A session's row is never shed, so turns
+  rolled into a row a day still read under their session's role.
+
+Where it stops:
+
+- A copy started on another role than its history's is counted under
+  its history's role, its own turns too.
+- A log whose history held an answer before any `model_change`, as a
+  pi from before the start was written leaves it, and named a role
+  later, rolls into a log that opens on that role. Its own turns are
+  counted under it, and its history's under none.
+- A ledger that can't take the roles fails the pass, as one that can't
+  take a turn does. What the logs gave stands, and the next pass reads
+  the roles again.
+- A session whose log is gone before any pass read its head stays
+  under `no role`.
+- A ledger numbered, or taken back, by a harness from before this
+  loses its roles. They are read again from the logs still on disk.
+- What a fleet's subagents spent, the bill spend-watch states and what
+  other machines' sessions took are not cut by role.
+- A session started under no role is not sorted into one by what it
+  did.
+
 ### Keeping It Current
 
 The `spend` tool indexes before it answers, but readers outside pi (the
@@ -418,7 +485,7 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **Turns past sixty days** are rolled: one row a day, session, model,
   kind and quest stands for them in `turns`, their tokens and cost
   summed and `rolled` saying how many turns it is. Totals and spend by
-  model, session, kind, day, repo and quest read as they did. What
+  model, session, kind, day, repo, quest and role read as they did. What
   goes is the turn itself: a rolled row has no document, thinking
   level, run or cache facts, so spend by document or thinking level
   shows it in the unnamed slice, and `misses`, `cycles`, `runs` and
@@ -658,6 +725,8 @@ and `numbered.ts`):
   ledger had no row for gets a bare one, since a number must name a
   row; a count of `sessions` rises by those, and going back keeps
   them.
+- **A session's role goes with its row**, into the numbered shape and
+  back out of it, where the ledger numbered holds the column.
 - **Written anew, as a shedding is**, into `ledger.db.numbered`
   beside the ledger and put in its place by SQLite's backup, under the
   same terms ([`anew.ts`](anew.ts)): the cap on what the drives may
@@ -803,6 +872,10 @@ defines for itself:
 - `compaction_moments`: how each summary was written, whether a
   request was stopped for it, whether the run resumed and how quickly.
 
+A role is not a column of these: join `sessions` on `session_id` and
+read its `role`, the empty string for a session started under none
+and null where no log was read for it.
+
 The query runs on a read-only connection, so it cannot change the
 ledger whatever it says. An answer past 5,000 rows is refused rather
 than cut, since a cut answer reads as a whole one; aggregate it or add
@@ -875,6 +948,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `indexer.ts`: walking pi's session directories incrementally;
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
+- `roles.ts`: the role each session was started under, read from the
+  head of its log once a pass has read the logs.
 - `report.ts`: pure formatting, tested without loading pi.
 - `grouping.ts`: what the tool groups by and the word each is said
   by: the ledger keeps a hypha under `quest`, the tool's `by` says

@@ -27,6 +27,7 @@ fn a_figure_is_said_by_what_it_is_of() {
             said("launcher.keys.late.on.DP-4"),
             said("launcher.keys.presented.on.DP-4@60Hz"),
             said("launcher.changes.presented.on.eDP-1@120Hz"),
+            said("launcher.drawers.presented.on.eDP-1@120Hz"),
             said("health.disk./var.most-used-percent"),
             said("code.core.long-files"),
         ],
@@ -38,6 +39,10 @@ fn a_figure_is_said_by_what_it_is_of() {
             Some(
                 "a daemon's change's median time in the launcher, line to frame on eDP-1 at \
                  120 Hz"
+                    .to_owned(),
+            ),
+            Some(
+                "a row's details' median time in the launcher, key to frame on eDP-1 at 120 Hz"
                     .to_owned(),
             ),
             Some("the most in use of the disk at /var".to_owned()),
@@ -61,6 +66,7 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
         "launcher.changes.presented",
         "launcher.changes.presented.on.eDP-1@120Hz",
         "launcher.drawers.presented",
+        "launcher.drawers.presented.on.DP-4@60Hz",
     ] {
         assert_eq!(
             about(key),
@@ -73,6 +79,60 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
         usable.and_then(|m| m.bar),
         Some(30.0),
         "an opening isn't held to design.md's 30 ms from a chord to the keys"
+    );
+}
+
+#[test]
+fn a_figure_is_thin_by_its_own_count_under_its_least() {
+    let drawers = "launcher.drawers.presented";
+    let panel = "launcher.keys.late.on.eDP-1@120Hz";
+    let changes = "launcher.changes.presented";
+    let day = Day {
+        counted: [
+            (drawers, 150),
+            (panel, 149),
+            (changes, 3),
+            ("oom.machine", 1),
+        ]
+        .map(|(key, count)| (key.to_owned(), count))
+        .into(),
+        ..Day::default()
+    };
+    assert_eq!(
+        [
+            drawers,
+            panel,
+            changes,
+            "oom.machine",
+            "launcher.keys.presented"
+        ]
+        .map(|k| day.thin(k)),
+        [None, Some((149, 150)), None, None, None],
+        "a figure at its least was thin, one under it wasn't, or one with no least or \
+         no count kept was"
+    );
+    // A day with no launcher figure is kept as it was before counts.
+    let kept = serde_json::to_string(&Day::default()).expect("a day says itself");
+    assert!(
+        !kept.contains("counted"),
+        "a day with no launcher figure kept an empty list of counts: {kept}"
+    );
+}
+
+#[test]
+fn a_daemons_changes_and_each_screens_are_held_to_no_days() {
+    let why = Some("it moves with which places changed");
+    assert_eq!(
+        [
+            "launcher.changes.presented",
+            "launcher.changes.presented.on.DP-4@60Hz",
+            "launcher.changes.presented.late",
+            "launcher.keys.presented",
+            "launcher.drawers.presented.on.DP-4@60Hz",
+        ]
+        .map(unheld),
+        [why, why, None, None, None],
+        "a daemon's changes or a screen's weren't held to no days, or another figure was"
     );
 }
 

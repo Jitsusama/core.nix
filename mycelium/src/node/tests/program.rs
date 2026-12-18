@@ -3,7 +3,10 @@
 //! the line under the node's own name, with the program's label
 //! beside it; and it says one only for a process of its own account
 //! that runs in no hold here, since every machine takes the line as
-//! that node's own.
+//! that node's own. And the lines it says for an account the machine
+//! declares for programs (`program/account.rs`).
+
+mod account;
 
 use super::no_further::{ASKER, worker};
 use super::said_held::holds;

@@ -63,7 +63,11 @@ shipped and tested.
   it is tied to, each by its cause (`fuses`, `nourishes` or
   `draws`), `untie` takes one off, and `tie` with no `ref`
   reads the web around a hypha from both ends
-  (`ties/tie.ts`).
+  (`ties/tie.ts`). A hypha this machine holds no record of
+  is tied to by its whole long id, written as given, since
+  a tie is its keeper's claim alone; a bare tag needs a
+  record here. `show` and `tie` say such a tie as kept and
+  unread here, and `untie` takes it off by the same id.
 - **The machine's queue**: `queue-first` marks the hypha `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.
@@ -276,7 +280,16 @@ shipped and tested.
   repaired, or one on a disk not mounted, loses its entry and the
   staged work that entry holds, as a prune would take it; an entry
   at a commit on no branch has that commit said whole in the
-  answer, since the entry was its only name. A conclude or a retire of the
+  answer, since the entry was its only name. A `tree-release` that names a
+  `machine` acts on nothing here: it asks this machine's node to
+  ask that machine, which the session was carried from, to let go
+  the trees its carry left there, or the one `cwd` names by its
+  whole path there, and says what that machine answered of each
+  (`lib/internal/quest/workspace/tree-there.ts`). That machine
+  judges by its own records alone, the hypha's records of trees
+  there stay, and an answer that never comes is said as a settling
+  that may run there yet. It waits on a node outside the tool's
+  shared turn, so it holds no other call. A conclude or a retire of the
   loaded hypha tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose hypha reads sealed (`verbs/tree-ended.ts`):

@@ -2,8 +2,9 @@
 # clean-up for every repository under the roots it is given (upkeep.sh
 # says what it does and why), unless program names the test of whether
 # a night's run may start (may-start.sh), the one of whether a build
-# is on (a-build-is-on.sh) or what starts the night's run on a Mac
-# (once-free.sh). git-upkeep is given git by
+# is on (a-build-is-on.sh), what starts the night's run on a Mac
+# (once-free.sh) or what reads a Mac's nights for ones that went
+# unfinished (unkept.sh). git-upkeep is given git by
 # path, so each machine names its own, and takes the rest from here:
 # coreutils for stat, df, du and timeout as GNU spells them, on a Mac as
 # on Linux, findutils for the find that looks for a link in a clone, and
@@ -52,6 +53,11 @@ let
       name = "git-upkeep-once-free";
       runtimeInputs = [ coreutils ];
       text = builtins.readFile ./once-free.sh;
+    };
+    unkept = writeShellApplication {
+      name = "git-upkeep-unkept";
+      runtimeInputs = [ coreutils ];
+      text = builtins.readFile ./unkept.sh;
     };
   };
 in

@@ -39,7 +39,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import { everyRealmsDir } from "../lib/internal/paths.ts";
+import { everyRealmsDir, sharedQuestsRoot } from "../lib/internal/paths.ts";
 import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
 import { questsSessionsAreOn } from "../lib/internal/quest/sessions/loaded.ts";
 import {
@@ -84,6 +84,21 @@ export function nodesShares(state: string): string[] {
 		return [];
 	}
 	return [join(kept, "shared"), ...realms].filter((dir) => existsSync(dir));
+}
+
+/**
+ * The stores of hyphae this machine keeps, each once: the one its
+ * sessions share with the node where it has one, as a cloud machine
+ * does, then each realm's own. A cloud machine's sessions keep their
+ * hyphae in the shared store alone, so a pass over the realms' folders
+ * would find none of them.
+ */
+export function storesOf(
+	shared: string | undefined,
+	realms: readonly string[],
+): string[] {
+	const own = realms.map((dir) => join(dir, "quests"));
+	return [...new Set(shared === undefined ? own : [shared, ...own])];
 }
 
 /** The state home of the account this runs as. */
@@ -187,8 +202,11 @@ async function main(): Promise<void> {
 	const sessionsOn = await questsSessionsAreOn(registries);
 	// A scratch folder an ended record still keeps is renamed after it.
 	const beside = [...new Set([questWorkspacesRoot(), cacheWorkspacesRoot()])];
-	for (const dir of everyRealmsDir("data", "quest-workflow")) {
-		const root = join(dir, "quests");
+	const stores = storesOf(
+		sharedQuestsRoot(),
+		everyRealmsDir("data", "quest-workflow"),
+	);
+	for (const root of stores) {
 		const pass = reIdPass({
 			root,
 			sessionsOn,

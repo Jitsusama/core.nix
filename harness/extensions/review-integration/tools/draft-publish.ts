@@ -12,6 +12,7 @@ import type {
 	ExtensionAPI,
 	ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
+import { saidMachineRefused } from "../../../lib/core/exec/machine-refused.ts";
 import {
 	type BoundTarget,
 	createVisitLog,
@@ -25,6 +26,7 @@ import {
 	type ReviewTarget,
 	type StackPublishEntry,
 } from "../../../lib/core/review/index.ts";
+import { queuesMerge } from "../../../lib/core/review/posting/merge-command.ts";
 import {
 	keepPosted,
 	type Posted,
@@ -39,7 +41,6 @@ import {
 	workingsComplaint,
 } from "../in-his-name.ts";
 import { notPosted, postedFacts, postingFor, postRefused } from "../posting.ts";
-import { queuesMerge } from "../queued.ts";
 import {
 	bodiesIn,
 	GLYPH,
@@ -53,14 +54,16 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { boundHome, GOES_HOME } from "./draft-at-home.ts";
 import { shownOnRow, spentBy } from "./draft-shown.ts";
 import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
-import { type Answer, hostedChange, refuse, say } from "./shared.ts";
+import { type Answer, hostedChange, messageOf, refuse, say } from "./shared.ts";
 
 /**
  * Plan the draft against its target, and for `publish` send it behind
- * the gate.
+ * the gate. `head` is the commit the review read, which a publish
+ * names where the change's host refuses this machine.
  */
 export async function planOrPublish(
 	pi: Says,
@@ -69,6 +72,7 @@ export async function planOrPublish(
 	action: string,
 	ctx: ExtensionToolContext,
 	signal: AbortSignal | undefined,
+	head?: string,
 ): Promise<Answer> {
 	// Planning and publishing both need the provider's
 	// capabilities, and the diff to judge anchors against.
@@ -89,7 +93,17 @@ export async function planOrPublish(
 			? postRefused(GUARDS.reviewPublish.name, label, noMerge(merges))
 			: refuse(noMerge(merges));
 	}
-	const posting = await postingFor(bound, ctx, { draft: draft.state });
+	const posting = await postingFor(bound, ctx, { draft: draft.state }).catch(
+		(error: unknown) => {
+			// A host that refuses this machine says nothing of the change
+			// here, so the person's own machine judges the post and sends it.
+			if (saidMachineRefused(messageOf(error))) return undefined;
+			throw error;
+		},
+	);
+	if (posting === undefined) {
+		return viaHome(pi, bound, draft, { posts, label, head }, ctx, signal);
+	}
 	if (!posting.may) {
 		if (!posts) return refuse(posting.why);
 		// What waits on their say is shown to them, on a row they press.
@@ -128,6 +142,55 @@ export async function planOrPublish(
 		sayApproved(pi, approved, outcomes);
 	};
 	return planned(bound, draft, action, ctx, signal, went);
+}
+
+/**
+ * {@link planOrPublish} on a change whose host refuses this machine:
+ * the plan is compiled here without the change's diff, held to the
+ * same gates, and its review is sent to the person's own machine,
+ * which judges whether it is posted (`draft-at-home.ts`).
+ */
+async function viaHome(
+	pi: Says,
+	bound: BoundTarget,
+	draft: ReviewDraft,
+	{
+		posts,
+		label,
+		head,
+	}: { posts: boolean; label: string; head: string | undefined },
+	ctx: ExtensionToolContext,
+	signal: AbortSignal | undefined,
+): Promise<Answer> {
+	const home = boundHome(bound, head, posts, signal);
+	if ("refusal" in home) return refuse(home.refusal);
+	const went = (count: number, outcomes: readonly OpOutcome[]) => {
+		const posted = home.posted();
+		if (posted === undefined) return;
+		const post: Posted = {
+			change: label,
+			landed: count,
+			on: posted.on,
+			author: posted.author,
+			url: home.page,
+			...landedAs(outcomes),
+		};
+		keepPosted(ctx.sessionManager.getSessionId(), post);
+		sayPosted(pi, ctx.sessionManager.getEntries(), post);
+	};
+	const answer = await planned(
+		home.bound,
+		draft,
+		posts ? "publish" : "plan",
+		ctx,
+		signal,
+		went,
+	);
+	if (posts) return answer;
+	return {
+		...answer,
+		content: [...answer.content, { type: "text", text: GOES_HOME }],
+	};
 }
 
 /** What the record keeps of a review beside its change and count. */

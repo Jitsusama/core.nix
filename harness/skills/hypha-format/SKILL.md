@@ -273,7 +273,9 @@ Field semantics:
   the hypha's id in `to` and the time in `since`. Written
   and taken off with the tool's `tie` and `untie`, never
   by hand. The hypha named keeps no entry of its own for
-  it; `tie` reads it from both ends.
+  it; `tie` reads it from both ends. `to` holds a long
+  id whole, and may name a hypha another machine keeps,
+  of which this one holds no record.
 - `realm`: optional, the realm the hypha was made in, such
   as `work`. `germinate` writes it from the session's
   `MYCELIUM_REALM`, or a ramus from its leading hypha's.

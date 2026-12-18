@@ -489,8 +489,11 @@ export async function recallForNeed(
  * says its need: a journey that only speaks of the key, as a count's
  * own does of every pain, holds nothing. One a cell is on now comes
  * first. It ends on the record, and on the cell only for what the
- * record lacks, since every machine that counts the pain reads it. It
- * reads as long as {@link recallForNeed} does.
+ * record lacks, since every machine that counts the pain reads it. A
+ * key names a kind of answer and never one cause, so where no cell is
+ * on the hypha to ask, it ends on the way on for an asker whose cause
+ * the record doesn't hold: the need again, without the key. It reads
+ * as long as {@link recallForNeed} does.
  */
 export async function heldByKey(
 	at: Local,
@@ -544,7 +547,7 @@ export async function heldByKey(
 	const shown = `hypha show with ${holder.hypha} reads how it stands`;
 	const stands =
 		first === undefined
-			? `no live cell is on it. ${shown}.`
+			? `no live cell is on it. ${shown}; where that is not the cause on this machine, put the need again in words of what happened here, leaving ${key} out, and it goes its way.`
 			: `${holder.on.join(", ")} ${holder.on.length === 1 ? "is" : "are"} on it now. ${shown}; ask ${first} by address only for what that lacks.`;
 	return `hypha ${tag}${title}${status} holds ${key} already, and ${stands}`;
 }

@@ -85,6 +85,14 @@ fence keeps its git settings from a sandboxed command,
 `older-files.ts` for the files never added in it that stay for
 their age, there before its session began and unchanged since,
 and for the word a session's presence says of that (`carryLeaves`),
+`credential-files.ts` for those that would go and stay after all,
+read by gitleaks as holding a credential or read by nothing,
+`never-added.ts` for each file that goes as it lay when it was
+read, what a patch leaves out of those made since, and what a done
+file says of them all, `stale-folders.ts` for taking away the
+folders a killed run of a carry's own left,
+`start-left.ts` for what is said of a checkout whose only files
+never added stay, for either,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two

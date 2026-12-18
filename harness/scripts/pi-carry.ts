@@ -110,6 +110,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
 import { onRoom } from "../lib/internal/away/room.ts";
@@ -327,7 +328,8 @@ if (settling) {
 		refuse("Say which session's old place to let go, with --session.");
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
-	process.exit(await settledHere({ ...asked, self: process.pid }));
+	const lane = laneAtSettle();
+	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {

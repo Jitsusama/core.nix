@@ -131,6 +131,22 @@ describe("what a need asks of the cell it reached", () => {
 		expect(said).toContain("OSPREY, TERN01 already said it is none of theirs.");
 	});
 
+	it("tells a cell said to hold it how to say what it takes, so a like need finds it first", () => {
+		const said = needAsks({ ...PUT, by: [], passed: ["OSPREY"] }, "1a2b3c4d");
+
+		expect(said).toMatch(
+			/ or a cell of its own\. A need finds a cell by the words of its hypha's title and subjects, and those led this one to another cell, which named you\. Where work of this kind is yours, add it in a few plain words to your hypha's subjects \(hypha config, ref subjects= naming those it has and the new one\), and the next need like it reaches you on its first way\.$/,
+		);
+	});
+
+	it("says nothing of subjects to a cell its own words found, nor to one no cell turned it away from", () => {
+		expect(needAsks(PUT, "1a2b3c4d")).toMatch(/ or a cell of its own\.$/);
+		expect(
+			needAsks({ ...PUT, by: [], passed: ["KESTRL"] }, "1a2b3c4d"),
+			"passed over by its asker alone",
+		).toMatch(/ or a cell of its own\.$/);
+	});
+
 	it("names no asker that passed itself over as having turned it away", () => {
 		expect(
 			needAsks({ ...PUT, passed: ["KESTRL", "OSPREY"] }, "1a2b3c4d"),

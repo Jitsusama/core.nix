@@ -132,9 +132,9 @@ of the kind begins, or once the look before it is a second old; and
 every five seconds while any watch of it stands. A watch's first
 answer is what the node last held, which is nothing on a node not
 asked before, and what the look then finds follows as a change. A
-node nobody asks reads no quest. Each look measures every quest's README and
-documents and reads only the READMEs that changed, on a thread of its
-own, so nothing that asks is held to how long the store takes. One
+node nobody asks reads no quest. Each look measures every quest's README
+and documents and reads only the READMEs that changed, on a thread of
+its own, so nothing that asks is held to how long the store takes. One
 look is made at a time. The reader whose ask begins one waits on it
 no longer than five seconds from when it began, as does one that
 finds the first look at a store under way, before which there is
@@ -368,9 +368,9 @@ one is asked for:
   sessions run as an account of their own, one that speaks for a link
   as a relayed start's asker does ([A Link](../a-link.md#a-link), `Relayed`), as
   the end SSH started would be on a worker machine whose node is started
-  `--unattended`, which none is yet: on a worker machine as it runs that end
-  is believed no more than a session. A session is neither. Said by any
-  other asker they are dropped, the line reads as it would without
+  `--unattended`, which none is yet: on a worker machine as it runs that
+  end is believed no more than a session. A session is neither. Said by
+  any other asker they are dropped, the line reads as it would without
   them, and a line of its own says why:
   `names who asked, which this log leaves out: <why>`. It errs
   towards dropping them: where a person works a session runs as the
@@ -380,8 +380,8 @@ one is asked for:
   end, as a Mac. They decide nothing: who is answered, and what, is
   the same with them and without, and said once, as JSON of a shape
   a node doesn't read, they are taken as absent, never as an ask it
-  can't read. A node older than the field ignores it, and an end older than
-  it says none.
+  can't read. A node older than the field ignores it, and an end older
+  than it says none.
 
 The shapes of a token, few, and each told in one walk of the text
 however it was written:
@@ -671,8 +671,8 @@ say, and a view of these fields:
   `last_turn` is when its last turn ended where the node holds that.
   Neither is when the session was last heard, which says nothing of
   whether it works. A node knows the sessions of the machines it
-  hears, so the machine a worker machine hangs from names more than it does.
-  A session writes its own presence, so each time is said as the
+  hears, so the machine a worker machine hangs from names more than it
+  does. A session writes its own presence, so each time is said as the
   node reads it, a session whose address is no address isn't named,
   and one that names a quest is said to work on it on its own word.
 - `home`: whether the quest keeps its documents home.
@@ -766,9 +766,9 @@ quest whole.
 
 #### A Cell's Open View
 
-A cell on a worker machine reads of a far cell only what its own machine's
-node was told of it: of the machine that one hangs from with no
-last turn, of a machine it has no link to nothing at all,
+A cell on a worker machine reads of a far cell only what its own
+machine's node was told of it: of the machine that one hangs from with
+no last turn, of a machine it has no link to nothing at all,
 since it hears of those sessions only as stubs, and of none whether
 it still holds a process. So it asks, as it asks for a quest's open
 view, with a word where a document's name would stand and a name
@@ -822,8 +822,8 @@ for every way one is asked:
   runs it, in any shape, is never said, since its process is the
   host's and the hold that joins it to a window runs none of it;
   nor is any on a machine whose kernel tells none, as a Mac. On a
-  worker machine, which hold a session runs in is the node's own word, read
-  from the peer the kernel names on the session's socket. On a
+  worker machine, which hold a session runs in is the node's own word,
+  read from the peer the kernel names on the session's socket. On a
   machine where sessions run as the node's account it is matched
   from the presence against the holder's record. A session there
   that says another's hold blanks both where that one's own
@@ -848,21 +848,21 @@ its own socket or its worker socket ([The Worker
 Socket](the-worker-socket.md#the-worker-socket)), and over a link only to its own
 workers and the machines it made, which hang from it ([A
 Link](../a-link.md#a-link)): no unit and no machine beside it. So the road is
-one hop. A worker machine's node answers for its own cells; every other cell
-it asks of the machine it hangs from, which answers from what its
+one hop. A worker machine's node answers for its own cells; every other
+cell it asks of the machine it hangs from, which answers from what its
 own node holds and passes nothing on. That machine holds the own
 word of each session on a machine it links, so a cell on a machine
-the worker machine has no link to is said by it, naming that machine, with
-its state and last turn, and with `process` and `memory` null:
+the worker machine has no link to is said by it, naming that machine,
+with its state and last turn, and with `process` and `memory` null:
 only that machine's own node could say those, and nothing is asked
 of it through another.
 
 A node or a link's end from before this view knows neither word:
 it takes one as a document's name, and refuses the ask in the words
 it refuses a quest it doesn't hold or reach. Such an end hands on no
-`Cells` answer either, which it reads as `"Otherwise"`. So a worker machine
-reads a cell's view of the machine it hangs from only once both run
-a build that says it, which `views` in a hello doesn't tell; an end
+`Cells` answer either, which it reads as `"Otherwise"`. So a worker
+machine reads a cell's view of the machine it hangs from only once both
+run a build that says it, which `views` in a hello doesn't tell; an end
 from before `views` is asked none. `mycelium hyphae show NAME cells`
 draws a machine's cells a line each, `mycelium hyphae show NAME
 cell` the one, and with `-o json` either prints the answer as the

@@ -1,6 +1,10 @@
 //! Who asked a steer: what its own words claim of it, and what the
 //! node lays on its line once it proved it. That is which of the
 //! person's surfaces asked, and that the person typed its words.
+//! And where it goes past the machine a link reaches: the machine
+//! its session lives on, which the node lays for its link's end as
+//! it lays who asked, and whether it is a pick, which alone goes
+//! that way.
 
 use serde_json::{Value, json};
 
@@ -23,6 +27,17 @@ const ASKED: &str = "asked";
 /// with the word dropped, the person's line would be read as a
 /// stranger's and nobody the wiser.
 const TYPED: &str = "typed";
+
+/// The field of a steer the node hands a link's end saying the
+/// machine its session lives on, where that is another than the
+/// link's far end: one whose session that end's node told this
+/// one of by a stub, and passes the steer on to. The node alone
+/// lays it ([`Steer::passed_to`]), from the stub and never from
+/// an asker: it is none of the fields a steer's own words are
+/// read for, so one said there is passed over. The link's end
+/// says it as a word of the steer's frame and takes it off the
+/// steer's words ([`Steer::passed_afar`]), so no line bears it.
+const ON: &str = "on";
 
 /// Why a node tells no steer said typed at its own socket by an
 /// asker it didn't see was the person's own login.
@@ -101,6 +116,41 @@ impl Steer {
         let surface = self.asked_as().0;
         self.body.remove(ASKED);
         surface.filter(|_| self.checked)
+    }
+
+    /// This steer as the node hands it to a link whose far end told
+    /// it a stub of the steer's session, for that end's node to pass
+    /// on to the machine `on`, where the stub says the session lives.
+    #[must_use]
+    pub fn passed_to(mut self, on: &str) -> Self {
+        self.body.insert(ON.to_owned(), on.into());
+        self
+    }
+
+    /// The machine its session lives on, where the node laid one
+    /// for a link's far end to pass it on to ([`Self::passed_to`]).
+    #[must_use]
+    pub fn passes_to(&self) -> Option<&str> {
+        self.body.get(ON).and_then(Value::as_str)
+    }
+
+    /// Takes off its words the machine its session lives on, which
+    /// the node lays for its link's end alone ([`Self::passed_to`]),
+    /// and answers it: the word the end says on the steer's frame.
+    pub fn passed_afar(&mut self) -> Option<String> {
+        let on = self.body.remove(ON)?;
+        on.as_str().map(str::to_owned)
+    }
+
+    /// Whether it is a pick: an answer that gives a choice an ask
+    /// or a look showed, with no words of anybody's beside it. A
+    /// node passes only a pick on for another, since what the
+    /// person types stays on the machine they typed it on.
+    #[must_use]
+    pub fn picks(&self) -> bool {
+        let says = |field: &str| self.body.contains_key(field);
+        let answers = self.body.get("act").and_then(Value::as_str) == Some("answer");
+        answers && says("value") && !["other", "text", TYPED].into_iter().any(says)
     }
 
     /// What its line bears of who asked it, as the node's mark of it

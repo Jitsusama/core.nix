@@ -29,6 +29,72 @@ pub struct Day {
     /// many times each one did: a program's crashes, a unit's failures, a
     /// check's flakes.
     pub named: BTreeMap<String, BTreeMap<String, u32>>,
+    /// How many openings, keys, changes or drawers each of the launcher's
+    /// figures stands on, by the figure's key (`speed::Read`). A count is
+    /// no measure, so nothing judges one; it says whether its figure is
+    /// judged (`thin`). A day kept before counts were holds none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub counted: BTreeMap<String, u32>,
+}
+
+/// The fewest keys or drawers a day's figure of them, or a screen's, may
+/// stand on and be held against other days, by the figure's key. Under
+/// it the figure is the luck of a sitting: of the nine days to 17
+/// December, the eight whose drawers read 20 to 32 ms stood on 172 to
+/// 638 and the one that read 37 on 78; and over the eleven days to it
+/// each screen's keys read in one band on 224 or more (15 to 22 ms on
+/// the panel, 35 to 46 on the monitor) and out of it on 26 and 116,
+/// with the panel's share past the bar at 8% on 138 against 0.4 to
+/// 6.3%. A daemon's changes have none, being held to no days (`UNHELD`).
+const LEAST: &[(&str, u32)] = &[
+    ("launcher.drawers.presented", 150),
+    ("launcher.keys.late", 150),
+    ("launcher.keys.presented", 150),
+];
+
+/// The figures held to no days, whatever they stand on, each with why
+/// as a day's record says it. Over the eleven days to 17 December a
+/// daemon's changes read 15 ms on 244 and 35 on 379 where 84 read 41,
+/// moving with which places changed: an agents change took 19.5 to 43
+/// ms and a wifi change 22 to 111, and a place changed 150 times on
+/// five of some 150 days of a place, so neither a least nor a place's
+/// own days part a slow day from a day of other places.
+const UNHELD: &[(&str, &str)] = &[(
+    "launcher.changes.presented",
+    "it moves with which places changed",
+)];
+
+/// Whether `key` is `figure`'s, or a screen's of it.
+fn is_or_is_a_screens(key: &str, figure: &str) -> bool {
+    key.strip_prefix(figure)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(".on."))
+}
+
+/// Why the figure at `key` is held to no days, where it is: such a
+/// figure is said and held to its bar, where it has one, and is neither
+/// worse nor better than other days.
+#[must_use]
+pub fn unheld(key: &str) -> Option<&'static str> {
+    let (_, why) = UNHELD
+        .iter()
+        .find(|(figure, _)| is_or_is_a_screens(key, figure))?;
+    Some(why)
+}
+
+impl Day {
+    /// How many the figure at `key` stands on and the least it may, where
+    /// it stands on fewer: such a figure is said and held to its bar, and
+    /// neither judged against other days nor counted among them. None
+    /// for a figure with no least, or with no count kept, as in a day
+    /// kept before counts were, which is judged as it always was.
+    #[must_use]
+    pub fn thin(&self, key: &str) -> Option<(u32, u32)> {
+        let (_, least) = LEAST
+            .iter()
+            .find(|(figure, _)| is_or_is_a_screens(key, figure))?;
+        let count = *self.counted.get(key)?;
+        (count < *least).then_some((count, *least))
+    }
 }
 
 /// A figure the loop reads each day, where more is always worse.
@@ -308,6 +374,8 @@ const MEASURES: &[Measure] = &[
         bar: Some(50.0),
         floor: 5.0,
     },
+    // A daemon's changes, the day's and each screen's, are held to no
+    // days (`UNHELD`): the day's to its bar, and a screen's only said.
     Measure {
         key: "launcher.changes.presented.on.*",
         axis: "responsiveness",
@@ -324,6 +392,17 @@ const MEASURES: &[Measure] = &[
         says: "a row's details' median time in the launcher, key to frame",
         unit: " ms",
         bar: Some(50.0),
+        floor: 5.0,
+    },
+    // Each screen's apart, as a key's: on 16 and 17 December the panel's
+    // drawers read 24 and 37 ms and the monitor's 44 and 46.
+    Measure {
+        key: "launcher.drawers.presented.on.*",
+        axis: "responsiveness",
+        evidence: LAUNCHER,
+        says: "a row's details' median time in the launcher, key to frame",
+        unit: " ms",
+        bar: None,
         floor: 5.0,
     },
     // Only the pieces that aren't light: update-to-main leaves the light

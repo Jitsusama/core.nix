@@ -254,7 +254,8 @@ pub fn journal(journal: &Path, line: &Value) {
 }
 
 /// Hands on what run `id` says, from `said`, and keeps how it ended in the
-/// record of runs at `file`: as it said, or stopped once its reader let go.
+/// record of runs at `file`: as it said, or stopped once its reader let go,
+/// for the reason `let_go` gives then.
 /// Where the run is fed, `input` counts the bytes of its input that went on
 /// from here, and that line keeps how many had by then, never the bytes.
 /// Taking the count for that line ends the taking: a piece that comes after
@@ -264,20 +265,20 @@ pub fn journaled(
     file: PathBuf,
     (id, input): (String, Option<fed::Taken>),
     mut said: mpsc::Receiver<Ran>,
+    let_go: impl Fn() -> &'static str + Send + 'static,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(BACKLOG);
     tokio::spawn(async move {
-        let hung_up = json!({"Stopped": "its asker let go"});
         let ended = loop {
             let next = tokio::select! {
                 next = said.recv() => next.unwrap_or_else(|| {
                     Ran::Failed("the run ended without saying how".to_owned())
                 }),
-                () = ran.closed() => break hung_up,
+                () = ran.closed() => break json!({"Stopped": let_go()}),
             };
             let ends = next.ends().then(|| json!(next));
             if ran.send(next).await.is_err() {
-                break hung_up;
+                break json!({"Stopped": let_go()});
             }
             if let Some(ended) = ends {
                 break ended;
