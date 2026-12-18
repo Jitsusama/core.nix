@@ -1,7 +1,7 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
 // modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
-// ForYouKeys.js,
+// ForYouKeys.js, ForYouLater.js,
 // LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
@@ -15,9 +15,9 @@
 // only one that changed parsed again, and one waiting three days gone quiet;
 // what other sources give For You, as Passwords' one to-do, is gathered into
 // what waits and what's done, and weighed beside the rest; one of those he
-// took out stays out while it says what it did; and Later's
-// drawer says what each waits for and how long, and History's how many each
-// source keeps; and a session its node says stands not presenting is
+// took out stays out while it says what it did; what s saves for later
+// and what it says where it saves nothing; History's drawer says how many
+// each source keeps; and a session its node says stands not presenting is
 // listed only where its record's weight says others wait on it or its
 // quest is driven, named by since when it has stood.
 // How each stands under its cell is for-you-cells.qml's.
@@ -32,6 +32,7 @@ import "ForYouAsks.js" as Asks
 import "ForYouDrawers.js" as Drawers
 import "ForYouGone.js" as Gone
 import "ForYouKeys.js" as Keys
+import "ForYouLater.js" as Later
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "NotPresenting.js" as NotPresenting
@@ -227,6 +228,114 @@ QtObject {
         expect("one nobody waits on says no count, and one session is said as one",
             [NotPresenting.toDo(alone, words).holds, NotPresenting.toDo(single, words).holds],
             [undefined, "1 session"]);
+    }
+
+    // What s does on a row of For You (ForYouLater.js): which act saves
+    // it, what the foot says where it saves nothing, in that row's own
+    // words, what it says once some were saved or brought back, and how
+    // an entry kept for later says so at its side (O3RDTN's design,
+    // 2026-12-18).
+    function laterHolds(expect) {
+        const ran = [];
+        const run = name => () => ran.push(name);
+        const save = { name: "Save It for Later", command: "snooze", run: run("save") };
+        const back = { name: "Bring It Back", command: "snooze", saves: "bring back",
+            back: true, tells: "back in Needs You", run: run("back") };
+        const go = { name: "Go To", command: "buffer", run: run("go") };
+        const named = { saves: () => ({ name: "By Name", run: run("named") }) };
+        expect("s does the row's snooze, the row itself where it is one, or what it says saves "
+            + "it, and nothing where it has none or one with nothing to run",
+            [Later.saveOf({}, [go, save]), Later.saveOf(save, []), Later.saveOf(named, [save]).name,
+                Later.saveOf({}, [go]), Later.saveOf({}, [{ command: "snooze" }])],
+            [save, save, "By Name", null, null]);
+        expect("the foot says a save's own word for s, else its verb",
+            [Later.savesSaid(save, "later"), Later.savesSaid(back, "back")],
+            ["later", "bring back"]);
+        const rows = [{ at: 0, row: {} }, { at: 1, row: save }, { at: 2, row: named }];
+        expect("over rows taken, each one's save with its place, rows with none left out",
+            Later.savesIn(rows, () => [go]).map(one => [one.at, one.action.name]),
+            [[1, "Save It for Later"], [2, "By Name"]]);
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:later", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const holder = { key: "on:waitingOnYou:kind:look", verb: "more", nested: true,
+            forYou: { kind: "look" } };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { noSave: "nothing to save for later", unsaved: {
+            menu: "not a menu", kept: "done with", act: "from its own line",
+            owner: "waits for {waits}", when: "not ready: {waits}",
+            unready: "not ready yet" } };
+        const saves = row => row === entry;
+        const says = (trail, taken) => Later.said(trail, taken, saves, words);
+        expect("s on a menu, a row holding entries, a History entry and an act's row each says "
+            + "why it saves nothing there, and For You's own row is a menu too",
+            [says([forYou], [menu]), says([forYou, menu], [holder]),
+                says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [go]), says([], [forYou])],
+            ["not a menu", "not a menu", "done with", "from its own line", "not a menu"]);
+        expect("an entry its owner keeps says what it waits for, in its owner's words, by a "
+            + "sign, or neither",
+            [says([forYou, menu], [{ unsaved: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unsaved: "when", waits: "once the dock is seen" }]),
+                says([forYou, menu], [{ unsaved: "unready" }])],
+            ["waits for the dock", "not ready: once the dock is seen", "not ready yet"]);
+        expect("several rows taken, a row met with no step into For You and an act of an "
+            + "entry that saves nothing say only that nothing was saved",
+            [says([forYou], [menu, history]), says([], [menu]),
+                says([forYou, menu, holder], [go])],
+            ["nothing to save for later", "nothing to save for later",
+                "nothing to save for later"]);
+        expect("what an owner's words for a wait hold is said as they are",
+            says([forYou, menu], [{ unsaved: "owner", waits: "$& and {waits}" }]),
+            "waits for $& and {waits}");
+        const done = { saved: "{count} saved", savedOne: "saved", backMany: "{count} back",
+            savedSome: "{count} saved, {passed} not" };
+        expect("once saved the foot says one act's own line, else how many, how many were "
+            + "passed over where any was, and brought back where every one was",
+            [Later.doneSaid([save], 0, done), Later.doneSaid([back], 0, done),
+                Later.doneSaid([save, save, save], 0, done), Later.doneSaid([save, back], 1, done),
+                Later.doneSaid([back, back], 0, done), Later.doneSaid([back], 2, done)],
+            ["saved", "back in Needs You", "3 saved", "2 saved, 1 not", "2 back",
+                "1 saved, 2 not"]);
+        expect("u says a bring-back's own word for being taken back, alone",
+            [Later.undoneSaid([{ undone: "back in Later" }]), Later.undoneSaid([{}]),
+                Later.undoneSaid([{ undone: "back in Later" }, { undone: "back in Later" }])],
+            ["back in Later", "", ""]);
+        const sides = { laterYours: "later \u00b7 by you",
+            laterYoursAt: "later \u00b7 by you {when}",
+            laterWaits: "later \u00b7 waits for {waits}", laterWhen: "later \u00b7 {when}",
+            laterUnready: "later \u00b7 not ready yet" };
+        const say = { day: at => at < 1000 ? "Tuesday" : "", time: () => "14:02" };
+        const side = kept => Later.side(kept, 5000, say, sides);
+        expect("one kept for later says by whom at its side: by him with its time today, its "
+            + "day before, or neither; by its owner what it waits for, a sign, or neither",
+            [side({ by: "you", at: 2000 }), side({ by: "you", at: 500 }),
+                side({ by: "you", at: 0 }),
+                side({ by: "owner", waits: "the dock", when: "" }),
+                side({ by: "owner", waits: "", when: "once it is seen" }),
+                side({ by: "owner", waits: "", when: "" })],
+            ["later \u00b7 by you 14:02", "later \u00b7 by you Tuesday", "later \u00b7 by you",
+                "later \u00b7 waits for the dock", "later \u00b7 once it is seen",
+                "later \u00b7 not ready yet"]);
+        expect("and which refusal its owner's keeping gives",
+            [Later.ownersRefusal({ waits: "the dock" }), Later.ownersRefusal({ when: "seen" }),
+                Later.ownersRefusal({})], ["owner", "when", "unready"]);
+        // What he saved by its name is kept by name and when, the last
+        // saved last, and read back from its file, anything else none.
+        const two = Later.kept(Later.kept({}, "look:a", 1), "look:b", 2);
+        expect("saved by name with when, one saved again moved last, and one taken back gone",
+            [two, Object.keys(Later.kept(two, "look:a", 3)), Later.without(two, "look:a"),
+                Later.without(two, "look:c") === two],
+            [{ "look:a": 1, "look:b": 2 }, ["look:b", "look:a"], { "look:b": 2 }, false]);
+        expect("its file is read back as kept, and one that is no such record as none",
+            [Later.read(JSON.stringify(two)), Later.read("[1]"), Later.read("no"),
+                Later.read('{"look:a":"soon","look:b":2}')],
+            [two, {}, {}, { "look:b": 2 }]);
+        let many = {};
+        for (let at = 0; at < 501; at += 1)
+            many = Later.kept(many, `look:${at}`, at);
+        expect("at most five hundred are remembered, the newest",
+            [Object.keys(many).length, many["look:0"], many["look:500"]], [500, undefined, 500]);
     }
 
     function run() {
@@ -1445,31 +1554,10 @@ QtObject {
             "Read the plan");
         expect("only things to try, none", ForYou.heaviest([], undefined), "");
 
-        // Later's and History's drawers, each a place's, saying what their
-        // row can't: Later's what each item waits for by its whole name,
-        // since its note names them and says no more, and History's how
-        // many it keeps of each source, since its side counts them all
+        // History's drawer, a place's, saying what its row can't: how many
+        // it keeps of each source, since its side counts them all
         // (docs/design.md, Every Row Says a Little More; seen with none on
         // 27 Nov).
-        const waitingLater = [
-            { name: "End or restart session QTL7G8", waits: "session ended",
-                waited: "waiting 5 h" },
-            { name: "Plug in the dock", waits: "once the dock is seen", waited: "" },
-            { name: "Read the plan", waits: "", waited: "waiting 2 d" },
-            { name: "Says nothing", waits: "", waited: "" }
-        ];
-        expect("Later's drawer: what each waits for and how long, by its whole name",
-            Drawers.laterDrawer("Later", waitingLater, "place"), { eyebrow: "place", title: "Later",
-                facts: [
-                    { label: "End or restart session QTL7G8",
-                        value: "session ended \u00b7 waiting 5 h" },
-                    { label: "Plug in the dock", value: "once the dock is seen" },
-                    { label: "Read the plan", value: "waiting 2 d" }
-                ] });
-        expect("none saying what it waits for or how long, none of Later's own",
-            Drawers.laterDrawer("Later", waitingLater.slice(3), "place"), null);
-        expect("Later holding none, none", Drawers.laterDrawer("Later", undefined, "place"),
-            null);
         const keptOf = [{ name: "To-Dos", count: 3 }, { name: "Looks", count: 0 },
             { name: "Mail", count: 12 }, { name: "Desktop", count: 862 }];
         expect("History's drawer: how many of each source, one keeping none left out",
@@ -1964,6 +2052,7 @@ QtObject {
                 "look:x", "", "", 0]);
         stampsHold(expect);
         standsHold(expect);
+        laterHolds(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

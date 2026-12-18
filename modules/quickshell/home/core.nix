@@ -129,6 +129,8 @@
   "launcher/Lately.js"
   # Agents lists his answers that reached nobody by it, and Now's For You says each.
   "launcher/AnswersUngiven.js"
+  # Agents lists his answers it kept and used by it, and Now's History says each.
+  "launcher/AnswersPassed.js"
   "Drafts.qml"
   "launcher/Drafts.js"
   # Agents' Talk and Now's For You both say what an agent asks with it.

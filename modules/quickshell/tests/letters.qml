@@ -442,7 +442,7 @@ QtObject {
         const head = lines => ({ lines, more: 1, pad: 24, pitch: 24, least: 3 });
         const row = (tall, below) => ({ tall, below });
         // What it is, its answers, then Deal With It set apart, In Your Own Words and
-        // Put It Off.
+        // Save It for Later.
         const asks = answers => [row(48, false)]
             .concat(Array.from({ length: answers }, () => row(48, false)))
             .concat([row(60, true), row(48, true), row(48, true)]);

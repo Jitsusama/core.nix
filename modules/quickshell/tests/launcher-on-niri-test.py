@@ -259,7 +259,7 @@ def test_return_goes_into_an_answer_with_parts_and_y_copies_it(shell: Shell) -> 
     shell.answer("memory")
     shell.launcher_until(lambda shown: "B used" in (shown["selected"] or {}).get("name", ""))
     shell.normal()
-    assert "y copy" in shell.showing()["selected"]["told"], shell.showing()["selected"]
+    assert "yy copy" in shell.showing()["selected"]["told"], shell.showing()["selected"]
     since = shell.mark()
     shell.send_chars("yy")
     shell.reported("yanked 1", lambda rest: rest == "", since)
@@ -1487,7 +1487,7 @@ def test_return_typed_with_the_text_acts_on_what_it_found(shell: Shell) -> None:
     shell.close_launcher()
 
 
-# The one of For You's four menus that holds To Look At, by the name its row says
+# The one of For You's five menus that holds To Look At, by the name its row says
 # (launcher/words/on.json), and what its row reads as once it holds any.
 INTEREST = "Might Interest You"
 INTEREST_HOLDS = re.compile(rf"{INTEREST} \u00b7 \d+")
@@ -1496,7 +1496,7 @@ INTEREST_HOLDS = re.compile(rf"{INTEREST} \u00b7 \d+")
 def in_for_you_with_looks(shell: Shell) -> None:
     """Step into For You by its words and wait for its looks, which its menu's count says.
 
-    The four menus stand whatever they hold, so a look heard is read off the count Might
+    The five menus stand whatever they hold, so a look heard is read off the count Might
     Interest You says at its side, never off a row that comes.
     """
     typed_at_once(shell, "'for you' -k Return")
@@ -4643,7 +4643,7 @@ def disconnect_from_its_switch(shell: Shell, *, held: bool = False) -> None:
         shell.launcher_until(
             lambda shown: (
                 "holds the switch" in shown["footer"]
-                and "d disconnect" not in shown["footer"]
+                and "dd disconnect" not in shown["footer"]
                 and ":disconnect" not in shown["footer"]
             )
         )

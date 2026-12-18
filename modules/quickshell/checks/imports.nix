@@ -142,6 +142,7 @@
     "WantRaisings.js"
     "WantTurns.js"
     "WantsLeft.js"
+    "WantsSaved.js"
     "launcher/Order.js"
     "launcher/Shows.js"
   ];
@@ -197,6 +198,7 @@
     "Waiting.js"
     "WaitingWord.js"
   ];
+  "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
   "WaitingAsked.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
@@ -215,7 +217,10 @@
     "Viewers.js"
     "WantRaisings.js"
   ];
-  "WantsLeft.js" = [ "WantSums.js" ];
+  "WantsLeft.js" = [
+    "WantSums.js"
+    "WantsSaved.js"
+  ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"
@@ -236,6 +241,7 @@
     "launcher/Program.js"
     "launcher/Recent.js"
   ];
+  "launcher/AnswersPassed.js" = [ "launcher/AnswersUngiven.js" ];
   "launcher/ApplicationsPlaying.qml" = [ "launcher/Media.js" ];
   "launcher/ApplicationsRecents.qml" = [
     "launcher/Program.js"
@@ -430,6 +436,7 @@
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
+    "launcher/AnswersPassed.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
     "launcher/AskLife.js"
@@ -440,6 +447,7 @@
     "launcher/ForYouFilter.js"
     "launcher/ForYouGone.js"
     "launcher/ForYouKeys.js"
+    "launcher/ForYouLater.js"
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"

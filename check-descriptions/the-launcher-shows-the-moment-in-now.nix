@@ -11,8 +11,8 @@
   link to a look walks through the rows For You makes to its own, through Needs You where it
   blocks a session, Important where its due alone presses, Might Interest You's To Look At
   while it only waits and History once it's done with, and nowhere for a look For You doesn't
-  hold; and For You's own rows are its four menus, Needs You, Important, Might Interest You
-  and History, always the four and in that order, each saying what leads it, how many more
+  hold; and For You's own rows are its five menus, Needs You, Important, Might Interest You,
+  Later and History, always the five and in that order, each saying what leads it, how many more
   and how many it holds, or in its own words that it holds none, the row it was while it
   says the same, what needs him counted from Needs You alone, a look only due counted as a
   look and held by a filter after what needs him; and a
@@ -48,9 +48,17 @@
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
   its rows, and has none once none wait; and What Moved, told again with the same hyphae moved,
   is the row it was, made anew once another moves; and every row For You holds as Joel's to do
-  says an ending for d, a to-do's and a session's ask's being Put It Off, and a row another
-  source gives with none being Clear It, which keeps it out while it says the same, u putting
-  it back; and Agents and To Look At there go on d too, by Clear It alone, read with none of
+  says an ending for d, a to-do's and a session's ask's being Save It for Later, and a row
+  another source gives with none being Clear It, which keeps it out while it says the same, u
+  putting it back; and s saves an entry for later as d ends one, an ask out of Needs You and
+  its count into Later, muted and saying at its side who keeps it there, its Return still its
+  answers, its session told once, by the machine and only once the launcher has closed, s on
+  it there bringing it back and u saving it again, d on one in Later saying it is kept
+  already, a to-do its owner keeps saying what it waits for and refusing both keys in those
+  words, one he saved taken back by u and by s in Later as an ask is, an entry with no record
+  of its own saved by its name, a menu, History's entry and an act inside an entry each saying why
+  nothing is saved there, and a save the agents daemon is too full to keep saying so; and
+  Agents and To Look At there go on d too, by Clear It alone, read with none of
   the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
   every step, an ask answered meanwhile taken off once, the row back on an ask of a
   session that wasn't there holding that one alone, what he cleared out still and home's
@@ -119,16 +127,16 @@
   longer lists, sending nothing, keeping what was kept and saying so on the foot; an
   opening of a room's look its session raised another over is told so as an act's word is
   once the launcher is gone, never on the foot outright; a room's ask of its own window
-  is a row under its title, its choice first, ending with Put It Off, which puts off the
+  is a row under its title, its choice first, ending with Save It for Later, which puts off the
   ask it shows; what a session asked while that session is unheard is a row of its own
   made of the agents daemon's record, saying so at its side and counted in what needs him
   now, holding each answer, his own words asked for by a prompt saying they are kept
-  until its session is heard again, and Put It Off and no way to a session, kept
+  until its session is heard again, and Save It for Later and no way to a session, kept
   while its record reads the same, a choice's Return asking the daemon to keep his answer
   and the foot saying it is kept, the daemon's refusal as it said it, or that nothing
-  answered, a walk's answer refused in words and asked of nothing, its Put It Off naming
+  answered, a walk's answer refused in words and asked of nothing, its Save It for Later naming
   the ask its record says, none made for one whose session still stands among those
-  wanting him, one that offers no answers holding Put It Off alone, one whose answer went
+  wanting him, one that offers no answers holding Save It for Later alone, one whose answer went
   with the daemon that held it saying when he gave it and to answer again, at its side
   and in its drawer beside its session's state, its answers offered still, a mark that is
   no time saying nothing of an answer, and its row and count gone once it is kept no
@@ -138,7 +146,7 @@
   answers are served of it giving them first, each to that ask's own want and what it says,
   a session reached by its answers alone having it too, made again as its whole question
   is said anew, keeping its place under its own key while its machine's link is made
-  again, held still and saying for how long, its Put It Off naming that ask still,
+  again, held still and saying for how long, its Save It for Later naming that ask still,
   kept while it says the same and let go once off his list, standing though its
   first is off his list, counted as one in what needs him now, at For You's head and in
   what For You holds and nowhere once taken out with Agents, said by its own kind of ask
@@ -208,7 +216,7 @@
   and one whose answer was refused, or that its session took nothing of, kept off
   nothing; and a session's ask whose machine isn't reached keeps its row under its
   own key, saying for how long, held still with why said and no run, its answers though
-  served offered by none, Put It Off alone to act by, the list heard anew as the count
+  served offered by none, Save It for Later alone to act by, the list heard anew as the count
   turns ten and at no other move; and its look says the count at its side, a choice
   pressed on it saying on the foot to try again in a moment and sending nothing; and a
   session its node says stands not presenting, with sessions waiting on it or its hypha the
@@ -228,5 +236,14 @@
   has a window or is parked; and the journal says how many were shown as a row and how
   many he cleared, no line of the shell's holding a word of what he answered; and one the
   daemon marks as sent says it may not have arrived, on its row and in its drawer, and
-  nowhere that it reached nobody
+  nowhere that it reached nobody; and an answer of his that the agents daemon kept and gave
+  to the same ask once its session raised it again is a row of its own in History, made of
+  the daemon's record alone and placed by when it was used, saying whose ask, what was
+  asked, when it was used and what he answered when, led by that the act may have run
+  twice where the record says an earlier giving was taken unread, its drawer the ask
+  whole, his answer, both moments to the second and why it was used; History's count and
+  its drawer's own line hold it, and the tray, every other count, home's row, the letters
+  and every menu before History stand as they did; inside is Go To only while its session
+  has a window or is parked, with the door to its cell, and nothing that clears it; and
+  the journal says how many History holds and of how many the act may have run twice
 ''

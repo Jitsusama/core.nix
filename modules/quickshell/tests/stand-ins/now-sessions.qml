@@ -12,7 +12,7 @@
 // to answer later, as a node slow to say comes back after other keys;
 // a going there of Joel's is said as the real one says it (visit), by
 // Go To and by each steer as there;
-// and each Put It Off asked is kept as its session's address and the
+// and each Save It for Later asked is kept as its session's address and the
 // ask it names, which the case sets by address (knowns); the sessions
 // whose put-off ask he hasn't been to since are the case's
 // (wantsUnvisited), and each told been to is kept with until when (seen);
@@ -96,8 +96,82 @@ Singleton {
         visited(String(address).toUpperCase());
     }
 
+    // Saving an ask for later, as Sessions.qml's putOffWant does, for a case
+    // that says it `saves`: the session asking it leaves `wanting` for `saved`,
+    // each { session, one, at, told }, owed its telling, saved at
+    // `savedClock`, which a case sets; any other case's is only listed. Read back as
+    // the real one says them: the asks standing in Later, the sessions whose
+    // first ask is one, whether an ask is saved and when, and what each session
+    // asks, of which this keeps the saved alone.
+    property bool saves: false
+    property var saved: []
+    property var savedClock: () => 0
+    readonly property var savedAsks: saved.map(each => ({ session: each.session, one: each.one }))
+    readonly property var savedWanting: saved.filter(each => each.one.beside !== true)
+        .map(each => each.session)
+    readonly property string savedStanding: saved
+        .map(each => `${each.session.address} ${each.one.known}`).join("\n")
+    function savedOf(address, known) {
+        return saved.find(each => each.session.address === address
+            && String(each.one.known ?? "") === String(known ?? "")) ?? null;
+    }
+    function wantSaved(address, known) {
+        return savedOf(address, known) !== null;
+    }
+    function wantSavedAt(address, one) {
+        return savedOf(address, one?.known)?.at ?? 0;
+    }
+    function everyAsked(address) {
+        return saved.filter(each => each.session.address === address).map(each => each.one);
+    }
     function putOffWant(address, known) {
         putOffAsked = putOffAsked.concat([`${address} ${known}`]);
+        const session = wanting.find(one => one.address === address) ?? null;
+        if (!saves || session === null)
+            return;
+        wanting = wanting.filter(one => one !== session);
+        saved = saved.concat([{ session, one: { known: String(known ?? ""),
+            wants: session.presence?.wants?.kind, since: session.presence?.wants?.since },
+            at: savedClock(), told: false }]);
+    }
+    // Bringing one back, by ss in Later or by u (`undone`), each listed as
+    // asked: its session wants him again, and what was saved is given back for
+    // wantSavedAgain to save as it was.
+    property var broughtBack: []
+    function wantBroughtBack(address, known, undone) {
+        broughtBack = broughtBack.concat([`${address} ${known} ${undone === true}`]);
+        const was = savedOf(address, known);
+        if (was === null)
+            return undefined;
+        saved = saved.filter(each => each !== was);
+        wanting = wanting.concat([was.session]);
+        return was;
+    }
+    function wantSavedAgain(address, known, was) {
+        if (was === undefined)
+            return;
+        wanting = wanting.filter(one => one !== was.session);
+        saved = saved.concat([was]);
+    }
+    // The telling of each saved ask owed one, sent as the machine's own line
+    // and marked told once put (`puts`), as Sessions.qml's wantsTell does.
+    readonly property string wantsOwedAwake: saved.filter(each => !each.told)
+        .map(each => each.session.address).join(" ")
+    function wantsTell(words) {
+        for (const each of saved.filter(one => !one.told)) {
+            steerUnasked(each.session.address, { text: words, from: "machine" }, put => {
+                if (put)
+                    saved = saved.map(one => one === each
+                        ? Object.assign({}, one, { told: true }) : one);
+            });
+        }
+    }
+    // An ask he pressed to save that the daemon, full, saved not; a case says it.
+    signal savedFull(int most)
+    // Why a session's ask is back after he saved one of its; the case sets it.
+    property var returned: ({})
+    function wantReturned(address) {
+        return String(returned[address] ?? "");
     }
 
     // What sessions asked that the agents daemon keeps while each is unheard, as

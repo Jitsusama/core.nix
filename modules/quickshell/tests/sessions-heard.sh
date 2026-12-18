@@ -174,10 +174,18 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # And the one, raised since the shell began, that For You is told he
 # has had. And one for a second answer of his to one ask, let go in
 # its turn. And one for a second answer of his to one ask that its
-# session turned back in its turn.
+# session turned back in its turn. And one he then saves for later and
+# brings back, which rings no second time, as one the daemon alone held
+# saved rings none when he brings it back.
 # And a panel and a bare approval a millisecond after its start.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 43 more" 47 \
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 44 more" 48 \
   "sessions: rang the want bell for LIVE01 (approval)"
+# Each ask he brings back is said to leave Later by his bringing it, the
+# address and the time its session's record handed quoted whole.
+heard "an ask he brought back said to leave Later by his bringing it back" 2 \
+  "left Later, brought back by him; asks standing in Later: "
+heard "no ask said saved at a time its record never said" 0 \
+  'saved for later at "1970-'
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
@@ -372,6 +380,12 @@ heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (no code said), so"
 heard "a not-now refused, the two above and no other" 2 \
   "sessions: the agents daemon wouldn't put off an ask of "
+# A save the daemon put off and did not keep for later, as one from before
+# it kept any answers, is said once, and one it kept says nothing.
+heard "a save the daemon put off without saving, said with what its answer lacks" 1 \
+  "sessions: the agents daemon put off an ask of LIVE01 and did not save it for later: its"
+heard "a save not kept as saved, the one above and no other" 1 \
+  "and did not save it for later: its answer names no later, so it is asked again each time"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
@@ -397,9 +411,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty-six bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 67 "sessions: as it rang "
-heard "no window having the keys as it rang" 62 "sessions: as it rang no window had the keys"
+# Under the sixty-seven bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 68 "sessions: as it rang "
+heard "no window having the keys as it rang" 63 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

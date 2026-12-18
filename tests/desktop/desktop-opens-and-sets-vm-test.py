@@ -1171,9 +1171,10 @@ def disconnects_and_takes_back(desktop: Desktop) -> None:
     desktop.launcher_ready()
     desktop.type_in("lant", selecting="Lantern")
     desktop.normal()
-    # Normal's foot names d by the row's ending verb, as docs/design.md's foot does.
+    # Normal's foot names dd, as it is pressed, by the row's ending verb, as docs/design.md's
+    # foot does.
     told = desktop.showing()["selected"]["told"]
-    assert "d disconnect" in told, told
+    assert "dd disconnect" in told, told
     machine.send_chars("d")
     desktop.launcher_until(lambda shown: shown["modeWord"].startswith("d \u00b7 disconnect"))
     before = left_lantern(desktop)
@@ -1613,10 +1614,12 @@ def test_a_wi_fi_network_is_joined_from_the_launcher_a_new_one_asking_its_passwo
     machine.send_key("esc")
     desktop.launcher_until(lambda shown: shown["command"] is None)
     desktop.normal()
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("carried") == "d disconnect")
+    desktop.launcher_until(
+        lambda shown: (shown["selected"] or {}).get("carried") == "dd disconnect"
+    )
     told = desktop.showing()["selected"]["told"]
     assert told[0] == "\u21b5 :disconnect", told
-    assert "d disconnect" in told, told
+    assert "dd disconnect" in told, told
     assert not any(key.startswith(": ") for key in told), told
     machine.send_key("ret")
     desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "disconnect")

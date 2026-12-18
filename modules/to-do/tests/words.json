@@ -51,7 +51,7 @@
     },
     {
       "id": "verb:on:waiting:notNow",
-      "name": "Put It Off",
+      "name": "Save It for Later",
       "verb": "later",
       "glyph": "queued"
     }

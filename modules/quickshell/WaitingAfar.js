@@ -226,8 +226,8 @@ function backOf(word, item) {
     return Object.assign(back, { turned: { at, why, times } });
 }
 
-// His word `how`, "done" or "notNow", on `item` at `at`, added to the
-// words kept.
+// His word `how`, "done", "notNow" or a put-off taken back ("back",
+// WaitingAfarBack.js), on `item` at `at`, added to the words kept.
 function worded(words, item, how, at) {
     return Object.assign({}, words, {
         [item.far.key]: Object.assign({ how }, saying(item), { at })

@@ -2575,7 +2575,7 @@ def in_for_you(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
 
 
-# Two of For You's four menus, by the names their rows say (launcher/words/on.json).
+# Two of For You's five menus, by the names their rows say (launcher/words/on.json).
 NEEDS = "Needs You"
 INTEREST = "Might Interest You"
 
@@ -8592,20 +8592,24 @@ def read_as(shown: Json, name: str) -> str:
 
 
 def foot_tells(act: str) -> Callable[[Json], bool]:
-    """Give the test that the selected row's foot tells this act, as "d put off"."""
+    """Give the test that the selected row's foot tells this act, as "dd later"."""
     return lambda shown: act in (shown["selected"] or {}).get("told", [])
 
 
-def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: Shell) -> None:
-    """D on what a session asks takes it out of For You, and only a new ask brings it back.
+def test_dd_on_a_sessions_ask_in_for_you_saves_it_for_later_until_he_brings_it_back(
+    shell: Shell,
+) -> None:
+    """D on what a session asks saves it for later, as ss does, and ss in Later brings it back.
 
-    Every row asking for Joel in For You goes on one key and stays gone until the thing itself
-    changes (Joel, 2026-12-06: rows "that are not removable"). A session's ask stands inside
-    Agents there; its foot says d puts it off, dd does, and with its last row gone the launcher
-    steps back out to For You, Agents dimmed where it left, rather than keeping the step as it
-    was as though the key had done nothing. The same ask laid again stays out; one asked anew
-    is back. That it stays out past the agents daemon's hour is held where Sessions is
-    (tests/sessions.qml), since no case here waits an hour.
+    Every row asking for Joel in For You goes on one key (Joel, 2026-12-06: rows "that are not
+    removable"), and what he takes out stands where he can find it, in For You's Later. A
+    session's ask stands inside Agents in Needs You; its foot says dd and ss each save it for
+    later, dd does, and with its last row gone the launcher steps back out to Needs You, Agents
+    dimmed where it left, rather than keeping the step as it was as though the key had done
+    nothing. The same ask laid again stays out of Needs You and stands in Later, where its foot
+    says ss brings it back; ss does, and it needs him again. Saved once more, one asked anew is
+    back by itself. That it stays out past the agents daemon's own keeping is held where
+    Sessions is (tests/sessions.qml).
     """
     fold = "on:waitingOnYou:kind:agent"
     wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship it?"}
@@ -8618,23 +8622,52 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
         shell.step_in()
         shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
         shell.down_to("Leaving Quest")
-        shell.launcher_until(foot_tells("d put off"))
+        shell.launcher_until(foot_tells("dd later"))
+        shell.launcher_until(foot_tells("ss later"))
         shell.send_chars("dd")
         shell.launcher_until(
             lambda shown: shown["held"] == ["now", "For You", NEEDS] and gone_from(shown, fold)
         )
         shell.close_launcher()
         # The same ask laid again, its quest only named anew, stays out: Agents finds the
-        # new name, so the shell has heard it, and For You holds no Agents.
+        # new name, so the shell has heard it, and Needs You holds no Agents.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
-        # A put-off has no undo, so one put off by a slip is still found: typing finds its
-        # session in Agents, whose row still says what it asks, its Return going to it as
-        # an asking session's does, though it shouts for him no longer.
+        # Typing finds its session in Agents too, whose row still says what it asks, its
+        # Return going to it as an asking session's does, though it shouts for him no longer.
         slipped = found(shell, "leaving still", "Leaving Still Quest")
         assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
         shell.close_launcher()
         in_needs(shell)
         assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
+        shell.close_launcher()
+        # It stands in Later, listed by itself, and ss there brings it back to Needs You.
+        in_for_you(shell)
+        in_menu(shell, "Later")
+        shell.launcher_until(lambda shown: "Leaving Still Quest" in shown["rows"])
+        shell.normal()
+        shell.down_to("Leaving Still Quest")
+        shell.launcher_until(foot_tells("ss bring back"))
+        shell.send_chars("ss")
+        # Its row dims where it stood, or with Later's last row gone the launcher steps out.
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] != ["now", "For You", "Later"]
+                or any(one["gone"] for one in shown["things"])
+            )
+        )
+        shell.close_launcher()
+        in_needs(shell)
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        # Saved again, by ss this time, it leaves as it did by dd.
+        shell.normal()
+        shell.down_to("Agents")
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
+        shell.down_to("Leaving Still Quest")
+        shell.send_chars("ss")
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["now", "For You", NEEDS] and gone_from(shown, fold)
+        )
         # Asked anew, it needs him again, while For You is still open.
         anew = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
@@ -8767,7 +8800,7 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         into_needs(shell)
         shell.normal()
         shell.down_to("Agents")
-        shell.launcher_until(foot_tells("d clear"))
+        shell.launcher_until(foot_tells("dd clear"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, fold))
         shell.send_chars("u")
@@ -10134,7 +10167,7 @@ def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shel
         shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
         shell.normal()
         shell.down_to("Sessions to Reopen")
-        shell.launcher_until(foot_tells("d put off"))
+        shell.launcher_until(foot_tells("dd put off"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
         shell.close_launcher()

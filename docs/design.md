@@ -3042,7 +3042,7 @@ launcher's own.
   lets a card be, before anything is cut; it's the one place whose card
   isn't home's height, and it's laid once as the letter opens and never
   moves while he's on that letter. Where the screen's room ends first,
-  an ask's rows after its answers, Deal With It and Put It Off, go
+  an ask's rows after its answers, Deal With It and Save It for Later, go
   below the fold, the last first, the card standing at whole rows. Only
   then are its words cut, to the lines its question and answers leave
   them and never under three, at a whole word with an ellipsis after
@@ -3057,7 +3057,7 @@ launcher's own.
   1, 2, 3 and a count reaches the row drawn with it. Under it stand what
   ends it, the rows the thing has in For You or in Now: the answers, the
   recommended one first and said so in words, then Deal With It, then
-  Put It Off. An answer says what follows it after its name, muted, on
+  Save It for Later. An answer says what follows it after its name, muted, on
   every row at once and not only under the cursor, so he compares where
   each leads from the question (Joel, 2026-12-14: "the context needed to
   handle it in that dialog"). It's the one note in the launcher that
@@ -3575,8 +3575,9 @@ the same width, so nothing beside it moves. Pending, a prompt's normal and
 the key list are NOR. It then gives its surface's own facts, the glance
 where the launcher has it, the mode word's room, then the cursor row's keys
 in this mode by letter and lowercase verb, each key in text and its word
-muted, joined by a muted dot a mark each side, "d disconnect · Space ?
-keys · ↵ go to": Return
+muted, joined by a muted dot a mark each side, "dd disconnect · Space ?
+keys · ↵ go to", an operator's key written as it is pressed on one row,
+doubled, and once in visual, which takes its rows on one press: Return
 at the right end, as Joel chose, and Space ? just before it, so the way to
 the keys is always on screen. Short of room, once the facts read their
 least, the keys drawn furthest from Return give way first, never Return
@@ -3588,12 +3589,15 @@ named wherever Tab goes in and nowhere it doesn't, Ctrl+] never; in
 normal Tab in first, then d and y, which Space ? lists, so - up and :
 outlast them, - being the one way back out of a step such as a filter
 (VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
-colon, giving way after it and still before - up: Clear It, Put It Off,
+colon, giving way after it and still before - up: Clear It, Save It for Later,
 Not Now and the safe word's Resume and Leave It, each marked `lasts` in
 its words, since taking a row out is what its rows stand there for
 beside opening them. At 1440 by 900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
-Joel called its rows "not removable". On held
+Joel called its rows "not removable". The ss that saves a row for later
+outlasts the colon as well and gives way just before that d
+(2026-12-18). At 1.5 a look's foot, 413 across, has no room for it
+beside - up and dd clear, and Space ? names it. On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or
@@ -3994,6 +3998,36 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **What he saves for later stands in a menu of its own, Later**
+  (2026-12-18, Joel: "things like Later are grouped under with no
+  indication of something for later"). For You opens on five menus,
+  Needs You, Important, Might Interest You, Later and History, and
+  ss saves the entry under the cursor for later as dd clears it. An
+  entry in Later is muted and says "later" at its side with who
+  keeps it there: "later · by you", or what a to-do its owner keeps
+  waits for. Its Return is what it was, so an ask is still answered
+  from there. A session's ask he saves rings for nothing and counts
+  in nothing but Later; its session is told once, by the machine and
+  only as the launcher closes, so u before then tells nothing. ss
+  on it in Later brings it back to Needs You without a sound, since
+  the act was his, and it comes back by itself, sounding as an ask
+  does, once its session asks something new. The agents daemon's
+  record of what is saved is the truth through a start of the shell:
+  where the shell's and the daemon's differ, the ask shows in Later
+  and stays silent. The daemon holds 64 at most and the launcher
+  says so in its own words, nothing leaving Needs You. dd on an ask
+  or a to-do saves it too, as Save It for Later, which Put It Off
+  became, until clearing those is built. A to-do he saves is kept by
+  the to-do daemon and comes back when its owner says something new,
+  or when he brings it back, by u or by ss in Later: his put-off
+  leaves what the shell keeps at that press and the daemon is asked
+  to drop its own, so the to-do rings for nothing. An entry with
+  no record of its own is saved by its name, the newest 500 kept. A
+  menu, History's entry and an act inside an entry save nothing, and
+  each says why on the foot. The foot names the keys as his fingers
+  press them at rest, "dd clear" and "ss later", and singly while a
+  count or a selection is pending.
 
 - **Two of Slack's own titles are known for what they are**
   (2026-12-18). No sound changes by it. Of 675 Slack notices kept
