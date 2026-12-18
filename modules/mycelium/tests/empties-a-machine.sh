@@ -494,7 +494,7 @@ judged_once_given() {
 		"$1"
 }
 judged_once_given "a terminal joined during the giving" \
-	"a terminal is joined to it, read again once its quest was given" '{"window":"w1"}'
+	"a terminal is joined to it, read again once its hypha was given" '{"window":"w1"}'
 judged_once_given "gone from the machine during the giving" \
 	"it no longer stands on kestrel by the list" '{"machine":"heron"}'
 
@@ -562,8 +562,8 @@ not_given() {
 	says "moved tern to osprey" "a quest marked $1"
 }
 not_given share-refused \
-	"its quest wasn't given to osprey: this machine made no machine of that name"
-not_given share-unheld "osprey doesn't say it holds its quest: {\"held\":false}"
+	"its hypha wasn't given to osprey: this machine made no machine of that name"
+not_given share-unheld "osprey doesn't say it holds its hypha: {\"held\":false}"
 
 # A giving says its answer and then, apart from it, what of the
 # quest's scratch stays on the machine that gave it. The answer alone

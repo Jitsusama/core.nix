@@ -65,7 +65,7 @@ pub static DOCUMENT_NAME: LazyLock<Regex> = LazyLock::new(|| {
         .expect("the document pattern is valid")
 });
 pub static QUEST_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the quest pattern is valid")
+    Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the hypha pattern is valid")
 });
 /// One machine's Journey entries of one day, by its name in the Journey's
 /// folder: 2026-12-04-from-laptop.md. It's the harness's own pattern, its

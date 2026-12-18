@@ -622,7 +622,7 @@ Provider {
             own: () => Sprouting.fromJoel(provider.launcher ?? null),
             outside: why => {
                 provider.launcher?.walkRefused?.(why);
-                console.info(`launcher: a quest wasn't carried: ${why}`);
+                console.info(`launcher: a hypha wasn't carried: ${why}`);
             },
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),

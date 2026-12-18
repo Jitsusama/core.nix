@@ -68,7 +68,7 @@ pub fn scope(said: &Value, stream: &UnixStream) -> Value {
     }
     let quest = quest.as_deref().unwrap_or("none");
     eprintln!(
-        "scoped pid {} from {cgroup} into {name} in {slice}, quest {quest}",
+        "scoped pid {} from {cgroup} into {name} in {slice}, hypha {quest}",
         peer.pid
     );
     json!({"scope": name, "slice": slice})
