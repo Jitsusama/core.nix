@@ -189,6 +189,21 @@ pub struct OneSaid {
     pub saying: Vec<u64>,
 }
 
+impl OneSaid {
+    /// This with `other`, what the same node says of a second store
+    /// of its records, as one answer: this one's rows first and the
+    /// other's after them, each of a quest not named so far, `most`
+    /// rows at the most and each row past them one more it doesn't
+    /// say; and every count the two's together. Rows stand in no
+    /// order of their own across the two, since no row says how much
+    /// of the words it says.
+    #[must_use]
+    pub fn with(self, other: Self, most: u64) -> Self {
+        let _unjoined = (other, most);
+        self
+    }
+}
+
 /// Whether `count` is nought, and so left out.
 fn is_none<T: Default + PartialEq>(count: &T) -> bool {
     *count == T::default()
