@@ -25,6 +25,16 @@
 # says its conversations can't run in the host before it (the harness's
 # host/generation) still waits, as every such swap did.
 #
+# Such a swap is read while no host has restarted, and a host that
+# falls when it does restart, hours on, is past every reading. So a
+# host left down asks whether it fell starting on other host code than
+# it last came back on, and where it did the swap is turned back to
+# that version and the host started on it (fell.sh). It is asked by
+# the unit that says a host is down (../host.nix), ahead of the saying
+# and as one command with it (asks-first.sh), so a host brought back is
+# not said to be down, and so that no host's own unit changes, which
+# would restart every host once to add it.
+#
 # Linux alone, where the hosts are units of systemd's, and only where
 # pi-packages installs the harness: a machine that takes its harness
 # some other way has no swap of it to guard. A Mac's swaps go unasked,
@@ -70,6 +80,15 @@ let
   '';
   held = script "held" [ ];
   read = import ./read.nix { inherit lib pkgs; };
+  fell = script "fell" [
+    pkgs.gnused
+    pkgs.jq
+  ];
+  asksFirst = script "asks-first" [ ];
+  # What says a host is down, as host.nix's unit runs it.
+  saysDown = import ../host-down.nix { inherit pkgs; };
+  # The harness as `pi-packages status` names it.
+  key = lib.removePrefix "git:" packages.harness.source;
 in
 {
   options.jitsusama.pi.harnessSwap = {
@@ -172,6 +191,29 @@ in
         message = "jitsusama.pi.harnessSwap.away makes a swap of the harness that restarts the pi hosts wait until nobody is at the machine, and nothing updates then: say how often in jitsusama.pi-packages.every.";
       }
     ];
+    # Ahead of the saying that a host is down, and never in its way: a
+    # fall this can't mend, or can't read, is said as before. It is one
+    # command with the saying and not one before it, since the saying is
+    # handed what the failure was only as it starts (asks-first.sh), and
+    # so takes the place of host.nix's own. Each % is doubled but the
+    # host's own, so systemd reads no other as a specifier.
+    systemd.user.services."pi-host-down@".Service.ExecStart = lib.mkForce "${
+      lib.replaceStrings [ "%" ] [ "%%" ] (
+        lib.escapeShellArgs [
+          "${asksFirst}"
+          "${fell}"
+          config.systemd.user.systemctlPath
+          packages.harness.install
+          key
+          "${restartsHosts}"
+          (lib.getExe packages.node)
+          # The account's own, told its settings (../../pi-packages/home.nix).
+          "${config.home.profileDirectory}/bin/pi-packages"
+          (lib.getExe saysDown)
+        ]
+      )
+    } %i";
+
     jitsusama.pi-packages.guards.${packages.harness.source} = {
       restarts = [
         "${restartsHosts}"

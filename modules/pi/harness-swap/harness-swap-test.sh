@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# Proves the four commands a harness's guard asks, each against
+# Proves the four commands a harness's guard asks, and the one a host's
+# failure asks, each against
 # stand-ins: that a swap restarts the hosts where the version built
 # changes what a host loads and nowhere else, and not there either
 # where the hosts wait for their person and the two versions name one
 # host generation; that it waits until the
 # shell's mark has said away for its seconds; that a hold's line holds
-# the versions it names until its cure; and that the reading after
-# turns back a swap whose host fell and no other.
+# the versions it names until its cure; that the reading after
+# turns back a swap whose host fell and no other; and that a host left
+# down later turns the swap back only where it fell starting on other
+# host code than it last came back on, and is started only then.
 #
-# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH HERE
+# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH HERE FELL FIRST
 #   RESTARTS, AWAY, HELD, READ  the four scripts
 #   REACH                       the harness's scripts/host-reach.ts
 #   HERE                        the command a host asks of the mark
+#   FELL                        the script a host's failure asks
+#   FIRST                       the script that asks it ahead of the saying
 # with node and git on the PATH, and the scripts' own tools where the
 # scripts are given bare.
 set -euo pipefail
@@ -23,6 +28,8 @@ held=$3
 reading=$4
 reach=$5
 here=$6
+fell=$7
+first=$8
 # Each by its path, as the account names them: a script run with its own
 # tools alone finds neither by name.
 node=$(command -v node)
@@ -293,6 +300,12 @@ cat > "${bin}/systemctl" << EOF
 case "\$2" in
   show) cat "${units}/\$3" ;;
   list-units) cat "${units}/failed" ;;
+  list-jobs) cat "${units}/jobs" ;;
+  reset-failed | start)
+    [[ ! -e ${units}/refuses ]] || exit 1
+    shift
+    echo "\$*" >> "${units}/asked"
+    ;;
   *) exit 64 ;;
 esac
 EOF
@@ -370,3 +383,160 @@ rm "${units}/pi-host-work-attended"
 expect 2 "a unit systemd can't say" read_as after no
 before
 expect 2 "a word that is neither" read_as during no
+
+## Whether a host left down turns the swap back.
+
+install=${scratch}/install
+stood=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+taken=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+key=example.org/someone/harness
+down=pi-host-work-background
+# pi-packages, as far as a fall asks it: its words kept, a line each.
+cat > "${bin}/pi-packages" << EOF
+#!${shell}
+printf '%s\n' "\$@" > "${scratch}/turned"
+[[ ! -e ${scratch}/unturned ]] || exit 1
+EOF
+chmod +x "${bin}/pi-packages"
+# An install whose current is one version past the one the background
+# host last came back on, with other host code, and that host left down.
+laid() {
+  rm -rf "${install}" "${runtime}/pi-host" "${units}/asked" "${units}/refuses" \
+    "${scratch}/turned" "${scratch}/unturned"
+  mkdir -p "${install}/versions" "${runtime}/pi-host"
+  tree "${install}/versions/${stood}"
+  tree "${install}/versions/${taken}"
+  printf 'export const a = 2;\n' > "${install}/versions/${taken}/lib/a.ts"
+  ln -s "versions/${taken}" "${install}/current"
+  printf '{"host":{"key":"work-background"},"root":"%s"}\n' "${install}/versions/${stood}" \
+    > "${runtime}/pi-host/work-background.came-back"
+  printf 'ActiveState=failed\nResult=start-limit-hit\n' > "${units}/${down}.service"
+  : > "${units}/jobs"
+}
+fallen() {
+  XDG_RUNTIME_DIR=${runtime} bash "${fell}" "${bin}/systemctl" "${install}" "${key}" \
+    "${restarts}" "${node}" "${bin}/pi-packages" "${down}"
+}
+# Hold a fall to having turned nothing back and started nothing.
+left() {
+  expect "$1" "$2" fallen
+  if [[ -e ${scratch}/turned || -e ${units}/asked ]]; then
+    echo "$2: it asked for more than it was to:"
+    cat "${scratch}/turned" "${units}/asked" 2> /dev/null
+    exit 1
+  fi
+}
+
+laid
+expect 0 "a host left down on other host code than it last came back on" fallen
+says "${down}.service was left down (start-limit-hit) starting on bbbbbbbbbbbb"
+says "it last came back on aaaaaaaaaaaa; the harness is turned back to it"
+printf '%s\n' back --to "${key}=${stood}" -- > "${scratch}/wanted"
+head -n 4 "${scratch}/turned" | cmp -s - "${scratch}/wanted" || {
+  echo "pi-packages was asked:"
+  cat "${scratch}/turned"
+  exit 1
+}
+printf '%s\n' "reset-failed ${down}.service" "start --no-block ${down}.service" \
+  > "${scratch}/wanted"
+cmp -s "${units}/asked" "${scratch}/wanted" || {
+  echo "systemd was asked:"
+  cat "${units}/asked"
+  exit 1
+}
+laid
+touch "${scratch}/unturned"
+expect 1 "a turn back pi-packages refuses" fallen
+says "the harness wasn't turned back to it"
+[[ ! -e ${units}/asked ]] || {
+  echo "a host was started on a harness that wasn't turned back"
+  exit 1
+}
+laid
+touch "${units}/refuses"
+expect 1 "a host systemd won't start once the harness is turned back" fallen
+says "${down}.service couldn't be started"
+laid
+printf 'ActiveState=activating\nResult=exit-code\n' > "${units}/${down}.service"
+left 0 "a host that is starting again"
+says "is activating, not left down"
+laid
+echo "1 ${down}.service start waiting" > "${units}/jobs"
+left 0 "a host with a start waiting"
+says "with a start waiting"
+laid
+rm "${runtime}/pi-host/work-background.came-back"
+left 0 "a host that never said what it came back on"
+says "no host said in"
+laid
+echo "not json" > "${runtime}/pi-host/work-background.came-back"
+left 0 "a host whose word doesn't read"
+says "names no version"
+laid
+rm -rf "${install}/versions/${stood}"
+left 0 "a version the install no longer keeps"
+says "is gone"
+laid
+mkdir -p "${scratch}/a-tree"
+printf '{"root":"%s"}\n' "${scratch}/a-tree" > "${runtime}/pi-host/work-background.came-back"
+left 0 "a host that last came back on a tree outside the install"
+says "is no version of"
+laid
+ln -sfn "versions/${stood}" "${install}/current"
+left 0 "a host left down on the version it last came back on"
+says "on aaaaaaaaaaaa, the version it last came back on"
+laid
+printf 'export const a = 1;\n' > "${install}/versions/${taken}/lib/a.ts"
+printf 'export const unreached = 2;\n' > "${install}/versions/${taken}/lib/unreached.ts"
+left 0 "a host left down on the host code it last came back on"
+says "whose host code is that of aaaaaaaaaaaa"
+laid
+rm "${install}/versions/${stood}/scripts/host-reach.ts"
+left 2 "a version with no walk to say what a host loads"
+says "couldn't be told"
+laid
+rm "${install}/current"
+left 2 "an install whose current leads nowhere"
+laid
+rm "${units}/${down}.service"
+left 2 "a unit systemd can't say"
+unplaced_fall() {
+  env -u XDG_RUNTIME_DIR bash "${fell}" "${bin}/systemctl" "${install}" "${key}" \
+    "${restarts}" "${node}" "${bin}/pi-packages" "${down}"
+}
+laid
+expect 2 "a fall in an account with no runtime folder" unplaced_fall
+
+## Whether the asking is ahead of the saying, and never in its way.
+
+# What is asked first, and what says a host is down: each keeps the
+# words it was given and the failure systemd handed it.
+for program in asks tells; do
+  cat > "${bin}/${program}" << EOF
+#!${shell}
+echo "${program} \$* (\${MONITOR_SERVICE_RESULT:-nothing handed})" >> "${scratch}/order"
+[[ ! -e ${scratch}/${program}-fails ]] || exit 7
+EOF
+  chmod +x "${bin}/${program}"
+done
+# Hold a failure to the asking and then the saying, each given the
+# host's unit last and the failure as it was handed: ordered CODE WHAT
+ordered() {
+  rm -f "${scratch}/order"
+  expect "$1" "$2" env MONITOR_SERVICE_RESULT=exit-code \
+    bash "${first}" "${bin}/asks" of the swap "${bin}/tells" "${down}"
+  printf '%s\n' "asks of the swap ${down} (exit-code)" "tells ${down} (exit-code)" \
+    > "${scratch}/wanted"
+  cmp -s "${scratch}/order" "${scratch}/wanted" || {
+    echo "$2: what ran was:"
+    cat "${scratch}/order"
+    exit 1
+  }
+}
+ordered 0 "a host's failure"
+touch "${scratch}/asks-fails"
+ordered 0 "a failure whose asking fails"
+touch "${scratch}/tells-fails"
+ordered 7 "a failure whose saying fails"
+expect 64 "a failure with nothing to ask first" bash "${first}" "${bin}/tells" "${down}"
+says "takes what to ask first"

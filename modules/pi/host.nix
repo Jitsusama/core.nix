@@ -80,14 +80,7 @@ let
 
   # Says, as a notice and in the journal, that a host was left down
   # (host-down.sh says how), so it is heard of at once.
-  down = pkgs.writeShellApplication {
-    name = "pi-host-down";
-    runtimeInputs = [
-      pkgs.systemd
-      pkgs.libnotify
-    ];
-    text = builtins.readFile ./host-down.sh;
-  };
+  down = import ./host-down.nix { inherit pkgs; };
 
   # What a host's own restart waits out, as the JSON its unit names, with
   # each % doubled so systemd reads none in a probe's path as a specifier.
