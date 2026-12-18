@@ -3,8 +3,9 @@
 //! only on that end's mark, believed as a run's is, as the words
 //! this machine declares and of its asker's only the one word its
 //! row says it takes, counted among that machine's runs and held to
-//! their bounds; and where a person works it runs as any act a
-//! link's end hands on.
+//! their bounds, and only where its row says a machine beside may
+//! ask it; and where a person works it runs as any act a link's end
+//! hands on.
 //!
 //! The harm: a session on one worker machine asks another for the
 //! review rounds it holds, by an act both declare, and every such
@@ -54,9 +55,10 @@ fn declares_rows(link: &Shared<Memory>, rows: &Value) {
     fs::write(&link.declared, said.to_string()).expect("its acts are declared");
 }
 
-/// Has skiff declare [`ACT`] as the words `runs`.
+/// Has skiff declare [`ACT`] as the words `runs`, for a machine
+/// beside it to ask too.
 fn declares_it_runs(link: &Shared<Memory>, runs: &Value) {
-    declares_rows(link, &json!({ACT: {"runs": runs}}));
+    declares_rows(link, &json!({ACT: {"runs": runs, "beside": true}}));
 }
 
 // The act is this machine's own program, so the mark a run beside
@@ -69,7 +71,7 @@ fn declares_it_runs(link: &Shared<Memory>, runs: &Value) {
 async fn where_no_person_works_a_node_runs_the_act_its_links_end_let_a_machine_beside_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
-    declares_the_act(&link);
+    declares_it_runs(&link, &json!([stored("printf"), "skiff ran"]));
     let before = crate::lines::said().len();
     let (on, said) = (link.run(handed_on(BESIDE)).await).expect("skiff runs it");
     let (out, ended) = heard(said).await;
@@ -247,11 +249,12 @@ async fn a_machine_besides_act_that_says_more_than_its_mark_covers_runs_nothing(
 async fn a_machine_besides_act_is_handed_only_the_word_its_row_says_it_takes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
+    let takes = json!({"https": ["pages.example"]});
     declares_rows(
         &link,
         &json!({
-            ACT: {"runs": [stored("printf"), "%s"], "takes": {"https": ["pages.example"]}},
-            "says-more": {"runs": [stored("printf"), "ran"]},
+            ACT: {"runs": [stored("printf"), "%s"], "takes": takes, "beside": true},
+            "says-more": {"runs": [stored("printf"), "ran"], "beside": true},
         }),
     );
     let page = "https://pages.example/rounds";
@@ -292,6 +295,66 @@ async fn a_machine_besides_act_is_handed_only_the_word_its_row_says_it_takes() {
         (on.as_str(), String::from_utf8_lossy(&out).as_ref(), ended),
         ("skiff", page, Ran::Exited(0)),
         "a word on a host its row names is handed the program as its last"
+    );
+    says_beside_in_time(&link, &json!({"ran": 1})).await;
+}
+
+// The declaration alone is no grant to a machine beside: any session
+// there asks in its machine's name, so an act runs for one only
+// where its row says a machine beside may ask it. A row that leaves
+// the word out, or says it may not, runs nothing, in words that say
+// what mends it: the log keeps the refusal once and says no run of
+// it, and nothing is kept as begun or counted.
+#[tokio::test]
+async fn a_machine_besides_act_runs_only_where_its_row_says_a_machine_beside_may_ask_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_sharing(dir.path());
+    let runs = json!([stored("printf"), "skiff ran"]);
+    declares_rows(
+        &link,
+        &json!({
+            ACT: {"runs": runs, "beside": true},
+            "sets-aside": {"runs": runs},
+            "spends": {"runs": runs, "beside": false},
+        }),
+    );
+    for name in ["sets-aside", "spends"] {
+        let before = crate::lines::said().len();
+        let why = refused(&link, handed_on_with(name, None)).await;
+        assert_eq!(
+            why,
+            format!(
+                "skiff runs its act {name} for no machine beside it, and wren is one, so \
+                 nothing is run. What mends it is its row saying \"beside\": true, in \
+                 skiff's configuration, which is for whoever keeps skiff to bring about. \
+                 No ask from a machine beside skiff runs {name} there until then: a \
+                 session that meets this tells its orchestrator, as a finding"
+            ),
+            "a row that doesn't say a machine beside may ask it runs nothing for one"
+        );
+        let said = crate::lines::said();
+        let of_it: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains(&format!("act {name} ")))
+            .collect();
+        assert_eq!(
+            of_it,
+            [&format!("a run is refused: {why}")],
+            "the log keeps the refusal once, and no line that it ran"
+        );
+    }
+    assert!(
+        acts_begun(&link).is_empty(),
+        "nothing is kept as begun: {:?}",
+        acts_begun(&link)
+    );
+    assert_eq!(says_beside(&link), Value::Null, "and none was counted");
+    let (on, said) = (link.run(handed_on(BESIDE)).await).expect("skiff runs it");
+    let (out, ended) = heard(said).await;
+    assert_eq!(
+        (on.as_str(), String::from_utf8_lossy(&out).as_ref(), ended),
+        ("skiff", "skiff ran", Ran::Exited(0)),
+        "the row that says so runs for the machine beside"
     );
     says_beside_in_time(&link, &json!({"ran": 1})).await;
 }

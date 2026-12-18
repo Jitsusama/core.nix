@@ -143,8 +143,8 @@ fn a_row_left_out_for_a_key_no_row_holds_is_told_typed_within_s_among_those_one_
     assert!(
         why.contains(
             "its row holds the key \"typed_within\", and a row holds \"runs\", \"does\", \
-             \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
-             \"most_a_line\" and no other"
+             \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\", \
+             \"most_a_line\" and \"beside\" and no other"
         ),
         "{why}"
     );

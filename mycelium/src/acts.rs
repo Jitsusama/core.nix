@@ -714,4 +714,36 @@ mod tests {
             "an ask refused holds no name as running: {unheld:?}"
         );
     }
+
+    // A row says whether a machine beside may ask its act (`beside`),
+    // as true or false: either is read as an act, with the words it
+    // runs, and the key in any other shape makes the row no act, so
+    // none is read as one such a machine may ask.
+    #[test]
+    fn a_row_that_says_whether_a_machine_beside_may_ask_it_is_read_as_an_act() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "reads-rounds": {"runs": ["/bin/true"], "beside": true},
+                "says-no": {"runs": ["/bin/true"], "beside": false},
+                "says-yes": {"runs": ["/bin/true"], "beside": "yes"},
+            }),
+        );
+        let runs = vec!["/bin/true".to_owned()];
+        for name in ["reads-rounds", "says-no"] {
+            assert_eq!(
+                words(&file, name, &declarers(), "kestrel"),
+                Ok(runs.clone()),
+                "{name}: a row that says the key as true or false is read as an act"
+            );
+        }
+        let unread = words(&file, "says-yes", &declarers(), "kestrel");
+        assert!(
+            unread
+                .as_ref()
+                .is_err_and(|why| why.starts_with("kestrel declares no act named says-yes")),
+            "a row whose `beside` is no true or false is no act: {unread:?}"
+        );
+    }
 }
