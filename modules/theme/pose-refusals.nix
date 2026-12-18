@@ -242,6 +242,25 @@ let
       underPast = 1;
     };
   };
+  # The same four, the two past the line each lain by a pixel: the one
+  # lit less is held by it, the one lit more refused as before.
+  sizedLain = poseFaults {
+    sitting = "small";
+    walkedFrom = null;
+    poses = [
+      "atLine"
+      "pastLine"
+      "underAt"
+      "underPast"
+    ];
+    strides = drawnWalk;
+    meant = null;
+    glyphs = planted;
+    lain = {
+      pastLine = 1;
+      underPast = 1;
+    };
+  };
   sizedTight = poseFaults {
     sitting = "tight";
     walkedFrom = null;
@@ -503,6 +522,13 @@ let
       holds =
         builtins.match ''.*unlike \["underPast"[],].*'' sizedLaden.said != null
         && !lib.hasInfix ''"pastLine"'' sizedLaden.said;
+    }
+    {
+      faults = sizedLain;
+      reason = "underPast lain by the pixel it's under by held, and pastLine, lain too, refused";
+      holds =
+        builtins.match ''.*unlike \["pastLine"[],].*'' sizedLain.said != null
+        && !lib.hasInfix ''"underPast"'' sizedLain.said;
     }
     {
       faults = sizedTight;

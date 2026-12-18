@@ -1603,7 +1603,8 @@ in so many ways, timing, sizing, animation quality. Even his bag changes sizes w
 or off him."
 
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
-- Owed since 2026-12-17: timing, his holds on her beat; sizing, one sit as big as he reads
-  stood; animation quality, his set-off, his halt, and his bag carried down in sight.
+- Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
+- Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off, his
+  halt, and his bag carried down in sight.
 
 [design]: ../../docs/design.md
