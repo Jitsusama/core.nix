@@ -279,7 +279,9 @@ Pieces, so a change to one piece touches that piece's note.
     and tells them to type yes after it next says it means to end.
     On a row not confirmed at their side the ask is one question,
     whether the session may end, and only words of assent are read
-    as their yes: «go ahead» and its like may mean carry on.
+    as their yes: «go ahead» and its like may mean carry on. A
+    word of assent is read through one slip of the fingers there
+    too, so «yees» is a yes.
     The session's log keeps each with their line whole, as
     `mesh-end-hold-typed-yes` and `mesh-end-hold-typed-unread`,
     the second with why it was not read as a yes, so the judge is

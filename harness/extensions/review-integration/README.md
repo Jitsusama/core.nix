@@ -594,7 +594,9 @@ and the road, and touches no act: one they left stays left. An
 act refused still after their yes is held no more anew: its
 refusal, said once, sends the session to the person's steward
 with the act, the change, its head and the time of their line,
-and asks them nothing again. Each typed yes that
+and asks them nothing again. One they left is sent nowhere: its
+refusal says it is left, theirs to ask for in a line of their
+own, as before any yes. Each typed yes that
 met an act held leaves one entry in the session's log,
 `held-act-typed-yes`, saying what it did.
 
@@ -620,6 +622,17 @@ yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. In a
 session with no window no yes can be typed, so none is
 promised: the act waits on its row.
+
+A word of assent is read through one slip of the fingers. On
+18 December Joel typed "yees" to a merge held for his word; it
+was read as any other line, the wait ended, and the plain
+yeses he typed after it took nothing. So a word of assent with
+a letter typed more than once ("yees", "yesss"), one left out
+("definitly") or two neighbours changed round ("yse") is that
+word. A slip that is a word of its own is none ("approve" is
+an order, "up" is no "yup"), nor is a word two slips away,
+and no slip of one says no. Only the words that assent alone
+are read so: a saying ("go ahead") is read as it is spelled.
 
 A session that no longer wants an act it holds takes it back
 itself. On 16 December six sessions held rows asking for a yes

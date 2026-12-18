@@ -322,9 +322,11 @@ in
   # ruling, 2026-12-18), as modules/quickshell/tests/heard-of.qml holds
   # HeardOf.js to in Qt's own engine, over the launcher's own vocabulary, so
   # each sentence is held beside what makes it true (Y2YBTS, 2026-12-18). Words
-  # laid back are kept as typed, which tests/drafts.qml holds launcher/Drafts.js
-  # to (a-talks-words-outlive-the-shell), and the launcher keeps them in its
-  # field on niri (an-agents-return-does-its-harmless-act-on-niri).
+  # laid back are kept as typed, and stand with no row once their session's is
+  # gone, which tests/drafts.qml holds launcher/Drafts.js to
+  # (a-talks-words-outlive-the-shell), and the launcher keeps them in its field
+  # and stands them on a row of their own on niri
+  # (an-agents-return-does-its-harmless-act-on-niri).
   a-far-session-loses-no-words =
     let
       qt = pkgs.qt6.qtdeclarative;

@@ -4,7 +4,10 @@
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
 //! from the talk's first word (`portal::record`), and goes on writing
-//! as the session's log grows, until its terminal goes.
+//! as the session's log grows, until its terminal goes. Of a
+//! session a node follows it writes too each line the model has
+//! ended of the message it is writing, before the log holds the
+//! message (`portal::record::talk::Writing`).
 //!
 //! The portal runs it for `:Record`, on a pseudo-terminal of the
 //! window's own in the place of the cell shown, as it runs the words
@@ -90,7 +93,7 @@ use std::time::Duration;
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
 use portal::journal::{self, Journal, Recorded};
-use portal::record::talk::{Before, Said, Talk, Why};
+use portal::record::talk::{Before, Said, Talk, Why, Writing};
 use portal::record::{Inks, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
@@ -358,6 +361,10 @@ impl Read {
             Said::Earlier(stretch) => Some(stretch.before),
             // A page asks for no entry whole, and hears of none.
             Said::Gained(_) | Said::Whole(_) | Said::Withheld { .. } => None,
+            Said::Writing(writing) => {
+                says.writes(*writing != Writing::Gone);
+                None
+            }
             Said::Resumed => {
                 self.stopped = None;
                 None

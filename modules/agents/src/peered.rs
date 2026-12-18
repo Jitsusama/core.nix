@@ -15,7 +15,6 @@ use serde_json::{Value, json};
 use crate::acts;
 use crate::asker;
 use crate::by_page;
-use crate::called::Held;
 use crate::clock;
 use crate::named;
 use crate::offers;
@@ -53,8 +52,8 @@ pub struct Presses {
     /// Whether a connection is a portal's: asker/keyed.rs's `a_portal`.
     pub portal: Proof,
     /// What rehearsals ask, which only a hand shown to be none of
-    /// those three answers (wants/rehearsed.rs).
-    pub rehearsals: Wants,
+    /// those three answers, beside what he is asked (wants/rehearsed.rs).
+    pub rehearsals: rehearsed::Asks,
 }
 
 impl Presses {
@@ -67,13 +66,15 @@ impl Presses {
             shell: asker::the_shell,
             sites: asker::the_sites,
             portal: asker::keyed::a_portal,
-            rehearsals: Wants::default(),
+            rehearsals: rehearsed::Asks::default(),
         }
     }
 
-    /// These, a hand's answer found among the asks `rehearsals` holds.
+    /// These, a hand's answer found among the asks `rehearsals` holds
+    /// and told from an answer to what `his` hold.
     #[must_use]
-    pub fn rehearsing(self, rehearsals: Wants) -> Self {
+    pub fn rehearsing(self, rehearsals: Wants, his: Wants) -> Self {
+        let rehearsals = rehearsed::Asks::of(rehearsals, his);
         Self { rehearsals, ..self }
     }
 }
@@ -323,9 +324,8 @@ impl Pace {
 /// shell hears it, and its told before that's answered, until the shell
 /// says it told Joel its end (starts.rs), so neither a restart of the
 /// shell nor one of this daemon ends it untold or tells it twice. The
-/// loop is told each change, to serve the starts' records anew. A start's
-/// answer says what the machine it began on is `called` (called.rs), kept
-/// with its end. A press
+/// loop is told each change, to serve the starts' records anew, a start's
+/// answer and its kept end saying its machine as `called` (called.rs). A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
 /// says a key of his made it ([`pressed_on`]), as a page's where the
@@ -343,7 +343,7 @@ pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
-    (told, reads, called): (mpsc::Sender<Heard>, Reads, Held),
+    (told, reads, called): (mpsc::Sender<Heard>, Reads, crate::called::Held),
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
     line: Option<Vec<String>>,
