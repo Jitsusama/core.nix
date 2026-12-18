@@ -42,8 +42,8 @@
  * A wait reads the tray's records and nothing of the session that
  * began it, and names its cell by the address it had then, so it
  * outlives a reload that replaces the session's peer. A move carries
- * it as the time it ends at, its cell and what was read, and the
- * process that takes the session up waits on from there, as does the
+ * it as the time it ends at, the seconds asked, its cell and what was
+ * read, and the process that takes the session up waits on, as does the
  * pi a room's seat or a park watch starts again (restart-carries.ts).
  * A want its node takes anew there is word only where a unit holds
  * something other than the wait had read (sense-carried.ts).
@@ -109,7 +109,12 @@ import {
 	READ_AGAIN_MS,
 } from "./sense-judged.ts";
 import {
+	askedIn,
+	type Laid,
+	LOOK_YOURSELF,
 	namedWait,
+	noWord,
+	READ_INSTEAD,
 	refusedSaysRead,
 	refusedWayOn,
 	WAIT_AGAIN,
@@ -150,6 +155,8 @@ export interface SenseState extends HeldBackSaid, Reading {
 export interface Waiting {
 	readonly tray: Tray;
 	readonly state: SenseState;
+	/** The seconds the wait was asked for, and whether it was taken up. */
+	readonly laid?: Laid;
 	readonly now?: () => Date;
 	/** Let `ms` pass, or less once `signal` fires; a test passes none. */
 	readonly pause?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -179,6 +186,8 @@ interface CarriedWait extends CarriedWork {
 	readonly kind: typeof SENSE_WAIT_WORK;
 	/** When it ends, or its hour does, in milliseconds since the epoch. */
 	readonly until: number;
+	/** The seconds its cell asked it for, where it named a time. */
+	readonly asked?: number;
 	/** Its cell named no time: it waits on past `until`, hour by hour. */
 	readonly still?: true;
 	/** The address of the cell that waits. */
@@ -203,14 +212,6 @@ const AWAY_MOST = 5;
 /** The most reads one wait makes in a node's place: an hour's, and the failed ones. */
 const READS_MOST =
 	Math.ceil((WAIT_MOST_SECONDS * 1000) / READ_AGAIN_MS) + AWAY_MOST + 1;
-
-/** What a wait that read in its node's place says beside what it came to. */
-const READ_INSTEAD =
-	" This machine's node keeps the tray and can't wait on it yet, so the tray was read every quarter minute in its place.";
-
-/** What a cell does while no tray answers on its machine. */
-const LOOK_YOURSELF =
-	"Until one does, no word of it will come: read what it names yourself, as review_see checks with watch does for a change's checks.";
 
 const refused = (text: string) => answer(`⊘ ${text}`);
 
@@ -459,6 +460,7 @@ function carryOf(
 					kind: SENSE_WAIT_WORK,
 					until: still ? clock(at).getTime() + WAIT_MOST_SECONDS * 1000 : until,
 					...(still ? { still } : {}),
+					...(at.laid?.asked ? { asked: at.laid.asked } : {}),
 					cell,
 					...(here ? { seen: { ...state.seen } } : {}),
 					...stoodOf(state),
@@ -489,13 +491,6 @@ function unread(tray: {
 function wordOf(records: readonly Sensed[], passed: number): Outcome {
 	return {
 		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${WAIT_AGAIN}${refusedSaysRead(records)}`,
-	};
-}
-
-/** What a wait says when its time passed with nothing to say. */
-function noWord(seconds: number, passed: number): Outcome {
-	return {
-		summary: `No word in ${seconds} seconds of what this cell wants. Its senses still stand: carry on, or wait again with mesh_sense; leave seconds out and the wait stands until word comes, its time passing starting no turn.${passedOver(passed)}`,
 	};
 }
 
@@ -549,7 +544,7 @@ async function wordByReading(
 		read = await tray.read(undefined, by.signal);
 		if (by.signal.aborted) return undefined;
 	}
-	return told(noWord(by.seconds, passed));
+	return told(noWord(by.seconds, passed, waiting.laid));
 }
 
 /**
@@ -564,7 +559,7 @@ async function wordBy(
 	still: boolean,
 	signal: AbortSignal,
 ): Promise<Outcome | undefined> {
-	const { tray, state } = waiting;
+	const { tray, state, laid } = waiting;
 	const pause = waiting.pause ?? letPass;
 	const now = () => clock(waiting).getTime();
 	const left = () =>
@@ -631,7 +626,7 @@ async function wordBy(
 		const word = readNow(state, records, false);
 		if (word.length > 0) return wordOf(word, passed);
 		// Nothing printed is the time passing, as the tray's command says.
-		if (changed.last === undefined) return noWord(seconds, passed);
+		if (changed.last === undefined) return noWord(seconds, passed, laid);
 		if (changed.last <= after) {
 			return {
 				summary: `The wait ended on records the tray had already been asked past (${after}), so it can't be waited on as it stands. This cell's senses still stand; read them with mesh_sense read.`,
@@ -639,7 +634,7 @@ async function wordBy(
 			};
 		}
 		after = changed.last;
-		if (left() < 1) return noWord(seconds, passed);
+		if (left() < 1) return noWord(seconds, passed, laid);
 	}
 	return {
 		summary: `The tray answered ${ASKS_MOST} times with records that say nothing of what this cell wants, so the wait ended. Its senses still stand; read them with mesh_sense read.`,
@@ -711,9 +706,10 @@ function wait(at: Local, params: SenseParams, sensing: Sensing): Answer {
 	}
 	const until = clock(sensing).getTime() + seconds * 1000;
 	let armed: Armed | undefined;
+	const asks = still ? sensing : { ...sensing, laid: { asked: seconds } };
 	const job = sensing.hold?.(
 		`word of ${count(senses.length, "sense")}`,
-		carryOf(sensing, until, still, at.peer.signature, () => armed),
+		carryOf(asks, until, still, at.peer.signature, () => armed),
 	);
 	if (job === undefined) {
 		return answer(
@@ -768,12 +764,13 @@ export function takeUpWait(
 	waiting.state.stood = stoodIn(work.stood);
 	waiting.state.own = ownIn(work.own);
 	const still = work.still === true;
+	const laid = { asked: askedIn(work.asked), taken: true } as const;
 	let armed: Armed | undefined;
 	return {
-		carry: carryOf(waiting, until, still, cell, () => armed),
+		carry: carryOf({ ...waiting, laid }, until, still, cell, () => armed),
 		start: (job) => {
 			const tray = patientAtFirst(waiting);
-			armed = arm({ ...waiting, tray }, job, until, still);
+			armed = arm({ ...waiting, tray, laid }, job, until, still);
 		},
 	};
 }

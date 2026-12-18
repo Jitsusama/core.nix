@@ -99,6 +99,11 @@ its node allows, is cut to that and its answer says so, since a
 wait that ended at the hour woke its session a moment after the
 model's cache of it had gone, to write its whole context again
 ([`extensions/mesh-workflow/tools/sense-words.ts`](../tools/sense-words.ts)).
+A move or a start again carries the seconds it was asked for, and
+it ends when it was first due: its time passing then says those
+seconds and how long ago the session started again, never only the
+seconds left as it was taken up, which read as a wait cut short
+(`noWord`, in the same file).
 A wait keeps, for each want it has read, what each unit held in the
 fields the want asks of, as a digest, and a move or a start again
 carries that with it. A node that takes a want anew, as after its
