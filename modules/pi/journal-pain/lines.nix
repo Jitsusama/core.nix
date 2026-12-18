@@ -31,6 +31,19 @@
 # program's that opens the same and goes on in words it was sent can
 # quote every word the row looks for, and is told apart by those.
 #
+# A program that colours what it writes, as the shell of windows does,
+# has its every line kept by the journal as bytes, and its logger opens
+# each with words of its own that no source of the program says. Such a
+# line is read with its colours taken out, and a row of such a program
+# gives those words as `logged`: the line opens with them and then as
+# the row's opening says, so a line of the program's that only quotes
+# the row's words, as the shell quotes what a session said, is not the
+# row's. What a logger writes is held by nothing, as a row's process,
+# unit and slice are not: reworded, the row reads no line with every
+# check green. Every opening and word of every row is plain letters,
+# held by checks.nix: one that is not would never be heard in a line
+# kept as bytes.
+#
 # A row marked `counted` is a line its program writes only once it has
 # counted the thing to a bar of its own, so the one line is the pain and
 # the count is told so: it is sore at that line, where five would never
@@ -128,5 +141,28 @@
     lacks = [ " failed: " ];
     kind = "failed";
     words = "A link stayed down while another stood";
+  }
+  {
+    # An ask the agents daemon serves stood on no row of the person's
+    # list for ninety seconds, said by the shell once an ask, with the
+    # ask's session and kind after the words. Before this the standing
+    # watch alone found a row left off the list. It is met, not
+    # counted, so five in a day are sore.
+    #
+    # Known wrong: the daemon may still serve an ask its session let go,
+    # and the shell then says this line of the daemon's lag. It is said
+    # once an ask by each shell, so one ask left off through five starts
+    # of the shell in a day is sore by itself. A line's end inside words
+    # the shell quotes would begin a line of the quoted words' own.
+    program = "ask-life";
+    comm = ".quickshell-wra";
+    unit = "quickshell";
+    slice = "session";
+    said = ../../quickshell/launcher/AskLife.js;
+    logged = "  INFO qml: ";
+    opens = "Now: an ask the agents daemon serves ";
+    holds = [ "stood on no row of his list, of " ];
+    kind = "failed";
+    words = "An ask the agents daemon served stood on no row of the person's list";
   }
 ]

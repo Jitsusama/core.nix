@@ -998,14 +998,13 @@ pub async fn run(
     shares: Option<Places>,
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
-    let pace = share_pace::given();
     // An end's state is the most a link holds, so it is kept apart from
     // whatever runs the link rather than inside that future.
     Box::pin(run_paced(
         store,
         membership,
         connection,
-        (shares, pace),
+        (shares, share_pace::given()),
         (starting, None),
     ))
     .await
@@ -1471,7 +1470,7 @@ async fn run_paced<S: Store>(
         next_ask: 0,
         exchange,
         gates,
-        outbox: outbox::Outbox::new(pace, &other.machine),
+        outbox: outbox::Outbox::new(pace, &other.machine).of_a_worker(worker),
         other: other.machine.clone(),
         said: other,
         reach,
@@ -7776,6 +7775,7 @@ mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
     mod beside_one_node;
+    mod carried_first;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;

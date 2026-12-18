@@ -24,6 +24,11 @@ pub const NAME_MOST: usize = 64;
 /// number a part's file is named by.
 pub const PARTS_MOST: u64 = 9999;
 
+/// What follows its name in the file an act handed its asker
+/// ([`Part::handed`]): `<name>.handed`, beside a session's
+/// `<session>.scratch.<n>.tar`.
+pub const HANDED: &str = ".handed";
+
 /// One part of a session's scratch, as its sender names it: the first
 /// line of a stream, and the first of each part after. It names no
 /// path: where the part lies is the landing end's to choose.
@@ -32,9 +37,11 @@ pub const PARTS_MOST: u64 = 9999;
 pub struct Part {
     /// The quest the session works on, by its id.
     pub quest: String,
-    /// The session, by its id.
+    /// The session, by its id; for a file an act handed its asker,
+    /// which is no session's, the name it was handed by.
     pub session: String,
-    /// The part's file, a bare name: `<session>.scratch.<n>.tar`.
+    /// The part's file, a bare name: `<session>.scratch.<n>.tar`, or
+    /// a handed file's `<name>.handed`.
     pub file: String,
     /// How many bytes the part holds.
     pub bytes: u64,
@@ -251,15 +258,18 @@ fn numbers_a_part(n: &str) -> bool {
 }
 
 /// Whether `name` is a part's own, laid or staged: some session's
-/// `<session>.scratch.<n>.tar`, or that with `.partial` after it. A
-/// folder of parts lies in a scratch its sessions write, so what the
-/// landing end takes away there is a file so named and nothing else.
+/// `<session>.scratch.<n>.tar` or a handed file's `<name>.handed`,
+/// or either with `.partial` after it. A folder of parts lies in a
+/// scratch its sessions write, so what the landing end takes away
+/// there is a file so named and nothing else.
 #[must_use]
 pub fn names_a_part(name: &str) -> bool {
     let laid = name.strip_suffix(".partial").unwrap_or(name);
-    laid.strip_suffix(".tar")
+    let numbered = laid
+        .strip_suffix(".tar")
         .and_then(|rest| rest.rsplit_once(".scratch."))
-        .is_some_and(|(session, n)| is_name(session) && numbers_a_part(n))
+        .is_some_and(|(session, n)| is_name(session) && numbers_a_part(n));
+    numbered || laid.strip_suffix(HANDED).is_some_and(is_name)
 }
 
 impl Part {
@@ -267,7 +277,8 @@ impl Part {
     /// quest and the session plain names, the file the session's
     /// `<session>.scratch.<n>.tar` with `n` from 1 to [`PARTS_MOST`]
     /// written with no leading zero, the sum a SHA-256, and no more
-    /// bytes in the part than in all the parts.
+    /// bytes in the part than in all the parts; or the one file an
+    /// act handed ([`Self::handed`]), which is all its parts.
     #[must_use]
     pub fn shaped(&self) -> bool {
         let numbered = self
@@ -278,8 +289,15 @@ impl Part {
             .is_some_and(numbers_a_part);
         is_name(&self.quest)
             && is_name(&self.session)
-            && numbered
             && is_sum(&self.sha256)
-            && self.bytes <= self.sum
+            && ((numbered && self.bytes <= self.sum) || (self.handed() && self.bytes == self.sum))
+    }
+
+    /// Whether the part is a file an act handed its asker and no
+    /// session's: its file is the name it was handed by, which its
+    /// `session` holds, with [`HANDED`] after it.
+    #[must_use]
+    pub fn handed(&self) -> bool {
+        self.file.strip_suffix(HANDED) == Some(self.session.as_str())
     }
 }
