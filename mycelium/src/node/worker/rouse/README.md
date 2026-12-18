@@ -2,6 +2,9 @@
 
 What `../rouse.rs` keeps apart from itself for its length:
 
+- `claimed.rs`: a parked hold its node claimed for a carry, as a
+  look reads it. One file beside the hold says so, and a look that
+  finds it writes that hold no wake and settles nothing for it.
 - `read.rs`: how a node takes the lines it read among those its
   store holds. Which it keeps to judge against its seats, and when
   each is held to have reached its room.
