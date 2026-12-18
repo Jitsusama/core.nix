@@ -110,16 +110,15 @@ sandbox its hour-long tokens.
 - **`quest-folders.ts`**: the folders a session's hypha keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
   its temporary folder where those lie apart from the scratches, and
-  those a fenced command's direnv trusts an `.envrc` in; and the
-  scratch of a run a caller outside pi hands a folder, which is the
-  one that folder lies in where its `TMPDIR` names none.
+  those a fenced command's direnv trusts an `.envrc` in.
 - **`scratches-root.ts`**: where the hyphae's scratches lie as a
   sandbox reads it, resting on no variable a caller may leave out:
   the store `PI_QUEST_WORKSPACES` names, else a cloud room's own in
   its node's cache, by the machine's layout, else the cache folder's;
   and the stores it keeps whole since it reads another as its root,
   a room's own under a caller that named another and the cache's
-  under one that named none there.
+  under one that named none there, each only where a folder itself,
+  no link, stands at its name.
 - **`sandbox-files.ts`**: the check `sandbox-file-interceptor` holds
   pi's own file tools to, under either sandbox.
 - **`session-file-fence.ts`**: that check asked for a session, with

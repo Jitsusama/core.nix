@@ -28,16 +28,15 @@
  * realm's messages and sessions (ISXEG8, 16 November).
  *
  * The folder is where the command runs and what it may write, the
- * working directory when none is named; one in a hypha's scratch makes
- * that scratch the run's own where `TMPDIR` names none (`handedScratch`).
- * One that is the home folder, holds it, or holds its repository's git
- * folder is refused, since its writes would reach what runs outside
- * later. So is one inside a path the fence hides or keeps read-only,
- * but the work broker's trees: the folder is granted to the command,
- * which would reopen what the fence closed there; so is one that holds
- * such a path (unfenced-folder.ts, which strict asks too). A machine
- * without bubblewrap or landrun in the system's own profile refuses
- * too: nothing runs unfenced because the fence couldn't be laid.
+ * working directory when none is named. One that is the home folder,
+ * holds it, or holds its repository's git folder is refused, since its
+ * writes would reach what runs outside later. So is one inside a path
+ * the fence hides or keeps read-only, but the work broker's trees: the
+ * folder is granted to the command, which would reopen what the fence
+ * closed there; so is one that holds such a path (unfenced-folder.ts,
+ * which strict asks too). A machine without
+ * bubblewrap or landrun in the system's own profile refuses too: nothing
+ * runs unfenced because the fence couldn't be laid.
  *
  * Long because both kinds are laid from one place and refused by one set
  * of checks on the folder, and a file a kind would copy those checks
@@ -49,9 +48,9 @@ import { dirname, join, resolve } from "node:path";
 import { steerInboxes } from "../../mesh/worker-socket.ts";
 import { grantPlace, machineGrants } from "../sandbox/machine-grants.ts";
 import {
-	handedScratch,
 	makeScratches,
 	makeShares,
+	questScratch,
 	questTemp,
 } from "../sandbox/quest-folders.ts";
 import {
@@ -461,10 +460,10 @@ export function fenceRunText(
 	}
 	const command = ask.words.map(quoted).join(" ");
 	if (ask.kind === "fence") {
-		const run = { cwd: folder, env, handed: folder };
-		const wrap = wrapFor(sandbox, run, home, () => machine);
-		if (wrap) return { folder, text: wrap(command) };
-		return { refused: "this machine lays no fence, so nothing runs" };
+		const wrap = wrapFor(sandbox, { cwd: folder, env }, home, () => machine);
+		return wrap
+			? { folder, text: wrap(command) }
+			: { refused: "this machine lays no fence, so nothing runs" };
 	}
 	const unmade = makeSandboxFolders(home, env);
 	if (unmade) return { refused: unmade };
@@ -781,13 +780,14 @@ function macFenceText(
 	// it is kept from them below.
 	const npmrc = fenceNpmrc(home, place.env.TMPDIR);
 	const copy = npmrc === "/dev/null" ? undefined : npmrc;
-	// As on Linux (sandbox.ts): every quest's scratch, share and, where
-	// those lie apart, temporary folder read-only but the run's own, so a
-	// command can't write in another's, nor in the staging a carry keeps
-	// beside them (stage.ts), though it writes the rest of ~/.cache.
+	// As on Linux (sandbox.ts): every quest's scratch and share read-only
+	// but the session's own quest's, so a command can't write in another's,
+	// nor in the staging a carry keeps beside them (stage.ts), though the
+	// Mac's fence lets it write the rest of ~/.cache.
 	makeScratches();
-	const scratch = handedScratch(place.env.TMPDIR, folder);
+	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	// And every quest's temporary folder, where those lie apart.
 	const temp = questTemp(scratch);
 	// A broker's tree is laid from its root, whichever folder in it the
 	// run starts in, so its .git stays read-only as the fence keeps it.

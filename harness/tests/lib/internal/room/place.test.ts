@@ -270,15 +270,24 @@ describe("workDir", () => {
 describe("where a room's node keeps every hypha's scratch", () => {
 	const SCRATCHES = "/atoll/node/cache/pi/agentic-harness.pi/quest-workspace";
 
-	it("is the cache's own workspaces in the node's cache under the room's root", () => {
-		expect(roomScratches({ stands: (path) => path === SCRATCHES }, ATOLL)).toBe(
-			SCRATCHES,
-		);
+	const MARKS = [ATOLL.root, "/atoll/reef.git/objects", "/atoll/trees"];
+
+	// Whether the store stands is not asked: the folders above it lie in
+	// ground a fenced command writes, and one moved aside would have the
+	// next run read the machine as no room and keep nothing.
+	it("is the cache's own workspaces in the node's cache under the room's root, standing or not", () => {
+		expect(
+			roomScratches({ isFolder: (path) => MARKS.includes(path) }, ATOLL),
+		).toBe(SCRATCHES);
 	});
 
-	it("is nothing on a machine whose root holds no such store", () => {
-		expect(roomScratches({ stands: () => false }, ATOLL)).toBeUndefined();
-		// The suite's own layout, on the machine's own disk: no room's.
+	it.each(MARKS)("is nothing on a disk without %s", (missing) => {
+		expect(
+			roomScratches({ isFolder: (path) => path !== missing }, ATOLL),
+		).toBeUndefined();
+	});
+
+	it("is nothing by the suite's own layout, on the machine's own disk", () => {
 		expect(roomScratches()).toBeUndefined();
 	});
 });

@@ -332,27 +332,23 @@ const NODE_CACHE = ["node", "cache"] as const;
 
 /**
  * Where a room's node keeps every hypha's scratch, on a machine whose
- * layout's root holds that store: the cache's own workspaces as the
- * node's account reads them. A room's start names the store to its
- * sessions (`PI_QUEST_WORKSPACES`), and a run its node starts through
- * a launcher is handed no such word, so a sandbox reads it from here
+ * disk is a room's: the cache's own workspaces as the node's account
+ * reads them. A room's start names the store to its sessions
+ * (`PI_QUEST_WORKSPACES`), and a run its node starts through a
+ * launcher is handed no such word, so a sandbox reads it from here
  * (`../sandbox/scratches-root.ts`), whatever its caller said or left
- * out. A store that can't be read stands, so a sandbox keeps it
- * rather than reads the machine as no room. Nothing on any other
- * machine.
+ * out. The machine is told a room by its marks, as its work folder is
+ * ({@link roomWorkFolder}), and never by whether the store stands: a
+ * fenced command may move the folders above the store, which lie in
+ * ground it writes, and a run that then read the machine as no room
+ * would keep nothing. Nothing on any other machine.
  */
 export function roomScratches(
-	disk: Pick<RoomDisk, "stands"> = MACHINE_DISK,
+	disk: Pick<RoomDisk, "isFolder"> = MACHINE_DISK,
 	layout: RoomLayout = roomLayout(),
 ): string | undefined {
-	const store = join(
-		layout.root,
-		...NODE_CACHE,
-		"pi",
-		PACKAGE_DIR,
-		WORKSPACES_FOLDER,
-	);
-	return disk.stands(store) ? store : undefined;
+	if (roomWorkFolder(disk, layout) === undefined) return undefined;
+	return join(layout.root, ...NODE_CACHE, "pi", PACKAGE_DIR, WORKSPACES_FOLDER);
 }
 
 /**

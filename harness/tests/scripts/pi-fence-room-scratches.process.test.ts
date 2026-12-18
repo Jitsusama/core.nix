@@ -5,9 +5,9 @@
  * environment saying where the hyphae's scratches lie. A room keeps
  * them in its node's cache, under the room's root, and its launchers
  * hand a run no variable for it, so the fence is held here to finding
- * them by the machine's layout: a run writes the scratch it was handed,
- * by its temporary folder or by its folder, and no other hypha's, nor
- * the staging beside them, whatever its caller set or left out.
+ * them by the machine's layout: a run writes the scratch its temporary
+ * folder names and no other hypha's, nor the staging beside them,
+ * whatever its caller set or left out.
  */
 
 import { spawnSync } from "node:child_process";
@@ -16,6 +16,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -92,6 +93,10 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 			"quest-workspace",
 		);
 		mkdirSync(home, { recursive: true });
+		// What marks a machine's disk a room's: its trees folder and its
+		// bare repository's objects.
+		mkdirSync(join(room, "trees"), { recursive: true });
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
 		lay(scratches);
 		tell(room);
 	});
@@ -140,6 +145,8 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 		paths.map((path) => `touch ${path}`).join("; ");
 
 	it("writes the scratch its temporary folder names and no other hypha's, with nothing said of where they lie", () => {
+		// Scratches made before the room named its store, in the home's.
+		lay(cached);
 		const mine = join(scratches, MINE);
 		const ran = fenced(
 			mine,
@@ -147,10 +154,15 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 				join(scratches, OTHER, "probe"),
 				join(scratches, ".carrying", "probe"),
 				join(scratches, "probe"),
+				join(cached, OTHER, "probe"),
 				join(mine, "probe"),
 			),
 			{ TMPDIR: join(mine, "tmp") },
 		);
+		expect(
+			existsSync(join(cached, OTHER, "probe")),
+			"a scratch left in the home's cache",
+		).toBe(false);
 		expect(
 			existsSync(join(scratches, OTHER, "probe")),
 			`another hypha's scratch: ${ran.said}`,
@@ -163,7 +175,10 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 		expect(existsSync(join(mine, "probe")), `its own: ${ran.said}`).toBe(true);
 	});
 
-	it("writes the scratch its folder lies in where its temporary folder names none", () => {
+	// Its temporary folder alone names the scratch a run may write, as
+	// under a caller that names the store: the folder it runs in is its
+	// asker's word, and a link in one would hand it another hypha's.
+	it("writes no scratch where its temporary folder names none, the one its folder lies in included", () => {
 		const mine = join(scratches, MINE);
 		const ran = fenced(
 			join(mine, "tmp"),
@@ -173,7 +188,26 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 			existsSync(join(scratches, OTHER, "probe")),
 			`another hypha's scratch: ${ran.said}`,
 		).toBe(false);
-		expect(existsSync(join(mine, "probe")), `its own: ${ran.said}`).toBe(true);
+		expect(
+			existsSync(join(mine, "probe")),
+			`the one its folder lies in: ${ran.said}`,
+		).toBe(false);
+	});
+
+	// The folders above the store lie in ground a fenced command writes.
+	// A run that read the machine as no room once one was moved would
+	// take the home's cache as its root and keep nothing of the room's.
+	it("still reads the machine a room where the folders above its store were moved aside", () => {
+		lay(cached);
+		renameSync(dirname(scratches), join(dirname(scratches), "..", "aside"));
+		const mine = join(cached, MINE);
+		const ran = fenced(mine, touching(join(mine, "probe")), {
+			TMPDIR: join(mine, "tmp"),
+		});
+		expect(
+			existsSync(join(mine, "probe")),
+			`a scratch in the home's cache, no root on a room: ${ran.said}`,
+		).toBe(false);
 	});
 
 	it("writes no scratch of the room's where its caller says they lie elsewhere", () => {
@@ -206,7 +240,7 @@ describe.skipIf(!fenceLaid)("pi-fence on a machine laid out as a room", () => {
 	});
 
 	it("reads the home's own cache as before on a machine that is no room", () => {
-		// A root that holds no node's cache: no room's scratches stand.
+		// A root that holds no room's marks.
 		tell(join(top, "no-room"));
 		lay(cached);
 		const mine = join(cached, MINE);

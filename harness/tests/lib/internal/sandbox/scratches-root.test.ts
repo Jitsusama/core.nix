@@ -6,7 +6,14 @@
  * any caller that named another.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,14 +26,19 @@ import {
 
 describe("the scratches' root as a sandbox reads it", () => {
 	let named: string | undefined;
+	let cache: string | undefined;
 	let base = "";
 	/** A room's own store, as its node's cache holds it. */
 	let room = "";
 
 	beforeEach(() => {
 		named = process.env.PI_QUEST_WORKSPACES;
+		cache = process.env.XDG_CACHE_HOME;
 		delete process.env.PI_QUEST_WORKSPACES;
 		base = realpathSync(mkdtempSync(join(tmpdir(), "scratches-root-")));
+		// A cache of the cases' own, its store standing as a home's does.
+		process.env.XDG_CACHE_HOME = join(base, "cache");
+		mkdirSync(cacheDir("quest-workspace"), { recursive: true });
 		room = join(base, "node", "cache", "quest-workspace");
 		mkdirSync(room, { recursive: true });
 	});
@@ -34,6 +46,8 @@ describe("the scratches' root as a sandbox reads it", () => {
 	afterEach(() => {
 		if (named === undefined) delete process.env.PI_QUEST_WORKSPACES;
 		else process.env.PI_QUEST_WORKSPACES = named;
+		if (cache === undefined) delete process.env.XDG_CACHE_HOME;
+		else process.env.XDG_CACHE_HOME = cache;
 		rmSync(base, { recursive: true, force: true });
 	});
 
@@ -72,6 +86,7 @@ describe("the scratches' root as a sandbox reads it", () => {
 			expect(scratchesKeptWhole(room)).toEqual([room]);
 		});
 
+		// Kept whole, the session's own root would be bound read-only last.
 		it("are none where the caller names the room's own, as written or through a link", () => {
 			process.env.PI_QUEST_WORKSPACES = room;
 			expect(scratchesKeptWhole(room), "as written").toEqual([]);
@@ -79,6 +94,29 @@ describe("the scratches' root as a sandbox reads it", () => {
 			expect(scratchesKeptWhole(room), "with a slash after").toEqual([]);
 			process.env.PI_QUEST_WORKSPACES = join(room, "..", "quest-workspace");
 			expect(scratchesKeptWhole(room), "by another spelling").toEqual([]);
+			symlinkSync(room, join(base, "linked"));
+			process.env.PI_QUEST_WORKSPACES = join(base, "linked");
+			expect(scratchesKeptWhole(room), "through a link").toEqual([]);
+		});
+
+		// The cache's name lies in ground a fenced command writes: a link
+		// planted there, followed, would have a later run bind whatever it
+		// led to read-only over what its fence had emptied.
+		it("are nothing where a link stands at a store's own name, wherever it leads", () => {
+			const planted = join(base, "planted");
+			mkdirSync(planted);
+			rmSync(cacheDir("quest-workspace"), { recursive: true });
+			symlinkSync(planted, cacheDir("quest-workspace"));
+			expect(scratchesKeptWhole(room), "the cache's").toEqual([]);
+			renameSync(room, join(base, "moved"));
+			symlinkSync(planted, room);
+			process.env.PI_QUEST_WORKSPACES = join(base, "named");
+			expect(scratchesKeptWhole(room), "the room's").toEqual([]);
+		});
+
+		it("are nothing where no folder stands at a store's name", () => {
+			rmSync(cacheDir("quest-workspace"), { recursive: true });
+			expect(scratchesKeptWhole(room)).toEqual([]);
 		});
 
 		// Scratches made before a room named its store still lie in the

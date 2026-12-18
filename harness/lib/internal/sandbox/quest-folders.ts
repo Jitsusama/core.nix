@@ -83,44 +83,7 @@ export function questScratch(
 ): { root: string; own?: string } {
 	const top = real(root);
 	const roots = [top, resolve(root), ...(temps ? [resolve(temps)] : [])];
-	return ownScratch(
-		top,
-		temporary ? questNamed(resolve(temporary), roots) : "",
-	);
-}
-
-/**
- * The scratches' root, and the scratch a run that a caller outside pi
- * hands a folder may write, as `pi-fence` is asked: the one its
- * `TMPDIR` names ({@link questScratch}), else the one `handed`, the
- * folder it runs in, lies in as written, so a run started in a
- * hypha's scratch with no word of its temporary folder still writes
- * it, and no other's. A session's own commands are never read so: the
- * folder one stands in is where it was started, not a scratch handed
- * to it.
- */
-export function handedScratch(
-	temporary: string | undefined,
-	handed: string | undefined,
-	root: string = scratchesRoot(),
-): { root: string; own?: string } {
-	const named = questScratch(temporary, root);
-	if (named.own !== undefined || handed === undefined) return named;
-	return ownScratch(
-		named.root,
-		questIn(resolve(handed), [named.root, resolve(root)]),
-	);
-}
-
-/**
- * The root `top` with the scratch of `quest` in it as the own, where
- * a folder itself stands there and the name is a quest's: none where
- * it is empty or starts with a dot.
- */
-function ownScratch(
-	top: string,
-	quest: string,
-): { root: string; own?: string } {
+	const quest = temporary ? questNamed(resolve(temporary), roots) : "";
 	if (quest === "" || quest.startsWith(".")) return { root: top };
 	const own = join(top, quest);
 	return isFolderItself(own) ? { root: top, own } : { root: top };
@@ -136,11 +99,6 @@ function questNamed(written: string, roots: readonly string[]): string {
 	if (name.startsWith(TEMP_LINK_PREFIX)) {
 		return name.slice(TEMP_LINK_PREFIX.length);
 	}
-	return questIn(written, roots);
-}
-
-/** The quest in whose folder under one of `roots` `written` lies, or nothing. */
-function questIn(written: string, roots: readonly string[]): string {
 	for (const scratches of new Set(roots)) {
 		const at = relative(scratches, written);
 		const first = at.split(sep)[0] ?? "";
