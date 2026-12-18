@@ -212,7 +212,11 @@ fn a_file_the_tests_speak_for_that_git_cant_join_or_main_moved_since_lets_no_hea
     let again = "one\ntwo\nthree\nmain's again\nfive\nmain's\n";
     fs::write(two.repo.join("harness/data/list.txt"), again).unwrap();
     let later = rewrote(&two.repo, again);
-    let folder = laid("tests-past-both", &two.head, &left(&two, &two.main, Some(2)));
+    let folder = laid(
+        "tests-past-both",
+        &two.head,
+        &left(&two, &two.main, Some(2)),
+    );
     let since = lets(&two.repo, &two.head, &later, Some(&folder));
     fs::remove_dir_all(&folder).unwrap();
     fs::remove_dir_all(&two.repo).unwrap();
