@@ -11,8 +11,9 @@
   `nourishes` to, or that keeps `draws` or `fuses` to such a hypha, naming the tie, lists with
   the dormant one whose carrier's cell is dormant, and holds nothing by a tie to a hypha no
   cell is on;
-  holds for half an hour the quest of a cell that went out of reach, and nothing by one its
-  node says parked or one out of reach since more than ten minutes ahead of the clock; lists
+  holds for half an hour the quest of a cell that went out of reach, lists with the dormant
+  for that half hour one that parked before it did, and holds nothing by one its node says
+  parked otherwise or one out of reach since more than ten minutes ahead of the clock; lists
   apart one its owner put down, and counts by its id one whose documents stay home; lists
   what a quest that ended left unticked, ten lines of it, until a word settles it or while
   the taker named sleeps, lists last each one a word settles with that word, and shows a word
