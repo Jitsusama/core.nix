@@ -181,12 +181,11 @@ PanelWindow {
             readonly property rect capital: capitalInk.tightBoundingRect
             readonly property rect glyph: glyphInk.tightBoundingRect
             readonly property rect words: wordsInk.tightBoundingRect
-            // Where the line's baseline rests: its capitals centred in it,
-            // so what rounding its height leaves is shared above and below.
+            // Its baseline and its height are a meter's (Meter.qml): the
+            // capitals centred in a line a whole number of pixels tall.
             readonly property real rests: (height + capital.height) / 2
 
             width: parent.width
-            // A whole number of pixels tall, so the frame's bottom is set.
             height: 2 * Theme.space.rung.inset + Math.round(capital.height)
 
             Text {
