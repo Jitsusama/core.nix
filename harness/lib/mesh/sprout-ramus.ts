@@ -22,7 +22,20 @@
  * it says nothing either way, since a node may refuse after the start
  * was asked of the lane's machine, where a session may have begun and
  * the hypha stays given.
+ *
+ * The clause is read only where it closes the refusal's opening, the
+ * words before its first colon, which are the asked node's own: what
+ * follows may relay another machine's words, and none of those may
+ * decide that a ramus is taken back and the piece started again. A
+ * machine that writes the whole of a refusal can still say it; a mark
+ * on the wire is what ends that.
+ *
+ * One refusal in the clause is no reason to start the piece another
+ * way: the ramus named is extended by a session already, so the piece
+ * is in work.
  */
+
+import type { RunProgram } from "./run-program.ts";
 
 /** The flag mycelium takes the hypha a sprout's session extends by. */
 const QUEST_FLAG = "--quest";
@@ -65,12 +78,47 @@ export const TAKES_NO_HYPHA =
 	"this machine's mycelium is from before a sprout could name the hypha its session extends and ask that it be given, so nothing was asked and nothing began";
 
 /**
- * The clause a node's refusal holds where it refused before anything
- * began, as mycelium writes it. No key of the answer says so yet, so
- * these words, whole and exact, are read in its place and nothing
- * else of the sentence is.
+ * How long mycelium is given to say what a sprout takes: it reads no
+ * socket for it, so it answers at once or not at all.
  */
-const NOTHING_BEGAN = "so nothing was started: ";
+const HELP_WAIT_MS = 5_000;
+
+/**
+ * Whether this machine's mycelium says a sprout takes the word that
+ * asks a hypha be given, by what it prints of a sprout's own words,
+ * run from `cwd`. Asked before a ramus is germinated, so a machine
+ * from before the word germinates none only to regress it. Where it
+ * prints nothing to read, it is taken to: its parser then refuses the
+ * word itself, and the same piece starts as a cell of its own.
+ */
+export async function givesOnASprout(
+	run: RunProgram,
+	cwd: string,
+): Promise<boolean> {
+	const ran = await run("mycelium", ["sprout", "--help"], {
+		cwd,
+		timeoutMs: HELP_WAIT_MS,
+	});
+	if (ran.code !== 0 || !ran.stdout.includes(QUEST_FLAG)) return true;
+	return ran.stdout.includes(GIVE_FLAG);
+}
+
+/**
+ * The clause a node's refusal holds where it refused before anything
+ * began, as mycelium writes it, closing the refusal's opening. No key
+ * of the answer says so yet, so these words, whole and exact, are
+ * read in its place.
+ */
+const NOTHING_BEGAN = "so nothing was started";
+
+/**
+ * The opening of a refusal, the words before its first colon, where
+ * `reason` has one: the asked node's own, whatever it relays after.
+ */
+function opening(reason: string | undefined): string | undefined {
+	const ends = (reason ?? "").indexOf(": ");
+	return ends < 0 ? undefined : reason?.slice(0, ends);
+}
 
 /** What of a sprout's answer says whether anything began. */
 interface Unbegun {
@@ -91,6 +139,20 @@ export function beganNothing(answer: Unbegun): boolean {
 	if (answer.nothingAsked) return true;
 	return (
 		answer.nothingStarted === true &&
-		(answer.reason ?? "").includes(NOTHING_BEGAN)
+		(opening(answer.reason) ?? "").endsWith(NOTHING_BEGAN)
 	);
+}
+
+/** How a node opens its refusal of a hypha a session extends already. */
+const EXTENDED =
+	/ starts no second session on hypha \S+, which ([A-Za-z0-9-]+) extends, so nothing was started$/u;
+
+/**
+ * The address of the session that extends the hypha a sprout named,
+ * where `answer` says nothing began because one does: the piece is in
+ * work, so it is started no other way.
+ */
+export function extendedBy(answer: Unbegun): string | undefined {
+	if (!beganNothing(answer)) return undefined;
+	return EXTENDED.exec(opening(answer.reason) ?? "")?.[1];
 }

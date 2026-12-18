@@ -67,7 +67,9 @@ export type TakenBack = { readonly back: true } | { readonly stands: string };
 /**
  * Ask on `bus`, on `channel`, what `asked` says, waiting `waitMs` at
  * most; the first answer counts, and `silent` is the answer where none
- * comes in time or the bus can't be said on.
+ * comes in time or the bus can't be said on. An answer that comes
+ * after the wait gave up is handed to `late`, where one is given,
+ * since what it says was made may then be nobody's.
  */
 function askedOn<Asked extends object, Came>(
 	bus: Pick<EventBus, "emit">,
@@ -75,11 +77,15 @@ function askedOn<Asked extends object, Came>(
 	asked: Asked,
 	waitMs: number,
 	silent: Came,
+	late?: (came: Came) => void,
 ): Promise<Came> {
 	return new Promise((settle) => {
 		let settled = false;
 		const once = (came: Came): void => {
-			if (settled) return;
+			if (settled) {
+				if (came !== silent) late?.(came);
+				return;
+			}
 			settled = true;
 			clearTimeout(timer);
 			settle(came);
@@ -116,15 +122,32 @@ function answeredOn<Asked, Came>(
 	});
 }
 
-/** Ask on `bus` for the ramus `wanted` under the session's hypha. */
+/** Why a ramus germinated after its ask gave up waiting is regressed. */
+const CAME_LATE =
+	"mesh_sprout germinated it for a piece whose ask gave up waiting, which started as a cell of its own";
+
+/**
+ * Ask on `bus` for the ramus `wanted` under the session's hypha. One
+ * germinated only after the wait gave up is asked back, since the
+ * piece has by then started as a cell of its own and nothing would
+ * extend it.
+ */
 export function askRamus(
 	bus: Pick<EventBus, "emit">,
 	wanted: RamusWanted,
 	waitMs: number = RAMUS_WAIT_MS,
 ): Promise<Ramus> {
-	return askedOn<RamusWanted, Ramus>(bus, RAMUS_ASK, wanted, waitMs, {
-		unanswered: true,
-	});
+	return askedOn<RamusWanted, Ramus>(
+		bus,
+		RAMUS_ASK,
+		wanted,
+		waitMs,
+		{ unanswered: true },
+		(came) => {
+			if (!("ramus" in came && came.made)) return;
+			void askRamusBack(bus, { ramus: came.ramus, why: CAME_LATE }, waitMs);
+		},
+	);
 }
 
 /** Answer every ask for a ramus on `bus` with what `make` comes to. */

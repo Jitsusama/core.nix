@@ -5,7 +5,7 @@
  * no lane began for it.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ramusOver } from "../../../../extensions/mesh-workflow/tools/sprout-ramus.ts";
 import { answerRamusAsks } from "../../../../extensions/quest-workflow/sessions/ramus-asked.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
@@ -187,6 +187,36 @@ describe("a ramus taken back over the bus", () => {
 			stands: `a session is recorded on ${first.ramus.slice(-6)}`,
 		});
 		expect(at.front(first.ramus)?.frontMatter.status).toBe("active");
+		expect(
+			await askRamusBack(at.bus, { ramus: first.ramus, why: WHY }, WAIT_MS),
+			"a ramus is asked back once",
+		).toEqual({
+			stands: `${first.ramus.slice(-6)} was germinated by no ask of this session's`,
+		});
+	});
+
+	it("stands where the session has since taken up another hypha, which leads no ramus of this one's", async () => {
+		const at = await extending();
+		const first = await wanted(at);
+		if (!("ramus" in first)) throw new Error(JSON.stringify(first));
+		const { id: other } = await createQuest(buildState(), "Another");
+		succeeded(
+			await handle(at.state, fakePi(), at.session, {
+				action: "load",
+				id: other,
+			}),
+		);
+
+		const back = await askRamusBack(
+			at.bus,
+			{ ramus: first.ramus, why: WHY },
+			WAIT_MS,
+		);
+
+		expect(back).toEqual({
+			stands: `${first.ramus.slice(-6)} is no ramus of the hypha this session extends`,
+		});
+		expect(at.front(first.ramus)?.frontMatter.status).toBe("active");
 	});
 
 	it("stands where no ask of this session's germinated it, as a ramus of that title that stood already", async () => {
@@ -216,5 +246,41 @@ describe("a ramus taken back over the bus", () => {
 			stands: `${stood.slice(-6)} was germinated by no ask of this session's`,
 		});
 		expect(at.front(stood)?.frontMatter.status).toBe("active");
+	});
+});
+
+describe("asks for a ramus that cross", () => {
+	it("find one ramus where two of one title are asked together, as two calls of one message are", async () => {
+		const at = await extending();
+
+		const [first, second] = await Promise.all([wanted(at), wanted(at)]);
+
+		if (!("ramus" in first)) throw new Error(JSON.stringify(first));
+		expect(first).toMatchObject({ made: true });
+		expect(second).toEqual({ ramus: first.ramus, under: at.lead, made: false });
+	});
+
+	it("regress a ramus germinated only after its ask gave up waiting, since the piece started without it", async () => {
+		const at = await extending();
+
+		const came = await askRamus(
+			at.bus,
+			{
+				title: "Brew the tea",
+				note: "Done once the tea is poured.",
+				session: at.session,
+			},
+			0,
+		);
+
+		expect(came).toEqual({ unanswered: true });
+		await vi.waitFor(() => {
+			const rami = [
+				...discoverQuests(at.state.questsRoot).index.quests.values(),
+			].filter(({ doc }) => doc.frontMatter.parent === at.lead);
+			expect(rami.map(({ doc }) => doc.frontMatter.status)).toEqual([
+				"retired",
+			]);
+		});
 	});
 });

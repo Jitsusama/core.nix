@@ -11,7 +11,9 @@
  * A live ramus of the same title already under the hypha is named, and
  * none germinated beside it: a call made twice, an ask again under an
  * earlier answer's name and a ramus germinated before the session
- * learned this call each find the one that stands.
+ * learned this call each find the one that stands. Asks are answered
+ * one at a time, so two of one title in one message find one ramus;
+ * a hypha verb of the same message takes no part in that turn.
  *
  * Only a ramus germinated here for such an ask is taken back, where
  * the session's hypha still leads it and no session was ever recorded
@@ -101,15 +103,21 @@ async function ramusFor(
  * Takes back the ramus `back` names, where it is one of those `made`
  * here, the hypha `state`'s session extends leads it and no session
  * was recorded on it: regressed, with why. Any other is left to stand,
- * and the answer says which it is.
+ * and the answer says which it is. A ramus is asked back once: it
+ * leaves `made` with the ask, whatever that comes to.
+ *
+ * The session check sees a lane on this machine alone, since a lane
+ * on a machine beside it records its session there. What keeps a
+ * ramus from being regressed under a lane is the asker, which asks
+ * only where its node said nothing began.
  */
 async function takenBack(
 	state: QuestState,
 	back: RamusBack,
-	made: ReadonlySet<string>,
+	made: Set<string>,
 ): Promise<TakenBack> {
 	const tag = saidId(back.ramus);
-	if (!made.has(back.ramus)) {
+	if (!made.delete(back.ramus)) {
 		return { stands: `${tag} was germinated by no ask of this session's` };
 	}
 	const held = discoverQuests(state.questsRoot).index.quests.get(back.ramus);
@@ -137,6 +145,18 @@ export function answerRamusAsks(pi: ExtensionAPI, state: QuestState): void {
 	if (!pi.events) return;
 	// The rami germinated here for an ask, which alone are taken back.
 	const made = new Set<string>();
-	answerRamus(pi.events, (wanted) => ramusFor(state, pi, wanted, made));
-	answerRamusBack(pi.events, (back) => takenBack(state, back, made));
+	// One ask at a time: pi runs a message's tool calls together, and
+	// two asks for one title would each find none and germinate two.
+	let last: Promise<unknown> = Promise.resolve();
+	const inTurn = <Came>(ask: () => Promise<Came>): Promise<Came> => {
+		const came = last.then(ask);
+		last = came.catch(() => undefined);
+		return came;
+	};
+	answerRamus(pi.events, (wanted) =>
+		inTurn(() => ramusFor(state, pi, wanted, made)),
+	);
+	answerRamusBack(pi.events, (back) =>
+		inTurn(() => takenBack(state, back, made)),
+	);
 }

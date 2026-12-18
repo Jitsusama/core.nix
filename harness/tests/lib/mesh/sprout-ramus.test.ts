@@ -13,7 +13,11 @@
 
 import { describe, expect, it } from "vitest";
 import { sprout, sproutArguments } from "../../../lib/mesh/sprout.ts";
-import { beganNothing } from "../../../lib/mesh/sprout-ramus.ts";
+import {
+	beganNothing,
+	extendedBy,
+	givesOnASprout,
+} from "../../../lib/mesh/sprout-ramus.ts";
 import { answering } from "./support/sprout.ts";
 
 const RAMUS = "QEST-20261218-R4MU5A";
@@ -178,4 +182,82 @@ describe("a sprout naming a ramus that began nothing", () => {
 			"a lane that began is no refusal",
 		).toBe(false);
 	});
+});
+
+describe("a refusal's clause, read only where the asked node's own words close on it", () => {
+	const CLAUSE = `skiff can't give tern hypha ${RAMUS} to write, so nothing was started: a sprout that names no hypha starts a session that makes a hypha of its own`;
+
+	it("says nothing began where the refusal opens with it", () => {
+		expect(
+			beganNothing({ ok: false, nothingStarted: true, reason: CLAUSE }),
+			"the node's own opening",
+		).toBe(true);
+	});
+
+	it.each([
+		[
+			"a start that may yet land",
+			{ ok: false, nothingStarted: true, mayLand: true, reason: CLAUSE },
+		],
+		[
+			"an answer no node marked as starting nothing",
+			{ ok: false, reason: CLAUSE },
+		],
+		[
+			"words relayed after the opening, which may be another machine's",
+			{
+				ok: false,
+				nothingStarted: true,
+				reason: `skiff was answered by tern: ${CLAUSE}`,
+			},
+		],
+	] as const)("says nothing of %s", (_what, answer) => {
+		expect(beganNothing(answer), "a lane may have begun").toBe(false);
+	});
+
+	it("names the session that extends the ramus where that is why nothing began", () => {
+		expect(
+			extendedBy({
+				ok: false,
+				nothingStarted: true,
+				reason: `skiff starts no second session on hypha ${RAMUS}, which 7EAP0T extends, so nothing was started: germinate a ramus of it`,
+			}),
+		).toBe("7EAP0T");
+	});
+
+	it("names none where the ramus couldn't be given", () => {
+		expect(
+			extendedBy({ ok: false, nothingStarted: true, reason: CLAUSE }),
+		).toBeUndefined();
+	});
+});
+
+describe("whether this machine's mycelium gives a hypha on a sprout", () => {
+	const printing = (stdout: string, code = 0) =>
+		answering({ code, stdout, stderr: "" });
+
+	it("is asked of what it prints of a sprout's own words", async () => {
+		const { run, asked } = printing("      --quest <ID>\n      --give\n");
+
+		expect(await givesOnASprout(run, "/work"), "it prints the word").toBe(true);
+		expect(asked.map(({ args }) => args)).toEqual([["sprout", "--help"]]);
+	});
+
+	it("is no where it prints the word that names a hypha and none that gives one", async () => {
+		const { run } = printing("      --quest <ID>\n      --quest-as <ID>\n");
+
+		expect(await givesOnASprout(run, "/work"), "from before the word").toBe(
+			false,
+		);
+	});
+
+	it.each([
+		["ends badly", printing("", 1)],
+		["prints nothing of a sprout's hypha", printing("usage: mycelium\n")],
+	])(
+		"is taken as yes where it %s, since its parser then says so itself",
+		async (_what, { run }) => {
+			expect(await givesOnASprout(run, "/work"), "nothing to read").toBe(true);
+		},
+	);
 });

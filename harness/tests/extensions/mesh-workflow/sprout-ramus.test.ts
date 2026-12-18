@@ -18,7 +18,7 @@ import type {
 	Ramus,
 	TakenBack,
 } from "../../../lib/internal/quest/sessions/ramus-ask.ts";
-import type { Ran } from "../../../lib/mesh/sprout.ts";
+import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
 import { AT_ITS_NODE, inTurn, SPROUTED, said, seat } from "./support/sprout.ts";
 
 const RAMUS = "QEST-20261218-R4MU5A";
@@ -61,30 +61,37 @@ type Beside = Omit<Parameters<typeof sproutFrom>[0], "words" | "title">;
 
 /**
  * Sprout the tea service with the title "Brew the tea" from a worker's
- * seat on the `via` road, mycelium answering each of `rans` in turn.
+ * seat on the `via` road, or on none, mycelium answering each of
+ * `rans` in turn. Asked what a sprout takes, it prints the word that
+ * asks a hypha be given only where it `gives`.
  */
 async function brewed(
 	rans: readonly Ran[],
-	via: ReturnType<typeof road>,
+	via: ReturnType<typeof road> | undefined,
 	beside: Beside = {},
+	gives = true,
 ) {
 	const { run, args } = inTurn(rans);
-	const names: string[] = [];
+	const taking: RunProgram = async (program, asked, options) =>
+		asked.includes("--help")
+			? {
+					code: 0,
+					stdout: `      --quest <ID>\n${gives ? "      --give\n" : ""}`,
+					stderr: "",
+				}
+			: run(program, asked, options);
 	const answer = await sproutFrom(
 		{ words: "brew the tea", title: "Brew the tea", kind: "find", ...beside },
 		"/work",
 		"42P0R4",
-		run,
+		taking,
 		undefined,
 		{
 			...seat(),
-			name: (again = "") => {
-				const name = again === "" ? "sprout-17-4bca" : "sprout-18-0c11";
-				names.push(name);
-				return name;
-			},
+			name: (again = "") =>
+				again === "" ? "sprout-17-4bca" : "sprout-18-0c11",
 			mints: () => "QEST-20261218-M1NT3D",
-			ramus: via.ramus,
+			...(via ? { ramus: via.ramus } : {}),
 		},
 	);
 	return { answer, args, text: said(answer) };
@@ -177,10 +184,7 @@ describe("mesh_sprout given a title, from a session on a cloud machine", () => {
 			).toEqual(["--once=sprout-17-4bca", "--once=sprout-18-0c11"]);
 			expect(text).toMatch(/^Asked on skiff, held there as 221afaaf:/u);
 			expect(text).toContain(
-				`It was asked first as a lane extending ramus R4MU5A (${RAMUS}), and the answer was: `,
-			);
-			expect(text).toContain(
-				"So the piece was asked again naming no hypha and became a cell of its own, which makes a hypha of its own and extends no ramus. Ramus R4MU5A, germinated for it, was taken back.",
+				`The piece was asked first as a lane extending ramus R4MU5A (${RAMUS}), and nothing began of it. So it was asked again naming no hypha and became a cell of its own, which makes a hypha of its own and extends no ramus. Ramus R4MU5A, germinated for it, was taken back. The first ask was answered: "`,
 			);
 			expect(via.taken).toEqual([
 				{
@@ -192,10 +196,82 @@ describe("mesh_sprout given a title, from a session on a cloud machine", () => {
 		},
 	);
 
-	it("quotes the node's own words of why", async () => {
+	it("quotes the node's own words of why last and in marks, since they may be another machine's", async () => {
 		const { text } = await brewed([refusing(CANT_GIVE), BEGAN], road(MADE));
 
-		expect(text).toContain(`and the answer was: ${CANT_GIVE}.`);
+		const quoted = `The first ask was answered: "${CANT_GIVE}"`;
+		expect(text.slice(-quoted.length), "it ends on the quote").toBe(quoted);
+	});
+
+	it("asks the piece again under a name of its own where the call brought an earlier answer's", async () => {
+		const { args } = await brewed([refusing(CANT_GIVE), BEGAN], road(MADE), {
+			name: "sprout-9-aaaa",
+		});
+
+		expect(
+			[args[0], args[1]].map((asked) =>
+				asked?.find((arg) => arg.startsWith("--once")),
+			),
+		).toEqual(["--once=sprout-9-aaaa", "--once=sprout-18-0c11"]);
+	});
+
+	it("names no ramus to an ask again under the name a piece went by as a cell of its own, whatever title it brings", async () => {
+		const unanswered = { code: null, stdout: "", stderr: "", timedOut: true };
+		const first = await brewed([refusing(CANT_GIVE), unanswered], road(MADE));
+		expect(first.text).toContain('and name: "sprout-18-0c11"');
+		const via = road(MADE);
+
+		const { args, text } = await brewed([BEGAN], via, {
+			name: "sprout-18-0c11",
+		});
+
+		expect(via.wanted, "no ramus is asked for").toEqual([]);
+		expect(args, "asked once").toHaveLength(1);
+		expect(args[0]).toContain("--once=sprout-18-0c11");
+		expect(args[0]).not.toContain(`--quest=${RAMUS}`);
+		const why =
+			"The title was left out of this ask: under this name the piece was asked before as a cell of its own, and an ask again under it joins that start.";
+		expect(text.slice(-why.length), "it ends on why").toBe(why);
+	});
+
+	it("starts the piece no other way where a session extends the ramus already, and says who", async () => {
+		const via = road({ ramus: RAMUS, under: LEAD, made: false });
+
+		const { args, text } = await brewed(
+			[
+				refusing(
+					`skiff starts no second session on hypha ${RAMUS}, which 7EAP0T extends, so nothing was started: a sprout that names no hypha starts a session that makes a hypha of its own`,
+				),
+				BEGAN,
+			],
+			via,
+		);
+
+		expect(args, "asked once").toHaveLength(1);
+		expect(via.taken).toEqual([]);
+		const extended = `Ramus R4MU5A (${RAMUS}) of this title stands under L34D0A and 7EAP0T extends it, so the piece is in work already and was started no other way. Send 7EAP0T what is new with mesh_send, or give another title for another piece.`;
+		expect(text.slice(-extended.length), "it ends on who").toBe(extended);
+	});
+
+	it("germinates no ramus where this machine's mycelium prints no word for giving one, and starts the piece as a cell of its own", async () => {
+		const via = road(MADE);
+
+		const { args, text } = await brewed([BEGAN], via, {}, false);
+
+		expect(via.wanted, "no ramus is asked for").toEqual([]);
+		expect(hyphae(args[0])).toEqual(["--quest-as=QEST-20261218-M1NT3D"]);
+		const why =
+			"This machine's mycelium is from before a sprout could ask that a hypha be given to the machine its session lands on, so the title named no ramus and the piece was asked as a cell of its own, which makes a hypha of its own.";
+		expect(text.slice(-why.length), "it ends on why").toBe(why);
+	});
+
+	it("starts the piece as a cell of its own where the session has no road to the hypha workflow, and says so", async () => {
+		const { args, text } = await brewed([BEGAN], undefined);
+
+		expect(hyphae(args[0])).toEqual(["--quest-as=QEST-20261218-M1NT3D"]);
+		const why =
+			"This session has no road to the hypha workflow, so the title named no ramus and the piece was asked as a cell of its own, which makes a hypha of its own.";
+		expect(text.slice(-why.length), "it ends on why").toBe(why);
 	});
 
 	it("says a ramus that could not be taken back stands, and how to regress it", async () => {
@@ -216,7 +292,7 @@ describe("mesh_sprout given a title, from a session on a cloud machine", () => {
 
 		expect(via.taken).toEqual([]);
 		expect(text).toContain(
-			"Ramus R4MU5A stood before this call and stands still.",
+			"Ramus R4MU5A stood before this call and stands still: where no session comes to extend it, regress it with hypha regress, id R4MU5A and a reason.",
 		);
 	});
 
@@ -235,7 +311,7 @@ describe("mesh_sprout given a title, from a session on a cloud machine", () => {
 			/^⊘ Nothing was sprouted: skiff has no seat free for another lane/u,
 		);
 		expect(text).toContain(
-			"So the piece was asked again naming no hypha, as a cell of its own, which this answer opens with. Ramus R4MU5A, germinated for it, was taken back.",
+			"So it was asked again naming no hypha, as a cell of its own, which this answer opens with; an ask again under the name it gives is asked so too, whatever title it brings. Ramus R4MU5A, germinated for it, was taken back.",
 		);
 		expect(via.taken).toHaveLength(1);
 	});
@@ -259,7 +335,7 @@ describe("mesh_sprout given a title, from a session on a cloud machine", () => {
 			expect(args, "asked once").toHaveLength(1);
 			expect(via.taken).toEqual([]);
 			expect(text).toContain(
-				`Ramus R4MU5A (${RAMUS}), germinated for this piece, stands under L34D0A: nothing says whether a lane began for it, so it was not taken back and the piece was asked no other way. Where no session comes to extend it, regress it with hypha regress, id R4MU5A and a reason.`,
+				`Ramus R4MU5A (${RAMUS}), germinated for this piece, stands under L34D0A: nothing says whether a lane began for it, so it was not taken back and the piece was asked no other way. If you ask again, give this title too, so this ramus is named and none is germinated beside it. Where no session comes to extend it, regress it with hypha regress, id R4MU5A and a reason.`,
 			);
 		},
 	);

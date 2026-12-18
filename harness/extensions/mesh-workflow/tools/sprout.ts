@@ -56,7 +56,11 @@ import {
 	nodeTookNoKind,
 } from "../../../lib/mesh/sprout-kind.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
-import { beganNothing } from "../../../lib/mesh/sprout-ramus.ts";
+import {
+	beganNothing,
+	extendedBy,
+	givesOnASprout,
+} from "../../../lib/mesh/sprout-ramus.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import {
 	KIND_SAYS,
@@ -66,14 +70,18 @@ import {
 import { type Answer, answer } from "./local.ts";
 import { folderOwed, folderRefused, keptUnder } from "./sprout-folder.ts";
 import {
+	keptAsOwnCell,
 	NO_LANE_BEGAN,
 	ownCellSaid,
 	type PieceRamus,
 	pieceOf,
 	type RamusRoad,
 	ramusAddressSaid,
+	ramusExtended,
 	ramusSaid,
 	ramusStands,
+	UNDER_OWN_NAME,
+	wentAsOwnCell,
 } from "./sprout-ramus.ts";
 
 /** What mesh_sprout is called with. */
@@ -303,7 +311,14 @@ export async function sproutFrom(
 ): Promise<Answer> {
 	const refused = nameRefused(params.name?.trim());
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
-	const piece = await pieceOf(params.title, params.words, seat);
+	// A call with no words is refused unasked, and one under a name a
+	// piece went by as a cell of its own joins that cell: neither names
+	// a ramus, so none is germinated for it.
+	const joins = wentAsOwnCell(params.name?.trim());
+	const title = params.words.trim() && !joins ? params.title : undefined;
+	const piece = await pieceOf(title, params.words, seat, () =>
+		givesOnASprout(run, cwd),
+	);
 	if (piece.kind === "refused") {
 		return answer(`⊘ Nothing was sprouted: ${piece.why}`, {});
 	}
@@ -311,10 +326,13 @@ export async function sproutFrom(
 		sproutAsked(asked, cwd, address, { run, signal }, from, ramus);
 	if (piece.kind !== "ramus") {
 		const { said } = await asks(params, seat);
-		return piece.kind === "own" ? saying(said, piece.why) : said;
+		if (piece.kind === "own") return saying(said, piece.why);
+		return joins && params.title?.trim() ? saying(said, UNDER_OWN_NAME) : said;
 	}
 	const first = await asks(params, seat, piece);
 	if (first.went.ok) return saying(first.said, ramusSaid(piece));
+	const extending = extendedBy(first.went);
+	if (extending) return saying(first.said, ramusExtended(piece, extending));
 	if (!beganNothing(first.went)) return saying(first.said, ramusStands(piece));
 	const back = piece.made
 		? await seat.ramus?.back(piece.ramus, NO_LANE_BEGAN)
@@ -326,6 +344,7 @@ export async function sproutFrom(
 		...seat,
 		name: (again = "") => (seat.name ?? freshName)(`${again}${OWN_CELL}`),
 	});
+	if (!own.went.ok && own.went.under) keptAsOwnCell(own.went.under);
 	return saying(
 		own.said,
 		ownCellSaid(piece, first.went.reason, back, own.went.ok),

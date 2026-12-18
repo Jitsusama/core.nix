@@ -430,12 +430,12 @@ export async function sprout(
 	// the start is never asked again without its fence, and no name
 	// goes back to ask again under.
 	if (sprouting.fence && knowsNo(FENCE_FLAG, ran)) {
-		return { ok: false, reason: TAKES_NO_FENCE };
+		return { ok: false, reason: TAKES_NO_FENCE, nothingAsked: true };
 	}
 	// Its parser's refusal, or its node's of the key: neither began a
 	// lane, and the start is never asked again without the word.
 	if (sprouting.asker !== undefined && beforeAsker(ran)) {
-		return { ok: false, reason: BEFORE_ASKER };
+		return { ok: false, reason: BEFORE_ASKER, nothingAsked: true };
 	}
 	const answer = answered(ran, sprouting, patience);
 	if (answer.ok) return { ...answer, ...left };

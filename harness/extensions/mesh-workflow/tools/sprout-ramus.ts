@@ -85,17 +85,35 @@ const NOT_AT_THE_NODE =
  * seat that reaches its node through the worker socket or not and has
  * the `road` it asks for a ramus by: the ramus its lane extends, or
  * why the piece starts as a cell of its own, or why nothing is asked.
+ * `gives` says whether this machine's mycelium takes the word that
+ * asks a hypha be given, and is asked before any ramus is, so a
+ * machine from before it germinates none only to regress it.
  */
 export async function pieceOf(
 	title: string | undefined,
 	words: string,
 	seat: { readonly worker: boolean; readonly ramus?: RamusRoad },
+	gives: () => Promise<boolean>,
 ): Promise<Piece> {
 	const named = title?.trim();
 	if (!named) return { kind: "untitled" };
 	if (!seat.worker) return { kind: "refused", why: NOT_AT_THE_NODE };
-	const came = await seat.ramus?.wanted(named, words.trim());
-	if (came === undefined || "unanswered" in came) {
+	if (!seat.ramus) {
+		return {
+			kind: "own",
+			why: ownFor("This session has no road to the hypha workflow"),
+		};
+	}
+	if (!(await gives())) {
+		return {
+			kind: "own",
+			why: ownFor(
+				"This machine's mycelium is from before a sprout could ask that a hypha be given to the machine its session lands on",
+			),
+		};
+	}
+	const came = await seat.ramus.wanted(named, words.trim());
+	if ("unanswered" in came) {
 		return {
 			kind: "own",
 			why: ownFor("Nothing answered this session's ask for a ramus in time"),
@@ -142,8 +160,39 @@ export function ramusAddressSaid(piece: PieceRamus): string {
 export function ramusStands(piece: PieceRamus): string {
 	const tag = questAddress(piece.ramus);
 	const was = piece.made ? "germinated for this piece" : "named for this piece";
-	return `Ramus ${inFull(piece)}, ${was}, stands under ${questAddress(piece.under)}: nothing says whether a lane began for it, so it was not taken back and the piece was asked no other way. Where no session comes to extend it, regress it with hypha regress, id ${tag} and a reason.`;
+	return `Ramus ${inFull(piece)}, ${was}, stands under ${questAddress(piece.under)}: nothing says whether a lane began for it, so it was not taken back and the piece was asked no other way. If you ask again, give this title too, so this ramus is named and none is germinated beside it. Where no session comes to extend it, regress it with hypha regress, id ${tag} and a reason.`;
 }
+
+/**
+ * What an ask that named a ramus says where its node answered that
+ * the session at `address` extends it: the piece is in work, so it is
+ * started no other way.
+ */
+export function ramusExtended(piece: PieceRamus, address: string): string {
+	return `Ramus ${inFull(piece)} of this title stands under ${questAddress(piece.under)} and ${address} extends it, so the piece is in work already and was started no other way. Send ${address} what is new with mesh_send, or give another title for another piece.`;
+}
+
+/**
+ * The names pieces were asked under as cells of their own, by this
+ * process. An answer that may have started tells its session to ask
+ * again under its name, and a title on that ask would name a ramus
+ * to a start the node joins as the cell it is.
+ */
+const OWN_CELLS = new Set<string>();
+
+/** Keep `name` as one a piece was asked under as a cell of its own. */
+export function keptAsOwnCell(name: string): void {
+	OWN_CELLS.add(name);
+}
+
+/** Whether a piece was asked under `name` as a cell of its own. */
+export function wentAsOwnCell(name: string | undefined): boolean {
+	return name !== undefined && OWN_CELLS.has(name);
+}
+
+/** What a titled ask under such a name says after its answer. */
+export const UNDER_OWN_NAME =
+	"The title was left out of this ask: under this name the piece was asked before as a cell of its own, and an ask again under it joins that start.";
 
 /** Why a ramus no lane began for is regressed, as its record keeps it. */
 export const NO_LANE_BEGAN =
@@ -151,9 +200,10 @@ export const NO_LANE_BEGAN =
 
 /**
  * What a piece asked again as a cell of its own says after that
- * answer: what the ask naming its ramus was answered (`reason`), what
- * the piece `became`, a cell of its own or nothing, and what became of
- * the ramus, taken `back` or not.
+ * answer: what the piece `became`, a cell of its own or nothing, what
+ * became of the ramus, taken `back` or not, and what the ask naming
+ * it was answered (`reason`). The answer's words come last and in
+ * marks, since they may be another machine's.
  */
 export function ownCellSaid(
 	piece: PieceRamus,
@@ -162,16 +212,18 @@ export function ownCellSaid(
 	became: boolean,
 ): string {
 	const tag = questAddress(piece.ramus);
-	const first = `It was asked first as a lane extending ramus ${inFull(piece)}, and the answer was: ${reason}.`;
+	const first = `The piece was asked first as a lane extending ramus ${inFull(piece)}, and nothing began of it.`;
 	const then = became
-		? "So the piece was asked again naming no hypha and became a cell of its own, which makes a hypha of its own and extends no ramus."
-		: "So the piece was asked again naming no hypha, as a cell of its own, which this answer opens with.";
-	if (back === undefined) {
-		return `${first} ${then} Ramus ${tag} stood before this call and stands still.`;
-	}
-	const ramus =
-		"back" in back
+		? "So it was asked again naming no hypha and became a cell of its own, which makes a hypha of its own and extends no ramus."
+		: "So it was asked again naming no hypha, as a cell of its own, which this answer opens with; an ask again under the name it gives is asked so too, whatever title it brings.";
+	const regress = `regress it with hypha regress, id ${tag} and a reason`;
+	const ramus = ((): string => {
+		if (back === undefined) {
+			return `Ramus ${tag} stood before this call and stands still: where no session comes to extend it, ${regress}.`;
+		}
+		return "back" in back
 			? `Ramus ${tag}, germinated for it, was taken back.`
-			: `Ramus ${tag}, germinated for it, could not be taken back (${back.stands}): regress it with hypha regress, id ${tag} and a reason.`;
-	return `${first} ${then} ${ramus}`;
+			: `Ramus ${tag}, germinated for it, could not be taken back (${back.stands}): ${regress}.`;
+	})();
+	return `${first} ${then} ${ramus} The first ask was answered: "${reason.replaceAll('"', "'")}"`;
 }
