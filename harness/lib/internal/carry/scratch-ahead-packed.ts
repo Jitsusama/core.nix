@@ -60,7 +60,12 @@ import {
 } from "./scratch-ahead.ts";
 import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
 import { type Whole, wholeOf } from "./scratch-counted.ts";
-import { type Stayed, type StayedSaid, saidOf } from "./scratch-goes.ts";
+import {
+	packedSaid,
+	type Stayed,
+	type StayedSaid,
+	type StayedWeighed,
+} from "./scratch-goes.ts";
 import { type Going, saidAt } from "./scratch-going.ts";
 import { planned, scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
@@ -131,7 +136,7 @@ export type Passed =
 	  };
 
 /** A done file's word of a scratch whose last pass its carry packed. */
-export interface InLast extends StayedSaid {
+export interface InLast extends StayedSaid, StayedWeighed {
 	/** The archive what changed is in; left out where nothing changed. */
 	readonly file?: string;
 	/** What changed since the pass it follows: its files, and their bytes. */
@@ -460,7 +465,7 @@ async function lastAlone(
 		...(archive === undefined ? {} : { file: name }),
 		files: wrote.files,
 		bytes: wrote.bytes,
-		...saidOf([...walk.stayed, ...sends.stayed]),
+		...packedSaid([...walk.stayed, ...sends.stayed]),
 		ahead: { after, gone, ...whole },
 	};
 	return { said, placed: archive === undefined ? [] : [name] };
