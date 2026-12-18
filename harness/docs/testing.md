@@ -412,7 +412,12 @@ cores. Only a gate's
 unit lane is named one, and only its first run; every other run of
 the unit tests, a session's own among them, keeps four.
 `GATE_UNIT_WORKERS` in that script is the one word that puts the
-lane back to four. A gate that came through a room's door is held
+lane back to four, and it stands at `four` since 18 December 2026:
+within the hour that twelve at once reached main, one host case
+timed out in `test:host` on four heads' gates, on rooms whose load
+ran past what one gate makes, and each paid a whole gate again. It
+goes back to `wider` once a gate takes its width from the room as it
+starts. A gate that came through a room's door is held
 to the cores the door was asked for (`GATE_CORES` in
 `gate-there-run.sh`, sixteen), whatever the room has, since the
 door lets other runs in by that count; its unit lane keeps four.
