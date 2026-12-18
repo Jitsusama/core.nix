@@ -63,7 +63,17 @@ import { oneLine } from "./one-line.ts";
 import { sameRun } from "./presence-run.ts";
 import { zonedTimeOf } from "./zoned-time.ts";
 
-/** The variable a starter says its word in, on the pi it starts alone. */
+/**
+ * The variable a starter says its word in, on the pi it starts alone.
+ *
+ * A node reads a held spawn that sets it as a new pi only where its
+ * value keeps the shape it knows, of which mycelium holds a copy of
+ * its own (`says_why_it_stays`, mycelium/src/node/starts/new_pi.rs):
+ * one JSON object of `why`, a line of 1 to {@link WHY_MOST}
+ * characters that holds a letter, and at most `by` beside it, a
+ * cell's address. A change to that shape goes into mycelium first,
+ * or the start it rides reads as no new pi and is refused.
+ */
 export const STAYS_VARIABLE = "PI_SESSION_STAYS";
 
 /**
