@@ -1,12 +1,14 @@
 # Plantings the reader of check descriptions is held over (../descriptions.nix),
-# each a folder's entries held here rather than on disk: sound ones it must
+# most a folder's entries held here rather than on disk: sound ones it must
 # pass, and unsound ones it must each refuse in one sentence that holds the
 # words beside it, the fault's file and line among them, so a reader gone
-# deaf in any part fails as a fault does. What this gives is each planting
-# judged wrongly, by what it plants.
+# deaf in any part fails as a fault does. The files beside this are read as
+# a folder on disk is, a few at a time, and ../descriptions-beside/ as one
+# with the old table back beside it. What this gives is each planting judged
+# wrongly, by what it plants.
 { lib }:
 let
-  inherit (import ../descriptions.nix { inherit lib; }) of;
+  inherit (import ../descriptions.nix { inherit lib; }) of folder;
   listed = lib.concatStringsSep ", ";
 
   file = text: {
@@ -19,6 +21,10 @@ let
     "darwin-<module>"
   ];
   spanned = map (row: "`${row}`");
+  # A table of something else, whose rows are no check's wherever it lies.
+  commands = "| Command | What it does |\n| :--- | :--- |\n| `a-command` | what it does |\n";
+  # The table of checks under a heading, with a second table under it and
+  # one under the next heading, neither of which is the table kept.
   tableOf = heading: rows: {
     said = "README.md";
     heading = "Checking It";
@@ -26,7 +32,7 @@ let
     text =
       "# A Repository\n\n## ${heading}\n\n| Check | What it proves |\n| :--- | :--- |\n"
       + lib.concatMapStrings (row: "| ${row} | what it proves |\n") rows
-      + "\n## Commands\n\n| `a-command` | what it does |\n";
+      + "\nAnd what runs them:\n\n${commands}\n## Commands\n\n${commands}";
   };
 
   sound = {
@@ -78,6 +84,9 @@ let
     (refused "a check with no file" "ending .nix: b" { named = sound.named ++ [ "b" ]; })
     (refused "a check said elsewhere that isn't" "ending .nix: nixos-m" { saidElsewhere = [ ]; })
     (refused "a file naming no check" "name no check: b.nix" { entries = withB; })
+    (refused "a name said elsewhere that is no check's" "elsewhere and name no check: nixos-n" {
+      saidElsewhere = sound.saidElsewhere ++ [ "nixos-n" ];
+    })
     (refused "a file that is no description" "are no check's description: b.txt" {
       entries = sound.entries // {
         "b.txt" = file "";
@@ -94,6 +103,8 @@ let
     (misshapen "a file of nothing" 1 "")
     (misshapen "a description of no line" 2 "''\n''\n")
     (misshapen "a file that is no string" 1 "7\n")
+    (misshapen "a line flush left and no closing quotes" 2 "''\none\n  two\n")
+    (misshapen "no closing quotes and no line's end" 2 "''\n  one")
     (misshapen "a blank line between two clauses" 3 "''\n  one,\n\n  two\n''\n")
     (misshapen "a line of blanks alone" 2 "''\n  \n''\n")
     (misshapen "a line flush left" 2 "''\none\n''\n")
@@ -165,8 +176,82 @@ let
     }
     || (of (misshapen "" 1 "7\n").planting).descriptions != { a = null; }
   ) "a sentence came back other than its lines joined, or one was read from a file holding none";
+
+  # The files beside this, read as a folder of the tree with only those
+  # named in it and its note, and with whatever more the reader is told.
+  readWith =
+    more: names:
+    folder (
+      more
+      // {
+        folder = builtins.path {
+          name = "descriptions";
+          path = ./.;
+          filter = path: _: lib.elem (baseNameOf path) ([ "README.md" ] ++ names);
+        };
+      }
+    );
+  read = readWith { };
+  # What is wrong with the table this folder's note keeps, held to rows.
+  tabled =
+    rows:
+    (readWith {
+      table = {
+        file = ./README.md;
+        heading = "The Table Kept";
+        inherit rows;
+      };
+    } [ "wrapped.nix" ]).wrong;
+  wrapped = {
+    wrapped = "a planted sentence, wrapped over two lines";
+  };
+  tells = names: file: lib.any (lib.hasInfix file) (read names).wrong;
+  onDisk = {
+    "a wrapped sentence on disk, which came back as another" =
+      read [ "wrapped.nix" ] != {
+        descriptions = wrapped;
+        wrong = [ ];
+      };
+    "a number on disk, read as a sentence" =
+      (read [
+        "wrapped.nix"
+        "counted.nix"
+      ]).descriptions != wrapped // { counted = null; }
+      || !tells [ "counted.nix" ] "counted.nix:1";
+    "a file on disk that isn't a description, which was read" =
+      (read [
+        "wrapped.nix"
+        "stray.txt"
+      ]).descriptions != wrapped
+      || !tells [ "stray.txt" ] "stray.txt";
+    "the table a note on disk keeps, read as other than its file's" =
+      tabled [ "kept-<module>" ] != [ ]
+      || !lib.any
+        (lib.hasInfix "README.md's table of checks, under the heading that says The Table Kept,")
+        (tabled [ "gone-<module>" ])
+      || !lib.any (lib.hasInfix "take the row out: kept-<module>") (tabled [ "gone-<module>" ]);
+    "the table back beside a folder on disk, which went unsaid" =
+      let
+        beside = folder { folder = ../descriptions-beside/told; };
+        # The same folder copied alone, with nothing beside it.
+        alone = folder {
+          folder = builtins.path {
+            name = "told";
+            path = ../descriptions-beside/told;
+          };
+        };
+      in
+      beside.descriptions != wrapped
+      || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
+      ||
+        alone != {
+          descriptions = wrapped;
+          wrong = [ ];
+        };
+  };
 in
-lib.attrNames (lib.filterAttrs (_: planting: (of planting).wrong != [ ]) sounds)
+lib.attrNames (lib.filterAttrs (_: differs: differs) onDisk)
+++ lib.attrNames (lib.filterAttrs (_: planting: (of planting).wrong != [ ]) sounds)
 ++ map (case: case.was) (
   lib.filter (
     case:

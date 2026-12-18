@@ -443,13 +443,9 @@ let
 
   # What each check proves, a file of its own in check-descriptions/, each a
   # sentence however its lines are wrapped, read as text and only when its
-  # check is asked for (tests/repository/descriptions.nix).
-  inherit
-    ((import ./tests/repository/descriptions.nix { inherit lib; }).folder {
-      folder = ./check-descriptions;
-    })
-    descriptions
-    ;
+  # check is asked for (tests/repository/descriptions.nix), through the
+  # output a repository built on core reads its own by.
+  inherit (self.lib.checkDescriptions pkgs { folder = ./check-descriptions; }) descriptions;
 
   # Every jitsusama.* option a Linux machine can set, NixOS's and
   # home-manager's, read from the two Linux examples, which between them

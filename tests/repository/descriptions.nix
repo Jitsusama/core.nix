@@ -54,11 +54,14 @@ let
         in
         lib.hasPrefix "  " row && line != "" && !lib.hasPrefix " " line && !lib.hasSuffix " " line;
       misshapen = lib.lists.findFirstIndex (row: !isALine row) null sentence;
+      # The file's last line, which is where one never closed is told at
+      # unless a line before it was no line of a sentence already.
+      ends = if lib.last rows == "" then count - 1 else count;
     in
     if lib.head rows != "''" then
       { at = 1; }
     else if closing >= count then
-      { at = if lib.last rows == "" then lib.max 1 (count - 1) else count; }
+      { at = if misshapen == null then ends else lib.min (misshapen + 2) ends; }
     else if misshapen != null then
       { at = misshapen + 2; }
     else if sentence == [ ] then
@@ -101,19 +104,21 @@ let
     in
     !(lib.hasInfix "\${" bare || lib.hasInfix "''" bare);
 
-  # The first cell of each row of the one table under a heading, but its
-  # header's and its rule's. A heading that says otherwise leaves no row.
+  # The first cell of each row of the first table under a heading, but its
+  # header's and its rule's: a second table there is of something else. A
+  # heading that says otherwise leaves no row.
   cellsOf =
     { text, heading, ... }:
     let
+      isARow = lib.hasPrefix "|";
       rowsOf =
         section:
         let
           lines = lib.splitString "\n" section;
+          from = lib.drop (lib.lists.findFirstIndex isARow (lib.length lines) lines) lines;
+          table = lib.take (lib.lists.findFirstIndex (line: !isARow line) (lib.length from) from) from;
         in
-        lib.optionals (lib.hasInfix heading (lib.head lines)) (
-          lib.drop 1 (lib.filter (lib.hasPrefix "|") lines)
-        );
+        lib.optionals (lib.hasInfix heading (lib.head lines)) (lib.drop 1 table);
       firstCell =
         row: lib.trim (lib.replaceStrings [ "`" ] [ "" ] (lib.elemAt (lib.splitString "|" row) 1));
       isRule = cell: builtins.match "[-: ]*" cell != null;
@@ -187,6 +192,9 @@ let
       unchecked = lib.optionals (named != null && everyCheckIsNamed) (
         lib.subtractLists names (lib.attrNames shapes)
       );
+      # A name left among those said elsewhere once its check is gone would
+      # excuse the next check of that name, so the list only shrinks.
+      unsaid = lib.optionals (named != null && everyCheckIsNamed) (lib.subtractLists names saidElsewhere);
 
       cells = lib.optionals (table != null) (cellsOf table);
       kept = lib.optionals (table != null) table.rows;
@@ -205,6 +213,10 @@ let
         {
           found = unchecked;
           says = "these files in ${said}/ name no check: ${asFiles unchecked}";
+        }
+        {
+          found = unsaid;
+          says = "these are said to say what they prove elsewhere and name no check: ${listed unsaid}";
         }
         {
           found = strays;
@@ -291,15 +303,17 @@ in
   inherit of folder;
 
   # The check that nothing is wrong with a folder, given what `folder` is
-  # and every check's name.
+  # and every check's name, which it refuses to go without: with none it
+  # would pass having judged no check's name.
   check =
     { runCommandLocal, writeText }:
     {
       name ? "every-check-is-described",
+      named,
       ...
     }@given:
     let
-      inherit (folder (removeAttrs given [ "name" ])) wrong;
+      inherit (folder (removeAttrs given [ "name" ] // { inherit named; })) wrong;
       message = "Of what the checks prove, ${lib.concatStringsSep "; and " wrong}.";
     in
     if wrong == [ ] then

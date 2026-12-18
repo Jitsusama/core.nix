@@ -149,3 +149,7 @@ if bash "$check" "$tree" "$work/exempt" described/gone 2>/dev/null; then
   echo "It passed a folder of descriptions that isn't there." >&2
   exit 1
 fi
+if bash "$check" "$tree" "$work/exempt" "$tree/described" 2>/dev/null; then
+  echo "It passed a folder of descriptions named from the machine's top, which it reads none of." >&2
+  exit 1
+fi

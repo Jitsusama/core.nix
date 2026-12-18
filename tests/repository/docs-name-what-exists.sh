@@ -33,7 +33,10 @@ descriptions=${3:-}
 [ -d "$tree" ] || fail "no tree at $tree"
 [ -f "$exempt" ] || fail "no exemptions at $exempt"
 cd "$tree"
-[ -z "$descriptions" ] || [ -d "$descriptions" ] || fail "no descriptions at $tree/$descriptions"
+# The folder is held as it is walked below, from the tree's top: one named
+# from anywhere else is there and would be walked as nothing.
+[ -z "$descriptions" ] || [ -d "./${descriptions%/}" ] ||
+  fail "no descriptions at $tree/$descriptions, a folder named from the tree's top"
 
 missing=()
 named=()

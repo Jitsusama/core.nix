@@ -12,7 +12,8 @@ quotes. It is read as text rather than imported, so a slip is named by its
 file and line and stops no other check, and an interpolation's `${` is
 written `''${` and a pair of single quotes `'''`. A backticked path a
 sentence names from one of core's top folders is held to being there, by
-`docs-name-what-exists`.
+`docs-name-what-exists`; one written bare, as most here are, is read by
+nothing.
 
 The folder is read whole, by `tests/repository/descriptions.nix`, since its
 files are one list's entries rather than connections to follow. A repository
