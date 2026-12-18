@@ -57,6 +57,10 @@ add a level every import then names.
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `answer-turns.ts`: which questions already got a turn for
+  their answer, kept across reloads. The `mesh-answer-turn`
+  entry gives the reply id, the question id where known, whether
+  the peer asked for a turn and why, never the words.
 - `bearing-heard.ts`: keeping a bearing a message lays in a group
   the peer hears, listing the peers only once a laying asks whether
   another's keeper stands.

@@ -1,7 +1,22 @@
 /** How the mesh's tools say a time gone by and what a peer waits on. */
 
-import type { Message } from "../../../lib/mesh/message.ts";
+import { type Message, shortId } from "../../../lib/mesh/message.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
+
+/** Whether a reply needs a warning that it answers no question. */
+export function unmatchedReply(message: Message, original?: Message): boolean {
+	return (
+		(message.intent === "fyi" || message.intent === "finding") &&
+		original?.intent !== "question" &&
+		original?.intent !== "hold"
+	);
+}
+
+/** Why a note on this peer's own hold went answering nothing. */
+export function keptSaid(kept: Message): string {
+	const id = shortId(kept);
+	return `[${id}] is this peer's own hold, and answering it ends it for every peer it parked, so re was left out and it still holds: to end it, answer it with endsHold true; to change what it holds, replace [${id}] with supersedes`;
+}
 
 /** How long ago a message was sent, in minutes, or hours past two. */
 export function since(message: Message, now: number): string {

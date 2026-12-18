@@ -116,6 +116,8 @@ export interface Local {
 	 * answers and replaces nothing.
 	 */
 	readonly logged?: () => readonly Message[];
+	/** Note a reply that could not be matched to a question. */
+	readonly unmatched?: (message: Message) => void;
 	/** Hand a message to the node to send into another realm. */
 	readonly cross?: (crossing: Crossing) => Promise<CrossAnswer>;
 	/** Note a send and wake its readers, including peers only a park marker named. */

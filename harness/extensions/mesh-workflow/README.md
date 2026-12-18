@@ -28,7 +28,10 @@ Pieces, so a change to one piece touches that piece's note.
 - **Reply:** a message that answers another (`re`). An answer
   to a peer's own message is taken as sent to it, wherever it
   went, and its depth is how many answers down the thread it
-  is.
+  is. The first fyi or finding answering a question by id
+  passes the depth and repeat limits. A sender naming an
+  unknown id or replying to ordinary news is told that no
+  turn starts for the asker.
 - **Supersede:** a message that replaces one its sender sent
   earlier, to withdraw or correct it. It goes wherever that
   one went, so everyone who heard it hears this.

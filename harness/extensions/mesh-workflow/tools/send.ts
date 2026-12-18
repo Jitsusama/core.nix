@@ -65,7 +65,7 @@ import { needRead } from "./need.ts";
 import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
 import { peersNamed, reach, unheardOf, withParks } from "./reach.ts";
-import { capitalized, personRead } from "./said.ts";
+import { capitalized, keptSaid, personRead, unmatchedReply } from "./said.ts";
 import { askerWent, writtenAs } from "./send-gone-asker.ts";
 import { knownLately } from "./send-known-lately.ts";
 import { stopsText } from "./stop.ts";
@@ -129,12 +129,6 @@ function endedOnWord(
 		return {};
 	}
 	return { hold };
-}
-
-/** Why a note on this peer's own hold went answering nothing. */
-function keptSaid(kept: Message): string {
-	const id = shortId(kept);
-	return `[${id}] is this peer's own hold, and answering it ends it for every peer it parked, so re was left out and it still holds: to end it, answer it with endsHold true; to change what it holds, replace [${id}] with supersedes`;
 }
 
 /**
@@ -900,6 +894,12 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),
 	});
 	at.sent(message, standing.marked);
+	if (params.re && !kept && unmatchedReply(message, asker)) {
+		at.unmatched?.(message);
+		notes.push(
+			"This reply starts no turn for the asker. Use re with the question's id to wake them.",
+		);
+	}
 	// A peer reads what it writes to: overnight Skynet listened to one
 	// channel while it spoke in others, so an objection there went unheard.
 	const notHeard = to.filter(

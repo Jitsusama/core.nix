@@ -74,7 +74,6 @@ import {
 	answeredBy,
 	answers,
 	answersQuestion,
-	depthOf,
 	mayReplace,
 	type Self,
 	sentBy,
@@ -492,15 +491,10 @@ export function createHearing(m: MeshState, f: Handing) {
 			? Number.POSITIVE_INFINITY
 			: roomLeft(m.peer.load, Date.now());
 		const shed: string[] = [];
+		const arrival = f.answerTurns.arrival(self);
 		const heeded: Heeded[] = routed.map(({ message }, at) => {
 			const raised = raisedEach[at] as Heed;
-			const held = m.damper.damp(
-				message,
-				raised,
-				depthOf(message, read),
-				Date.now(),
-				inFull,
-			);
+			const held = arrival.damp(message, raised, inFull);
 			const heed = spared(message, held, room);
 			if (heed.attention !== raised.attention) damped.push(heed.why);
 			if (heed !== held) shed.push(message.id);
@@ -526,10 +520,11 @@ export function createHearing(m: MeshState, f: Handing) {
 		const now = heeded.filter(
 			({ heed }) => heed.attention === "note" || heed.attention === "turn",
 		);
-		f.note(
+		const held = f.note(
 			now,
 			now.some(({ heed }) => heed.attention === "turn"),
 		);
+		arrival.record(heeded, held);
 	};
 
 	/**

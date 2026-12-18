@@ -18,9 +18,9 @@
  *   deep its thread.
  * - Depth: any other answer more than {@link MOST_REPLY_DEPTH} deep never
  *   starts a turn, which ends two peers answering each other's answers.
- *   That leaves only an answer the peer awaited, since nothing else but a
- *   question starts one (see attention.ts): two peers asking each other
- *   and answering would otherwise go round with a turn each time.
+ *   The peer passes its first direct answer as news to the model
+ *   without damping it (peer/answer-turns.ts). Later answers come
+ *   here as usual.
  * - Repeats: what a sender already said, word for word, within the
  *   hour, is a glance, since the peer has it. The same message handed
  *   again is no repeat: it comes back because it needs more than it
