@@ -249,9 +249,21 @@ filled them was runs that told nobody anything new.
   changes while it's up, so the file may name marks (`unless`), each a
   path whose being there says the machine holds none now, as one kept for
   runs alone and one lent to build each have their own: while any stands
-  the machine's runs are its own again, four at once. `there --takes` says
-  `holds-sessions`, last, while the machine holds them. What it asks of
-  `there --run`, and of `nix-offload there` to build, still runs on it.
+  the machine's runs are its own again, four at once. A run that waited
+  for one of the four is asked again as it gets its turn, so one that
+  came while a mark stood isn't evaluated beside sessions laid since. A
+  mark belongs where only whoever fills the machine can write: one the
+  sessions' account can lay frees the machine for any session. `there
+  --takes` says `holds-sessions`, last, while a machine that builds for
+  itself holds them; on one that sends its runs away the file changes
+  nothing. What it asks of `there --run`, and of `nix-offload there` to
+  build, still runs on it, and three things there are not as elsewhere:
+  `merge-net needs` can't compare, so until a pass for the head is laid
+  there it names every VM test the change's areas name, where `merge-net
+  needs --touched` evaluates nothing; the run `merge-net ready` starts
+  again itself ends 75 and is written down as one that didn't pass; and a
+  tree cut before 18 December 2026 brings a changed-checks that still
+  takes `--here`, as does any run with `CHANGED_CHECKS_HERE` set.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
@@ -274,6 +286,15 @@ filled them was runs that told nobody anything new.
   there --here-when-idle` builds nothing on such a machine either. What
   must touch that machine's hardware is typed so and says so:
   `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.
+  A cargo typed so ends saying the processor seconds it took there, and
+  leaves a line in `nix-offload/typed-here.jsonl` under the state folder
+  (its subcommand, its session, what it took), so the machine's load can
+  be read against what was typed for it. Asked with no such word, what
+  changes or watches the files where it runs (`fix`, `install`,
+  `insta`, `fuzz`, `watch`) is refused, and a subcommand asked only its
+  help or version runs. A dev shell's cargo that is cargo itself for an
+  agent there, marked as a run sent there or beside no nix-offload,
+  says so.
   On 2026-12-18 an agent's clippy, a crate's 859 tests and its debug
   builds all ran on such a machine, its lender gone since 4 December,
   as 495 processor seconds in an hour.

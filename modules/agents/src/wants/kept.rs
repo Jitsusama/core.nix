@@ -197,9 +197,10 @@ pub enum Heard {
     Unlisted,
     /// A presence is said under the address, by none of the sessions
     /// that stood under it as its ask was last made: that session ended
-    /// and another began there, which says the ask again seconds on, if
-    /// at all. Its ask stands as one whose session came back without
-    /// it, from now.
+    /// and another began there, or its own harness began again in
+    /// another run, and either says the ask again seconds on, if at
+    /// all. Its ask stands as one whose session came back without it,
+    /// from now.
     Anew,
     /// A presence under the address names the ask as one its session
     /// holds for its wake (the harness's `heldAsks`), that session

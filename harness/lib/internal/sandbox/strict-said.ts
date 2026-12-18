@@ -58,9 +58,13 @@ export function strictGrants(
 	return read(grantPlace(home, fenceRuntimeDir(env)));
 }
 
-/** What a session is told where its machine's grants close the network. */
+/**
+ * What a session is told where its machine's grants close the network:
+ * each command has a network namespace of its own, holding a loopback
+ * and nothing else, so a test's server answers there and nothing leaves.
+ */
 const NO_NETWORK =
-	" Its commands reach no network: a fetch, a clone or a download there is refused, so what the work needs is laid in its folder before it starts.";
+	" Its commands reach no network but a loopback each has to itself: a command may serve and dial 127.0.0.1, which no other command reaches, and a fetch, a clone, a download or the lookup of a name there is refused, so what the work needs is laid in its folder before it starts.";
 
 /**
  * Says the strict sandbox to a session, as `grants` widen it, and as

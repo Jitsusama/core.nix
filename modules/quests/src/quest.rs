@@ -61,6 +61,12 @@ impl<'a> Quest<'a> {
         self.said("parent")
     }
 
+    /// Who asked for it, as the harness reads its record for one: the
+    /// person, a cell by the tag its quest's id ends in, or nothing.
+    pub fn asker(self) -> &'a str {
+        self.said("asker")
+    }
+
     pub fn summary(self) -> &'a str {
         self.said("summary")
     }

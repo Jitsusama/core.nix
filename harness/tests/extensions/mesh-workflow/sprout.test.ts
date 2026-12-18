@@ -63,7 +63,9 @@ const ONCE = expect.stringMatching(/^--once=sprout-\d+-[0-9a-f]{8}$/u);
  * Calls the tool itself with a `mycelium` on its path that answers
  * `stdout`, and gives back what it said and the arguments mycelium got.
  * The stand-in's folder is the whole path, so where it can't be run no
- * machine's own mycelium is asked to sprout in its place.
+ * machine's own mycelium is asked to sprout in its place. The call
+ * says a kind of work, as the tool has every call do: building,
+ * unless `params` say another.
  */
 async function called(
 	stdout: string,
@@ -82,7 +84,7 @@ async function called(
 	const started = await startSession();
 	const answer = await started.tools
 		.get("mesh_sprout")
-		?.execute("call-1", params, undefined, undefined, {
+		?.execute("call-1", { kind: "build", ...params }, undefined, undefined, {
 			cwd: bin,
 			...logged("sprout-seat"),
 			...more,
@@ -435,7 +437,7 @@ describe("mesh_sprout", () => {
 				answers: () => false,
 			}),
 		).toEqual({ use: under });
-		expect(args.slice(7)).toEqual(["--", "build the reef"]);
+		expect(args.slice(7)).toEqual(["--kind=build", "--", "build the reef"]);
 		expect(text).toMatch(/^Sprouted on skiff, held there as 221afaaf: /u);
 		expect(text).toContain(`Its address will be ${under.slice(-6)}, unless`);
 	});

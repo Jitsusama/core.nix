@@ -2,7 +2,8 @@
 //! carry asks this machine's node at its socket: the send taken and
 //! begun ([`crate::wire::Request::BulkSend`]), how each part fared
 //! ([`crate::wire::Request::BulkFared`]), and what dials each stream
-//! ([`Dialling`]).
+//! ([`Dialling`]). And, of parts that landed on this machine, their
+//! session's scratch laid as the last lands ([`landed`]).
 //!
 //! The carry's own process holds no way out and no turn among the
 //! node's dials, and its send must be counted among what this
@@ -40,9 +41,15 @@ use crate::link::refused;
 use crate::store::Store;
 use crate::wire::{BulkAsked, BulkFared, Request, Response};
 
+#[path = "bulk_landed.rs"]
+mod landed;
+
 /// What the node's plain answer says of the two bulk asks, each
 /// answered where a request that waits is.
 pub(super) const ANSWERED_BY: &str = "a bulk ask is answered by `bulk_asked`";
+
+/// What it says of the word of a landing, answered there too.
+pub(super) const LANDED_BY: &str = "a landing's word is answered by `bulk_asked`";
 
 /// What dials a send's streams to one machine for this node.
 pub(super) struct Dialling {
@@ -105,13 +112,14 @@ fn held(flight: &Mutex<Flight>) -> MutexGuard<'_, Flight> {
 }
 
 impl<S: Store> Shared<S> {
-    /// Answers a bulk ask at this node's socket: a send taken, or
-    /// how the parts of one fared.
+    /// Answers a bulk ask at this node's socket: a send taken, how
+    /// the parts of one fared, or a landing's lay taken in hand.
     ///
     /// # Errors
     ///
     /// The words a send isn't taken in ([`crate::bulk::sends::Sends::take`]),
-    /// or that this node holds no send asked after.
+    /// that this node holds no send asked after, or that it asks no
+    /// lay in.
     pub(super) async fn bulk_asked(&self, asked: Request) -> Result<Response, String> {
         if let Request::BulkSend(of) | Request::BulkFared(of) = &asked
             && !of.bounded()
@@ -121,6 +129,7 @@ impl<S: Store> Shared<S> {
         let fared = match asked {
             Request::BulkSend(asked) => self.bulk_send(asked).await?,
             Request::BulkFared(asked) => self.bulk_fared(asked)?,
+            Request::BulkLanded(asked) => return self.bulk_landed(asked).await,
             other => return Err(format!("{other:?} is no bulk ask")),
         };
         let parts = fared.into_iter().map(Into::into).collect();

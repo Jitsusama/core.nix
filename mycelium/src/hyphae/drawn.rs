@@ -332,7 +332,7 @@ fn opened(answer: &Value) -> Result<String, String> {
         });
     }
     let mut drawn = match (from, answer["asked"].as_str()) {
-        // A copy, read of the one machine that keeps them where the
+        // A copy, read from another machine or from this one where the
         // machine the worker hangs from said nothing: said first, so
         // nobody reads it as the quest whole and as it stands now.
         (Some(from), Some(asked)) => {

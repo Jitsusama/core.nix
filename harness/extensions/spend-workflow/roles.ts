@@ -25,7 +25,9 @@ import type { StoreLog } from "./store-logs.ts";
 /**
  * How much of a log is its head. pi writes what a session was started
  * on before anything a person sends, within the log's first kilobyte,
- * so a log that has not said by here was started under no role. The
+ * and a session handed a kind of work writes the entry of its start
+ * before its first request, so a log that has not said by here was
+ * started under no role. The
  * bound is what keeps a log that never says from being read whole on
  * every pass.
  */
@@ -93,7 +95,7 @@ function roleOfLog(path: string): string | null | undefined {
 /**
  * Read the role of each session among `logs` that the ledger holds no
  * word of, and keep what each log says. A log that doesn't yet say is
- * read again by the next pass. It reads a few kilobytes of each log
+ * read again by the next pass. It reads each log to its first answer
  * and at most its head, so it is not stopped part way.
  */
 export async function keepRoles(

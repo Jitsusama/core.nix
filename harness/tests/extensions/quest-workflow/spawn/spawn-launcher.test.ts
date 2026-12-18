@@ -118,6 +118,27 @@ function handed(): unknown {
 	return JSON.parse(words[4] as string);
 }
 
+/**
+ * A session asking to spawn that runs on claude-opus-5-5 at high,
+ * whose pi can start a session on each of `held` beside it.
+ */
+function opusAsking(
+	...held: { provider: string; id: string }[]
+): Parameters<typeof handle>[2] {
+	const opus = { provider: "anthropic", id: "claude-opus-5-5" };
+	const models = [opus, ...held];
+	return {
+		...(fakeCtx(tmpRoot, "spawner", {
+			...opus,
+			thinkingLevel: "high",
+		}) as object),
+		modelRegistry: { getAll: () => models, getAvailable: () => models },
+	} as unknown as Parameters<typeof handle>[2];
+}
+
+/** The role `find`, as the registry of a pi given the roles lists it. */
+const FINDING = { provider: "role", id: "find" };
+
 /** A session asking to spawn, whose providers here run fable-5.2. */
 function fableAsking(): Parameters<typeof handle>[2] {
 	const fable = { provider: "fable", id: "fable-5.2" };
@@ -307,6 +328,92 @@ describe("spawn through the desktop's launcher", () => {
 		});
 		expect(result.message).toContain(
 			"It runs on fable/fable-5.2 at xhigh thinking, as the spawn named.",
+		);
+	});
+
+	it.each([
+		[
+			"at its table's effort",
+			{},
+			"role/find",
+			"Its kind, find, went as role/find: it runs on what this machine's table names for that kind of work.",
+		],
+		[
+			"at an effort the spawn names",
+			{ thinking: "low" },
+			"role/find:low",
+			"Its kind, find, went as role/find: it runs on what this machine's table names for that kind of work. It thinks at low, as the spawn named, except in a shared pi host, where its table's effort stands.",
+		],
+	])(
+		"hands a new session its kind's role in the asking session's model's place, %s",
+		async (_name, named, model, said) => {
+			const { state, id } = await quest();
+			const result = await handle(state, fakePi(), opusAsking(FINDING), {
+				action: "spawn",
+				id,
+				kind: "find",
+				...named,
+			});
+			if (!result.ok) throw new Error(result.guidance);
+			const given = handed() as { sessions: Record<string, unknown>[] };
+			expect(given.sessions[0]).toMatchObject({ fresh: true, model });
+			expect(result.message).toContain(said);
+			// One model is named, and not the asking session's beside it.
+			expect(result.message).not.toContain("claude-opus-5-5");
+		},
+	);
+
+	it("hands a new session the asking session's model where this pi holds no role, and says why its kind chose none", async () => {
+		const { state, id } = await quest();
+		const result = await handle(state, fakePi(), opusAsking(), {
+			action: "spawn",
+			id,
+			kind: "find",
+		});
+		if (!result.ok) throw new Error(result.guidance);
+		const given = handed() as { sessions: Record<string, unknown>[] };
+		expect(given.sessions[0]).toMatchObject({
+			fresh: true,
+			model: "anthropic/claude-opus-5-5:high",
+		});
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: this machine's pi holds no role as a model and would end at once on role/find, so it runs on what the spawn would have started it on.",
+		);
+	});
+
+	it("opens nothing for a word that is no kind of work", async () => {
+		const { state, id } = await quest();
+		const result = await handle(state, fakePi(), opusAsking(FINDING), {
+			action: "spawn",
+			id,
+			kind: "triage",
+		});
+		expect(result.ok, "a word that is no kind opens nothing").toBe(false);
+		if (result.ok) return;
+		expect(result.guidance).toContain(
+			"with kind set to one of build, study, find, lead, chore, report, list, watch.",
+		);
+		expect(handed()).toBeUndefined();
+		expect(opened).toBeUndefined();
+	});
+
+	// Nothing here says what the pi on another machine holds, and one
+	// that holds no role ends at once on it.
+	it("names no role for a new session on another machine, and says why its kind chose none", async () => {
+		const { state, id } = await quest();
+		const result = await handle(state, fakePi(), opusAsking(FINDING), {
+			action: "spawn",
+			id,
+			kind: "find",
+			machine: "osprey",
+			dryRun: true,
+		});
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: nothing here says the pi on osprey holds a role as a model, and one that holds none ends at once on role/find, so it runs on what the spawn would have started it on.",
+		);
+		expect(result.message, "no role named to it").not.toContain(
+			"--model role/",
 		);
 	});
 

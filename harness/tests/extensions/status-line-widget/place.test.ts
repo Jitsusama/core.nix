@@ -24,11 +24,11 @@ function holding(...files: string[]) {
 }
 
 describe("a folder, told from its root", () => {
-	const disk = holding("/h/world/src/.git", "/h/world/src/zone/zone.nix");
+	const disk = holding("/h/wharf/src/.git", "/h/wharf/src/zone/zone.nix");
 
 	it("starts from the nearest root, whichever marker made it one", () => {
 		expect(
-			told("/h/world/src/zone/modules", ["zone.nix", ".git"], "/h", disk),
+			told("/h/wharf/src/zone/modules", ["zone.nix", ".git"], "/h", disk),
 		).toEqual({
 			lead: "",
 			parts: ["zone", "modules"],
@@ -38,7 +38,7 @@ describe("a folder, told from its root", () => {
 
 	it("is the root's name alone at the root", () => {
 		expect(
-			told("/h/world/src", ["zone.nix", ".git"], "/h", disk).parts,
+			told("/h/wharf/src", ["zone.nix", ".git"], "/h", disk).parts,
 		).toEqual(["src"]);
 	});
 
@@ -92,9 +92,9 @@ describe("a root that is a broker's worktree", () => {
 
 	it("takes an https origin, and one from a bare repository", () => {
 		const read = reading({
-			[`${tree}/.git`]: "gitdir: /h/world/git/worktrees/wt",
-			"/h/world/git/worktrees/wt/commondir": "../..",
-			"/h/world/git/config": `${ORIGIN}https://github.com/Harbour/wharf/\n`,
+			[`${tree}/.git`]: "gitdir: /h/wharf/git/worktrees/wt",
+			"/h/wharf/git/worktrees/wt/commondir": "../..",
+			"/h/wharf/git/config": `${ORIGIN}https://github.com/Harbour/wharf/\n`,
 		});
 
 		expect(rootName(tree, read), "the origin's last part").toBe("wharf");

@@ -7,8 +7,13 @@
  * below the session's own hold or on a machine beside its own. Every
  * start is asked under a name, the call's own where it brings none,
  * so that asking again joins it.
+ *
+ * A call says the kind of work it hands over, which goes with the
+ * start: the machine it lands on reads what the new session runs on
+ * from it (lib/mesh/sprout-kind.ts).
  */
 
+import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
@@ -40,13 +45,31 @@ import {
 	askedOfACloudMachine,
 	tookNoNeed,
 } from "../../../lib/mesh/sprout-cloud.ts";
+import {
+	kindRefused,
+	kindUnsaid,
+	kindWent,
+	nodeTookNoKind,
+} from "../../../lib/mesh/sprout-kind.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import {
+	KIND_SAYS,
+	WORK_KINDS,
+	type WorkKind,
+} from "../../../lib/roles/index.ts";
 import { type Answer, answer } from "./local.ts";
 
 /** What mesh_sprout is called with. */
 export interface SproutParams {
 	readonly words: string;
+	/**
+	 * The kind of work handed over, which chooses what the new session
+	 * runs on. The tool's declaration asks every call for one
+	 * ({@link kindOwed}); a start made in code that names none names
+	 * no model, as before a kind was said.
+	 */
+	readonly kind?: WorkKind;
 	readonly folder?: string;
 	readonly machine?: string;
 	/** The name an earlier answer said to ask again under. */
@@ -192,6 +215,7 @@ const SPROUT_SAYS = {
 			description:
 				"The work: a link alone, or the words for it, yours or the person's, which the new session reads first",
 		}),
+		kind: StringEnum(WORK_KINDS, { description: KIND_SAYS }),
 		folder: Type.Optional(
 			Type.String({
 				description:
@@ -247,8 +271,10 @@ export async function sproutFrom(
 	// its node takes the ask, so it is said only to be asked.
 	const waited = seat.worker && Boolean(params.machine?.trim());
 	const madeAs = mintedFor(params, seat);
+	const { kind } = params;
 	const sprouting: Sprouting = {
 		words: params.words,
+		...(kind === undefined ? {} : { kind }),
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
 		...(params.machine !== undefined ? { on: params.machine } : {}),
 		...(address ? { from: address } : {}),
@@ -268,11 +294,41 @@ export async function sproutFrom(
 	// the start is asked under none, as it was before a call named one.
 	// One the call brought is an earlier answer's, and its start may
 	// stand, so that refusal is the answer.
+	// A node from before a sprout said a kind refuses the ask for
+	// saying one, so nothing began either: the start is asked saying
+	// none, as it was before a call said one. A kind this machine's
+	// mycelium refused is left out by the sprout itself, which says so.
+	// Each refusal is met once, in whichever order they come, so a node
+	// that takes neither a name nor a kind still starts the work.
+	let nodeTookNone = false;
 	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
-		const named = await sprout(asked, cwd, run, signal);
-		if (named.ok || !named.unnamed || given) return named;
-		const { once: _refused, ...unnamed } = asked;
-		return sprout(unnamed, cwd, run, signal);
+		let plain = asked;
+		let went = await sprout(plain, cwd, run, signal);
+		for (let again = 0; again < 2 && !went.ok; again += 1) {
+			if (plain.kind !== undefined && nodeTookNoKind(went)) {
+				const { kind: _refused, ...unkinded } = plain;
+				plain = unkinded;
+				nodeTookNone = true;
+			} else if (went.unnamed && !given && plain.once !== undefined) {
+				const { once: _refused, ...unnamed } = plain;
+				plain = unnamed;
+			} else {
+				break;
+			}
+			went = await sprout(plain, cwd, run, signal);
+		}
+		return went;
+	};
+	// What became of its kind, said of every start that began. One that
+	// only may have is told only of a kind this machine's mycelium or
+	// its node took none of, since no answer of its says whether a kind
+	// it said went with it.
+	const kindSaid = (said: Answer, went: SproutAnswer): Answer => {
+		if (kind === undefined) return said;
+		if (nodeTookNone || went.kindUnsaid) {
+			return saying(said, kindUnsaid(kind));
+		}
+		return went.ok ? saying(said, kindWent(kind)) : said;
 	};
 	const first = await asks(placed ?? sprouting);
 	// Where no cloud machine takes it, it is asked again as plain work:
@@ -299,17 +355,21 @@ export async function sproutFrom(
 				? answered
 				: { ...answered, reason: `${answered.reason}. ${fell.first}` },
 		);
+		if (!answered.mayLand) return said;
 		// A start that may have begun began as a strict one's does.
-		return seat.strict && answered.mayLand ? saying(said, STRICT_UNSAID) : said;
+		return kindSaid(seat.strict ? saying(said, STRICT_UNSAID) : said, answered);
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
 	const whole = (said: Answer): Answer => {
-		if (seat.strict) return saying(said, STRICT_UNSAID);
+		if (seat.strict) return kindSaid(saying(said, STRICT_UNSAID), answered);
 		const behind = answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
-		return answered.personsModelUnsaid
-			? saying(behind, PERSONS_MODEL_UNSAID)
-			: behind;
+		return kindSaid(
+			answered.personsModelUnsaid
+				? saying(behind, PERSONS_MODEL_UNSAID)
+				: behind,
+			answered,
+		);
 	};
 	const asked = params.fence === "strict";
 	// The id's tag is the cell's address only where the id went with
@@ -336,6 +396,19 @@ export async function sproutFrom(
 			? said
 			: saying(said, fell.landed(answered.started.machine));
 	return whole(fence ? saying(landed, fence) : landed);
+}
+
+/**
+ * Why a call of mesh_sprout that names no kind of work, or a word
+ * that is none, starts nothing, in the words its answer says. A
+ * session's own call is held to a kind by the tool's declaration
+ * before it runs; this holds a call that came by another road.
+ */
+export function kindOwed(params: {
+	readonly kind?: unknown;
+}): Answer | undefined {
+	const refused = kindRefused(params.kind, "mesh_sprout");
+	return refused ? answer(`⊘ Nothing was sprouted: ${refused}`, {}) : undefined;
 }
 
 /** How an answer names each fence a node declares. */

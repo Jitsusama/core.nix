@@ -1,0 +1,67 @@
+btrfs: keep NODATACOW files in single-block folios
+
+Since data inodes take large folios, a file's cache can sit in folios
+of up to BTRFS_MAX_BLOCKS_PER_FOLIO blocks, 256 KiB with 4 KiB blocks.
+btrfs_page_mkwrite() reserves and dirties the whole folio a write
+fault lands in, so a store of one byte through a shared mapping puts
+up to 256 KiB on the disk at the next writeback. A plain write() pays
+nothing for it: it dirties only the blocks it wrote.
+
+A NODATACOW file is the kind that is overwritten in place through
+such a mapping: a journal, a database, a disk image. systemd-journald
+marks its files NODATACOW and appends each entry through a shared
+mapping at a couple of dozen scattered spots: the tail, a hash
+bucket, an entry array for each field. Its own appends, read in
+order, are what read-ahead builds the large folios from. On 7.3.4
+with read_ahead_kb at 512, a 40 MiB journal taking six entries a
+second sat 83% in folios of 64 KiB or more, and the 30 second
+writeback wrote 95.7 KiB an entry, 46 GiB a day, where the entries
+themselves held 0.2 KiB. With this patch the same journal sits in
+4 KiB folios and writes 9.6 KiB an entry, 3.9 GiB a day. One byte
+stored at a random page of a 128 MiB NODATACOW file, four times a
+second, cost the disk 232 KiB a store before and 6 KiB after.
+
+So give a NODATACOW inode the smallest folio order the filesystem
+allows and leave every other file as it was. Both callers know the
+flag by then: btrfs_read_locked_inode() has read the inode item and
+btrfs_create_new_inode() has inherited the directory's flags. A file
+given the flag after that, by chattr or by the nodatacow mount
+option, keeps large folios until its inode is read again, since the
+order can't change under an active mapping, and a copy-on-write file
+pays for its large folios as before: 234 KiB a store where 6.12 paid
+10.
+
+The price is the bulk speed large folios bought, for these files
+alone. A 1 GiB NODATACOW file read cold in order at 1383 MiB a second
+rather than 1943, read warm at the same speed, and was rewritten into
+the page cache in 1 MiB writes at 1560 MiB a second rather than 4876.
+
+--- a/fs/btrfs/btrfs_inode.h
++++ b/fs/btrfs/btrfs_inode.h
+@@ -499,12 +499,24 @@
+ 
+ static inline void btrfs_set_inode_mapping_order(struct btrfs_inode *inode)
+ {
++	const struct btrfs_fs_info *fs_info = inode->root->fs_info;
++	u32 max_order = fs_info->block_max_order;
++
+ 	/* Metadata inode should not reach here. */
+ 	ASSERT(is_data_inode(inode));
+ 
++	/*
++	 * A NODATACOW file is overwritten in place, most often through a shared
++	 * mapping: a journal, a database, a disk image. btrfs_page_mkwrite()
++	 * dirties the whole folio a write fault lands in, so with large folios
++	 * each block such a writer touches costs up to the largest folio at the
++	 * next writeback. Keep these files in the smallest folios.
++	 */
++	if (inode->flags & BTRFS_INODE_NODATACOW)
++		max_order = fs_info->block_min_order;
++
+ 	mapping_set_folio_order_range(inode->vfs_inode.i_mapping,
+-				      inode->root->fs_info->block_min_order,
+-				      inode->root->fs_info->block_max_order);
++				      fs_info->block_min_order, max_order);
+ }
+ 
+ bool btrfs_bio_data_csum_ok(struct btrfs_bio *bbio, const struct bvec_iter *orig_iter,

@@ -608,3 +608,43 @@ async fn the_hold_kestrels_link_wrote_of_herons_session_is_the_word_kestrel_is_a
          {stub} listed as {row}"
     );
 }
+
+// A Mac that dials home over SSH is let in there by a pinned key,
+// which reads an attach in plain words and no `--through-here`: a
+// row on the Mac of a session on a machine home lends said words
+// home refused, so nothing opened it.
+#[test]
+fn a_stub_told_over_ssh_is_opened_in_the_words_a_link_key_reads() {
+    const SSH: &[&str] = &["/run/current-system/sw/bin/ssh", "-t", "--"];
+    const PROGRAM: &[&str] = &["lends", "run"];
+    let join = [
+        "mycelium", "--realm", "work", "attach", "--on", "heron", HOLD,
+    ];
+    let over = |way: &'static [&'static str]| {
+        move |teller: &str, asks: &[String]| {
+            let there = way.iter().copied().chain([teller]).map(str::to_owned);
+            let there = there.chain(asks.iter().cloned()).collect();
+            crate::rejoin::served(teller, asks, there)
+        }
+    };
+    let opened = |way: &'static [&'static str]| {
+        let there = over(way);
+        super::super::opened::words("work", ("heron", HOLD), ("kestrel", &there))
+            .expect("words that open heron's hold through kestrel")
+    };
+    let said = |way: &[&str], ends: &[&str]| -> Vec<String> {
+        let here = join.iter().chain(&["--"]).chain(way).chain(&["kestrel"]);
+        let all = here.chain(&join).chain(ends);
+        all.map(|word| (*word).to_owned()).collect()
+    };
+    assert_eq!(
+        opened(SSH),
+        said(SSH, &[]),
+        "over SSH kestrel is asked as its pinned key reads an attach on another machine"
+    );
+    assert_eq!(
+        opened(PROGRAM),
+        said(PROGRAM, &["--through-here"]),
+        "and through a provider's program, as a plain command there"
+    );
+}
