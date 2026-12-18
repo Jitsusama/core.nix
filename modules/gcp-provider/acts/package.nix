@@ -44,7 +44,8 @@
   # The program make runs as git, by its whole path, as gcp-image's
   # GCP_IMAGE_GIT names it, for a machine that reads main elsewhere
   # than a checkout it fetches; or null, for the git on the path.
-  git ? null,
+  # Not named `git`, which callPackage would fill with nixpkgs' own.
+  makesGit ? null,
   # What names every machine that git may read main on open with, for a
   # git that reads it on a machine of the provider's: an ask then names
   # one (`walker`), handed to git as GCP_PROVIDER_ACT_WALKER. Null, an
@@ -74,7 +75,7 @@ let
     GCP_PROVIDER_ACT_FAMILY = orNone family;
     GCP_PROVIDER_ACT_LABELS = orNone labels;
     GCP_PROVIDER_ACT_CHECKOUT = orNone checkout;
-    GCP_PROVIDER_ACT_GIT = orNone git;
+    GCP_PROVIDER_ACT_GIT = orNone makesGit;
     GCP_PROVIDER_ACT_WALKER_PREFIX = orNone walkerPrefix;
   };
   # Each in single quotes, as the provider's package.nix says its own, since
@@ -119,12 +120,12 @@ assert lib.assertMsg (checkout == null || shaped wholePath checkout) (
 assert lib.assertMsg (carryFolder == null || shaped "([A-Za-z0-9][A-Za-z0-9._=-]*/)+" carryFolder) (
   refused "carryFolder" carryFolder "null or a folder's name ending in a slash"
 );
-assert lib.assertMsg (git == null || shaped wholePath git) (
-  refused "git" git "null or a program by its whole path"
+assert lib.assertMsg (makesGit == null || shaped wholePath makesGit) (
+  refused "makesGit" makesGit "null or a program by its whole path"
 );
-assert lib.assertMsg (walkerPrefix == null || (git != null && imageShapes.isPrefix walkerPrefix)) (
-  refused "walkerPrefix" walkerPrefix "null, or a machine name's opening beside a git"
-);
+assert lib.assertMsg (
+  walkerPrefix == null || (makesGit != null && imageShapes.isPrefix walkerPrefix)
+) (refused "walkerPrefix" walkerPrefix "null, or a machine name's opening beside a git");
 writeShellApplication {
   name = "gcp-provider-act";
   # gcloud is the account's own, found on its path, as the provider's is.

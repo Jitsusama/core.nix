@@ -647,6 +647,16 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         gcp-provider = pkgs.callPackage ../../modules/gcp-provider/package.nix (
           import ../../modules/gcp-provider/made-up.nix { inherit pkgs; }
         );
+        # On made-up settings, since a machine gives it its own.
+        gcp-provider-act = pkgs.callPackage ../../modules/gcp-provider/acts/package.nix {
+          project = "made-up-project";
+          actsAs = "made-agents@made-up-project.iam.gserviceaccount.com";
+          imagePrefix = "made-gcp-machine-node-";
+          imagesBucket = "made-images";
+          carryBucket = "made-carry";
+          stateFolder = "kept-apart/gcp-provider";
+          landedAs = "landed";
+        };
         git-engine = pkgs.callPackage ../../modules/git-engine/package.nix { };
         github-broker = pkgs.callPackage ../../modules/github-broker/package.nix { };
         inherit google;

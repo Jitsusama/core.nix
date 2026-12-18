@@ -102,30 +102,37 @@ failed() {
 
 helps() {
   cat <<'EOF'
-gcp-provider-act: put a node image in the project and sign carried
-objects for a cloud machine, each asked as an act, its ask as JSON on
-standard input
+gcp-provider-act: put a node image in the project
+and sign carried objects for a cloud machine, each
+asked as an act, its ask as JSON on standard input
 
 USAGE
-  gcp-provider-act image-sign      {"name","sha256","md5"}
-  gcp-provider-act image-make      {"name","sha256","md5","landed"}
-  gcp-provider-act image-join      {"image","id","list"}
-  gcp-provider-act world-snapshot  {"name","id","was"}
-  gcp-provider-act carry-urls      {"verb":"PUT"|"GET","objects":[...]}
-  gcp-provider-act state           {"files":[...],"last":BYTES}
-  gcp-provider-act cloud-list      {"kind":"instances"|"images","name"}
+  gcp-provider-act VERB < ASK
 
-  Each answers one JSON object on standard output. state reads
-  images.jsonl, made.jsonl, the data snapshot, stops and openings, and
-  no other file of the provider's state.
+  image-sign      {"name","sha256","md5"}
+  image-make      {"name","sha256","md5","landed",
+                   "walker"}
+  image-join      {"image","id","list"}
+  world-snapshot  {"name","id","was"}
+  carry-urls      {"verb":"PUT"|"GET",
+                   "objects":[...]}
+  state           {"files":[...],"last":BYTES}
+  cloud-list      {"kind":"instances"|"images",
+                   "name"}
+
+  Each answers one JSON object on standard output.
+  state reads images.jsonl, made.jsonl, the data
+  snapshot, stops and openings, and no other file
+  of the provider's state.
 
 EXAMPLES
-  echo '{"files":["images.jsonl"]}' | gcp-provider-act state
+  echo '{"files":["images.jsonl"]}' \
+    | gcp-provider-act state
       the list makes boot by, with its sha256
 
 EXIT
-  0 done · 1 refused, with why on stderr · 64 asked wrongly
-  69 gcloud or gcp-image failed
+  0 done · 1 refused, with why on stderr
+  64 asked wrongly · 69 gcloud or gcp-image failed
 EOF
 }
 

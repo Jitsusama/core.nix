@@ -34,7 +34,7 @@ let
         family = "made-family";
         labels = "made=up";
         checkout = "/made/checkout";
-        git = "/made/git";
+        makesGit = "/made/git";
         walkerPrefix = "made-gcp-machine-";
       }
       // settings
@@ -70,7 +70,7 @@ onLinux {
           family = null;
           labels = null;
           checkout = null;
-          git = null;
+          makesGit = null;
           walkerPrefix = null;
           carryFolder = null;
         }
@@ -84,12 +84,12 @@ onLinux {
           { actsAs = "someone@example.com"; }
           { carryBucket = "gs://made-carry"; }
           { checkout = "made/checkout"; }
-          { git = "git"; }
+          { makesGit = "git"; }
           { walkerPrefix = "made gcp machine"; }
           { carryFolder = "sys"; }
           { carryFolder = "../sys/"; }
           {
-            git = null;
+            makesGit = null;
             walkerPrefix = "made-gcp-machine-";
           }
         ]

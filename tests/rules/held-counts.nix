@@ -579,6 +579,11 @@
 # by words the trial's files give them: the lint is against running what
 # was typed, which no program that runs another passes. Every command of
 # those scripts goes through that one line.
+# On 18 December suppressions rose by 1, to the 716 counted, for the
+# case of the acts a machine holding the provider's account declares
+# (modules/gcp-provider/acts), which says why as every case of the
+# provider's does: a test asked for its answer, whose failed command is
+# what its comparison judges.
 # A made worker's session asks its carry at the worker socket and
 # arrives in the agent fence only where the node and its sessions are
 # two accounts with a launcher root declared, which the crate's own
@@ -726,12 +731,12 @@
 {
   held = {
     duplicated-lines = 36500;
-    suppressions = 715;
+    suppressions = 716;
     vm-test-lines = 52668;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
-    suppressions = "2026-12-17";
+    suppressions = "2026-12-18";
     vm-test-lines = "2026-12-18";
   };
 }
