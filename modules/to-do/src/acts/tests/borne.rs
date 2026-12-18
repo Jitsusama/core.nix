@@ -1,8 +1,9 @@
 //! What acts/borne.rs holds: a done no session is known to have taken
 //! stands through its to-do said again, by its own session or by the
 //! one that says it next, and is sent anew for that saying, never said
-//! late; one its session took, and one whose to-do asks otherwise,
-//! waits on him again as before.
+//! late; one its session took, one handed over whose to-do was raised
+//! at another time since, and one whose to-do asks otherwise, waits on
+//! him again as before.
 
 use super::*;
 use crate::acts::turned::Receipt;
@@ -73,10 +74,11 @@ fn saying_more(raised: u64, more: &Value) -> Sayer {
 #[test]
 fn a_done_no_session_took_stands_through_its_to_do_said_again_and_is_sent_for_that_saying() {
     let reworded = saying_more(2, &json!({"why": "Said for another reason."}));
-    for (handed, again) in [
-        (false, saying(SKIFF, 2)),
-        (true, saying(SKIFF, 2)),
-        (false, reworded),
+    let since = json!({"raisedAt": "2026-12-17T19:00:00.000Z"});
+    for (handed, first, again) in [
+        (false, saying(SKIFF, 1), saying(SKIFF, 2)),
+        (true, saying_more(1, &since), saying_more(2, &since)),
+        (false, saying(SKIFF, 1), reworded),
     ] {
         let stood = Stood::refusing("harbour is out of reach");
         *stood.hands.lock().expect("the answer") = if handed {
@@ -84,7 +86,7 @@ fn a_done_no_session_took_stands_through_its_to_do_said_again_and_is_sent_for_th
         } else {
             Err("harbour is out of reach".to_owned())
         };
-        let acts = answered_far(&stood);
+        let acts = answered_as(&stood, &afar_as(first));
         let first = stood.named.lock().expect("the ids").last().cloned();
         let again = afar_as(again);
         let lines = ticked(&acts, &stood, &again, 0);
@@ -219,6 +221,34 @@ fn a_done_its_session_took_waits_again_once_that_session_says_the_to_do_again() 
         "one handed over before a send bore a name is taken as reached, and waits \
          again the same"
     );
+}
+
+#[test]
+fn a_done_handed_over_waits_again_where_its_to_do_was_raised_at_another_time_since() {
+    let raised = |count: u64, at: &str| saying_more(count, &json!({"raisedAt": at}));
+    let before = "2026-12-17T19:00:00.000Z";
+    for (first, again) in [
+        (raised(1, before), raised(2, "2026-12-17T20:00:00.000Z")),
+        (saying(SKIFF, 1), saying(SKIFF, 2)),
+    ] {
+        let stood = Stood::refusing("harbour is out of reach");
+        *stood.hands.lock().expect("the answer") = Ok(());
+        let acts = answered_as(&stood, &afar_as(first));
+        let again = afar_as(again);
+        assert_eq!(
+            (
+                ticked(&acts, &stood, &again, 0),
+                his(&acts, &again),
+                sent(&stood)
+            ),
+            (Vec::new(), Value::Null, vec![("SKIFF1".to_owned(), 1)]),
+            "his done was handed to its session, which has said nothing of it, and the \
+             to-do now says {:?} as when it waits since: it left that session's list \
+             and was raised again, or says no time, so that session may have taken the \
+             done in between and this is a new ask, which waits on him",
+            again["Q:far"].since
+        );
+    }
 }
 
 #[test]

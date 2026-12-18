@@ -525,6 +525,12 @@ impl Book {
                     if let Some(id) = &done.id {
                         one["done"]["id"] = json!(id);
                     }
+                    if let Some(known) = &done.known {
+                        one["done"]["known"] = json!(known);
+                    }
+                    if done.borne {
+                        one["done"]["borne"] = json!(true);
+                    }
                 }
                 if let Some(mark) = &kept.turned {
                     one["turned"] = turned::written(mark);
@@ -705,6 +711,7 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
     }
     let flag = |name: &str| done.get(name).and_then(Value::as_bool).unwrap_or(false);
     let id = done.get("id").and_then(Value::as_str);
+    let known = done.get("known").and_then(Value::as_str);
     Some(Answered {
         id: id.filter(|id| id.len() <= PLAIN_MOST).map(str::to_owned),
         key: key.to_owned(),
@@ -714,8 +721,10 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         at: done.get("at")?.as_u64()?,
         owed: flag("owed"),
         rests: flag("rests"),
-        known: None,
-        borne: false,
+        known: known
+            .filter(|known| names(known, NAME_MOST))
+            .map(str::to_owned),
+        borne: flag("borne"),
     })
 }
 

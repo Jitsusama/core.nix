@@ -957,16 +957,17 @@ fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
 // session counts each time it says the to-do anew, and while no word
 // has come that the session took his done, one said again asking the
 // same stays done and his done is sent for the saying said now. Once
-// its session took the done, one it says again waits on him again. A
-// to-do of a session that goes by no address of an address's shape is
-// listed, but a done on it could be told to nobody, so it offers its
-// put-off alone.
+// its session took the done, one it says again waits on him again.
 #[test]
-fn his_done_stands_until_its_session_took_it_and_a_session_with_no_address_offers_a_put_off() {
+fn his_done_stands_through_its_to_do_said_again_until_its_session_took_it() {
     let dir = tempfile::tempdir().unwrap().keep();
     let (says, steers) = node_steering(&dir.join("node.sock"));
     let again = |count: u64| {
-        let more = json!({"done": "person", "ready": true, "said": count});
+        // Said again in place it waits since when it did, and raised
+        // again once its session took his done, since another time.
+        let hour = if count < 3 { 19 } else { 20 };
+        let more = json!({"done": "person", "ready": true, "said": count,
+            "raisedAt": format!("2026-12-17T{hour}:00:00.000Z")});
         elsewhere(&json!([said("again", &more)]))
     };
     says.send(again(1)).expect("the stand-in node runs");
@@ -1006,12 +1007,22 @@ fn his_done_stands_until_its_session_took_it_and_a_session_with_no_address_offer
     let borne = sent.take(3).find(|steer| steer["steer"]["raised"] == 2);
     let borne = borne.unwrap_or_default();
     assert_eq!(
-        (&borne["address"], &borne["steer"]["want"], &borne["steer"]["value"]),
-        (&json!("SKIFF1"), &json!("to-do:QEST-F:again"), &json!("done")),
+        (
+            &borne["address"],
+            &borne["steer"]["want"],
+            &borne["steer"]["value"]
+        ),
+        (
+            &json!("SKIFF1"),
+            &json!("to-do:QEST-F:again"),
+            &json!("done")
+        ),
         "said again by a session no word of whose taking had come, his done is sent \
          to it for the saying it says now: {borne}"
     );
-    let stands = heard_until(&journal, "stands though").pop().unwrap_or_default();
+    let stands = heard_until(&journal, "stands though")
+        .pop()
+        .unwrap_or_default();
     assert_eq!(
         stands,
         "<6>the done given on \"QEST-F:again\" stands though the session SKIFF1 says that \
@@ -1024,7 +1035,10 @@ fn his_done_stands_until_its_session_took_it_and_a_session_with_no_address_offer
         .expect("the stand-in node runs");
     heard_until(&journal, "was taken");
     let mut afresh = BTreeMap::new();
-    take(&mut afresh, &daemon.client().ask(&json!({"id": 1, "ask": "watch"})));
+    take(
+        &mut afresh,
+        &daemon.client().ask(&json!({"id": 1, "ask": "watch"})),
+    );
     assert_eq!(
         (state(&afresh), state(&held)),
         (json!("done"), json!("done")),
@@ -1043,11 +1057,26 @@ fn his_done_stands_until_its_session_took_it_and_a_session_with_no_address_offer
         late["error"]["code"], "changed",
         "and a press on its row as it read before that saying is refused: {late}"
     );
-    let mut nameless = again(3);
+}
+
+// A to-do of a session that goes by no address of an address's shape
+// is listed, but a done on it could be told to nobody, so it offers
+// its put-off alone.
+#[test]
+fn one_whose_session_goes_by_no_address_offers_its_put_off_alone() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    let mut nameless = elsewhere(&json!([said("again", &more)]));
     nameless[0]["address"] = json!("a-session-id-and-no-address");
     says.send(nameless).expect("the stand-in node runs");
+    let daemon = following(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
     told(&mut client, &mut held, |held| {
-        held["to-do:QEST-F:again"]["of"] == "/s-skiff"
+        let record = held.get("to-do:QEST-F:again");
+        record.is_some_and(|record| record["of"] == "/s-skiff")
     });
     let record = &held["to-do:QEST-F:again"];
     assert_eq!(
