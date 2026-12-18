@@ -1421,11 +1421,15 @@ describe("a room's seat choosing its moment", () => {
 		expect(heard).toHaveLength(1);
 	});
 
-	it("goes at once as a run of its own ends, before pi counts itself idle", async () => {
+	it("asks at once as a run of its own ends, before pi counts itself idle, and goes where pi does once its node answers", async () => {
 		const room = seat({ spreadMs: MINUTE });
 		room.state.idle = false;
+		room.gate.back = true;
 
 		room.follower?.consider(true);
+		await until("its node to be asked", () => room.order.length > 0);
+		room.state.idle = true;
+		room.answerBack();
 
 		await until("the seat to quit", () => room.quits.length > 0);
 		expect(room.asked).toHaveLength(1);
@@ -1903,7 +1907,6 @@ describe("a room's seat at rest as its node lays another harness", () => {
 
 	it("goes as its run ends, whatever its rest", async () => {
 		const room = resting();
-		room.state.idle = false;
 
 		room.follower?.consider(true);
 

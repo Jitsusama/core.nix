@@ -329,7 +329,8 @@ export interface RoomOptions {
 	readonly quit?: (ctx: ExtensionContext, stayed: () => void) => void;
 	/**
 	 * Whether a run has started since the last one settled, by the run's
-	 * own events: pi's idle flag turns only after a settle is said.
+	 * own events: a run's end is taken at its word, whatever pi's idle
+	 * flag says in that moment, and no later.
 	 */
 	readonly underWay?: () => boolean;
 	/** Whether a prompt is open for the person. */
@@ -490,8 +491,8 @@ export function followLaid(
 
 	// What starting again now would lose, if anything: a run, a message
 	// not yet read, a job out that its quit can't carry, a prompt open,
-	// words typed, a reload waiting, work carried or moving. A settle is
-	// said before pi counts itself idle, so a run begun since is read
+	// words typed, a reload waiting, work carried or moving. A run's end
+	// is taken at its word where `settled`, and a run begun since is read
 	// from the run's own events.
 	// `afterRun` reads it as the run under way would leave it: the run
 	// reads the messages that wait and answers the prompt it opened.
@@ -519,9 +520,13 @@ export function followLaid(
 	// `ahead` of results kept unsent, they are no loss at any of its looks.
 	// `onto` is its session's own ask: the start names its tree, where it
 	// has one, and the log carries the ask for the pi it starts to answer.
+	// A run's end vouches for no look made here: each comes after its
+	// node has answered, and a run asked for at that end, as a
+	// compaction's resume is, has begun by then. pi puts a quit asked
+	// under a run off to that run's end, so the seat would work on
+	// through it, said parked (9EK21T, 17 December).
 	const startAgain = async (
 		laid: string,
-		settled: boolean,
 		before?: () => void,
 		own = true,
 		quiet = false,
@@ -531,7 +536,7 @@ export function followLaid(
 		asking = true;
 		const sayWhy: typeof sayLaid = quiet ? () => {} : sayLaid;
 		// What starting again now would lose, or whose eyes it would take.
-		const keptBy = () => held(settled, false, ahead) ?? watched(own);
+		const keptBy = () => held(false, false, ahead) ?? watched(own);
 		try {
 			const sessionFile = ctx.sessionManager.getSessionFile();
 			const unwritten = logWritten(sessionFile ?? "");
@@ -952,15 +957,7 @@ export function followLaid(
 	};
 	const startOnto = async (asked: Onto): Promise<void> => {
 		const on = asked.tree ?? laidNow(link) ?? running().root;
-		const stayed = await startAgain(
-			on,
-			true,
-			undefined,
-			false,
-			true,
-			false,
-			asked,
-		);
+		const stayed = await startAgain(on, undefined, false, true, false, asked);
 		if (stayed === undefined) return;
 		try {
 			answer(ontoStayed(asked, stayed));
@@ -987,7 +984,7 @@ export function followLaid(
 		// is up, and an idle one waits its place in the spread; one whose
 		// run has just ended goes now, since runs end at their own times.
 		if (!settled && (rests(laid) || (heardAt ?? now()) + place > now())) return;
-		void startAgain(laid, settled);
+		void startAgain(laid);
 	};
 
 	// An ask to start again now, as an ordered carry makes: past the
@@ -1000,7 +997,7 @@ export function followLaid(
 		},
 		judge: () => judge(false, false, false),
 		lag: () => lacked.lag(now()),
-		go: (laid, before) => startAgain(laid, false, before, false),
+		go: (laid, before) => startAgain(laid, before, false),
 	});
 
 	// The job workflow's ask, as a result is free to go and would start
@@ -1017,7 +1014,7 @@ export function followLaid(
 		if (since >= 0 && since < AHEAD_AGAIN_MS) return false;
 		const { laid, why } = judge(false, false, true, true);
 		if (laid === undefined || why !== undefined) return false;
-		const going = startAgain(laid, false, undefined, true, false, true);
+		const going = startAgain(laid, undefined, true, false, true);
 		void going.then((stayed) => {
 			aheadStayedAt = stayed === undefined ? undefined : now();
 		});
@@ -1055,7 +1052,7 @@ export function followLaid(
 			(now() < retryAt
 				? `it was kept from starting again less than ${heldMs / 1000} s ago`
 				: undefined),
-		go: (settled, own) => startAgain(startsOn(), settled, undefined, own, true),
+		go: (own) => startAgain(startsOn(), undefined, own, true),
 		busy: () => asking || done,
 		out: () => {
 			const out = findJobHost(pi.events)?.running?.() ?? [];
