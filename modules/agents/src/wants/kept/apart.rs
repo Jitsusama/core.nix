@@ -38,7 +38,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::tests::{AT, NOON, answered_unheard, asks, served};
-    use super::super::{FILE, Heard, Kept, ungiven};
+    use super::super::{FILE, Heard, Kept, left, ungiven};
 
     /// An empty folder of the case `name`'s own.
     fn scratch(name: &str) -> PathBuf {
@@ -47,6 +47,46 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).expect("a folder for the case");
         folder
+    }
+
+    /// Every way the keep says an ask left has words of its own where
+    /// the ask is a rehearsal's, none of them words a line of his is
+    /// found by: the counts of his day look for those anywhere in a
+    /// line, so a rehearsal's leaving said in them is counted as a
+    /// row of his gone, or as his answer.
+    #[test]
+    fn every_way_an_ask_leaves_is_said_of_a_rehearsals_in_words_of_its_own() {
+        let said = |how: &str| {
+            let line = format!("agents: SKIFF's question at {AT} left: {how}");
+            crate::rehearsal::during(|| crate::rehearsal::worded(&line))
+        };
+        let went = |how: &str| {
+            format!(
+                "agents: of a rehearsal's want, the person read as its hand: SKIFF's question \
+                 at {AT} went: {how}; proved to the daemon's serving; the drawing and the bell \
+                 by real asks"
+            )
+        };
+        assert_eq!(
+            left::HOWS.map(said),
+            [
+                went("answered by its hand and taken"),
+                went("its session asks it no more"),
+                went("its session returned without it"),
+                went("its session asks something else now"),
+            ],
+            "as the keep says an ask left: taken, asked no more, back without it, another \
+             asked in its place"
+        );
+        for (how, (his, _)) in left::HOWS
+            .iter()
+            .flat_map(|how| crate::rehearsal::FOUND_BY.map(|found| (how, found)))
+        {
+            assert!(
+                !said(how).contains(his),
+                "{his:?} stands in a rehearsal's line of an ask that left as {how:?}"
+            );
+        }
     }
 
     /// His keep's file of answers that reached nobody and its file of

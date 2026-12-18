@@ -179,6 +179,19 @@ fn a_rehearsals_ask_reaches_no_list_count_or_ring_of_the_persons() {
         (true, false, json!("needs")),
         "the same ask with no word said isn't his"
     );
+    let whole = |paths: &Paths, row: Value| {
+        use crate::mycelium::{PLACE, SUMMARY};
+        let made = crate::contract::made_at(&hearing(paths, &[row]), PLACE, &[SUMMARY], NOON);
+        made.get(SUMMARY).map(|one| one["summary"]["waits"].clone())
+    };
+    assert_eq!(
+        (
+            whole(&paths, rehearsing()),
+            whole(&others, skiff(true, false, false))
+        ),
+        (Some(json!(false)), Some(json!(true))),
+        "as (whether the whole says anything waits on him: a rehearsal asking, he asked)"
+    );
     let _ = fs::remove_dir_all(&folder);
 }
 
@@ -334,7 +347,7 @@ fn a_hands_answer_is_kept_owed_and_given_by_the_rehearsals_keep_alone() {
     lines.push(crate::rehearsal::said());
     let left = format!(
         "agents: of a rehearsal's want, the person read as its hand: SKIFF's question at \
-         {AT} left: answered by the person and taken; proved to the daemon's serving; the \
+         {AT} went: answered by its hand and taken; proved to the daemon's serving; the \
          drawing and the bell by real asks"
     );
     assert_eq!(
@@ -384,12 +397,13 @@ fn a_rehearsals_ask_that_leaves_unanswered_is_no_pain_of_the_persons() {
         skiff(true, false, false),
         skiff(false, false, false),
     );
-    let line = format!("SKIFF's question at {AT} left: its session came back without it");
     let reworded = format!(
-        "agents: of a rehearsal's want, the person read as its hand: {line}; proved to the \
-         daemon's serving; the drawing and the bell by real asks"
+        "agents: of a rehearsal's want, the person read as its hand: SKIFF's question at \
+         {AT} went: its session returned without it; proved to the daemon's serving; the \
+         drawing and the bell by real asks"
     );
-    let pain = (format!("agents: {line}"), crate::pained::Pain::CameBack);
+    let line = format!("agents: SKIFF's question at {AT} left: its session came back without it");
+    let pain = (line, crate::pained::Pain::CameBack);
     assert_eq!(
         (theirs, his),
         ((vec![reworded], vec![]), (vec![], vec![pain])),

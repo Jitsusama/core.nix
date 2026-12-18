@@ -243,12 +243,13 @@ pub(super) fn moved(
 /// The refusal of an answer that picks a choice bidding of a post in
 /// the person's name (`bid`), while a rehearsal's ask is weighed:
 /// nothing a rehearsal does is done in his name, so the node is never
-/// asked to keep the bidding. None for any other answer, and while no
-/// rehearsal is weighed.
+/// asked to keep the bidding. It ends on the answer that is taken.
+/// None for any other answer, and while no rehearsal is weighed.
 pub(super) fn unbid(bid: Option<&Result<Value, Value>>) -> Option<Value> {
     (rehearsal::on() && bid.is_some()).then(|| {
         json!({"error": {"code": "refused", "message": "a rehearsal's answer bids \
-            nothing of a post in the person's name, so it wasn't sent"}})
+            nothing of a post in the person's name, so it wasn't sent: answer it with a \
+            choice that posts nothing"}})
     })
 }
 
@@ -320,8 +321,12 @@ fn answered(
     let at = i64::try_from(now).unwrap_or(0);
     let date = clock::text_of(at);
     let (answer, how) = if let Err(why) = a_hand(by()) {
-        let message =
-            format!("a rehearsal's want is answered by a hand alone, and {why}, so it wasn't sent");
+        // It ends on what does answer one, as each refusal of an
+        // answer of his ends on the way that works.
+        let message = format!(
+            "a rehearsal's want is answered by a hand alone, and {why}, so it wasn't sent: \
+             answer it from a program that is no launcher, page or portal of the person's"
+        );
         let refused = json!({"error": {"code": "refused", "message": message}});
         (refused, format!("was answered and refused: {why}"))
     } else {

@@ -98,7 +98,8 @@ fn the_daemons_socket_refuses_a_surfaces_answer_to_what_a_rehearsal_asks() {
                 answered["error"],
                 json!({"code": "refused", "message": format!(
                     "a rehearsal's want is answered by a hand alone, and this came from \
-                     {surface}, so it wasn't sent")}),
+                     {surface}, so it wasn't sent: answer it from a program that is no \
+                     launcher, page or portal of the person's")}),
                 "{name}, unheard {unheard}: {answered}"
             );
             assert_eq!(

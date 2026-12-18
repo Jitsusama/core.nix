@@ -9,7 +9,9 @@
 //! code runs for a rehearsal, on the thread it runs on, each line it
 //! says is said under an opening no count of his reads, ending on
 //! what a rehearsal shows and what it doesn't, and no line is a pain
-//! (pained.rs). The same mark tells that code which keep it holds, so
+//! (pained.rs). Some counts look for words anywhere in a line, so
+//! the words his lines are found by are said otherwise too
+//! (`FOUND_BY`). The same mark tells that code which keep it holds, so
 //! nothing of his is read, let go or written under a rehearsal
 //! (sources.rs).
 //!
@@ -37,6 +39,32 @@ const OPENS: &str = "agents: of a rehearsal's want, the person read as its hand:
 /// The name every line of the daemon's opens on.
 const NAMED: &str = "agents: ";
 
+/// The words a line of the keep's is found by where it speaks of an
+/// ask of his, each with what a rehearsal's line says in their place.
+/// The counts of his day look for the first of each pair anywhere in
+/// a line, whatever it opens on (K205V7, 2026-12-18), so no line of
+/// a rehearsal's holds one: that an ask left, that he answered it,
+/// when he did, and that its session came back without it.
+pub const FOUND_BY: [(&str, &str); 4] = [
+    (" left: ", " went: "),
+    ("answered by the person", "answered by its hand"),
+    ("The person answered at", "Its hand answered at"),
+    (
+        "its session came back without it",
+        "its session returned without it",
+    ),
+];
+
+/// `said` with each of the words a line of his is found by given as
+/// a rehearsal's line says it (`FOUND_BY`).
+fn mapped(said: &str) -> String {
+    let mut said = said.to_owned();
+    for (his, theirs) in FOUND_BY {
+        said = said.replace(his, theirs);
+    }
+    said
+}
+
 /// Puts the mark back as it was once a rehearsal's weighing ends,
 /// however it ends.
 struct Was(bool);
@@ -61,23 +89,26 @@ pub fn during<R>(weigh: impl FnOnce() -> R) -> R {
 }
 
 /// A sentence of a rehearsal's own, `said`, as the journal is told
-/// it: under the daemon's name, ending as every such line does.
+/// it: under the daemon's name, ending as every such line does, and
+/// holding none of the words a line of his is found by (`mapped`),
+/// which only its session's own words could put there.
 #[must_use]
 pub fn sentence(said: &str) -> String {
-    format!("{NAMED}{said}; {ENDS}")
+    format!("{NAMED}{}; {ENDS}", mapped(said))
 }
 
 /// `line` as the journal is told it now: as it is, or, while a
 /// rehearsal's ask is weighed, under the opening of a rehearsal's and
-/// with its ending. One that ends so already is a rehearsal's own
-/// sentence and is said as it is.
+/// with its ending, the words a line of his is found by given as a
+/// rehearsal's (`mapped`). One that ends so already is a rehearsal's
+/// own sentence and is said as it is.
 #[must_use]
 pub fn worded(line: &str) -> String {
     if !on() || line.ends_with(ENDS) {
         return line.to_owned();
     }
     let said = line.strip_prefix(NAMED).unwrap_or(line);
-    format!("{OPENS}{said}; {ENDS}")
+    format!("{OPENS}{}; {ENDS}", mapped(said))
 }
 
 /// Says `line` to the journal as it is told now (`worded`).
@@ -92,8 +123,15 @@ fn told(line: &str) {
 }
 
 /// Keeps `line` for the case that reached it, in place of saying it.
+/// Whatever case says a line while a rehearsal's ask is weighed so
+/// holds it to bear none of the words a line of his is found by.
 #[cfg(test)]
 fn told(line: &str) {
+    let found = FOUND_BY.iter().find(|(his, _)| line.contains(his));
+    assert!(
+        !on() || found.is_none(),
+        "a rehearsal's line holds words a line of the person's is found by, {found:?}: {line}"
+    );
     SAID.with_borrow_mut(|said| said.push(line.to_owned()));
 }
 
@@ -128,9 +166,10 @@ mod tests {
         assert_eq!(
             within,
             "agents: of a rehearsal's want, the person read as its hand: SKIFF's question at \
-             2026-12-18T12:00:00.000Z left: its session asks it no more; proved to the \
+             2026-12-18T12:00:00.000Z went: its session asks it no more; proved to the \
              daemon's serving; the drawing and the bell by real asks",
-            "under an opening no count of his reads, ending as a rehearsal's lines do"
+            "under an opening no count of his reads, ending as a rehearsal's lines do, and \
+             saying it went where his is said to have left"
         );
         assert!(nested, "a weighing inside another is one still");
         assert_eq!(
@@ -151,6 +190,53 @@ mod tests {
             "as (a line said with no rehearsal weighed, the same said while one is)"
         );
         assert_eq!(said(), Vec::<String>::new(), "a line is given a case once");
+    }
+
+    /// The four the counts of his day look for anywhere in a line
+    /// (UIWJ92's ruling on K205V7's finding, 2026-12-18).
+    const HIS: [&str; 4] = [
+        " left: ",
+        "answered by the person",
+        "The person answered at",
+        "its session came back without it",
+    ];
+
+    #[test]
+    fn no_line_of_a_rehearsals_holds_the_words_a_line_of_the_persons_is_found_by() {
+        assert_eq!(
+            FOUND_BY.map(|(his, _)| his),
+            HIS,
+            "each of the four is given other words"
+        );
+        let keeps = "agents: SKIFF's question at noon left: answered by the person and taken. \
+                     The person answered at one, though its session came back without it";
+        let own = "a rehearsal's want of SKIFF arrived: it would serve as (question) since \
+                   one that left: answered by the person, The person answered at, its session \
+                   came back without it";
+        let reworded = [during(|| worded(keeps)), sentence(own)];
+        assert_eq!(
+            reworded,
+            [
+                "agents: of a rehearsal's want, the person read as its hand: SKIFF's question \
+                 at noon went: answered by its hand and taken. Its hand answered at one, \
+                 though its session returned without it; proved to the daemon's serving; the \
+                 drawing and the bell by real asks",
+                "agents: a rehearsal's want of SKIFF arrived: it would serve as (question) \
+                 since one that went: answered by its hand, Its hand answered at, its session \
+                 returned without it; proved to the daemon's serving; the drawing and the \
+                 bell by real asks"
+            ],
+            "as (a line of the keep's said of a rehearsal's ask, a rehearsal's own sentence \
+             whose session said such words)"
+        );
+        for (line, his) in reworded.iter().flat_map(|line| HIS.map(|his| (line, his))) {
+            assert!(!line.contains(his), "{his:?} stands in {line}");
+        }
+        assert_eq!(
+            worded(keeps),
+            keeps,
+            "a line of his own is said as the keep says it"
+        );
     }
 
     #[test]

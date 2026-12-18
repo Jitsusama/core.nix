@@ -404,7 +404,8 @@ fn a_rehearsals_answer_bids_nothing_in_the_persons_name() {
         rehearsal::during(|| unbid(Some(&bid))),
         Some(
             json!({"error": {"code": "refused", "message": "a rehearsal's answer bids \
-            nothing of a post in the person's name, so it wasn't sent"}})
+            nothing of a post in the person's name, so it wasn't sent: answer it with a \
+            choice that posts nothing"}})
         )
     );
 }
@@ -501,7 +502,8 @@ fn an_answer_to_a_rehearsals_ask_from_a_surface_of_the_persons_is_refused() {
             Some((
                 json!({"error": {"code": "refused", "message": format!(
                     "a rehearsal's want is answered by a hand alone, and {why}, so it \
-                     wasn't sent")}}),
+                     wasn't sent: answer it from a program that is no launcher, page or \
+                     portal of the person's")}}),
                 vec![format!(
                     "agents: a rehearsal's want of SKIFF was answered and refused: {why}{ENDS}"
                 )]
