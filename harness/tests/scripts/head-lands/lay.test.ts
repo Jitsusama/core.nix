@@ -518,5 +518,8 @@ describe("what a run says as it goes, as the lay prints it", SLOW, () => {
 		const ended = await lay(on, head, WAITING);
 		expect(ended.code).toBe(0);
 		expect(ended.out).not.toContain("says:");
+		// Nor a word of the file the road never laid: the shell said its
+		// own «No such file or directory» of it at every look.
+		expect(ended.err).toBe("");
 	});
 });

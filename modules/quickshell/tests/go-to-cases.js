@@ -84,6 +84,15 @@ function desk(sessions, niri, given) {
     niri.revision += 1;
 }
 
+// The shell's `sessions` with no decider to ask of a start: each start on
+// a quest is left as one nobody holds and no host takes, begun as it is
+// pressed, for a case of what a start does from there. What a start does
+// with the decider's answer is sessions-start-goes-to-holder.qml's.
+function undecided(sessions) {
+    sessions.asksStart = asked => sessions.begunHere(asked.quest, asked.folder, asked.chose,
+        asked.press);
+}
+
 // What stands at the one address's name, read afresh through `view`, a
 // file view on it that blocks to load: the words of a plain file laid
 // there, and none while it is a socket or nothing is there.

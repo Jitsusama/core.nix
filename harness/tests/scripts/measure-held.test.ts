@@ -329,22 +329,67 @@ describe("a measure beside a pass holding the ledger", () => {
 			});
 
 			// A second realm's sessions log beside the first's, and no log
-			// says its realm: the count then stays on this machine.
+			// says its realm: the waits are then read from the logs this
+			// realm's record of sessions names, and a count that can't tell
+			// its sessions apart stays on this machine.
 			mkdirSync(join(stateDir("measure"), "..", "realms", "home"), {
 				recursive: true,
 			});
+			const waited = (session: string, on: string) => {
+				const at = Date.parse(`${day}T12:00:00.000Z`);
+				writeFileSync(
+					join(home, ".pi", "agent", "sessions", `${day}_${session}.jsonl`),
+					[
+						{
+							type: "custom",
+							customType: "standing",
+							data: { waitingOn: { text: on, at } },
+							timestamp: `${day}T12:00:00.000Z`,
+						},
+						{ type: "message", timestamp: `${day}T14:00:00.000Z` },
+					]
+						.map((line) => JSON.stringify(line))
+						.join("\n"),
+				);
+			};
+			waited("tern", "the laptop's update");
+			waited("osprey", "a restart of the desktop");
+			const named = join(stateDir("quest-workflow"), "sessions");
+			mkdirSync(named, { recursive: true });
+			writeFileSync(join(named, "tern.json"), "{}");
 			const both = await measure({
 				now,
 				span: "day",
 				out: join(home, "both.md"),
 			});
 			expect(readFileSync(both, "utf8")).toContain(
-				"- waits-on-one: left out: this machine's sessions are of more than one realm",
+				"\nRead from the logs of this realm's sessions alone, 1 of them: this machine keeps another realm's sessions too, and 1 logs this realm's record of sessions doesn't name were not read.\n",
+			);
+			expect(readFileSync(both, "utf8")).toContain("- waits-on-one: written, ");
+			const alone: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "waits-on-one.json"),
+					"utf8",
+				),
 			);
 			expect(
-				existsSync(join(stateDir("counts"), day, "waits-on-one.json")),
-				"the count written before the second realm came is taken away",
-			).toBe(false);
+				alone,
+				"only the session this realm's record names is counted",
+			).toMatchObject({
+				rows: expect.arrayContaining([
+					expect.objectContaining({
+						kind: "day",
+						day,
+						sessions: 1,
+						"one-place": 1,
+					}),
+					expect.objectContaining({
+						kind: "day-act",
+						act: "restart",
+						waits: 0,
+					}),
+				]),
+			});
 			expect(readFileSync(both, "utf8")).toContain(
 				"- asks-reached: left out: this machine's sessions are of more than one realm",
 			);

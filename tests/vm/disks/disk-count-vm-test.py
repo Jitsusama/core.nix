@@ -34,6 +34,7 @@ SOON = timedelta(minutes=3)
 # for the whole of the last minute, which is the share the machine rests at.
 WAITED = "/proc/pressure/io"
 ALL_OF_IT = "full avg10=0.00 avg60=100.00 avg300=0.00 total=1"
+NONE_OF_IT = "full avg10=0.00 avg60=0.00 avg300=0.00 total=1"
 
 
 def state(machine: BaseMachine, what: str) -> str:
@@ -187,11 +188,12 @@ def test_a_count_rests_while_all_work_waits_on_a_disk_and_goes_on_once_less_does
     laid_out.succeed(f"systemctl start --no-block {UNIT}")
     said_since(laid_out, "a count rests where it is while the machine.s work waits on", last)
     assert state(laid_out, "ActiveState") == "activating", "a count at rest ended"
-    # The kernel's own word again, which on a machine this quiet is far under all of a minute;
-    # let go lazily, since the count may hold the word open as it is.
-    laid_out.succeed(f"umount --lazy {WAITED}")
+    # Less, said by the same file: the unit reads the word as it was bound when the unit
+    # began, whatever is unbound outside it since, so the kernel's own comes back after.
+    laid_out.succeed(f"echo '{NONE_OF_IT}' > /run/waited")
     ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" != activating'
     laid_out.wait_until_succeeds(ended, timeout=SOON)
+    laid_out.succeed(f"umount --lazy {WAITED}")
     said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
     assert state(laid_out, "Result") == "success", f"the count's unit failed: {said}"
     walked, by_trees = by_kind(laid_out)

@@ -47,7 +47,7 @@ vi.mock("../../../../extensions/review-integration/tools/ask.ts", () => ({
 	runAsk,
 }));
 
-const world: RepoLocator = { key: "elsewhere:quay/world" };
+const wharf: RepoLocator = { key: "elsewhere:quay/wharf" };
 
 const BODY = composePrBody({
 	tldr: "A change waits for our own council before anyone is asked.",
@@ -78,7 +78,7 @@ const unused = (method: string) => async (): Promise<never> => {
 
 function changeAt(id: string, head: string, draft: boolean): Change {
 	return {
-		ref: { provider: "elsewhere", repo: world, id, label: `quay/world#${id}` },
+		ref: { provider: "elsewhere", repo: wharf, id, label: `quay/wharf#${id}` },
 		title: "Wait for Our Own Council",
 		body: BODY,
 		state: "open",
@@ -101,12 +101,12 @@ function recordingProvider(
 	const provider = stubProvider({
 		id: "elsewhere",
 		priority: 50,
-		claimRepo: () => world,
+		claimRepo: () => wharf,
 		claimReference: (input): ChangeRef => ({
 			provider: "elsewhere",
-			repo: world,
+			repo: wharf,
 			id: input,
-			label: `quay/world#${input}`,
+			label: `quay/wharf#${input}`,
 		}),
 		capabilities: { authoring: CAN_DO_IT_ALL },
 		facets: {
@@ -394,7 +394,7 @@ describe("a proposal for review that no council of ours has read", () => {
 			const { provider, did } = recordingProvider();
 			registerReviewProvider(provider);
 			const { started, starting } = startingOne(true);
-			listing("quay/world");
+			listing("quay/wharf");
 
 			const { text } = await offer(
 				{ ...proposal, draft: false },
@@ -417,7 +417,7 @@ describe("a proposal for review that no council of ours has read", () => {
 			mkdirSync(dirname(packageConfigPath()), { recursive: true });
 			writeFileSync(
 				packageConfigPath(),
-				JSON.stringify({ sections: { review: "quay/world" } }),
+				JSON.stringify({ sections: { review: "quay/wharf" } }),
 			);
 
 			const { text } = await offer(
@@ -437,7 +437,7 @@ describe("a proposal for review that no council of ours has read", () => {
 			const { provider, did } = recordingProvider();
 			registerReviewProvider(provider);
 			const { started, starting } = startingOne(true);
-			listing([{ repo: "quay/world", paths: ["home/their-corner/"] }]);
+			listing([{ repo: "quay/wharf", paths: ["home/their-corner/"] }]);
 
 			const { text } = await offer(
 				{ ...proposal, draft: false },
@@ -456,7 +456,7 @@ describe("a proposal for review that no council of ours has read", () => {
 			const { provider } = recordingProvider();
 			registerReviewProvider(provider);
 			const { started, starting } = startingOne(true);
-			listing([{ repo: "quay/world", paths: ["home/their-corner/"] }]);
+			listing([{ repo: "quay/wharf", paths: ["home/their-corner/"] }]);
 
 			await offer(
 				{ ...proposal, draft: true, reviewers: ["someone"] },
@@ -567,7 +567,7 @@ describe("waiting for our own council", () => {
 
 		const { asked } = await offer({ ...proposal, draft: false }, true);
 
-		expect(asked.map((one) => one.repo)).toEqual([world.key]);
+		expect(asked.map((one) => one.repo)).toEqual([wharf.key]);
 	});
 
 	it("holds a draft proposed with reviewers where its council can't be started", async () => {
@@ -729,7 +729,7 @@ describe("waiting for our own council", () => {
 			rmSync(runDir(), { recursive: true, force: true });
 			witnessCouncilsWith(undefined);
 			await createRunStore(runDir()).record(
-				{ provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
+				{ provider: "elsewhere", repo: wharf, id: "7", label: "quay/wharf#7" },
 				{
 					id: "council-on-seven",
 					round: "council",
@@ -750,7 +750,7 @@ describe("waiting for our own council", () => {
 
 			expect(did).toEqual(done);
 			expect(listed, "the change its host was asked about").toEqual([
-				"quay/world#7",
+				"quay/wharf#7",
 			]);
 		},
 	);

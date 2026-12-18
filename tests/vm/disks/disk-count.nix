@@ -11,8 +11,8 @@
 # machine declared and neither count said to be short. Started again with
 # no lock held, it counts both anew. Started where the kernel says all
 # work stood waiting on a disk for the whole of the last minute, which
-# the test has it say, the count rests again and goes on once the kernel
-# says its own, keeping both disks anew. Stopped while it rests under a
+# the test has it say, the count rests again and goes on once the test has
+# it say none did, keeping both disks anew. Stopped while it rests under a
 # lock, as its manager stops it at the end of its span, the count keeps
 # what it had read of the disk it walks as a part, beside the counts it
 # leaves as they were, and begins no disk after it; one of a disk's
