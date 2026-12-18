@@ -21,7 +21,9 @@
  * files a fenced act's row laid it is the files read again
  * (lib/mesh/biddings-told.ts): one read more than ten seconds before
  * posts nothing, and in a fence that lays them once a decline made
- * inside those seconds is not seen.
+ * inside those seconds is not seen. A node that listed their
+ * biddings at the first ask and not at the second posts nothing: a
+ * decline made since can't be told.
  */
 
 import type {
@@ -57,29 +59,42 @@ export type SayAsked =
 	| { readonly says: "unread"; readonly why: string }
 	/** It was read too long before to post by: so, and a way on. */
 	| { readonly says: "old"; readonly why: string }
-	/** They said nothing that decides. */
+	/** No node listed their biddings, so nothing they said is known. */
+	| { readonly says: "unheard" }
+	/** A node listed them, and they said nothing that decides. */
 	| undefined;
 
 /**
- * What `read`, one read of the two files a fenced act's row laid,
- * means for a post on the pull `of` names.
+ * The asker of the person's say by the road the program has: the two
+ * files a fenced act's row laid, read anew by `told` at each ask, or
+ * else the node's own readers; not heard where it has neither.
  */
-export async function laidSaid(read: ToldRead, of: SaidOf): Promise<SayAsked> {
-	if ("why" in read) return { says: "unread", why: read.why };
-	if ("old" in read) return { says: "old", why: read.old };
-	return nodeSaid(read.reads, of);
+export function sayAsker(
+	told: (() => ToldRead) | undefined,
+	node: NodeReads | undefined,
+): (of: SaidOf) => Promise<SayAsked> {
+	return async (of) => {
+		if (told === undefined) {
+			return node === undefined ? { says: "unheard" } : nodeSaid(node, of);
+		}
+		const read = told();
+		if ("why" in read) return { says: "unread", why: read.why };
+		if ("old" in read) return { says: "old", why: read.old };
+		return nodeSaid(read.reads, of);
+	};
 }
 
 /**
  * What the person's say at the node means for a post on the pull
- * `of` names, or nothing where they said nothing that decides.
+ * `of` names: nothing where they said nothing that decides, and not
+ * heard where no node lists their biddings.
  */
 export async function nodeSaid(
 	reads: NodeReads,
 	of: SaidOf,
-): Promise<NodeSaid | undefined> {
+): Promise<NodeSaid | { readonly says: "unheard" } | undefined> {
 	const heard = await reads.bidding(of.page);
-	if (!heard.heard) return undefined;
+	if (!heard.heard) return { says: "unheard" };
 	if (heard.bidding?.mode === "decline") {
 		return {
 			says: "hold",

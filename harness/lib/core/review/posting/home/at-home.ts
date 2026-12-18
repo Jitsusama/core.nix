@@ -384,22 +384,32 @@ async function recorded(
 }
 
 /**
- * What lets `draft` go on the pull `of` names, by the person's say
- * asked now and what this machine `keeps`; or how the program ends
- * where nothing does, or their say did not read or is too old.
+ * What ends the program where a node listed the person's biddings at
+ * the first ask and none does as the post would leave.
  */
-async function letNow(
-	deps: HomeDeps,
+const UNHEARD_SINCE =
+	"this machine's node listed what the person bid as the pull was first read and lists nothing as the post would leave, so a decline of theirs since can't be told; ask the act again";
+
+/**
+ * What lets `draft` go on the pull `of` names, by the person's `said`
+ * as one ask heard it and what this machine keeps, its record read
+ * now; or how the program ends where nothing does, or their say did
+ * not read or is too old.
+ */
+async function letBy(
+	said: SayAsked,
 	of: SaidOf,
 	draft: HomeDraft,
-	keeps: Omit<HomeKeeps, "node">,
+	config: Pick<HomeKeeps, "listed" | "own">,
+	record: string,
 ): Promise<LetBy | (Ended & { readonly why: string })> {
-	const said = await deps.node(of);
 	if (said?.says === "unread") return { code: ENDS.shape, why: said.why };
 	if (said?.says === "old") return { code: ENDS.old, why: said.why };
 	const verdict = await judged(draft, of.page, of.pull, {
-		...keeps,
-		...(said === undefined ? {} : { node: said }),
+		...config,
+		// Where no node lists their biddings, the list alone decides.
+		...(said === undefined || said.says === "unheard" ? {} : { node: said }),
+		kept: keptIn(record),
 	});
 	return verdict.posts ? verdict.on : { code: verdict.ends, why: verdict.why };
 }
@@ -440,15 +450,20 @@ export async function postAtHome(
 			repository: `${ask.owner}/${ask.repo}`,
 			pull,
 		};
-		const keeps = { ...(await deps.config()), kept: keptIn(deps.record) };
-		const first = await letNow(deps, of, draft, keeps);
+		const config = await deps.config();
+		const heard = await deps.node(of);
+		const first = await letBy(heard, of, draft, config, deps.record);
 		if ("code" in first) return first;
 		const refused = gated(draft, deps.workings);
 		if (refused !== undefined) return { code: ENDS.gate, why: refused };
 		const read = await diff();
 		// Asked again here, with only the record's line and the post to
 		// follow: what the person said while the host was read holds it.
-		const on = await letNow(deps, of, draft, keeps);
+		const last = await deps.node(of);
+		if (last?.says === "unheard" && heard?.says !== "unheard") {
+			return { code: ENDS.old, why: UNHEARD_SINCE };
+		}
+		const on = await letBy(last, of, draft, config, deps.record);
 		if ("code" in on) return on;
 		const landed = await recorded(
 			deps,

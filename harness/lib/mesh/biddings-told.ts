@@ -142,7 +142,8 @@ export type ToldRead =
 function oldBy(variable: string, told: Told, now: number): string | undefined {
 	const from = Math.abs(now - told.at);
 	if (from <= TOLD_FRESH_MS) return undefined;
-	const seconds = Math.round(from / 1000);
+	// Rounded up, so a read just past the bound is never said as inside it.
+	const seconds = Math.ceil(from / 1000);
 	const side = told.at > now ? "ahead of" : "before";
 	return `${variable} holds what its reader read ${seconds} s ${side} this machine's clock now, and no post goes by a read more than ${TOLD_FRESH_MS / 1000} s from it, since the person may have declined since; ask the act again, and its row's readers read anew`;
 }

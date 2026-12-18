@@ -193,7 +193,7 @@ function refused(page: string, ran: Ran, asks: number): HomePostRefused {
 	if (ran.code === ENDS.old) {
 		return new HomePostRefused(
 			"old",
-			`The person's own machine posted nothing on ${page}: "${line}". ${none} It reads what the person bid of a post before it reads the host, and posts by no read more than a few seconds old, since they may have declined since. Publish again: each ask has that machine read the person's say anew, and the draft is kept.`,
+			`The person's own machine posted nothing on ${page}: "${line}". ${none} It reads what the person bid of a post before it reads the host, and posts by no read more than a few seconds old, since they may have declined since. Publish again: each ask has that machine read the person's say anew, and the draft is kept. Where it ends so again, that machine reads the host slower than it lets a read stand: ${TO_THE_STEWARD}`,
 		);
 	}
 	if (ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN)) {
@@ -235,7 +235,7 @@ export function postingHome(road: HomeRoad): PostsHome {
 		const words = ["act", HOME_ACT, "--on", home, "--input", "--", page];
 		const input = draftWritten(draft);
 		let old = false;
-		for (let asks = 1; ; asks++) {
+		for (let asks = 0; ; ) {
 			const ran = await road.acts(words, signal, input);
 			const posted = ran.code === 0 ? postedFrom(ran.stdout) : undefined;
 			if (posted !== undefined) return posted;
@@ -245,6 +245,7 @@ export function postingHome(road: HomeRoad): PostsHome {
 				old = true;
 				continue;
 			}
+			asks += 1;
 			const busy = ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN);
 			if (!busy || asks >= ASKS_MOST) throw refused(page, ran, asks);
 			await pause(ASK_AGAIN_MS, signal);

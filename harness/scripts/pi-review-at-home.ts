@@ -44,7 +44,9 @@
  * was read, holds it. A socket answers what stands then. The files
  * are read again, and each says when its reader asked the node: one
  * read more than ten seconds from that step ends 9 and posts
- * nothing, and the act asked again has its readers read anew. So in
+ * nothing, and the act asked again has its readers read anew. It
+ * ends 9 too where a node listed their biddings at the first ask
+ * and none does at the last. So in
  * a fence that lays the files once, the longest between the read
  * and the post is ten seconds, held by that step, and a decline
  * made inside them is not seen; where the files are laid again as
@@ -56,7 +58,8 @@
  * review be posted there; 6 where a body is one no post in the
  * person's name may carry; 7 where this road posted a review of the
  * pull at this head already; 8 where this road's approval of the pull
- * stands; 9 where the files were read too long before to post by;
+ * stands; 9 where their say was not read fresh as the post would
+ * leave, which asking the act again mends;
  * and 1 where the host could not be read or took no review. Each but
  * 0 says why in one line on stderr.
  */
@@ -68,10 +71,7 @@ import {
 } from "../extensions/review-integration/in-his-name.ts";
 import { spawnExec } from "../lib/core/exec/index.ts";
 import { postAtHome } from "../lib/core/review/posting/home/at-home.ts";
-import {
-	laidSaid,
-	nodeSaid,
-} from "../lib/core/review/posting/home/node-said.ts";
+import { sayAsker } from "../lib/core/review/posting/home/node-said.ts";
 import {
 	DRAFT_MOST_BYTES,
 	ENDS,
@@ -141,18 +141,15 @@ const ended =
 						};
 					},
 					// Asked once to judge and again as the post would leave.
-					node: async (of) =>
-						told !== undefined
-							? laidSaid(told(), of)
-							: sockets.length === 0
-								? undefined
-								: nodeSaid(
-										{
-											bidding: (page) => biddingAt(sockets, page),
-											arrangement: (whose) => arrangementAt(sockets, whose),
-										},
-										of,
-									),
+					node: sayAsker(
+						told,
+						sockets.length === 0
+							? undefined
+							: {
+									bidding: (page) => biddingAt(sockets, page),
+									arrangement: (whose) => arrangementAt(sockets, whose),
+								},
+					),
 					workings: (bodies) => workingsComplaint(bodies, cellAddresses()),
 					record: postedForMachinesFile(),
 				},

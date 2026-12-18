@@ -842,7 +842,9 @@ The two files are read again, and each line says when its reader
 asked the node: one read more than ten seconds from that step
 posts nothing and ends 9, and the act asked again has its readers
 read anew: the asking machine asks it once more at once, and says
-so to its session where the second ends 9 too. Ten runs of the reader and the program on a real node
+so to its session where the second ends 9 too. It ends 9 as well
+where a node listed their biddings at the first ask and none does
+at the last, since a decline made since can't be told. Ten runs of the reader and the program on a real node
 and a real host, with no fence, took 2.1 to 2.5 seconds from the
 first read to the post. So in a fence that lays the files once,
 the longest between the read and the post is ten seconds, and a
