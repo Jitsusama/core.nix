@@ -24204,6 +24204,8 @@ mod tests {
     mod cordoned;
     // And what a machine's name may be.
     mod machine_named;
+    // And a made machine's other rather-not taints, told to its asker.
+    mod rather_not_told;
     // And a desk fed what no cell here claims.
     mod desked;
     // And a start another machine's node answered as started.
