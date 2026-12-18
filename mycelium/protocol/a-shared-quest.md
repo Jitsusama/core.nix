@@ -909,14 +909,30 @@ A worker given a quest only to read has one file of the quest's record
 taken: the journal a session on it keeps of a day,
 `record/attachments/journey/YYYY-MM-DD-from-WORKER.md`, the date as
 four digits, a dash, two digits, a dash and two digits, and WORKER the
-worker's name whole, as this machine names its link to it. No name
+worker's name whole, as this machine names its link to it. A day's
+journal is kept in parts, so that an entry writes one part and not the
+whole day: the harness begins a part where the one before it would
+pass a size, and names it with a dot and its number after the date,
+`YYYY-MM-DD.N-from-WORKER.md`, N counting from 2, in digits alone with
+no zero first. The day's first file says no number. Each part is the
+worker's journal of that day as the first file is, by the one reading
+of the name, so it is taken of a worker given the quest only to read
+and joined by entry as a day's journal is (below). A name that says
+`.1`, a zero first as `.02`, no digit after the dot or anything beside
+digits there names no part and no journal, and is read as any other
+file of the record. The parts of one day and machine read in the order
+of their numbers, as numbers, the first file before part 2. The node
+orders nothing by them and joins two copies of one part as it joins
+two of a day: that a part once closed is never written again is the
+harness's to keep, and no rule of the node's. No name
 that only begins or ends so is that file, none in a folder under the
 journey's, and no other file of the record, whatever the worker writes
 there. That widens who writes this machine's record: every worker
-given a quest only to read gains one file a day in that quest's
-Journey, under its own name, whether or not a session lives there. Any
-eight digits so shaped are a date here, so a worker may name more
-files than there are days, within the bounds that follow. The file is
+given a quest only to read gains the files of its own journal in that
+quest's Journey, under its own name, whether or not a session lives
+there. Any eight digits so shaped are a date here and any number so
+shaped a part, so a worker may name more files than there are days,
+within the bounds that follow. The file is
 asked for and taken as a file of a worker given the quest to write is,
 in the same turns and within the same bounds: whole, nothing unasked
 or past 16 MiB, inside the 1 GiB a worker and a quest, never its
@@ -2944,7 +2960,8 @@ another node, neither having made the other, name its own count of a
 file above the one it holds has lost count of it: its ledger went back,
 or began anew over files its disk holds. The other's copy reads as
 the newer and is taken whole, over whatever this machine wrote since.
-But the journey, the log and a day's journal, whose entries are only
+But the journey, the log and a day's journal, each part of it alike,
+whose entries are only
 ever added, are joined instead, by the node that lost count, whichever
 settles files written apart: each entry of either copy is kept once,
 newest first, a log's lines by their times and as many as the harness

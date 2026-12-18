@@ -15,29 +15,53 @@
 //! ([`day_kept_by`]). Its entries open as a journey's do, the day
 //! followed by a time, `- **YYYY-MM-DD HH:MM +HH:MM**:`, and two copies
 //! of one are joined as the union of their entries ([`day_joined`]).
+//!
+//! A day's journal is kept in parts, so an entry writes a part and not
+//! the whole day: the harness begins the day's journal anew in a file
+//! named for the day, a dot and the part's number,
+//! `YYYY-MM-DD.N-from-MACHINE.md`, once the part before would pass a
+//! size. Each part is that machine's journal of the day as the first
+//! file is, taken and joined by the same rules.
 
 use std::collections::HashSet;
 
 /// The machine whose sessions keep the journal of one day at `path` of
 /// a quest's record: one under `attachments/journey/` named exactly a
-/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`.
-/// None in a folder under the journey's is one, and none for a machine
-/// whose name would name a folder.
+/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`,
+/// or a later part of that day's ([`later_part`]), which says a dot
+/// and the part's number between the date and `-from-`. None in a
+/// folder under the journey's is one, and none for a machine whose
+/// name would name a folder. This is the one reading of such a name:
+/// whatever tells a machine's day by its file asks here.
 #[must_use]
 pub fn day_kept_by(path: &str) -> Option<&str> {
     let name = path.strip_prefix("attachments/journey/")?;
     let (day, machine) = name.strip_suffix(".md")?.split_once("-from-")?;
-    let dated = day.len() == 10
-        && day.bytes().enumerate().all(|(at, byte)| match at {
+    let (date, part) = match day.split_once('.') {
+        Some((date, part)) => (date, Some(part)),
+        None => (day, None),
+    };
+    let dated = date.len() == 10
+        && date.bytes().enumerate().all(|(at, byte)| match at {
             4 | 7 => byte == b'-',
             _ => byte.is_ascii_digit(),
         });
-    (dated && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+    let parted = part.is_none_or(later_part);
+    (dated && parted && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+}
+
+/// Whether `part` numbers a later part of a day's journal: digits
+/// alone, the first of them no zero, saying 2 or more. The day's first
+/// file says no number, so a 1, a zero first, no digit or anything
+/// beside digits names no part, and one part has one name.
+fn later_part(part: &str) -> bool {
+    let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits && !part.starts_with('0') && part != "1"
 }
 
 /// Whether file `key` of a quest is the journal a session on `worker`
-/// keeps of one day ([`day_kept_by`]), under its record. No name that
-/// only begins or ends as that does is one.
+/// keeps of one day, or a later part of it ([`day_kept_by`]), under
+/// its record. No name that only begins or ends as that does is one.
 #[must_use]
 pub fn own_day(key: &str, worker: &str) -> bool {
     key.strip_prefix("record/").and_then(day_kept_by) == Some(worker)
