@@ -1,8 +1,9 @@
 /**
  * When a carry's session is told what the carry leaves here unsaid
  * (lib/internal/carry/stays-unsaid.ts's `toldWhatStays`): what it
- * says is read from the start, beside the carry's own work, and
- * written when the carry asks, before its log goes. Through real git.
+ * says is read from when the carry says its trees are packing,
+ * beside them, and written when the carry asks, before its log goes.
+ * Through real git.
  */
 
 import { writeFileSync } from "node:fs";
@@ -39,6 +40,18 @@ async function leavingEnv() {
 	};
 }
 
+/** `leavingEnv`'s carry, each git of its reading said to `heard` as it starts. */
+async function leavingHeard(heard: () => void) {
+	const leaving = await leavingEnv();
+	return {
+		...leaving,
+		exec: ((command, args) => {
+			heard();
+			return exec(command, args);
+		}) satisfies typeof exec,
+	};
+}
+
 describe("a carry run beside the reading of what it leaves here", () => {
 	it("tells when the carry asks, once, and answers what the carry answers", async () => {
 		const did: string[] = [];
@@ -46,10 +59,10 @@ describe("a carry run beside the reading of what it leaves here", () => {
 		const answered = await toldWhatStays(
 			await leavingEnv(),
 			() => void did.push("told"),
-			async (_didntGo, tells) => {
+			async (_didntGo, { tellsFirst }) => {
 				did.push("trees packed");
-				await tells();
-				await tells();
+				await tellsFirst();
+				await tellsFirst();
 				did.push("log taken");
 				return "a done file";
 			},
@@ -61,8 +74,7 @@ describe("a carry run beside the reading of what it leaves here", () => {
 
 	// The reading was all that stood between a move's order and its
 	// packing: a carry that waited for it to begin would never be run.
-	it("begins its reading before the carry asks for what it says", async () => {
-		const leaving = await leavingEnv();
+	it("reads beside the packing, before the carry asks for what it says", async () => {
 		let begun = () => {};
 		const began = new Promise<void>((done) => {
 			begun = done;
@@ -70,22 +82,44 @@ describe("a carry run beside the reading of what it leaves here", () => {
 		const did: string[] = [];
 
 		await toldWhatStays(
-			{
-				...leaving,
-				exec: (command, args) => {
-					begun();
-					return exec(command, args);
-				},
-			},
+			await leavingHeard(() => begun()),
 			() => void did.push("told"),
-			async (_didntGo, tells) => {
+			async (_didntGo, { tellsFirst, readsBeside }) => {
+				readsBeside();
 				await began;
 				did.push("packing beside the reading");
-				await tells();
+				await tellsFirst();
 			},
 		);
 
 		expect(did).toEqual(["packing beside the reading", "told"]);
+	});
+
+	// Each git of the reading is started from the session's one thread,
+	// which the carry needs to start its trees' packing: begun ahead of
+	// it, twenty trees left 0.4 to 0.7 s later (18 December).
+	it("starts no git of its reading until the carry says its trees are packing", async () => {
+		const did: string[] = [];
+
+		await toldWhatStays(
+			await leavingHeard(() => did.push("a git of the reading")),
+			() => {},
+			async (_didntGo, { tellsFirst, readsBeside }) => {
+				// As long as a carry takes to gather its work and start packing.
+				await new Promise((later) => setTimeout(later, 50));
+				did.push("packing started");
+				readsBeside();
+				readsBeside();
+				await tellsFirst();
+			},
+		);
+
+		expect(did[0]).toBe("packing started");
+		// Read once, however often it is asked: a branch and what is ignored.
+		expect(did.slice(1)).toEqual([
+			"a git of the reading",
+			"a git of the reading",
+		]);
 	});
 
 	it("tells a carry that answered without asking", async () => {

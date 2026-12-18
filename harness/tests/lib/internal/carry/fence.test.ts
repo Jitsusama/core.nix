@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	fenceKindOf,
-	isFenceKind,
 	sandboxAsking,
 } from "../../../../lib/internal/carry/fence.ts";
+import { isFenceKind } from "../../../../lib/internal/carry/fence-kind.ts";
 
 describe("a carried session's fence", () => {
 	it("is what its PI_SANDBOX asks for", () => {

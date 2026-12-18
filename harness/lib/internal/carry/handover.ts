@@ -22,7 +22,7 @@ import type { Needed } from "../../core/work/carry.ts";
 import { readPlainSaying } from "../../core/work/plain-file.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import { writeWhole } from "../write-whole.ts";
-import { isFenceKind } from "./fence.ts";
+import { isFenceKind } from "./fence-kind.ts";
 import { type CarriedNote, isCarriedNote } from "./notes.ts";
 import { isSparse, type Sparse } from "./sparse.ts";
 import { RecordUnread } from "./unread.ts";
