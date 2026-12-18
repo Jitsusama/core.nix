@@ -41,3 +41,37 @@ fn a_folder_named_as_an_old_day_stays() {
         "a folder named as a day four weeks back stays where it is"
     );
 }
+
+#[test]
+fn a_day_that_goes_is_said_with_the_bytes_it_held() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let kept = placements(folder.path());
+    let old = kept.join(OLD);
+    fs::write(&old, "a line\n").expect("an old day's file");
+    keep_a_start(&kept);
+    assert_eq!(
+        crate::lines::said_holding(OLD),
+        [format!("{} was let go, 7 bytes", old.display())],
+        "the log says the one day that went, once, and the 7 bytes it held"
+    );
+}
+
+#[test]
+fn a_link_named_as_an_old_day_stays_and_nothing_is_said_of_it() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let kept = placements(folder.path());
+    let elsewhere = folder.path().join("elsewhere.jsonl");
+    fs::write(&elsewhere, "a line\n").expect("a file outside the folder");
+    std::os::unix::fs::symlink(&elsewhere, kept.join(OLD)).expect("a link named as a day");
+    keep_a_start(&kept);
+    let link = fs::symlink_metadata(kept.join(OLD)).map(|found| found.is_symlink());
+    assert!(
+        matches!(link, Ok(true)),
+        "a link named as a day four weeks back stays a link in the folder: {link:?}"
+    );
+    let said = crate::lines::said_holding(OLD);
+    assert!(
+        said.is_empty(),
+        "the log says nothing of the link, since only a plain file goes: {said:?}"
+    );
+}
