@@ -279,7 +279,22 @@ session's next model call reads them, as it reads a mesh fyi
   turn.
 - **Kept until read**: handed over, they are a message of the
   harness's in the session's log (`mesh-word`), so a session that
-  starts again before any call has read them still holds them.
+  starts again before any call has read them still holds them. pi
+  writes that message only once the turn's results are in where a run
+  is under way, and a process that ends inside that turn takes it
+  along. So the log keeps the words as their steer comes too
+  (`mesh-word-kept`), and a start that finds words kept that no
+  message holds hands them over again, before it first reads its
+  inboxes: its `mesh-word` says `again`. A reload hands none again,
+  since its pi still holds them.
+- **Before an ask to begin again**: whoever begins a session again
+  and has something to tell it sends the words first, as a steer that
+  asks no turn, and then the `again`, to the same address, the words'
+  `at` the earlier. The words are kept before the seat is asked, so
+  the start that follows hands them over, and on a worker machine the
+  run its cut-off notice begins reads both: the notice waits for the
+  first read of the inboxes, which comes after. Two files put in one
+  millisecond that say no `at` are taken by name, either way round.
 - **Heard, once**: the first call's answer that ends without an
   error or a stop has read every such word written before it. Each
   gets one `mesh-word-heard` entry in the log, with the steer's
@@ -304,8 +319,11 @@ Known and kept:
 - What a parking session tells a holder outside this package of its
   steers says nothing of these words, so keeping such a session
   asleep for them is that holder's own reading of the file.
-- Words handed into a run are held by pi until that turn's results
-  are in, so a process killed inside that turn loses them.
+- A log that can't be written as the steer comes keeps nothing, so
+  a process killed inside the turn the words were handed into loses
+  them then.
+- Off a worker machine the cut-off notice is said as the session
+  starts, so words handed over again may be read a round after it.
 - A session that takes nothing, as one being carried, is handed
   none: its log is leaving. A talk the steer opened says `failed`
   with why.

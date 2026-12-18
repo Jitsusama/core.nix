@@ -574,6 +574,8 @@ export function createSteerer(m: MeshState) {
 		left = Promise.resolve();
 		putBack = undefined;
 		m.pausing.ahead(false);
+		// What a process before this one ended holding, before any look.
+		noTurn.handKept();
 		if (root === undefined) {
 			// No inbox holds a word for it, so whoever waits on its first
 			// read waits on nothing.
