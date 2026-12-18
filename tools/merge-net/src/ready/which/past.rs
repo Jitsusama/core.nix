@@ -86,6 +86,12 @@ use check::{ASKED, BEING, Checked, Merge, Runs};
 /// tree was run with.
 pub const RAN_WITH: &str = "MERGED_RUN_MAIN";
 
+/// The word of an ask's environment that says this machine lints a
+/// merged tree, whatever it holds but nothing: `ready` can't tell a
+/// machine lent for builds from one that isn't, and the lint is
+/// minutes of every core. The run road lays a ready with it.
+pub const LINTS_HERE: &str = "MERGED_TREE_LINTS_HERE";
+
 /// Where the fourth term is its writer's to run, as a head hears it
 /// where it isn't run here or couldn't be.
 const WRITERS: &str = "in mycelium/ on that tree, in the crate's shell,";
