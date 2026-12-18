@@ -640,12 +640,24 @@ The harness mesh's messages and presence, carried between machines:
   provider's words. Any doubt leaves the machine up.
   An armed node reads the balance past each machine it may
   never stop: its own and each the arming file doesn't name.
+  It reads past each machine a placer lists to place runs on
+  too, as the placer's machine says its list (`runs_listed`),
+  so one that stands idle between two runs while a placer's
+  count stands on it is never the one to go. The one a list
+  lets go (`lets_go`) is read past no more; a list is taken
+  only from a machine a link reaches at that look, so it keeps
+  nothing past its placer's machine; and where two machines say
+  a list each, what either names is kept and none is let go.
+  And it reads past a machine that says it booted within
+  twenty minutes, so one started at need has that long for
+  what it was started for to reach it, or for a placer to list
+  it, before its idle count begins.
   Each is weighed as any machine and is never the one to go,
   so the verdict is of the first machine the node may stop,
   and the look's line says which of them stood before the
   machine its reading names, as `"passed": [{"machine":
-  "tern", "why": "unarmed"}]`, `why` being `own` or
-  `unarmed`, eight at the most and the rest counted as
+  "tern", "why": "unarmed"}]`, `why` being `own`, `unarmed`,
+  `listed` or `booted`, eight at the most and the rest counted as
   `passed_more`. A look whose reading names no machine, or a
   machine that none it read past stood before, says neither,
   and a node that isn't armed reads past none.

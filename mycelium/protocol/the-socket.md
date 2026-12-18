@@ -2616,24 +2616,27 @@ placer that lists none lays it with an empty list. The file's
 second is read to judge the file by and is not said: a placer lays
 the file each minute, and the same list laid afresh is the same
 word, so a machine's record moves by its list only when the list
-does. The whole word
-is the worker account's word and no measure of the node's, so a
-reader weighs it as a session's: no node stops, starts or keeps
-anything by its being said. It is said for a node that stops the
-machines that cost money, so that it can tell a machine a placer
-counts on from a spare one; nothing reads it yet. A file laid more
-than 5 minutes behind the node's clock, or more than 2 minutes
-ahead of it, says nothing, so a placer that stopped holds no
-machine up and lets none go by the file it left. `runs_listed` is
-absent from a machine with no such file, from a node from before
-the word and from a node told of no queue's record. It is absent
-too where the file is no plain file of 64 KiB or less in that
-shape, names more than 256 machines or what could be no machine,
-or lets go a machine it doesn't list; the node's log says why,
-once for each reason in an hour, and never what the file holds.
-And it is absent where a node hears the word in no shape it
-knows. A reader takes its absence as not said, never as none
-listed.
+does. The whole word is the worker account's word and no measure
+of the node's, so a reader weighs it as a session's: no node stops
+or starts a machine by its being said. It is said for a node that
+stops the machines that cost money, which reads the balance past
+each machine a list names and doesn't let go, so a machine a
+placer counts on is never the one it stops. That node takes a
+list only from a machine a link reaches as it looks, so the word
+can keep a machine up for as long as its placer's machine says it
+and no longer, and can have none stopped that the node wouldn't
+have stopped unlisted. A file laid more than 5 minutes behind the
+node's clock, or more than 2 minutes ahead of it, says nothing,
+so a placer that stopped holds no machine up and lets none go by
+the file it left. `runs_listed` is absent from a machine with no
+such file, from a node from before the word and from a node told
+of no queue's record. It is absent too where the file is no plain
+file of 64 KiB or less in that shape, names more than 256
+machines or what could be no machine, or lets go a machine it
+doesn't list; the node's log says why, once for each reason in an
+hour, and never what the file holds. And it is absent where a
+node hears the word in no shape it knows. A reader takes its
+absence as not said, never as none listed.
 
 Its `waited` is the runs its node turned away for want of cores or
 memory that wait still. A node counts a run asked of it by a client
