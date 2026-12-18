@@ -2,7 +2,8 @@
 # the connections to the node they are read from, which the folder's
 # checks.nix gathers with every other place's; its opening comment says why
 # each place keeps its own. Those of a session started from the launcher
-# are in session-starts.nix, gathered at this file's end.
+# are in session-starts.nix, and those of a rehearsal's want in
+# session-rehearsals.nix, each gathered at this file's end.
 {
   account,
   copied,
@@ -744,6 +745,24 @@ in
     qs
     reopenStandIns
     shellFolderLint
+    wroteIn
+    ;
+}
+# The checks of a rehearsal's want, run beside the same stand-ins.
+// import ./session-rehearsals.nix {
+  inherit
+    away
+    copied
+    holds
+    lib
+    noFonts
+    pkgs
+    qs
+    ranJudged
+    reopenStandIns
+    shellFolderLint
+    singleton
+    verdict
     wroteIn
     ;
 }
