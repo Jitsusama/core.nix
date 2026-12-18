@@ -7,7 +7,9 @@
 //! dropped or reset, a PCI Express link's corrected errors). It tallies
 //! them by kind (programs, services, devices, security), by the thing that
 //! said them and by what was said, its numbers taken out so a line said a
-//! thousand times is one signature counted a thousand times. It times each
+//! thousand times is one signature counted a thousand times. Its
+//! journalctl followers sleep between half-minute beats, since each woke
+//! at every line any program wrote. It times each
 //! boot from the power button to a ready launcher, Joel's password's wait
 //! left out, and each shutdown from the ask to the journal's last line.
 //! Each half minute it looks at the lid, and counts as a device's fault a
@@ -18,12 +20,12 @@
 //! reads the agents' sessions' logs on from where it stopped, for the
 //! tools: a call that failed, was refused or was made twice running; and
 //! for Joel's words, a line he typed that sounds like something hurt.
-//! And each half minute it keeps what every pi session and the shell hold
-//! in memory and swap, by how long each has run, so one that grows as it
-//! ages shows, and counts the agents that died: a session whose presence
-//! says busy or listening though its process is gone, and the most
-//! defunct children one parent left unreaped. Each five minutes
-//! it weighs whose work kept the processors busy, each quest's sessions and
+//! And each half minute it counts the agents that died: a session whose
+//! presence says busy or listening though its process is gone, and the
+//! most defunct children one parent left unreaped. Each five minutes it
+//! keeps what every pi session and the shell hold in memory and swap, by
+//! how long each has run, so one that grows as it ages shows, and
+//! weighs whose work kept the processors busy, each quest's sessions and
 //! commands, his apps' slice and each of the machine's services, by the
 //! hour.
 //! It keeps the day in `~/.local/state/health/<date>.json`, with the

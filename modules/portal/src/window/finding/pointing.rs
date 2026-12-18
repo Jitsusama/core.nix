@@ -64,6 +64,8 @@ use terminal_kit::layout::cut;
 use super::super::{Told, Window};
 use super::asking::Answers;
 use super::taken::{self, Followed};
+use super::turned::Turned;
+use super::untaken::Untaken;
 use crate::cells::{self, Cell};
 use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
@@ -135,6 +137,10 @@ pub(in crate::window) struct Beheld {
     /// The answers the node handed on, until each one's session
     /// says what it made of it.
     pub(super) followed: Followed,
+    /// The to-dos whose Done their sessions turned back.
+    pub(super) turned: Turned,
+    /// The to-dos he said are done that nothing has become of.
+    pub(super) untaken: Untaken,
 }
 
 impl Beheld {
@@ -419,6 +425,7 @@ impl<Out: Write> Window<Out> {
             Ok(Ok(())) => {
                 let now = (self.clock)();
                 self.beheld.answers.keeps(drawn, now);
+                self.beheld.untaken.said(drawn, now);
                 format!("telling {by} you picked \"{label}\"")
             }
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
@@ -502,6 +509,10 @@ impl<Out: Write> Window<Out> {
     /// and once the node has it the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let words = matches!(pointed, Pointed::Said(_));
+        let todo = match &pointed {
+            Pointed::Done(_, todo) => Some(todo.clone()),
+            _ => None,
+        };
         let opened = match pointed {
             Pointed::Page(opened) => opened,
             Pointed::Unopened(Steered { by, of, went }) => {
@@ -514,7 +525,8 @@ impl<Out: Write> Window<Out> {
                 return;
             }
             Pointed::Seen(Lowered { by, went, picked })
-            | Pointed::Said(Lowered { by, went, picked }) => {
+            | Pointed::Said(Lowered { by, went, picked })
+            | Pointed::Done(Lowered { by, went, picked }, _) => {
                 // A look its session was told of is no longer the
                 // node's to list: the list is asked for again, so
                 // the row leaves with no key of his.
@@ -539,6 +551,10 @@ impl<Out: Write> Window<Out> {
                     if pick {
                         self.beheld.answers.gives_back(&by);
                     }
+                    // The line says the node didn't take it.
+                    if let Some(key) = &todo {
+                        self.beheld.untaken.settled(key);
+                    }
                 }
                 // The node handed it on, which is not yet its
                 // session taking it (taken.rs).
@@ -555,7 +571,7 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(said.collect());
                 // Its session may have refused it already.
                 if let Ok(talk) = went {
-                    self.beheld.followed.follows(talk, by, did, pick);
+                    self.beheld.followed.follows((talk, by), did, pick, todo);
                     self.says_what_became();
                 }
                 return;

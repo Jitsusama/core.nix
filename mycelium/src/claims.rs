@@ -387,14 +387,15 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
 /// known.
 fn judged(
     claim: &Claim,
-    stands: &BTreeMap<String, Stands>,
+    stands: &BTreeMap<String, impl AsRef<Stands>>,
     now: jiff::Timestamp,
     grace: jiff::SignedDuration,
 ) -> Judged {
     let named = named(claim);
     let sessions: BTreeMap<String, Stands> = (named.into_iter().flatten())
         .map(|id| {
-            let stands = stands.get(id).cloned().unwrap_or(Stands::Unknown);
+            let stands = stands.get(id).map(|one| one.as_ref().clone());
+            let stands = stands.unwrap_or(Stands::Unknown);
             (id.clone(), stands)
         })
         .collect();
@@ -435,7 +436,7 @@ fn judged(
 #[must_use]
 pub fn all(
     claims: &[Claim],
-    stands: &BTreeMap<String, Stands>,
+    stands: &BTreeMap<String, impl AsRef<Stands>>,
     now: jiff::Timestamp,
     grace: jiff::SignedDuration,
 ) -> Vec<Judged> {
@@ -632,7 +633,9 @@ fn asked(socket: &Path, ids: &[String]) -> io::Result<BTreeMap<String, Stands>> 
     for ids in ids.chunks(Stands::MOST) {
         let mut client = Client::connect_whole_within(socket, ANSWER_WITHIN, ANSWER_MOST)?;
         match client.ask(&Request::Stands(ids.to_vec()))? {
-            Ok(Response::Stands(said)) => stands.extend(said),
+            Ok(Response::Stands(said)) => {
+                stands.extend(said.into_iter().map(|(id, one)| (id, one.stands)));
+            }
             Ok(_) => {
                 return Err(io::Error::other(
                     "the node answered something other than how sessions stand",

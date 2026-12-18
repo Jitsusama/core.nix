@@ -5,7 +5,8 @@
  *     "room": {
  *       "root": "/ABSOLUTE/PATH",
  *       "store": "NAME.git",
- *       "repositories": ["PATH/UNDER/ROOT"]
+ *       "repositories": ["PATH/UNDER/ROOT"],
+ *       "machines": "OPENING-OF-EACH-NAME-"
  *     }
  *
  * A cloud machine keeps what every session seated on it shares under
@@ -14,7 +15,10 @@
  * and the trees its sessions cut under `trees`. Those two folders are
  * this package's own to name. The root, the bare repository's name and
  * any further folders whose repositories pi's git accepts there are a
- * place's, so they are told here.
+ * place's, so they are told here. So is how a place names its cloud
+ * machines: the opening every one's name has, by which a machine is
+ * known as one from afar. A place that tells none has no machine known
+ * so by its name.
  *
  * What reads it decides where a lane's trees go, which folder every
  * fence on the machine keeps read-only and which repositories pi's git
@@ -52,6 +56,8 @@ export interface RoomTold {
 	 * repositories pi's git accepts, each as its parts from the root.
 	 */
 	readonly repositories: readonly (readonly string[])[];
+	/** The opening every cloud machine's name has, where the place tells one. */
+	readonly machines?: string;
 }
 
 /** One part of a path: a plain name, and neither of the two dot parts. */
@@ -66,8 +72,11 @@ const MOST_REPOSITORIES = 8;
 /** The folders under a root this package names itself, which no store is. */
 const OWN_FOLDERS: ReadonlySet<string> = new Set(["src", "trees"]);
 
+/** The opening of a machine's name: lower-case, and whole to its hyphen. */
+const OPENING = /^[a-z0-9][a-z0-9-]{0,62}-$/;
+
 /** The shape the key is read in, in words a model may read. */
-const ROOM_RULE = `a set holding root, an absolute path of 1 to ${MOST_PARTS} plain parts (letters, digits, dots, hyphens and underscores, none of them . or ..) with no slash at its end, store, one such part that is neither src nor trees, and at most repositories, a list of up to ${MOST_REPOSITORIES} paths of such parts with no slash at either end, none opening with the store`;
+const ROOM_RULE = `a set holding root, an absolute path of 1 to ${MOST_PARTS} plain parts (letters, digits, dots, hyphens and underscores, none of them . or ..) with no slash at its end, store, one such part that is neither src nor trees, and at most repositories, a list of up to ${MOST_REPOSITORIES} paths of such parts with no slash at either end, none opening with the store, and at most machines, the opening every cloud machine's name has, of 2 to 64 lower-case letters, digits and hyphens, a letter or digit first and a hyphen last`;
 
 /** The plain parts of `path`, or nothing where it isn't made of them. */
 function partsOf(path: string): readonly string[] | undefined {
@@ -118,15 +127,20 @@ function roomIn(section: Record<string, unknown>): KeyRead<RoomTold> {
 	const { room } = section;
 	if (room === undefined) return { ok: true, value: undefined };
 	if (!isRecord(room)) return { ok: false };
-	const known = new Set(["root", "store", "repositories"]);
+	const known = new Set(["root", "store", "repositories", "machines"]);
 	if (Object.keys(room).some((key) => !known.has(key))) return { ok: false };
 	const root = rootOf(room.root);
 	const store = storeOf(room.store);
 	if (root === undefined || store === undefined) return { ok: false };
 	const repositories = repositoriesOf(room.repositories, store);
-	return repositories === undefined
-		? { ok: false }
-		: { ok: true, value: { root, store, repositories } };
+	const { machines } = room;
+	if (repositories === undefined) return { ok: false };
+	if (machines === undefined) {
+		return { ok: true, value: { root, store, repositories } };
+	}
+	return typeof machines === "string" && OPENING.test(machines)
+		? { ok: true, value: { root, store, repositories, machines } }
+		: { ok: false };
 }
 
 /** The layout as `loaded`, the home folder's own config, settles it. */

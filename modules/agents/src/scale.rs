@@ -357,44 +357,49 @@ fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows()
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// A letter typed after another costs under two thirds of what the
-/// first did at five thousand cells, since only the first makes each
-/// cell's texts ready (`cells_search`'s readied.rs): 23.5 ms against 45
-/// as this case was written (2026-12-18), the rest the realm's own
-/// making. At 472 cells the texts were 9 ms of the 16 an ask that finds
-/// nothing took, past the 8 ms a key's list waits (a profile of a
-/// running daemon, 2026-12-17). Held as the quickest of five asks each
-/// way in the one case, so a busy builder that slows them all fails
-/// nothing.
+/// A letter typed after another makes no cell's texts ready again at
+/// five thousand cells: only the first does (`cells_search`'s
+/// readied.rs), which took 45 ms where one after it took 23.5 as the
+/// keep was written (2026-12-18), the rest the realm's own making. At
+/// 472 cells the texts were 9 ms of the 16 an ask that finds nothing
+/// took, past the 8 ms a key's list waits (a profile of a running
+/// daemon, 2026-12-17). Counted, never timed: held as two times, one
+/// under two thirds of the other, it read red once on a builder at
+/// load 39 of its 32 cores (43.7 ms against 59.5), in a head that
+/// moved none of it. The times are said for whoever reads the run.
 #[test]
-fn a_letter_after_the_first_costs_under_two_thirds_of_it_at_five_thousand_cells() {
+fn a_letter_after_the_first_makes_no_text_ready_again_at_five_thousand_cells() {
     let (inputs, now) = held(SIZES[1]);
     let desk = Desk::default();
     let asked = json!({"ask": "search", "place": "cells", "words": "zzqx"});
-    let quickest = |readied: Option<&std::sync::Mutex<cells_search::Readied>>| {
-        (0..5)
-            .map(|_| {
-                let began = std::time::Instant::now();
-                let answer = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
-                    let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
-                    match readied {
-                        Some(readied) => cells_search::answer_keeping(&realm, &asked, readied),
-                        None => cells_search::answer(&realm, &asked),
-                    }
-                });
-                assert_eq!(answer["found"], 0, "no cell is found by those letters");
-                began.elapsed()
-            })
-            .min()
-            .unwrap_or_default()
-    };
-    let first = quickest(None);
     let readied = std::sync::Mutex::new(cells_search::Readied::default());
-    let warmed = quickest(Some(&readied));
-    println!("a first letter of 5000 cells in {first:?}; one after it in {warmed:?}");
+    let made = || {
+        let kept = readied.lock();
+        kept.unwrap_or_else(std::sync::PoisonError::into_inner)
+            .made()
+    };
+    let ask = || {
+        let began = std::time::Instant::now();
+        let answer = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
+            let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
+            cells_search::answer_keeping(&realm, &asked, &readied)
+        });
+        assert_eq!(answer["found"], 0, "no cell is found by those letters");
+        began.elapsed()
+    };
+    let first = ask();
+    let once = made();
+    let after: Vec<std::time::Duration> = (0..4).map(|_| ask()).collect();
+    println!("a first letter of 5000 cells in {first:?}; those after it in {after:?}");
     assert!(
-        warmed * 3 < first * 2,
-        "a letter after the first took {warmed:?}, where the first takes {first:?}"
+        once >= SIZES[1],
+        "the first letter made {once} texts ready, fewer than the realm's {} cells",
+        SIZES[1]
+    );
+    assert_eq!(
+        made(),
+        once,
+        "a letter after the first made a cell's texts ready again"
     );
 }
 

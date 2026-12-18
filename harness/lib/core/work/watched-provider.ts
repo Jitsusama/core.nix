@@ -6,7 +6,11 @@
  */
 
 import type { TreeProvider } from "./broker.ts";
-import { saysTreeStands, type TreeEndedOptions } from "./tree-ended.ts";
+import {
+	saysTreeRefused,
+	saysTreeStands,
+	type TreeEndedOptions,
+} from "./tree-ended.ts";
 
 /**
  * Which providers' calls answered, threw or hung this run, by their ids.
@@ -64,6 +68,8 @@ export async function within<T>(
  * the run asks that provider nothing more, so one that hangs costs one
  * wait rather than one for every tree. One that threw is still asked
  * about its other trees, since a single bad tree says nothing of them.
+ * A release that fails saying why it left its tree (`tree-ended.ts`)
+ * is an answer, not a throw.
  */
 export function watched(
 	provider: TreeProvider,
@@ -99,9 +105,13 @@ export function watched(
 			return answer;
 		} catch (error) {
 			if (late) calls.hung.add(provider.id);
-			// A release that says the tree stands took nothing by design:
-			// the sweep keeps the tree, and its provider answered.
-			else if (kind === "take" && saysTreeStands(error)) {
+			// A release that says the tree stands, or that it refused the
+			// tree, took nothing by design: the sweep keeps the tree or
+			// logs it refused, and its provider answered.
+			else if (
+				kind === "take" &&
+				(saysTreeStands(error) || saysTreeRefused(error))
+			) {
 				note(calls.answered, provider.id, kind);
 			} else note(calls.threw, provider.id, kind);
 			throw error;

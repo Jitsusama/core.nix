@@ -26,7 +26,7 @@
 # did, 1 where one didn't, where main couldn't be fetched, where the
 # head or its base couldn't be read, where the head's address is red,
 # where a count it is held to is over, or where main holds no whole
-# watch of a step of tests or no whole held count, 2 where it was
+# watch of a step of tests, held count or leave, 2 where it was
 # asked for nothing it could run, where it can't name its own text, as a
 # run read from stdin can't, or where git's list of its own names is
 # empty or holds a line that is no name of git's.
@@ -45,10 +45,13 @@
 # tests; and the command's tests with every file under tests/ and the
 # doc tests after them. Its last step counts the test programs that
 # said a result against the ones cargo lists, so a program dropped is
-# a red. A step of tests whose words stop for ten minutes is ended,
-# its process group with it, and is red by a line that opens `SILENT
-# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds. What
-# runs and ends such a step is `scripts/writers-gate-watched.sh`, read
+# a red. A head that moves nothing compiled is let off those tests by
+# `scripts/writers-gate-left.sh`, read from origin's main, and its line
+# `left to the landed run` says which. A step of tests whose words stop
+# for ten minutes is ended, its process group with it, and is red by a
+# line that opens `SILENT IS RED`; WRITERS_GATE_QUIET names a shorter
+# bound, in seconds. What runs and ends such a step is
+# `scripts/writers-gate-watched.sh`, read
 # from origin's main as the rule of the address is, and a main with no
 # whole one ends the run in a line that opens `WATCHED IS RED`. A half
 # whose build ended well and said no line of the crate compiled built
@@ -684,10 +687,21 @@ elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; 
   end 1
   exit 1
 fi
+# Which tests a head that moves nothing compiled is let off is main's to say too.
+unleft="nothing says which tests ${H:0:12} builds and runs here"
+part LEFT leave writers-gate-left.sh "the leave of a head that moves nothing compiled" \
+  "${unleft}" "${unleft}"
+left=
+left_judged() {
+  left=$1
+}
+eval "${part_words}"
+[[ ${left} == "${H}" ]] || part_short
 bad=0
 heard
 echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} is not run" \
   "against it" >> "${L}"
+[[ -z ${leaves} ]] || left_run
 step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &
 rp=$!
 anew lib "${K}/lib" half lib "${K}/lib" --lib &
@@ -781,14 +795,6 @@ fi
 # library, the command and each file under tests/, the doc tests one more.
 kinds=$("${dev[@]}" -c cargo metadata --no-deps --format-version 1 2>> "${out}/said.cargo")
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
-listed=$((listed + 1))
-said=$(cat "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" | grep -c '^test result:')
-awk -v said="${said}" -v listed="${listed}" '/^test result:/ { p += $4; f += $6 }
-  END { printf "tests: programs %d of %d listed, passed %d, failed %d\n", said, listed, p, f }' \
-  "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" >> "${L}"
-if [[ ${said} != "${listed}" ]]; then
-  echo "COUNT IS RED: ${said} test programs said a result and cargo lists ${listed}" >> "${L}"
-  bad=1
-fi
+counted "$((listed + 1))" listed "cargo lists" "${out}"/{lib,rest,doc}.out || bad=1
 end "${bad}"
 [[ ${bad} == 0 ]]

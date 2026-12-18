@@ -29,6 +29,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carried/`: what a socket and a link say of a carry, in a folder
   of its own for how many files this one holds: the starts it
   would ask, its arrival asked after, and its trees asked let go.
+- `carry.rs`: what a link says to its node as it connects to carry
+  that node's asks: the machine it reaches and each kind of ask it
+  carries, a word a kind, read and written by one table.
 - `carry_asked.rs`: a carry of a machine's one session that a
   program on the machine that made that one asks, and who asks it:
   the unit the program runs in, why, and how long its order stands.
@@ -119,6 +122,8 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `response.rs`: what a request is answered with when it succeeds,
+  every reply a client of the socket may read.
 - `rests.rs`: which machines a node would let its link with rest,
   and what keeps each link, as a socket answers an ask for its
   rests.
@@ -147,6 +152,9 @@ What `../wire.rs` keeps apart from itself for its length:
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
   of starts is asked to do.
+- `started_on.rs`: a hold on another machine that a cell started,
+  as the node whose book names it says it, the bounds of an ask for
+  such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
 - `tell.rs`: a steer as a socket is asked for it, which is the

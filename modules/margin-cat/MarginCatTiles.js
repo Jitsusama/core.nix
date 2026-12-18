@@ -31,15 +31,26 @@ function empty(windows, workspaceId) {
     return !Object.values(windows).some(one => one.workspace_id === workspaceId);
 }
 
+// Whether `tiles` hold the window `seat` in place on a screen `down` high: among them, and not
+// told at or under the screen's foot, where niri parks a window taken into the column beside it
+// until the window over it has shrunk (MarginCatCarried.js's footed). A screen going away, its
+// height not said, parks none.
+function holds(tiles, seat, down) {
+    const its = tiles.find(one => one.id === seat);
+    return its !== undefined && !(typeof down === "number" && its.top >= down);
+}
+
 // What a walk off its seat rides from (MarginCatFalls.js's rides and
-// drops): the tiles `saw` as last seen, or, where the window `seat` it
-// stands on is gone from them, `held`, as they last held it. niri says a
-// window closed before it lays its column out again, and sitting, the
-// shell hears no other tile, so the walk off would know no row it sat on
-// and fall rather than ride (a nested niri, 2026-11-14).
-function before(saw, held, seat) {
-    return seat === null || seat === undefined || saw.some(one => one.id === seat)
-        ? saw : held;
+// drops): the tiles `saw` as last seen, or, where they don't hold the
+// window `seat` it stands on in place (holds), `held`, as they last did.
+// niri says a window closed before it lays its column out again, and
+// sitting, the shell hears no other tile, so the walk off would know no
+// row it sat on and fall rather than ride (a nested niri, 2026-11-14);
+// and it says a window taken into the column beside it at the screen's
+// foot a word before its row, so the walk after it knew no top under it
+// and fell where put out of a column it rides (a real niri, 2026-12-18).
+function before(saw, held, seat, down) {
+    return seat === null || seat === undefined || holds(saw, seat, down) ? saw : held;
 }
 
 // What niri last said of a motion of `kind` on a workspace's windows: each

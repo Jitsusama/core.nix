@@ -12,6 +12,7 @@
  */
 
 import { sessionsDir } from "../../lib/internal/paths.ts";
+import { sameLeading } from "../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestDocumentEntry,
@@ -223,7 +224,7 @@ export function findQuestEntries(
 		if (params.priority && fm.priority !== params.priority) continue;
 		if (params.parent !== undefined) {
 			const expected = params.parent === "null" ? null : params.parent;
-			if (fm.parent !== expected) continue;
+			if (!sameLeading(fm.parent, expected)) continue;
 		}
 		if (params.refType) {
 			const types = new Set(fm.aliases.map((a) => a.type));

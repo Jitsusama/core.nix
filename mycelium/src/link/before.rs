@@ -28,11 +28,25 @@
 //! blanks is left of it. Anything else is
 //! read as none said: it costs the word and never the presence.
 //!
+//! With them crosses a third word of the node's, of another kind:
+//! the holds on other machines that its book of starts names the
+//! session's cell as starting ([`StartedOn`]). It goes only when it
+//! moves ([`crate::wire::StartedOnSaid`]), so the one last said
+//! stands until another is, and the
+//! hearing end lays it under a name of the link's own too
+//! ([`mesh::STARTED_ON_AS`]). It is kept only of a session the
+//! sayer says as its own, each hold on another machine than the
+//! sayer and by an id a hold could have, none twice, and at most
+//! [`StartedOn::MOST`].
+//!
 //! What it grants: nothing. A machine names only holds of its own,
 //! and a join of the hold a row names meets that machine's judge as
 //! any join does, so a worker's word of them is kept as any end's
 //! is, where its word of a starter is not. A return heard is drawn
 //! and never weighed: no judge, look or placement here reads it.
+//! The holds a cell started elsewhere are read by one judge alone,
+//! the end that hears a worker name that cell a hold's starter
+//! (`presence::heard::kept`), and end, open or count nothing.
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -41,6 +55,7 @@ use crate::declared;
 use crate::hold;
 use crate::mesh;
 use crate::record::Returning;
+use crate::wire::{StartedOn, StartedOnSaid};
 
 /// The most holds kept of those a far end says a session stood in
 /// before, which is the most a node says of its own
@@ -57,12 +72,30 @@ pub(super) const WHY_MOST: usize = 160;
 #[derive(Debug)]
 pub(super) struct Before {
     /// The holds it stood in before, newest first.
-    pub(super) held_before: Vec<String>,
+    pub(super) stood_in: Vec<String>,
     /// How bringing it back stands.
     pub(super) returning: Option<Box<Returning>>,
+    /// The holds on other machines its cell started, where the far
+    /// end has said any that stand.
+    pub(super) started_on: Vec<StartedOn>,
 }
 
 impl Before {
+    /// What a frame said beside a presence: the holds its session
+    /// stood in before, how its return stands, and the holds its
+    /// cell started on other machines that stand as last said.
+    pub(super) fn heard(
+        held_before: Vec<String>,
+        returning: Option<Box<Returning>>,
+        started_on: StartedOnSaid,
+    ) -> Self {
+        Self {
+            stood_in: held_before,
+            returning,
+            started_on: started_on.0.unwrap_or_default(),
+        }
+    }
+
     /// Lays in `fields`, a presence's body, what this holds of a
     /// session the frame says is held as `held`, under the link's
     /// own names and in place of anything the body says under them,
@@ -72,7 +105,7 @@ impl Before {
         fields.remove(mesh::RETURNING_AS);
         let held = held.filter(|held| hold::is_an_id(held));
         let mut before: Vec<String> = Vec::new();
-        for id in self.held_before {
+        for id in self.stood_in {
             let stands = held.is_some_and(|held| held != id);
             if stands && hold::is_an_id(&id) && !before.contains(&id) && before.len() < BEFORE_MOST
             {
@@ -88,6 +121,38 @@ impl Before {
         if let Some(Ok(returning)) = returning {
             fields.insert(mesh::RETURNING_AS.to_owned(), returning);
         }
+        fields.remove(mesh::STARTED_ON_AS);
+        if let Ok(started_on) = serde_json::to_value(self.started_on)
+            && started_on.as_array().is_some_and(|holds| !holds.is_empty())
+        {
+            fields.insert(mesh::STARTED_ON_AS.to_owned(), started_on);
+        }
+    }
+
+    /// This, keeping of the holds its cell started elsewhere only
+    /// what `sayer`, the machine at the other end, may say beside
+    /// `body`, the presence it goes with: none beside a stub or a
+    /// presence that names another machine, since a machine's book
+    /// speaks of its own sessions' cells; and beside its own, each
+    /// hold on another machine than `sayer`, by an id a hold could
+    /// have, once, the first [`StartedOn::MOST`] of them.
+    pub(super) fn of_its_own(mut self, body: &Value, sayer: &str) -> Self {
+        let said = std::mem::take(&mut self.started_on);
+        let stub = body.get(crate::link::stubs::RELAYED_FROM).is_some();
+        if stub || !crate::link::speaks_for(body, sayer) {
+            return self;
+        }
+        for hold in said {
+            let another = hold.machine != sayer && !hold.machine.is_empty();
+            if another
+                && hold::is_an_id(&hold.held)
+                && !self.started_on.contains(&hold)
+                && self.started_on.len() < StartedOn::MOST
+            {
+                self.started_on.push(hold);
+            }
+        }
+        self
     }
 
     /// What the link laid in `body`, a presence it kept
@@ -98,15 +163,26 @@ impl Before {
             .get(mesh::RETURNING_AS)
             .and_then(|said| serde_json::from_value(said.clone()).ok());
         Self {
-            held_before: held_before
+            stood_in: held_before
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect(),
             returning,
+            started_on: started_on_in(body),
         }
     }
+}
+
+/// The holds the link laid in `body`, a presence it kept, as those
+/// its session's cell started on other machines ([`Before::laid`]).
+pub(super) fn started_on_in(body: &Value) -> Vec<StartedOn> {
+    let said = body.get(mesh::STARTED_ON_AS).and_then(Value::as_array);
+    let holds = said.into_iter().flatten();
+    holds
+        .filter_map(|hold| StartedOn::deserialize(hold).ok())
+        .collect()
 }
 
 /// `returning` as it is kept: without its node's own sentence,

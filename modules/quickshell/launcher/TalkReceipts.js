@@ -7,6 +7,7 @@
 .pragma library
 
 .import "TalkAnswers.js" as Answers
+.import "TalkSentOn.js" as SentOn
 
 // How much of a session's own why the journal keeps: its words, of any length.
 const WHY_KEPT = 120;
@@ -59,15 +60,15 @@ function receipted(list, receipts, why) {
 }
 
 // The answers of `now` its session took nothing of that `before` didn't say so of: the
-// `want` each was to, the why its session gave (`gave`, "" for none) and whether the node
-// had spoken of it by then (`late`). One the node hasn't spoken of is told to whoever gave
-// it as the node does (TalkAnswers.js's laid); one it had is heard by nobody but this, and
-// its row read answered on (F31DTY's read of 2026-12-17).
+// `want` each was to, when he gave it (`at`), the why its session gave (`gave`, "" for
+// none) and whether the node had spoken of it by then (`late`). One the node hasn't spoken
+// of is told to whoever gave it as the node does (TalkAnswers.js's laid); one it had is
+// heard by nobody but this, and its row read answered on (F31DTY's read of 2026-12-17).
 function turnedBack(before, now) {
     return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
         .filter(each => each.one.untaken === true && each.was?.untaken !== true)
-        .map(each => ({ want: String(each.one.want ?? ""), gave: String(each.one.gave ?? ""),
-            late: (each.was?.stage ?? "sent") !== "sent" }));
+        .map(each => ({ want: String(each.one.want ?? ""), at: String(each.one.at ?? ""),
+            gave: String(each.one.gave ?? ""), late: (each.was?.stage ?? "sent") !== "sent" }));
 }
 
 // The answers receipted turned, `now` against `before`, of the session at `to`: the talk
@@ -107,7 +108,9 @@ function turned(before, now, receipts, to) {
 // so it's never read as a steer's answer, and nothing one says is said of it; a reply
 // saying both kept and an error is the error's. `unheard`, with what the daemon said of
 // it. Else the node's word, `put` or not as `steered(reply)` reads it, asked once and of
-// this alone (Sessions.qml's steered, which says a refusal on the foot), with its `why`.
+// this alone (Sessions.qml's steered, which says a refusal on the foot), with its `why`
+// and, where the daemon says a kind of refusal this shell knows, that kind (`refusedBy`,
+// TalkSentOn.js's), which no other word bears.
 function repliedAs(sent, reply, steered) {
     const why = String(reply?.error?.message ?? "");
     if (reply?.kept !== undefined && reply?.error === undefined) {
@@ -116,17 +119,24 @@ function repliedAs(sent, reply, steered) {
     if (Answers.unheard(sent, reply)) {
         return { put: false, why, unheard: true, held: false };
     }
-    return { put: steered(reply) === true, why, unheard: false, held: false };
+    const by = SentOn.refusedBy(reply);
+    return Object.assign({ put: steered(reply) === true, why, unheard: false, held: false },
+        by === "" ? {} : { refusedBy: by });
 }
 
 // A session's answers (`list`) once what the daemon's reply made of the answer `sent`
 // (`heard`, repliedAs's) is laid among them (`kept`), and what whoever gave it is `told`.
 // One the daemon holds stands as sent, `list` itself, the node having said nothing of
 // putting it, and its giver is told that word: held, and owed its session. Any other is
-// TalkAnswers.js's laid, with `foot` the sentence for one its session took nothing of.
+// TalkAnswers.js's laid, with `foot` the sentence for one its session took nothing of,
+// and, where the daemon refused it for naming a want replaced, marked to go on at his
+// Return where it may (TalkSentOn.js's offered).
 function toldOf(list, sent, heard, foot) {
-    return heard.held === true ? { kept: list, told: heard }
-        : Answers.laid(list, sent, heard, foot);
+    if (heard.held === true) {
+        return { kept: list, told: heard };
+    }
+    const laid = Answers.laid(list, sent, heard, foot);
+    return { kept: SentOn.offered(laid.kept, sent, heard.refusedBy ?? ""), told: laid.told };
 }
 
 // What a Talk's foot says of his answer once its giver is `told` how it went (toldOf's,

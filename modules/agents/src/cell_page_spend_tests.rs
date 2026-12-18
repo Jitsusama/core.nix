@@ -52,9 +52,10 @@ fn fact(inputs: &Inputs, cell: &str, name: &str) -> Option<String> {
 
 /// What `cell`'s row in `lens` ends with where that is money, what its
 /// drawer's Spent Today says, whole, and the amount its page's Today
-/// says, each nothing where it says none.
+/// says, each nothing where it says none. A floor its own harness
+/// counts is money too, "about $6.42+".
 pub(super) fn amounts(inputs: &Inputs, lens: &str, cell: &str) -> [Option<String>; 3] {
-    let money = |said: &&str| said.starts_with('$');
+    let money = |said: &&str| said.starts_with('$') || said.starts_with("about $");
     let rows = contract::made_of(inputs, lens, &[]);
     let side = rows[&format!("row:{lens}:cell:{cell}")]["row"]["side"].clone();
     let items = side.as_array().cloned().unwrap_or_default();
@@ -255,11 +256,15 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
         ("absent", &absent),
         ("no book", &bookless),
     ] {
+        // TIDE01's harness says what its own calls cost today, and
+        // counts nothing over the other spans.
+        let own = [json!(["about $6.42+ today"]), json!(["about $6.42+"])];
+        let floor = [&own[0], &own[1], &unread, &unread, &unread].map(Clone::clone);
         assert_eq!(
             both(inputs),
-            (every(&unread), every(&unread)),
+            (floor.to_vec(), every(&unread)),
             "a collection {state} read no day of these cells: unread, their runs too, \
-             never none"
+             never none, but for what a cell's own harness says as a floor"
         );
     }
 }
@@ -290,9 +295,25 @@ fn a_cells_row_its_drawer_and_its_pages_today_say_one_amount_or_none_of_them_doe
     });
     let mut shared = contract::inputs();
     shared.sharing = true;
+    // The realm's TIDE01 says what its own calls cost today, which
+    // speaks wherever the watch says nothing of the cell.
+    for (state, inputs) in [("no cut by session", &spanless), ("on hold", &held)] {
+        assert_eq!(
+            amounts(inputs, COSTLIEST, "TIDE01"),
+            all("about $6.42+"),
+            "of a collection {state} no amount of the watch's is said: the row, the \
+             drawer and the page say the floor its harness counts, and no run beside it"
+        );
+    }
+    let spanless = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOver"] = Value::Null;
+        realm["session"]["s-tide01"]["presence"]["usage"]["pi.cost.usd"] = Value::Null;
+    });
     for (state, inputs) in [
-        ("no cut by session", &spanless),
-        ("on hold", &held),
+        (
+            "with no cut by session, of a cell that counts no cost",
+            &spanless,
+        ),
         ("shared", &shared),
     ] {
         assert_eq!(
@@ -612,7 +633,13 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
     });
+    // Its harness says what its own calls cost today, a floor said
+    // after why the watch says none; its runs are the watch's alone.
     let no_reading = said("the spend watch has no reading now");
+    let own = said(
+        "the spend watch has no reading now · its own calls at list price, as its harness \
+         counts them by its machine's clock: no run or side call is in it",
+    );
     assert_eq!(
         ["spend", "spend:today", "spend:runs"].map(|id| {
             let row = page(&held, "TIDE01")(id);
@@ -620,8 +647,9 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
                 .as_str()
                 .map(str::to_owned)
         }),
-        [no_reading.clone(), no_reading.clone(), no_reading],
-        "a day nothing read says so on the part, its Today and its runs alike"
+        [own.clone(), own, no_reading],
+        "a day nothing read says so on the part, its Today and its runs, the first two \
+         with what its harness counts in its place"
     );
     let silent = contract::inputs_but(|realm| {
         realm["session"]["s-tide01"]["held"] = json!("h-tide01");

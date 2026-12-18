@@ -1,0 +1,103 @@
+//! What the node's plain answers say of an ask they hold no arm for
+//! ([`super::Shared::answer`]): the ask is answered elsewhere, and
+//! its refusal names what answers it.
+//!
+//! The refusals stand in two functions, by where their words are
+//! kept, so that each has lines left for the asks still to come:
+//! [`said`] holds those whose words this file says, and [`kept`]
+//! those whose words the file that answers the ask keeps. Each ask
+//! is named in an arm, here or in the plain answers, which a case of
+//! `tests/sources` holds, since no compiler holds a `match` whole
+//! across two functions.
+
+use super::{
+    bidding, bulk_sent, carried, dial_turn, end_refused, ended, made_said, marks, recall, regrown,
+    turns,
+};
+use crate::wire::{Reply, Request};
+
+/// What [`said`] says of a lend, which is answered elsewhere.
+const LEND_BY: &str = "a lend is answered by `lend`";
+/// What it says of a session's entries asked over a link, as that is.
+const ASKED_BY: &str = "a session's entries asked over a link are answered by `entries::Asked`";
+/// What is said of an ask answered before the plain answers are
+/// reached, and of one given no arm.
+const BEFORE: &str = "answered before this";
+
+/// What [`super::Shared::answer`] says of `asked`, an ask it holds
+/// no arm for: the words this file says of it, or else what [`kept`]
+/// says.
+pub(super) fn said(asked: &Request) -> Reply {
+    match asked {
+        Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
+        Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
+        Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
+        Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
+        Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
+        Request::Present => Err("being present is answered by `be_present`".to_owned()),
+        Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
+        Request::Start(_) => Err("a start is answered by `start`".to_owned()),
+        Request::Takes(_) => Err("answered by `would_take`".into()),
+        Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
+        Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
+        Request::EntriesFor(_) | Request::EntriesAs(_) => Err(ASKED_BY.into()),
+        Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
+        Request::Places {} => Err("places are answered by `places`".to_owned()),
+        Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
+        Request::Chemosense(_) => Err("answered by `chemosense`".into()),
+        Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
+        Request::Lend(_) | Request::LendBeside { .. } => Err(LEND_BY.into()),
+        Request::Offers => Err("offers are answered by `offers`".to_owned()),
+        Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
+        Request::End { .. } => Err("an end is answered by `end`".to_owned()),
+        Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
+        Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
+        // A spawner by `spawned`, a tender by `tends::be_tending`.
+        Request::Spawned { .. } | Request::Tends(_) => Err(BEFORE.to_owned()),
+        Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
+        Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
+        Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
+        Request::Unbegun(_)
+        | Request::SettleAsked(_)
+        | Request::Secret(_)
+        | Request::Stops(_)
+        | Request::StartsOf(_)
+        | Request::RelayedEnded(_)
+        | Request::EndedFrom(_)
+        | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
+        Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
+        Request::Carry(_) => Err("carrying is answered by `carried`".to_owned()),
+        Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
+        Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
+        Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+        Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
+        other => kept(other),
+    }
+}
+
+/// What [`said`] says of `asked` where the file that answers the ask
+/// keeps the words.
+fn kept(asked: &Request) -> Reply {
+    match asked {
+        Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
+        Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
+        Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
+        Request::EndOrphan { .. } => Err(end_refused::ORPHANS_BY.into()),
+        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
+        Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
+        Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
+        Request::Typed(_)
+        | Request::WasTyped(_)
+        | Request::WasSteered(_)
+        | Request::WasStarted(_)
+        | Request::SteerCrossed(_)
+        | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
+        Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
+        Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
+        Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
+        Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
+        Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
+        // An ask given no arm, which a case of `tests/sources` fails on.
+        _ => Err(BEFORE.to_owned()),
+    }
+}

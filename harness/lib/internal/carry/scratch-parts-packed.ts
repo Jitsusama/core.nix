@@ -31,6 +31,14 @@
  * a part that can't be written) the one archive stands as it was
  * packed and its done file says why under `partsNot`.
  *
+ * One archive goes gzipped (scratch-gzipped.ts) on a third word,
+ * the harness's of the machine the session lands on that its
+ * arrival unzips one: the archive is gzipped beside itself where it
+ * was packed, the plain one taken away, and its done file names the
+ * gzipped file. Where it can't be gzipped the plain one goes as it
+ * was packed, which every machine lays. Parts go as they were
+ * written.
+ *
  * A file is read as one archive reads it, through no link and asked
  * where it lies, but a piece at a time, and its header says the size
  * it had when it was opened: one longer by the time it is read goes
@@ -55,6 +63,7 @@ import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import {
+	scratchGzippedSaid,
 	scratchHiddenNamesSaid,
 	scratchPartsAwaitedSaid,
 	scratchPartsSaid,
@@ -67,12 +76,14 @@ import {
 	BOUNDS,
 	type Bounds,
 	BULK,
+	packedSaid,
 	type Stayed,
 	type StayedSaid,
-	saidOf,
+	type StayedWeighed,
 	WHY,
 } from "./scratch-goes.ts";
-import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
+import { blocksOf, type Going, saidAt, sizeOf } from "./scratch-going.ts";
+import { gzipFile, gzippedNameOf } from "./scratch-gzipped.ts";
 import {
 	liesAt,
 	packedBeside,
@@ -98,6 +109,8 @@ export interface Lays extends AlsoGoes {
 	 * scratch in parts; left out, or nothing, where it may not.
 	 */
 	readonly parts?: string | undefined;
+	/** Whether it unzips an archive that crossed gzipped. */
+	readonly gzipped?: boolean | undefined;
 }
 
 /** What of a carry the packing of its scratch reads. */
@@ -110,10 +123,12 @@ interface Leaving extends Lays {
 interface InOne extends ScratchPacked {
 	/** Why it went in no parts, where its carry might have packed some. */
 	readonly partsNot?: string;
+	/** Why it crossed plain, where the machine it leaves for unzips one. */
+	readonly gzippedNot?: string;
 }
 
 /** A done file's word of a scratch that went in parts. */
-interface InParts extends StayedSaid {
+interface InParts extends StayedSaid, StayedWeighed {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
@@ -144,7 +159,7 @@ interface Limits {
  * a header can size (twelve octal digits, under 64 GiB), as many
  * entries as a walk weighs, and no bound on the bytes of all.
  */
-const WIDE: Bounds = {
+export const WIDE: Bounds = {
 	archiveBytes: Number.MAX_SAFE_INTEGER,
 	fileBytes: 8 ** 12 - 1,
 	entries: 500_000,
@@ -198,8 +213,9 @@ const LIMITS: Limits = {
  * them once they land after its session started: a node sends them
  * behind the session, so a landing that reads its parts only as it
  * comes on would call each one missing. A hidden name below the
- * top: where that machine's own word says its arrival lays one. No
- * word stands in for another.
+ * top: where that machine's own word says its arrival lays one. Its
+ * one archive gzipped: where that word says its arrival unzips one.
+ * No word stands in for another.
  */
 export function laysFor(going: GoingTo, machine: string): Lays {
 	const lays =
@@ -207,7 +223,18 @@ export function laysFor(going: GoingTo, machine: string): Lays {
 	return {
 		...(going.bulk === true && lays ? { parts: machine } : {}),
 		...(scratchHiddenNamesSaid(going.takes) ? { hiddenGoes: true } : {}),
+		...(scratchGzippedSaid(going.takes) ? { gzipped: true } : {}),
 	};
+}
+
+/**
+ * Each name the archive of `session`'s scratch may stand under
+ * beside a done file: its own, and the one it crosses gzipped
+ * under. A carry that places either takes the other away.
+ */
+export function archivesOf(session: string): string[] {
+	const plain = scratchArchiveOf(session);
+	return [plain, gzippedNameOf(plain)];
 }
 
 /**
@@ -216,9 +243,47 @@ export function laysFor(going: GoingTo, machine: string): Lays {
  * `packedBeside`): in one archive, or, where something stayed for
  * its size and the carry may pack parts, whole in parts under the
  * scratch, with nothing to place. What its done file says of it, and
- * the archive's name where one is to be placed.
+ * the archive's name where one is to be placed: the name it crosses
+ * gzipped under, where the carry may gzip it. One that gzips no
+ * smaller, or whose gzipping fails, goes plain, and its done file
+ * says why under `gzippedNot`.
  */
 export async function packedWhole(
+	carrying: Leaving,
+	into: string,
+	trees: readonly [readonly string[], readonly string[]],
+	limits: Partial<Limits> = {},
+): Promise<
+	| { readonly said: InOne | InParts; readonly placed: readonly string[] }
+	| undefined
+> {
+	const packed = await packedPlain(carrying, into, trees, limits);
+	const [name] = packed?.placed ?? [];
+	if (packed === undefined || name === undefined || !carrying.gzipped) {
+		return packed;
+	}
+	const crosses = gzippedNameOf(name);
+	// It goes as it was packed: plain, which every machine lays.
+	const plain = async (gzippedNot: string) => {
+		await rm(join(into, crosses), { force: true }).catch(() => undefined);
+		return { ...packed, said: { ...packed.said, gzippedNot } };
+	};
+	try {
+		const wrote = await gzipFile(join(into, name), join(into, crosses));
+		// No smaller, it would cross no sooner and be unzipped for nothing.
+		if (wrote >= (await lstat(join(into, name))).size) {
+			return plain("it gzips no smaller");
+		}
+	} catch (error) {
+		return plain(`its gzipping failed: ${messageOf(error)}`);
+	}
+	// Unplaced, the plain one goes with the folder it was packed in.
+	await rm(join(into, name), { force: true }).catch(() => undefined);
+	return { said: { ...packed.said, file: crosses }, placed: [crosses] };
+}
+
+/** Packs as {@link packedWhole} does, every archive plain. */
+async function packedPlain(
 	carrying: Leaving,
 	into: string,
 	[went, left]: readonly [readonly string[], readonly string[]],
@@ -256,7 +321,7 @@ export async function packedWhole(
 		return { ...one, said: { ...one.said, partsNot: wrote } };
 	}
 	await rm(join(into, scratchArchiveOf(session)), { force: true });
-	return { said: { ...wrote, ...saidOf(plan.stayed) }, placed: [] };
+	return { said: { ...wrote, ...packedSaid(plan.stayed) }, placed: [] };
 }
 
 /**
@@ -413,7 +478,7 @@ async function written(
 			for (const one of going) {
 				const took = await added(part, one, root, held.wide);
 				if (typeof took === "string") {
-					plan.stayed.push({ path: saidAt(one), why: took });
+					plan.stayed.push({ path: saidAt(one), why: took, ...sizeOf(one) });
 				} else if (!one.folder) {
 					files += 1;
 					bytes += took;

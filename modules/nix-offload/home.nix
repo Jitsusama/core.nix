@@ -589,6 +589,103 @@ in
       '';
     };
 
+    sendsAway = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            through = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+              description = ''
+                The program an agent's cargo is handed to while no lent builder
+                takes it (`run ORIGIN COMMIT FOLDER WORD...`): it runs the words,
+                the dev shell's cargo and what it was asked, in FOLDER of a
+                checkout of COMMIT fetched from ORIGIN on a machine elsewhere,
+                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back as
+                they print it, says where the run went, and ends as they did, or
+                75 where no machine took them. It's handed only a commit a branch
+                of the tree's remote holds. Without one, what no lent builder
+                takes is refused.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[^\n]*";
+              default = "";
+              example = "start the work on a machine that builds for itself";
+              description = ''
+                What a refused run is told to do instead, which the machine names
+                since no code knows where else its work can run: a clause that
+                stands alone, said after what the run itself can put right.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      example = { };
+      description = ''
+        Set on a machine a person sits at, all of whose builds go elsewhere:
+        an agent's cargo that compiles, which a dev shell's cargo sends
+        through `nix-offload cargo`, then never runs on it. It goes to a lent
+        builder while one stands, else through the program named here, and is
+        otherwise refused, saying why, what puts it right and what `says`;
+        and `nix-offload there --here-when-idle` builds nothing here. Only
+        what a caller types still builds here, saying so: `there --here`, and
+        cargo with `NIX_OFFLOAD_CARGO=here`, for a build that must touch this
+        machine's hardware. Null leaves the machine one that builds here what
+        no builder takes: on 18 December 2026 that was every agent's cargo on
+        a machine whose lender had been taken away, 495 processor seconds in
+        an hour beside the person's work. Never set beside `buildsItself`.
+      '';
+    };
+
+    holdsSessions = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            unless = lib.mkOption {
+              type = lib.types.listOf lib.types.path;
+              default = [ ];
+              example = [ "/run/kept-for-runs" ];
+              description = ''
+                Marks, each the path of a file whose being there says the
+                machine holds no session now, as whatever fills a machine with
+                sessions or keeps it for runs alone lays one: while any is there
+                the machine's runs are its own again. None for a machine that
+                always holds sessions.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[^\n]*";
+              default = "";
+              example = "push its commit and ask the machines kept for runs";
+              description = ''
+                What a run turned away is told to do instead, which the machine
+                names since no code knows where else its runs go: a clause that
+                stands alone, said last. Empty tells it to push its commit and run
+                it on a machine that holds none.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      example = { };
+      description = ''
+        Set on a machine that holds sessions, each at work for a person, as
+        one in the cloud does though nobody sits at it: where it builds for
+        itself (`buildsItself`), `nix-offload there --changed` then evaluates
+        nothing there, whatever the run asks, and ends as a run nothing took,
+        saying that the machine holds sessions and what `says`, until a
+        mark `unless` names is there; and
+        `changed-checks --here` evaluates nothing there either. A pass kept
+        for the commit is still said again. Null leaves the machine one whose
+        changed-checks runs evaluate beside whatever it holds, four at once:
+        on 18 December 2026 two of them took a machine holding 74 sessions to
+        a load of 99.5, at 15.8 and 19.9 processors.
+      '';
+    };
+
     lendsAtMost = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = null;
@@ -633,6 +730,34 @@ in
       xdg.configFile."nix-offload/builds-itself".text = lib.optionalString (
         cfg.buildsItself != ""
       ) "${cfg.buildsItself}\n";
+    })
+    # Platform-free too, and JSON as `lending` is, since it holds a path
+    # beside words (offload/src/away.rs reads it).
+    (lib.mkIf (cfg.sendsAway != null) {
+      assertions = [
+        {
+          assertion = cfg.buildsItself == null;
+          message = "jitsusama.nix-offload.sendsAway is for a machine that builds none of an agent's work, so it can't be set beside jitsusama.nix-offload.buildsItself.";
+        }
+      ];
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/sends-away".text = builtins.toJSON {
+        through = if cfg.sendsAway.through == null then null else toString cfg.sendsAway.through;
+        inherit (cfg.sendsAway) says;
+      };
+    })
+    # Platform-free and JSON, as `sends-away` is (offload/src/changed/sessions.rs
+    # reads it).
+    (lib.mkIf (cfg.holdsSessions != null) {
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/holds-sessions".text =
+        let
+          inherit (cfg.holdsSessions) unless says;
+        in
+        builtins.toJSON {
+          unless = map toString unless;
+          inherit says;
+        };
     })
     (lib.mkIf (cfg.lendsAtMost != null) {
       assertions = [

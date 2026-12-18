@@ -3439,11 +3439,11 @@ pub struct Exchange {
     findings: Vec<Draft>,
     /// The large files crossing from the other end, a piece at a time.
     pieces: Pieces,
-    /// What an earlier link left staged of files this one hasn't asked
-    /// yet: the hash each is staged under, by the file's name
-    /// ([`Pieces::name_of`]). One the other end still says under that
-    /// hash is asked on from where it stopped ([`Self::ask_more`]).
-    left: BTreeMap<String, String>,
+    /// What this link keeps of files it hasn't asked yet, by each one's
+    /// name ([`held_already::Left`]): the hash an earlier link left it
+    /// staged under, asked on from where it stopped ([`Self::ask_more`]),
+    /// and the hash the machine that made this one named it under.
+    left: held_already::Left,
     /// The shared scratch folders, watched so a look walks only those that
     /// changed.
     watch: Watch,
@@ -4605,7 +4605,7 @@ impl Exchange {
             deleted_whole: SentDeleted::at_the_word_of(&other),
             // Boxed, so the talk a link holds is no larger for it.
             no_body: Box::new(SentNoBody::by(&other)),
-            left: pieces.left_or_none(STAGED_FOR, &other),
+            left: pieces.left_or_none(STAGED_FOR, &other).into(),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -5923,6 +5923,7 @@ impl Exchange {
         if self.left.get(&staged) != theirs.hash.as_ref() {
             self.left.remove(&staged);
         }
+        self.named_as(staged, theirs);
         self.to_want.entry(id.to_owned()).or_default().insert(key);
     }
 
@@ -11368,9 +11369,9 @@ impl Exchange {
             return Vec::new();
         };
         let now = Instant::now();
-        let mut wants = Vec::new();
+        let (mut wants, mut turns) = (Vec::new(), self.left.turns(&self.places, id));
         while asked + wants.len() < ASKED_AT_ONCE {
-            let Some(key) = next_asked(queued, carried < HANDOVER_AT_ONCE) else {
+            let Some((key, staged)) = turns.next_of(queued, carried < HANDOVER_AT_ONCE) else {
                 break;
             };
             carried += usize::from(in_handover(&key));
@@ -11385,7 +11386,6 @@ impl Exchange {
             // staged gone or grown, is passed over, and its ask
             // lapses.
             let file = (id.to_owned(), key.clone());
-            let staged = self.left.remove(&Pieces::name_of(id, &key));
             let staged = staged.and_then(|hash| self.pieces.staged_to(id, &key, &hash));
             let at = staged.filter(|staged| *staged > 0).unwrap_or(0);
             if at == 0 {
@@ -11412,7 +11412,7 @@ impl Exchange {
         if queued.is_empty() {
             self.to_want.remove(id);
         }
-        wants
+        turns.said_after(wants)
     }
 
     /// Gives up the turn of each file asked of the other end that went
@@ -11727,11 +11727,11 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        // A copy sent is marked once a file, so it waits for another line.
+        // A copy sent is marked once a file, so it is written soon, not now.
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_sent_soon(held.ledger.sent_again(&self.other, key))?;
+            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);

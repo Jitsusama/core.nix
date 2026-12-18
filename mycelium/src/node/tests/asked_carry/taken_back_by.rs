@@ -54,7 +54,7 @@ async fn a_taking_back_is_believed_only_as_its_makers_word_handed_on() {
     let asking = asks_with_no_reason(&json!({"withdrawn": true}));
     let told = answered(&machine, Ok(asking)).await;
     assert!(
-        refused(&told).contains("this asker isn't believed to hand on that machine's word"),
+        refused(&told).contains("this asker isn't believed to hand on either's word"),
         "an asker that is no end of its maker's link is refused: {told:?}"
     );
     assert!(untold(dir.path()), "and its session is told nothing");

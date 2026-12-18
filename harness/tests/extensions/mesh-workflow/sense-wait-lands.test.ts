@@ -40,6 +40,7 @@ describe("a wait for word, as another machine takes it up", () => {
 		expect(carries[0]?.anywhere?.()).toEqual({
 			kind: "mesh-sense-wait",
 			until: Date.parse("2026-12-04T23:42:00.000Z"),
+			asked: 120,
 			cell: peer.signature,
 			own: [FIRST],
 		});

@@ -216,18 +216,19 @@ impl<'s, 'a> Page<'s, 'a> {
 
     fn spend(&self) -> Row {
         let seen = self.seen();
-        let sum = spend_spans::summed(&self.survey.spans, &self.cells, "today");
-        // Of a day read alone: a shared screen is told no amount, nor a
-        // mark in one's place, and a collection that read no day says
-        // none whatever figures it holds, as the spans under it.
-        let sum = sum.filter(|_| seen == SpendSeen::Read);
+        // A shared screen is told no amount, nor a mark in one's place,
+        // and a collection that read no day says none of the figures
+        // it holds, as the spans under it: only what its cells say
+        // their own calls cost.
+        let sum = spend_spans::told(self.survey, &self.cells, "today", seen);
         let spoken = self.spoken;
         let no_reading = || spoken.word("agents:spend/noReading");
         // A mark says why in the part's drawer, as the spans under it.
         let (side, why) = match sum.map(|sum| (sum.amount(), sum.whole(), sum.why(spoken))) {
-            Some((Some(spent), ..)) => {
+            // A floor says what it is short of, as a mark does.
+            Some((Some(spent), _, why)) => {
                 let today = spoken.say("agents/today", &[("spent", &spent)]);
-                (vec![said(today)], None)
+                (vec![said(today)], why)
             }
             // Short of a cell, with no amount to say as a floor.
             Some((None, false, why)) => {

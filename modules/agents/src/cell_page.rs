@@ -26,11 +26,13 @@
 //! with its figures, read from the one cell, and its cases are in a
 //! file of their own already.
 
+use ready_rows::money::{dollars, maybe_about};
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::address::capitals;
 use crate::cell_spend::{self, Span};
+use crate::own_cost::{self, Own};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
@@ -124,6 +126,10 @@ enum Says {
     /// nothing: what an earlier id of the cell's address spent isn't in
     /// it, which its drawer says.
     Floor(String),
+    /// Words, or none where there are none, of a figure that isn't the
+    /// whole of what its name says, with what it is in words, which
+    /// its drawer says: what a cell's own harness counts of its spend.
+    Noted(String, String),
     At(i64, Form),
     /// A figure that exists and isn't read, with what it waits on in
     /// words, which its drawer says.
@@ -199,18 +205,18 @@ impl<'a> Page<'_, 'a> {
         // an earlier id spent, and a mark waits on what its cause says.
         let why = match &says {
             Says::Floor(_) => Some(words.places.word(cell_spend::EARLIER)),
-            Says::Waits(why) => Some(why.clone()),
+            Says::Waits(why) | Says::Noted(_, why) => Some(why.clone()),
             _ => None,
         };
         let (side, copy) = match says {
             Says::Floor(said) if said.is_empty() => {
                 (vec![json!({"said": words.agents.word("unread")})], None)
             }
-            Says::Words(said) if said.is_empty() => {
+            Says::Words(said) | Says::Noted(said, _) if said.is_empty() => {
                 let none = words.agents.word("none");
                 (vec![json!({ "said": none })], Some(json!(none)))
             }
-            Says::Words(said) | Says::Floor(said) => {
+            Says::Words(said) | Says::Floor(said) | Says::Noted(said, _) => {
                 (vec![json!({ "said": said })], Some(json!(said)))
             }
             Says::Each(parts) => {
@@ -262,6 +268,58 @@ impl<'a> Page<'_, 'a> {
         let read = cell_spend::read(self.realm.inputs).is_some();
         let why = if read { "spanUnsaid" } else { "noReading" };
         self.words().spend.word(why).to_owned()
+    }
+
+    /// What the cell spent over `period` where the watch says no
+    /// figure of it: what its own harness says its own calls cost
+    /// (`own_cost.rs`), a floor while the span runs, with what that is
+    /// in its drawer after why the watch says none. A span its harness
+    /// counts nothing over, or says nothing of, waits on the watch:
+    /// what the cell's runs cost is unknown, never nothing, and the
+    /// drawer says which of the two its harness says.
+    fn own_over(&self, period: &str) -> Says {
+        let spend = &self.words().spend;
+        let span = spend.word(own_cost::span_word(period));
+        let with = |key: &str| {
+            let word = spend.fill(key, &[("span", span)]);
+            Spoken::dotted(&[self.unspent(), word])
+        };
+        match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
+            Own::Floor(cost) => Says::Noted(Self::about(cost, true), with("ownCalls")),
+            Own::Nothing => Says::Waits(with("ownNone")),
+            Own::Older => Says::Waits(with("harnessOlder")),
+            Own::Unsaid => Says::Waits(self.unspent()),
+        }
+    }
+
+    /// What the cell's last answer cost, as its own harness says it,
+    /// which is the one source that says a turn of a single cell: no
+    /// amount on a shared screen, and the mark where its harness has
+    /// counted no answer yet, is older than the figure, or the cell
+    /// says no usage at all.
+    fn turn(&self) -> Says {
+        let word = |key: &str| self.words().spend.word(key).to_owned();
+        let usage = &self.presence()["usage"];
+        match own_cost::last(usage) {
+            Some(_) if self.realm.inputs.sharing => Says::Unsaid,
+            Some(cost) => Says::Noted(Self::about(cost, false), word("turnOwn")),
+            None if own_cost::counts(usage) => Says::Waits(word("turnNone")),
+            None if usage.is_object() => Says::Waits(word("harnessOlder")),
+            None => Says::Waits(word("turnUnsaid")),
+        }
+    }
+
+    /// An amount at list price, which is about, as a floor where
+    /// `floor`; no words for one under a cent.
+    fn about(cost: f64, floor: bool) -> String {
+        if cost < 0.005 {
+            return String::new();
+        }
+        if floor {
+            cell_spend::own_floor(cost)
+        } else {
+            maybe_about(dollars(cost), true)
+        }
     }
 
     /// What the session's usage says, by the drawer's ids for each.
@@ -768,7 +826,7 @@ impl<'a> Page<'_, 'a> {
         };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
-        let quiet = cell_spend::quiet(self.realm).contains(id);
+        let quiet = self.realm.quiet(id);
         // A span the cell's id began inside, after an earlier id held
         // its address, is a floor: the book says that id's alone.
         // Where the book by quest names the cell's own quest, the span
@@ -776,18 +834,24 @@ impl<'a> Page<'_, 'a> {
         let (session, now) = (self.session(), self.realm.now_ms);
         let who = cell_spend::Who::of(session);
         let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
-        let over = |period: &str| {
-            let span = cell_spend::over(inputs, quiet, who, period).floor(short(period));
-            Says::of(span, || self.unspent())
+        // Where the watch says a figure of the cell it alone speaks;
+        // where it says none, the cell's own harness may.
+        let over = |period: &str| match cell_spend::over(inputs, quiet, who, period)
+            .floor(short(period))
+        {
+            Span::Unread => self.own_over(period),
+            span => Says::of(span, || self.unspent()),
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.
         let side = match &today {
-            Says::Words(today) | Says::Floor(today) if !today.is_empty() => {
+            Says::Words(today) | Says::Floor(today) | Says::Noted(today, _)
+                if !today.is_empty() =>
+            {
                 vec![json!({"said": words.agents.fill("today", &[("spent", today)]), "keep": 2})]
             }
-            Says::Words(_) => page::unspent(&words.places, SpendSeen::Read),
+            Says::Words(_) | Says::Noted(..) => page::unspent(&words.places, SpendSeen::Read),
             Says::Unsaid => page::unspent(&words.places, SpendSeen::Hidden),
             _ => page::unspent(&words.places, SpendSeen::Unread),
         };
@@ -810,9 +874,11 @@ impl<'a> Page<'_, 'a> {
                     Says::words(runs)
                 }
             }
-            // A Today unread says why itself, and its runs wait on the
-            // same; one read by a watch with no such book waits on that.
-            (Says::Waits(cause), _) => unseen(cause.clone()),
+            // A Today the watch says nothing of leaves its runs waiting
+            // on the watch, whatever the cell's own harness says, which
+            // counts no run; one read by a watch with no such book
+            // waits on that.
+            (Says::Waits(_) | Says::Noted(..), _) => unseen(self.unspent()),
             _ => unseen(words.spend.word("runsUnkept").to_owned()),
         };
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
@@ -825,9 +891,10 @@ impl<'a> Page<'_, 'a> {
         let mut part = self.part(PART, PART, side);
         // The part says the mark its Today does, and why with it: what
         // it waits on, or that a floor of nothing leaves out what an
-        // earlier id spent.
+        // earlier id spent. One its own harness says is no whole, and
+        // says what it is.
         let cause = match &today {
-            Says::Waits(cause) => Some(cause.clone()),
+            Says::Waits(cause) | Says::Noted(_, cause) => Some(cause.clone()),
             Says::Floor(said) if said.is_empty() => Some(words.places.word(cell_spend::EARLIER)),
             _ => None,
         };
@@ -854,7 +921,7 @@ impl<'a> Page<'_, 'a> {
             figure("spend:runs", "spend:runs", runs),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
-            figure("spend:turn", "spend:turn", why("turnUnsaid")),
+            figure("spend:turn", "spend:turn", self.turn()),
             match budget {
                 Some((name, label)) => {
                     let place = ready::named(&["budget", name]);
@@ -875,9 +942,11 @@ impl<'a> Page<'_, 'a> {
     /// it (`cell_uses.rs`): the processor it keeps busy and its memory
     /// on the part, then each figure, and in the part's drawer why one
     /// isn't said. What it uses is asked of the node only while a
-    /// place that shows it is watched, so the page asks. Nothing reads
-    /// its trees, its log or its traffic yet, so each says so and keeps
-    /// its row.
+    /// place that shows it is watched, so the page asks. Its trees and
+    /// its log say what its node says they hold, a measure cut short as a
+    /// floor. Nothing on a machine counts one cell's traffic apart, so
+    /// its row says that in words and keeps its key and drawer for the
+    /// figure that takes their place.
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
         let words = self.words();
@@ -904,10 +973,20 @@ impl<'a> Page<'_, 'a> {
         let cause = worded.cause.clone().unwrap_or_default();
         let waits = || Says::Waits(cause.clone());
         let read = read.map(|(id, parts)| (id, parts.map_or_else(waits, Says::Each)));
-        let unread = words.footprint.word("unreadYet");
-        let unread = ["trees", "log", "traffic"].map(|id| (id, Says::Waits(unread.to_owned())));
+        let word = |key: &str| words.footprint.word(key).to_owned();
+        let kept = |kept: cell_uses::Kept| match (kept.said, kept.why) {
+            (Some(said), Some(why)) => Says::Noted(said, why),
+            (Some(said), None) => Says::Words(said),
+            (None, why) => Says::Waits(why.unwrap_or_default()),
+        };
+        let traffic = Says::Noted(word("notCounted"), word("trafficOfCell"));
+        let disk = [
+            ("trees", kept(worded.trees)),
+            ("log", kept(worded.log)),
+            ("traffic", traffic),
+        ];
         std::iter::once(part)
-            .chain(read.chain(unread).map(|(id, says)| {
+            .chain(read.chain(disk).map(|(id, says)| {
                 let id = format!("footprint:{id}");
                 self.figure(Some(PART), &id, &id, says)
             }))
@@ -1121,12 +1200,15 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     let words = &inputs.words;
     let needs = |quest: &str| inputs.needs(quest);
     let today = clock::date_of(realm.now_ms);
+    let quiet = |id: &str| realm.quiet(id);
     let known = drawer::Known {
         needs: &needs,
         spend: inputs.spend.as_ref(),
         budgets: inputs.budgets.as_ref(),
         sharing: inputs.sharing,
         today: &today,
+        now_ms: realm.now_ms,
+        quiet: &quiet,
     };
     let mut whole = drawer::drawer(cell.session, false, words, &known);
     // What he asked and its answer lead, as today's rows have them,
@@ -1200,6 +1282,10 @@ mod tests;
 #[cfg(test)]
 #[path = "cell_page_spend_tests.rs"]
 mod spend_tests;
+
+#[cfg(test)]
+#[path = "cell_page_own_tests.rs"]
+mod own_tests;
 
 #[cfg(test)]
 #[path = "cell_page_quest_tests.rs"]

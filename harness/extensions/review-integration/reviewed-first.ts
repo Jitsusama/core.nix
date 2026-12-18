@@ -96,10 +96,12 @@
  * is asked first, and only when it holds none, each other machine's
  * mirrored under runs-from, a folder a node holding the files of that
  * machine's review/runs directly (a link to such a folder counts too).
- * The mirror is filled from outside the harness and only read here, so
- * a round run on the Mac while the desktop's memory holds councils back
- * still lets the change through, and no ledger takes in another
- * machine's rounds. A refusal names the mirrors it asked and how old
+ * Before the mirrors are read for a hosted change, each machine the
+ * settings name is asked through this machine's node for the rounds it
+ * holds on it, and its answer laid in its mirror (rounds-asked.ts);
+ * what else fills a mirror is outside the harness. So a round run on
+ * another machine lets the change through at the next ask, and no
+ * ledger takes in another machine's rounds. A refusal names the mirrors it asked and how old
  * each one's newest file is, and says so when they couldn't be listed
  * (mirrored-ledgers.ts).
  */
@@ -108,18 +110,15 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Exec } from "../../lib/core/exec/index.ts";
-import {
-	type AskRun,
-	type ChangeRef,
-	createRunStore,
-} from "../../lib/core/review/index.ts";
+import type { AskRun, ChangeRef } from "../../lib/core/review/index.ts";
 import { removeTree } from "../../lib/internal/files/remove-tree.ts";
-import { runDir } from "./engine.ts";
 import {
-	type Mirrors,
-	mirroredLedgers,
-	mirrorsSaid,
+	type Ledgers,
+	realmLedgers,
+	type Witnesses,
 } from "./mirrored-ledgers.ts";
+import { rangeEnds, type Unread, unwalked } from "./range-ends.ts";
+import type { RoundsRoad } from "./rounds-asked.ts";
 import { timedRead } from "./slow-calls.ts";
 
 /** How many of a change's commits are asked about, newest first. */
@@ -188,75 +187,6 @@ const REMOTE_BRANCH = /^(?:refs\/remotes\/)?([^/\s]+)\/(\S+)$/;
 /** A full commit id, as git prints one a line. */
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 
-/** Whether a council in `repo`, finished or still asking, read one of `commits`. */
-export type Witnesses = (
-	repo: string,
-	commits: ReadonlySet<string>,
-) => Promise<boolean>;
-
-/** The ledgers one judgement asks, and what to say of them on a refusal. */
-interface Ledgers {
-	readonly witnessed: Witnesses;
-	/** The councils held on `change`, finished or still asking, in every ledger asked. */
-	readonly readOn: (change: ChangeRef) => Promise<AskRun[]>;
-	/**
-	 * Which mirrors were asked and how old each is, or why they couldn't
-	 * be, as sentences; where the refusal names a council as `missing`,
-	 * that a round run on another machine counts once mirrored, too.
-	 */
-	readonly said: (missing?: "missing") => Promise<string>;
-}
-
-/**
- * This machine's ledger, then, only on a miss, each mirrored one. A
- * council run on another machine of the realm is still our own review:
- * the Mac runs rounds while the desktop's memory holds councils back,
- * and its ledger is mirrored here rather than merged into ours. The
- * mirrors are listed once for the judgement, however often it asks.
- *
- * runs-from is the machine's, as runs is, so a mirror counts for every
- * realm here. Whatever fills it is trusted as this machine's own ledger
- * is: the other machine, anything there that can write its ledger, the
- * copy between, and whoever writes where a node's link leads. A council
- * entry carries no proof it ran, so the gate is only as true as they
- * are. A node is meant to be a local copy: a link to a network mount
- * that hangs would hang the gate with it.
- */
-function realmLedgers(): Ledgers {
-	let listing: Promise<Mirrors> | undefined;
-	const mirrors = () => {
-		listing ??= mirroredLedgers();
-		return listing;
-	};
-	return {
-		witnessed: (repo, commits) =>
-			timedRead(`the ledgers asked of ${repo}`, async () => {
-				const here = await createRunStore(runDir()).witnessed(repo, commits);
-				if (here !== undefined) return true;
-				for (const { path } of (await mirrors()).ledgers) {
-					const read = await createRunStore(path).witnessed(repo, commits);
-					if (read !== undefined) return true;
-				}
-				return false;
-			}),
-		readOn: async (change) => {
-			const { ledgers } = await mirrors();
-			// A ledger torn or unreadable lends nothing, as witnessed passes
-			// over it: the refusal it leaves says what else to do.
-			const read = await Promise.allSettled(
-				[runDir(), ...ledgers.map(({ path }) => path)].map((ledger) =>
-					createRunStore(ledger).readOn(change),
-				),
-			);
-			return read
-				.flatMap((one) => (one.status === "fulfilled" ? one.value : []))
-				.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-		},
-		said: async (missing) =>
-			mirrorsSaid(await mirrors(), missing === "missing"),
-	};
-}
-
 /** The range a council is started over, in the checkout that reads it. */
 export interface CouncilRange {
 	readonly checkout: string;
@@ -275,24 +205,42 @@ export type StartsCouncil = (
  * read a change, and who starts the council a proposal waits on
  * (tools/offer-council.ts). One value, so only a test replaces either.
  */
-let standIns: { witnesses?: Witnesses; starts?: StartsCouncil } = {};
+let standIns: StandIns = {};
+
+/** Each thing a test may put in the gate's place. */
+interface StandIns {
+	witnesses?: Witnesses;
+	starts?: StartsCouncil;
+	/** The road other machines are asked for their rounds by (rounds-asked.ts). */
+	road?: RoundsRoad;
+}
+
+/** Put `next` in the gate's place, each that is undefined taken out. */
+function standIn(next: {
+	witnesses: Witnesses | undefined;
+	starts: StartsCouncil | undefined;
+	road: RoundsRoad | undefined;
+}) {
+	standIns = {
+		...(next.witnesses === undefined ? {} : { witnesses: next.witnesses }),
+		...(next.starts === undefined ? {} : { starts: next.starts }),
+		...(next.road === undefined ? {} : { road: next.road }),
+	};
+}
 
 /** Judge councils by `witnesses` instead of the ledgers, for a test. */
 export function witnessCouncilsWith(witnesses: Witnesses | undefined): void {
-	const { starts } = standIns;
-	standIns = {
-		...(witnesses === undefined ? {} : { witnesses }),
-		...(starts === undefined ? {} : { starts }),
-	};
+	standIn({ witnesses, starts: standIns.starts, road: standIns.road });
 }
 
 /** Start councils by `starts` instead of `review_ask`, for a test. */
 export function startCouncilsWith(starts: StartsCouncil | undefined): void {
-	const { witnesses } = standIns;
-	standIns = {
-		...(witnesses === undefined ? {} : { witnesses }),
-		...(starts === undefined ? {} : { starts }),
-	};
+	standIn({ witnesses: standIns.witnesses, starts, road: standIns.road });
+}
+
+/** Ask other machines by `road` instead of this machine's node, for a test. */
+export function askRoundsBy(road: RoundsRoad | undefined): void {
+	standIn({ witnesses: standIns.witnesses, starts: standIns.starts, road });
 }
 
 /** A test's stand-in for starting a council, where it set one. */
@@ -301,10 +249,10 @@ export function councilStartStandIn(): StartsCouncil | undefined {
 }
 
 /** The ledgers a judgement asks: a test's stand-in, or the realm's. */
-function ledgersNow(): Ledgers {
+function ledgersNow(page?: string, head?: string): Ledgers {
 	const judge = standIns.witnesses;
 	return judge === undefined
-		? realmLedgers()
+		? realmLedgers(page, head, standIns.road)
 		: { witnessed: judge, readOn: async () => [], said: async () => "" };
 }
 
@@ -322,6 +270,8 @@ export interface ChangeCommits {
 	readonly headCommit?: string;
 	/** The hosted change, whose own rounds recall its earlier heads. */
 	readonly change?: ChangeRef;
+	/** The hosted change's page, by which other machines are asked for its rounds. */
+	readonly page?: string;
 	/**
 	 * Its own commits as its host lists them, asked only where the
 	 * checkout can't read its range.
@@ -332,7 +282,7 @@ export interface ChangeCommits {
 /**
  * The change's own commits, and those in its range another pushed
  * branch holds without its head, with those branches' names; or why
- * they couldn't be read.
+ * they couldn't be read and the way on (range-ends.ts).
  */
 type Read =
 	| {
@@ -345,7 +295,7 @@ type Read =
 			/** Read beside more remote branches than are asked about. */
 			crowded?: true;
 	  }
-	| { unread: string };
+	| Unread;
 
 /**
  * The rule a held change waits on, in Joel's words with their date, so
@@ -373,23 +323,26 @@ export async function councilFirst(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<string | undefined> {
-	return (await councilOwed(exec, change, doing))?.said;
+	return (await councilOwed(exec, change, doing, fetch))?.said;
 }
 
 /**
  * The wait `doing` is held by, or nothing when a council of ours has
  * read a commit of the change; its whole time written down when slow,
  * as each of its calls is, since many short calls can make it slow too.
+ * `fetch` runs the fetch of a base the checkout lacks (range-ends.ts).
  */
 export function councilOwed(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<CouncilWait | undefined> {
 	return timedRead(
 		`the own-council gate on ${change.base}..${change.head} in ${change.checkout}`,
-		() => judged(exec, change, doing),
+		() => judged(exec, change, doing, fetch),
 	);
 }
 
@@ -411,16 +364,20 @@ async function judged(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<CouncilWait | undefined> {
-	const { witnessed, readOn, said } = ledgersNow();
+	const { witnessed, readOn, said } = ledgersNow(
+		change.page,
+		change.headCommit,
+	);
 	const seen = sightOf(exec, change);
-	const read = await commitsOf(exec, change, seen);
+	const read = await commitsOf(exec, change, seen, fetch);
 	const commits = new Set("commits" in read ? read.commits : []);
 	if (change.headCommit) commits.add(change.headCommit);
 	if (await witnessed(change.repo, commits)) return undefined;
 	const range = `${change.base}..${change.head}`;
 	if ("unread" in read) {
-		const why = await unreadHere(change, read.unread, doing, readOn, {
+		const why = await unreadHere(change, read, doing, readOn, {
 			plain: await said(),
 			missing: await said("missing"),
 		});
@@ -464,19 +421,19 @@ async function judged(
  * The host is asked only where its answer could let the change
  * through: once such a council is on the ledgers. Where the host has
  * no way to list them, can't be asked or lists none, the refusal is
- * the checkout's own, which says what to do about the checkout, and
- * says the host was asked.
+ * the checkout's own, which says the host was asked and ends on the
+ * way for the end the checkout lacks.
  */
 async function unreadHere(
 	change: ChangeCommits,
-	unread: string,
+	{ unread, way }: Unread,
 	doing: string,
 	readOn: Ledgers["readOn"],
 	said: { readonly plain: string; readonly missing: string },
 ): Promise<string | undefined> {
 	const range = `${change.base}..${change.head}`;
 	const here = (host = "") =>
-		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}). Push the branch, or pass repo naming a checkout that has it, then ask again.${host}${said.plain}`;
+		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}).${host}${said.plain} ${way}`;
 	const hosted = change.change;
 	if (hosted === undefined || change.listed === undefined) return here();
 	const stack =
@@ -584,31 +541,14 @@ async function commitsOf(
 	exec: Exec,
 	change: ChangeCommits,
 	seen: Sight,
+	fetch?: Exec,
 ): Promise<Read> {
-	// A name is somebody's string, and git reads one opening with a dash
-	// as an option however it is placed.
-	for (const name of [change.base, change.head]) {
-		if (name.startsWith("-")) return { unread: `"${name}" isn't a ref` };
-	}
 	const git = (...args: string[]) =>
 		exec("git", ["-C", change.checkout, ...args]);
-	const pushed = async (name: string) => {
-		const remote = `origin/${name}`;
-		const known = await git(
-			"rev-parse",
-			"--verify",
-			"--quiet",
-			"--end-of-options",
-			`${remote}^{commit}`,
-		);
-		return known.code === 0 ? remote : name;
-	};
-	const base = await pushed(change.base);
-	const head = change.headCommit ?? (await pushed(change.head));
-	const range = await rangeOf(git, base, head, change.head, seen);
-	return range
-		? { ...range, base, head }
-		: { unread: `${base}..${head} can't be read in ${change.checkout}` };
+	const ends = await rangeEnds(exec, change, fetch);
+	if ("unread" in ends) return ends;
+	const range = await rangeOf(git, ends.base, ends.head, change.head, seen);
+	return range ? { ...range, ...ends } : unwalked(exec, change, ends);
 }
 
 /**

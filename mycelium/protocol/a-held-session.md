@@ -478,6 +478,32 @@ as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
 
+`mycelium attach --piped <id>` joins the session held as `<id>` for a
+terminal on another machine. What comes in on its input goes to the
+holder as it came, and what the holder shows goes out as it came;
+nothing else is written out. The terminal says a join's own frames
+into the stream, which ends at the holder, so this end passes them
+on unread. It is a join as any other: marked beside its hold's record
+where the holder counts none itself, and over once the holder lets go
+or its input ends, so a window that dropped is never counted as
+joined. A link key may ask it, as an attach, of a hold named by its id
+alone, and a node from before this refuses the words as no ask a key
+makes.
+
+A window on a machine that dials nothing waits to be joined back. It
+binds a socket of its own in the held folder, `<token>.back` (mode
+0600), under a token made new, sixteen digits of hex, and takes the
+one connection that comes to it as its stream to the holder. It says
+a join's own frames into that stream. `mycelium attach --back <token>`
+is what reaches that socket: what comes in on its input goes to the
+window as it came, and what the window says goes out as it came. A
+token is good for one use and ends with its socket, which is gone once
+a connection is taken or the wait ends with none, so a token said
+twice, or after its window has gone, is refused: `no window waits by
+that token: join by the token of a window that waits now`. A link key
+may ask it, as `attach-back`, by a token alone, and a node from before
+this refuses the words as no ask a key makes.
+
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
 beside the hold's record, as `<id>.asker` (mode 0600): `{"since",
@@ -515,20 +541,22 @@ of starts names as the starter
 of a start held here ends it as its starter, and the log says whose
 start it was: a hold whose program parked before any session ran has
 no session to end it. Before the node that holds it ends a hold for
-its starter, asked at its own socket or over a link, it says one
-question to the session that runs in the hold: the ask a session
-ending with its hypha is said, for what it learnt and what it leaves
-undone, written as a line of its reply that opens `necromass:`. The
-hold ends once that session's presence says a turn ended since the ask,
-or 120 s on, the node looking as its sessions change and each second
-all the same, and a node that asked the end over a link waits that
-much longer on its answer. Nothing is asked where no session runs
-in the hold, where the hold began under 600 s ago and its session's
-presence lists no landing, or where the question can't be said; the
-log says which. The person's end asks
-nothing, nor does a session's end of its own hold, nor an end the
-worker socket's `EndStarted` asks of a lane held here, which a
-harness says only of a lane whose hypha has ended.
+its starter, asked at its own sockets or over a link, it says one
+question to the session in the hold, one that runs or one parked,
+which the question wakes: the ask a session ending with its hypha is
+said, for what it learnt and what it leaves undone, written as a line
+of its reply that opens `necromass:`. The hold ends once that
+session's presence says a turn ended since the ask, or 120 s on;
+where that session is in a turn then, it ends once that turn is over,
+or 120 s after that. The node looks as its sessions change and each
+second all the same, and a node that asked the end over a link waits
+that much longer on its answer. Nothing is asked where no session is
+in the hold; where its session parked paused, which no message wakes;
+where its session's presence says its hypha has ended, since it was
+asked as that ended; where the hold began under 600 s ago and its
+session's presence lists no landing; or where the question can't be
+said. The log says which. The person's end asks nothing, nor does a
+session's end of its own hold.
 No other session ends a hold, whatever it
 leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
@@ -735,7 +763,9 @@ who asked, of which hold and machine. Where
 the book names no starter of it the words say `names no starter of
 it`; where no presence shows the
 hold they open `This node's book says <held> was started on
-<machine>, and`. An `End` may say `tree`, `handed_back`,
+<machine>, and`, and send the cell to no session, since none shows
+for it to tell: they end `: end the hypha, whose end ends its holds;
+the person ends it too`. An `End` may say `tree`, `handed_back`,
 `pushed`, `clean` or `drop`, as `mycelium holds <id> end --tree`
 writes it: it is read, and nothing is judged or kept by it.
 `{"EndOrphan": ...}` (The Socket), which a client from before this
@@ -933,6 +963,45 @@ runs, since a profile says the machine's own realm: a session started
 in another realm of a machine in two would otherwise join the wrong
 mesh.
 
+What a command hands its session through `env` stands in no
+argument of a holder or of what it starts. A command says a
+session's first words and its seed as words of `env`, as a sprout's
+does (The Worker Socket), and every account of a machine reads the
+arguments of each process there, a holder's for as long as it
+holds. So each word by which `env` sets `QUEST_WORKFLOW_FIRST_TEXT`
+or `QUEST_WORKFLOW_SPROUT` is left out of the words started and the
+variable is set in the environment of what starts, after the
+person's, where `env` would have set it. Only `env`'s own words are
+left out: those among the words that set a variable straight after
+`env`, where `env` is the command's first word or the first after a
+sprout's guard (`sh -c GUARD sprout env ...`), and what follows
+those words opens with no `-`, as an option of `env`'s does. A word
+after the program `env` runs, in a shell's own script or of any
+other command, stays where it is and is read as it stands. Whoever
+starts a holder for a command that hands its session something
+shows it the command without those words after `--`, tells it
+`--handed`, and writes the whole command to the holder's standard
+input, each word ended by a NUL byte, on a pipe the two alone hold;
+nothing of it is written to a file for this.
+The holder reads no more than a record's length, and takes what it
+read only where it is the command shown with such words added.
+Otherwise it holds nothing and says, on the line that would say
+`held`, `what its standard input handed its holder isn't the whole
+of the command its arguments show: WHY`, where WHY is `its words
+differ`, `its last word isn't ended`, `a word of it isn't text`, or
+the system's own words for a read that failed. From there the holder
+holds the command whole: its record, `<id>.ended` and whatever
+reads a start's command read every word of it, in files only the
+holder's account reads. Each start of the program, the first and
+every one after, by this command or one named since, runs the words
+less those left out, within its launcher and its login shell, so a
+launcher that stays beside what it runs shows none of them either,
+and hands them on as it hands on `MYCELIUM_HELD`. A holder told no
+`--handed` holds the command its arguments say, which then show
+every word of it, and starts its program the same way. The words
+an arrival is told (Carrying a Quest) are a shell script's own and
+no word of `env`'s, so they stand in arguments.
+
 A program whose words resume a session, after `--session` or
 `--session-id`, whole or within a shell's words, waits for its turn
 before its first start, so a restart's sessions come back a few at a
@@ -1013,7 +1082,13 @@ with a `pid` of 0, and starts it again on the same terminal when a key
 is typed in a joined window, the key itself going nowhere, or when
 `<id>.wake` appears beside its record. The program is told that file's
 path in `MYCELIUM_WAKE`, and the holder takes it away once it has woken
-the program. It starts the same command again, unless the program wrote
+the program. As a parked program is to start again, its holder says
+on its own log what woke it, in one line that names its hold: a key
+or a focus in a joined window; its wake file or a steer; or nothing,
+where its pi host was gone and its holder tries it again by itself.
+The line says which of the three and no more: neither who wrote the
+wake file nor whether the file or a steer woke it.
+It starts the same command again, unless the program wrote
 `<id>.again` as it parked, a JSON list of a program and its arguments,
 which it is told the path of in `MYCELIUM_AGAIN`: so a session started
 as a bare `pi` comes back to its own conversation. That command is the

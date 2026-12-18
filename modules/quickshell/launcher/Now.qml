@@ -57,6 +57,7 @@ import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
+import "TalkSentOn.js" as TalkSentOn
 import "../pieces/Holding.js" as Holding
 
 Provider {
@@ -3643,6 +3644,12 @@ Provider {
     // whether it's parked, its answers and its want's kind are the same,
     // the kind deciding Talk (talkTo), as Agents keeps its own row while
     // its window and how it stands are (wantsKept).
+    // One of a session this machine only hears of, which its want says by the machine
+    // it lives on (the daemon's wants/relayed.rs), gives only what crosses to it: the
+    // choices its ask shows, and Go To, its cell and Put It Off. No Deal With It, no words
+    // of his and no Talk, each a steer the node refuses for such a session, so a press
+    // spent on nothing (DM2UB0, 2026-12-18). One that offers no choice is answered in its
+    // window, where the node says how to open it, whatever kind it is.
     function wantRow(made, session) {
         // What it asked, as the agents daemon weighed it for its row (Agents.qml's
         // askedOf), its whole ask cut as a line is where only its line is held back,
@@ -3664,16 +3671,22 @@ Provider {
                 goes: Letters.goesWith(want, Words.of("on:waiting:goWith").tells?.yes) });
         // What became of an answer he gave this very raising before (gaveBefore), or
         // nothing where the want says none. Nearly every want says none.
-        const before = gaveBefore(want);
+        // Where it takes an answer here, with his words refused unheard for the ask this
+        // one replaced, kept beside its address (refusedBefore).
+        const before = answers === null ? gaveBefore(want)
+            : refusedBefore(gaveBefore(want), session.address,
+                Sessions.wantKnown(session.address));
         const put = askAnswered(session.address);
+        const afar = ForYouAsks.livesOn(want);
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
                 before.wordsCut, before.sameAsk, JSON.stringify(before.turned), put,
-                before.changed.whole],
-            () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
+                before.changed.whole, afar],
+            () => madeWantRow(made, session, asked, resting, answers, undefined, before, put,
+                afar));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
     // inbox, the session asking it still, or he has written to it, by Super+N's pile's
@@ -3736,14 +3749,16 @@ Provider {
     // own key, the name Put It Off puts off, its line as the row's note, its whole
     // question and for how many seconds it rides its machine's redial. `before`, where
     // given and not "", is when he answered the session's first ask before, the answer
-    // lost with the daemon that held it (answerRow).
-    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before, put) {
+    // lost with the daemon that held it (answerRow). `afar`, where given and not "", is
+    // the machine its session lives on, one this machine only hears of (wantRow).
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before, put, afar) {
         const seconds = beside ? beside.seconds : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds, beside);
+        const far = String(afar ?? "") !== "";
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers, beside,
-                before ?? gaveBefore(null), put === true);
+                before ?? gaveBefore(null), put === true, far);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
@@ -3755,8 +3770,10 @@ Provider {
         // outside it: its row says so and its Return goes to that window, where it
         // stepped in and said nothing of where it's answered (VV0WMB, 2026-12-17).
         // Parked, it runs no panel, and one asked beside its session's first says no
-        // kind of its own, so each keeps the row it had.
-        const there = !beside && asking(madeFrom);
+        // kind of its own, so each keeps the row it had. One of a session this machine
+        // only hears of that offers no choice is settled in its window too, whatever it
+        // asks, since nothing said from here but a pick reaches it.
+        const there = !beside && (asking(madeFrom) || far);
         // Raised changed after a word of his reached its session, it says so in place
         // of what its side said (changedSaid).
         const changed = before?.changed ?? changedSaid(null);
@@ -3798,7 +3815,7 @@ Provider {
             // The page of the cell that asks, after dealing with it and
             // ahead of the ways to reach it (VQWU3R, 2026-12-15).
             ...provider.itsCell(address, madeFrom.title),
-            talkTo(session()),
+            far ? null : talkTo(session()),
             there ? null : thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
                 run: goes
@@ -3818,7 +3835,9 @@ Provider {
             targets: inside,
             run: () => provider.launcher?.enter(row)
         }, there ? {
-            side: changed.there || waitingSaid("answerThere", {}),
+            // One that only waits, as one ended blocked, says nothing of an answer.
+            side: changed.there
+                || (asking(madeFrom) ? waitingSaid("answerThere", {}) : made.side),
             verb: Words.verb("verb:on:waiting:go"),
             stays: false,
             run: goes
@@ -3937,8 +3956,11 @@ Provider {
     // answer too, naming the want this row was made from; the rows are still made here
     // until it serves For You's rows ready, as it does Agents'. `beside`, where given, is
     // a thing asked beside the session's first (madeWantRow's): the row stands under its
-    // key, says its line, and puts off and answers that thing alone.
-    function answerRow(made, madeFrom, asked, resting, answers, beside, before, put) {
+    // key, says its line, and puts off and answers that thing alone. `far` says its
+    // session is one this machine only hears of (wantRow): its answers, Go To, its cell
+    // and Put It Off are all it gives, and the node's own line is what the foot says of
+    // a pick another machine's node turned back, which ends on where he answers instead.
+    function answerRow(made, madeFrom, asked, resting, answers, beside, before, put, far) {
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         const known = beside?.known ?? Sessions.wantKnown(address);
@@ -3985,6 +4007,11 @@ Provider {
                         Words.of("verb:agent:talk").said?.unheardWhy ?? "",
                         { name: session().title ?? address }), ""]]);
             };
+            // His answer on the row that says words of his kept beside it (refusedBefore),
+            // laid in before him, lets them go, and nothing else does: no row that never
+            // said them drops them (DM2UB0, 2026-12-18, d0596317).
+            if (agents && before.here === true && Sprouting.fromJoel(provider.launcher ?? null))
+                provider.refusedNow(address, null);
             if (agents)
                 agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
                     Object.assign({ label, typed: label, answers },
@@ -4000,7 +4027,7 @@ Provider {
         // His words of an answer let go, first: what became of his own act comes
         // before what the ask offers.
         const again = answers.own ? sendAgain(before, key, of) : [];
-        const inside = () => again.concat(agreed, answers.choices.map(choice), [
+        const inside = () => again.concat(agreed, answers.choices.map(choice), far ? [] : [
             thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
                 // Set apart from the answers over it, where it has any.
@@ -4024,8 +4051,8 @@ Provider {
                     answer({ other: text }, text);
             }
         // Its Cell after the answers and Deal With It, never among them.
-        }, laidBefore(before)))] : [], provider.itsCell(address, madeFrom.title), [talkTo(session()),
-            thing(Object.assign(named("go"), {
+        }, laidBefore(before)))] : [], provider.itsCell(address, madeFrom.title),
+            [far ? null : talkTo(session()), thing(Object.assign(named("go"), {
             key: `verb:on:waiting:go:${key}`,
             side: madeFrom.title,
             later: true,
@@ -4058,7 +4085,7 @@ Provider {
                                 : one.label
                         })), before.whole === "" ? []
                             : [fact("answeredBefore", before.whole)], before.turned,
-                        answers.own ? typedFact(before) : [],
+                        answers.own || before.here === true ? typedFact(before) : [],
                         before.changed.whole === "" ? []
                             : [fact("changedAfter", before.changed.whole)],
                         [fact("session", madeFrom.title)])
@@ -4200,8 +4227,9 @@ Provider {
     // be given in the daemon's own line (gaveBefore).
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        const before = gaveBefore(record);
-        return keptAlike(unheardKept, address, [JSON.stringify(record), before.whole],
+        const before = refusedBefore(gaveBefore(record), address, String(record.known ?? ""));
+        return keptAlike(unheardKept, address,
+            [JSON.stringify(record), before.whole, before.words],
             () => madeUnheardRow(record, address, before));
     }
     // What a row says of an answer he gave to the ask it shows, which never
@@ -4330,8 +4358,60 @@ Provider {
             return {};
         const said = Words.of("on:waiting").said ?? {};
         return { offered: () => before.words,
-            side: (before.wordsCut === false ? said.wordsLaid
+            side: (before.here === true ? said.wordsLaidEarlier
+                : before.wordsCut === false ? said.wordsLaid
                 : before.wordsCut === true ? said.wordsLaidCut : said.wordsLaidMaybe) ?? "" };
+    }
+    // His own words typed to a session not heard that the agents daemon refused for
+    // naming a want replaced, by its address in capitals (TalkSentOn.js's keptUnheard):
+    // they left his field at their Return, the daemon keeps nothing of them and no
+    // Talk shows them, so they were lost. Kept here, and among his drafts under a key
+    // no field opens by (Drafts.qml), so a shell started again holds them still, they
+    // are said on the row of the ask that replaced theirs as an answer the daemon let
+    // go is (refusedBefore), and no row sends them (DM2UB0, 2026-12-18). Words refused
+    // so again are kept with them, and only his answer on the row that says them lets
+    // them go. Null says the drafts were read and hold none. Plain, so holding it
+    // notifies nothing.
+    readonly property var refusedUnheard: ({})
+    function refusedKept(address) {
+        const to = String(address).toUpperCase();
+        const drafts = provider.launcher?.drafts ?? null;
+        if (refusedUnheard[to] === undefined && drafts !== null)
+            refusedUnheard[to] = TalkSentOn.keptRead(drafts.kept(TalkSentOn.keptKey(to)).text);
+        return refusedUnheard[to] ?? null;
+    }
+    // Those words of the session at `address` are now `kept`, null letting them go, as
+    // his answer on the row that says them does. Written once this turn has ended: a row
+    // made inside a binding reads the drafts, and writing them there would loop it.
+    function refusedKeep(address, kept) {
+        const to = String(address).toUpperCase();
+        if (refusedKept(to) === kept)
+            return;
+        refusedUnheard[to] = kept;
+        Qt.callLater(() => provider.launcher?.drafts?.typed(TalkSentOn.keptKey(to),
+            TalkSentOn.keptText(refusedUnheard[to] ?? null), 0));
+    }
+    // The same from an act of his, a refusal heard or his answer there, with For You asked
+    // again where it changed them: the row that says them is one already listed, which
+    // nothing else would have made anew.
+    function refusedNow(address, kept) {
+        if (refusedKept(address) === kept)
+            return;
+        refusedKeep(address, kept);
+        Qt.callLater(Hearing.putOff(forYouTold));
+    }
+    // What the row of the ask its record names `known`, of the session at `address`,
+    // says of an answer before (`before`, gaveBefore's), with those words where they
+    // are kept beside it: the first ask after the one they were typed to is the one
+    // that replaced it, and they are pinned to it as its row is made, so no later ask
+    // says them (TalkSentOn.js's besideAsk and unheardBefore).
+    function refusedBefore(before, address, known) {
+        const beside = TalkSentOn.besideAsk(refusedKept(address), known);
+        refusedKeep(address, beside);
+        return TalkSentOn.unheardBefore(before, beside, known, {
+            said: Words.of("on:waiting").said ?? {},
+            clock: at => forYouSaid(Date.now()).clock(at)
+        });
     }
     // The line of an ask's drawer that says his words of an answer let go, after
     // the line saying what became of it; none where he gave none.
@@ -4353,23 +4433,48 @@ Provider {
             : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
-        const heard = label => reply => {
+        // Words of his own typed here (`typed`) that the daemon refused for
+        // naming a want replaced (TalkSentOn.js's refusedBy) left his field at
+        // their Return, and this road keeps no Talk of them and offers no
+        // Return that sends them on: they are kept beside this address
+        // (refusedNow) before the foot says so, and said on the row of the
+        // ask that replaced theirs, which the foot points at where the daemon
+        // serves that ask by now, and else says they wait for (VV0WMB and
+        // Y2YBTS, 2026-12-18). The line he is still in is this row's, whose
+        // answer names the want replaced, so laid back in it they were
+        // refused again at every Return.
+        const heard = (label, typed) => reply => {
             const kept = reply?.kept !== undefined;
             const why = String(reply?.error?.message ?? "");
             const keeps = (wakes ? said.answerWakes : said.answerKept) ?? "";
+            if (typed !== undefined && TalkSentOn.refusedBy(reply) !== "") {
+                const beside = TalkSentOn.besideAsk(TalkSentOn.keptWith(
+                    provider.refusedKept(address), TalkSentOn.keptUnheard(typed, why,
+                        Date.now(), known)), Sessions.wantKnown(address));
+                provider.refusedNow(address, beside);
+                provider.launcher?.say([[filledIn((beside.on === null
+                    ? said.wordsKeptForNext : said.wordsKeptOnRow) ?? "", { why }), ""]],
+                    true);
+                console.info(TalkSentOn.keptSaid(address));
+                return;
+            }
             provider.launcher?.say([[kept ? filledIn(keeps, { label })
                 : why !== "" ? why : said.answerNotKept ?? "", ""]], !kept);
         };
         // His alone, as an answer to a session that is heard is (Agents.qml's
         // answerKept): a walk is told why, and nothing is kept of it.
-        const answer = (fields, label) => {
+        const answer = (fields, label, typed) => {
             if (!Sprouting.fromJoel(provider.launcher ?? null)) {
                 provider.launcher?.walkRefused?.(filledIn(
                     Words.of("verb:agent:talk").said?.answerWalked ?? "", { name: title }));
                 return;
             }
+            // His answer on the row that says words of his kept beside it lets them go,
+            // and no other row's does (answerRow's answer says why).
+            if (before.here === true)
+                provider.refusedNow(address, null);
             Sessions.answerUnheard(address,
-                Object.assign(TalkAnswers.naming(answers), fields), heard(label));
+                Object.assign(TalkAnswers.naming(answers), fields), heard(label, typed));
         };
         const of = { title: title, body: () => whole || asked, answer: answer };
         const choice = (one, at) => answerChoice(one, at, key, of);
@@ -4383,7 +4488,7 @@ Provider {
                 given: words => {
                     const text = words.trim();
                     if (text !== "")
-                        answer({ other: text }, text);
+                        answer({ other: text }, text, text);
                 }
             }, laidBefore(before)))] : [], [putOffWant(address, key, known)]);
         const row = member({
@@ -4405,7 +4510,7 @@ Provider {
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
                     })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
-                    before.turned, answers?.own ? typedFact(before) : [],
+                    before.turned, answers?.own || before.here === true ? typedFact(before) : [],
                     [fact("session", stands)])
             }),
             returns: null,

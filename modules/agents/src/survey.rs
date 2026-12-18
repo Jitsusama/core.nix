@@ -9,6 +9,10 @@
 //! again. It is a plain view, each field a record or a figure as its
 //! source says it, so a place is a pure function of it and its cases run
 //! from the contract's realm with no daemon behind them.
+//!
+//! Long because it is that one reading: a count read here in two files
+//! could come to be read two ways, and its cases stand beside the
+//! fields they hold.
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
@@ -18,6 +22,7 @@ use serde_json::Value;
 use crate::address;
 use crate::clock;
 use crate::health::Signs;
+use crate::own_cost;
 use crate::rent::Rent;
 use crate::said::Said;
 use crate::spoken::Spoken;
@@ -38,10 +43,17 @@ pub struct Cell<'a> {
     /// The trees it works in, as its presence lists them, each naming
     /// its repository by the harness's key; no list where it says none.
     pub trees: &'a Value,
+    /// What its own harness says it used, as its presence carries it,
+    /// which a sum reads what its own calls cost from (`own_cost.rs`);
+    /// nothing where it says none.
+    pub usage: &'a Value,
 }
 
 /// The trees of a cell that says none.
 pub const NO_TREES: &Value = &Value::Null;
+
+/// The usage of a cell that says none.
+pub const NO_USAGE: &Value = &Value::Null;
 
 impl Cell<'_> {
     /// Whether it still stands anywhere: an ended cell is held by no
@@ -58,6 +70,23 @@ impl Cell<'_> {
 pub struct Hold {
     pub cores: f64,
     pub memory: u64,
+}
+
+/// What the agents' slice takes of a machine: its memory, in bytes,
+/// and the processors it keeps busy, as cores, once two readings of it
+/// say them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slice {
+    pub cores: Option<f64>,
+    pub memory: u64,
+}
+
+impl From<Hold> for Slice {
+    fn from(hold: Hold) -> Self {
+        let cores = Some(hold.cores);
+        let memory = hold.memory;
+        Self { cores, memory }
+    }
 }
 
 /// How spend-watch's collection stands for a thing with no figure of
@@ -91,9 +120,9 @@ pub struct Survey<'a> {
     /// something read it.
     pub holds: &'a HashMap<String, Hold>,
     /// What the agents' slice holds of a machine, by the machine's name,
-    /// where something read it: this machine's own, until a node carries
-    /// another's.
-    pub slices: &'a HashMap<String, Hold>,
+    /// where something read it: this machine's own reader, or the
+    /// machine's node in its record (`machine_uses.rs`).
+    pub slices: &'a HashMap<String, Slice>,
     /// What the machines rented for the work cost; none where
     /// spend-watch says none, or none that is a reading of now.
     pub rent: Option<Rent<'a>>,
@@ -207,16 +236,29 @@ impl<'a> Survey<'a> {
     /// What each of `cells` spent today, the costliest first, with
     /// whether that is an estimate; one that spent nothing is left out,
     /// as is each session after the first of a quest read by that
-    /// quest, whose figure is all of theirs.
+    /// quest, whose figure is all of theirs. A cell the book says no
+    /// figure of is listed by what its own harness says its calls cost
+    /// (`own_cost.rs`), an estimate and a floor, as the page's sum
+    /// counts it: never on a shared screen, and only where the cell's
+    /// own page lets its harness speak (`Book::unread`).
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
         let mut said = std::collections::HashSet::new();
+        let own = |cell: &Cell| {
+            let shown = self.spend_seen != SpendSeen::Hidden;
+            let unread = shown && self.spans.unread(cell.session, own_cost::TODAY);
+            let floor = || own_cost::floor(cell.usage, own_cost::TODAY, self.now);
+            unread.then(floor).flatten().map(|cost| (cost, true))
+        };
         let spent = cells.iter().filter_map(|cell| {
             let quest = self.spans.quest(cell.session);
             if quest.is_some_and(|quest| !said.insert(quest)) {
                 return None;
             }
-            let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
+            // A figure under nothing is none the watch counted.
+            let figure = self.spans.figure(cell.session, "today");
+            let figure = figure.filter(|(spent, _)| *spent >= 0.0);
+            let (dollars, estimated) = figure.or_else(|| own(cell))?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });
         let mut spent: Vec<(&Cell, f64, bool)> = spent.collect();
@@ -465,7 +507,7 @@ pub fn in_hand_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Optio
 pub(crate) mod fixture {
     use serde_json::Value;
 
-    use super::{Cell, Hold, Rent, Survey};
+    use super::{Cell, Hold, Rent, Slice, Survey};
     use crate::ready::Made;
     use crate::said::Said;
     use crate::spoken::Spoken;
@@ -585,6 +627,7 @@ pub(crate) mod fixture {
             machine,
             standing,
             trees: super::NO_TREES,
+            usage: super::NO_USAGE,
         }
     }
 
@@ -603,7 +646,7 @@ pub(crate) mod fixture {
         spoken: Spoken,
         words: Said,
         pub(crate) holds: HashMap<String, Hold>,
-        pub(crate) slices: HashMap<String, Hold>,
+        pub(crate) slices: HashMap<String, Slice>,
         busy_shares: Vec<f64>,
         stopped: HashMap<String, i64>,
     }
@@ -637,7 +680,9 @@ pub(crate) mod fixture {
             let records: Value = serde_json::from_str(REALM).expect("the contract's realm is JSON");
             Self {
                 holds: used(&records),
-                slices: holds(&records["slice"]),
+                slices: (holds(&records["slice"]).into_iter())
+                    .map(|(name, hold)| (name, hold.into()))
+                    .collect(),
                 busy_shares: serde_json::from_value(records["busy"].clone())
                     .expect("the busy shares kept"),
                 spoken: crate::spoken::spoken(),

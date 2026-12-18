@@ -4,11 +4,32 @@ use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
-use mycelium::hold::journal::SystemJournal;
+use mycelium::hold::journal::{Broke, SystemJournal};
 use mycelium::ssh::By;
 use mycelium::{hold, hosted_attach, place};
 
-use super::{break_journalled, runtime};
+use super::runtime;
+
+/// Says in `journal` that the attach of `session` through `host` of
+/// `realm` broke, where `left` is a fault. However a host lets a window
+/// go is no fault, one that can't be reached among them: the window
+/// says it in words of its own and its holder may wait it out.
+pub(super) fn break_journalled(
+    journal: &SystemJournal,
+    realm: &str,
+    host: &str,
+    session: &str,
+    left: &io::Result<hosted_attach::Left>,
+) {
+    if let Err(why) = left {
+        journal.broke(&Broke {
+            realm: realm.to_owned(),
+            host: host.to_owned(),
+            session: session.to_owned(),
+            why: why.to_string(),
+        });
+    }
+}
 
 /// Joins `session` through the pi host `host` of `realm` on this machine
 /// until the host lets it go, exiting [`hold::holder::RELEASED`] when it

@@ -339,7 +339,8 @@ crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
 `mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
 `mycelium/scripts/writers-gate-address.sh`,
 `mycelium/scripts/writers-gate-watched.sh`,
-`mycelium/scripts/writers-gate-held.sh` or
+`mycelium/scripts/writers-gate-held.sh`,
+`mycelium/scripts/writers-gate-left.sh` or
 `tools/merge-net/left-to-the-gate.txt`.
 A head that adds a script to one of those gates adds it to that list.
 
@@ -483,9 +484,20 @@ where that base's list names a check, `ready` holds the pass to having built
 the library as well, by the head's own log: it says which copy of the gate
 ran, which is then main's, red where the build compiled nothing of the
 head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
-as that build ends well. The log alone is still the pass. The checks left
-are built on what merged, by the set mycelium's keeper lays at each main,
-which is where what only an optimised or a static build shows is found.
+as that build ends well. A head that moves nothing compiled under the
+crate's folder builds no library there: the gate lets it off the library's
+tests, the command's and the doc tests
+(`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
+`left to the landed run:` in that build's place, which `ready` takes as it
+takes the build's, where the head the line names is the one asked of, and
+says with its yes. What that gives up: no test of the
+library runs on such a head before its merge, so the checks left to the
+gate first run on the main that holds the merge, where a red is one revert
+by the head's writer; and the line is taken at the log's word, as the rest
+of the log is. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at the newest
+main that moved the crate, which may hold several merges and is where what
+only an optimised or a static build shows is found.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name
@@ -641,8 +653,14 @@ file there holds, is in a line main added under `mycelium/` since, and where one
 is, the name or the string, the file it left and main's first line with
 it; (4) clippy over every target in `mycelium/` of the merge's tree,
 as main's check asks it, which `ready` runs itself
-where a run is named, main moved a file of the head's since and the
-three before it passed.
+where the ask's environment holds `MERGED_TREE_LINTS_HERE`, main moved
+a file of the head's since and the three before it passed, a run named
+or not. `ready` can't tell a machine lent for builds from one that
+isn't, and the lint is minutes of every core, so that word is what says
+this machine lints a merged tree: the run road lays a ready with it, an
+ask made on a machine lent for builds sets it, and an ask without it is
+told the fourth term isn't run here, why, and that it is its writer's
+to run.
 Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
@@ -669,9 +687,9 @@ at that commit, whatever it comes to ask. Clippy stands where
 `cargo check --all-targets --locked` did until 17 December 2026, when
 main's check stood red for forty minutes on a future that passed
 clippy's bound at its head and not joined with main; a tree clippy
-passes compiles, so nothing is run beside it. It is run only for a head
-that names a run, so a join of two heads that share no file, or of one
-that names none, is still linted first on main. The seconds below are
+passes compiles, so nothing is run beside it. It is run only where main
+moved a file of the head's, so a join of two heads that share no file
+is still linted first on main. The seconds below are
 the compile's, clippy's own being said by its first runs.
 The merge's `mycelium/` is laid afresh each ask under the net's state,
 as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
@@ -870,14 +888,23 @@ his-side reader is a session outside the fence, named by the session that
 holds the say on what reaches the person; a writer asks one by a need put
 to the mesh about "his-side read" with the head's whole name, and
 `merge-net needs` says so of a head that will be asked, while its gate
-runs. A reader inside the fence says its yes by question to one outside
-it, who writes it. The
+runs; where git can't say which listed files the head moves, it says that
+and why on standard error, so its silence means no read is asked. A reader
+inside the fence says its yes by question to one outside it, who writes it. The
 yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files
 since the commit read left it, the read stands no more, whether the head
-is behind that main or took it in and kept its own side, and the head that
-holds main's move is read. The
+is behind that main or took it in and kept its own side. The head is then
+read as git joins it with main, with no push: its reader ends the id with
+`, joined with` and the forty hex of the main read, and the head's own yes
+then covers main as far as that commit, so it stands until main moves,
+after it, a listed file the head moves. The main named is one origin's main
+holds, no older than where the head left main, and git joins the head with
+main as it is with no clash; a yes that names anything else, or one found
+on a commit under the head, is held as one that names no main. The refusal
+names the files main moved, the newest commit of main's that moved one and
+the command with the main to name. The
 newest commit that bears a status speaks, so a reader's no on a later
 commit isn't passed over, and every status of a commit is asked for, a
 page after another. The refusal names the files and the command and says

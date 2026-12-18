@@ -24,17 +24,17 @@ import { fakeDriver } from "../../../lib/terminal/fakes.ts";
 
 vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
-	hostname: () => "v2s-gcp-provider-pur3w9-1796385001",
+	hostname: () => "skiff-cloud-room-pur3w9-1796385001",
 }));
 
 /** The room the asker is seated on, as the mock above names it. */
-const HERE = "v2s-gcp-provider-pur3w9-1796385001";
-const OTHER_ROOM = "v2s-gcp-provider-pur3w9-1796385722";
+const HERE = "skiff-cloud-room-pur3w9-1796385001";
+const OTHER_ROOM = "skiff-cloud-room-pur3w9-1796385722";
 const QUEST = "QEST-20261025-85PKB2";
 const ONCE = "01a241dc-57a3-7f60-8a1b-2c3d4e5ff6da";
 
 /** The asker's own lane on the room it is seated on, and a folder in it. */
-const ASKERS_LANE = "/world/trees/85pkb2-1205092249-559524ec";
+const ASKERS_LANE = "/wharf/trees/85pkb2-1205092249-559524ec";
 const WITHIN_IT = `${ASKERS_LANE}/checkout`;
 
 /** A start asked from `cwd` on a room, of another machine. */
@@ -119,7 +119,7 @@ describe("a start asked of another room from the asker's own lane", () => {
 		const { asked, start } = node();
 		const { make } = making({ ok: false, reason: "no link reaches it" });
 		await spawnHeld(asking(WITHIN_IT), start, share, named(), make);
-		expect(asked[0]?.folder).toBe("/world/trees");
+		expect(asked[0]?.folder).toBe("/wharf/trees");
 	});
 
 	it("begins a command that is no pi in the room's trees", async () => {
@@ -133,7 +133,7 @@ describe("a start asked of another room from the asker's own lane", () => {
 			make,
 		);
 		expect(made).toEqual([]);
-		expect(asked[0]?.folder).toBe("/world/trees");
+		expect(asked[0]?.folder).toBe("/wharf/trees");
 	});
 
 	it("says in a plan that a pi would get a folder of its own", async () => {
@@ -147,7 +147,7 @@ describe("a start asked of another room from the asker's own lane", () => {
 		);
 		expect(asked).toEqual([]);
 		expect(outcome.ok && outcome.message).toContain(
-			"to start a held session in a folder of its own made under /world/trees",
+			"to start a held session in a folder of its own made under /wharf/trees",
 		);
 		expect(outcome.ok && outcome.message).not.toContain(
 			`session in ${ASKERS_LANE}`,
@@ -271,13 +271,13 @@ describe("a room's folder every room holds alike", () => {
 	it("is still named as it is for a command, whoever resolved it", async () => {
 		const { asked, start } = node();
 		await spawnHeld(
-			asking("/world/src/core.nix", { command: "nix flake check" }),
+			asking("/wharf/src/core.nix", { command: "nix flake check" }),
 			start,
 			share,
 			named(),
 			making().make,
 		);
-		expect(asked[0]?.folder).toBe("/world/src/core.nix");
+		expect(asked[0]?.folder).toBe("/wharf/src/core.nix");
 	});
 });
 

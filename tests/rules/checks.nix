@@ -418,7 +418,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         chunks-given-back = script "chunks-given-back" ../../modules/disko/chunks-given-back.sh { };
         collect = script "collect" ../../modules/linux-builder/collect.sh { };
         console-setup = script "console-setup" ../../modules/console/setup.sh { };
+        copy-held = script "copy-held" ../../modules/desktop-acts/copy-held.sh { };
+        copy-text = script "copy-text" ../../modules/desktop-acts/copy-text.sh { };
         declared-last = script "declared-last" ../../modules/git/declared-last.sh { };
+        desktop-session = script "desktop-session" ../../modules/desktop-acts/desktop-session.sh { };
         disk-dirtiers-as-root =
           script "disk-dirtiers-as-root" ../../modules/disk-dirtiers/dirtiers-as-root.sh
             { };
@@ -480,6 +483,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
             { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
+        mycelium-runs-ended = script "mycelium-runs-ended" ../../modules/mycelium/readers/runs-ended.sh { };
+        mycelium-spend-counts =
+          script "mycelium-spend-counts" ../../modules/mycelium/readers/spend-counts.sh
+            { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
@@ -529,6 +536,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
+        raise-window = script "raise-window" ../../modules/desktop-acts/raise-window.sh { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
         rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
@@ -536,6 +544,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
         second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
+        second-copy-keep = script "second-copy-keep" ../../modules/second-copy/second-copy-keep.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };

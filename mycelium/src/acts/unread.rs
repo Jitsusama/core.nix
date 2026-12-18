@@ -34,7 +34,7 @@ use serde::Deserialize;
 use super::{Act, TELLS, apart, named};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 5] = ["runs", "does", "apart_s", "hyphae", "hands"];
+const KEYS: [&str; 6] = ["runs", "does", "apart_s", "hyphae", "takes", "hands"];
 
 /// The one key of a machine's declaration this reads, beside all a
 /// [`crate::declared::Declared`] holds, which it leaves unread.
@@ -88,7 +88,7 @@ impl Cause {
         match self {
             Self::Key(key) => format!(
                 "its row holds the key {key}, and a row holds \"runs\", \"does\", \
-                 \"apart_s\", \"hyphae\" and \"hands\" and no other"
+                 \"apart_s\", \"hyphae\", \"takes\" and \"hands\" and no other"
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \

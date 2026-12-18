@@ -140,9 +140,12 @@ question starts a turn in every cell it names.
 ## How a Head Lands
 
 A writer lands its own head, and asks no cell to gate it or to merge
-it. It runs `pnpm check` in its own tree, pushes, puts the head up
-with `review_offer propose`, and has whatever yes the sections above
-say the head owes. Then it runs main's copy of one program, as a
+it. It runs `pnpm check` in its own tree and, from the repository's
+top, `bash tools/rules-here/rules-here.sh`, the repository's rules
+that read the tree, in under two minutes: the run builds those too,
+and says a red one only at its end, a quarter of an hour in. It
+pushes, puts the head up with `review_offer propose`, and has
+whatever yes the sections above say the head owes. Then it runs main's copy of one program, as a
 background command, from a checkout of the repository:
 
 ```bash
@@ -184,4 +187,17 @@ holds both programs. The writer does what the program's end says:
 A pass of `pnpm check` in the writer's tree is not the gate's pass,
 and a merge without the yes is refused. The program gates only what
 the repository's gate does: a yes a holder above owes the head stays
-the writer's to have first.
+the writer's to have first. One may be asked for as the program
+runs: where the head moves a file his side lists, the program says
+so as it lays the run, the writer asks for the read then, and the
+run asks the gate again for fifteen minutes for a read written
+meanwhile.
+
+A test that holds one file to another by reading it as text, as a
+tool's actions against its guide, goes under `tests/package`, which
+`pnpm check` and every merge run whole, since `pnpm check` picks a
+change's other tests by their imports and an import reaches no file
+read as text. A data file the package itself reads as text, as a
+schema, a query or a page's script, is named at the end of
+`RERUN_EVERYTHING` in `vitest.config.ts`, so a change to it runs
+every test.

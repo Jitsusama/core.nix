@@ -172,9 +172,12 @@ pub enum Ruled {
 /// though no sound was made. The first of a conversation so always
 /// knocks, and the next after he reads it, here or in its program,
 /// knocks anew. A critical one always knocks. Only a chat program's
-/// notice in a shape the machine knows is of a conversation, so only
-/// such a one is ever marked: a meeting's telling is left to `once`,
-/// and two of a shape not known under one title may be unrelated.
+/// notice in a shape the machine knows for a conversation's is of one,
+/// so only such a one is ever marked: a meeting's telling is left to
+/// `once`, two reminders that came due are unrelated, two of a shape
+/// not known under one title may be, and a mention the program says in
+/// its own title is one the shell can't tell read there, so its next
+/// would lie silent after he'd answered the first.
 /// Answers what it made of one whose conversation had knocked.
 fn one_knock(notice: &mut Notice, now: i64) -> Option<Ruled> {
     let ruled = notice.chimes && notice.urgency != Urgency::Critical;
@@ -188,6 +191,20 @@ fn one_knock(notice: &mut Notice, now: i64) -> Option<Ruled> {
     Some(Ruled::Quiet(since))
 }
 
+/// What the shell's word that a knock sounded for a notice marked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Marked {
+    /// Its conversation, on the notice of this id that lies open and
+    /// unread: the one named, or the one that took its place since.
+    On(u32),
+    /// Nothing, as it's of no conversation: a meeting's, a reminder's,
+    /// a mention said in its title, or one of a shape not known.
+    Apart,
+    /// Nothing, as none of its conversation lies open and unread, or
+    /// no notice of that id is held.
+    Gone,
+}
+
 /// What the daemon holds.
 #[derive(Debug)]
 pub struct State {
@@ -199,6 +216,10 @@ pub struct State {
     pub sharing: bool,
     /// Where pictures sent as pixels are written.
     pub pictures: PathBuf,
+    /// Whether a notice has arrived, anew or said again in place, since
+    /// the history's keeper last took this: a burst that holds an
+    /// arrival is kept before any watch is told of it (keeper.rs).
+    pub arrived: bool,
     /// Signals owed to senders, oldest first.
     pub owed: Vec<Signal>,
     /// What's to be asked of senders' daemons, by each notice's id and
@@ -215,11 +236,23 @@ pub struct State {
     /// how long letters lay while messages came in silence, and how
     /// many knocks the rule's lapse let through.
     pub ruled: Vec<(u32, Ruled)>,
+    /// The chat programs' notices that came in a shape the machine
+    /// doesn't know, by their ids, oldest first, which the daemon's
+    /// loop says in the journal, so a kind its program begins to send
+    /// is found there and no one reads a title to find it.
+    pub unknown: Vec<u32>,
+    /// What the shell's word of a knock marked, by the id it named,
+    /// oldest first, which the daemon's loop says in the journal: a
+    /// notice's mark goes as it's read and may lie on another than the
+    /// one named, so the notices kept can't show afterwards whether
+    /// the shell's word came and what it did.
+    pub marked: Vec<(u32, Marked)>,
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
-    /// last made, which a search or a `rows` ask answers with.
-    unserved: BTreeMap<String, Value>,
+    /// last made, which a search or a `rows` ask answers with, and which
+    /// what serves the rows mends as they change (served.rs).
+    pub unserved: BTreeMap<String, Value>,
     /// The meeting each sender that tells of them last knocked for, by
     /// its notice's summary, and when.
     knocked: BTreeMap<String, (String, i64)>,
@@ -240,10 +273,13 @@ impl State {
             quiet,
             sharing: false,
             pictures,
+            arrived: false,
             owed: Vec::new(),
             asking: Vec::new(),
             from_bots: Vec::new(),
             ruled: Vec::new(),
+            unknown: Vec::new(),
+            marked: Vec::new(),
             searched: Searched::default(),
             unserved: BTreeMap::new(),
             knocked: BTreeMap::new(),
@@ -253,13 +289,17 @@ impl State {
 
     /// Leaves for the daemon's loop what follows one just judged: its
     /// sender's daemon is asked of it where only that can tell of it,
-    /// and one that's a bot's direct message is said in the journal.
+    /// and one that's a bot's direct message, or a chat program's in a
+    /// shape not known, is said in the journal.
     fn queue(&mut self, id: u32, notice: &Notice, now: i64) {
         if let Some(asked) = self.judge.asks(notice) {
             self.asking.push((id, asked, now));
         }
         if self.judge.from_a_bot(notice) {
             self.from_bots.push(id);
+        }
+        if self.judge.of_no_shape_known(notice) {
+            self.unknown.push(id);
         }
     }
 
@@ -273,28 +313,48 @@ impl State {
         )
     }
 
+    /// Takes what the daemon's loop owes the journal of the chat
+    /// programs' notices that came in a shape not known.
+    pub fn unforeseen(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.unknown)
+    }
+
+    /// Takes what the daemon's loop owes the journal of what the
+    /// shell's word of each knock marked.
+    pub fn marks(&mut self) -> Vec<(u32, Marked)> {
+        std::mem::take(&mut self.marked)
+    }
+
     /// The shell said a knock sounded for these (`knocked`): each one's
     /// conversation is marked as having knocked now, on its notice that
     /// lies open and unread, which is the one named or the one that
     /// took its place unread since. One he read or put away marks
     /// nothing, whatever of its conversation came after, nor does one
-    /// that's of no conversation, as a meeting's. Answers whether any
-    /// was marked.
+    /// that's of no conversation, as a meeting's. What each marked is
+    /// left for the journal. Answers whether any was marked.
     fn knocked(&mut self, ids: &[u32], now: i64) -> bool {
         let folded = Some(Closed::Folded.said());
         let mut any = false;
         for id in ids {
-            let lies = self.holding.get(*id).and_then(|named| {
-                let taken = named.left.as_deref() == folded && named.read_how.as_deref() == folded;
-                let lies = |open: &&Notice| {
-                    let same = open.app == named.app && open.summary == named.summary;
-                    open.live && !open.transient && !open.read && same
-                };
-                let of_one = (named.live || taken) && self.judge.of_a_conversation(named);
-                let open = self.holding.notices().iter().find(lies);
-                open.filter(|_| of_one).map(|open| open.id)
-            });
-            any |= lies.is_some_and(|id| self.holding.knocked(id, now));
+            let made = match self.holding.get(*id) {
+                None => Marked::Gone,
+                Some(named) if !self.judge.of_a_conversation(named) => Marked::Apart,
+                Some(named) => {
+                    let taken =
+                        named.left.as_deref() == folded && named.read_how.as_deref() == folded;
+                    let lies = |open: &&Notice| {
+                        let same = open.app == named.app && open.summary == named.summary;
+                        open.live && !open.transient && !open.read && same
+                    };
+                    let open = self.holding.notices().iter().find(lies);
+                    let open = open.filter(|_| named.live || taken);
+                    open.map_or(Marked::Gone, |open| Marked::On(open.id))
+                }
+            };
+            if let Marked::On(open) = made {
+                any |= self.holding.knocked(open, now);
+            }
+            self.marked.push((*id, made));
         }
         any
     }
@@ -431,13 +491,6 @@ impl State {
         self.stopping(notice, Some(chimed), now)
     }
 
-    /// Takes the paged places' rows their watches aren't served now, each
-    /// row by its key, for the searches and `rows` asks answered from then
-    /// on.
-    pub fn unserved(&mut self, rows: BTreeMap<String, Value>) {
-        self.unserved = rows;
-    }
-
     /// The keys of a paged place's rows in its order, the `notices`
     /// place's or History's, which has the read alone but the shell's own:
     /// every notice's there or those of `only`, and of `source` alone where
@@ -494,6 +547,7 @@ impl State {
     /// whose conversation knocked with nothing of it read since makes no
     /// sound (`one_knock`), and is left for the journal to say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
+        self.arrived = true;
         let replacing = sent.replaces != 0 && self.holding.is_live(sent.replaces);
         let id = if replacing {
             sent.replaces
@@ -1275,6 +1329,84 @@ mod tests {
         let today = state.notify(meeting(), 31 + STARTED + 1);
         assert!(heard(&state, today).0, "the next day's start was silent");
         assert_eq!(state.silent().1, [], "one of no conversation was ruled");
+        // Each of a shape not known is left for the journal, so its
+        // kind is found there, one that came while notices are held
+        // too; a meeting's, being no chat program's, is not.
+        state.sharing = true;
+        let held = state.notify(unknown(), 40 + STARTED);
+        assert!(!heard(&state, held).0, "one held knocked");
+        let left = state.unforeseen();
+        assert_eq!(left, [first, second, held], "not as the journal's told");
+        // And the shell's word marked nothing for either, said so.
+        let apart = [(first, Marked::Apart), (yesterday, Marked::Apart)];
+        assert_eq!(state.marks(), apart, "not as the journal's told");
+    }
+
+    #[test]
+    fn each_mention_slack_says_itself_and_each_reminder_due_knocks() {
+        let mut state = asked_of("titled");
+        known_as_ada(&mut state, &[]);
+        let titled = |summary: &str, body: &str| Sent {
+            app: "Slack".into(),
+            body: body.into(),
+            ..sent(summary, &[])
+        };
+        let named = |body: &str| {
+            let summary = "Grace Hopper mentioned you \u{2013} #random";
+            titled(summary, body)
+        };
+        // A mention Slack says itself is to him. The shell can't tell
+        // one read in Slack, so it's of no conversation: the next
+        // knocks too, whatever the shell said of the first, since he
+        // may have answered that one there.
+        let first = state.notify(named("are you about?"), 10);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, first), judged, "a mention was silent");
+        assert!(!sounded(&mut state, first, 20), "a mention was marked");
+        let again = state.notify(named("still there?"), 60_020);
+        let judged = (true, Some(10), None, Some(Kind::Needs));
+        assert_eq!(heard(&state, again), judged, "the next was kept silent");
+        // Two reminders that came due are unrelated: each knocks,
+        // whatever the shell said of the one before, the second taking
+        // the first's card as any two under one title do.
+        let due = state.notify(titled("Reminder due", "Grace Hopper: ship it"), 70_000);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, due), judged, "a reminder was silent");
+        assert!(!sounded(&mut state, due, 70_010), "a reminder was marked");
+        let next = state.notify(titled("Reminder due", "Alan Turing: tea"), 70_020);
+        let judged = (true, Some(70_000), None, Some(Kind::Needs));
+        assert_eq!(heard(&state, next), judged, "the next was kept silent");
+        let folds = state.holding.get(next).expect("held").folds;
+        assert_eq!(folds, 1, "the second reminder took no card");
+        // None was kept quiet, the shell's word marked nothing for
+        // either kind, and neither is said as a shape not known.
+        assert_eq!(state.silent().1, [], "one was ruled by a knock");
+        let apart = [(first, Marked::Apart), (due, Marked::Apart)];
+        assert_eq!(state.marks(), apart, "not as the journal's told");
+        let unknown = state.unforeseen();
+        assert!(unknown.is_empty(), "a shape it knows was said unknown");
+    }
+
+    #[test]
+    fn what_the_shells_word_of_a_knock_marked_is_left_for_the_journal() {
+        let mut state = asked_of("marks");
+        // One that lies open and unread is marked itself.
+        let first = state.notify(from("Grace Hopper", "lunch?"), 10);
+        assert!(sounded(&mut state, first, 11), "nothing was marked");
+        // One whose place a newer took unread marks that newer one.
+        let next = state.notify(from("Grace Hopper", "there?"), 20);
+        assert!(sounded(&mut state, first, 21), "nothing was marked");
+        // One he's read since marks nothing, nor does an id none has.
+        state.holding.mark(&[next], true, None, 30);
+        assert!(!sounded(&mut state, next, 31), "one read was marked");
+        assert!(!sounded(&mut state, 9_999, 32), "one not held was marked");
+        let left = [
+            (first, Marked::On(first)),
+            (first, Marked::On(next)),
+            (next, Marked::Gone),
+            (9_999, Marked::Gone),
+        ];
+        assert_eq!(state.marks(), left, "not as the journal's told");
     }
 
     #[test]
@@ -2002,7 +2134,7 @@ mod tests {
         let new = state.notify(sent("New", &[]), 11);
         let (old_key, new_key) = (format!("row:notices:{old}"), format!("row:notices:{new}"));
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let (every, moved) = state.ask(&json!({ "ask": "rows" }), 12);
         assert_eq!(
             every["keys"],
@@ -2073,7 +2205,7 @@ mod tests {
         assert!(marked, "the old one was read");
         let old_key = format!("row:notices-history:{old}");
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let asked = json!({ "ask": "rows", "place": "notices-history" });
         let (history, _) = state.ask(&asked, 13);
         let wanted = json!({ "keys": [old_key.clone()], "rows": { old_key: row } });

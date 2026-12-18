@@ -45,6 +45,7 @@
 //! ```
 
 mod bounds;
+mod busiest;
 mod cells;
 mod crossed;
 mod day;
@@ -53,6 +54,7 @@ mod home;
 mod merged;
 mod parts;
 mod passing;
+mod processes;
 mod spread;
 mod views;
 mod workers;

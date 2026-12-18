@@ -272,8 +272,24 @@ function carryOf(
 	return { from: machine, ...carried };
 }
 
+/**
+ * Whether the cell's carry is under way at `now`: said as one, and its
+ * way is to send again once it lands, so nothing goes on in its place.
+ */
+export function carriedNow(known: KnownCell, now: Date): boolean {
+	const carry = carryOf(known);
+	return carry !== undefined && underWay(carry, now);
+}
+
+/** A hypha by its id and, where its record gives one, its title. */
+export function hyphaNamed(hypha: CellHypha): string {
+	return hypha.title === undefined
+		? hypha.id
+		: `${hypha.id} «${cutWhole(plainQuotes(oneLine(hypha.title)), TITLE_CHARS)}»`;
+}
+
 /** Where the cell was and why no session answers, as a sentence. */
-function whereSaid(known: KnownCell, now: Date): string {
+export function whereSaid(known: KnownCell, now: Date): string {
 	const { address, machine, stands } = known;
 	const ended = isSealedStatus(known.hypha?.status);
 	const carry = carryOf(known);
@@ -335,17 +351,13 @@ function waySaid(known: KnownCell, now: Date): string {
 	if (hypha === undefined) {
 		return `No hypha's record here is its own: ${BY_NEED}.`;
 	}
-	const title =
-		hypha.title === undefined
-			? ""
-			: ` «${cutWhole(plainQuotes(oneLine(hypha.title)), TITLE_CHARS)}»`;
 	const stands =
 		known.keptOn !== undefined
 			? `is kept on ${known.keptOn}`
 			: hypha.status === undefined
 				? "has a record here"
 				: `is ${saidStatus(hypha.status)}`;
-	const its = `Its hypha ${hypha.id}${title} ${stands}`;
+	const its = `Its hypha ${hyphaNamed(hypha)} ${stands}`;
 	const [first] = on;
 	if (first === undefined) {
 		return `${its} with no other live cell on it: hypha show with ${hypha.id} reads how it stands, and ${BY_NEED}.`;

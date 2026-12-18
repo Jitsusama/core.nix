@@ -23,9 +23,9 @@ how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
-`trees-packed.ts` for a leaving carry's trees packed several at a
-time in a room's shared trees, and held back together once one of a
-hypha's own is refused,
+`trees-packed.ts` for the trees of a carry leaving a room packed
+several at a time, and held back together once one of a hypha's own
+is refused,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the
@@ -35,6 +35,16 @@ SHA-256), and `rolls-here.ts` for how the session's own pi says its
 log is rolled, asked only for a machine that says it lays a parent,
 `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-gzipped.ts` for that archive gzipped to cross, a member for
+each megabyte so a landing unzips it in the room one takes, which
+goes only to a machine whose word says its arrival unzips one
+(`scratchGzipped` in `arrival-takes.ts`), `scratch-unzipped.ts` for
+the plain copy a landing unzips of one to lay it and to hold it
+against its scratch, in a folder of its own beside the scratch that
+no fenced command writes (`.carrying/<hypha>/unzipped-…` beside the
+scratches), taken away once it is read, or by the next such reading
+where its process was stopped first: one found there with no carry
+running holds nothing a scratch lacks,
 `scratch-folders.ts` for the folders its walk reads, each through
 no link, and the trees a carry left there, `scratch-going.ts` for
 the entries that go, the order they go in (a hidden name below the
@@ -52,6 +62,9 @@ machine says it lays them: one archive first, parts only where
 something stayed for its size,
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
+`scratch-weighed.ts` for the bytes of each needed path that stays,
+and of a folder its entries, which a done file says and names the
+heaviest by,
 `scratch-keep.ts` for the list a session writes of what it keeps
 of the folders left so (`KEEP`, right in its scratch, read to
 64 KiB and 256 lines, past either of which it keeps nothing and
@@ -120,7 +133,11 @@ for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`, `arrive-branches.ts` for those other
 branches made where none of their name stands, `fenced-git.ts` for a
 tree's git run inside the arriving session's fence,
-`arrival-*.ts`, `cut.ts`, `twin.ts`, `twin-objects.ts` for the tree
+`arrival-*.ts`, `cut.ts`, `cut-beside.ts` for the trees cut from one
+checkout that are given their commits and files beside one another,
+`catching-up.ts` for how long a tree has to reach origin and the
+commits its bundle left out,
+`twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
 twice gives a folder, `origin-view.ts`, `room-tree.ts`,
@@ -135,6 +152,7 @@ the node's account may stand in it,
 make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
+and what its packing left where a mebibyte or more of it stayed,
 `scratch-late.ts` for the archive that lands after its arrival came
 on, laid by `pi-carry lays`, which the session's pi asks as a run of
 it begins,
@@ -183,7 +201,9 @@ starts in and under, as two verbs say them and as an arrival asked
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
-whole carry or of the one tree its session names),
+whole carry or of the one tree its session names, its done file
+found under the name the machine's node goes by where its hostname
+is another),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),

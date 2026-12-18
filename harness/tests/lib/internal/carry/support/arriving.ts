@@ -142,6 +142,8 @@ export function arrivals(made: string[]) {
 	 * branch with a commit no remote has, a change, a file never added
 	 * and a session file, put in a handover folder. The session ran in
 	 * the tree, or in the folder `ranIn` names under the leaving home.
+	 * A case that names its own handover folder carries into one an
+	 * earlier carry here left.
 	 */
 	async function carried(
 		ranIn?: string,
@@ -153,8 +155,9 @@ export function arrivals(made: string[]) {
 			| "above"
 			| "scratch"
 			| "parts"
+			| "gzipped"
 			| "rolls"
-		> = {},
+		> & { readonly into?: string } = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
 		const origin = await bareOrigin(made);
@@ -175,7 +178,8 @@ export function arrivals(made: string[]) {
 			sessionFile,
 			`${JSON.stringify({ type: "session", id: SESSION, cwd })}\n${'{"type":"message"}\n'.repeat(500)}`,
 		);
-		const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
+		const from =
+			moved.into ?? join(folder(made, "scratch"), QUEST, "handover", "kestrel");
 		await carryAway({
 			exec,
 			into: from,
@@ -218,8 +222,8 @@ export function arrivals(made: string[]) {
 	/**
 	 * Arrives on a machine whose home is `home`, keeping every line said
 	 * and how long each step took, running its commands through `through`,
-	 * with the unzip limit, stop signal, session store or asking after
-	 * its pi that `given` names.
+	 * with the unzip limit, stop signal, session store, asking after
+	 * its pi or place its trees are made in that `given` names.
 	 */
 	async function arriveAt(
 		home: string,
@@ -244,6 +248,8 @@ export function arrivals(made: string[]) {
 				| "parentCame"
 				| "treesLeft"
 				| "fenceFor"
+				| "trees"
+				| "records"
 			>
 		> = {},
 		through: Exec = exec,

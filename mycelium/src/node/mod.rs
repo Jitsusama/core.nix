@@ -68,7 +68,7 @@ use held_here::session_held_by;
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
-mod abreast;
+pub mod abreast;
 mod acted;
 mod agent_machines;
 mod arrival;
@@ -94,6 +94,7 @@ mod kept_told;
 mod lend_told;
 mod line_kept;
 mod link_fared;
+mod linked_since;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_once;
@@ -121,6 +122,7 @@ mod eases_a_day;
 use eases_a_day::eases_said;
 mod eases_onto;
 use eases_onto::EasesOnto;
+mod elsewhere;
 mod end_how;
 mod end_refused;
 mod ended;
@@ -143,6 +145,7 @@ mod bidding;
 mod bulk_sent;
 mod entries_shape;
 mod own_file;
+mod passed_on;
 mod passes;
 use passes::accept_passes;
 mod feeding;
@@ -238,7 +241,7 @@ mod starts_of;
 mod stopping;
 use stopping::Stops;
 mod stops;
-mod stops_starts;
+pub mod stops_starts;
 mod stuck;
 mod team;
 mod teams_made;
@@ -3392,7 +3395,7 @@ async fn linking(
     let words = dial.there(&[]);
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
-    let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
+    let (mut hurried, mut ran_out) = (Hurried::by(&refusals, whose.write()), RanOut::default());
     let mut down = stayed_down::Down::began();
     let here = membership.hello().machine;
     // The machine whose newer link took over the last link this way
@@ -3605,13 +3608,13 @@ impl RanOut {
     }
 }
 
-/// What hurries one way's waits before it dials again: the moves of
-/// this machine's addresses to where it has one to send from, as the
-/// way last saw them counted, when a move hurried it, each time in
-/// the last [`HURRIED_WITHIN`], the oldest first, and when it last
-/// said in the log that it had none left. With them, the node's
-/// budget of dials, which draws each wait and counts the way among
-/// those the node keeps for as long as this is held.
+/// What hurries one way's waits before it dials again: the moves of this machine's
+/// addresses to where it has one to send from, as the way last saw them counted, when a
+/// move hurried it, each time in the last [`HURRIED_WITHIN`], the oldest first, and when
+/// it last said in the log that it had none left. With them, the node's budget of dials,
+/// and the way as that budget counts it among those the node keeps for as long as this is
+/// held, which draws each wait: the least and no more for the first minute of a way a
+/// links file named while the node runs ([`link::budget::Way::drawn`]).
 struct Hurried {
     moved: link::moved::Moved,
     counted: watch::Receiver<u64>,
@@ -3622,13 +3625,13 @@ struct Hurried {
     /// waits, which is no dial for the move.
     stands: Option<tokio::time::Instant>,
     budget: link::budget::Budget,
-    _way: link::budget::Way,
+    way: link::budget::Way,
 }
 
 impl Hurried {
-    /// What hurries a way of a node keeping `refusals`, that has seen
-    /// every move of its machine's addresses counted until now.
-    fn by(refusals: &Refusals) -> Self {
+    /// What hurries a way of a node keeping `refusals`, which a links file's read numbered
+    /// `write` named, that has seen every move of its machine's addresses counted until now.
+    fn by(refusals: &Refusals, write: u64) -> Self {
         let budget = refusals.bringing.budget().clone();
         Self {
             moved: refusals.moved.clone(),
@@ -3636,7 +3639,7 @@ impl Hurried {
             spent: VecDeque::new(),
             told: None,
             stands: None,
-            _way: budget.way(),
+            way: budget.way(write),
             budget,
         }
     }
@@ -3744,7 +3747,7 @@ impl Hurried {
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let to = dialled_as(dial, store);
-        let drawn = self.budget.drawn(&to, REDIAL_FIRST, now);
+        let (drawn, next) = self.way.drawn(&to, REDIAL_FIRST, (now, next));
         let waited = tokio::time::sleep(drawn);
         tokio::pin!(waited);
         let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));
@@ -8606,7 +8609,9 @@ fn unbegun_here(whither: Whither, asked: &Start) -> (bool, Option<PathBuf>, Vec<
 /// names none. Any other command an agent holds there runs within the
 /// launcher too, as its runs do: through the login shell alone, a shell
 /// or a script would run as the account does. The person's, and one
-/// shown unfenced, run within none.
+/// shown unfenced, run within none. A Mac that declares pi fences itself
+/// starts so too, and pi lifts the agent fence there, so placement sends
+/// it no start that would run told that fence ([`Screen::Held`]).
 ///
 /// # Errors
 ///
@@ -9108,7 +9113,7 @@ fn starts_in(
 ) -> Option<crate::declared::Kind> {
     match screen {
         Screen::Run => None,
-        Screen::Ground | Screen::Held => fence,
+        Screen::Ground | Screen::Held | Screen::HeldWithin => fence,
     }
 }
 
@@ -9282,7 +9287,7 @@ fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
         more => format!(" and {more} more"),
     };
     let (count, named) = (ids.len(), named.join(", "));
-    format!("{count} sessions there claim it ({named}{more})")
+    format!("{count} sessions claim it ({named}{more})")
 }
 
 /// `session`, which names a hold, named as `line`, what this node's
@@ -9695,7 +9700,7 @@ impl<S: Store> Shared<S> {
             saturation: Arc::default(),
             health: keep_own_health(health),
             stops_starts: stops_starts::Slot::default(),
-            built: Arc::default(),
+            built: Arc::new(daemon::Built::unrested(&[kinds::LEAVES])),
             receptors: held,
             stimuli,
             sensing,
@@ -9809,7 +9814,7 @@ impl<S: Store> Shared<S> {
     /// Reads the messages the store holds that the node doesn't yet, those
     /// it keeps ([`crate::state::kept`]): the last day's and, past them,
     /// the newest, since it would let go of an older one as it read it, by
-    /// several readers where they are many ([`abreast::read`]). A message
+    /// several readers where they are many ([`abreast::made`]). A message
     /// is written once by its id and never changes, so one held isn't read
     /// again: a rescan after a watch overflowed lists the messages rather
     /// than reading them all, whose every open a Linux watch hears, which
@@ -9847,13 +9852,13 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let read = abreast::read(&self.store, &unread).into_iter();
-        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
-        let taken = |said: &serde_json::Value| {
-            mesh::message(said).filter(|message| self.takes_read(message))
-        };
+        let read = abreast::made(&self.store, &unread, |said| {
+            mesh::message(&said).map(|line| (link::is_filed(&said), line))
+        });
+        let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
+        let taken = |(_, line): (bool, Message)| self.takes_read(&line).then_some(line);
         let (waiting, mut messages): (Vec<Message>, Vec<Message>) = read
-            .iter()
+            .into_iter()
             .filter_map(taken)
             .partition(|message| message.for_realm.is_some());
         self.held_said();
@@ -9861,7 +9866,7 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
-        let here = filed.iter().filter_map(taken);
+        let here = filed.into_iter().filter_map(taken);
         messages.extend(here.filter(|line| line.for_realm.is_none()));
         // Held before the watches are told below: told first, one that
         // asked between the two would read what is made of them without
@@ -10088,11 +10093,10 @@ impl<S: Store> Shared<S> {
         });
         // Another machine's node tells of the carries it ordered, which
         // are shown for the person as told, and never taken as orders.
-        let heard = self
-            .store
-            .told_carries()
-            .into_iter()
-            .filter(|(machine, _)| *machine != self.machine && self.linked_since(machine, since))
+        let told = self.store.told_carries();
+        let linked = self.linked_since(told.keys(), since);
+        let heard = (told.into_iter())
+            .filter(|(machine, _)| linked.contains(machine))
             .flat_map(|(machine, told)| {
                 told.iter()
                     .filter_map(kept::heard)
@@ -10334,25 +10338,24 @@ impl<S: Store> Shared<S> {
         self.returns_read(true);
         let waiting = self.waiting_here(now);
         // A lane here ends from here; one elsewhere only where this book
-        // started it there, as its machine's own book then takes the end
-        // ([`Self::end_start`]). The hold one elsewhere is held as is
+        // names a starter of it there and one session claims it, as an
+        // end asked here is judged ([`Self::end_on`]), since its machine's
+        // own book then takes the end ([`Self::end_start`]), whatever
+        // starter that machine names. The hold one elsewhere is held as is
         // its machine's word: where something of a hold here bears it,
         // or what is held here can't be looked at, this node can't tell
         // it from a hold of its own, which an end by it would end where
         // one lives ([`Self::end`]). What such an end passes by is
         // counted all the same, as it is of a start answered so
         // ([`Self::held_there`]), so the id goes unsaid.
+        let booked = self.starts.starters().but_shared(claims(&sessions));
         let door = |lane: &Session| {
             if lane.machine == self.machine {
                 return idle::Door::ByItsHold;
             }
             let held = lane.held.as_deref().unwrap_or_default();
             match hold::lies(&self.held, held) {
-                Ok(false)
-                    if self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str()) =>
-                {
-                    idle::Door::ByItsHold
-                }
+                Ok(false) if booked.of(&lane.machine, held).is_some() => idle::Door::ByItsHold,
                 Ok(false) => idle::Door::Itself,
                 Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
             }
@@ -11599,21 +11602,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether a link carried `machine` here since `since`, or carries it
-    /// now: a link just made keeps its mark where it began, maybe days
-    /// back, until it has stood a minute past its catch-up, and what the
-    /// machine told in that minute is still its own.
-    fn linked_since(&self, machine: &str, since: jiff::Timestamp) -> bool {
-        let linked = self
-            .others()
-            .iter()
-            .any(|one| one.name == machine && one.state == Readiness::Ready);
-        linked
-            || store::last_linked(&self.store, machine)
-                .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
-                .is_some_and(|at| at >= since)
-    }
-
     /// Keeps the carries this node ordered within the last day as its
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
@@ -11659,15 +11647,16 @@ impl<S: Store> Shared<S> {
         if moved && let Err(error) = self.store.put_told_carries(&self.machine, &told) {
             said!("this machine's carries can't be told: {error}");
         }
+        let linked = self.linked_since(heard.keys(), since);
         for machine in heard.keys() {
-            if *machine == self.machine || self.linked_since(machine, since) {
+            if *machine == self.machine || linked.contains(machine) {
                 continue;
             }
             // Under the machine's claim, which each link with it holds
             // for its life, and judged again there: a link that opened
             // since the look above keeps what it told.
             let let_go = match self.store.claim(machine) {
-                Ok(Some(_claim)) if !self.linked_since(machine, since) => {
+                Ok(Some(_claim)) if self.linked_since([machine], since).is_empty() => {
                     self.store.put_told_carries(machine, &[])
                 }
                 Ok(_) => Ok(()),
@@ -13327,7 +13316,7 @@ impl<S: Store> Shared<S> {
     /// agent's run or held start, where `screen` says it is one, every machine whose fence
     /// runs no command, this one's as its launcher judges it and another's
     /// as it last said its fence, which refuses that run there; and a held
-    /// start, every Mac ([`ground::lifts_fence`]). Those
+    /// start, every Mac that would lift its fence ([`Screen::lifted`]). Those
     /// machines still count for what the realm reaches, and the record
     /// keeps why each was refused, so a replay refuses them too. A machine
     /// booked for one asker ([`Inner::booked`]) is weighed only where
@@ -13554,9 +13543,7 @@ impl<S: Store> Shared<S> {
                         &machines,
                     ));
                 }
-                if screen == Screen::Held {
-                    refused.extend(ground::lifts_fence(kind, &machines));
-                }
+                refused.extend(screen.lifted(kind, &machines));
                 refused
             })
             .unwrap_or_default();
@@ -13781,10 +13768,8 @@ impl<S: Store> Shared<S> {
         claimed: &std::collections::BTreeSet<String>,
         now: jiff::Timestamp,
     ) -> BTreeMap<String, rests::Seen> {
-        let (out, marks) = (
-            self.carries_out(),
-            rests::Marks::read(self.shares.as_deref()),
-        );
+        let out = self.carries_out();
+        let marks = rests::Marks::read(self.shares.as_deref());
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
@@ -13818,9 +13803,6 @@ impl<S: Store> Shared<S> {
         Response::Messages(self.lock().state.recent(groups, limit))
     }
 
-    /// What [`Self::answer`] says of a lend, which is answered elsewhere.
-    const LEND_BY: &str = "a lend is answered by `lend`";
-
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -13838,45 +13820,18 @@ impl<S: Store> Shared<S> {
                 self.with_makes_marked(self.as_carried(self.as_heard(self.machines_and_left()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
-            Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
+            Request::StartedOn(asked) => self.started_on(asked),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
-            Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(said) => self.sent(&said),
             Request::Flows => Ok(self.flows_told()),
-            Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
-            Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
-            Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
-            Request::Present => Err("being present is answered by `be_present`".to_owned()),
-            Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
-            Request::Start(_) => Err("a start is answered by `start`".to_owned()),
-            Request::Takes(_) => Err("answered by `would_take`".into()),
-            Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
-            Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
-            Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
-                "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
-            ),
-            Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
-            Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
-            Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
-            Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
-            Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::TakenUp {} => Ok(Response::TakenUp(self.taken_up())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
-            Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
-            Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
-            Request::Offers => Err("offers are answered by `offers`".to_owned()),
-            Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
-            Request::End { .. } => Err("an end is answered by `end`".to_owned()),
-            Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
-            Request::EndOrphan { .. } => Err(end_refused::ORPHANS_BY.into()),
             // No node keeps who orchestrates what. The three asks of it
             // are answered as a harness from before this reads them, to
             // whoever asks, with nothing proved, read or written.
@@ -13885,40 +13840,7 @@ impl<S: Store> Shared<S> {
                 heads: None,
                 quests: Vec::new(),
             }),
-            Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
-            Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
-            // A spawner by `spawned`, a tender by `tends::be_tending`.
-            Request::Spawned { .. } | Request::Tends(_) => Err("answered before this".to_owned()),
-            Request::Typed(_)
-            | Request::WasTyped(_)
-            | Request::WasSteered(_)
-            | Request::WasStarted(_)
-            | Request::SteerCrossed(_)
-            | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
-            Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
-            Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
-            Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
-            Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
-            Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
-            Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
-            Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
-            Request::Unbegun(_)
-            | Request::SettleAsked(_)
-            | Request::Secret(_)
-            | Request::Stops(_)
-            | Request::StartsOf(_)
-            | Request::RelayedEnded(_)
-            | Request::EndedFrom(_)
-            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
-            Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
-            Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
-            Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
-            Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
-            Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::MachineSenses {
                 machine: name,
                 source,
@@ -13927,7 +13849,7 @@ impl<S: Store> Shared<S> {
                 fences,
                 ..
             } => self.machine_senses((&name, &source), &units, after, &fences),
-            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
+            other => elsewhere::said(&other),
         }
     }
 
@@ -14016,52 +13938,6 @@ impl<S: Store> Shared<S> {
             return Err(why.clone());
         }
         self.take_hands(from, hands)
-    }
-
-    /// Lends this machine's own sessions from now on as `hands` says, as
-    /// the link reaching `from` carried it, where `from` is the machine
-    /// this one borrows from; refused from any other. Only a link's end
-    /// asks it ([`Self::take_hands_asked`]): a key and the budget it came
-    /// with are taken together, and never said back. The tokens fed with
-    /// them are written where this node is told to, and held nowhere.
-    fn take_hands(&self, from: &str, mut hands: crate::lend::Hands) -> Result<Response, String> {
-        use crate::lend::lender::Heard;
-
-        if self.lends_from.as_deref() != Some(from) {
-            // A machine that hands nothing here takes nothing back, so its
-            // lender's end saying so as a link comes up is let pass unsaid.
-            if hands.is_taken_back() {
-                return Ok(Response::Handed);
-            }
-            return Err(format!(
-                "{from} isn't the machine this one borrows from, so it hands nothing here"
-            ));
-        }
-        // A hand carried for a link the other machine dialled can come
-        // before any link of this node's starts, and a lender not told
-        // how its hander is seen ends nothing and says no lapse.
-        self.sees_its_lender();
-        let fed = std::mem::take(&mut hands.feeds);
-        // A take-back to a machine a lend names carries its tokens, as
-        // a budget does: only one that carries none, as a cut
-        // machine's does, ends each token fed before it.
-        let hand = if hands.is_taken_back() && fed.is_empty() {
-            crate::lend::lender::feeds::Hand::TakenBack
-        } else {
-            crate::lend::lender::feeds::Hand::Feeds(&fed)
-        };
-        // The lender says what the hand changed in the log itself, in
-        // its turn, so two hands that come together are said in the
-        // order they were taken; the tokens fed with a hand are taken
-        // within that turn, so they are the ones that came with the
-        // lend that stands.
-        let feeds = || {
-            self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
-        };
-        match self.handed.heard_after(hands, feeds) {
-            Heard::NoLend { why, .. } => Err(why),
-            _ => Ok(Response::Handed),
-        }
     }
 
     /// What a link over `dial` carries starts with: this node's `node`
@@ -16538,8 +16414,8 @@ impl<S: Store> Shared<S> {
     /// began and the session is not brought back. One it failed at its
     /// start otherwise, or after, is brought back by nobody. It carries on
     /// from this node's memory, for as long as any carry carried on waits
-    /// ([`CARRIED_ON_WITHIN`]): a node stopped before its session left
-    /// starts it nowhere.
+    /// ([`CARRIED_ON_WITHIN`]): a node stopped by then keeps it as
+    /// failed once it runs again ([`Self::end_unended`]).
     fn carry_eased_on(&self, eased: Eased, shares: Arc<Places>) {
         let Eased {
             target,
@@ -21883,7 +21759,7 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let kinds = (bounds, asked.stranger.is_strangers());
+            let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
@@ -23027,8 +22903,8 @@ fn told_unfenced_held(above: &[(String, serde_json::Value)], asked: &Start) -> S
 /// on a Mac, since a Mac declaring its fence's `runs` would pass, so a
 /// held start judged an agent's is refused every Mac by its system too
 /// ([`ground::lifts_fence`]), unless its node says it starts one through
-/// that launcher ([`held_within`]) or the agent is shown unfenced
-/// ([`Shared::placed_held`]).
+/// that launcher ([`held_within`]), and would this one, or the agent is
+/// shown unfenced ([`Shared::placed_held`]).
 fn held_screen(fence: Option<crate::declared::Kind>) -> Screen {
     if fence.is_some() {
         Screen::Held
@@ -23046,8 +22922,11 @@ enum Screen {
     /// An agent's run: only where its fence runs a command.
     Run,
     /// An agent's held start: where its fence runs a command, and on no
-    /// Mac, whose holder would start it outside any fence.
+    /// Mac whose holder would start the agent's program outside any fence.
     Held,
+    /// As `Held`, of another program, which a Mac whose holder fences its
+    /// held starts begins within a launcher whatever it declares of pi.
+    HeldWithin,
 }
 
 /// Why the arrival of a session that ran in `kind` would be refused on
@@ -23105,16 +22984,6 @@ fn refused_on(misses: &[Miss], machine: &str, key: &str) -> Option<String> {
             placement::Because::Refuses(taint) if taint.key == key => Some(taint.why.clone()),
             _ => None,
         })
-}
-
-/// The screen a held start asked `by` is placed through: a run's, where
-/// the agent asking is shown `unfenced`, else a held one's.
-fn held_or_run(unfenced: bool, by: By) -> Screen {
-    if unfenced {
-        Screen::Run
-    } else {
-        held_screen(fence_of(by))
-    }
 }
 
 /// The machine `work` names, other than `here`, that `machines` hold out
@@ -24437,6 +24306,8 @@ mod tests {
     mod stop_let_go;
     // And where the limits paced the start that brings its session back.
     mod paced_asked_again;
+    // And what a machine beside this one passes on of what it was fed.
+    mod passed_on;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
     // And what a node says of its record of carries as it starts.
@@ -24659,6 +24530,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And an agent's held start that a Mac whose pi fences itself lifts.
+    mod fence_lifted;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
     // And an arrangement a surface asks, kept by the same proving.
@@ -24777,13 +24650,8 @@ mod tests {
     pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
-        crate::stand_in::program(
-            &holder,
-            &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
-                given.display()
-            ),
-        );
+        let keeps = crate::stand_in::keeps(&given);
+        crate::stand_in::program(&holder, &format!("#!/bin/sh\n{keeps}{HOLDS}"));
         (holder, given)
     }
 
@@ -30623,13 +30491,14 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let carried = standing_as(
+        let mut carried = standing_as(
             "s-kestrel",
             "STAND1",
             P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
+        carried["addresses"] = json!(["STAND1", "KESTRL"]);
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
@@ -45377,6 +45246,7 @@ exec sleep 30 >/dev/null 2>&1
                 token: crate::lend::Key(token.to_owned()),
                 until: i64::MAX,
             }],
+            would_feed: None,
         };
         let written = || fs::read_to_string(folder.path().join("forge")).ok();
         let other = || fs::read_to_string(folder.path().join("other")).ok();
@@ -45475,6 +45345,7 @@ exec sleep 30 >/dev/null 2>&1
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
             feeds,
+            would_feed: None,
         };
         let planted = taken_back(vec![fed("forge", "planted")]);
         assert_eq!(shared.take_hands("kestrel", planted), Ok(Response::Handed));
@@ -45556,7 +45427,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let refused = shared.take_hands("kestrel", hands());
         assert!(
@@ -45626,7 +45497,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let take = |hands| {
             assert_eq!(shared.take_hands("osprey", hands), Ok(Response::Handed));
@@ -45692,7 +45563,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key(key.to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let said = |words: &str| {
             crate::lines::said()
@@ -45757,7 +45628,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer chosen-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         for client in [None, Some(1)] {
             shared.client = client;
@@ -45798,7 +45669,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer planted-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let own = i32::try_from(std::process::id()).ok();
         for (processes, client, taken) in [
@@ -46059,7 +45930,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = |budget: Option<&str>| Lend {
@@ -46120,7 +45991,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = Lend {
@@ -52276,6 +52147,8 @@ esac
                 // placed nowhere is kept each time it is asked.
                 ask(&started_needing(nowhere.clone())),
                 ask(&started_needing(nowhere)),
+                // Its line says skiff's load after them.
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -52298,14 +52171,15 @@ esac
                 None,
                 skiff.clone(),
                 None,
-                skiff,
+                skiff.clone(),
                 None,
-                None
+                None,
+                skiff
             ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         assert!(
-            answers[6..]
+            answers[6..8]
                 .iter()
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
@@ -52323,24 +52197,20 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, true, true, true],
+            [false, true, false, true, true, true, true],
             "only an ask its asker starts here is kept as a start, each time; one \
              placed nowhere is kept once a minute, beside the plain asks and not \
              in their place, so the first is and the one within a minute of it \
              isn't: a start held for a machine that is gone is asked again each \
-             minute, and each line holds every machine's facts; a start itself \
+             minute, and a line each time would fill the log; a start itself \
              placed nowhere is a start all the same, kept each time"
         );
-        let placed = |record: &placements::Record, machine: &str| {
-            record.loads.get(machine).map_or(0, |load| load.placed)
-        };
+        let placed = |one: &placements::Record| one.loads.get("skiff").map(|load| load.placed);
         assert_eq!(
-            records
-                .iter()
-                .map(|one| placed(one, "skiff"))
-                .collect::<Vec<_>>(),
-            [0, 0, 1, 1, 2, 2],
-            "the placement after the start weighs it, and one placed nowhere adds nothing"
+            records.iter().map(placed).collect::<Vec<_>>(),
+            [Some(0), Some(0), None, Some(1), None, None, Some(2)],
+            "the placement after the start weighs it, one placed nowhere adds nothing, \
+             and a line of work that names kestrel says no load but kestrel's"
         );
         stop.send(()).expect("the node is still running");
         node.await
@@ -60931,12 +60801,12 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.join("holder"),
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
+                "#!/bin/sh\n{}\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
                  done\n{HOLDS}",
-                dir.join("given").display(),
+                crate::stand_in::keeps(&dir.join("given")),
                 dir.join("held").display()
             ),
         );

@@ -129,8 +129,17 @@ file is unread or holds no `sessions` there is no such place, never an
 empty list. Its head says the tally every lens says.
 `lens/costliest` holds every cell that hasn't ended, the one that spent
 the most today first by spend-watch's `sessionsOver`, each saying that
-after how long it has stood; a cell the watch says nothing of comes after
-those it does, in the one order, and says no amount. It shows its first
+after how long it has stood. A cell the watch says nothing of is
+ordered by the floor its own harness counts of its own calls, among
+the watch's figures, and says it as its page's Today does, "about
+$6.42+": the "+" says it is a floor and "about" that it is at list
+price. A floor is of its machine's own day, where the watch's figure is
+of the day where Joel is, so a cell on a machine that keeps another
+clock starts again from nothing at that machine's midnight and leaves
+the ordered part until its harness counts a call. A cell only the
+day's book names is ordered after a floor too, however small. One with
+no such floor comes after those with an amount, in the
+one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
 `lens/heaviest` is the same by what each cell uses of its machine: the
 one keeping the most processors busy first, then by the memory it holds,
@@ -343,11 +352,18 @@ and its folder's name), the door finds no row of Code's.
   is shared. A row keeps no place for money: it says an amount only
   where its page's Today says one, read by one function, and ends
   with nothing where that says "none" or "…", so a file with no cut
-  by session, or a hold's, says no amount on a row either. Its
+  by session, or a hold's, says no amount of the watch's on a row
+  either. Where the watch says nothing of the cell and its page's
+  Today says the floor its own harness counts (A Page, below),
+  its row ends with that floor, "about $6.42+", and with nothing where
+  its harness counts nothing today or says nothing to read. Its
   drawer's Spent Today is read by that function too: the amount its
-  page's Today says, what went on its councils and fleets beside it,
-  and no fact at all where that Today says no amount; an ended cell's
-  drawer says it though its row doesn't. In the costliest lens
+  page's Today says, what went on its councils and fleets beside it
+  where the watch said the amount, the floor alone where its harness
+  did, since that counts no run, and no fact at all where that Today
+  says no amount; an ended cell's drawer says it though its row
+  doesn't. A session's row in Agents' own list is made knowing the
+  same. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -904,8 +920,10 @@ On a cell's page as the daemon makes it today:
 - Footprint says what the cell uses of its machine, as its machine's
   node counts it (What a Cell Uses, below): the processor it keeps busy
   and the memory it holds on the part, then Processor, Memory, Disk and
-  Processes under it. Its Trees, Its Log and Traffic have no source yet
-  and say "…".
+  Processes under it, then Its Trees and Its Log, which say what its
+  node says they hold, and Traffic, which says "not counted": nothing
+  on its machine counts one cell's traffic apart, and its drawer says
+  so.
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
   the cell's drawer. It is "none" where the watch's book of today
@@ -921,8 +939,40 @@ On a cell's page as the daemon makes it today:
   began, when it went out of reach, else when it last went from a turn
   to none or back. It is "not said" where its record holds no such
   time, and "…" where it writes one that can't be read.
-- A Turn says "…": the spend watch says what a turn costs of no single
-  cell yet, which its drawer says.
+- A Turn says what the cell's last answer cost as its own harness
+  counts it (`presence.usage`'s `pi.cost.usd.last`), "about $0.16",
+  with a drawer that says it is at list price and counts no side
+  call; nothing on a shared screen. It says "…" where its harness
+  counts cost and has said no answer's yet, where the usage counts no
+  cost at all, its harness being older than the figure, and where the
+  cell says no usage, since the spend watch says what a turn costs of
+  no single cell yet; its drawer says which.
+- A span the watch says no figure of the cell over says what the
+  cell's own harness counts (`own_cost.rs`): its own calls at list
+  price by its machine's clock, no run or side call among them, so a
+  floor, "about $194+", while the span still runs. Its usage says
+  today as a number that its `until` ends, and the hour, week and
+  month each as `{since, until, cost}`, as the harness writes them
+  (`harness/lib/mesh/usage.ts`); a harness from before `until` says
+  today only while its `day`, its machine's own, is now's date in
+  UTC. The figure's drawer says why the watch says none and then what
+  the figure is, and the part's does where its Today is so said. A
+  span its harness counts nothing over, under a cent so far or ended
+  with nothing said since, says "…" and never none, since what the
+  cell's runs cost is unknown: its drawer says the watch's cause and
+  what is known, "its own calls cost nothing this hour, as its harness
+  counts them; its runs and side calls aren't counted". So
+  does a span the usage has no word of, its drawer saying that its
+  harness is older than the figure, and one whose `until` is further
+  off than a span is long, which says the watch's cause alone. Where
+  the watch says anything of the cell over the span, the day's book's
+  words among it, it alone speaks, on the cell's page, in every sum
+  and among a page's costliest alike. A floor stands on a watched
+  page until the page is next made, which the end of its span alone
+  doesn't bring. A cell's row in a list, its drawer's Spent Today and
+  the costliest lens say today's floor too, in the page's words, and
+  nothing, as they keep no place for a mark, where its Today says
+  "…".
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
@@ -1027,14 +1077,28 @@ says it still runs, its book doesn't say it names the month's
 spenders, it says no read of every log yet, that read isn't of the
 last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
-figure over the span is counted and has no cause to say. A sum over a
+figure over the span is counted and has no cause to say. A cell the
+watch says no figure of adds what its own harness says its own calls
+cost over the span (`own_cost.rs`), and no figure where its harness
+counts nothing over it: the sum stays short of it, so a floor, about,
+and its fact says how many of the rest say so ("2 of the rest say
+what their own calls cost at list price, each by its machine's clock,
+counted here as a floor"), then how many say theirs cost nothing, in
+the sentence their own pages say ("1 of the rest say their own calls
+cost nothing this hour; their runs and side calls aren't counted").
+A page's own AI Spend says
+the same fact where its today is a floor or "…", and lists such a
+cell among its costliest by that floor, "about $194+", never on a
+shared screen. A sum over a
 cell whose span is a floor on its own page, an earlier id having held
 its address, is a floor too, and its fact ends by saying that what a
 cell spent before its session began isn't counted; where every cell is
 read that is all it says. With no
 collection read, or one that read no day, each sum says "…" whatever
 figures the file holds, and the fact says the spend watch has no
-reading now; a page of no cells says none over every span all the same.
+reading now; where a cell says what its own calls cost the sum is
+that floor, the fact saying both. A page of no cells says none over
+every span all the same.
 
 A cell the watch leaves out is so trusted only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
@@ -1123,7 +1187,24 @@ every day since the boot, and each count is its interface's own: one
 made again since, or a way out the machine took up since, counts from
 nought, so the figure falls short by what went before. It says "…" of
 a machine that says no boot (a Mac, an older node), one out of reach,
-and one up under a day, which has had no day to say. Health says
+and one up under a day, which has had no day to say. Agents' Slice
+says the cores the agents' slice keeps busy and the memory it holds:
+of this machine as the daemon reads it, and of another as its node's
+record says it (`agents_slice`: `at`, `cpu_usec`, `memory_bytes`). A
+rate takes two readings no more than five minutes apart, so the first
+says "… · 14.2 GB" and its drawer says why. A reading its record's own
+measure has left more than five minutes behind is of then and isn't
+said. A machine whose node says no slice of now says "…", and its
+drawer says its node is older than the figure, its machine keeps no
+such slice, or what it says is old or in a shape that isn't read here. What Holds Disk says the
+parts its node says hold it (`disk_uses`: `at`, `whole`, `parts` of
+`name` and `bytes`), the largest first and the rest last ("work trees
+369 GB · the store 134 GB · session logs 56.0 GB · the rest 12.0
+GB"). Where the measure was cut short (`whole` false) each part but
+the rest wears a plus and the drawer says a part may hold more than is
+said and the rest less. `disk_uses` in a shape that isn't read here
+says "…", and its drawer says that. A machine whose node says none says "…", and its
+drawer says its node is older than the figure. Health says
 its reach or what it is short of and, under it, when it was last
 measured, its last step with when, and the commits it runs.
 Its names are Name and System. Its acts are Start a Session Here and
@@ -1149,7 +1230,20 @@ places say it, through one function, so none says other than another:
   ("200% of a core", "2.00 GB", the processor kept longer), and under it
   Processor ("200% of a core", a share of one core), Memory ("2.00 GB",
   "3.50 GB at its peak"), Disk ("12.0 MB read a minute", "3.00 MB
-  written a minute") and Processes ("19"), each copied as one line. The
+  written a minute") and Processes ("19"), each copied as one line.
+  Its Trees says what the work trees its session holds take on disk
+  (`uses.trees`: "3.20 GB"), and "3.20+ GB" where its machine's
+  measure of them was cut short (`whole` false), a floor its drawer
+  says is one.
+  Its Log says the size of its session's log (`uses.log_bytes`: "12.4
+  MB"). A node that says neither is older than both figures, and one
+  that says the log and no trees says no measure of them that is read
+  here: each says
+  "…" and its drawer says which. `trees` or `log_bytes` in a shape that
+  isn't read here costs that figure alone. An ended cell's trees and
+  its log say "not counted": its node says nothing of a cell that has
+  ended, and what it left is counted in its machine's work trees and
+  session logs. The
   part's drawer (Peek) says why a figure isn't said, where one isn't, and
   Measured Over ("the last 5 seconds"), and folds away Processes and
   Counted Since, the moment its counts began. A part with none of these
@@ -1517,7 +1611,9 @@ of the queues there are. Traffic sums the same way what each machine
 that says any carries a day, as a machine's page says it, and "…"
 where none does, so it falls for a day when a machine boots; the
 top's Footprint row says it third, only where a machine says any.
-What holds disk on another machine has no source yet and says "…".
+In `footprint/disk` each machine says last the part that holds the
+most of its disk, the rest among them, as its node last said it
+("work trees 369 GB"), and "…" where its node says none.
 Disk says last what the disks
 no machine uses cost an hour ("loose disks about $0.80 an hour"),
 where rent says they cost anything; rent counts no such disks, so no

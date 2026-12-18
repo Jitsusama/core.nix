@@ -7,7 +7,7 @@ use crate::carry::easing;
 use crate::forage;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
-use crate::link::presence::heard::names;
+use crate::link::presence::heard::{names, vouched};
 use crate::link::{End, Frame, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
 use crate::share::exchange::Exchange;
@@ -38,6 +38,7 @@ impl<S: Store> End<S> {
             return;
         }
         self.unproven.remove(session);
+        let before = before.of_its_own(&body, &self.other);
         let started_by = self.starter_kept(session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         let put = self.keep_presence(session, body, leases);
@@ -144,19 +145,25 @@ impl<S: Store> End<S> {
     /// machine's rows show on no machine but that one
     /// ([`usable::Known::shown_off`]), or of the one the row kept
     /// here of that session through that machine names already
-    /// ([`names_already`]). So a worker speaks for its own sessions,
-    /// and for a cell nothing here has heard of yet, and never names
-    /// a session of this machine's or of another's, which would be
-    /// told of a lane it never started; and a cell carried to another
-    /// machine stays the starter of each lane it left, since keeping
-    /// again a word kept already gives the worker none it lacked. One
-    /// not kept is said once while the link stands, with the address.
-    /// It is judged as the presence is heard and not again until the
-    /// other end says that presence anew. A lane first said after its
-    /// starter came to show elsewhere reads as started by nobody, and
-    /// so does one whose row went in between: its end carried out, or
-    /// its worker's node gone longer than a session it leaves unnamed
-    /// is held. The rows are read only for a worker's word of a hold
+    /// ([`names_already`]), or of one shown on another machine whose
+    /// row, sent by that machine, lists this hold among those its
+    /// session's cell started ([`vouched`]). So a worker speaks for
+    /// its own sessions, and for a cell nothing here has heard of
+    /// yet, and names a session of another machine's only where that
+    /// machine's own book bears it out, and never one of this
+    /// machine's, which would be told of a lane it never started;
+    /// and a cell carried to another machine stays the starter of
+    /// each lane it left, since keeping again a word kept already
+    /// gives the worker none it lacked. One not kept is said once
+    /// while the link stands, with the address. It is judged as the
+    /// presence is heard, and one not kept is remembered and judged
+    /// again as the rows move, until the starter's machine lists the
+    /// hold or the lane says its presence anew. A lane whose starter
+    /// shows elsewhere and is listed by no such row reads as started
+    /// by nobody, and so does one whose row went in between: its end
+    /// carried out, or its worker's node gone longer than a session
+    /// it leaves unnamed is held. The rows are read only for a
+    /// worker's word of a hold
     /// that is an address, since each presence kept moves them and
     /// the next ask reads them anew. The session's own row is asked
     /// first, and where every session lives is asked only for a
@@ -169,6 +176,7 @@ impl<S: Store> End<S> {
         held: Option<&str>,
         by: Option<String>,
     ) -> Option<String> {
+        self.starters_unkept.forget(session);
         let (by, held) = (by.filter(|by| forage::is_address(by))?, held?);
         if !self.hears_a_worker() {
             return Some(by);
@@ -179,17 +187,20 @@ impl<S: Store> End<S> {
         }
         #[cfg(test)]
         crate::link::built::one("starter_asked");
-        if !usable::known(&reading, now()).shown_off(&by, &self.other) {
+        let known = usable::known(&reading, now());
+        let borne_out = || vouched::vouched(&vouched::vouching(&reading, &self.other), held, &by);
+        if !known.shown_off(&by, &self.other) || (!known.shown_here(&by) && borne_out()) {
             return Some(by);
         }
-        let before = self.starters_unkept;
-        self.starters_unkept = before.saturating_add(1);
-        if before == 0 {
+        let word = (held, by.as_str());
+        (self.starters_unkept).remember(&reading, &self.other, session, word);
+        if self.starters_unkept.first() {
             said!(
                 "{other} says {by} started {} there, and this machine's rows show that \
                  address on another machine than {other}, so its word of who started it \
-                 is not kept: a lent machine's node speaks for its own sessions alone; \
-                 said once while this link stands",
+                 is not kept while that address's machine lists no such hold: a lent \
+                 machine's node speaks for its own sessions alone; said once while this \
+                 link stands",
                 id_said(held),
                 other = self.other,
             );

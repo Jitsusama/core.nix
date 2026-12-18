@@ -31,3 +31,9 @@ and the asking session's address alone. Beside its command it may
 name a commit, which `../run.rs` reads too: asked by the same roads
 as the run the node's own socket takes, its command inside its
 commit, and kept in the record of runs with that commit.
+
+A run may say the cores it needs and the taints it tolerates,
+which `../run.rs` reads: its cores go beside its work for the
+launcher it goes through on the machine it names, and its taints
+in its work. An act, or an ask of a run laid before, that says
+either is refused.

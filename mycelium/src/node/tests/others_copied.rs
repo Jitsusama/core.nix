@@ -37,6 +37,79 @@ fn names(machines: &[facts::Machine]) -> Vec<&str> {
     machines.iter().map(|one| one.name.as_str()).collect()
 }
 
+/// How many machines tell skiff's node of a carry, in the cases of
+/// what its carries cost it to read.
+const TELLERS: usize = 12;
+
+/// Keeps in `store` a row for each of [`TELLERS`] machines and a carry
+/// each told skiff's node of, ordered now, and a row for three more
+/// that told it of none. The names of those that told.
+fn tellers(store: &Folders) -> Vec<String> {
+    let at = jiff::Timestamp::now().to_string();
+    for told_none in ["gull", "heron", "wren"] {
+        said(store, told_none, None);
+    }
+    let teller = |n: usize| {
+        let name = format!("tern-{n:02}");
+        said(store, &name, None);
+        let told = json!({
+            "at": at, "by": "QN3P7B", "session": format!("s-{n:02}"), "address": "QN3P7B",
+            "quest": "QEST-20261115-HARBOR", "from": name, "to": "skiff",
+            "why": "it needs the camera", "left": true,
+        });
+        (store.put_told_carries(&name, &[told])).expect("what it told is kept");
+        name
+    };
+    (0..TELLERS).map(teller).collect()
+}
+
+// A node listed every other machine anew for each machine that told
+// it of a carry, to ask whether a link carries that one, at every
+// build of its carries: a quarter of what one node spent on all its
+// records, by a profile of it.
+#[tokio::test]
+async fn a_build_of_the_carries_copies_the_row_of_each_that_told_one_once() {
+    let (dir, store, _claims) = store();
+    let told = tellers(&store);
+    let shared = skiff_over(dir.path(), store.clone());
+
+    let copied = COPIED.get();
+    let carries = shared.carry_records();
+    assert_eq!(
+        carries.len(),
+        told.len(),
+        "the carry each told of is shown, its link standing"
+    );
+    assert_eq!(
+        COPIED.get() - copied,
+        told.len(),
+        "and the row of each is copied once, and no row of one that told none"
+    );
+}
+
+// The minute's telling of the carries asks the same of each machine
+// that told one, to let go of what one no link carried for a day
+// told.
+#[tokio::test]
+async fn a_telling_of_the_carries_copies_the_row_of_each_that_told_one_once() {
+    let (dir, store, _claims) = store();
+    let told = tellers(&store);
+    let shared = skiff_over(dir.path(), store.clone());
+
+    let copied = COPIED.get();
+    shared.tell_carries();
+    assert_eq!(
+        store.told_carries().len(),
+        told.len(),
+        "what each told stands, its link standing"
+    );
+    assert_eq!(
+        COPIED.get() - copied,
+        told.len(),
+        "and the row of each is copied once, and no row of one that told none"
+    );
+}
+
 // K205V7's read of home's node, 16 December: its store kept 216
 // rows and it served 36 of them, and every ask for the others
 // copied all 216 to drop 180.

@@ -12,6 +12,10 @@
 //! A part is made by the module that knows it (`PARTS`). One with
 //! nothing read of it yet says "…", the kit's word for not read yet,
 //! so its row keeps its place and the eight stay eight.
+//!
+//! The seven are made once a realm (`parts`), of one reading of it
+//! (surveyed.rs's `surveying`), so Home's row, made every few seconds
+//! while the launcher is shut, reads the realm once for all of them.
 
 use serde_json::{Value, json};
 
@@ -19,6 +23,7 @@ use crate::ready::{self, Made};
 use crate::realm::{Cell, Realm};
 use crate::said::fill;
 use crate::standing::Standing;
+use crate::survey::Survey;
 use crate::tally::Tally;
 use crate::{cell_row, cells_place, clock, surveyed};
 
@@ -46,7 +51,7 @@ const DAY_MS: i64 = 86_400_000;
 /// draws, and the facts it gives its own drawer and Home's. A mark or a
 /// role here is said only where it isn't the part's usual one, as
 /// Health's are while something is wrong.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
     pub side: Vec<Value>,
     pub graph: Option<Value>,
@@ -61,13 +66,13 @@ pub struct Part {
 
 /// A part as the top lists it: its row's id, the vocabulary's id of its
 /// name and mark under `agents`, the place it steps in to, its usual
-/// role, and what makes it.
+/// role, and what makes it of the realm and the seven's one reading.
 struct Listed {
     id: &'static str,
     word: &'static str,
     to: &'static str,
     hue: &'static str,
-    of: fn(&Realm) -> Part,
+    of: fn(&Realm, &Survey) -> Part,
 }
 
 /// The seven parts, in the one order every level of the mycelium keeps.
@@ -77,7 +82,7 @@ const PARTS: [Listed; 7] = [
         word: "cells",
         to: cells_place::PLACE,
         hue: "program",
-        of: cells,
+        of: |realm, _| cells(realm),
     },
     Listed {
         id: "networks",
@@ -98,7 +103,7 @@ const PARTS: [Listed; 7] = [
         word: "spend",
         to: "spend",
         hue: "program",
-        of: spend,
+        of: |realm, _| spend(realm),
     },
     Listed {
         id: "footprint",
@@ -119,9 +124,16 @@ const PARTS: [Listed; 7] = [
         word: "landed",
         to: "landed",
         hue: "program",
-        of: landed,
+        of: |realm, _| landed(realm),
     },
 ];
+
+/// The seven parts as `realm` has them, in the order of `PARTS`: made
+/// when first asked for and kept while the realm stands (realm.rs).
+fn parts<'a>(realm: &'a Realm) -> &'a [Part] {
+    let made = |survey: &Survey| PARTS.iter().map(|part| (part.of)(realm, survey)).collect();
+    realm.top(|| surveyed::surveying(realm, made))
+}
 
 /// Start New Work, the eighth row: an act, so it says nothing at its
 /// right and only steps in.
@@ -288,7 +300,7 @@ fn landed(realm: &Realm) -> Part {
 }
 
 /// The row of the part `listed`, as `part` has it.
-fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
+fn row(realm: &Realm, listed: &Listed, part: &Part) -> Value {
     let words = &realm.inputs.words;
     let mut row = json!({
         "key": ready::key(PLACE, listed.id),
@@ -302,14 +314,14 @@ fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
         "acts": [cells_place::step(listed.to)],
     });
     // A drawer only where it says more than the row does.
-    if drawn(realm, listed, &part).is_some() {
+    if drawn(realm, listed, part).is_some() {
         row["drawer"] = json!(format!("{DRAWER}{}", listed.id));
         if let Some(acts) = row["acts"].as_array_mut() {
             acts.push(json!({"key": "verb:details", "step": "drawer"}));
         }
     }
-    if let Some(graph) = part.graph {
-        row["graph"] = graph;
+    if let Some(graph) = &part.graph {
+        row["graph"] = graph.clone();
     }
     row
 }
@@ -332,7 +344,8 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     let words = &realm.inputs.words;
     let mut rows: Vec<Value> = PARTS
         .iter()
-        .map(|listed| row(realm, listed, (listed.of)(realm)))
+        .zip(parts(realm))
+        .map(|(listed, part)| row(realm, listed, part))
         .collect();
     let (id, word) = START;
     rows.push(json!({
@@ -364,7 +377,6 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     let words = &realm.inputs.words;
     let tally = Tally::of(realm.cells());
     let moving = tally.moving_of(&words.agents);
-    let parts: Vec<Part> = PARTS.iter().map(|listed| (listed.of)(realm)).collect();
     // Today's dollars are the agents' own, every pi session's together
     // as spend-watch sums them (`agentsToday`), and never the day's
     // whole AI spend, which AI Spend's row says inside: beside how many
@@ -395,7 +407,8 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
         .collect();
     side.push(json!({"said": moving, "keep": 1}));
     side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
-    let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
+    let facts = parts(realm).iter().flat_map(|part| part.facts.iter());
+    let facts: Vec<Value> = facts.cloned().collect();
     // Its line is what it last said; while the node doesn't answer its
     // side leads with that, so Home says first that the rest is old.
     let said = Tally::said(&side);
@@ -481,9 +494,9 @@ fn drawn(realm: &Realm, listed: &Listed, part: &Part) -> Option<Vec<Value>> {
 /// The drawer of the part `id`, where it says more than its row.
 pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
     let words = &realm.inputs.words;
-    let listed = PARTS.iter().find(|listed| listed.id == id)?;
-    let part = (listed.of)(realm);
-    let facts = drawn(realm, listed, &part)?;
+    let at = PARTS.iter().position(|listed| listed.id == id)?;
+    let (listed, part) = (&PARTS[at], parts(realm).get(at)?);
+    let facts = drawn(realm, listed, part)?;
     let mut drawer = json!({"title": words.names.word(listed.word), "facts": facts});
     if !part.nerd.is_empty() {
         drawer["nerd"] = json!(part.nerd);
@@ -496,6 +509,10 @@ pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
     }
     Some(json!({"key": format!("{DRAWER}{id}"), "kind": "drawer", "drawer": drawer}))
 }
+
+#[cfg(test)]
+#[path = "mycelium_once_tests.rs"]
+mod once_tests;
 
 #[cfg(test)]
 mod tests {

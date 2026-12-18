@@ -10,65 +10,11 @@
  * never was, and nothing of where it went or whom to ask in its place.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
+import { cellOn, hypha } from "./support/known-cell.ts";
 import { fixture, goneFrom, send, startSession } from "./support/mesh.ts";
-
-/** The hypha an address is the tag of, as its record lies in the folder. */
-function hypha(
-	id: string,
-	over: { status?: string; machine?: string; title?: string } = {},
-) {
-	const sessions =
-		over.machine === undefined
-			? []
-			: [
-					"sessions:",
-					"  - id: 01a240a3-81ec-77c3-9fe3-870ec8cb498c",
-					"    started: 2026-12-17T09:00:00.000Z",
-					"    status: detached",
-					"    process:",
-					`      hostId: ${over.machine}`,
-					"      pid: 2",
-					"      startToken: Thu Dec 17 09:00:00 2026",
-				];
-	mkdirSync(join(fixture.paths.quests, id), { recursive: true });
-	writeFileSync(
-		join(fixture.paths.quests, id, "README.md"),
-		[
-			"---",
-			`id: ${id}`,
-			"kind: quest",
-			"parent: null",
-			`status: ${over.status ?? "active"}`,
-			"priority: active",
-			"rank: 1",
-			"started: 2026-12-17",
-			"updated: 2026-12-17",
-			...sessions,
-			"---",
-			`# ${over.title ?? "Count the Sends Refused"}`,
-			"",
-		].join("\n"),
-	);
-}
-
-/** A live cell on a hypha, as its presence says it. */
-function cellOn(quest: string, address: string) {
-	createPresences(join(fixture.paths.mesh, "presence")).publish({
-		session: `session-${address}`,
-		addresses: [address],
-		groups: [],
-		quest,
-		worksOn: "",
-		owns: [],
-		busy: false,
-		at: new Date().toISOString(),
-	});
-}
 
 const written = () =>
 	folderTransport(join(fixture.paths.mesh, "messages")).ids();

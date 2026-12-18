@@ -232,6 +232,26 @@ filled them was runs that told nobody anything new.
   it runs there runs as the account that asked, so it goes only on a
   machine whose every session is trusted with that account, never one a
   person's things rest on.
+- A machine that holds sessions evaluates no changed-checks run. One that
+  builds for itself was taken to be one nobody works at, and a machine in
+  the cloud holds sessions all the same: on 2026-12-18 two sessions' runs
+  evaluating at once, at 15.8 and 19.9 processors, took one holding 74
+  sessions to a load of 99.5. Such a machine says so
+  (`jitsusama.nix-offload.holdsSessions`, or by hand `nix-offload/holds-sessions`
+  in XDG's config folder, JSON naming `unless` and `says`), and then every
+  `nix-offload there --changed` asked on it, a gate, a run that only names
+  and one that would wait its turn alike, ends 75 at once and is told that
+  the machine holds sessions and, last, what `says`: where the machine's
+  runs go. `changed-checks --here` is refused there with 77, and a run
+  that wasn't sent isn't told that `--here` runs it. A pass kept for the
+  commit is still said again, so one earned where the run was taken and
+  laid on the machine is read there. Whether a machine holds sessions
+  changes while it's up, so the file may name marks (`unless`), each a
+  path whose being there says the machine holds none now, as one kept for
+  runs alone and one lent to build each have their own: while any stands
+  the machine's runs are its own again, four at once. `there --takes` says
+  `holds-sessions`, last, while the machine holds them. What it asks of
+  `there --run`, and of `nix-offload there` to build, still runs on it.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
@@ -242,6 +262,21 @@ filled them was runs that told nobody anything new.
   there --run [--copy PATH]... -- COMMAND` runs it in a checkout of the
   tree's commit, with the store paths it needs sent first. On 2026-11-10
   suites run here held Joel's machine at a load of 99 to 229.
+- An agent's cargo never compiles on a machine that says it sends its
+  builds away (`jitsusama.nix-offload.sendsAway`, for one Joel sits at).
+  A dev shell's cargo is `nix-offload cargo` for an agent, and there
+  every subcommand that compiles, a named test, `build`, `run` and a
+  test runner included, goes to a lent builder while one stands, else to
+  the program the machine names, which runs the commit's cargo on a
+  machine elsewhere; with neither, or with the tree uncommitted or its
+  commit unpushed, it's refused with 77, saying why, what puts it right
+  and where the machine says to go. So commit and push first. `nix-offload
+  there --here-when-idle` builds nothing on such a machine either. What
+  must touch that machine's hardware is typed so and says so:
+  `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.
+  On 2026-12-18 an agent's clippy, a crate's 859 tests and its debug
+  builds all ran on such a machine, its lender gone since 4 December,
+  as 495 processor seconds in an hour.
 - Commit before gating. An uncommitted tree's `changed-checks` runs on the
   machine Joel uses, since a builder can only fetch a commit: on
   2026-11-06 one compiled a whole machine's closure there.

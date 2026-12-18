@@ -56,17 +56,17 @@ Programs run beside the repository rather than built into the command:
   adds to it. A file moved to another path reads as one brought,
   what moved out isn't compared with what came in, and a file short
   of the line may grow to it. The one rise it lets through
-  is by a sharper reader the head brings: in a regular Rust file the head
-  leaves as main has it, by the lines that reader names in its check
-  `counts-name-their-lines` and main's doesn't count, each counted once.
-  Whether that reader's names agree with its own count isn't read
+  is by a sharper reader the head brings: in a regular Rust file the
+  head leaves as main has it, by the lines that reader names in its
+  check `counts-name-their-lines` and main's doesn't count, each counted
+  once. Whether that reader's names agree with its own count isn't read
   here: the head's `counts-only-fall` holds its count to its list
   where the repository's gate builds that check, which this yes never
   saw. So it only checks that the lines the reader names beyond
   main's cover the rise.
-  What that reader counts is bounded by the reading a change that loosens
-  the rule waits for before it merges: of its `nix/counts.sh`, of
-  `counts-name-their-lines` and `counts-only-fall` in its
+  What that reader counts is bounded by the reading a change that
+  loosens the rule waits for before it merges: of its `nix/counts.sh`,
+  of `counts-name-their-lines` and `counts-only-fall` in its
   `nix/checks.nix`, and of whatever its
   `flake.nix` and `flake.lock` make of them. To judge a rise, the gate
   builds that check from the head's flake with the nix on the machine it
@@ -102,8 +102,8 @@ Programs run beside the repository rather than built into the command:
   every commit in the range but the `test` ones in a clone of its own,
   runs the added tests there, and fails naming any that pass. It fails
   too, saying why, where it can't judge: a merge in the range, a commit
-  that won't revert cleanly, a tree that won't compile, or a test the run
-  never names. It reads only tests added whole, not tests changed;
+  that won't revert cleanly, a tree that won't compile, or a test the
+  run never names. It reads only tests added whole, not tests changed;
   a test whose function's line alone is new, under a test attribute
   that stands, is one added whole, as git lays a new test over one
   cut beside it, unless the file's patch cuts a test of its name,
@@ -553,8 +553,8 @@ Programs run beside the repository rather than built into the command:
   nowhere is taken as one that stopped running. A test of the
   same name in another module stands in for it. A case built for
   another system alone, and one ignored as it stands, can't be
-  moved by a head this run passes. Known wrong: a case that didn't run on
-  BASE, under a module the build left out there or inside a
+  moved by a head this run passes. Known wrong: a case that didn't run
+  on BASE, under a module the build left out there or inside a
   comment, and arrives running reads as moved and passes here;
   until every test of the head's tree is counted, a writer says
   the count of tests listed at main and at the head.
@@ -584,7 +584,8 @@ Programs run beside the repository rather than built into the command:
   step's test programs ran so, and the step is a red, `BUILT IS
   RED`, where that home stands on the machine, nothing run, where
   no setpriv is on the path, where the kernel says a program ran
-  unbarred, and where fewer ran so than said a result. Known wrong:
+  unbarred, where one read no word of its bar in five reads, and
+  where fewer ran so than said a result. Known wrong:
   red-first's own runs of a case keep the machine's home, and a
   test program that says no line `test result:` is counted by
   nothing, nor is one that says it ran no test, as rustdoc says
@@ -712,6 +713,38 @@ Programs run beside the repository rather than built into the command:
   here says only that the count would not turn the head away: the
   check still judges it.
 
+  THE LEAVE. A head that moves nothing compiled under the crate's
+  folder is let off the library's tests, the command's and the doc
+  tests, by a file of its own, `writers-gate-left.sh`, read from
+  origin's main and run within the gate as the rule and the watch
+  are: twenty-eight such heads in seven hours of 17 December 2026
+  each had the crate built three times over, some 696 seconds on 32
+  cores, for tests none of their files can alter. The whole gate
+  runs where the head moves a Rust file, a `Cargo.toml`, a
+  `Cargo.lock`, a toolchain file, a file under a `.cargo` folder, a
+  `clippy.toml` or a `rustfmt.toml`, a dot before it or none, a
+  Nix file or a file of `nix/`; a file its Rust takes in by
+  `include_str!`, `include_bytes!` or `include!`, or one whose name
+  stands in a Rust file beside such a macro no one line names a
+  path for; a file the dep-info of a build kept under the target
+  folders lists; or nothing at all under the crate's folder, or
+  where git can't say what it moves. Either way one line of the log
+  that opens `left:` says which and why. A head let off has
+  red-first asked and nothing else. The test programs that read a
+  file by its path run in a check `changed-checks` builds before
+  the merge where a file of its source moves: `sources` in
+  `mycelium-passes-clippy`, `written`, `mission_written` and
+  `idle_written` in `mycelium-says-its-pages`; the pages' cases,
+  `protocol-pages-test.sh`, fail where one reads a page and no
+  check runs it. The line `left to the landed run:` above the
+  run's end, said too where the run was asked, names what was
+  neither built nor run: `merge-net ready` takes it in the place of
+  the library's build, the run on the main that holds the merge
+  speaks for those tests, and a red there is one revert by the
+  head's writer. What it can't see: a file a test of the library
+  or the command reads by a path it builds as it runs moves with
+  no test of it run before the merge.
+
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
   Whatever builds that flake's checks for a head builds them, and
@@ -738,6 +771,11 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held.sh`: the writers' gate's held count, asked
   ahead of all that is built, read from origin's main and run
   within the gate as the rule is: it is no program of its own
+- `writers-gate-left.sh`: the writers' gate's leave of a head that
+  moves nothing compiled, which says whether the tests are built
+  and run whole and runs red-first alone where they aren't,
+  read from origin's main and run within the gate as the rule is:
+  it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
@@ -776,6 +814,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held-test.sh`: its cases of the held count, with a
   stand-in for the program that counts and a nix that says a
   tree's figures as its file holds them, run beside them
+- `writers-gate-left-test.sh`: its cases of the leave, each head
+  moving one kind of file and cargo's stand-in keeping what it was
+  asked, run beside them
 - `writers-gate-format-test.sh`: its cases of what it asks of Rust's
   layout ahead of a build, the head's own `rust-is-formatted.sh` a
   stand-in that says and ends as a case orders, run beside them
@@ -809,9 +850,9 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
   no head lengthen, a code file past 800 lines, and for the comments
   naming a day it lets no head add, run beside them
-- `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
-  git's settings, the checks kept as passed and `expect`; it sets
-  aside what a shell holds of a repository, as `red-first-test.sh`
+- `gate-test-kit.sh`: what the suites share, sourced by each: their
+  folder, git's settings, the checks kept as passed and `expect`; it
+  sets aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
 - `crate-under-kit.sh`: what each suite here needs to ask its cases
   of a crate that lies under a folder of a larger repository, where
@@ -824,9 +865,9 @@ Programs run beside the repository rather than built into the command:
   it cuts the protocol as one page into a `PROTOCOL.md` that lists its
   pages and a page for each subject under `protocol/`, The Socket's
   parts and Coming Next's each a page under a folder of its own, each
-  link written to reach what it reached; as `join FOLDER` it says the one
-  page those make again, byte for byte; as `links FOLDER` it says each
-  link of theirs that reaches nothing, and each page laid but not
+  link written to reach what it reached; as `join FOLDER` it says the
+  one page those make again, byte for byte; as `links FOLDER` it says
+  each link of theirs that reaches nothing, and each page laid but not
   listed or listed but not laid. A writer cuts again, after joining,
   only to move a part between pages; its opening comment says the rest
 - `protocol-pages-test.sh`: its cases, over the crate's own pages and a
@@ -874,8 +915,8 @@ of a train's 32 minutes, rustc building the crate and every test in
 release twice, while the tests themselves ran in two; the same tests
 in a debug build took under six. The release tests have since been
 built in a profile of their own (nix/checks.nix), and the three checks
-together still took 15 to 17 minutes that day on a machine building a tip
-beside them, against 8 to 10 for the twelve a merge then waited for.
+together still took 15 to 17 minutes that day on a machine building a
+tip beside them, against 8 to 10 for the twelve a merge then waited for.
 Nor does a merge wait any longer for the tests in a debug build: on 7
 December 2026 the trains ended, each writer merging its own change,
 and twelve checks of 12 to 13 minutes at a tip that must hold main as
@@ -886,8 +927,8 @@ clippy's check also runs the command's own tests, those in src/main.rs
 (nix/checks.nix says what landed green without them, and why they have
 no name of their own here), so a red `mycelium-passes-clippy` is
 clippy's or those tests', its last lines saying which; alone and cold
-on a shared machine that day the check took 209 seconds with them and 206
-without. Since 9 December 2026 it runs tests/sources/ with them, the
+on a shared machine that day the check took 209 seconds with them and
+206 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more.
 tests/written.rs, those that read PROTOCOL.md against what the crate
 makes public, tests/mission_written.rs,

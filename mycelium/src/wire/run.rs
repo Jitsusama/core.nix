@@ -1,6 +1,7 @@
 //! A command to run on a machine, and where, as it is asked of a
 //! node.
 
+use std::num::{NonZeroU16, NonZeroU32};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -140,4 +141,35 @@ pub struct Run {
     /// command: an older node or end reads past it and runs nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ran: Option<Box<OfLaid>>,
+    /// The cores it said it needs, where it said some: written by
+    /// the node that asks it of the machine chosen for it, as the
+    /// need itself goes no further ([`Work::asked_there`]), or said
+    /// at a worker socket. The machine it runs on reads it only to
+    /// tell the launcher a worker machine beside's run goes through
+    /// ([`crate::declared::launcher_beside`]), and neither places nor
+    /// refuses by it. Left out where it said none, so a run is read
+    /// as it was, and a node or an end from before the word reads
+    /// past it and tells its launcher nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cores: Option<Cores>,
+}
+
+/// The cores a run says beside its work: a whole number above none,
+/// as a need for cores is. It is kept in two bytes, so a run's frame
+/// is no larger for it, and a count past what those hold is kept as
+/// the most they hold, which is more cores than a machine has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "NonZeroU32", into = "NonZeroU32")]
+pub struct Cores(NonZeroU16);
+
+impl From<NonZeroU32> for Cores {
+    fn from(cores: NonZeroU32) -> Self {
+        Self(NonZeroU16::try_from(cores).unwrap_or(NonZeroU16::MAX))
+    }
+}
+
+impl From<Cores> for NonZeroU32 {
+    fn from(Cores(cores): Cores) -> Self {
+        cores.into()
+    }
 }

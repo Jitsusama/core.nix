@@ -32,6 +32,7 @@ use crate::door::Door;
 use crate::files::{self, Found};
 use crate::page::{self, Opened};
 use crate::proof::{self, Proof};
+use crate::turn::Turned;
 use crate::upstream::Upstreams;
 
 /// The most a request's head may hold.
@@ -45,6 +46,12 @@ const UNFRAMED: (&str, &str) = ("Content-Security-Policy", "frame-ancestors 'non
 
 /// How long a request may take to arrive whole.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// How much of what a page says a feed reads at once. A page says a line
+/// at a time, a talk's words the longest, and tungstenite zeroes this
+/// much before each read, 128 KiB where it isn't told: the least it
+/// names as fit for many connections that read little.
+const READ_AT_ONCE: usize = 4 * 1024;
 
 /// How long a request the machine gave no thread for may take to begin
 /// to arrive, before it is answered unread: it is waited for on the
@@ -289,7 +296,14 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             Err(refused)
         }
     };
-    if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
+    // The handshake is read as the page's feed will be (turn.rs), with
+    // the time a request has to arrive in. A machine with no socket to
+    // wake the feed by is one out of descriptors, which can't answer.
+    let Ok((stream, to, owed)) = Turned::new(asker.stream, PATIENCE) else {
+        return;
+    };
+    let reads = tungstenite::protocol::WebSocketConfig::default().read_buffer_size(READ_AT_ONCE);
+    if let Ok(socket) = tungstenite::accept_hdr_with_config(stream, admitted, Some(reads)) {
         let acting = door.origin().filter(|_| elsewhere);
         // The launcher's daemon's feed says what he said to each session
         // and what it said back: a page that may not act reads none of
@@ -306,7 +320,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             prove,
             origin: said,
         };
-        page::serve(socket, &opened, &server.upstreams);
+        page::serve(socket, (to, owed), &opened, &server.upstreams);
     }
 }
 

@@ -17,7 +17,7 @@
   # source for it as modules/quickshell/home.nix hands one, and finds
   # screenshots by their words (Taken.qml), asking a stand-in for the
   # screen-text daemon (tests/desktop/stand-ins/stand-in-screen-text.py) over one
-  # connection made on the first search and let go at rest, each text once, the
+  # connection made ahead of a search or on the first and let go at rest, each text once, the
   # last few kept, none for fewer than three letters, a ragged line given as one
   # short one, and finds a few thousand files by name, newest first, as Recent
   # does should the programs daemon not search, as

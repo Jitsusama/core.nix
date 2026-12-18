@@ -210,9 +210,10 @@ logged() {
     failed=1
   fi
 }
-# Main's rule of a head's address, its watch of a step of tests and
-# its held count, which the run reads from origin's main: the copies
-# beside this file, staged for the commit after.
+# Main's rule of a head's address, its watch of a step of tests, its
+# held count and its leave of a head that moves nothing compiled,
+# which the run reads from origin's main: the copies beside this
+# file, staged for the commit after.
 rule_beside=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/writers-gate-address.sh
 watch_beside=${rule_beside%/*}/writers-gate-watched.sh
 rule_laid() {
@@ -220,12 +221,13 @@ rule_laid() {
   cp "${rule_beside}" scripts/writers-gate-address.sh
   cp "${watch_beside}" scripts/writers-gate-watched.sh
   cp "${watch_beside%-watched.sh}-held.sh" scripts/writers-gate-held.sh
+  cp "${watch_beside%-watched.sh}-left.sh" scripts/writers-gate-left.sh
   git add scripts/writers-gate-address.sh scripts/writers-gate-watched.sh \
-    scripts/writers-gate-held.sh
+    scripts/writers-gate-held.sh scripts/writers-gate-left.sh
 }
 # A repository made at the folder named and entered, its main holding
 # twenty commits, each under the kit's address, the first laying
-# those three and the rest changing nothing: as many as the run asks
+# those four and the rest changing nothing: as many as the run asks
 # for before it tells which address main bears, so a case's own
 # commits are judged by it.
 seasoned_at() {

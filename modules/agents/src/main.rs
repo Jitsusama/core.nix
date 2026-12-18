@@ -405,8 +405,15 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
         let (node, to) = (node.to_owned(), to.clone());
         thread::spawn(move || {
             let now = u128::try_from(ms).unwrap_or(0);
+            // One for a session this machine only hears of goes by
+            // the node's interface, as its press did (wants/relayed.rs).
+            let afar = wants::relayed::of(&give.record).is_some();
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
+                Ok(steer) if afar => {
+                    let steer = wants::relayed::asked_on(steer, give.surface);
+                    unreached::gave_afar(&acts::done(Ok(steer), &node))
+                }
                 Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));
@@ -543,7 +550,7 @@ fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> I
         kept: Kept::read(&paths.kept),
         missions: agents::delivered::Kept::beside(&paths.orchestrators),
         home: std::env::var("HOME").unwrap_or_default(),
-        read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
+        read: Reading::starting(&paths.landed, &paths.shells, clock::now_ms()),
         arrangement: Arrangement::read(&paths.arrangement)
             .unwrap_or_else(|| Arrangement::from_shell(&paths.shells)),
         portals_open: std::env::var_os("XDG_RUNTIME_DIR")

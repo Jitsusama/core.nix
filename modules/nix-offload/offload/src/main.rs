@@ -166,6 +166,7 @@
 
 mod archived;
 mod asking;
+mod away;
 mod busy;
 mod cargo;
 mod carry;
@@ -1384,20 +1385,29 @@ fn fallback_for<'a>(fallbacks: &[(&PathBuf, &'a PathBuf)], dir: &Path) -> Option
         .map(|(_, to)| to.as_path())
 }
 
+/// What this `there` takes, said a word a line, so a caller can tell it
+/// from an older one, which refuses the flag with 64.
+fn says_what_it_takes() {
+    println!("{}", there::TAKES.join("\n"));
+    // Not a thing it takes but where what it takes runs, which
+    // changed-checks reads so a run turned away here isn't told that
+    // `--here` runs it on this machine, outside its four turns.
+    if builds_itself() {
+        println!("{}", there::BUILDS_ITSELF);
+    }
+    // Nor a thing it takes: where it evaluates no changed-checks run at
+    // all, so changed-checks runs none there for `--here`.
+    if holds_sessions().is_some() {
+        println!("{}", there::HOLDS_SESSIONS);
+    }
+}
+
 fn there(arguments: &[String]) -> Result<(), Failure> {
     if let Some(failure) = marked(arguments) {
         return Err(failure);
     }
-    // What this `there` takes, a word each, so a caller can tell it from
-    // an older one, which refuses the flag with 64.
     if arguments == ["--takes"] {
-        println!("{}", there::TAKES.join("\n"));
-        // Not a thing it takes but where what it takes runs, which
-        // changed-checks reads so a run turned away here isn't told that
-        // `--here` runs it on this machine, outside its four turns.
-        if builds_itself() {
-            println!("{}", there::BUILDS_ITSELF);
-        }
+        says_what_it_takes();
         return Ok(());
     }
     let (waiting, arguments) = waiting_for(arguments);
@@ -1426,6 +1436,8 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // every build its tools ask would say again.
     let asked = if builds_itself() {
         asked.unsent_here()
+    } else if sends_away().is_some() {
+        asked.never_idle_here()
     } else {
         asked
     };
@@ -3543,7 +3555,10 @@ impl Sent<'_> {
 
     /// Where `there --changed` runs, or none when nowhere did: here, on a
     /// machine that builds for itself, which sends nothing away
-    /// (`changed/itself.rs`), and else away, as `away` has it.
+    /// (`changed/itself.rs`), and else away, as `away` has it. Such a
+    /// machine that holds sessions runs it nowhere, saying where the
+    /// machine sends it (`changed/sessions.rs`): it sends nothing
+    /// away, and evaluates nothing beside them.
     fn somewhere(
         &self,
         arguments: &[String],
@@ -3552,6 +3567,10 @@ impl Sent<'_> {
         vm_apart: bool,
     ) -> Option<Finished> {
         if builds_itself() {
+            if let Some(held) = holds_sessions() {
+                eprintln!("nix-offload: {}", held.turns_away());
+                return None;
+            }
             return self.here(arguments);
         }
         self.away(arguments, lenders, vm, vm_apart)
@@ -5467,6 +5486,20 @@ const NO_STATE: &str = "neither XDG_STATE_HOME nor HOME is an absolute path, so 
 /// folder says nothing.
 fn builds_itself() -> bool {
     gate::config().is_some_and(|config| changed::itself::builds_itself(&config))
+}
+
+/// What this machine says of holding sessions, as its own file under
+/// XDG's config folder says (`changed/sessions.rs`), or nothing where it
+/// doesn't say so, holds none now or has no such folder.
+fn holds_sessions() -> Option<changed::sessions::Held> {
+    gate::config().and_then(|config| changed::sessions::holds_sessions(&config))
+}
+
+/// What this machine says of sending its builds away, as its own file
+/// under XDG's config folder says (`away.rs`), or nothing where it
+/// doesn't say so or has no such folder.
+pub fn sends_away() -> Option<away::Away> {
+    gate::config().and_then(|config| away::sends_away(&config))
 }
 
 #[cfg(test)]

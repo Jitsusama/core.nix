@@ -7,8 +7,10 @@
   sender; and a notice read where it came from closes, saying where it was read, while one read
   here stays open; and one from a conversation with one
   open takes its place, folding it, read, and saying how many came in all; and a chat
-  program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
-  known, a reply in a thread he follows being kept and counted the same with no sound; and one
+  program's notice chimes only where it's to Joel, a direct message, a mention, a reminder
+  that came due or a shape not known, each of that last left for the journal by its id,
+  held or not, and no other program's, a
+  reply in a thread he follows being kept and counted the same with no sound; and one
   from a channel he hears every message of is asked of its daemon, a reply, an error, silence
   or no daemon judging it such a reply and raising it, unless read; and one read as such a reply
   from any other channel is asked of too, unless it holds no word to tell it by, a post there
@@ -42,9 +44,20 @@
   next to him within half an hour making no sound and lying for him from its own coming
   until he reads it or puts its card away, the first past the half hour knocking again, one
   after notices were held knocking where none of the run had, a thread that only lay knocking
-  at the first to him, a critical one knocking whatever lies unread, his safe word's stop, a
-  meeting's start and one of a shape not known marked by nothing, an answer that would knock
+  at the first to him, a critical one knocking whatever lies unread,
+  his safe word's stop, a meeting's start, a reminder that came due, a mention the program
+  says in its own title and one of a shape not known marked by nothing, each of those two
+  knocking however soon after the last, what the shell's word marked left for the journal
+  by the id it named, an answer that would knock
   held to the same one knock and raising nothing that knocks or was kept quiet already, and
   each kept quiet or let knock past the half hour left for the journal by its id with how
-  long since the knock
+  long since the knock; and a burst of changes that holds an arrival is kept before any watch
+  is told of it, while what Joel does with a notice already kept, or its sender taking it back,
+  is told first and kept after, so the row he pressed doesn't wait on the disk, what's handed
+  while the history is being written being written once, the newest, nothing written where
+  nothing kept changed, and one let go still let go after a restart once it was kept; and
+  each change hands the watches the records it moved and the keys that went and no others,
+  one let go among a history past both pages its own record and rows, one read the row each
+  page lets go and the counts beside, a change that moves nothing none, and one a day done
+  with its record's going, the rows no watch is served mended by the same moves
 ''

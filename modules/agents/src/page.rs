@@ -334,14 +334,16 @@ pub fn unspent(spoken: &Spoken, seen: SpendSeen) -> Vec<Value> {
 
 /// AI Spend's figures on the page at `place`: the costliest of `spent`
 /// (`Survey::costliest`), each cell by what it spent today, a floor
-/// where `book` says its today is short of its address's, as its own
-/// page does.
+/// where `book` says its today is short of its address's, or says no
+/// figure of it, the amount being what its own harness counts, as its
+/// own page does.
 #[must_use]
 pub fn spenders(place: &str, spent: &[(&Cell, f64, bool)], book: &Book) -> Vec<Row> {
     let parent = ready::key(place, "spend");
     let rows = spent.iter().take(COSTLIEST).map(|(cell, cost, estimated)| {
         let mut cost = maybe_about(dollars(*cost), *estimated);
-        if book.short(cell.session, "today") {
+        let own = book.unread(cell.session, "today");
+        if own || book.short(cell.session, "today") {
             cost = cell_spend::floored(&cost);
         }
         let id = format!("spend:cell:{}", cell.address);
@@ -477,7 +479,7 @@ mod tests {
     #[test]
     fn a_figure_that_waits_says_the_mark_and_why_in_its_drawer() {
         let spoken = crate::spoken::spoken();
-        let why = "nothing reads it yet";
+        let why = "its machine's node is older than this figure";
         let row = waiting(
             &spoken,
             "machine/heron",

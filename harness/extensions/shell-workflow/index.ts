@@ -43,6 +43,12 @@ import { sessionCwd, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging.ts";
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
+import {
+	begunAs,
+	begunHere,
+	settleBegun,
+	wayBack,
+} from "../../lib/internal/fence/fence-begun.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
 import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
@@ -59,6 +65,7 @@ import {
 } from "../../lib/internal/fence/fence-log.ts";
 import { macFenceSaid } from "../../lib/internal/fence/fence-mac-command.ts";
 import {
+	endedOn,
 	routedKeep,
 	routedReadOnly,
 } from "../../lib/internal/fence/fence-route.ts";
@@ -139,6 +146,21 @@ function listByIdOnce(session: string): void {
 	}
 }
 
+/**
+ * List how this session was begun under its id, where its start was
+ * listed under its hypha (fence-begun.ts), and answer what a refusal
+ * in it ends on where it was begun `fenced` by default.
+ */
+function settledBack(fenced: boolean, session: string): string | undefined {
+	try {
+		settleBegun(process.env, session);
+	} catch {
+		// Unsettled, its start stays listed under its hypha, where the
+		// next start there reads it: this session runs as it began.
+	}
+	return fenced ? wayBack(begunAs(session)) : undefined;
+}
+
 /** The refusals a fenced bash call's output is routed for. */
 type RoutedRefusal =
 	| "packed-refs"
@@ -157,12 +179,14 @@ type RoutedRefusal =
  * keep its pass, or where a write met a read-only mount
  * (`fence/fence-route.ts`), or where direnv refused an `.envrc`
  * (`fence/fence-direnv.ts`), counted in the
- * system's log; nothing, for any other call.
+ * system's log; nothing, for any other call. In a session begun fenced
+ * by default it ends on the way `back` to none (fence-begun.ts).
  */
 function routeRefused(
 	event: ToolResultEvent,
 	logger: string | undefined,
 	session: string,
+	back?: string,
 ): Pick<ToolResultEvent, "content" | "structuredContent"> | undefined {
 	if (event.toolName !== "bash") return undefined;
 	const counted =
@@ -180,7 +204,10 @@ function routeRefused(
 		routedReadOnly(event.content, counted("read-only", "bash"));
 	// The structured result codemode reads is kept, its output as it was said.
 	return content
-		? { content, structuredContent: event.structuredContent }
+		? {
+				content: back ? endedOn(content, back) : content,
+				structuredContent: event.structuredContent,
+			}
 		: undefined;
 }
 
@@ -237,6 +264,10 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// With sudo's road out of the fence, which only this bash takes, and
 	// only where the machine's image allows it (fence-sudo.ts).
 	const sandbox = sessionsSudo(sandboxFor());
+	// What a refusal ends on where an agent's start began this session
+	// fenced by default: read as it was started, and again by its id once
+	// it stands.
+	let back = sandbox.kind === "fence" ? wayBack(begunHere()) : undefined;
 	// Said to a host, whose record a mycelium node carrying it reads, once
 	// this shell's bash stands in pi's (as the session starts), and before
 	// each command, which runs only once it is written.
@@ -357,6 +388,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			tell(sandbox.note);
 		}
 		if (sandbox.kind === "fence") listByIdOnce(sessionKeyOf(ctx));
+		back = settledBack(sandbox.kind === "fence", sessionKeyOf(ctx)) ?? back;
 		askTheCloudAhead(sandbox);
 		// What a call kept and nobody took up, a week on, swept once an hour
 		// for the process however many sessions it starts (kept.ts).
@@ -376,7 +408,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	});
 	if (sandbox.kind === "fence")
 		pi.on("tool_result", (event, ctx) =>
-			routeRefused(event, sandbox.logger, sessionKeyOf(ctx)),
+			routeRefused(event, sandbox.logger, sessionKeyOf(ctx), back),
 		);
 
 	pi.registerTool({
@@ -402,6 +434,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				? [
 						`Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. ${ENVIRONMENT_SAID} A \`nix-offload there ...\` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.`,
 						...(sandbox.note ? [sandbox.note] : []),
+						...(back ? [back] : []),
 						// Asked of the road this bash holds, so a session with none,
 						// or on a machine that lacks one of its programs, is told of none.
 						...(sandbox.sudo !== undefined && sudoStands(sandbox.sudo)

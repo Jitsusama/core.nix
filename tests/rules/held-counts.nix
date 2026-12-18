@@ -549,6 +549,10 @@
 # Then merge-net's watch cases said seven more setups once: 37077, held 150 over, 37227.
 # Then the harness's cloud-request, parked-peer, ledger and hand-off cases said their setups
 # once, 197 fewer than the 37202 main had come to: 37005, held 100 over, 37105.
+# Then main came to 37102 by many heads' adds of a few lines each, each under the figure
+# alone, so a head adding 8 passed its gate and failed at its join: held 50 higher, 37155,
+# for the room two heads need to land beside each other; a fold lowers it as before.
+# Then five more of the harness's suites said their setups once: 36843, held 100 over, 36943.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -589,6 +593,25 @@
 # boot three machines and carry a session to reach again, so they are
 # that file's last three: VM tests' lines are held 61 higher, at 51692,
 # what the steps add and no more.
+# The sorter holds each piece of agents' work to a page cache of its own
+# by writing the kernel's memory.high for it, and what that rests on is
+# the kernel's and systemd's doing, which no case of the crate's can
+# show: the kernel holding a reader's cache to that ceiling, the
+# account's manager letting the account write the file for a slice, a
+# scope and a service, a reload laying none again, and the sorter's unit
+# lifting each one at a stop and at a kill. The looks' own logic is in
+# the crate's cases. By the figure's reviewer VM tests' lines are held
+# 255 higher, at 51947, the one file of that test and no more, so the
+# room main had stays what it was.
+# Start Again, Return on a failed start's row in For You, was pressed
+# by no test, and a start whose shell and agents daemon both went before
+# any answer had no end. Each is shown only where a real shell is
+# started again under systemd beside a real agents daemon, its socket
+# and a node that has fallen silent, which is a desktop in a machine:
+# by the figure's reviewer VM tests' lines are held 99 higher, at 52046,
+# what jitsusama/start-again-is-pressed adds to the one file
+# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
+# more, so the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -603,9 +626,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37105;
+    duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 51692;
+    vm-test-lines = 52046;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

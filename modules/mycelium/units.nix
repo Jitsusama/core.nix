@@ -20,7 +20,7 @@ let
     MYCELIUM_BOOT_BEGINS_NONE = "1";
   };
   # Where the machine says its sessions' harness keeps its work
-  # (harness-state.nix's `harnessState`), the folder as it was written. A
+  # (harness/state.nix's `harnessState`), the folder as it was written. A
   # machine that says none names the variable nowhere, and a node told
   # nothing reads its own account's state home, as before the word.
   harnessKeeps = lib.optionalAttrs (config.jitsusama.mycelium.harnessState != null) {

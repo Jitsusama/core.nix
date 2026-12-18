@@ -66,7 +66,7 @@ use serde::de::{Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
 
 use super::changes::{self, Fields, Said};
-use super::{Sense, Unit};
+use super::{Sense, Unit, range};
 
 /// The most sources a table says: twice the seven a receptor counts
 /// for and `changes` beside them, so a table written by hand never
@@ -102,7 +102,7 @@ const LONGEST_TIME: usize = 30;
 /// What one field may hold: a kind of this build's, or one word of a
 /// list the table gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     /// A number or its digits, below a thousand million.
     Count,
     /// A time, held to the second.
@@ -136,7 +136,7 @@ impl Kind {
     /// a term ([`is_value`](super::is_value)), so a sense can name it
     /// and it rests as it was told: a time before the year 0 opens
     /// with `-`, and is none.
-    fn held(&self, value: &Value) -> Option<String> {
+    pub(super) fn held(&self, value: &Value) -> Option<String> {
         let held = match self {
             Self::Count => {
                 let count = match value {
@@ -363,7 +363,7 @@ impl Sources {
     /// a level that is neither `id`, `stamp`, `name` nor a list of
     /// words; when
     /// it has no field or more than [`MOST_FIELDS`], a field not named
-    /// as a term's key is, named `on` or twice, or one whose kind this
+    /// as a term's key is, named `on`, `into` or twice, or one whose kind this
     /// build has none of; when a list holds no word, more than
     /// [`MOST_WORDS`], or what is no word; or when `stays` is no such
     /// list, or holds a word no first part of a shape of its source
@@ -439,18 +439,23 @@ impl Sources {
     }
 
     /// What `line`, one a reader of `source` said, holds: the unit and
-    /// each field as it is held. It never ends: nothing of a said
-    /// source is over.
+    /// each field as it is held, with why each field the source has none
+    /// of was left out. Such a field's value is neither held nor said
+    /// back, so a reader may say a field before every machine's table
+    /// names it, and a machine whose table is older keeps the rest. It
+    /// never ends: nothing of a said source is over.
     ///
     /// # Errors
     ///
     /// When the table says no such source; when the line is no object
     /// of `unit` and `fields` alone, or is its reader's word that it
     /// couldn't read the unit, an object holding `refused`; when its
-    /// unit is none of the source's shapes, whole; or when a field is
-    /// none of the source's or holds what its kind may not. Why names
-    /// the source and the field and never says a value back.
-    pub fn said(&self, source: &str, line: &Value) -> Result<Said, String> {
+    /// unit is none of the source's shapes, whole; when a field the
+    /// source has holds what its kind may not, which makes the whole
+    /// line suspect; or when every field it said is none of the
+    /// source's, so nothing of it is left to hold. Why names the source
+    /// and the field and never says a value back.
+    pub fn said(&self, source: &str, line: &Value) -> Result<(Said, Vec<String>), String> {
         let Some(shaped) = self.said.get(source) else {
             return Err("this machine's table says no such source".to_owned());
         };
@@ -481,21 +486,30 @@ impl Sources {
             .get("fields")
             .and_then(Value::as_object)
             .ok_or("a line holds its fields as an object")?;
-        let mut fields = Fields::new();
+        let (mut fields, mut left_out) = (Fields::new(), Vec::new());
         for (field, value) in said {
             let Some(kind) = shaped.fields.get(field) else {
-                return Err(format!("{source} has no field {}", a_key(field)));
+                left_out.push(format!("{source} has no field {}", a_key(field)));
+                continue;
             };
             let held = kind
                 .held(value)
                 .ok_or_else(|| format!("the field {field} of {source} holds {kind}"))?;
             fields.insert(field.clone(), vec![held]);
         }
-        Ok(Said {
+        if fields.is_empty() && !left_out.is_empty() {
+            return Err(left_out.swap_remove(0));
+        }
+        let left_out = left_out
+            .into_iter()
+            .map(|why| format!("{why}, left out"))
+            .collect();
+        let said = Said {
             unit,
             fields,
             ends: false,
-        })
+        };
+        Ok((said, left_out))
     }
 
     /// Whether the source of what `sense` is of can ever answer it,
@@ -508,7 +522,7 @@ impl Sources {
     /// one; when it is above only shapes that hold a name past it,
     /// each told to a sense of that very unit alone; when a term of
     /// it names a field the source has none of; or when no value a
-    /// term names is one its field could hold.
+    /// term names is one its field could hold or be held to.
     #[must_use]
     pub fn answers(&self, sense: &Sense) -> Option<Result<(), String>> {
         let source = sense.unit().source();
@@ -584,14 +598,14 @@ fn answered(source: &str, shaped: &Source, sense: &Sense) -> Result<(), String> 
         let Some(kind) = shaped.fields.get(field) else {
             continue;
         };
+        let (counts, times) = (*kind == Kind::Count, *kind == Kind::Time);
         let could = |value: &String| {
-            kind.held(&Value::from(&value[..]))
-                .is_some_and(|held| held == *value)
+            let held = kind.held(&Value::from(&value[..]));
+            range::could(value, counts, times) || held.is_some_and(|held| held == *value)
         };
         if !values.iter().any(could) {
-            return Err(format!(
-                "the field {field} of {source} holds {kind}, and its term names none it could"
-            ));
+            let of = format!("{field} of {source}");
+            return Err(range::none_could(&of, kind, values, counts || times));
         }
     }
     Ok(())
@@ -633,12 +647,13 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
     let mut kinds = BTreeMap::new();
     for (at, (field, kind)) in fields.into_iter().enumerate() {
         let place = at + 1;
-        if !super::is_key(&field) || field == super::ON {
+        if !super::is_key(&field) || [super::ON, super::INTO].contains(&&field[..]) {
             return Err(format!(
                 "field {place} of {name} is named by none: a field is 1 to {} lowercase letters, \
-                 and not `{}`",
+                 and neither `{}` nor `{}`",
                 super::LONGEST_SOURCE,
-                super::ON
+                super::ON,
+                super::INTO
             ));
         }
         let kind = match &kind {

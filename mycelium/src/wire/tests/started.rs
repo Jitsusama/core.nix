@@ -71,3 +71,31 @@ fn a_start_answered_with_a_starter_word_that_is_no_yes_does_not_read() {
         );
     }
 }
+
+// A link's end asks its node which holds on other machines its book
+// names an address the starter of. The ask and its answer are read
+// as they are written, and an entry of the answer is read past a
+// key this build doesn't know, as a later node may say one.
+#[test]
+fn an_ask_of_the_holds_an_address_started_elsewhere_reads_as_it_is_written() {
+    let asks = json!({"StartedOn": ["OAR001", "oar002"]});
+    let read: crate::wire::Request = serde_json::from_value(asks.clone()).expect("an ask reads");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it writes"),
+        asks,
+        "the ask is written as it was read, each address as it was said"
+    );
+    let holds = json!([
+        {"machine": "tern", "held": "aa000001"},
+        {"machine": "wren", "held": "aa000002"},
+    ]);
+    let mut later = holds.clone();
+    later[0]["since"] = json!(7);
+    let answer = json!({"StartedOn": {"OAR001": later}});
+    let read: crate::wire::Response = serde_json::from_value(answer).expect("an answer reads");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it writes"),
+        json!({"StartedOn": {"OAR001": holds}}),
+        "each hold by its machine and its id, in the order said, the unknown key read past"
+    );
+}

@@ -2,8 +2,10 @@
 //! which a run that builds leaves unbuilt.
 //!
 //! A change to mycelium's crate merges on its writers' gate, which
-//! builds the library at the head and runs its tests there
-//! (`mycelium/scripts/writers-gate.sh`), and on this program's run,
+//! builds the library at the head and runs its tests there, but for
+//! a head that moves nothing compiled, whose tests it leaves to the
+//! run on the merge (`mycelium/scripts/writers-gate.sh`,
+//! `writers-gate-left.sh` beside it), and on this program's run,
 //! which builds the crate again to run those tests. The list
 //! `tools/merge-net/left-to-the-gate.txt` names the checks that do
 //! so, and says what building them cost and what they alone show.
@@ -27,7 +29,8 @@
 //! of the gate, which runs beside it, and of which a lent builder
 //! holds no folder: `merge-net ready` holds the gate's pass, and that
 //! it built the library (`src/ready/writers.rs` there), and the set
-//! laid at each main builds the checks on what merged.
+//! laid at the newest main that moved the crate builds the checks on
+//! what merged.
 //!
 //! A run that builds leaves unbuilt, too, each check main leaves to
 //! the net, whatever the change moves (`left/net.rs`), and, where the
@@ -271,8 +274,9 @@ fn said_left(names: &[&str], commit: &str, head: Option<&str>) -> String {
         },
     );
     format!(
-        "left to the writers' gate: {names}; {moved}, so that gate's run of the library at \
-         {commit} speaks for {spoken} before the merge, and {built} built on the merge after it"
+        "left to the writers' gate: {names}; {moved}, so that gate's run at {commit} speaks \
+         for {spoken} before the merge, by the library's tests or, for a head that moves \
+         nothing compiled, by leaving them to the merge, and {built} built on the merge after it"
     )
 }
 

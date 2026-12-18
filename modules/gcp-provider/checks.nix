@@ -386,7 +386,8 @@ onLinux {
   # it, deleting nothing, for its asker or the person alone, written down
   # in `stops`; its link says a VM stopped or suspended stopped, and one
   # Compute Engine no longer has gone, in mycelium's words and before any
-  # tunnel, saying neither of one it can't ask about, and passes a far
+  # tunnel, saying neither of one it can't ask about and asking nothing
+  # over a master that answers, and passes a far
   # end's same words on marked as the far end's; and its release deletes
   # it (modules/gcp-provider/a-made-machine-is-spot-and-holds-no-account.sh).
   # A stopped place's disks are read at another place only as copies,
@@ -576,7 +577,10 @@ onLinux {
   # is said, or the API answers a read, an ask or the wait on one with
   # anything but what it asked for, it goes by gcloud as it stood and
   # says why in `stops`; a start or stop the cloud took and ended with
-  # an error is never asked of gcloud, and the token is in no file
+  # an error is never asked of gcloud, and the token is in no file. At
+  # the most a start counts by a list asked of the API beside its
+  # reads, or by one kept within ten minutes, and refuses nothing on a
+  # kept one alone; a make counts by gcloud's fresh list always
   # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
   a-start-reaches-the-cloud-by-its-api =
     pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs

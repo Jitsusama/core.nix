@@ -576,3 +576,118 @@ fn only_a_mac_whose_node_fences_no_held_start_lifts_the_fence() {
         "the Mac too old to say it, alone, is refused a held start"
     );
 }
+
+/// Osprey, a Mac whose node fences its held starts and whose fences
+/// each run a command, declaring of pi what `pi_fences_itself` says.
+fn a_mac_declaring_of_pi(pi_fences_itself: bool) -> Machine {
+    const FENCE: &str = "/nix/store/0000-fence/bin/fence";
+    let runs = BTreeMap::from([
+        (Kind::Fence, running(&[FENCE, "--"])),
+        (Kind::Strict, running(&[FENCE, "--strict", "--"])),
+    ]);
+    let mut osprey = named("osprey", tern(Some(runs), Readiness::Ready));
+    osprey.system = Some(MAC.to_owned());
+    // Measured here, so pinned, whichever system runs the test.
+    osprey.fences_held = true;
+    let declared = osprey.declared.as_mut().expect("it declares");
+    declared.pi_fences_itself = pi_fences_itself;
+    osprey
+}
+
+// KP0L6A e02f381b: a Mac whose configuration says pi fences itself
+// starts the agent's own program outside its launcher, told the agent
+// fence, which pi lifts there. Its node says it fences its held
+// starts, so it was placed one, which then ran outside any fence.
+#[test]
+fn a_mac_whose_pi_fences_itself_lifts_the_agent_fence_though_its_node_fences_held_starts() {
+    let osprey = a_mac_declaring_of_pi(true);
+    let wren = named("wren", a_mac_declaring_of_pi(false));
+    let mut skiff = named("skiff", a_mac_declaring_of_pi(true));
+    skiff.system = Some("linux".to_owned());
+    let realm = [osprey, wren, skiff];
+    assert_eq!(
+        refusing(&lifts_fence(Kind::Fence, &realm)),
+        [(
+            "osprey",
+            "osprey refuses: osprey is a Mac, where a fenced session started held would run \
+             outside any fence"
+                .to_owned()
+        )],
+        "the Mac whose pi fences itself, alone, is refused a held start in the agent fence, \
+         in the words a Mac that fences no held start is"
+    );
+    assert!(
+        lifts_fence(Kind::Strict, &realm).is_empty(),
+        "and a strict one is placed there as it was"
+    );
+}
+
+// The start that brings a carried session back is the agent's own
+// program, so a session in the agent fence carried to such a Mac
+// ended where it ran and came back outside any fence.
+#[test]
+fn a_fenced_carry_to_a_mac_whose_pi_fences_itself_is_refused_before_anything_ends() {
+    let osprey = a_mac_declaring_of_pi(true);
+    let declared = osprey.declared.as_ref();
+    let brought =
+        |system: &str, kind: Kind| brought_back("osprey", declared, Some(system), true, Some(kind));
+    assert_eq!(
+        brought(MAC, Kind::Fence),
+        Some(
+            "osprey is a Mac, where a fenced session brought back held would run outside any \
+             fence"
+                .to_owned()
+        ),
+        "a session in the agent fence is refused it, in the words a Mac that fences no held \
+         start refuses one"
+    );
+    assert_eq!(
+        refused_there("osprey", Some(&osprey), Some(Kind::Fence)),
+        brought(MAC, Kind::Fence),
+        "as the look before a carry refuses it"
+    );
+    assert_eq!(
+        brought(MAC, Kind::Strict),
+        None,
+        "a strict session is brought back there as it was"
+    );
+    assert_eq!(
+        brought(MAC, Kind::None),
+        None,
+        "and an unfenced one, which runs no looser there"
+    );
+    assert_eq!(
+        brought("linux", Kind::Fence),
+        None,
+        "and only a Mac is refused it, since pi keeps its own fence on Linux"
+    );
+    let plain = a_mac_declaring_of_pi(false);
+    let declared = plain.declared.as_ref();
+    assert_eq!(
+        brought_back("osprey", declared, Some(MAC), true, Some(Kind::Fence)),
+        None,
+        "nor is a Mac that declares nothing of pi, whose node starts it within its launcher"
+    );
+}
+
+// An offer can't say which node its machine would run, nor what that
+// node would start outside its launcher, so no Mac is made for an
+// agent's held start, in either fence.
+#[test]
+fn no_mac_is_made_of_an_offer_for_an_agents_held_start() {
+    for (kind, said) in [(Kind::Fence, "fenced"), (Kind::Strict, "strictly fenced")] {
+        assert_eq!(
+            lifts_fence_offered(kind, "osprey", Some(MAC)),
+            Some(format!(
+                "osprey would be a Mac, where a {said} session started held would run outside \
+                 any fence"
+            )),
+            "an offer of a Mac is refused a {said} agent's held start before it is made"
+        );
+        assert_eq!(
+            lifts_fence_offered(kind, "osprey", Some("linux")),
+            None,
+            "and one of a Linux machine is left to what it would declare"
+        );
+    }
+}

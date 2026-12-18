@@ -95,8 +95,8 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import { scratchArchiveOf, wentThenLeft } from "./scratch-packed.ts";
-import { type Lays, packedWhole } from "./scratch-parts-packed.ts";
+import { wentThenLeft } from "./scratch-packed.ts";
+import { archivesOf, type Lays, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { packedAway } from "./start-fenced.ts";
@@ -372,7 +372,7 @@ async function carryAll(
 			// with it what it names, so none this carry doesn't name again is
 			// left behind.
 			stage.place(filesOf(trees), earlierOf(into, home, session.id));
-			stage.place(scratch?.placed ?? [], [scratchArchiveOf(session.id)]);
+			stage.place(scratch?.placed ?? [], archivesOf(session.id));
 			if (log !== undefined) {
 				// Each form drops the others an earlier carry left.
 				stage.place(filesOfLog(log), otherFormsOf(log));
@@ -556,7 +556,7 @@ export async function carryQuestTrees(
  * the snapshots the work tool pinned, stays here where its checkout is
  * gone ({@link carryTreeAway}). Each tree `start` names at a place of
  * its own is staged under that place's name, as its done file names
- * it. Those in `room`'s shared trees go several at a time
+ * it. Those of a carry leaving `room` go several at a time
  * (trees-packed.ts).
  */
 async function stageTrees(
@@ -598,7 +598,7 @@ async function stageTrees(
 		);
 	const trees = await packedInOrder(
 		paths,
-		(path) => packsTogether(path, room),
+		() => packsTogether(room),
 		pack,
 		(one) => untilRefused && one.kind === "refused",
 	);

@@ -45,6 +45,7 @@ import { armedAct } from "../../lib/core/work/sweep-armed.ts";
 import type { Walked } from "../../lib/core/work/sweep-light.ts";
 import { sweepLine } from "../../lib/core/work/sweep-line.ts";
 import { keptForGit } from "../../lib/core/work/sweep-refused.ts";
+import { refusedAgain } from "../../lib/core/work/sweep-refused-again.ts";
 import {
 	SWEEP_REST_MS,
 	sweeperHereSince,
@@ -546,7 +547,10 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	// Dated and timed from its turn, not from the wait for it.
 	const waited = typeof line.waitedMs === "number" ? line.waitedMs : 0;
 	const ms = Math.max(0, Date.now() - started - waited);
-	logSweep({ ms, ...line }, started + waited);
+	// Counted beside the lock, a tree refused as before (sweep-refused-again.ts).
+	const again =
+		swept && refusedAgain(stateDir("work"), swept, started + waited);
+	logSweep({ ms, ...line, ...again?.log }, started + waited);
 	if (swept !== undefined) {
 		const [keptMostFor] = Object.entries(
 			commonest(swept.kept.map((one) => one.why)),
@@ -560,6 +564,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 				}),
 			);
 			for (const one of setAsideTold) asks.told?.(one);
+			if (again?.says !== undefined) asks.told?.(again.says);
 		} catch {
 			// A journal that takes no line: the log holds it, and the holders
 			// are still told what was taken.

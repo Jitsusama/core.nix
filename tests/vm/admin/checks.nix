@@ -27,6 +27,13 @@ onLinux {
   vm-an-account-asks-its-slices-for-cache = import ./slices/asked-cache.nix {
     inherit self pkgs;
   };
+  # Whether the account may write a ceiling for each piece of agents'
+  # work, what the kernel keeps a piece to at it, and whether a stopped or
+  # killed sorter's unit lifts them show only with real cgroups handed
+  # down to the account's manager.
+  vm-a-piece-of-work-holds-its-own-cache = import ./slices/work-cache.nix {
+    inherit self pkgs;
+  };
   # Whether a host's runaway leaves the sessions beside it shows only with
   # the account's real slices, its sorter and the kernel's OOM scores; and
   # whether a call brakes builds, jobs and agents, each to the share the
@@ -107,6 +114,8 @@ onLinux {
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
   # Whether polkit lets a node's account start the units of the acts its
   # machine names, as root, and no other shows only with polkit and systemd.
+  # So does what an act that reaches a host is joined to and sees, which
+  # takes a kernel's namespaces and a network.
   vm-a-node-does-only-its-machine-s-named-acts = import ./named-acts.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.

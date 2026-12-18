@@ -16,6 +16,8 @@ use super::*;
 mod carried_back;
 // And of one carried from a machine whose sessions are its node's.
 mod carried_back_own;
+// Of one whose newest carry from here failed.
+mod carry_failed;
 
 /// A quest a session here works on.
 const QUEST: &str = "QEST-20261115-HARBOR";

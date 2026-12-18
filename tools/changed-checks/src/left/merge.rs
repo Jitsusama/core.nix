@@ -25,8 +25,9 @@
 //! and only by a run of the checks the writers' gate builds for. A
 //! run that only names leaves nothing, so the net, which builds each
 //! check a merge moved, builds these at the main that holds the merge,
-//! and the set mycelium's keeper lays at each main that moved the
-//! crate builds them there too.
+//! and is all that does at each main: the set mycelium's keeper lays
+//! builds them too, but at the newest main that moved the crate,
+//! which may hold several merges.
 //!
 //! What is left is said on standard output in the line the net's list
 //! is said by, so `merge-net ready` says it again with its yes

@@ -8,7 +8,10 @@ and the node's account can neither start a unit no act names nor do anything to 
 unit but start it. An act that says the account does it itself runs as that account and not
 as root, says what it wrote to whoever asked, and is ended once it outlasts its seconds; one
 of those that says it only reads leaves no file in the account's home or the machine's /tmp
-and sees no network but its own loopback.
+and sees no network but its own loopback. One that takes a word and reaches a host is handed
+the word whole, sees of the account's home only what it names, and is joined to port 443 of
+that host and to nothing else: no other host, no other port, no plain page, and no network
+but a loopback of its own.
 """
 
 from __future__ import annotations
@@ -102,6 +105,30 @@ def test_an_act_that_says_it_only_reads_writes_nothing_that_lasts_and_sees_no_ne
     up.fail("test -e /tmp/written")
     # The machine itself has more than a loopback, so the act's own view is what was read.
     assert "eth" in up.succeed("cat /proc/net/dev")
+
+
+def test_an_act_that_reaches_a_host_is_joined_to_it_alone_and_sees_only_what_it_names(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    up.wait_for_open_port(443)
+    word = "https://pages.example/said?a=1&b=$HOME"
+    status, said = asked(up, "someone", [*values["reaches-one-host"], word])
+    assert (status, said.splitlines()) == (
+        0,
+        [
+            f"handed {word}",
+            "told http://127.0.0.1:3128 http://127.0.0.1:3128",
+            "sees kept",
+            "sees lo",
+            "CONNECT pages.example:443: 200, a page",
+            "CONNECT other.example:443: 403",
+            "CONNECT pages.example:80: 403",
+            "GET http://pages.example/said: 403",
+        ],
+    )
+    # The other host answers anything not fenced, so the refusal was the way out's.
+    up.succeed("(exec 3<>/dev/tcp/other.example/443)")
+    assert up.succeed("cat /home/someone/hidden") == "unseen\n"
 
 
 def test_the_nodes_account_starts_no_unit_an_act_does_not_name(up: BaseMachine) -> None:

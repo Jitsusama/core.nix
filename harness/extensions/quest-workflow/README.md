@@ -138,8 +138,10 @@ shipped and tested.
   hold. Nothing is refused on a word not found, since one
   really said can lie where the look doesn't reach. A session
   the hypha's record doesn't name states it freely, and a cell
-  takes one so stated as its own once. One that holds a name
-  its cell coined (an id, an address, a path, code) is said
+  takes one so stated as its own once. A statement that holds
+  a name its cell coined (an id, an address, a path, code) is
+  refused, the first included, and told to say what each thing
+  is; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -370,6 +372,15 @@ shipped and tested.
   are refused unforced as before, and so is one another hypha
   holds. The write gate's own adoption does not ask, so a write
   into such a tree the hypha has not adopted goes ahead untracked.
+- **One live session at a tip**: `extend` and `inoculate` refuse to
+  put a second live session on a hypha, and say to germinate a ramus
+  for a piece of its work, or on a room to start it with
+  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
+  `sessions/at-the-tip.ts`). A session
+  counts where its record reads live here or a cell present on the
+  mesh, on any machine, says it extends the hypha; a handover, a
+  record nothing can probe and an `inoculate` that only reaches the
+  live session go on. Sessions already sharing a tip are left.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -629,6 +640,26 @@ shipped and tested.
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
+- **A start on a hypha a session holds**: a hypha has one live
+  session, so a second start on it would be refused where that
+  session stands. The same `--start` therefore says first who holds
+  the hypha, whatever `startHost` is: its only line is `held
+  <address> <machine> <session> <live|parked>` and it exits 0, with
+  nothing opened and no host asked, for the launcher to go to that
+  session, waking it where it is parked. The fields are split by
+  single spaces; the address and the machine are `-` where unknown,
+  and the machine is another's where the session's presence says
+  so. `scripts/spawn-decide.ts --holder` asks only that, before a
+  start this machine decides nothing of, as one on another machine:
+  the same line and exit 0, or nothing and exit 3 where no session
+  holds it or no hypha is named. Who holds it is the judge's of one
+  live session at a tip (`sessions/at-the-tip.ts`), so an ended
+  session, a presence that can't be told and a session asking of
+  itself hold nothing, and a presence that lags misses its session
+  until it is written. The judge is loaded only where the hypha's
+  record names a session still attached or a presence file says
+  the hypha and no end (`starts/held-start.ts`); any other start
+  goes on at once, as it did.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
   session attached to the loaded hypha. A hosted conversation can't
   switch its log, which its host owns, so there it asks the realm's
@@ -702,6 +733,25 @@ shipped and tested.
   sandbox. `fence` is right only
   when the work needs none of the desktop's own credentials and
   reads no stranger's text.
+- **The fence by default on the person's own machine**: a fresh
+  pi a spawn starts on a machine that is no room, which nobody
+  declared a fence for, declares the fence itself, so each new
+  session an agent starts there runs its commands fenced (on 18
+  December all 17 live agent sessions there ran as the person's
+  account). Its starter says `fence: "none"` with the why in
+  `reason` where the work needs what the fence refuses there,
+  which the `fence` argument's words list; none is refused from
+  inside a sandbox and over a fence the hypha declares. The why
+  is listed beside the session (`lib/internal/fence/fence-begun.ts`)
+  and `pi-fence census` says it. Said with the id of a hypha
+  whose session was begun fenced by default, it begins that
+  session again with none, on its own conversation and log, from
+  its next start. A reopen, a start on another machine, a room,
+  a machine whose declaration says pi fences itself
+  (`lib/internal/fence/fence-machine-says.ts`)
+  and a command that isn't pi are as they were. One the launcher
+  starts is listed for the fence by its id, since the launcher
+  hands on no environment.
 - **A pi on a cloud room**: a room starts every session at
   its own fence level and none strict: handed strict, it ends
   the session as it begins, after its start answered as
@@ -1499,12 +1549,14 @@ environment holds no key. The report says that command by its
 program and how many words follow it, never the words. `room` is
 how the place's cloud machines are laid out
 (`lib/internal/workplace/room.ts`): the root each keeps what its
-sessions share under, the bare repository there that marks one, and
-any further folders under the root whose repositories pi's git
-accepts, each of plain parts. Untold or unread, a machine goes by
+sessions share under, the bare repository there that marks one, any
+further folders under the root whose repositories pi's git accepts,
+each of plain parts, and the opening each cloud machine's name has,
+by which one is known from afar. Untold or unread, a machine goes by
 the layout the package held before a config could say
 (`lib/internal/room/layout-told-before.ts`), and the report says
-which.
+which. Told another root on a machine that layout marks, the report
+says no fence keeps the work folder there.
 
 All four are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only

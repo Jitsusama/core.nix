@@ -78,7 +78,8 @@ def presence(state: Path, nth: int, turn: int = 0) -> Json:
     now = datetime.now(UTC)
     landings = [
         {"at": (now - timedelta(minutes=at)).isoformat(), "ref": f"core.nix#{4000 + at}",
-         "what": f"Lab change {at}", "person": "Press d on a session."}
+         "what": f"Lab change {at}", "person": "Press d on a session.",
+         "noticeKind": "interest"}
         for at in range(3)
     ]  # fmt: skip
     return {

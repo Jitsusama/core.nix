@@ -128,6 +128,15 @@ parts and `M` workers, a machine is asked for about
 sheds dials as they come is dialled again, which costs start time
 and none of the hold.
 
+What such a link takes is on both machines and under no node at
+its far end: there the machine's `sshd` starts the worker's
+`mycelium link`. So a part says, beside what its workers' nodes'
+own link processes took, how much of that was `ssh` to another
+part, what the far ends of the links another part dialled took,
+and what the machine's `sshd` took, each read once as the hold
+ends. On a machine the run does not have alone the last two count
+every login there.
+
 The parts are started in any order and keep step by those words,
 with no time set beforehand. Each part starts its workers' nodes,
 waits for their links to stand and says it is ready. The first then
@@ -188,6 +197,12 @@ may write, since a node refuses a mesh that one may.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
+- `busiest.rs`: the workers' nodes read together: what they took
+  between them, and of their busiest readings which node each was
+  and when it began.
+- `processes.rs`: the processes of a spread realm that are no node:
+  which a node started, and which the machine's `sshd` started for
+  a link dialled from another part's machine.
 - `parts.rs`: one realm run as parts, a part to a machine: what
   every part is given alike, when each size's hold begins, the way
   to a worker on another part's machine, and the words the parts

@@ -37,7 +37,7 @@ import {
 import { machineRecordOf } from "../../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
-import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
+import { MACHINE_DISK } from "../../../../lib/internal/room/place.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -46,8 +46,9 @@ import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
 import { fakePi, typedTo } from "../../../support/fake-pi.ts";
+import { onARoom as onARoomsDisk } from "../../../support/room-disk.ts";
 import { installTestHost } from "../../../support/session-host.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { createEnvGuard, freeTip } from "../_helpers.ts";
 
 // A miss is counted from the system's log, which a test must never write.
 vi.mock("../../../../lib/internal/fence/fence-log.ts", async (original) => ({
@@ -169,6 +170,7 @@ async function questNamed(title: string, spawner = "spawner") {
 		title,
 	});
 	if (!created.ok) throw new Error(created.guidance);
+	freeTip(state.questDir, spawner);
 	return { state, id: state.questId as string };
 }
 
@@ -462,8 +464,8 @@ describe("spawn into a host", () => {
 			});
 			expect(
 				result.ok && result.details?.fence,
-				"it claims none, which is less than it runs",
-			).toEqual({ kind: "none", from: "default" });
+				"it claims the fence its spawn declares by default, which its pi keeps",
+			).toEqual({ kind: "fence", from: "spawn" });
 		} finally {
 			vi.unstubAllEnvs();
 		}
@@ -1791,7 +1793,8 @@ describe("spawn into a host", () => {
 				await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
 			);
 		const label = "Where a cloud machine keeps what its sessions share";
-		const before = `so as it was before a config could say, under ${ROOM_BEFORE.root}, marked by ${ROOM_BEFORE.store} there, with 2 further folders of repositories`;
+		const before =
+			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories, and a cloud machine known by a name that opens skiff-cloud-room-";
 
 		expect(await report()).toContain(`${label}: none told, ${before}\n`);
 		setSections({
@@ -1800,18 +1803,34 @@ describe("spawn into a host", () => {
 			},
 		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories\n`,
+			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories, and no cloud machine known by its name\n`,
 		);
-		setSections({ workplace: { room: { root: "/atoll", store: "reef.git" } } });
+		setSections({
+			workplace: {
+				room: { root: "/atoll", store: "reef.git", machines: "tern-room-" },
+			},
+		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories\n`,
+			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories, and a cloud machine known by a name that opens tern-room-\n`,
 		);
+		// On a machine the layout held before marks, a config that tells
+		// another root takes the fences' hold off its work folder.
+		onARoomsDisk();
+		try {
+			expect(await report()).toContain(
+				"a name that opens tern-room-. This machine is laid out as it was before a config could say, under /wharf and marked by wharf.git there, and no fence keeps the work folder there while the config tells another layout: tell /wharf as the root and wharf.git as the store, or move what the machine's sessions share\n",
+			);
+		} finally {
+			vi.mocked(MACHINE_DISK.isFolder).mockRestore();
+		}
 		setSections({ workplace: { room: { root: "atoll", store: "reef.git" } } });
 		const unread = await report();
 		expect(unread).toContain(
 			`${label}: none read, since the workplace section of this machine's package config isn't in the shape read, where room, spelt so, is a set holding root, an absolute path of 1 to 16 plain parts`,
 		);
-		expect(unread).toContain(`none opening with the store, ${before}\n`);
+		expect(unread).toContain(
+			`a letter or digit first and a hyphen last, ${before}\n`,
+		);
 	});
 
 	// JSON's own parser quotes the file where it broke, a command's

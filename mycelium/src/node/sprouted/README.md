@@ -2,6 +2,11 @@
 
 What `../sprouted.rs` keeps apart from itself:
 
+- `extended.rs`: a hypha has one session. Which session extends a
+  hypha, the one sentence that refuses a second, and what is held
+  to it: a sprout at either socket that names such a hypha, but the
+  node's own for a desk with no cell, and a start whose new pi is
+  told to load one.
 - `its_cell.rs`: an agent's sprout that says nothing of who asks it,
   asked as one a cell asks: the cell the node proves asks, or the
   one it says it comes from, and refused where it has neither.

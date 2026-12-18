@@ -111,8 +111,9 @@ pub(super) enum Asked {
     Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
-    /// A run on a worker beside this one ([`run::Running`]).
-    Run(run::Running),
+    /// A run on a worker beside this one ([`run::Running`]), kept
+    /// apart since it is by far the widest of what is asked.
+    Run(Box<run::Running>),
     /// The asker's own session carried to a worker beside this one, as the
     /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),
@@ -350,7 +351,7 @@ pub(super) enum Said {
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
-    Stands(BTreeMap<String, crate::wire::Stands>),
+    Stands(BTreeMap<String, crate::wire::StandsSaid>),
     /// What became of the trees its session left on the machine it
     /// asked, as that machine said it.
     Settled(crate::wire::Settled),

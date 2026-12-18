@@ -12,7 +12,7 @@ const NOON: i64 = 1_797_422_400_000;
 const NOON_SAID: &str = "2026-12-16T12:00:00Z";
 
 /// A piece `id` of the conversation `thread` that came `minutes` after
-/// noon from someone else, and wants Joel.
+/// noon from someone else, a writer's own, and wants Joel.
 fn letter(id: &str, thread: &str, minutes: i64) -> Letter {
     Letter {
         id: id.to_owned(),
@@ -20,6 +20,26 @@ fn letter(id: &str, thread: &str, minutes: i64) -> Letter {
         at: NOON + minutes * MINUTE,
         sent: false,
         waiting: true,
+        rest: false,
+        sort: Sort::Direct,
+    }
+}
+
+/// The same, of `sort`, unread in the inbox and not marked important:
+/// one of the rest, which doesn't want him.
+fn unmarked(id: &str, thread: &str, minutes: i64, sort: Sort) -> Letter {
+    Letter {
+        waiting: false,
+        rest: true,
+        ..sorted(id, thread, minutes, sort)
+    }
+}
+
+/// The same, of `sort`.
+fn sorted(id: &str, thread: &str, minutes: i64, sort: Sort) -> Letter {
+    Letter {
+        sort,
+        ..letter(id, thread, minutes)
     }
 }
 
@@ -32,10 +52,11 @@ fn quiet(id: &str, thread: &str, minutes: i64, sent: bool) -> Letter {
     }
 }
 
-/// The lines of the units named, of the mail called `work`.
+/// The lines of the units named, of the mail called `work`, the rest
+/// of the unread inbox held.
 fn read(letters: &[Letter], tails: &[&str]) -> Vec<Value> {
     let units: Vec<String> = tails.iter().map(|tail| format!("mail/{tail}")).collect();
-    lines(letters, &units, "work")
+    lines(letters, &units, "work", true)
 }
 
 /// A record of `kind` as the daemon tells one, planted with words no
@@ -56,22 +77,158 @@ fn record(kind: &str, more: &Value) -> Value {
 
 #[test]
 fn a_record_is_read_for_its_ids_its_time_and_how_it_stands_alone() {
-    let waiting = Letter::read(&record("mail", &json!({}))).expect("mail that wants him");
+    let waiting = Letter::read(&record("mail", &json!({})), &[]).expect("mail that wants him");
     assert_eq!(waiting, letter("m1", "19B2C3D4E5F60718", 0));
     assert!(!format!("{waiting:?}").contains("planted"), "{waiting:?}");
 
     let done = json!({"done": {"how": "read", "at": NOON}});
-    let read = Letter::read(&record("mail", &done)).expect("mail he read");
+    let read = Letter::read(&record("mail", &done), &[]).expect("mail he read");
     assert!(!read.waiting, "mail done still wants him");
 
-    let sent = Letter::read(&record("lately", &json!({"sent": true}))).expect("mail he sent");
+    let sent = Letter::read(&record("lately", &json!({"sent": true})), &[]).expect("mail he sent");
     assert_eq!(sent, quiet("m1", "19B2C3D4E5F60718", 0, true));
 
+    let rest = Letter::read(&record("rest", &json!({"sort": "list"})), &[]).expect("the rest");
+    assert_eq!(rest, unmarked("m1", "19B2C3D4E5F60718", 0, Sort::List));
+
     for kind in ["meeting", "held", "file", "account", "call"] {
-        assert_eq!(Letter::read(&record(kind, &json!({}))), None, "{kind}");
+        assert_eq!(Letter::read(&record(kind, &json!({})), &[]), None, "{kind}");
     }
     let timeless = json!({"kind": "mail", "mail": {"id": "m1", "page": "x/t"}});
-    assert_eq!(Letter::read(&timeless), None);
+    assert_eq!(Letter::read(&timeless, &[]), None);
+}
+
+#[test]
+fn a_record_says_its_sort_but_a_meetings_notes_are_told_by_who_sent_them() {
+    let sort = |more: Value, summaries: &[&str]| {
+        let summaries: Vec<String> = summaries.iter().map(|&each| each.to_owned()).collect();
+        let read = Letter::read(&record("mail", &more), &summaries).expect("mail");
+        assert!(!format!("{read:?}").contains("planted"), "{read:?}");
+        read.sort
+    };
+    assert_eq!(
+        sort(json!({}), &[]),
+        Sort::Direct,
+        "a record that says none"
+    );
+    assert_eq!(sort(json!({"sort": "list"}), &[]), Sort::List);
+    assert_eq!(sort(json!({"sort": "notice"}), &[]), Sort::Notice);
+    assert_eq!(sort(json!({"sort": "planted"}), &[]), Sort::Direct);
+    // The address the record gives is the sender's, compared whatever
+    // its letters' case and kept nowhere.
+    let notes = ["notes@elsewhere.example", "Sender@Planted.example"];
+    assert_eq!(sort(json!({"sort": "notice"}), &notes), Sort::Summary);
+    assert_eq!(sort(json!({"sort": "list"}), &notes[..1]), Sort::List);
+    assert_eq!(
+        sort(json!({"sort": "notice", "address": ""}), &[""]),
+        Sort::Summary,
+        "an address named is matched as it is written"
+    );
+}
+
+#[test]
+fn a_part_of_the_inbox_says_only_the_mail_of_its_sort() {
+    let letters = [
+        letter("a", "T1", 0),
+        sorted("b", "T2", 5, Sort::Notice),
+        sorted("c", "T3", 6, Sort::Notice),
+        sorted("d", "T4", 2, Sort::Summary),
+        Letter {
+            waiting: false,
+            ..sorted("e", "T5", 9, Sort::List)
+        },
+    ];
+    let said = read(
+        &letters,
+        &[
+            "work/inbox/direct",
+            "work/inbox/notice",
+            "work/inbox/summary",
+            "work/inbox/list",
+            "work/inbox",
+            "work/inbox/notice",
+        ],
+    );
+    assert_eq!(
+        said,
+        [
+            json!({"unit": "mail/work/inbox/direct", "fields": {
+                "waiting": 1, "latest": NOON_SAID, "thread": "T1",
+            }}),
+            json!({"unit": "mail/work/inbox/notice", "fields": {
+                "waiting": 2, "latest": "2026-12-16T12:06:00Z", "thread": "T3",
+            }}),
+            json!({"unit": "mail/work/inbox/summary", "fields": {
+                "waiting": 1, "latest": "2026-12-16T12:02:00Z", "thread": "T4",
+            }}),
+            json!({"unit": "mail/work/inbox/list", "fields": {"waiting": 0}}),
+            json!({"unit": "mail/work/inbox", "fields": {
+                "waiting": 4, "latest": "2026-12-16T12:06:00Z", "thread": "T3",
+            }}),
+        ],
+        "each part once, the whole still every piece that wants him"
+    );
+    assert_eq!(
+        wanted("mail/work/inbox/summary", "work"),
+        Some(Wanted::Part(Sort::Summary))
+    );
+}
+
+#[test]
+fn a_part_reaches_the_unread_mail_gmail_didnt_mark_and_nothing_else_does() {
+    let letters = [
+        letter("a", "T1", 0),
+        unmarked("b", "T2", 5, Sort::Summary),
+        unmarked("c", "T1", 7, Sort::Direct),
+        unmarked("d", "T4", 8, Sort::List),
+        // One of the rest he has since read is held as both, and is
+        // the rest's no longer.
+        unmarked("e", "T5", 9, Sort::List),
+        quiet("e", "T5", 9, false),
+    ];
+    let units = [
+        "work/inbox/summary",
+        "work/inbox/direct",
+        "work/inbox/list",
+        "work/inbox",
+        "work/threads/T1",
+    ];
+    assert_eq!(
+        read(&letters, &units),
+        [
+            json!({"unit": "mail/work/inbox/summary", "fields": {
+                "waiting": 1, "latest": "2026-12-16T12:05:00Z", "thread": "T2",
+            }}),
+            json!({"unit": "mail/work/inbox/direct", "fields": {
+                "waiting": 2, "latest": "2026-12-16T12:07:00Z", "thread": "T1",
+            }}),
+            json!({"unit": "mail/work/inbox/list", "fields": {
+                "waiting": 1, "latest": "2026-12-16T12:08:00Z", "thread": "T4",
+            }}),
+            json!({"unit": "mail/work/inbox", "fields": {
+                "waiting": 1, "latest": NOON_SAID, "thread": "T1",
+            }}),
+            json!({"unit": "mail/work/threads/T1", "fields": {
+                "messages": 1, "latest": NOON_SAID, "from": "other", "state": "waiting",
+            }}),
+        ],
+        "the whole inbox and a conversation tell none of the rest"
+    );
+}
+
+#[test]
+fn a_part_is_left_unsaid_while_the_rest_isnt_held() {
+    let letters = [letter("a", "T1", 0)];
+    let units: Vec<String> = ["mail/work/inbox/direct", "mail/work/inbox"]
+        .iter()
+        .map(|&unit| unit.to_owned())
+        .collect();
+    assert!(wants_rest(&units, "work"), "a part wants the rest");
+    assert!(!wants_rest(&units[1..], "work"), "the whole inbox wants it");
+    assert!(!wants_rest(&units, "home"), "another word's part wants it");
+    let said = lines(&letters, &units, "work", false);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0]["unit"], "mail/work/inbox");
 }
 
 #[test]
@@ -92,7 +249,7 @@ fn a_conversation_is_named_as_a_unit_holds_it_or_not_at_all() {
         assert_eq!(thread(id), None, "{id:?}");
     }
     let odd = json!({"page": "https://mail.google.com/mail/u/0/#inbox/Odd_One"});
-    let unnamed = Letter::read(&record("mail", &odd)).expect("mail of an odd conversation");
+    let unnamed = Letter::read(&record("mail", &odd), &[]).expect("mail of an odd conversation");
     assert_eq!(unnamed.thread, None);
     // It is still counted among what wants him.
     let said = read(&[unnamed], &["work/inbox"]);
@@ -176,6 +333,8 @@ fn a_unit_of_another_word_or_shape_is_left_unsaid() {
         "home/inbox",
         "works/inbox",
         "work/inbox/T1",
+        "work/inbox/planted",
+        "work/inbox/direct/more",
         "work/threads",
         "work/threads/t1",
         "work/threads/T1/more",
@@ -183,7 +342,7 @@ fn a_unit_of_another_word_or_shape_is_left_unsaid() {
     ];
     assert_eq!(read(&letters, &unread), Vec::<Value>::new());
     assert_eq!(
-        lines(&letters, &["calendar/work/events".to_owned()], "work"),
+        lines(&letters, &["calendar/work/events".to_owned()], "work", true),
         Vec::<Value>::new()
     );
     assert_eq!(wanted("mail/work", "work"), Some(Wanted::Inbox));

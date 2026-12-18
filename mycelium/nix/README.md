@@ -39,6 +39,8 @@ How the repository is built and checked, read by `flake.nix`:
   names, so a writer meets a raised row before a push
 - `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's
   cargo, which sends an agent's whole suite to a lent builder through
-  `nix-offload`, and `cargo-for-agents-test.sh`, its cases
+  `nix-offload` and, once an agent's cargo ends, sheds the stale
+  incremental sessions of the build folder it wrote in, and
+  `cargo-for-agents-test.sh`, its cases
 
 Nothing else goes here: the node's code is in `src/`.

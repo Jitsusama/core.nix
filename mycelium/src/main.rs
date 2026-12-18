@@ -27,7 +27,7 @@ use mycelium::group::Pattern;
 use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
-use mycelium::hold::journal::{Broke, SystemJournal};
+use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
@@ -165,8 +165,8 @@ mod laying;
 #[path = "main/regrowing.rs"]
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
-use mycelium::node::glimpse::Daemon;
-use running::{DIDNT_RUN, Went, run_where_taken};
+use mycelium::node::{glimpse::Daemon, stops_starts};
+use running::{DIDNT_RUN, Went, run_where_taken, sessions_machine};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -193,7 +193,7 @@ mod held_own;
 use held_own::own_held;
 #[path = "main/held_within.rs"]
 mod held_within;
-use held_within::{Within, follows, held_through, within};
+use held_within::{Within, enter_exactly, follows, held_through, held_whole, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -203,10 +203,15 @@ use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/attaching.rs"]
+mod attaching;
+use attaching::Attaching;
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/piped.rs"]
+mod piped;
 #[path = "main/reader.rs"]
 mod reader;
 use reader::{left, reader_left};
@@ -1162,7 +1167,9 @@ enum Action {
     /// under a name, for what no account's run may do there, as what
     /// only root may. That machine's node runs the words declared and
     /// no others: nothing said here goes with them, no argument, no
-    /// folder, no variable and no input. What it writes comes back as
+    /// folder, no variable and no input, but the one word after `--`
+    /// where the machine says the act takes one, an https address on
+    /// a host it names. What it writes comes back as
     /// it writes it, and this ends with its exit code, or 255 when it
     /// couldn't run or its end was never heard, saying which: after
     /// the second it may have run. A name the machine doesn't declare
@@ -1177,7 +1184,7 @@ enum Action {
     /// node's to stop, and runs on to its own end while the name may
     /// be asked again.
     #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
-    Act(Acted),
+    Act(acting::Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -1371,6 +1378,13 @@ enum Action {
         /// its first start finds the echo off, as each after does.
         #[arg(long)]
         no_echo: bool,
+        /// Says the command it holds is handed to it whole on its
+        /// standard input, each word ended by a NUL byte; the words
+        /// after `--` show it without the words by which `env` sets
+        /// its session's first words (`QUEST_WORKFLOW_FIRST_TEXT`)
+        /// or seed (`QUEST_WORKFLOW_SPROUT`).
+        #[arg(long)]
+        handed: bool,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -2116,11 +2130,11 @@ impl Node {
     }
 
     /// The machines to keep linked with: those it dials, and those its
-    /// `--vias-file` and `--ssh-file` name as they are read again.
-    fn discovery(&self) -> Filed {
+    /// `--vias-file`, its own file under `state` and `--ssh-file` name.
+    fn linked(&self, state: &Path) -> Filed {
         Filed {
             listed: self.dials(),
-            file: self.vias_file.clone(),
+            file: stops_starts::followed(self.vias_file.as_ref(), state),
             ssh_file: (!self.ssh_file.is_empty()).then(|| SshFile {
                 files: self.ssh_file.clone(),
                 options: self.options.clone(),
@@ -2421,48 +2435,6 @@ struct ForageAsked {
     output: Output,
 }
 
-/// Which session `attach` joins, and where.
-#[derive(clap::Args)]
-struct Attaching {
-    /// A held session's id, as `holds` lists it; or a cell's name, its
-    /// address or words of its title, as `cells` finds it. None joins
-    /// the cell that has needed you longest.
-    #[arg(conflicts_with = "host")]
-    id: Vec<String>,
-    /// The pi host holding the conversation, by its key, such as
-    /// `work-attended`.
-    #[arg(long, requires = "session")]
-    host: Option<String>,
-    /// The conversation's pi session id within that host.
-    #[arg(long, requires = "host")]
-    session: Option<String>,
-    /// The machine it runs on, when it isn't this one.
-    #[arg(long)]
-    on: Option<String>,
-    /// With `--on`, the words that join it from here, after `--`.
-    #[arg(last = true, requires = "on")]
-    words: Vec<String>,
-    /// With `--on`, the first wait to join again, in milliseconds.
-    #[arg(long, hide = true, requires = "on")]
-    first_wait: Option<u64>,
-    /// A machine this node's link reaches, to open the cell named through
-    /// while no link of this node's reaches the machine that holds it.
-    #[arg(long, conflicts_with_all = ["on", "host"])]
-    through: Option<String>,
-    /// With `--on` and a hold's id, joins it by the words this
-    /// machine's node says join it over its own link, as a machine
-    /// that reaches this one by its provider's program asks it to
-    /// for `attach --through`. It is that machine's word and no
-    /// person's, so the help lists it nowhere.
-    #[arg(
-        long,
-        hide = true,
-        requires = "on",
-        conflicts_with_all = ["words", "host", "first_wait"]
-    )]
-    through_here: bool,
-}
-
 /// What is asked of the sessions held on this machine, by the words after
 /// `holds`.
 #[derive(clap::Args)]
@@ -2615,6 +2587,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             on: None,
             host: None,
             through: None,
+            back: None,
             ..
         }) if id.is_empty() => Tree::AttachNext,
         // Every word is one name, as `cells` takes a title's.
@@ -2622,6 +2595,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             id,
             on: None,
             through: None,
+            piped: false,
             ..
         }) if !id.is_empty() => Tree::Attach(id.join(" ")),
         Action::Again { id, command } => Tree::Again {
@@ -2725,16 +2699,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Acted {
-    /// The act's name, as its machine declares it: small letters,
-    /// digits and dashes.
-    name: String,
-    /// The machine that runs it, by name.
-    #[arg(long)]
-    on: String,
 }
 
 /// What `mycelium stops` is asked to do.
@@ -4138,8 +4102,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             within_follows,
             never_joined,
             no_echo,
+            handed,
             command,
         } => {
+            let command = held_whole(handed, command)?;
             if exactly {
                 enter_exactly(&folder)?;
             }
@@ -4781,7 +4747,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (holds_kept, builders, copies) = (holds_kept_said(&node), node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
-    let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
+    let (discovery, serves, demand) = (node.linked(&state), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
     let mut here = node.here;
@@ -5846,6 +5812,8 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
@@ -8490,7 +8458,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = running::below(&machine, &asked.command, stranger);
+        let ask = running::below(&machine, &asked);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
@@ -8735,24 +8703,6 @@ fn entries_answered(
     }
 }
 
-/// The machine `asked` names where it is a run a machine's session asks of the
-/// machine beside its own: one that needs that machine and nothing else,
-/// would rather and tolerates nothing, may not wait, says no time it
-/// lasts and names no folder, which is all a node takes of a run on
-/// its worker socket.
-fn sessions_machine(asked: &Running) -> Option<String> {
-    let work = &asked.work;
-    let plain = work.prefers.is_empty()
-        && work.tolerates.is_empty()
-        && !work.may_wait
-        && work.lasts.is_none()
-        && asked.folder.is_none();
-    match work.needs.as_slice() {
-        [Need::Machine(machine)] if plain => Some(machine.clone()),
-        _ => None,
-    }
-}
-
 /// Asks the worker socket at `worker` the run `asked`, a machine and
 /// a command or an act's name, as a machine's session does of the
 /// machine beside its own: the node names the quest itself, as it
@@ -8864,24 +8814,6 @@ fn hold(
     } else {
         attach(&place::held(realm), &id, Joining::Here)
     }
-}
-
-/// Stands this holder in `folder`, so its program begins in the folder
-/// it enters now rather than finding it again by name, once the kernel
-/// says it is the folder as named: a folder judged whole, with no link in
-/// it, that a link took the place of since leads elsewhere, and is
-/// refused.
-fn enter_exactly(folder: &Path) -> io::Result<()> {
-    std::env::set_current_dir(folder)?;
-    let entered = std::env::current_dir()?;
-    if entered != folder {
-        return Err(io::Error::other(format!(
-            "{} isn't where it was judged to be, as it leads to {} now, so nothing starts there",
-            folder.display(),
-            entered.display()
-        )));
-    }
-    Ok(())
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
@@ -10083,27 +10015,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     Ok(())
 }
 
-/// Says in `journal` that the attach of `session` through `host` of
-/// `realm` broke, where `left` is a fault. However a host lets a window
-/// go is no fault, one that can't be reached among them: the window
-/// says it in words of its own and its holder may wait it out.
-fn break_journalled(
-    journal: &SystemJournal,
-    realm: &str,
-    host: &str,
-    session: &str,
-    left: &io::Result<hosted_attach::Left>,
-) {
-    if let Err(why) = left {
-        journal.broke(&Broke {
-            realm: realm.to_owned(),
-            host: host.to_owned(),
-            session: session.to_owned(),
-            why: why.to_string(),
-        });
-    }
-}
-
 /// Joins what `asked` names, on another machine or through a pi host
 /// here, asking the node at `socket` whether one elsewhere has ended; a
 /// session held here is read as its tree instead.
@@ -10117,7 +10028,15 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        piped,
+        back,
     } = asked;
+    if piped {
+        return piped::attach_piped(realm, &id.join(" "));
+    }
+    if let Some(token) = back {
+        return piped::attach_back(realm, &token);
+    }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
         return match (on, id) {
@@ -16309,7 +16228,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
         let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
-        super::break_journalled(
+        super::hosted::break_journalled(
             &super::SystemJournal::at(&socket),
             "harbour",
             "harbour-attended",
@@ -16344,7 +16263,7 @@ mod tests {
             super::hosted_attach::Left::Unreachable,
             super::hosted_attach::Left::Detached("the conversation closed".to_owned()),
         ] {
-            super::break_journalled(
+            super::hosted::break_journalled(
                 &super::SystemJournal::at(&socket),
                 "harbour",
                 "harbour-attended",

@@ -74,6 +74,19 @@ impl Kept {
     fn stands(&self, now: i64) -> bool {
         now.saturating_sub(self.at) < KEPT
     }
+
+    /// Whether it is of `asked`: a question as he read it, whole,
+    /// and a to-do as its session said it then, whatever its row
+    /// has come to say of his Dones since (turned.rs, untaken.rs),
+    /// which would else tell a to-do he said done twice from the
+    /// one he read. What names a to-do holds its key, and names no
+    /// question.
+    fn of(&self, asked: &Look) -> bool {
+        if asked.kind == Kind::ToDo {
+            return self.read.offers.names == asked.offers.names;
+        }
+        self.read == answer::read(asked)
+    }
 }
 
 /// What he picked an answer of from here whose session was told,
@@ -84,11 +97,13 @@ pub(in crate::window) struct Answers(Vec<Kept>);
 
 impl Answers {
     /// Keeps `asked` as answered at `now`, where it is a session's
-    /// own question: a look's pick is answered among the looks,
-    /// and nothing asks of one here. Those kept their time are let
-    /// go first, so none takes a place it has no use of.
+    /// own question or a to-do he said is done, which is listed
+    /// no more while it is kept (levels.rs): a look's pick is
+    /// answered among the looks, and nothing asks of one here.
+    /// Those kept their time are let go first, so none takes a
+    /// place it has no use of.
     pub(super) fn keeps(&mut self, asked: &Look, now: i64) {
-        if asked.kind != Kind::Asked {
+        if !matches!(asked.kind, Kind::Asked | Kind::ToDo) {
             return;
         }
         self.0.retain(|kept| kept.stands(now));
@@ -104,9 +119,8 @@ impl Answers {
 
     /// Whether `asked` is a question he answered, as he read it,
     /// and is kept so still at `now`.
-    fn holds(&self, asked: &Look, now: i64) -> bool {
-        let read = answer::read(asked);
-        let same = |kept: &&Kept| kept.read == read;
+    pub(super) fn holds(&self, asked: &Look, now: i64) -> bool {
+        let same = |kept: &&Kept| kept.of(asked);
         self.0.iter().filter(same).any(|kept| kept.stands(now))
     }
 

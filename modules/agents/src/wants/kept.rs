@@ -82,6 +82,7 @@ use crate::by_page;
 use crate::clock;
 use crate::pained::{self, Pain};
 
+mod afar;
 mod ended;
 mod left;
 mod let_by;
@@ -1060,6 +1061,11 @@ impl Kept {
                 let long = now_ms - since >= UNLISTED_AFTER_MS;
                 one.listing = Listing::Unnamed { since, long };
             }
+            // His pick the node took for a session this machine only
+            // hears of ended the ask, whose row is then listed no more.
+            if stands == Heard::Unlisted && one.taken_afar(&self.steered) {
+                return one.leaves(left::TAKEN, &mut lines);
+            }
             // One kept beside a first stands as unheard while its
             // session holds asks for its wake: his answer goes to no
             // want a parked session may not hold.
@@ -1114,6 +1120,9 @@ impl Kept {
         });
         lines.extend(self.settled(now_ms));
         lines.extend(self.bounded(now_ms));
+        // What its session says of an answer after its ask left is
+        // still read (turned/parted.rs).
+        lines.extend(self.parts(&before, now_ms));
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));
@@ -1884,10 +1893,14 @@ impl Stood {
 /// served the same (`chosen`), so his words to it unheard go as the
 /// talk they are and never as an answer beside that (Y2YBTS,
 /// 2026-12-16: "yours is for a heard session only and must not serve
-/// a second answer beside it").
+/// a second answer beside it"). None either for one of a session this
+/// machine only hears of, whose node passes no words of his on
+/// (wants/relayed.rs): it is answered where its session lives.
 fn own_words(record: &Value) -> Option<Value> {
     let kind = record["wants"].as_str()?;
-    if !["question", "blocked"].contains(&kind) || chosen(record).is_some() {
+    let afar = super::relayed::of(record).is_some();
+    let worded = ["question", "blocked"].contains(&kind) && !afar;
+    if !worded || chosen(record).is_some() {
         return None;
     }
     let since = record["since"]

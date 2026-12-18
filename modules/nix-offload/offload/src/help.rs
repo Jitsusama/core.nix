@@ -457,6 +457,11 @@ fn cargo() -> Help {
     )
     .option("--cargo PATH", "the cargo to run")
     .exit(Exit::Unavailable, "cargo couldn't start")
+    .exit(
+        Exit::Refused,
+        "this machine sends its builds away and nothing took what compiles, so \
+         it ran nowhere; NIX_OFFLOAD_CARGO=here runs it here",
+    )
     .passes("cargo's own code, wherever it ran")
 }
 

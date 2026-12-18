@@ -64,6 +64,7 @@ import {
 } from "../internal/quest/sessions/seat-sessions.ts";
 import { isParked } from "../internal/session/park.ts";
 import type { ParkedAsk } from "./liveness.ts";
+import { programOf } from "./message.ts";
 import { readsAsNode } from "./node-word.ts";
 
 /** Where the quest workflow keeps what addressing reads. */
@@ -136,6 +137,18 @@ export function isAddress(by: string): boolean {
  */
 export function namesNoCell(from: string): boolean {
 	return from.toLowerCase() === FROM_MACHINE || readsAsNode(from);
+}
+
+/**
+ * Whether a line from `from`, with `program` beside it as its record
+ * keeps it, is one nobody reads an answer to: under a name no cell
+ * goes by, and not said by a node for a program, which reads what
+ * answers its line by the line's id (message.ts, `programOf`). For a
+ * reader of records and logs, which holds a line as it was written.
+ */
+export function readsNoAnswer(from: string, program: unknown): boolean {
+	const label = typeof program === "string" ? { program } : {};
+	return namesNoCell(from) && programOf({ from, ...label }) === undefined;
 }
 
 /** What a node says of a message it refused for signing as another's. */

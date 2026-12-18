@@ -915,6 +915,7 @@ space between each.
 | term | `key=value,value`, each key named once, at most 8 terms |
 | key | 1 to 16 lowercase letters |
 | value | 1 to 100 letters, digits, `._-:/()`; no `-` first; 1 to 8 a term |
+| range | a value `LEAST..MOST`, either end left out, of a count or a time |
 
 A unit of more than 256 bytes is no unit. A part holds no `:`, so a
 host kept at a port goes by a name its receptor's machine gives it.
@@ -927,6 +928,30 @@ holding by any one of its values, and every term must hold. So
 wants word once that change's checks have settled. A sense is a subset
 of a coarser unit, cut from what was read of that unit, so a finer one
 asks no further reading of its source.
+
+A value may be a range, `LEAST..MOST` with either end left out, its
+ends included: `70..` is 70 or more, `..70` is 70 or fewer and
+`50..70` is 50 to 70. Only a field that holds a count or a time is
+held to a range, each end written as that field holds a value, a time
+as `2026-12-04T19:00:00Z..`; a term of any other field that says a
+range, and no value the field could hold, is refused, `the field
+FIELD holds KIND, and only a count or a time is held to a range`. A
+range may stand beside other values of its term, so `failing=0,5..`
+holds by none failing or by five and more. A value
+whose ends are neither two counts nor two times, or whose least is
+past its most, is no range but the value it spells, and in a field
+that holds names, as `failed` does, every value is the name it
+spells.
+
+The term `into` names fields that each have a term of their own. A
+sense with it is told a reading only where, with that reading, one of
+them came into what its term names: before it the field held nothing,
+or held what its term doesn't name. So
+`disks/tern/root into=used used=70..` is told once as the disk reaches
+70, and not again while it moves at or above it, where
+`on=used used=70..` is told at each such move. A sense whose `into`
+names a field with no term of its own is refused, `the term into
+names fields that each have a term of their own`.
 
 A cell says each sense as a standing want in its presence's `wanting`
 list, beside any secret ask: `{"id": "sense@SINCE", "kind": "sense",
@@ -1376,9 +1401,10 @@ same state said twice is never read as a change: a time to the second,
 and the names once each in the order they sort.
 
 Each value is kept as a term's value is written, so a sense's terms
-compare with it letter for letter: a count as its digits, a list as
-its values. A check's name is a stranger's words. It is cut to its
-first 100 letters, and each letter outside a term's value, a space
+compare with it letter for letter, a count as its digits and a list
+as its values; a range apart, which holds a count by its number and a
+time by its second. A check's name is a stranger's words. It is cut
+to its first 100 letters, and each letter outside a term's value, a space
 among them, is kept as `_`, as is a `-` it would open with, so
 `build (linux)` is kept as `build_(linux)`. The names are told only to
 a sense that names `failed` in a term: all of them to one that asks
@@ -1471,9 +1497,10 @@ keep a unit of each name it says, and askers together can fill the
 tray's 2,048 units with them.
 
 A source is named as a unit's source is and a field as a term's key
-is, `on` apart, which is a sense's own term. A word is 1 to 32
-lowercase letters, digits and `-`, a letter first, so it is a part of
-a path and a term's value both. `changes`, `cells` and `machines` are
+is, `on` and `into` apart, which are a sense's own terms. A word is
+1 to 32 lowercase letters, digits and `-`, a letter first, so it is
+a part of a path and a term's value both. `changes`, `cells` and
+`machines` are
 the node's own ([Cells and Machines Are Sensed
 Too](#cells-and-machines-are-sensed-too)), and no table says them; nor
 does one say `sensed`, `mycelium` or `node`, which
@@ -1535,14 +1562,19 @@ node reads it.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
-field is one the source has, holding what its kind may. A line with
-one thing outside them is refused whole, nothing of it kept, and the
-rest are still taken. The refusal names the source and the field and
-never says a value back. A saying is answered how many of its lines
-were refused and each reason once, the first eight of them, and the
-node's log says nothing of a line: a reader that says a thousand lines
-wrongly is told a count and a reason, never a line each. A field left
-out stands as it was, a unit its reader couldn't read is said as
+field the source has holds what its kind may. A field the source has
+none of is left out, its value neither kept nor told, and the rest of
+the line is kept, so a reader may say a field before every machine's
+table names it. A line with any other thing outside them, or left with
+no field once those are left out, is refused whole, nothing of it
+kept, and the rest are still taken. The reason names the source and
+the field and never says a value back. A saying is answered how many
+of its lines were refused and each reason once, the first eight of
+them. A field left out is said among those reasons, though its line
+was kept and isn't counted as refused. The node's log says nothing of
+a line: a reader that says a thousand lines wrongly is told a count
+and a reason, never a line each. A field a line doesn't say stands as
+it was, a unit its reader couldn't read is said as
 `refused`, as a change is, and a unit of a said source never ends.
 
 The units kept of every source a table says are at most 2,048
@@ -1604,7 +1636,8 @@ socket in its place, each unit so told marked as that account's word
 its table says are all a node keeps anything of.
 
 A line of a unit no sense here is of is dropped. One that is none of
-its source's is refused whole and the rest are still taken. The
+its source's is refused whole and the rest are still taken; a field
+its source has none of is left out of a line that is kept. The
 command prints how many units moved, held what they held, weren't
 wanted or were refused, and says each reason once. It ends 1 where any
 line was refused or the node didn't answer, and 64 for a word that
@@ -1612,10 +1645,14 @@ can't be a source.
 
 The node keeps what each wanted change holds. Where a line moves it,
 each sense that takes what moved is told: one of that unit or above
-it, whose `on` names a field that moved where it names any, and whose
-other terms each name a value the change now holds. What a sense is
-told changed is cut to the fields it is shown, so a change of names it
-isn't shown is no word to it. A sense newly taken is told at once how
+it, whose `on` names a field that moved where it names any, whose
+other terms each name a value the change now holds, or a range that
+holds one, and whose `into`, where it says one, names a field that held
+nothing before the line, or what its term doesn't name. What a field
+held before is what the node kept of the unit, so nothing more is
+kept for a sense that says `into`. What a sense is told changed is
+cut to the fields it is shown, so a change of names it isn't shown is
+no word to it. A sense newly taken is told at once how
 each change beneath it stands, where its terms take what the change
 holds, with nothing marked as changed. Of a change nothing here
 sensed, as narrowly as the new sense does, at some time since a
@@ -1665,15 +1702,23 @@ JSON line a sense:
            "fields": {"checks": "failing", "failing": "2"}}]}
 ```
 
-`state` is `taken`, `refused`, with `why`, or `ended`. Each unit told
-carries the count it was told at, and `fields` what the sense is shown
-of what the unit holds now, a count as its digits and the names as a
-list. `--after N` leaves out the records that haven't moved since the
-count N, a `seq` read before. A count past the node's own is one read
-before its node began the count again, so the cell is then answered
-every record, and one that reads a `seq` below the one it holds reads
-on from that. One that is to miss no move reads on by no count, as
-is said with the counts below.
+`state` is `taken`, `refused`, with `why`, or `ended`. A refusal that
+says `"shut": true` is of a sense that is sound and that its source
+could answer, whose unit is shut to its cell as things stand: by the
+table, by a fence that can't be told or by the machine that made this
+one. The node judges it again at each gathering and takes it once the
+unit is open, in a record at a new count, so its cell leaves it said
+and is told by that record. A refusal that says no `shut` is of the
+sense itself: one malformed, one past the 64 or one its source can
+never answer. It stands for as long as the sense is said so. Each unit
+told carries the count it was told at, and `fields` what the sense is
+shown of what the unit holds now, a count as its digits and the names
+as a list. `--after N` leaves out the records that haven't moved since
+the count N, a `seq` read before. A count past the node's own is one
+read before its node began the count again, so the cell is then
+answered every record, and one that reads a `seq` below the one it
+holds reads on from that. One that is to miss no move reads on by no
+count, as is said with the counts below.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 On a node whose worker socket was ever said what a reader found, each
@@ -1942,11 +1987,28 @@ told of a machine that arrives after it was said.
 | `cells` | `title` | its window's title, as a name, where it has one |
 | `machines` | `reach` | `ready`, `unreachable` or `stopped`, as its links reach it |
 | `machines` | `sessions` | how many sessions on it are busy or idle, a count |
+| `machines` | `system` | the commit of core its system was built from, in lowercase hex, where it says one |
+| `machines` | `harness` | the commit of the harness its sessions start under, in lowercase hex, where its profile names one |
+| `machines` | `updated` | when its last update to its configuration's main ended, as a time, where an updater keeps one |
+| `machines` | `revision` | the time of the commit its node's build was made from, where its node says one |
+| `machines` | `started` | when its node started, as a time |
+| `machines` | `disk` | how much of the disk holding its account's home is in use, a count of hundredths from 0 to 100 |
+| `machines` | `workdisk` | the same of the disk its node's data home is on, where that is another disk |
 
 A name is kept as a check's name is: its first 100 letters, each letter
 outside a term's value kept as `_`, so a term compares with it and no
 cell is told a title as its writer wrote it. The node's own machine is
-`ready`, being the one that says so. A cell or a machine never ends as
+`ready`, being the one that says so. Each field of a machine past
+`sessions` is read from the record the node keeps of the machine,
+its own from its minute's measure, so a cell that waits on a
+machine's update, on a harness laid there, on its node's start or on
+its disk senses the machine and asks nothing again. A field its
+record lacks is left unsaid, and so is a word of the record in no
+shape its field holds. `disk` and `workdisk` are said in steps of 5,
+at or under what is in use, and a step moves only once the disk
+stands a whole step from the one last said, so a disk resting at a
+step's edge is said once: `disk=70` is a disk more than 65 and less
+than 75 hundredths in use. A cell or a machine never ends as
 a change does; one the node no longer lists is said no more, and is
 let go a day after it was last said, as any unit no reader said is.
 
@@ -1957,10 +2019,17 @@ says `cells` or `machines` under `sources` is refused as one that says
 `changes` is. A saying of either from a receptor is refused, `cells is
 what the node says of its own records, and no receptor's to say`, and
 a line the node says of itself out of shape is its own fault, said in
-its log. A sense of either is refused as it is gathered where no line
+its log. A field of a line that this node's build names none for is
+left out and the line taken, since a worker machine's node takes its
+maker's lines and either may run the newer build. A sense of either
+is refused as it is gathered where no line
 could answer it: a unit beneath a cell or a machine, a field the
 source has none of, or a term none of whose values its field could
-hold.
+hold or be held to: `sessions`, `disk` and `workdisk` are held to a
+range, as any count is, and `updated`, `revision` and `started` as
+any time is, so `machines/tern into=disk disk=70..` is told once as a
+machine's disk reaches 70. `into` holds for a place's sense as for a
+cell's.
 
 The units kept of `cells` and `machines` are at most 2,048 together,
 counted apart from changes and from the sources a table says, so a

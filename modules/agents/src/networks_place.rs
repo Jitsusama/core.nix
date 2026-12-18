@@ -563,6 +563,7 @@ mod tests {
                     Standing::Quiet
                 },
                 trees: survey::NO_TREES,
+                usage: survey::NO_USAGE,
             })
             .collect();
         let networks: Vec<Value> = (0..1000)

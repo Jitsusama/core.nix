@@ -118,6 +118,27 @@ and past 50 the rebase is refused, saying to name trunk.
 `restack` still replays each branch as git does; it isn't judged
 by trunk.
 
+A `rebase` is refused over a change to a tracked file, staged or
+not, and goes ahead past untracked paths the replay writes nowhere
+near, counting them in its answer. On 17 and 18 December it was
+refused over untracked paths five times in four sessions on one
+machine; the case read closely was a folder of test logs, which a
+replay of three commits would not have touched, and each session
+got past by moving its files somewhere git ignores. An untracked
+path is in the way only where the base holds something at it,
+under it or as a file over it, or a commit to be replayed writes
+there. That one is refused before anything moves, naming the path,
+what writes there and the step: record it, or move it out of the
+tree. Nothing untracked is moved, stashed or removed, and where git
+won't say what the replay writes the rebase is refused. A file git
+ignores is not untracked to git and is not read here: git writes
+over one where the base or a replayed commit holds its path, as it
+always has, so a folder git ignores is no safe place for a file
+worth keeping. A replay that halts says only how many untracked
+paths it left, since git may have stopped at one the check didn't
+foresee. `restack` and `sync` never read this check: git's own
+replay refuses a tracked change there, in its own words.
+
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
 a commit at a time and each may halt there again. On 16 December
@@ -535,7 +556,8 @@ them. A replace goes only where the host's head is the one the
 push named, and git's own lease holds it again at the push. The
 bundle is unpacked in a folder of its own, beside the commits it
 leans on, and no checkout of the person's is touched. Each pass and
-refusal is a line of that machine's `written-for-machines.jsonl`.
+refusal is a line of that machine's `for-machines/written.jsonl`,
+in its review state folder.
 
 The answer says the push went from the person's own machine, and
 the upstream and tracking ref are written as after a push of git's.
@@ -544,6 +566,44 @@ session asks no act and is told whom to tell. A push asked twice is
 safe: the host holds the commit, and that machine says so. A
 configured road is tried first, as before, and a refusal of any
 other kind stays git's.
+
+## A Snapshot the Host Refuses This Machine
+
+A snapshot is cut from a checkout this machine keeps, and a commit
+the checkout lacks is fetched. Where the repository's host refuses
+the machine by its address the fetch is refused with the right
+sign-in, so until 18 December no session on such a machine could
+read a commit of that repository.
+
+Where a snapshot's cut fails, the host is asked once with
+`git ls-remote`. Only where it answers with that refusal
+(`lib/core/exec/machine-refused.ts`) is the session's node asked for
+the act `commit-carry` on the machine that made this one, with the
+commit's page as its one word (`tools/snapshot-home.ts`,
+`lib/core/work/snapshot-home.ts`). Any other failure stands as it
+was. No sign-in crosses.
+
+That machine's program (`scripts/pi-commit-carry-at-home.ts`) is held
+to the hosts its row lists and, where the row names any, to its
+repositories. It fetches the one commit at depth one and leaves its
+bundle in the folder its node gave the run; the node sends that file
+to the machine the ask came from. It lands in the asking session's
+hypha's scratch, at `bulk/HOME/COMMIT.bundle.handed`, only because
+the work tool wrote `awaited/HOME/COMMIT.bundle` there before it
+asked. A session that extends no hypha is told to extend one.
+
+What lands is checked against the bytes and the SHA-256 the act
+answered, then laid in a bare store of the work tool's own, under
+`from-home/` in the work state folder, and the snapshot is cut from that
+store. The store is shallow at each commit laid: it holds trees to
+read and no history, so a worktree to work in is not cut from it. A
+commit the store holds already asks nothing. Git runs in that store
+outside every fence, so it runs none of the store's hooks, and a
+store that holds a hook or a setting the work tool never wrote is
+refused, with the folder to remove. Where the file does not
+land in its time, or is not what was said, nothing is laid and the
+refusal says to ask again, which is safe: one commit is one file
+name. A strict session asks no act and is told whom to tell.
 
 ## A Call That Names No Tree
 
@@ -1454,7 +1514,30 @@ it begins and every five seconds while it runs
 at its next tree, saying `stood down for a call the person is on`.
 Where the program can't be asked, or gives no answer in five
 seconds, the runner says so once a run and sweeps, and a session's
-sweep logs it as `callUnasked`.
+sweep logs it as `callUnasked`. A worker machine, where no person
+sits, with no such program says nothing of it and reads no call as
+on: one that names its node's worker socket, or whose disk is a
+cloud machine's, since a unit there names no socket
+(`nobodySitsHere`, in `sweep-call.ts`). On 18 December a cloud
+machine's unit said at every quarter hour's run that it swept
+through a call nobody could be on.
+
+A release that leaves its tree for a reason says so by `treeRefused`
+on what it throws (`saysTreeRefused`, in `lib/core/work/tree-ended.ts`):
+the tree is logged under `refused` with the reason, its removal's
+mark stays stopped as after any failed release, and the outside
+runner counts the call as answered, so its unit ends 0 and the
+provider is stamped. A release that throws with no such word, and
+without saying the tree stands, is one the provider couldn't make:
+the runner names the provider under `failedCalls` and ends 1. On
+18 December a cloud machine's unit stood failed at every run over
+three trees whose release said, in plain errors, that each held
+commits no remote had. A tree refused again for the reason it was
+refused the run before is said in one line of the journal with how
+many runs and since when, at most five by name, and named with its
+reason under `refusedAgain` on the log's line; the count is kept in
+`refused-again.json` beside the lock (`sweep-refused-again.ts`), and
+a tree whose release left it standing is counted with them.
 Every phase asks before each tree: the ended trees, those whose
 repository is gone, removals an earlier run was stopped in, the idle
 trees and the other providers'. So a run that has stood down, for a

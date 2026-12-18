@@ -9,7 +9,12 @@ booted, and whether it has room for heavy work now.
   still under way: the kernel's `btime` where there is a `/proc`, and
   on a Mac its `kern.boottime`, asked of Apple's own `sysctl`.
 - **`machine.ts`**: this machine's name as its realm's other
-  machines say it, its hostname's short form, and what may be one.
+  machines say it, its hostname's short form, and what may be one;
+  and each name it reads for itself apart, the one a machine made for
+  the mycelium keeps for its node among them, for a reader that must
+  tell its node's name from a hostname.
+- **`node.ts`**: this machine's node asked through `mycelium`: one
+  run of it, and the machines it lists.
 - **`room.ts`**: whether the machine has room now, read from its
   pressure and memory counts: for a council's round, all three bars,
   its CPU read from the agents' and Joel's slices where they can be;

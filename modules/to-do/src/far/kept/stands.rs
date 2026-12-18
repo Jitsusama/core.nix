@@ -19,6 +19,14 @@
 //! that is live. A record there that has ended or is parked says no
 //! such thing: it is what a carry leaves behind, and it stands on long
 //! after the to-do is said where the session arrived.
+//!
+//! The node's records are laid by that name and address once for each
+//! reading of the to-dos ([`Sessions`]), so finding a to-do's session
+//! costs nothing more for each session a realm holds: with hundreds of
+//! sessions and hundreds of to-dos kept, looking through every record
+//! for each to-do was most of what a reading cost.
+
+use std::collections::HashMap;
 
 use serde_json::Value;
 
@@ -78,26 +86,45 @@ fn machine(session: &Value) -> &str {
         .unwrap_or_default()
 }
 
+/// The node's records of the sessions on other machines than this,
+/// each by its key, under the name its presence says and the address it
+/// goes by, none where that has no address's shape: what a to-do's
+/// owner names its session by. Those of one name and address stand in
+/// the order the node's records do.
+pub(in crate::far) struct Sessions<'a> {
+    named: HashMap<(&'a str, &'a str), Vec<(&'a str, &'a Value)>>,
+}
+
+impl<'a> Sessions<'a> {
+    /// `sessions`, the node's records each by its key, laid by name
+    /// and address.
+    pub(in crate::far) fn of(sessions: &[(&'a str, &'a Value)]) -> Self {
+        let mut named: HashMap<_, Vec<_>> = HashMap::new();
+        let far = |(_, session): &&(&str, &Value)| session.get("here") == Some(&Value::Bool(false));
+        for &(key, session) in sessions.iter().filter(far) {
+            let goes_by = Some(text_at(session, "/address")).filter(|one| shaped(one));
+            let name = text_at(session, "/presence/session");
+            let its = named.entry((name, goes_by.unwrap_or_default()));
+            its.or_default().push((key, session));
+        }
+        Self { named }
+    }
+}
+
 /// The records of the session that said the to-do `item`, each by its
 /// key: those on other machines than this of its owner's name and
 /// address, the one on the machine the to-do was said from first.
-fn records<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> Vec<(&'a str, &'a Value)> {
+fn records<'a>(item: &Value, sessions: &Sessions<'a>) -> Vec<(&'a str, &'a Value)> {
     let owner = |name: &str| item["owner"][name].as_str().unwrap_or_default();
     let (name, address) = (owner("session"), owner("address"));
     if name.is_empty() {
         return Vec::new();
     }
-    let its = |session: &Value| {
-        let goes_by = Some(text_at(session, "/address")).filter(|one| shaped(one));
-        session.get("here") == Some(&Value::Bool(false))
-            && text_at(session, "/presence/session") == name
-            && goes_by.unwrap_or_default() == address
-    };
-    let mut records: Vec<_> = (sessions.iter().copied())
-        .filter(|(_, session)| its(session))
-        .collect();
-    records.sort_by_key(|(_, session)| machine(session) != owner("machine"));
-    records
+    let mut records = sessions.named.get(&(name, address)).cloned();
+    if let Some(records) = &mut records {
+        records.sort_by_key(|(_, session)| machine(session) != owner("machine"));
+    }
+    records.unwrap_or_default()
 }
 
 /// Whether `session` is parked: its process ended with the session
@@ -112,10 +139,7 @@ fn runs(session: &Value) -> bool {
 }
 
 /// The record of the session that said the to-do `item`, by its key.
-pub(super) fn own<'a>(
-    item: &Value,
-    sessions: &[(&'a str, &'a Value)],
-) -> Option<(&'a str, &'a Value)> {
+pub(super) fn own<'a>(item: &Value, sessions: &Sessions<'a>) -> Option<(&'a str, &'a Value)> {
     records(item, sessions).first().copied()
 }
 
@@ -142,7 +166,7 @@ fn holds(session: &Value, item: &Value) -> Option<bool> {
 /// The machine on which the session that said the to-do `item` names
 /// it as held now, where it names it on any: the to-do is that
 /// machine's from then, as one said there is.
-pub(super) fn named_on<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> Option<&'a str> {
+pub(super) fn named_on<'a>(item: &Value, sessions: &Sessions<'a>) -> Option<&'a str> {
     let records = records(item, sessions);
     let named = (records.iter()).find(|(_, session)| holds(session, item) == Some(true));
     named.map(|(_, session)| machine(session))
@@ -151,7 +175,7 @@ pub(super) fn named_on<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> O
 /// Where the to-do `item`, which no session says now, stands by what
 /// the node holds of the session that said it, `carried` saying
 /// whether that session was seen on another machine before.
-pub(super) fn read<'a>(item: &Value, carried: bool, sessions: &[(&'a str, &'a Value)]) -> Read<'a> {
+pub(super) fn read<'a>(item: &Value, carried: bool, sessions: &Sessions<'a>) -> Read<'a> {
     let read = |stands, uncounted, carried| Read {
         stands,
         uncounted,

@@ -1,10 +1,13 @@
 //! What the tray keeps of a source its machine's table says: a line
-//! held to the table's kinds, one outside them refused whole and said
-//! once with a count, and what rested taken up again only under a
+//! held to the table's kinds, one holding what a field may not refused
+//! whole and said once with a count, a field the table names none for
+//! left out ([`left_out`]), and what rested taken up again only under a
 //! table that would still take it. A node whose table says no source
 //! keeps `changes` alone, as one built before sources were said did.
 
 use super::*;
+
+mod left_out;
 
 const CHANNEL: &str = "threads/harbour/channels/C0123ABCD";
 const THREAD: &str = "threads/harbour/channels/C0123ABCD/1796497200.000200";
@@ -122,12 +125,12 @@ fn a_sense_of_a_said_source_is_told_what_its_reader_found() {
 }
 
 #[test]
-fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
+fn lines_holding_what_a_field_may_not_are_refused_whole_and_said_once_with_a_count() {
     let tray = tray_of(&table(Some(threads())));
     tray.stand(&one(&[CHANNEL]), 1_000);
     let mut lines: Vec<Value> = (0..100)
         .map(|at| {
-            let fields = json!({"latest": "1.2", "text": format!("words a person wrote {at}")});
+            let fields = json!({"latest": "1.2", "failed": format!("words a person wrote {at}")});
             said(THREAD, fields)
         })
         .collect();
@@ -146,7 +149,7 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
     assert_eq!(
         found.why,
         [
-            "threads has no field text",
+            "the field failed of threads holds a count",
             "the field replies of threads holds a count",
         ],
         "why is said once a reason, naming the source and the field and no value, however \
@@ -484,5 +487,81 @@ fn a_sense_that_may_hold_a_unit_yet_to_be_judged_is_newly_taken() {
     assert!(
         told[0]["seq"].as_u64() > Some(count),
         "its sense is taken newly, at a count past any its cell read: {told:?}"
+    );
+}
+
+/// What `cell`, a session and the address it keeps, is told the
+/// thread's `replies` hold, where its record moved after the count
+/// `after`.
+fn replies_told(tray: &Tray, (session, address): (&str, &str), after: u64) -> Option<Value> {
+    let moved = tray.of(session, address, after, Proof::Alone);
+    let told = moved.first()?;
+    Some(told["told"][0]["fields"]["replies"].clone())
+}
+
+// A count that moves at every reading, as a sum spent or a queue's
+// length does, is a line at every reading to a sense on it, though
+// what its cell wants is the one line of the crossing.
+#[test]
+fn a_sense_with_into_is_told_as_a_count_comes_into_its_range_and_not_as_it_moves_there() {
+    let tray = tray_of(&table(Some(threads())));
+    let crossing = format!("{THREAD} into=replies replies=3..");
+    let each = format!("{THREAD} on=replies replies=3..");
+    let (once, moving) = (("aaaaaa", "AAAAAA"), ("bbbbbb", "BBBBBB"));
+    let two = [
+        (once.0, cell(once.1, &[&crossing])),
+        (moving.0, cell(moving.1, &[&each])),
+    ];
+    tray.stand(&cells(&two), 1_000);
+    let mut at = 1;
+    let mut says = |fields: Value| {
+        at += 60;
+        let before = tray.seq();
+        found_threads(&tray, &[said(THREAD, fields)], at);
+        let told = |cell| replies_told(&tray, cell, before);
+        (told(once), told(moving))
+    };
+    let told = |replies: &str| Some(json!(replies));
+    assert_eq!(
+        says(json!({"replies": 2})),
+        (None, None),
+        "a reading outside the range is no word to either"
+    );
+    assert_eq!(
+        says(json!({"replies": 3})),
+        (told("3"), told("3")),
+        "each is told as the count reaches the range"
+    );
+    assert_eq!(
+        says(json!({"replies": 5})),
+        (None, told("5")),
+        "a move within the range is told to the sense on it, and not to the one with into"
+    );
+    assert_eq!(
+        says(json!({"replies": 5, "latest": "1796497260.000300"})),
+        (None, None),
+        "nor is a move of another field while the count stands within it"
+    );
+    assert_eq!(
+        says(json!({"replies": 1})),
+        (None, None),
+        "a count that leaves the range is no word to either"
+    );
+    assert_eq!(
+        says(json!({"replies": 4})),
+        (told("4"), told("4")),
+        "and one that comes into it again is told again"
+    );
+    let late = ("cccccc", "CCCCCC");
+    let three = [
+        two[0].clone(),
+        two[1].clone(),
+        (late.0, cell(late.1, &[&crossing])),
+    ];
+    tray.stand(&cells(&three), 362_000);
+    assert_eq!(
+        replies_told(&tray, late, 0),
+        told("4"),
+        "a sense newly taken is told how a count within its range stands"
     );
 }
