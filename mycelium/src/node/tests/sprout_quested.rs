@@ -13,6 +13,10 @@ use super::*;
 /// The hypha the sessions of these cases extend.
 const HYPHA: &str = "QEST-20261106-HARBOR";
 
+/// What the log says of a sprout refused for the hypha it names.
+const EXTENDED: &str =
+    "a sprout is refused at the node's socket: the hypha it names is one a session extends\n";
+
 /// Stands in `skiff`'s store the session `id` on `machine`, saying
 /// it goes by `address` and works on [`HYPHA`], with `more` of its
 /// presence, living or not where it is skiff's own; and has the
@@ -60,6 +64,49 @@ fn loading(hypha: &str) -> [String; 3] {
     ["env".to_owned(), loads, "pi".to_owned()]
 }
 
+/// Keeps what `skiff` logs from here on in memory, and answers what
+/// reads it whole.
+fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
+    let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
+    skiff.log = log;
+    move || {
+        let kept = kept.lock().expect("the log");
+        String::from_utf8(kept.clone()).expect("words")
+    }
+}
+
+/// What `asking` answers, where it answers with the holder in `dir`
+/// given nothing: a case fails in words as soon as its holder is
+/// given a start, and hangs on none.
+async fn answered_unstarted<T>(dir: &Path, asking: impl Future<Output = T>) -> T {
+    let given = dir.join("given");
+    tokio::pin!(asking);
+    let answered = tokio::time::timeout(PATIENCE, async {
+        loop {
+            tokio::select! {
+                answered = &mut asking => break answered,
+                () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+            assert!(
+                !given.exists(),
+                "a second session was started on a hypha a session extends"
+            );
+        }
+    });
+    let answered = answered.await.expect("it is answered within patience");
+    assert!(
+        !given.exists(),
+        "its holder was given a start though it was refused"
+    );
+    assert_eq!(
+        fs::read_dir(dir.join("held")).map_or(0, Iterator::count),
+        0,
+        "and nothing was held for it"
+    );
+    answered
+}
+
 /// The hold the holder in `dir` is given once `asking` starts a
 /// session, held for real until what is answered with it is let
 /// go: the proof that the ask was refused nothing.
@@ -71,6 +118,151 @@ async fn started<T: std::fmt::Debug>(dir: &Path, asking: impl Future<Output = T>
     let (holder, program) = holds_for_real(&dir.join("held"), &held);
     let_go.0.extend([holder, program]);
     let_go
+}
+
+/// What refuses a second session on `hypha` at skiff, which
+/// `address` extends.
+fn refusal(hypha: &str, address: &str) -> String {
+    format!(
+        "skiff starts no second session on hypha {hypha}, which {address} extends, so nothing \
+         was started: a sprout that names no hypha starts a session that makes a hypha of \
+         its own"
+    )
+}
+
+/// A session that extends [`HYPHA`]: what it is, the address it
+/// goes by and its machine, what more its presence says, the word
+/// the hypha is asked by, and the name the refusal says it by.
+type Extender = (
+    &'static str,
+    (&'static str, &'static str),
+    Value,
+    &'static str,
+    String,
+);
+
+/// Each session that extends [`HYPHA`], in a case of its own.
+fn extenders() -> [Extender; 5] {
+    let long = "s-0123456789-0123456789-0123456789-0123456789-0123456789";
+    [
+        (
+            "a session here that listens",
+            ("4UHC5Q", "skiff"),
+            json!({}),
+            HYPHA,
+            "4UHC5Q".to_owned(),
+        ),
+        (
+            "a session here that is busy, asked by the hypha's tag",
+            ("4UHC5Q", "skiff"),
+            json!({"busy": true, "state": "working"}),
+            "HARBOR",
+            "4UHC5Q".to_owned(),
+        ),
+        (
+            "a session a link carries from another machine",
+            ("OAR001", "kestrel"),
+            json!({}),
+            HYPHA,
+            "OAR001".to_owned(),
+        ),
+        (
+            "a session parked on another machine in a hold kept there",
+            ("OAR001", "kestrel"),
+            json!({"state": "parked", mesh::HELD_AS: "5e551011"}),
+            HYPHA,
+            "OAR001".to_owned(),
+        ),
+        (
+            "a session that goes by its id, said by its first letters",
+            (long, "kestrel"),
+            json!({"addresses": []}),
+            HYPHA,
+            long[..12].to_owned(),
+        ),
+    ]
+}
+
+// Seven sessions stood on one hypha under one title, and nobody
+// could tell the lead from a lane: a sprout that named the hypha a
+// session extended started a second session of it. A hypha has one
+// session. A second is refused before anything starts, whoever
+// asks, in words that name the session that extends it and end on
+// the way that works; the log says one line of it, and no letter
+// of the hypha or the session.
+#[tokio::test]
+async fn a_sprout_naming_a_hypha_a_live_session_extends_is_refused_and_told_to_name_none() {
+    for (what, (address, machine), more, asked_by, named) in extenders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+        let logged = logged_by(&mut skiff);
+        let id = if address.starts_with("s-") {
+            address
+        } else {
+            "s-lead"
+        };
+        works(&skiff, (id, address, machine), &more);
+        let asked = sprout_onto(dir.path(), asked_by);
+
+        let asking = skiff.sprouted_within(asked, PATIENCE);
+        let answered = Box::pin(answered_unstarted(dir.path(), asking)).await;
+
+        let Answer::Err(why) = answered else {
+            panic!("{what}: a second session of its hypha is refused in words: {answered:?}");
+        };
+        assert_eq!(
+            why,
+            refusal(asked_by, &named),
+            "{what}: the machine first, then who extends the hypha, ending on the way that works"
+        );
+        assert_eq!(
+            logged(),
+            EXTENDED,
+            "{what}: the log says one line, the socket and a clause"
+        );
+    }
+    // As long as a worker machine's name and a hypha's id each run
+    // and a session's address is said: 34, 40 and 12 characters.
+    let longest = refusal(&"h".repeat(40), &"a".repeat(12)).replace("skiff", &"m".repeat(34));
+    assert!(
+        longest.len() < 240,
+        "in under 240 bytes at its longest: {}",
+        longest.len()
+    );
+}
+
+// A harness's held spawn asks no sprout: it asks a start whose
+// command opens a new pi told which hypha to load, and five of the
+// seven began so. That start is held to the same: a second session
+// of a hypha a session extends is refused in the same words before
+// anything starts.
+#[tokio::test]
+async fn a_start_whose_new_pi_loads_a_hypha_a_live_session_extends_is_refused_the_same() {
+    for (what, (address, machine), more, asked_by, named) in extenders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let id = if address.starts_with("s-") {
+            address
+        } else {
+            "s-lead"
+        };
+        works(&skiff, (id, address, machine), &more);
+        let command = loading(asked_by);
+        let command: Vec<&str> = command.iter().map(String::as_str).collect();
+        let asked = start_of(dir.path(), &command);
+
+        let asking = answered(&skiff, Ok(Request::Start(asked)));
+        let answered = Box::pin(answered_unstarted(dir.path(), asking)).await;
+
+        let Answer::Err(why) = answered else {
+            panic!("{what}: a second session of its hypha is refused in words: {answered:?}");
+        };
+        assert_eq!(
+            why,
+            refusal(asked_by, &named),
+            "{what}: in the words a sprout onto it is refused in"
+        );
+    }
 }
 
 // A handover is no second session: the session that extended the

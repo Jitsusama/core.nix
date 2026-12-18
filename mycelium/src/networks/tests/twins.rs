@@ -78,6 +78,80 @@ fn cells_named_alike_but_for_case_are_said_as_twins_whichever_was_found() {
     }
 }
 
+// Seven sessions stood on one hypha and a list of them said one
+// title seven times, so nobody could tell the one that led from
+// those it had started. Each is drawn by what it says it works on
+// where no double of its says the same and it isn't the title; else
+// by the title and the cell its node's book says started it, so the
+// one that started the others reads bare. What a reader of a cell's
+// record is told is as it was.
+#[test]
+fn sessions_doubled_on_a_hypha_are_each_drawn_by_their_work_or_by_who_started_them() {
+    let shared = "Harbour Works: dredge the channel";
+    let rowing = |address: &str, n: u8, works: &str, more: Value| {
+        let mut one = session(address, n, "Deck", "idle", &[]);
+        one["quest"] = json!("QEST-20261112-DREDGE");
+        one["working_on"] = json!(works);
+        for (key, value) in more.as_object().expect("fields") {
+            one[key] = value.clone();
+        }
+        on_quest(one, "dredge", "Harbour Works")
+    };
+    let by_lead = json!({"started_by": "LEAD01"});
+    let sessions = [
+        rowing("LEAD01", 1, shared, json!({})),
+        rowing("LANE01", 2, shared, by_lead.clone()),
+        rowing("LANE02", 3, "Sound the bar at low water", by_lead.clone()),
+        rowing("LANE03", 4, "Harbour Works", by_lead),
+        rowing("LANE04", 5, shared, json!({"orchestrated_by": "LEAD01"})),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]);
+
+    let shown = cells(&mycelium, &look(), true, &[]);
+
+    let drawn = |address: &str| {
+        let line = shown.lines().find(|line| line.contains(address));
+        let line = line.unwrap_or_else(|| panic!("a line of {address}:\n{shown}"));
+        let (_, said) = line.split_once(address).expect("its name");
+        said.trim().to_owned()
+    };
+    assert_eq!(
+        drawn("LEAD01"),
+        "Harbour Works",
+        "the one the book names no starter of reads bare:\n{shown}"
+    );
+    assert_eq!(
+        drawn("LANE01"),
+        "Harbour Works · started by LEAD01",
+        "one that says what its double says is drawn by who started it:\n{shown}"
+    );
+    assert_eq!(
+        drawn("LANE02"),
+        "Sound the bar at low water",
+        "one that says work of its own is drawn by it:\n{shown}"
+    );
+    assert_eq!(
+        drawn("LANE03"),
+        "Harbour Works · started by LEAD01",
+        "one that says the title as its work is drawn as one that says none:\n{shown}"
+    );
+    assert_eq!(
+        drawn("LANE04"),
+        "Harbour Works",
+        "a starter its presence alone names is no node's word, and isn't drawn:\n{shown}"
+    );
+    let told = json!(mycelium.cell("LANE02").expect("its cell"));
+    assert_eq!(
+        (&told["title"], told["doubles"].as_array().map(Vec::len)),
+        (&json!("Harbour Works"), Some(4)),
+        "its record says its title and its doubles' ids, as it did: {told}"
+    );
+    assert!(
+        !told.to_string().contains("Sound the bar"),
+        "and nothing of the line it is drawn by: {told}"
+    );
+}
+
 // A session alone on its hypha is drawn by its title, whatever it
 // says it works on and whoever started it.
 #[test]

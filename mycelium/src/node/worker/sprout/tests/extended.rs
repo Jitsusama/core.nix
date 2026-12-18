@@ -8,6 +8,9 @@
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::*;
 
+/// The hypha skiff's session, `4UHC5Q`, says it works.
+const WORKED: &str = "QEST-20261106-KP0L6A";
+
 /// A hypha no session skiff's node holds works.
 const ANOTHER: &str = "QEST-20261116-42P0R4";
 
@@ -17,6 +20,62 @@ fn on_tern(more: &Value) -> Value {
     let said = asked.as_object_mut().expect("an ask");
     said.extend(more.as_object().expect("its other words").clone());
     asked
+}
+
+// A session sprouted a second session of the hypha it worked, on
+// its own machine or the one beside, and seven came to stand on
+// one hypha. The node holds its own machine's sessions whole, its
+// asker's among them, so it refuses the second before anything
+// starts, in words that name the session that extends the hypha
+// and end on the way that works, and says one line of it.
+#[tokio::test]
+async fn a_lane_naming_a_hypha_a_session_here_extends_is_refused_and_told_to_name_none() {
+    let told = "skiff starts no second session on hypha QEST-20261106-KP0L6A, which 4UHC5Q \
+                extends, so nothing was started: a sprout that names no hypha starts a session \
+                that makes a hypha of its own";
+    let by_tag = told.replace(WORKED, "KP0L6A");
+    for (what, asked, told) in [
+        (
+            "below its own hold",
+            json!({"words": ["hello"], "quest": WORKED}),
+            told,
+        ),
+        (
+            "on the machine beside",
+            on_tern(&json!({"quest": WORKED})),
+            told,
+        ),
+        (
+            "named by its tag, for another cell's work",
+            on_tern(&json!({"quest": "KP0L6A", "from": "OTHER1"})),
+            by_tag.as_str(),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, given, _book) = skiff_beside_machines(dir.path());
+        let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+        let before = crate::lines::said_holding("sprout").len();
+
+        let refused = sprouts(&skiff, asked).await;
+
+        assert_eq!(
+            refused.expect_err("a second session of the hypha"),
+            told,
+            "{what}: the machine first, who extends the hypha, and the way that works"
+        );
+        assert_eq!(
+            crate::lines::said_holding("sprout")[before..],
+            [
+                "a sprout is refused at a worker socket: the hypha it names is one a session \
+              extends"
+            ],
+            "{what}: the log says one line, the socket and a clause"
+        );
+        assert!(
+            tern.lock().expect("what tern was asked").is_empty() && !given.exists(),
+            "{what}: nothing is started, on tern or here"
+        );
+    }
 }
 
 // A hypha no session this node holds extends takes a session: one
