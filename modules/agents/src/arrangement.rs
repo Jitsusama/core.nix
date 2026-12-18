@@ -585,6 +585,27 @@ impl Arrangement {
             .map(|closed| closed.saturating_add(closed_for()))
     }
 
+    /// Whether keeping it at `at` would change one of `boot`'s closed
+    /// marks though nothing it's kept from moved: one that has run
+    /// [`CLOSED_FOR`], whose place or portal goes, or one stamped ahead
+    /// of `at` or holding no whole time, which is stamped anew or taken
+    /// off (`closed_from`). Nothing else a keep works out reads the clock.
+    #[must_use]
+    pub fn owes(&self, boot: &str, at: u64) -> bool {
+        let places = self.boots.get(boot).and_then(Value::as_object);
+        let portals = self.portals.get(boot).and_then(Value::as_array);
+        places
+            .into_iter()
+            .flat_map(Map::values)
+            .chain(portals.into_iter().flatten())
+            .filter_map(|place| place.get("closed"))
+            .any(|closed| {
+                !closed
+                    .as_u64()
+                    .is_some_and(|closed| closed <= at && held(closed, at))
+            })
+    }
+
     /// The sessions the boot being restored kept a place of, by pi's id.
     pub fn arranged(&self, restoring: &str) -> HashSet<String> {
         self.boots

@@ -20,6 +20,7 @@ import { createGitTreeProvider } from "../../../lib/core/work/providers/git.ts";
 import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
 import { type TreeRequest, treeIdentity } from "../../../lib/core/work/tree.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { idleMachine } from "./support/idle-machine.ts";
 
 /** Real git, answering as the work tool's exec does. */
 const exec: Exec = async (command, args) => {
@@ -133,6 +134,8 @@ const sections = async (branch: string) => {
 /** Point origin/HEAD at `ref`, by hand, as a rename or a person might. */
 const originHeadAt = (ref: string) =>
 	git(checkout, "symbolic-ref", "refs/remotes/origin/HEAD", ref);
+
+idleMachine();
 
 describe("releasing a tree", () => {
 	it("leaves no ref and no config section for a branch trunk has merged", async () => {
