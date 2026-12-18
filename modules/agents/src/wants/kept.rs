@@ -114,6 +114,9 @@ pub use passed::KIND as PASSED;
 // line to at once: beside them it would clash with each by git.
 mod passed;
 
+// A keep that holds no ask of his, declared apart for the same reason.
+mod apart;
+
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
 pub const FILE: &str = "wants-kept.json";
@@ -876,13 +879,28 @@ impl Kept {
 
     /// As `read`, with the `answers` handed back, or none.
     fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
-        let file = path.display();
         // Read whatever becomes of the asks: an answer that reached
         // nobody stands by its own file (ungiven.rs).
         let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
         ungiven.given_back(answers);
         let (passed, unread) = passed::Passed::kept_at(&path.with_file_name(passed::FILE));
         lines.extend(unread);
+        let (kept, read) = Self::read_beside(path, answers, ungiven, &passed);
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read_with`, beside the answers that reached nobody and the
+    /// passings read already, `ungiven` and `passed`: the asks alone,
+    /// with the lines of reading them.
+    fn read_beside(
+        path: &Path,
+        answers: Option<&Value>,
+        ungiven: ungiven::Ungiven,
+        passed: &passed::Passed,
+    ) -> (Self, Vec<String>) {
+        let file = path.display();
+        let mut lines = Vec::new();
         let none = |ungiven, pains| Self {
             ungiven,
             pains,

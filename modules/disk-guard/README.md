@@ -691,6 +691,35 @@ name.
   what can't be read holds: a folder of handovers or this
   machine's in it that won't list, and a mark listed that can't be
   looked at.
+  A hypha that is over gives up its whole workspace, unless a carry
+  from this machine left trees here that still stand. The done file
+  its session wrote, in this machine's folder of the handover, names
+  each tree by its path as that machine wrote it, under `~` within
+  the home, and the node reads that file a day and more after the
+  carry arrived to take those trees away: taken with the workspace
+  first, it left them standing for good, a carry's to nothing. Such
+  a hypha is read as one at work that a mark holds, so it keeps all
+  it left beside `tmp/` and is counted with the held, until the
+  trees go, by the node or by any hand, or the done file is
+  fourteen days old. The mark alone would hold every hypha once
+  carried for good, as nothing takes one away, and so would a tree
+  the node leaves for good, as one a session came back to or one
+  holding work nobody pushed: the node looks at a carry for a week,
+  so a done file twice that old serves nothing. A tree is one that
+  stands as a folder, through any link, outside the workspace by
+  where both truly are: one inside goes with the workspace, which
+  prunes it. A .going alone holds nothing of a hypha that is over,
+  as it names no tree. A done file that won't read as one holds,
+  for those fourteen days: over a mebibyte, where its writer allows
+  sixty-four, no JSON object, `trees` unsaid or no list, a tree's
+  `path` no text or relative, a tree that can't be looked at, or
+  one under `~` where the guard knows no home. The home is the one
+  the guard runs with, and known only where it's a folder of the
+  account that owns the workspace, so a pass under another
+  account's reads no tree under `~` as gone. A pass asks the same
+  again of a workspace just before it goes, and says it kept for a
+  tree that stands. The check named below holds the two keys read,
+  `trees` and `path`, to the lines of the harness that write them.
   `src/carried.rs` holds the reading, and repeats the two endings
   mycelium's carry gives its marks and how its writers name a
   machine's folder; the check `disk-guard-reads-the-marks-a-carry-writes`
@@ -737,7 +766,15 @@ name.
   dated ahead is never old. The guard removes none and tells nobody
   beyond its journal. A hypha
   that is over gives up
-  its whole workspace, marks and all, unless its ledgers share it;
+  its whole workspace, marks and all, unless its ledgers share it
+  or a carry's trees stand, as above, so trees still standing when
+  the done file is fourteen days old are held by nothing after, and
+  a tree a carry left inside the workspace goes with it, unjudged
+  for work since the carry; a done file is one a fenced command
+  can write, so one may hold a finished workspace for fourteen
+  days, or longer by a file dated ahead, or let one go; a tree's
+  path is looked at on whatever mount it names, and a tree on a
+  disk not mounted then reads as gone;
   a machine given a new name reads the marks of its earlier carries
   as another machine's once its node has started under it, so what
   those hyphae left goes by age, and a survey that couldn't tell the

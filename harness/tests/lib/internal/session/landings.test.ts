@@ -2,7 +2,6 @@
  * Landings: what a session says it landed, how many stand, and when
  * a message only names one.
  */
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import {
 	isLanding,
@@ -17,6 +16,7 @@ import {
 	withLanding,
 } from "../../../../lib/internal/session/landings.ts";
 import { SAID_NOTICE_KINDS } from "../../../../lib/internal/session/notice-kind.ts";
+import { bus } from "./bus.ts";
 
 const noon = Date.parse("2026-11-01T12:00:00.000Z");
 const landing = (ref: string, minutesAgo = 0): Landing => ({
@@ -24,18 +24,6 @@ const landing = (ref: string, minutesAgo = 0): Landing => ({
 	ref,
 	what: `${ref} landed`,
 });
-
-/** A bus as pi's: emit and on, with a disposer. */
-function bus() {
-	const emitter = new EventEmitter();
-	return {
-		emit: (channel: string, data: unknown) => emitter.emit(channel, data),
-		on: (channel: string, handler: (data: unknown) => void) => {
-			emitter.on(channel, handler);
-			return () => emitter.off(channel, handler);
-		},
-	};
-}
 
 describe("a landing said on the bus", () => {
 	it("is heard with its time and a single line", () => {

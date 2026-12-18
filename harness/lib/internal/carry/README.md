@@ -167,6 +167,9 @@ gone,
 `handover` that no carry takes, which that record names,
 `left-kept.ts` for what each ask of a carry said, kept in the
 machine's own state between them so the record is made of both,
+`left-unsettled.ts` for the carries from this machine that are
+still owed a settle, which a hypha's sealing leaves its scratch for,
+the done file a settle reads lying in it,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -258,6 +261,9 @@ by `pi-carry lays` as the session's pi starts it and as a run of it
 begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
+`archive-stands.ts` for whether a file under the archive's name is
+the archive, by the size its done file gives it, and for the
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by
@@ -293,6 +299,9 @@ starts in and under, as two verbs say them and as an arrival asked
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
+`stood-at.ts` for where a hypha's tree its carry named at a place
+of its own stood, as its done file says it (`pathLeft`), and that
+tree as the machine it left settles it,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname

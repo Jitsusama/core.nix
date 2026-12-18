@@ -204,8 +204,10 @@ thing that has stopped.
   this hour, as the ties' `hour` counts tell it: sixty or more from five
   cells or more, no sender counted past twelve, and four times the
   median other living cell, harness/lib/mesh/strain.ts's bar. They are
-  painted on the canvas over the lines, 16 and 20 px past the cell's
-  edge, clear of a question's ring; none where the two marks crowd. Round
+  painted on the canvas over the lines, 16 and 22 px past the cell's
+  edge, clear of a question's ring; none where the two marks crowd. Each
+  spans more than 5 px across (an arm of 5 px, 4 on a phone), since at
+  3 px they read as dots at the whole view, not as pointing in. Round
   one cell the busiest senders' stand first, lit before stepped back, and
   a tie's whose chevrons would stand within three arms of one already
   there has none, so hundreds of senders read as many chevrons, never as

@@ -290,6 +290,24 @@ let
       wrong
       ;
   };
+  # The check of an act whose word is a path, with the machine it
+  # reads (checks-path.nix).
+  pathed = import ./checks-path.nix {
+    inherit
+      act
+      acts
+      bareNixos
+      holds
+      lib
+      lines
+      refused
+      refusedOnly
+      said
+      self
+      tool
+      wrong
+      ;
+  };
 in
 onLinux {
   # On NixOS each act a machine names for root is a unit that runs the act's one
@@ -713,4 +731,7 @@ onLinux {
 
   # What an act that reaches hosts writes and is told, said beside it.
   inherit (kept) mycelium-lays-what-a-reaching-act-writes-and-is-told;
+
+  # What an act whose word is a path says and hands on, said beside it.
+  inherit (pathed) mycelium-hands-a-path-only-under-the-folders-an-act-names;
 }

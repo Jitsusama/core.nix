@@ -26,21 +26,21 @@ use crate::node::Shared;
 use crate::store::memory::Memory;
 
 /// What osprey's README of its quest says.
-const README: &str = "---\nstatus: active\n---\n# Osprey Fishes the Bay\n\nThe halibut run past \
+pub(super) const README: &str = "---\nstatus: active\n---\n# Osprey Fishes the Bay\n\nThe halibut run past \
                       the bar at dusk.\n";
 
 /// What its plan says.
-const FISHES: &str = "# Fishes\n\n- [x] bait\n- [ ] cast past the bar\n";
+pub(super) const FISHES: &str = "# Fishes\n\n- [x] bait\n- [ ] cast past the bar\n";
 
 /// Another plan of it.
 const SECOND: &str = "plans/PLAN-20261101-LATERS.md";
 
 /// A link to a node, as the machine at its far end holds it.
-type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+pub(super) type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
 
 /// Skiff as a worker hanging from osprey whose node keeps a folder
 /// of its own under `dir`.
-fn keeping(dir: &Path) -> Shared<Memory> {
+pub(super) fn keeping(dir: &Path) -> Shared<Memory> {
     let mut machine = hanging(dir, "\"fence\"");
     machine.shares = Some(Arc::new(shares_in(dir)));
     machine
@@ -48,27 +48,27 @@ fn keeping(dir: &Path) -> Shared<Memory> {
 
 /// Skiff's node begun again in `anew`, a folder of its own, keeping
 /// what the node that ran in `dir` kept, with no link to any machine.
-fn begun_again(anew: &Path, dir: &Path) -> Shared<Memory> {
+pub(super) fn begun_again(anew: &Path, dir: &Path) -> Shared<Memory> {
     let mut machine = hanging(anew, "\"fence\"");
     machine.shares = Some(Arc::new(shares_in(dir)));
     machine
 }
 
 /// The ask for the document `name` of `quest`.
-fn document_of(quest: &str, name: &str) -> Value {
+pub(super) fn document_of(quest: &str, name: &str) -> Value {
     json!({"Hyphae": {"quest": quest, "document": name}})
 }
 
 /// Where a node whose folder lies under `dir` keeps `name` of
 /// osprey's `quest`, as read from osprey.
-fn kept_at(dir: &Path, quest: &str, name: &str) -> std::path::PathBuf {
+pub(super) fn kept_at(dir: &Path, quest: &str, name: &str) -> std::path::PathBuf {
     let kept = dir.join("state").join("kept-of").join("osprey");
     kept.join(quest).join(name)
 }
 
 /// Has a session on `machine` read `name` of `quest`, `link`'s far
 /// end answering it whole as `text` under the name `from`.
-async fn read_whole(
+pub(super) async fn read_whole(
     machine: &Shared<Memory>,
     (from, link): (&str, &mut Link),
     (quest, name): (&str, &str),
@@ -410,4 +410,44 @@ async fn a_document_that_would_take_the_kept_store_past_its_most_is_not_kept() {
     );
     let past = answered(&again, document_of(OSPREY, SECOND)).await;
     assert!(unkept(&past), "and what would pass the most is not: {past}");
+}
+
+// What a node did while the machine it hangs from was out of reach
+// is read from its list after, and a node begins again each time a
+// newer build is laid: a record and a document read of what it kept
+// were counted in nothing, a read refused with none kept was too,
+// and what was counted went with the node that counted it.
+#[tokio::test]
+async fn reads_of_what_a_node_kept_and_refusals_for_want_of_it_are_counted_past_its_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = keeping(dir.path());
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    read_whole(
+        &machine,
+        ("osprey", &mut osprey),
+        (OSPREY, "README.md"),
+        README,
+    )
+    .await;
+
+    let anew = tempfile::tempdir().expect("a temporary folder");
+    let again = begun_again(anew.path(), dir.path());
+    let record = answered(&again, json!({"Hyphae": {"quest": OSPREY}})).await;
+    assert!(of_its_copy(&record), "a record of its copy: {record}");
+    let document = answered(&again, document_of(OSPREY, "README.md")).await;
+    assert!(of_its_copy(&document), "a document of it: {document}");
+    let none = answered(&again, document_of(LATER, "README.md")).await;
+    assert!(unkept(&none), "and a quest it kept none of: {none}");
+
+    let third = tempfile::tempdir().expect("a temporary folder");
+    let after = begun_again(third.path(), dir.path());
+    let counted = answered(&after, json!({"Hyphae": {}})).await;
+    let copies = &counted["Ok"]["Hyphae"]["copies"];
+    assert_eq!(
+        (&copies["read"], &copies["refused"]),
+        (&json!({"skiff": 2}), &json!({"noneKept": 1})),
+        "a node begun after says what the one before it read and refused: {counted}"
+    );
+    let since = copies["since"].as_str().unwrap_or("unknown");
+    assert!(since.starts_with("20"), "and since when: {counted}");
 }

@@ -44,6 +44,7 @@ import "../Fuzzy.js" as Fuzzy
 import "../HeardOf.js" as HeardOf
 import "../Places.js" as Places
 import "../QuestId.js" as QuestId
+import "../Rehearsals.js" as Rehearsals
 import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
@@ -817,6 +818,10 @@ Provider {
             paced: provider.launcher
             ahead: provider.drawersWatched.concat(provider.landingDrawersAhead)
             answersWhole: true
+            // A want bearing a rehearsal's mark is never held here either, so no row,
+            // Talk or answer reads one (wantOf), and Sessions says it once for both.
+            turnsAway: Rehearsals.turnedAway
+            onTurnedAway: record => Sessions.rehearsalKeptOff(record)
             onHeard: (changed, gone) => provider.placed(changed, gone)
             // Told as it answers, and again as sharing changes, whether the
             // screen is shared, which only the shell knows from niri's

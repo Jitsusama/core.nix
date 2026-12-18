@@ -1,7 +1,9 @@
 //! The record a holder keeps beside its socket: what it holds, the
 //! terminals joined to it, what their viewers draw and the windows
 //! they said they are, written whole again at each change and taken
-//! away as the holder ends.
+//! away as the holder ends; with it goes the mark of a claim on the
+//! hold ([`super::claimed`]), which says nothing of a hold that is
+//! over, and one left from before the record's first writing.
 
 use std::fs;
 use std::io;
@@ -10,6 +12,7 @@ use std::sync::{Mutex, PoisonError};
 
 use super::super::Held;
 use super::super::outcome::Counted;
+use super::claimed::CLAIMED;
 use crate::record::Window;
 
 /// The record beside a holder's socket, written again as windows join and
@@ -37,6 +40,9 @@ pub(super) struct Kept {
     /// start has succeeded since: never written, kept so that line
     /// is said once and not at every wake that fails the same way.
     unstarted: Option<String>,
+    /// The run whose claim the holder answers, while its program is
+    /// parked under that run's mark ([`super::claimed`]).
+    claimed: Option<String>,
 }
 
 impl Kept {
@@ -87,8 +93,13 @@ impl Record {
                 ended: false,
                 stale: false,
                 unstarted: None,
+                claimed: None,
             }),
         };
+        // A mark laid before this record was written claims an
+        // earlier hold as this id, never this one: a node claims only
+        // a hold whose record it has read.
+        let _ = fs::remove_file(record.path.with_extension(CLAIMED));
         record.save(&record.kept())?;
         Ok(record)
     }
@@ -111,7 +122,8 @@ impl Record {
                 .collect(),
             ..kept.held.clone()
         };
-        let written = super::super::passed::record(&held, &said_by_all(&kept.sat));
+        let claimed = kept.claimed.as_deref();
+        let written = super::super::passed::record(&held, &said_by_all(&kept.sat), claimed);
         fs::write(&self.staged, written.map_err(io::Error::other)?)?;
         fs::rename(&self.staged, &self.path)
     }
@@ -219,6 +231,14 @@ impl Record {
         });
     }
 
+    /// Answers the claim of `run` on the hold, or none where `run` is
+    /// none, writing the record only where that changes what it says.
+    pub(super) fn answers(&self, run: Option<&str>) {
+        if self.kept().claimed.as_deref() != run {
+            self.changes(|kept| kept.claimed = run.map(str::to_owned));
+        }
+    }
+
     /// Says the program is parked, with no process of its own.
     pub(super) fn parks(&self) {
         self.changes(|kept| {
@@ -236,6 +256,8 @@ impl Record {
             command.clone_into(&mut kept.held.command);
             kept.held.parked = false;
             kept.unstarted = None;
+            // Only a parked program's holder answers a claim.
+            kept.claimed = None;
         });
     }
 
@@ -268,6 +290,8 @@ impl Record {
         // The record is this holder's alone; if it's already gone there is
         // nothing to take away.
         let _ = fs::remove_file(&self.path);
+        // A claim is on a hold that stands, so its mark goes with it.
+        let _ = fs::remove_file(self.path.with_extension(CLAIMED));
     }
 }
 

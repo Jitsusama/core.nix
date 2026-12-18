@@ -9,10 +9,14 @@
 #
 # In turn, each step with a line in out/steps.txt and a log in out/:
 #
-#   clone   the repository, whole, as ./core, at origin's main; that
-#           main's changed-checks and merge-net built and put first on
-#           the path; that main's copy of scripts/hgate-run.sh taken,
-#           which is the gate
+#   clone   the repository, whole, as ./core, at origin's main
+#   lists   that main's copy of waiting-lists.sh, beside this file
+#           there, over what git makes of main and the head: three
+#           of the repository's waiting lists, by the rules' own
+#           scripts, before anything is built
+#   tools   that main's changed-checks and merge-net built and put
+#           first on the path; that main's copy of
+#           scripts/hgate-run.sh taken, which is the gate
 #   head    the branch checked out, held to the head and a clean tree
 #   gate    the harness's whole gate at what git makes of main and the
 #           head (hgate-run.sh told MAIN_SHA), in ./g1, and beside it
@@ -52,6 +56,16 @@
 # The head's own fold is the one cure its writer holds, so the run
 # says the count, the rise and the room and ends, and a writer who
 # would wait for main's fold lays again once main counts few enough.
+#
+# So does a waiting list the head leaves other than what git makes
+# of main and the head counts, before a lane begins. On 18 December
+# a head took lines out of four files whose counts a list of the
+# repository holds, and left the list: every lane passed, and the
+# repository's gate refused it 26 minutes in, for a count git gives
+# in seconds. waiting-lists.sh says which lists it reads and how; a
+# list it can't read, and every end of it but a count that is off,
+# is said in the steps and the run goes on as it did, so it refuses
+# no head the run's end would pass.
 #
 # Each line of the steps is said in out/said.txt as well, which the
 # road carries to the writer's seat as the run goes and the lay
@@ -145,7 +159,7 @@ ended() {
     done
   } > "$out/result.txt"
   echo "rc=$rc" > "$out/rc.txt"
-  cd "$here" && rm -rf core g[0-9] m[0-9]*
+  cd "$here" && rm -rf core g[0-9] m[0-9]* lists
   exit "$rc"
 }
 
@@ -170,6 +184,41 @@ cd "$here/core" || ended "NOT RUN" "the clone left no folder" clone.log
 git checkout --quiet --detach refs/remotes/origin/main >> "$out/clone.log" 2>&1 ||
   ended "NOT RUN" "origin's main couldn't be checked out" clone.log
 main=$(git rev-parse HEAD) || ended "NOT RUN" "origin's main couldn't be read in the clone" clone.log
+# The waiting lists, before anything is built: main's own copy of the
+# program, never the head's. It ends 1 only where a rule that passes
+# at main fails at what git makes of main and the head, each count
+# on a line of its log opening `lists: red: `, and the run ends
+# there. A head origin's branch isn't at is refused below, unread.
+lists() {
+  local tip rc count line why=''
+  local -a reds=()
+  tip=$(git rev-parse --verify --quiet "refs/remotes/origin/$BR") || tip=
+  [[ $tip == "$H" ]] || return 0
+  if ! git cat-file blob "$main:$PACKAGE/scripts/head-lands/waiting-lists.sh" > "$here/waiting-lists.sh" 2>> "$out/clone.log"; then
+    said "lists unread: origin's main $main holds no $PACKAGE/scripts/head-lands/waiting-lists.sh, so the run's end judges the waiting lists as it did"
+    return 0
+  fi
+  step lists bash "$here/waiting-lists.sh" "$main" "$H" "$here/lists"
+  rc=$?
+  # What a line names is the tree's to print, so each is plain and bounded.
+  grep -a '^lists: unread: ' "$out/lists.log" 2> /dev/null | LC_ALL=C tr -cd '\012\040-\176' | cut -c1-700 > "$out/lists.unread"
+  grep -a '^lists: red: ' "$out/lists.log" 2> /dev/null | LC_ALL=C tr -cd '\012\040-\176' | cut -c1-700 > "$out/lists.red"
+  mapfile -t reds < "$out/lists.red"
+  if [[ $rc != 1 || ${#reds[@]} == 0 ]]; then
+    [[ $rc == 0 ]] || said "lists unread: main's waiting-lists.sh ended $rc with no count named, which is no word on the head, so the run's end judges the waiting lists as it did"
+    while IFS= read -r line; do said "lists ${line#lists: }"; done < "$out/lists.unread"
+    return 0
+  fi
+  count=0
+  for line in "${reds[@]:0:4}"; do
+    count=$((count + 1))
+    why+="${why:+; }($count) ${line#lists: red: }"
+  done
+  [[ ${#reds[@]} -le 4 ]] || why+="; and $((${#reds[@]} - 4)) more, each on a line below"
+  said "lists refused the head before a lane began: $why"
+  ended RED "the head leaves ${#reds[@]} count(s) of the repository's waiting lists other than what git makes of origin's main $main and the head counts, read before a lane began: $why. Write each as its line says, push and lay a run at that head" lists.log
+}
+lists
 # Main's own tools, ahead of the machine's, which may be older.
 if built=$(nix build --no-link --print-out-paths .#changed-checks .#merge-net 2> "$out/tools.log"); then
   for one in $built; do PATH=$one/bin:$PATH; done

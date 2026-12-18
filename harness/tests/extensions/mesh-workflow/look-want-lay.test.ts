@@ -6,7 +6,7 @@
  * want whose ask changed under it would stand again as new.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	forgetLookEnder,
 	forgetLookTeller,
@@ -22,6 +22,7 @@ const choices = [
 ];
 
 afterEach(() => {
+	vi.useRealTimers();
 	forgetLookTeller();
 	forgetLookEnder();
 });
@@ -55,7 +56,13 @@ describe("the lay a look's want says", () => {
 	});
 
 	it("is left out for a look laid before looks carried one, raised at a start, its ask byte for byte the same", () => {
+		// The clock moves between the two wants, as it does on a loaded
+		// machine: each ask names its raising, counted on from when its
+		// wants began, so wants begun by the clock say two asks here.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-02T16:30:00.000Z"));
 		const older = bound();
+		vi.setSystemTime(new Date("2026-12-02T16:30:00.001Z"));
 		const newer = bound();
 		const look = lookAt("https://example.test/tour", { choices });
 

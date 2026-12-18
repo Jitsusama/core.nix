@@ -254,4 +254,13 @@ impl<S: Store> Shared<S> {
         )
         .runs_on
     }
+
+    /// The sessions this machine's own book holds as running, or
+    /// parked to run again, each by the id its pi names it by: its
+    /// own presences read from its store, and never what another
+    /// machine's node told of where a session runs.
+    pub(super) fn stand_here(&self) -> HashSet<String> {
+        let named = |one: &store::Presence| pi_id(&one.body, &one.session).to_owned();
+        self.standing().iter().map(named).collect()
+    }
 }

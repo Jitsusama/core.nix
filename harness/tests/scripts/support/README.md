@@ -5,7 +5,8 @@ pi-carry is run on, with the script run under one's environment
 (`carry-machines.ts`). And the
 merge gates' machines: a cloud room a gate judges on
 (`room-gates.ts`), one with the cores for a gate's lanes to run
-beside each other (`lane-rooms.ts`), a machine that asks a room with the program a room
+beside each other, and the gates' scripts at either word for how wide
+the unit lane runs (`lane-rooms.ts`), a machine that asks a room with the program a room
 is sent (`gate-there.ts`), the gates' scripts with their word for
 the package's folder as a test needs it (`gate-folder.ts`), what
 merge-gate.sh judges a change against on a main, with the tools it

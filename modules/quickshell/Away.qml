@@ -34,7 +34,13 @@ pragma Singleton
 // written as the shell starts and whenever it changes, for what outside
 // the shell waits on him: an agent's question parks on his look list
 // rather than holding its session while he's gone (the harness's ask
-// tool). A locked screen isn't folded in, since that would also gate
+// tool). That mark and the word kept beside it say away while the look is
+// owed too (`said`), so a shell's first word is the one the shell before
+// it left: written "here" as it loaded and "away" a second on, the mark
+// read here at every start and hand-over with nobody there, and a shell
+// ended inside that second left "here" to the next. What the shell opens
+// by itself still waits on `now`, which that second settles, since it
+// mustn't open with him there. A locked screen isn't folded in, since that would also gate
 // Reopen Them All; readers read quickshell-locked beside it. The unit
 // removes the file when the shell stops (home.nix), so a dead shell
 // never says he's away; the word kept beside it stays, for the next shell
@@ -60,14 +66,18 @@ Singleton {
     // he still is.
     property bool owed: false
 
-    onNowChanged: say()
+    // What the mark and the word kept say: away while the look is owed too, as the shell
+    // before left it, until this shell's first second, a key or someone marked says other.
+    readonly property bool said: now || owed
+
+    onSaidChanged: say()
     Component.onCompleted: {
         owed = kept.text().trim() === "away";
         say();
     }
 
     function say(): void {
-        const word = root.now ? "away\n" : "here\n";
+        const word = root.said ? "away\n" : "here\n";
         mark.setText(word);
         kept.setText(word);
     }
@@ -81,11 +91,11 @@ Singleton {
             }
             return;
         }
-        const held = before || gone;
+        const held = before || gone || owed;
         owed = false;
         before = false;
         gone = false;
-        // Said once the mark is written (onNowChanged), as settle's word
+        // Said once the mark is written (onSaidChanged), as settle's word
         // is: said first, a reader of the journal found the mark still
         // saying away (a council, 2026-12-12).
         if (held) {
@@ -99,8 +109,9 @@ Singleton {
         if (!owed || !quiet.isIdle) {
             return;
         }
-        owed = false;
+        // Before what was owed is let go, so the mark never says here between the two.
         before = !there;
+        owed = false;
         console.info(there
             ? "away: the shell before said Joel away, but someone is marked at the machine,"
             + " so he's here"

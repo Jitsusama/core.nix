@@ -9,6 +9,7 @@
 //! arrangements and told over the same links, in
 //! `arrange_asked/bearing.rs`.
 
+use super::sprout_said::surface::the_portals::{in_the_window, portal_asks};
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 use crate::node::arrangements::Arrangements;
@@ -201,6 +202,26 @@ async fn an_arrangement_from_a_surface_that_isnt_proved_is_refused_and_nothing_i
             "no arrangement is kept: the surface launcher isn't proved: its asker runs in the \
              unit {found}, not in {UNIT}, which this machine declares as proving its surfaces; \
              an arrangement is kept only of a press at a surface this node proves"
+        )
+    );
+}
+
+// An arrangement lets posts go out in the person's name, and the
+// portal is proved by less than a surface's own program is. So the
+// word `portal` is kept of no arrangement, as of no bid: said by
+// the very program the machine declares as saying where the
+// person's keys go, it is refused as any surface no unit proves.
+#[tokio::test]
+async fn an_arrangement_the_proved_portal_asks_is_not_kept_as_a_surfaces() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    portal_asks(&dir);
+    let answer = asked(&skiff, arrange(said("stands", "portal"))).await;
+    assert_eq!(
+        refused(&skiff, answer),
+        format!(
+            "no arrangement is kept: the surface portal isn't proved: {}; an arrangement \
+             is kept only of a press at a surface this node proves",
+            in_the_window()
         )
     );
 }
