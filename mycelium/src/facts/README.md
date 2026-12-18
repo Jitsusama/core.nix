@@ -12,6 +12,9 @@ What `../facts.rs` keeps apart from itself for its length:
   fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
+- `agents_slice.rs`: what a machine's agents' slice takes, as its
+  kernel counts it of the group its account's service manager keeps
+  for agents and as another machine's node reads it.
 - `attended.rs`: whether a person works at a machine, as its node
   says it and as another machine's node reads it.
 - `booted.rs`: when a machine booted and what its network has

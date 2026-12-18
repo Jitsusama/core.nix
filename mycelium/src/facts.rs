@@ -16,6 +16,7 @@ use crate::room::{self, Room};
 use crate::update;
 use crate::within;
 
+pub(crate) mod agents_slice;
 mod attended;
 mod booted;
 mod built_from;
@@ -45,6 +46,7 @@ mod talked;
 mod unplaced;
 mod waited;
 mod work_disk;
+pub use agents_slice::AgentsSlice;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -642,6 +644,13 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What its agents' slice takes ([`AgentsSlice`]); none where it keeps none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "agents_slice::heard"
+    )]
+    pub agents_slice: Option<AgentsSlice>,
     /// What its node of the realm refused sessions because they run
     /// on a worker machine, the UTC day and the day before
     /// ([`crate::unlike`]). None from a machine measured to stand in
@@ -1176,6 +1185,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        agents_slice: AgentsSlice::read(sources, &now.to_string()),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),

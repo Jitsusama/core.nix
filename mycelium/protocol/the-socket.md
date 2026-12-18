@@ -2304,6 +2304,17 @@ node built before the word, and where a node hears a word in no shape
 it knows. The kernel counts `at` back from its clock, so a clock set
 moves it by as much and it is no name for a boot; a count is its
 interface's own, so one made again since the boot begins at nought.
+Its `agents_slice` is what the kernel counts of the control group
+`agents.slice` under its account's manager, which every session its
+node holds runs in a scope of: `at`, when it was read, which is when
+the machine was measured; `cpu_usec`, the processor time the group
+has used since it began, in microseconds; and `memory_bytes`, the
+memory it uses now, the files it has read among them. Each count is
+as the kernel says it, so a rate is made of two readings. It is
+absent from a node from before the key; where the machine keeps no
+such group, as on macOS and where its node runs under no account's
+manager; where the group says either count as none; and where a node
+hears a word in no shape it knows.
 Its `node` is what its node of the realm itself takes of it, as that
 node counts once a minute of its one process, its threads with it:
 `since`, the second the node started; `seconds`, how many the rates
@@ -4032,7 +4043,7 @@ later line unless it is read so again. Where each of the two
 machines is named in 64 bytes or fewer, the line and its newline are
 so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
-`accelerators`, `attended`,
+`accelerators`, `agents_slice`, `attended`,
 `beside`, `booted`, `built_from`, `declared`, `disk_band`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
