@@ -13,7 +13,18 @@
 //! the unit a machine declares is that label, and the asker is
 //! proved the process launchd itself started under it
 //! ([`launchds_job`]), which a process another left behind can't
-//! be, though launchd is given it and it runs the same program.
+//! be, though launchd is given it and it runs the same program;
+//! and the one launchd itself says it runs as that label, which a
+//! job begun under another label can't be, whatever label was laid
+//! in its memory. Its program is told there by the name the kernel
+//! gives its file, which for a file a store keeps under two names
+//! may be the store's own link to it ([`names`]).
+//!
+//! Which program a process runs is asked by itself too
+//! ([`Tells::runs`]), of the one program a machine declares as
+//! saying where the person's keys go (`../marks/keyed.rs`): that
+//! program runs in no unit and under no label, so its proof is
+//! this part of a surface's and no other.
 //!
 //! One word of a sprout's is proved by less: `command`, which the
 //! `mycelium sprout` command says where the person asks and no
@@ -30,9 +41,10 @@
 //! holds can set itself in that unit and run that program.
 
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use super::unit::job;
+use super::unit::{job, launchd};
 use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
@@ -209,14 +221,66 @@ const AN_AGENTS: &str = "its asker is an agent's process";
 /// at.
 const UNNAMED: &str = "nothing names the process that asks it";
 
-/// What a machine's kernel tells that its node proves a surface by.
-enum Tells<'node> {
-    /// The unit each process runs in, in its folder of processes.
+/// What a machine's kernel tells of a process that its node proves
+/// a declared program by.
+#[derive(Clone, Copy)]
+pub(in crate::node) enum Tells<'node> {
+    /// The unit each process runs in and the program it runs, in
+    /// its folder of processes.
     Units(&'node Path),
-    /// Which process launchd itself started, by the tools under
-    /// this root, where no control group is kept.
+    /// Which process launchd itself started and the program each
+    /// runs, by the tools under this root, where no control group
+    /// is kept.
     Jobs(&'node Path),
 }
+
+/// Why a process isn't read as running a program.
+pub(in crate::node) enum NotRun {
+    /// The kernel names no program of it, and why.
+    Unread(String),
+    /// It runs another, as the kernel names it.
+    Another(PathBuf),
+}
+
+impl<'node> Tells<'node> {
+    /// What the kernel of `processes` tells, whoever works on the
+    /// machine: none where it names neither a unit nor a program
+    /// of a process, as a Mac's that tells nothing of the node's
+    /// own process.
+    pub(in crate::node) fn of(processes: &'node Processes) -> Option<Self> {
+        match processes.kernel() {
+            Processes::Folder(procs) => Some(Self::Units(procs)),
+            Processes::Listed(root) if job::tells(root) => Some(Self::Jobs(root)),
+            _ => None,
+        }
+    }
+
+    /// That process `pid` runs the file `leads`, where a declared
+    /// program leads now: by the link its folder holds to its
+    /// program, or by the name a Mac's kernel gives the file it
+    /// runs, which may be the store's own link to it ([`names`]).
+    /// Else why it isn't read as running it.
+    pub(in crate::node) fn runs(self, pid: i32, leads: &Path) -> Result<(), NotRun> {
+        let found = match self {
+            Self::Units(procs) => fs::read_link(procs.join(pid.to_string()).join("exe"))
+                .map_err(|error| NotRun::Unread(error.to_string()))?,
+            Self::Jobs(root) => job::told(root, pid)
+                .and_then(|told| told.program)
+                .ok_or_else(|| NotRun::Unread(UNTOLD_PROGRAM.to_owned()))?,
+        };
+        // A folder of processes names a program by the one name it
+        // was started by, so a second name is taken of a Mac alone.
+        let linked = || matches!(self, Self::Jobs(_)) && names(&found, leads);
+        if found == leads || linked() {
+            return Ok(());
+        }
+        Err(NotRun::Another(found))
+    }
+}
+
+/// Why the program of a process isn't read where a Mac's kernel
+/// tells none of it.
+const UNTOLD_PROGRAM: &str = "this machine's kernel tells nothing of it";
 
 /// What this machine's node proves a surface by, where it can prove
 /// one at all: what its kernel tells of a process, the unit it runs
@@ -234,11 +298,7 @@ fn proves_by<'node>(
         .as_ref()
         .and_then(|declared| declared.proves_surfaces.as_ref())
         .ok_or("this machine declares nothing as proving its surfaces")?;
-    let tells = match processes.kernel() {
-        Processes::Folder(procs) => Tells::Units(procs),
-        Processes::Listed(root) if job::tells(root) => Tells::Jobs(root),
-        _ => return Err("this machine's kernel names no unit of a process".to_owned()),
-    };
+    let tells = Tells::of(processes).ok_or("this machine's kernel names no unit of a process")?;
     Ok((tells, proves))
 }
 
@@ -267,9 +327,8 @@ fn proved(
     let pid = client.ok_or(UNNAMED)?;
     match tells {
         Tells::Units(procs) => {
-            let process = procs.join(pid.to_string());
-            in_its_unit(&process, proves)?;
-            runs_its_program(&process, proves)?;
+            in_its_unit(&procs.join(pid.to_string()), proves)?;
+            runs_its_program(tells, pid, proves)?;
         }
         Tells::Jobs(root) => launchds_job(root, pid, proves)?,
     }
@@ -296,13 +355,22 @@ fn in_its_unit(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
     }
 }
 
-/// That the process whose folder is `process` runs the program
-/// `proves` names, read where that leads now; else which it runs.
-fn runs_its_program(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
+/// That process `pid` runs the program `proves` names, read where
+/// that leads now, as the kernel names the one it runs by what it
+/// `tells`; else which it runs, beside where the declared one
+/// leads.
+fn runs_its_program(tells: Tells<'_>, pid: i32, proves: &ProvesSurfaces) -> Result<(), String> {
     let leads = leads(proves)?;
-    let found = fs::read_link(process.join("exe"))
-        .map_err(|error| format!("the program its asker runs couldn't be read: {error}"))?;
-    same_program(&found, &leads, proves)
+    tells.runs(pid, &leads).map_err(|not| match not {
+        NotRun::Unread(why) => format!("the program its asker runs couldn't be read: {why}"),
+        NotRun::Another(found) => format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine \
+             declares as proving its surfaces",
+            found.display(),
+            leads.display(),
+            proves.program.display()
+        ),
+    })
 }
 
 /// Where the program `proves` names leads now; else that it leads
@@ -317,19 +385,26 @@ fn leads(proves: &ProvesSurfaces) -> Result<PathBuf, String> {
     })
 }
 
-/// That `found`, the program an asker runs, is `leads`, where the
-/// program `proves` names leads; else both.
-fn same_program(found: &Path, leads: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
-    if found == leads {
-        return Ok(());
-    }
-    Err(format!(
-        "its asker runs the program {}, not {}, where {} leads, which this machine declares \
-         as proving its surfaces",
-        found.display(),
-        leads.display(),
-        proves.program.display()
-    ))
+/// The folder a store keeps one name in for each file it holds, so
+/// that files alike are one file under two names.
+const LINKS: &str = ".links";
+
+/// Whether `found`, the name a Mac's kernel gives the file an
+/// asker runs, is the store's own link to the file `leads` names.
+///
+/// A file with two names is told by whichever the kernel last found
+/// it by, so the declared program may be named as the store's own
+/// link to it. That name is taken only where it lies in a folder
+/// [`LINKS`] of a folder the program lies under and is the same
+/// file: a name anywhere else is one the asker could have laid
+/// where its own program was, after it began.
+fn names(found: &Path, leads: &Path) -> bool {
+    let kept = |folder: &Path| found.parent() == Some(&folder.join(LINKS));
+    let one_file = || match (fs::symlink_metadata(found), fs::metadata(leads)) {
+        (Ok(found), Ok(leads)) => found.dev() == leads.dev() && found.ino() == leads.ino(),
+        _ => false,
+    };
+    leads.ancestors().skip(1).any(kept) && one_file()
 }
 
 /// Why a word is dropped of an asker the kernel tells nothing of.
@@ -341,20 +416,19 @@ const LABEL_LONGEST: usize = 255;
 
 /// That process `pid` is the job `proves` names, on a machine whose
 /// kernel keeps no control groups and tells what [`job`] reads, its
-/// tools under `root`: it runs the declared program; its own memory
+/// tools under `root`: it runs the declared program, by either name
+/// a store keeps of it ([`Tells::runs`]); its own memory
 /// holds the declared label, read only once the program is proved,
-/// since a process writes its own; and launchd itself started it,
-/// which no process another left behind can say. All three are told
-/// of one process, the kernel's own number for it read again after
-/// them. Else why it isn't.
+/// since a process writes its own; launchd itself started it, which
+/// no process another left behind can say; and launchd itself names
+/// it as the process it runs as that label, which no job begun
+/// under another can say. All four are told of one process, the
+/// kernel's own number for it read again after them. Else why it
+/// isn't.
 fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), String> {
     let declared = &proves.unit;
     let told = job::told(root, pid).ok_or(UNTOLD)?;
-    let leads = leads(proves)?;
-    let found = told.program.as_deref().ok_or(
-        "the program its asker runs couldn't be read: this machine's kernel tells nothing of it",
-    )?;
-    same_program(found, &leads, proves)?;
+    runs_its_program(Tells::Jobs(root), pid, proves)?;
     let said = |label: &&str| {
         (1..=LABEL_LONGEST).contains(&label.len())
             && label.chars().all(|letter| letter.is_ascii_graphic())
@@ -388,6 +462,21 @@ fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), St
                  asker"
                     .to_owned(),
             );
+        }
+    }
+    match launchd::runs(root, declared) {
+        Some(runs) if runs == pid => {}
+        Some(_) => {
+            return Err(format!(
+                "its asker holds launchd's label {declared}, which this machine declares as \
+                 proving its surfaces, but launchd runs another process as that label"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "launchd names no process that it runs as {declared}, which this machine \
+                 declares as proving its surfaces"
+            ));
         }
     }
     let again = job::told(root, pid).map(|again| again.unique);

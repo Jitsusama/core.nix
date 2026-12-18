@@ -1,5 +1,6 @@
 import {
 	mkdtempSync,
+	renameSync,
 	rmSync,
 	unlinkSync,
 	utimesSync,
@@ -13,6 +14,70 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const HELD_MS = 500;
 
 type Lock = typeof import("../../../lib/core/internal/file-lock.ts");
+
+// A writer kept out tries the lock again in its own time, 20 ms after
+// its last try ended on a machine with room and far later on a busy
+// one. Each try is counted as it begins, so a case waits for the writer
+// to have looked rather than for a time a look is taken to fit in.
+const tries = vi.hoisted(() => ({
+	begun: 0,
+	awaited: [] as { readonly at: number; readonly tell: () => void }[],
+}));
+vi.mock("node:fs/promises", async (original) => {
+	const fs = await original<typeof import("node:fs/promises")>();
+	return {
+		...fs,
+		open: (...args: Parameters<typeof fs.open>) => {
+			if (args[1] === "wx") {
+				tries.begun += 1;
+				const due = tries.awaited.filter((one) => one.at <= tries.begun);
+				tries.awaited = tries.awaited.filter((one) => one.at > tries.begun);
+				for (const one of due) one.tell();
+			}
+			return fs.open(...args);
+		},
+	};
+});
+
+/**
+ * Once a writer kept out has seen the lock as it stands now: the try it
+ * begins next may be one whose look was under way before the lock last
+ * changed, so the one after that beginning says a whole look followed.
+ * Sooner where every one of `writers` has ended, after which nobody
+ * looks.
+ */
+function looked(...writers: Promise<unknown>[]): Promise<void> {
+	const at = tries.begun + 2;
+	const tried = new Promise<void>((tell) => {
+		tries.awaited.push({ at, tell });
+	});
+	if (writers.length === 0) return tried;
+	const ended = Promise.all(
+		writers.map((one) =>
+			one.then(
+				() => undefined,
+				() => undefined,
+			),
+		),
+	).then(() => undefined);
+	return Promise.race([tried, ended]);
+}
+
+/**
+ * A new holder in the last one's place: what many rounds taking the
+ * line in turn look like to one waiting on it. Made at the faked date,
+ * as a real one is made at the real one, so it is never stale, and
+ * moved over the last holder's in one step: a lock freed and then
+ * taken is free for a moment, in which the waiting writer's try takes
+ * it.
+ */
+function handedOn(lockPath: string): void {
+	const next = `${lockPath}.next`;
+	writeFileSync(next, String(process.ppid));
+	const made = new Date();
+	utimesSync(next, made, made);
+	renameSync(next, lockPath);
+}
 
 /** A fresh copy of the module, as pi loads one for each conversation. */
 async function loadedAgain(): Promise<Lock> {
@@ -80,9 +145,8 @@ describe("withFileLock", () => {
 				() => undefined,
 				(error: unknown) => error,
 			);
-			// A real pause lets the first attempt fix its deadline before the
-			// date passes it.
-			await new Promise((done) => setTimeout(done, 100));
+			// The first attempt fixes its deadline before the date passes it.
+			await looked(written);
 			vi.setSystemTime(Date.now() + 11_000);
 			const error = await failed;
 
@@ -103,42 +167,34 @@ describe("withFileLock", () => {
 		const lock = await loadedAgain();
 		const path = join(dir, "record.json");
 		const lockPath = `${path}.lock`;
-		// A fresh file each time is a new holder: what many rounds taking
-		// the line in turn look like to one waiting on it. Made at the faked
-		// date, as a real one is made at the real one, so it is never stale.
-		const nextHolder = () => {
-			unlinkSync(lockPath);
-			writeFileSync(lockPath, String(process.ppid));
-			const made = new Date();
-			utimesSync(lockPath, made, made);
-		};
 		writeFileSync(lockPath, String(process.ppid));
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			const watched = (written: Promise<string>) => {
-				const seen: { settled: unknown } = { settled: "waiting" };
-				written.then(
-					(value) => {
-						seen.settled = value;
-					},
-					(error: unknown) => {
-						seen.settled = error;
-					},
-				);
+				const seen: { settled: unknown; readonly ended: Promise<void> } = {
+					settled: "waiting",
+					ended: written.then(
+						(value) => {
+							seen.settled = value;
+						},
+						(error: unknown) => {
+							seen.settled = error;
+						},
+					),
+				};
 				return seen;
 			};
 			const first = watched(lock.withFileLock(path, async () => "written"));
 			// Queued behind the first in this process, from the same moment.
 			const second = watched(lock.withFileLock(path, async () => "written"));
-			// Each real pause lets the writer's retries, 20 ms apart, see what
-			// the step before it did.
-			const look = () => new Promise((done) => setTimeout(done, 100));
+			// Whichever writer is at the lock sees what the step before did.
+			const look = () => looked(first.ended, second.ended);
 			await look();
 			// Steps under the 30 s that makes a lock stale, so no retry caught
 			// mid-look can judge a holder gone.
 			for (let hand = 0; hand < 7; hand += 1) {
 				vi.setSystemTime(Date.now() + 8_000);
-				nextHolder();
+				handedOn(lockPath);
 				await look();
 			}
 			expect(
@@ -147,8 +203,8 @@ describe("withFileLock", () => {
 			).toBe("waiting");
 
 			vi.setSystemTime(Date.now() + 8_000);
-			nextHolder();
-			await look();
+			handedOn(lockPath);
+			await first.ended;
 			expect(
 				String(first.settled),
 				"it wrote, or blamed one holder, past 64 s",
@@ -157,7 +213,7 @@ describe("withFileLock", () => {
 				lock.isLockHeld(first.settled),
 				"a busy line reads as broken",
 			).toBe(true);
-			await look();
+			await second.ended;
 			expect(
 				lock.isLockHeld(second.settled),
 				"the writer queued behind it took a bound of its own",
@@ -175,16 +231,14 @@ describe("withFileLock", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			const written = lock.withFileLock(path, async () => "written");
-			// A real pause, as above, so the retries see each step.
-			await new Promise((done) => setTimeout(done, 100));
+			// The writer sees each step before the next is taken.
+			await looked(written);
 			vi.setSystemTime(Date.now() + 8_000);
-			unlinkSync(lockPath);
-			writeFileSync(lockPath, String(process.ppid));
-			// Another real pause, so a retry sees the new holder's lock.
-			await new Promise((done) => setTimeout(done, 100));
+			handedOn(lockPath);
+			await looked(written);
 			vi.setSystemTime(Date.now() + 8_000);
 			// Seen 16 s after the writer asked, past the 10 s one holder may keep it.
-			await new Promise((done) => setTimeout(done, 100));
+			await looked(written);
 			unlinkSync(lockPath);
 
 			await expect(written).resolves.toBe("written");

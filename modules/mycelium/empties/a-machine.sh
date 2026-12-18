@@ -30,7 +30,8 @@
 # sixteen at the most, only where the machine left refuses it as one
 # that hasn't heard of that gift, and the list of sessions is read
 # each second for two minutes, then each five seconds, until it holds
-# the session on the landing machine and on no other. Where a folder
+# the session on the landing machine and on no other. The time spent
+# asking more carries counts towards the wait between reads. Where a folder
 # of arrivals is named, the arrival's file,
 # QUEST/outbox.from-MACHINE/SESSION.arrival.json, must then say it
 # came whole, in a file written since the carry was asked. The
@@ -217,7 +218,7 @@ OPTIONS
                      and under 60 each is asked once
   --at-once CARRIES  how many carries are out at once, 1
                      to 16; 4 unless said
-  --arrivals FOLDER  where each quest's scratch folder is
+  --arrivals FOLDER  where each hypha's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read

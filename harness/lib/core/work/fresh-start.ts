@@ -23,7 +23,7 @@
  * Starting new work is the exception, as a tree or a branch asks. In a
  * large repository each fetch of main costs minutes of disk reads, since
  * git's check after it walks every tree of the snapshot, and on 10 November
- * seven fetches of World's main ran at once. A base a few minutes old
+ * seven fetches of a heavy checkout's main ran at once. A base a few minutes old
  * costs new work nothing, since it is rebased onto main before it lands,
  * so a start whose tracking ref a fetch moved within the last ten
  * minutes is taken as it stands, and the answer says so. A rebase still

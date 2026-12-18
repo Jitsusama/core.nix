@@ -63,6 +63,32 @@ describe("a want", () => {
 		}
 	});
 
+	// 18 December: the mark a panel taken back unanswered left read as
+	// an approval raised anew, and the person's shell was asked to
+	// sound again for it; nothing in the want said it asked nothing new.
+	it("reads that its panel went unanswered only where that is said plainly, of an approval that offers nothing", () => {
+		const since = "2026-12-18T09:00:00Z";
+		const said = "A panel here went unanswered";
+		const read = (unanswered: unknown, more: object = {}) =>
+			wantFrom({ kind: "approval", since, said, unanswered, ...more });
+		const ask = { choices: [{ value: "allow", label: "Allow" }] };
+
+		expect(read(true)).toMatchObject({ unanswered: true });
+		for (const other of [false, "true", 1, null, undefined, {}]) {
+			expect(read(other), String(other)).not.toHaveProperty("unanswered");
+		}
+		expect(read(true, { ask }), "one that offers a choice asks").toMatchObject({
+			ask,
+		});
+		expect(read(true, { ask }), "one that offers a choice").not.toHaveProperty(
+			"unanswered",
+		);
+		expect(
+			read(true, { kind: "question" }),
+			"a question, which no panel's mark is",
+		).not.toHaveProperty("unanswered");
+	});
+
 	it("reads its whole ask from outside, held as the session holds it", () => {
 		const since = "2026-10-22T08:00:00Z";
 		const read = (asked: unknown) =>
@@ -140,6 +166,18 @@ describe("a want", () => {
 		expect(read("this morning"), "no time").toBeUndefined();
 		expect(read(null), "null").toBeUndefined();
 		expect(read(""), "empty").toBeUndefined();
+	});
+
+	// A call made again after its session was cut asks the same act anew.
+	it("reads when an approval's act first stood, as a question's", () => {
+		const want = wantFrom({
+			kind: "approval",
+			since: "2026-10-22T08:00:00Z",
+			said: "Send message to #ops",
+			firstSince: "2026-10-22T06:37:00Z",
+		});
+
+		expect(want?.firstSince).toBe("2026-10-22T06:37:00.000Z");
 	});
 
 	// A reader says on the row that it changed, by this and nothing else.

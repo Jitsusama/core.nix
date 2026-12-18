@@ -63,7 +63,7 @@ import { type LeftAlone, leftAlone, looseIn } from "./untracked.ts";
 /**
  * The flag every replay passes so git skips its search of the base for
  * commits that already carry the branch's patches. That search reads
- * every commit the base gained since the branch left it: in World, on 21
+ * every commit the base gained since the branch left it: in a heavy checkout, on 21
  * November, a two-commit rebase read 83 GB over 16 minutes before its
  * first pick, and with this flag it reached it in seconds.
  *
@@ -729,13 +729,33 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 		// directory pi happened to be started in. It answered "not rebasing" for
 		// a tree that was mid-rebase, which is the answer that makes resume and
 		// abandon refuse to work at the exact moment they are needed.
-		for (const what of ["rebase-merge", "rebase-apply"]) {
-			const said = await ask(exec, treePath, ["rev-parse", "--git-path", what]);
-			if (said === undefined) continue;
-			if (existsSync(isAbsolute(said) ? said : join(treePath, said)))
-				return true;
-		}
-		return false;
+		//
+		// Both asked of one git, a line each: a carry asks this of every
+		// tree a session holds before it may leave. A git that doesn't
+		// answer is asked once more, since no answer reads as no rebase
+		// and a resting session is asked this once before it leaves.
+		const both = [
+			"rev-parse",
+			"--git-path",
+			"rebase-merge",
+			"--git-path",
+			"rebase-apply",
+		];
+		const said =
+			(await ask(exec, treePath, both)) ?? (await ask(exec, treePath, both));
+		if (said === undefined) return false;
+		// Two paths under one git folder, so each is half the lines: that
+		// folder's own path may hold a line's end.
+		const lines = said.split("\n");
+		const half = Math.ceil(lines.length / 2);
+		const paths = [lines.slice(0, half), lines.slice(half)];
+		return paths
+			.map((path) => path.join("\n"))
+			.some(
+				(path) =>
+					path !== "" &&
+					existsSync(isAbsolute(path) ? path : join(treePath, path)),
+			);
 	}
 
 	/**

@@ -79,7 +79,7 @@ mycelium-typed-lines  say the lines typed to sessions
   its input, one JSON line a unit as typed/WORD or
   typed/WORD/ADDRESS: when, how many characters, a sum
   naming that one line, keyed by a secret kept here,
-  how it came and its quest. Never its words. One line
+  how it came and its hypha. Never its words. One line
   a session a round. The typed reader runs it.
 
 USAGE

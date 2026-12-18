@@ -182,23 +182,23 @@ describe("a repo's merge gate", () => {
 	});
 
 	it("accepts a queued base only where a queue is said to land the change", () => {
-		// 23 November: World's main moved 40 times in 140 seconds, so a
+		// 23 November: Wharf's main moved 40 times in 140 seconds, so a
 		// gate that compared it before and after refused nearly every merge.
-		const WORLD = "delta:quay/world";
+		const WHARF = "delta:quay/wharf";
 		const queued = (repo: string, base: unknown) =>
 			gateFor(
 				{ merge: { gates: { [repo]: { command: "x", base } } } },
 				repo,
-				repo === WORLD,
+				repo === WHARF,
 			);
-		expect(queued(WORLD, "queued"), "Ridge's queue lands it").toEqual({
+		expect(queued(WHARF, "queued"), "Ridge's queue lands it").toEqual({
 			kind: "gate",
 			command: "x",
 			minutes: DEFAULT_GATE_MINUTES,
 			queued: true,
 		});
 		expect(
-			queued(WORLD, undefined),
+			queued(WHARF, undefined),
 			"a gate naming no base has it read, on any forge",
 		).toEqual({ kind: "gate", command: "x", minutes: DEFAULT_GATE_MINUTES });
 		expect(
@@ -211,13 +211,13 @@ describe("a repo's merge gate", () => {
 		});
 		expect(
 			gateFor(
-				{ merge: { gates: { [WORLD]: { command: "x", base: "queued" } } } },
-				WORLD,
+				{ merge: { gates: { [WHARF]: { command: "x", base: "queued" } } } },
+				WHARF,
 			),
 			"and one handed no word of a queue is read as having none",
 		).toMatchObject({ kind: "malformed" });
 		expect(
-			queued(WORLD, "unread"),
+			queued(WHARF, "unread"),
 			"a base that isn't queued is refused, naming it",
 		).toMatchObject({
 			kind: "malformed",
@@ -353,7 +353,7 @@ describe("a repo's merge gate", () => {
 		expect(gateMethodRefusal("squash", CORE)).toBeUndefined();
 		expect(gateMethodRefusal(undefined, CORE)).toBeUndefined();
 		expect(
-			gateMethodRefusal("fast-forward", "delta:quay/world"),
+			gateMethodRefusal("fast-forward", "delta:quay/wharf"),
 			"a forge with other words for its methods is handed them as asked",
 		).toBeUndefined();
 	});

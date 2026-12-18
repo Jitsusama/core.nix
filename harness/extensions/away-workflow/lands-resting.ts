@@ -19,6 +19,25 @@
  * and so does any line that is no arrival's: a person's, a peer's, a
  * job's result.
  *
+ * One line a program wrote is held the same way: the job workflow's
+ * notice of what ended with the session, where it names a job that
+ * died or an approval a call stood waiting on. It was said as a
+ * job's result, so a session laid its arrival line began a run on
+ * that notice all the same, and the message laid for it named none
+ * of what ended. The two are now one laid message
+ * (lib/internal/session/ended-at-landing.ts): an arrival line takes
+ * with it what the job workflow still holds unsaid, and a notice
+ * that comes with no arrival line is laid beside the ask by itself.
+ * Either way the job workflow never says it, so nothing is named
+ * twice. A notice that names neither is a run cut off alone, said
+ * as it always was.
+ *
+ * Known wrong: laid, a run cut off while an ask stood is carried on
+ * only once something begins the session's next turn. A job a kill
+ * ended, which left no record, is still said as its own result.
+ * And a job workflow that starts ahead of this extension asks before
+ * the session is known here, so its notice begins a run as it did.
+ *
  * Where a run begins all the same, the landing's run is the one
  * under way as the line came, or the first begun within a minute of
  * it, as a peer's question that waited begins one. Where it ends on the ask that stands,
@@ -34,6 +53,10 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { automatedReasonOf } from "../../lib/internal/automated.ts";
 import { PI_CARRY } from "../../lib/internal/carry/ordered.ts";
+import {
+	answerLandingLays,
+	takeEndedUnsaid,
+} from "../../lib/internal/session/ended-at-landing.ts";
 import { blockedLine, endingOf } from "../../lib/internal/session/ending.ts";
 import type { KeptWant } from "../../lib/internal/session/kept-wants.ts";
 import { askIn } from "./asking.ts";
@@ -97,9 +120,40 @@ export function isArrivalLine(text: string): boolean {
 	return body.startsWith(LAUNCHER_REOPENED);
 }
 
-/** What a session is laid in place of a run: its arrival line, and the ask that stands. */
-export function landedRestingText(line: string, ask: string): string {
-	return `${line}\n\nThis session began no run on that line: it rests on an ask to the person that stood as it landed and stands still, unanswered, as it was: «${ask}». Nothing said it again. Where a later run ends with that ask still open, end on its line word for word, so it stays the one ask.`;
+/** What a session is told of the ask it rests on, with any line laid for it. */
+const ONE_ASK =
+	"Nothing said it again. Where a later run ends with that ask still open, end on its line word for word, so it stays the one ask.";
+
+/**
+ * What a session is laid in place of a run: its arrival line, the
+ * ask that stands and, where the job workflow held any, `ended`,
+ * its words on what ended with the session.
+ */
+export function landedRestingText(
+	line: string,
+	ask: string,
+	ended?: string,
+): string {
+	const rests = `${line}\n\nThis session began no run on that line: it rests on an ask to the person that stood as it landed and stands still, unanswered, as it was: «${ask}». ${ONE_ASK}`;
+	return ended === undefined ? rests : `${rests}\n\n${ended}`;
+}
+
+/**
+ * What a session is laid in place of a run where `ended`, the job
+ * workflow's words on what ended with it, came with no arrival line.
+ */
+export function endedRestingText(ended: string, ask: string): string {
+	return `${ended}\n\nThis session begins no run on that: it rests on an ask to the person that stood as it returned and stands still, unanswered, as it was: «${ask}». ${ONE_ASK}`;
+}
+
+/** The session `ctx` is of, or nothing where it can say nothing any more. */
+function sessionOf(ctx: ExtensionContext): string | undefined {
+	try {
+		return ctx.sessionManager.getSessionId();
+	} catch {
+		// A stale context names no session: nothing is asked or laid for it.
+		return undefined;
+	}
 }
 
 /** What the landing reads of the session's kept wants. */
@@ -153,6 +207,31 @@ export function landsResting(
 	let arrived: number | undefined;
 	/** Whether the run under way is the landing's. */
 	let landing = false;
+	/** The session as it last started, for a notice that comes with no line. */
+	let started: ExtensionContext | undefined;
+	let unlisten: (() => void) | undefined;
+	/** Lay `content` to be read with the session's next turn. */
+	const lay = (content: string): void => {
+		pi.sendMessage(
+			{ customType: LANDED_RESTING_MESSAGE, content, display: true },
+			{ deliverAs: "nextTurn" },
+		);
+	};
+	pi.on("session_start", (_event, ctx) => {
+		started = ctx;
+		unlisten?.();
+		unlisten = answerLandingLays(pi.events, (session, ended) => {
+			if (started === undefined || sessionOf(started) !== session) return false;
+			const ask = rests(started) ? standingAsk(wanting) : undefined;
+			if (ask === undefined) return false;
+			lay(endedRestingText(ended, ask.said));
+			return true;
+		});
+	});
+	pi.on("session_shutdown", () => {
+		unlisten?.();
+		unlisten = undefined;
+	});
 	pi.on("agent_start", () => {
 		if (arrived === undefined || landing) return;
 		if (Date.now() - arrived <= LANDING_RUN_BEGINS_MS) landing = true;
@@ -167,14 +246,10 @@ export function landsResting(
 		// A run under way takes the line as it takes any, and is the landing's.
 		landing = !rests(ctx);
 		if (landing) return undefined;
-		pi.sendMessage(
-			{
-				customType: LANDED_RESTING_MESSAGE,
-				content: landedRestingText(event.text, ask.said),
-				display: true,
-			},
-			{ deliverAs: "nextTurn" },
-		);
+		const session = sessionOf(ctx);
+		const ended =
+			session === undefined ? undefined : takeEndedUnsaid(pi.events, session);
+		lay(landedRestingText(event.text, ask.said, ended));
 		return { action: "handled" as const };
 	});
 	return {

@@ -20,6 +20,7 @@ use super::worker_machine_eases::{its_session_to_tern, shares_its_quest};
 use super::*;
 
 mod at_its_own_socket;
+pub(super) mod its_words_bound;
 mod named;
 pub(super) mod on_its_word;
 

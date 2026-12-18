@@ -70,6 +70,7 @@ import {
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
 import { machinesTurns, TREES_AT_ONCE, type TreeTurn } from "./tree-turns.ts";
+import { besideWithAhead } from "./trees-ahead-mark.ts";
 import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
@@ -320,6 +321,7 @@ async function arriveTimed(
 	// alone and given its commits and files beside the others.
 	const cut = await cutTogether(arriving.exec, handover.trees, here, from);
 	const gated = madeBeside(cut);
+	const beside = besideWithAhead(cut, handover.trees, here);
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
@@ -365,12 +367,13 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here, from) || cut.has(tree),
+			together: ownInRoom(tree, here, from) || beside.has(tree),
 			// A room's shared trees stay eight together, however many are cut.
-			atMost: cut.has(tree) ? undefined : TREES_AT_ONCE,
+			atMost: beside.has(tree) ? undefined : TREES_AT_ONCE,
 			work: () => turn(bring(tree)),
 		})),
-		Math.max(TREES_AT_ONCE, cut.size),
+		// Those cut ahead among them, each of which has its files already.
+		Math.max(TREES_AT_ONCE, beside.size),
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");

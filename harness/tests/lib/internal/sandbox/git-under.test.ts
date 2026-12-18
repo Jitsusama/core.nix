@@ -39,7 +39,7 @@ function diskOf(paths: readonly string[], links: readonly string[] = []): Disk {
 	};
 }
 
-/** A World node's folder: its bare repository, the trees cut from it, and a file. */
+/** A Wharf node's folder: its bare repository, the trees cut from it, and a file. */
 const WORLD = [
 	"/wharf/wharf.git/HEAD",
 	"/wharf/wharf.git/config",
@@ -159,7 +159,7 @@ describe("the git folders a working folder holds", () => {
 		expect(namedBare(grants, disk)).toEqual(["/srv/mirror.git"]);
 	});
 
-	// World's node build refuses a grant of /wharf itself, so a node
+	// Wharf's node build refuses a grant of /wharf itself, so a node
 	// names world.git only through what it grants inside: its write list
 	// (world-node-git-keeps-its-config-from-the-fence) is all this has.
 	it("keeps world.git under a node's own write grants, though /wharf is planted to lift it", () => {
@@ -220,6 +220,31 @@ describe("the git folders a working folder holds", () => {
 	it("never walks into a link", () => {
 		const disk = diskOf(["/work/linked/repo/.git/config"], ["/work/linked"]);
 		expect(gitFoldersUnder("/work", disk)).toEqual([]);
+	});
+
+	// A shared cache of compiled code held 1.6 million files on one
+	// machine, and asking each what it was took the walk past 5 s.
+	it("asks nothing of the files it passes, where the folder's own listing says which entries are folders", () => {
+		const files = Array.from({ length: 50 }, (_, index) => `file-${index}.mjs`);
+		const held = diskOf([
+			"/crowd/mirror.git/HEAD",
+			"/crowd/mirror.git/objects/",
+			...files.map((name) => `/crowd/${name}`),
+		]);
+		const asked: string[] = [];
+		const disk: Disk = {
+			kind: (path) => {
+				asked.push(path);
+				return held.kind(path);
+			},
+			entries: held.entries,
+			folders: (folder) =>
+				held
+					.entries(folder)
+					.filter((entry) => held.kind(`${folder}/${entry}`) === "folder"),
+		};
+		expect(gitFoldersUnder("/crowd", disk)).toEqual(["/crowd/mirror.git"]);
+		expect(asked.filter((path) => path.startsWith("/crowd/file-"))).toEqual([]);
 	});
 });
 

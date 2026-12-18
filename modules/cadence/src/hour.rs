@@ -495,7 +495,9 @@ fn after_card(
 /// `measures::cells_since`), unless a pi host is resuming, whose cells
 /// the node hasn't all listed again. Gives each realm's answer naming
 /// its sessions, by the realm's name; with no realm named it reads
-/// nothing and gives none.
+/// nothing and gives none. A machine's hour is handed its home realm
+/// alone (`home.nix`), so no measure here counts or names a machine, a
+/// session or a hypha of a realm the machine only also joins.
 fn read_realms(
     measures: &mut Vec<Measure>,
     realms: &[String],

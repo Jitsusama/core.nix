@@ -9,6 +9,7 @@ import {
 	isWorkKind,
 	isWorkRole,
 	KIND_SAYS,
+	KINDS_MEAN,
 	roleOfKind,
 	WORK_KINDS,
 } from "../../../lib/roles/index.ts";
@@ -59,6 +60,21 @@ describe("the kinds a session hands work over as", () => {
 		expect(said, "the hash of the words").toBe(
 			"903a2aa0eb82608f3059713c159634bb0893108f420ef825690527fa25b6dca9",
 		);
+	});
+
+	// A compaction's summary is asked the kind of its work in the words
+	// a replay of real compactions measured, which are a start's own
+	// less what it says of a new session.
+	it("says what each kind means apart, in the words a start says them in", () => {
+		const said = createHash("sha256").update(KINDS_MEAN).digest("hex");
+
+		expect(said, "the hash of the words").toBe(
+			"f05e96c5f6efe9b06ff31730365755cb54514721914661c7cf41cd1316e0875e",
+		);
+		expect(KIND_SAYS.endsWith(` ${KINDS_MEAN}`), "a start ends on them").toBe(
+			true,
+		);
+		expect(KINDS_MEAN.startsWith("build: "), "they open on a kind").toBe(true);
 	});
 
 	it("words every kind where a caller picks one, each once", () => {

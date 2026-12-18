@@ -46,10 +46,10 @@ async fn a_session_ends_no_hold_of_a_session_it_orchestrates() {
     assert!(stands(&held, holder, program), "so HARBOR's hold stands");
 
     asks_as_the_person(&socket);
-    let end = Request::End {
+    let end = Request::End(crate::wire::EndAsked {
         held: "e0d4".to_owned(),
         tree: None,
-    };
+    });
     assert_eq!(
         ask(socket.clone(), end).await,
         Ok(Response::Ended {
@@ -130,11 +130,11 @@ async fn an_end_orphan_asked_at_the_socket_ends_nothing_and_the_hold_stands() {
     );
     assert!(stands(&held, holder, program), "so HARBOR's hold stands");
 
-    let starters = Request::EndStart {
+    let starters = Request::EndStart(crate::wire::EndStartAsked {
         held: "e0d4".to_owned(),
         from: "wren".to_owned(),
         cell: "KESTRL".to_owned(),
-    };
+    });
     assert_eq!(
         ask(socket.clone(), starters).await,
         Ok(Response::Ended {

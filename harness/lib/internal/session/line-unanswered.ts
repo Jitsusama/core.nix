@@ -12,11 +12,22 @@
  * Only the newest line is read: a later line of theirs that was
  * answered says they were there after an earlier one failed, and had
  * a reply.
+ *
+ * The same reading is a session's one word of their lines, which its
+ * machine says beside its hypha's README for a close on a machine that
+ * lacks its log (../quest/sessions/lines-said.ts).
  */
 
 import { isRecord } from "../record.ts";
 import { endedOnReply } from "./ended-on-reply.ts";
 import { commandLine, nodeToAsk, ownLines } from "./person-behind.ts";
+
+/**
+ * What a session's log says of the newest line the person typed in it:
+ * `never`, it holds no line of theirs; `answered`, the newest has a
+ * finished reply; `unanswered`, it has none.
+ */
+export type LineWord = "never" | "answered" | "unanswered";
 
 /** The message a log entry holds, where it holds one. */
 function messageOf(entry: unknown): Record<string, unknown> | undefined {
@@ -51,4 +62,21 @@ export function newestLineUnanswered(
 	if (replies.length === 0) return true;
 	const ended = replies.find((message) => message.stopReason !== "toolUse");
 	return ended !== undefined && !endedOnReply([ended]);
+}
+
+/**
+ * The one word the log `branch` says of the person's lines, read as
+ * {@link newestLineUnanswered} reads it: a run still going leaves its
+ * line `answered`, so whoever says the word says `unanswered` from
+ * the line until its run ends.
+ */
+export function lineWordOf(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): LineWord {
+	if (newestLineUnanswered(branch, args, doubted)) return "unanswered";
+	return ownLines(branch, args, doubted, true).length > 0
+		? "answered"
+		: "never";
 }

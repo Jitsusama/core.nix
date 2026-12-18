@@ -19,7 +19,9 @@ use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
+pub(super) mod first;
 mod launched;
+mod lay;
 pub(super) mod marks;
 pub(super) mod settle;
 mod started;
@@ -454,15 +456,15 @@ pub(super) const TAKEN: &str =
 /// so is one it read no start of as it took the connection up:
 /// it had gone by then, or the node's own read failed, which its
 /// log says as the connection is taken up. One that took the
-/// number before then is read as the asker. Where the node reads
-/// no start, as on a Mac, the number is all there is and is taken
-/// at its word.
+/// number before then is read as the asker. A Mac's kernel tells
+/// no start, and its own number for the process is read in its
+/// place; where neither is told the number is taken at its word.
 pub(in crate::node) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<(), String> {
     let same = started.is_some() && super::super::started_at(Some(pid), processes) == started;
-    if reads_starts(processes) && !same {
+    if crate::node::start_unread::tells_apart(processes) && !same {
         return Err(TAKEN.to_owned());
     }
     Ok(())
@@ -677,7 +679,7 @@ pub(super) async fn tell_named<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     // A client that hung up already hears nothing either way.
-    let _ = write(&mut writing, &named(shared, client, asked)).await;
+    let _ = write(&mut writing, &first::follows(shared, client, asked)).await;
 }
 
 /// Answers `writing`, a connection whose first and only ask is an

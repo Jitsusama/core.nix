@@ -102,7 +102,7 @@ describe("what a finding that went on says", () => {
 			"The mesh sent this finding on: it was addressed to ZQ7K2M, which no session goes by now.",
 		);
 		expect(on && wentOnSaid(on, NOW)).toBe(
-			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or osprey is stopped or out of reach. This finding went on by itself to need, about its own words.",
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach. This finding went on by itself to need, about its own words.",
 		);
 	});
 });

@@ -328,6 +328,24 @@ describe("a gate said as an approval in a session bound with no screen", () => {
 		});
 	});
 
+	it("says when its act first stood, where its asker's closer says one", async () => {
+		boundWithNoScreen();
+		const firstSince = new Date(Date.now() - 83 * 60_000).toISOString();
+		const closer = {
+			signal: new AbortController().signal,
+			verdict: "",
+			firstSince,
+		};
+		const asked = approvalSaid(screenless(), { ...gate(), closer });
+
+		expect(
+			standing(),
+			"aged from before its session began again",
+		).toMatchObject({ kind: "approval", said: "Risky Command", firstSince });
+		answer({ value: "r" });
+		await asked;
+	});
+
 	it("answers one of the gate's own actions as its key would", async () => {
 		boundWithNoScreen();
 		const asked = approvalSaid(screenless(), gate());

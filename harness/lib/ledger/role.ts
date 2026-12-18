@@ -1,5 +1,7 @@
 /**
- * The role a session was started under, read from the head of its log.
+ * The role a session was started under, read from the head of its log,
+ * and the role it was moved to part way, read from the entry of the
+ * move wherever in the log that lies.
  *
  * A session may be started on a role in a model's place: the kind of
  * work it is for, which its machine resolves to a model. pi writes what
@@ -35,10 +37,16 @@
  * before the start was written leaves it, and named a role later. A
  * roll keeps the change and not the answer, so the rolled log opens on
  * the role. Its own turns are then counted under it.
+ *
+ * A session started on a role may be moved up to another at a
+ * compaction, once (lib/roles/drift.ts), and its log says so in an
+ * entry of its own, stamped as it is written. A roll keeps that
+ * entry as it was, so a log that continues a moved one's says the
+ * same move at the same time, ahead of every turn of its own.
  */
 
 import { isRecord } from "../internal/record.ts";
-import { ROLE_ENTRY, ROLE_PROVIDER } from "../roles/index.ts";
+import { DRIFT_ENTRY, ROLE_ENTRY, ROLE_PROVIDER } from "../roles/index.ts";
 
 /**
  * A role's name. What a log says is kept in the ledger and printed in
@@ -67,6 +75,31 @@ function roleKept(entry: Record<string, unknown>): string | null {
 	if (!isRecord(data) || typeof data.kind !== "string") return null;
 	const { role } = data;
 	return typeof role === "string" && ROLE_NAME.test(role) ? role : null;
+}
+
+/**
+ * An entry's time as pi stamps one: an instant in UTC, whose text
+ * sorts as its time does beside a turn's.
+ */
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+/**
+ * The move the log's line `line` says: the role its session was moved
+ * to and when. Nothing where the line is no entry of a move, names no
+ * role, or is stamped with no time.
+ */
+export function moveSaid(
+	line: string,
+): { role: string; at: string } | undefined {
+	const entry = entryOf(line);
+	if (entry?.type !== "custom" || entry.customType !== DRIFT_ENTRY) {
+		return undefined;
+	}
+	const { data, timestamp } = entry;
+	if (!isRecord(data) || typeof data.to !== "string") return undefined;
+	if (!ROLE_NAME.test(data.to)) return undefined;
+	if (typeof timestamp !== "string" || !STAMP.test(timestamp)) return undefined;
+	return { role: data.to, at: timestamp };
 }
 
 /** A log's line as an entry, or nothing where it will not read as one. */

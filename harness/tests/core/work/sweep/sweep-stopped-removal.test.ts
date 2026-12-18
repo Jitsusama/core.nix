@@ -309,7 +309,7 @@ describe("removals stopped part way", () => {
 		expect(outcome.stoodDownFor, "why it stood down").toBe("a call");
 	});
 
-	it("keeps one whose checkout sits in a folder below its top, as World's does", async () => {
+	it("keeps one whose checkout sits in a folder below its top, as Wharf's does", async () => {
 		const { memory, state } = await setUp();
 		const old = STOPPED_REMOVAL_MS + HOUR;
 		const tree = leftover(state, "worktree-github-o-r-world01", old);

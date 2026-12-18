@@ -146,6 +146,35 @@ whole:
   both, and a machine's system holding a merge is not every program on
   it running it: a session runs the harness it started with.
 
+A row counts a hypha's own spend and changes, so a lead whose work
+was built by cells on hyphae of their own read as near nothing: on 18
+December one lead's row said one change against some $558 in seven
+days, with some 25 merged changes built for it on other hyphae. So
+each row says `parent`, the whole id of the one hypha it is under: the
+hypha its README names as leading it, else the hypha its asker's
+address is the tag of, else the one the cell its work split from names
+the same way. A tie adds no parent, so no row is counted under two. A
+row with rows beneath it says `under`: what they spent and landed at
+every depth beneath it by `parent`, its own left out, as counts and
+dollars, and the report prints it as one line under the row. The head
+counts the rows that are **unplaced**: those that name an asker or a
+maker no hypha this machine keeps answers to, and those of hyphae
+under each other in a loop, each of which is counted once and says
+what is under it as not whole
+(`lib/internal/spend/missions-under.ts`).
+
+What those figures get wrong:
+
+- A hub that started many cells reads their whole spend under it,
+  whatever each was for.
+- A hypha with no spend in the seven days is no row, so what it landed
+  is under nobody; the rows beneath it still count under the rows
+  above it.
+- An asker or a maker is read as a hypha's tag, which a cell's address
+  is only for a cell on its own hypha. A session on another's hypha
+  names that hypha, never one of its own, and one that signs with its
+  session's address names none.
+
 It asks GitHub how the pull requests of those hyphae stand where this
 machine has not read them or read them as open, four asks at the most,
 since a hypha whose sessions have ended has nobody asking any more.
@@ -153,8 +182,9 @@ since a hypha whose sessions have ended has nobody asking any more.
 The daily measure prints the same rows as a section and keeps them as
 data, a file a UTC day in the state directory's `missions/`
 (`scripts/missions.ts`): what the rows came to, what live was held
-against and every row, for a surface to show and for one day to be
-held against the next.
+against and every row with its `parent` and `under`, and `unplaced`
+at its top, for a surface to show and for one day to be held against
+the next.
 
 ## Disk Is a Cost Too
 
@@ -355,6 +385,52 @@ Where it stops:
   other machines' sessions took are not cut by role.
 - A session started under no role is not sorted into one by what it
   did.
+
+### The Role a Session Was Moved To
+
+A session started on a role other than `build` may be moved up to
+what `build` runs on at a compaction, once (`model-roles-workflow`,
+A Move up at a Compaction), and its log says so in an entry,
+`moved-on-drift`, stamped as it is written. A pass keeps the move on
+the session's row as `sessions.moved_role` and `sessions.moved_at`,
+and spend by role books each turn stamped at or after `moved_at` to
+`moved_role`, and the turns before it to the role the session was
+started under (`keepMoves` in [`roles.ts`](roles.ts)):
+
+- **Read on, not from the head.** The entry lies wherever the log
+  stood at the move. After the roles are kept, a pass reads the log
+  of each session started under a role other than `build`, whose row
+  holds no move, from where the pass before stopped to its last whole
+  line, and keeps how far that is as `sessions.moves_read`. Only a
+  line that holds the entry's name is read as an entry.
+- **A bounded amount a pass, newest first.** A pass reads 16 MiB of
+  such logs at most, to the end of the line that takes it there, and
+  the next reads on: the first pass of a harness that keeps moves
+  meets every such log unread. It reads the newest logs first, by
+  the names their sessions' starts gave them, so a move made today
+  is kept ahead of the logs from before moves were read. A log with
+  nothing added since it was read is not opened, the session's own
+  work is let in between two logs, and a pass that is stopped reads
+  no further and keeps what it had read.
+- **Once.** A row that holds a move keeps it and its log is read for
+  no other, as a session is moved once.
+- **A log that continues a moved one's says the same move.** A roll
+  keeps the entry as it was written, ahead of the fresh log's own
+  turns, so those are all booked to `moved_role`.
+
+Where it stops:
+
+- The turn that wrote the summary which named the kind is stamped
+  before the move and stays under the role the session was started
+  under.
+- Turns rolled into a row a day are stamped at that day's noon, so
+  the day of a move older than sixty days is split at noon and not at
+  the move.
+- A ledger written anew by a harness from before this loses its
+  moves and how far each log was read. Both are read again from the
+  logs still on disk, from their tops.
+- A session whose log is gone before a pass read its move stays
+  under the role it was started under.
 
 ### Keeping It Current
 
@@ -900,7 +976,8 @@ defines for itself:
 
 A role is not a column of these: join `sessions` on `session_id` and
 read its `role`, the empty string for a session started under none
-and null where no log was read for it.
+and null where no log was read for it. A turn stamped at or after its
+session's `moved_at` is booked to `moved_role` instead.
 
 The query runs on a read-only connection, so it cannot change the
 ledger whatever it says. An answer past 5,000 rows is refused rather
@@ -975,7 +1052,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `roles.ts`: the role each session was started under, read from the
-  head of its log once a pass has read the logs.
+  head of its log once a pass has read the logs, and the role one was
+  moved up to, read on from where the pass before stopped.
 - `report.ts`: pure formatting, tested without loading pi.
 - `grouping.ts`: what the tool groups by and the word each is said
   by: the ledger keeps a hypha under `quest`, the tool's `by` says
@@ -1012,7 +1090,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `missions.ts`: the missions' rows and how they read, pure;
   `missions-input.ts` gathers them from the ledger (the three
   `missions-*.sql`), the record of what each hypha proposed and what
-  the machines are built from, over `lib/mesh/looks/reach.ts`.
+  the machines are built from, over `lib/mesh/looks/reach.ts`, and
+  over `lib/internal/spend/missions-under.ts`, which says the hypha
+  each row is under and what the rows beneath a lead's came to.
 
 The store, the turn and session types live in `agentic-harness.core`'s
 `observability` module, since a billable turn is not a pi-specific idea.

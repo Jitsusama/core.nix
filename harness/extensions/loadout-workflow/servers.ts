@@ -99,7 +99,10 @@ export function serversTheSessionHad(entries: readonly unknown[]): string[] {
 
 /**
  * The name pi gives the tools of the MCP server `name`: every mark
- * other than a letter, a digit or `_` becomes `_`.
+ * other than a letter, a digit or `_` becomes `_`, as pi's
+ * `createMcpToolName` writes a tool's. pi's `mcpNamespace`, which its
+ * section lists a server by, turns only `-`, and the two agree on
+ * every name pi takes for a server, which holds no other mark.
  */
 export function serverTools(name: string): string {
 	return `${MCP_PREFIX}${name.replace(/[^A-Za-z0-9_]/g, "_")}`;
@@ -108,12 +111,13 @@ export function serverTools(name: string): string {
 /**
  * The servers `text`, a file of MCP servers as pi reads one, names
  * and doesn't turn off, each by its tools' name; none where the text
- * is no such file, since pi connects none from it either.
+ * is no such file, since pi connects none from it either. The mark
+ * an editor may leave at a file's head is read past, as pi does.
  */
 export function serversNamedIn(text: string): string[] {
 	let said: unknown;
 	try {
-		said = JSON.parse(text);
+		said = JSON.parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
 	} catch {
 		return [];
 	}

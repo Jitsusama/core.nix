@@ -20,6 +20,11 @@
  * which a node answers where one quest it knows of ends in it; its
  * record then says the long id (Jitsusama/core.nix #14188).
  *
+ * A hypha given a new id where it is kept answers there to that id
+ * alone, and what cites it elsewhere still says the id it had. So a
+ * long id the node knows no hypha by is asked for once more as the
+ * hypha's other id, and a record under either id is the one asked for.
+ *
  * The answer is text another machine wrote, so it is taken by shape
  * alone: a record is the quest that was asked for or it is no answer,
  * each field is the kind of word it should be or is left out, and a
@@ -29,7 +34,12 @@
  */
 
 import { isTag, tagOf } from "../core/quest/said.ts";
-import { isHyphaId, isId } from "../internal/quest/creation/id.ts";
+import {
+	isHyphaId,
+	isId,
+	sameHypha,
+	twinOf,
+} from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
 import { cutWhole, isName, oneLine } from "./one-line.ts";
@@ -139,12 +149,13 @@ function documentsIn(value: unknown): {
 
 /**
  * Whether `id` is the id of the quest asked for as `quest`: `quest`
- * itself, for a tag a quest's long id ending in it, or for a
- * document's id a quest's long id whose record `names` that document.
+ * itself or the same hypha's other id, for a tag a quest's long id
+ * ending in it, or for a document's id a quest's long id whose record
+ * `names` that document.
  */
 function answers(id: unknown, quest: string, names: boolean): id is string {
 	if (typeof id !== "string") return false;
-	if (id === quest) return !isTag(quest);
+	if (sameHypha(id, quest)) return !isTag(quest);
 	if (!isQuestId(id)) return false;
 	return isTag(quest) ? tagOf(id) === quest : names;
 }
@@ -271,6 +282,28 @@ async function heardAt(
 }
 
 /**
+ * What the node at `at` says of `quest`, asked under `word`, the word
+ * its socket reads. Where it refuses, and `quest` is a hypha's long
+ * id, the hypha's other id is asked for the same way, and its record
+ * is the answer; where that holds none either, the first refusal is.
+ */
+async function byEitherId(
+	at: { readonly socket: string; readonly where: string },
+	word: "Hyphae" | "Hypha",
+	asked: { readonly quest: string; readonly document: string | undefined },
+	patience: number,
+	signal?: AbortSignal,
+): Promise<Hypha> {
+	const ask = (id: string) =>
+		heardAt(at, { [word]: named(id, asked.document) }, id, patience, signal);
+	const heard = await ask(asked.quest);
+	const twin = twinOf(asked.quest);
+	if (!("refused" in heard) || twin === undefined) return heard;
+	const other = await ask(twin);
+	return "record" in other ? other : heard;
+}
+
+/**
  * Asks the node serving the worker socket `socket` for `quest`'s record,
  * and for the text of its `document` where one is named. A `signal`
  * that stops ends the wait and rejects as the stop it is.
@@ -285,10 +318,10 @@ export async function askHypha(
 	if (socket === undefined) {
 		return { unanswered: "this machine names no node's worker socket" };
 	}
-	return await heardAt(
+	return await byEitherId(
 		{ socket, where: "worker socket" },
-		{ Hyphae: named(quest, document) },
-		quest,
+		"Hyphae",
+		{ quest, document },
 		patience,
 		signal,
 	);
@@ -311,10 +344,10 @@ export async function askHyphaOfNode(
 	if (socket === undefined) {
 		return { unanswered: "this machine names no realm whose node to ask" };
 	}
-	return await heardAt(
+	return await byEitherId(
 		{ socket, where: "node socket" },
-		{ Hypha: named(quest, document) },
-		quest,
+		"Hypha",
+		{ quest, document },
 		patience,
 		signal,
 	);

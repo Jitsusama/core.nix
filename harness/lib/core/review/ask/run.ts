@@ -222,6 +222,30 @@ export interface AskRun {
 	 * configuration nobody can check.
 	 */
 	given?: RoundGiven;
+	/**
+	 * The reviewers of its roster this round did not ask, where its call
+	 * named with `only` the ones it asks.
+	 *
+	 * The participants say who was asked, and nothing else on a record
+	 * says its roster held more: a round of two read as a whole roster
+	 * of four has its reader weigh two lenses' silence as four's. Absent
+	 * where the round asked every reviewer its roster had.
+	 */
+	notAsked?: string[];
+}
+
+/**
+ * Whom a round left out of its roster, in the shape a run records it:
+ * nothing where it left nobody out.
+ *
+ * @see whatItGave
+ */
+export function whomItLeftOut(request: { notAsked?: readonly string[] }): {
+	notAsked?: string[];
+} {
+	// A torn ledger's may not be a list, and it then says nothing.
+	const left = Array.isArray(request.notAsked) ? request.notAsked : [];
+	return left.length === 0 ? {} : { notAsked: [...left] };
 }
 
 /**

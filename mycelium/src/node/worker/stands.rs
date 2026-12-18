@@ -38,7 +38,7 @@ use serde_json::Value;
 use super::super::Shared;
 use super::unsaid::{Became, Closed};
 use super::watch::Leaving;
-use super::{Holdings, Present, Processes};
+use super::{Holdings, Present};
 use crate::hold::Held;
 use crate::store::{Reading, Store};
 
@@ -327,6 +327,7 @@ impl Holdings {
             self.let_go_stood(shared, standing);
         }
         self.regrows_still(shared);
+        super::own::first::looked(shared);
         self.settle(shared);
         self.weighs_parked_again(shared);
     }
@@ -484,13 +485,13 @@ impl<S: Store> Present<'_, S> {
     /// the node's own read failed, which its log then says. A
     /// process that took the number since is no end of this
     /// connection, so the hold it runs in is none of the connection's
-    /// to stand for, take over or end. Where the machine doesn't tell
-    /// when a process began, as on a Mac, the number is all there is,
-    /// and is taken at its word.
+    /// to stand for, take over or end. Where the machine tells neither
+    /// when a process began nor, as a Mac does, its own number for
+    /// it, the number it bears is taken at its word.
     pub(super) fn hold(&self) -> Option<String> {
         let shared = self.shared;
         let wake = super::own::wake_of(&shared.held, self.pid, &shared.processes)?;
-        if !matches!(shared.processes.kernel(), Processes::Folder(_)) {
+        if !crate::node::start_unread::tells_apart(&shared.processes) {
             return Some(wake);
         }
         let now = super::super::started_at(Some(self.pid), &shared.processes);

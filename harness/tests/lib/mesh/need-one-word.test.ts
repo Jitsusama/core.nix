@@ -1,11 +1,16 @@
 /**
  * What a need is routed over once routing finds it a cell by one word
  * alone that many cells work on, and which cell it is said to have
- * passed by.
+ * passed by; and what it is routed over once a cell it reached by one
+ * word alone has turned it away.
  */
 
 import { describe, expect, it } from "vitest";
-import { MANY_HOLD, pastOneWord } from "../../../lib/mesh/need-one-word.ts";
+import {
+	MANY_HOLD,
+	onlyByTwoWords,
+	pastOneWord,
+} from "../../../lib/mesh/need-one-word.ts";
 import type { Reach } from "../../../lib/mesh/need-route.ts";
 import { asked, cells, routeNeed, ties } from "./support/needs.ts";
 
@@ -104,6 +109,100 @@ describe("a need routing finds a cell for by one word alone", () => {
 
 		expect(past.passed).toMatchObject({ cell: "RESTED", held: MANY_HOLD });
 		expect(routeNeed(landing, past.reach)).toMatchObject({ fit: "FULLER" });
+	});
+});
+
+describe("a need turned away by the cell it reached by one word alone", () => {
+	/**
+	 * The need counted on 18 December 2026, as it stood once the cell on
+	 * the mesh's checks had turned it away, over a list shaped as its
+	 * asker's node kept: of 40 cells one worked on mesh, two on live and
+	 * five on session, and no cell on two of its words.
+	 */
+	const counted = {
+		...asked(
+			"AAAAAA",
+			..."mesh send refused session address hypha growing live cell".split(" "),
+		),
+		passed: ["CHECKS"],
+	};
+
+	const listed = (others: Record<string, string[]> = {}): Reach => ({
+		foragers: cells({
+			AAAAAA: ["velocity", "workstream"],
+			CHECKS: ["checks", "mesh", "cadence", "card"],
+			MERGES: ["integration", "merge", "live", "hour"],
+			MAPPED: ["website", "live", "map", "network"],
+			...Object.fromEntries(
+				Array.from({ length: 5 }, (_, at) => [
+					`SESS0${at}`,
+					["session", `slot${at}`],
+				]),
+			),
+			...others,
+		}),
+		ties: ties(["AAAAAA", "CHECKS", 3]),
+		hubs: [],
+		live: () => true,
+	});
+
+	it("went on to a cell that works on live alone of it, before this rule", () => {
+		expect(routeNeed(counted, listed())).toMatchObject({
+			fit: "MERGES",
+			by: ["live"],
+		});
+	});
+
+	it("goes to no cell that works on one word of it, and is lost as turned away", () => {
+		const past = onlyByTwoWords(counted, listed());
+
+		expect([...past.alone].sort()).toEqual(["live", "mesh", "session"]);
+		expect(routeNeed(counted, past.reach)).toMatchObject({
+			fit: null,
+			words: [],
+			notMine: ["CHECKS"],
+		});
+	});
+
+	it("goes by the list to a cell that works on two words of it", () => {
+		const past = onlyByTwoWords(
+			counted,
+			listed({ SWITCH: ["session", "stays", "live", "switch"] }),
+		);
+
+		expect(routeNeed(counted, past.reach)).toMatchObject({
+			fit: "SWITCH",
+			by: ["session", "live"],
+			byList: true,
+		});
+	});
+
+	it("goes to no cell whose second word of it is another numbered id's part", () => {
+		const need = { ...asked("AAAAAA", "leg", "leg-27", "pass"), passed: ["B"] };
+		const reach: Reach = {
+			foragers: cells({
+				AAAAAA: ["web"],
+				B: ["pass"],
+				OTHLEG: ["leg", "leg-26", "pass"],
+			}),
+			ties: ties(["AAAAAA", "B", 3]),
+			hubs: [],
+			live: () => true,
+		};
+
+		const past = onlyByTwoWords(need, reach);
+
+		expect(routeNeed(need, past.reach)).toMatchObject({ fit: null });
+	});
+
+	it("leaves the asker's own words as they were", () => {
+		const reach = listed();
+
+		const past = onlyByTwoWords({ ...counted, asker: "MAPPED" }, reach);
+
+		expect(
+			past.reach.foragers.find(({ address }) => address === "MAPPED"),
+		).toEqual(reach.foragers.find(({ address }) => address === "MAPPED"));
 	});
 });
 

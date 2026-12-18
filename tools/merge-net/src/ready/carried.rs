@@ -13,8 +13,8 @@
 //! Where they differ the test is named, and passes only at a head that
 //! holds main where a revert comes too late for it: a test `needs`
 //! named to run whole (`tools/merge-net/must-run.txt`), the desktop's
-//! pace test aside, which that list says a revert mends, and a test
-//! of an area on that list that main itself moved (`late.rs`). Any
+//! pace test aside, which that list says a revert mends, and most
+//! tests of an area on that list that main itself moved (`late.rs`). Any
 //! other test's pass at the head stands while the head is no more than
 //! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
 //! weighs that pass (`first_weighed`): the pace test's, and that of a

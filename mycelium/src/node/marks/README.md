@@ -31,12 +31,22 @@ apart from itself:
   session, by its address and its machine, for an act held to their
   line (`typed_within_s`). It is laid for a typed steer the node
   checked at its own socket from a surface it proved, once that
-  steer was delivered here or told by its link, and for a line a
+  steer was delivered here or told by its link; for a line a
   session's own pi said typed where its commands are fenced from
-  it; kept in memory alone, one time an address, on the clock that
-  never runs back and the time of day, the longer age the line's,
-  and bounded as the marks are. Its cases are in
+  it; and for the portal's word that their keys went to a cell
+  (`keyed.rs`). It is kept in memory alone, one time an address, on
+  the clock that never runs back and the time of day, the longer
+  age the line's, and bounded as the marks are. Its cases are in
   `../tests/acted/typed_within.rs`.
+- `keyed.rs`: the portal's word that the person's keys went to a
+  cell, at the node's own socket. It is taken from the one program
+  the machine declares as `proves_keys`, run by the person's own
+  login and still the process that connected, never on a machine no
+  person works on, and kept by the address and the machine the node
+  lists the cell under. Which program its asker runs is read as a
+  surface's is (`../asker/surface.rs`), on Linux and on a Mac. The
+  proof holds against habit and mistake alone. Its cases are in
+  `../tests/acted/keyed.rs` and the folder beside it.
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a

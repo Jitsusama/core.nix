@@ -45,9 +45,9 @@ fn holding_node(
     let (_opened, open) = watch::channel(true);
     node(socket, open, move |asked| match asked {
         Request::ReadsAsHere(_) => Ok(Response::ReadsAsHere(ReadsAs::Yes)),
-        Request::Hypha {
+        Request::Hypha(crate::wire::HyphaAsked {
             quest, document, ..
-        } => held(quest, document.is_some()),
+        }) => held(quest, document.is_some()),
         other => panic!("a link asks its node for a quest or of a hold: {other:?}"),
     })
 }

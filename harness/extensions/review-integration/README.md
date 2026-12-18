@@ -889,6 +889,49 @@ the host's to say, and a checkout on a machine the host refuses
 can't fetch it: a push from that checkout afterwards names a head
 the host no longer holds, and is refused as moved.
 
+## Where a Write to a Host Runs
+
+A machine may keep the program that reaches a code host, and judge
+a write by the folder it runs in. Every write of these tools ran in
+whatever folder pi did, so on 18 December a proposal was refused on
+a machine whose program takes a write only from a checkout of the
+repository written to, in that program's own words.
+
+Each write GitHub's provider makes, and the ask that brings a
+pull's branch up from its base, now runs in a checkout of the
+repository it writes to (`host-writes.ts`,
+`lib/core/review/providers/host-writes.ts`). The first of these whose origin,
+as git says it there, is that repository:
+
+- the checkout the call named with `repo`, or sits in;
+- the one `review.repos` says the repository is checked out at;
+- a tree the session asked the work tool for;
+- the checkout the machine keeps in the folders its settings name
+  as homes of repositories.
+
+Where none of them holds one, the write runs as it always did,
+since most machines ask nothing of where one runs. Where it then
+fails in words that show neither the host answering (a status, or
+a body) nor the host unreached, the failure ends on how to give a
+checkout: name one with `repo`, or cut a tree of the repository
+with `work tree`. A checkout once found is used for the
+repository's later writes while git still says it is one, so a
+run of writes walks these places once.
+
+A reply in a thread goes by REST, under the comment the thread
+opens with, and a thread is resolved by the plain mutation with
+the thread's id as its one variable, no name and no comment line:
+the forms such a program may still take. Four acts have no form
+but a mutation: marking a pull ready, returning it to draft,
+reopening a resolved thread and joining a merge queue. Where the
+machine says its program refuses mutations (under Configuration)
+each is refused here before the host is asked, and a move between
+draft and ready before its why is said on the change or its
+approval asked. The refusal says to ask the network for a session
+on a machine that says no such thing, with `mesh_send` to `need`.
+A thread whose opening comment GitHub gave no number takes no
+reply; the refusal says to comment on the change instead.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1072,12 +1115,12 @@ The `review` section of
   "sections": {
     "review": {
       "repos": [
-        { "match": "quay/world", "providers": ["meteorite", "github"] }
+        { "match": "quay/wharf", "providers": ["tideline", "github"] }
       ],
       "references": [
         {
           "pattern": "^cr/(?<repo>[^/]+)/(?<id>\\d+)$",
-          "provider": "meteorite"
+          "provider": "tideline"
         }
       ],
       "posting": {
@@ -1086,7 +1129,7 @@ The `review` section of
           { "author": "a-colleague" },
           {
             "author": "another",
-            "repos": ["quay/world"],
+            "repos": ["quay/wharf"],
             "paths": ["areas/platforms/their-project"]
           }
         ]
@@ -1242,8 +1285,22 @@ yes stands, in a file beside its gate's:
 { "status": "merge-net/ready", "minutes": 2 }
 ```
 
-in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It is a
-file of its own, not a key of the gate's, because a session that
+in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It may
+hold a third key, `wholeTree`: a list of paths whose checks weigh
+the whole tree, so a change that moves one keeps a yes only for the
+very base it was said with. Each is a path from the repository's
+top, a file or a folder with all under it, and no pattern:
+
+```json
+{
+  "status": "merge-net/ready",
+  "minutes": 2,
+  "wholeTree": ["counts/held.txt", "rules/"]
+}
+```
+
+The file is one
+of its own, not a key of the gate's, because a session that
 reads no such key refuses every merge of a gate file that holds
 one. It is read from the commit of origin's own branch the gate was
 read at, so under the same rules: never in a sandboxed session, and
@@ -1263,6 +1320,10 @@ the merge with the gate not run again where a yes stands
   checkout is asked this of its own objects, and fetches the base
   from origin first (`git fetch origin` of that one branch, whole)
   where it doesn't hold where the base stands now.
+- Where the change moves a path `wholeTree` names, that commit is
+  where the base stands on origin now, or the base has moved no path
+  at all since. A count such a path holds is weighed against every
+  file, so a base that moved any other is a pair nothing weighed.
 
 The answer then says the gate was not run again here, with the
 status's own words and the minute it was written, and its details
@@ -1270,13 +1331,21 @@ carry `mergeGate: "standing"`. The host still judges the merge, and
 the base is read once more after the merge is approved, as for any
 gate. Anything else runs the gate as before: no such status, a
 failure or a pending one, a yes past its minutes, a base that moved
-a path of the change's, a base that couldn't be fetched, a checkout
+a path of the change's, a base that moved at all under a change that
+moves a path `wholeTree` names, a base that couldn't be fetched, a checkout
 that still lacks one of the commits, a
 host that can't be read or reads no statuses, or a file that can't
 be read as one. Where the gate then refuses, the refusal opens with
-why the yes wasn't taken. It reads paths alone, not what a moved
+why the yes wasn't taken, and where it ran for a path `wholeTree`
+names and passed, the answer says so too. Past those paths it reads
+paths alone, not what a moved
 neighbour means to the change, which is why a yes stands for
-minutes only. Whoever holds the host's token can write the status
+minutes only. A session from before `wholeTree` reads a file that
+holds it as no yes at all, and runs the gate at every merge. The key
+came of 18 December, when a change lowered a held count to main's
+own figure, two merges after its yes added repeated lines in files
+it never touched, its yes was taken a minute old, and main failed
+the count for six minutes. Whoever holds the host's token can write the status
 by hand, as they could merge by hand: the host holds the gate, and
 this spares a second run of it. It came of 17 December, when a
 worker machine's gate program was older than its repository's own
@@ -1344,7 +1413,10 @@ nothing built. One move of the base goes on to the merge, since a
 busy base moves under nearly every read: a base that still holds
 the commit the gate read it at and has moved no path the change
 moves, asked of the checkout's own objects as a standing yes's base
-is, fetched the same way, and the answer says the move. A move that
+is, fetched the same way, and the answer says the move. Under a
+change that moves a path `wholeTree` names, a base that moved any
+path has the gate read the head again, three reads at most, as a
+base that moved a path of the change's does. A move that
 couldn't be read, as where that fetch fails, is refused in words of
 its own: merge again as it stands, with no word of a rebase, which
 would cost the head its gate. A backend that doesn't report the head can't be
@@ -1375,13 +1447,13 @@ asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the
-base guards nothing; on World, whose main moved 40 times in 140
+base guards nothing; on a heavy checkout, whose main moved 40 times in 140
 seconds on 23 November, it would refuse nearly every merge. Such a
 gate says its base is queued, and its base is neither read nor
 compared, while its head is read again as any gate's is:
 
 ```json
-{ "merge": { "gates": { "delta:quay/world":
+{ "merge": { "gates": { "delta:quay/wharf":
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
@@ -1427,6 +1499,21 @@ that shows no path. A list that doesn't read lifts nothing, and
 the wait then says so. Proposing there still waits unless it
 is a draft, since only a change already put up is read against
 paths.
+
+### A Host Program That Refuses Mutations
+
+A machine whose program for reaching a code host refuses GraphQL
+mutations says so, and the acts only a mutation does are refused
+before they are tried (Where a Write to a Host Runs):
+
+```json
+{ "review": { "hostMutations": "refused" } }
+```
+
+`refused` is the one word it takes; left out, the program takes
+mutations. Any other value is reported and read as left out. It
+is read at each act, so a session started before it was written
+hears it.
 
 ### Councils Mirrored From Another Machine
 
@@ -1644,12 +1731,12 @@ A merge that lands at once is said landed then, so the mesh keeps
 it in the session's presence and its landings record. A change sent
 to a queue lands later: a `review_offer merge` the backend answers
 as enqueued, or a `review_say` comment of `/merge`, which is how
-World's changes merge. Each is noted for the session that sent it,
+a heavy checkout's changes merge. Each is noted for the session that sent it,
 looked at every five minutes, or on the node's word where it senses
 the change (above), and said landed once it shows merged,
 or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
-World's. One that merged has its branch ended then, where its
+a heavy checkout's. One that merged has its branch ended then, where its
 merge was asked through `review_offer` (above).
 
 A merge may say which of the person's kinds of notice its landing
@@ -1838,6 +1925,19 @@ out at dispatch, so a reviewer never silently falls back to pi's
 round that would ask more than `maxReviewers` reviewers, eight by
 default, is refused with the count and how to raise it.
 
+A council or a background round asks every reviewer its roster has
+unless the call's `only` names the ones to ask, by id. The rest are
+left out of that round alone: its record keeps them as `notAsked`
+beside the participants it asked, and its answer and the listing of
+rounds name both. The cap counts those asked. `only` is refused, with
+nobody asked, when it names nobody or an id the roster's reviewers
+lack, and on every action but `council` and `start`; a judge is asked
+as the roster has it. `who` changes how a participant is asked and
+leaves nobody out, so an entry of it that sets nothing is refused,
+naming `only`, as is one for somebody `only` left out. Until `only`
+came, twice a call meant a round of two by naming two reviewers in
+`who` with nothing to change, and paid for the four its roster had.
+
 A machine that should run no rounds of its own says so in
 `notHere` under `ask`, as words naming where rounds run. A council,
 stack round or critique asked there whose reviewers would run on that
@@ -2017,7 +2117,7 @@ that provider is usually the whole reason the consumer cares.
 
 ```ts
 const engine = await substrate.engine();
-const bound = await engine.resolve("Harbour/world#2000970");
+const bound = await engine.resolve("Harbour/wharf#2000970");
 const threads = await bound.conversation?.threads(bound.target.change);
 ```
 

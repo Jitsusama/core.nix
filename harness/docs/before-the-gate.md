@@ -169,7 +169,10 @@ holds both programs. The writer does what the program's end says:
   sha, its line for the person and what is known wrong with it,
   which the mesh's note of the landing says to the repository's
   network in place of a line by hand. The yes stands an hour, and for as
-  long as main lands no path the change moves. A merge refused since
+  long as main lands no path the change moves; for a head that moves a
+  path the repository names as weighed against the whole tree
+  (`wholeTree` in `.pi/merge-gate-yes.json`), only until main lands
+  anything, after which the merge runs the gate itself. A merge refused since
   the yes stands no longer needs another run: the same words and a
   fourth, `2`.
 - **It ends 1** with `RED`: the head was judged and found wanting,
@@ -185,6 +188,20 @@ holds both programs. The writer does what the program's end says:
   be read. A writer whose machine has a road and no file naming it
   writes that file, as `scripts/head-lands/README.md` says; one on a
   machine with no road runs it from a session on one that has one.
+
+While it waits the program prints each step the run says, as the
+road carries it: a gate's end, a weighing of what main moved, and
+each refusal of the repository's gate with its reason in the line. A
+writer, or any cell asked whether the run hangs, reads the program's
+output so far, and never takes a run that is weighed again for a
+hung one. A refusal for a held count the head itself raises past
+main's room ends the run there, the line saying what the merge
+counts against the figure, the head's rise, main's own count and the
+room: the writer folds that many lines and runs the program at the
+new head, or runs it again with a fourth word once main's count has
+fallen as far as the line says. The run weighs such a head no more
+as main moves, since main moving this folder says nothing of its
+count.
 
 A pass of `pnpm check` in the writer's tree is not the gate's pass,
 and a merge without the yes is refused. The program gates only what

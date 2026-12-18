@@ -63,6 +63,7 @@ import "Confirm.js" as Confirm
 import "Contained.js" as Contained
 import "Arming.js" as Arming
 import "Changes.js" as Changes
+import "HeardOf.js" as HeardOf
 import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
 import "KeyActs.js" as KeyActs
@@ -81,6 +82,7 @@ import "launcher/SearchStands.js" as SearchStands
 import "launcher/Showing.js" as Showing
 import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
+import "launcher/ForYouClears.js" as ForYouClears
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
@@ -1892,6 +1894,10 @@ Scope {
             + ActsSaid.whomShown(whom, Options.reports));
         if (whom.to === "none" && (agents === null || whom.said === ""))
             return { error: `the launcher has nothing called ${whom.said}` };
+        // A session this machine only hears of has no Talk, since no words reach it
+        // from here (HeardOf.js): what asked is told where it is talked to.
+        if (talk?.stays)
+            return { error: talk.stays };
         if (inUse())
             return inUseSaid;
         if (whom.to === "void") {
@@ -7225,10 +7231,11 @@ Scope {
         talkActs = "";
         talkPicked = -1;
     }
-    // An answer shown under the field two seconds is one Joel has read, as a session's drawer
-    // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
-    // open no more after a restart. It's told again each two seconds while one is shown
-    // unread, since the daemon may not yet have heard of the answer the shell shows.
+    // An answer shown under the field two seconds is one Joel has read, his Talk having asked
+    // for it there, which its place tells whoever keeps it, so it's open no more after a
+    // restart; a drawer kept on a row reads none (Agents.qml's heard). It's told again each
+    // two seconds while one is shown unread, since the daemon may not yet have heard of the
+    // answer the shell shows.
     Timer {
         interval: 2000
         repeat: true
@@ -7284,12 +7291,19 @@ Scope {
         offerHeld = null;
         prompt.endWaits = false;
         talkLetGo();
-        asking.given(words);
+        // Words that went nowhere, as those for a session this machine only hears of
+        // do (HeardOf.js), stay whole where he typed them, their caret where it was,
+        // and are kept as typed again: no talk will ever say they were delivered. Their
+        // row says they are kept (its `state`), and tells the foot so as this Return
+        // lands, a field that asks drawing no row to say it on (Agents' footKept).
+        const stay = asking.given(words) === HeardOf.STAYS;
+        if (stay && asking.draft)
+            drafts.gaveBack(asking.draft, words, prompt.keptCaret());
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
         // and a second Return of them is told it started rather than lost (Joel,
         // 2026-11-25 14:33: "no confirmation that it took my enter").
-        if (!composing)
+        if (!composing && !stay)
             prompt.text = "";
         searchNow();
         wordsGiven = { from: pressed, framing: false };
@@ -10126,7 +10140,9 @@ Scope {
         const words = Words.field.operators ?? {};
         const endings = Operators.endings(taken, actionsOf);
         if (endings.length === 0) {
-            operatorSays(words.nothing);
+            operatorSays(ForYouClears.said(held.map(step => step.row),
+                taken.map(one => one.row),
+                row => Operators.endingOf(row, actionsOf(row)) !== null, words));
             return;
         }
         const actions = endings.map(ending => ending.action);

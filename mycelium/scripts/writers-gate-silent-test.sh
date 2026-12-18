@@ -7,8 +7,10 @@
 # own is not ended; a step longer than the bound that is never as
 # long silent is left to end; the bound can be named shorter and
 # never longer; a step of tests runs with the folder for temporary
-# files a link to a folder, said in the log and gone at its end; and
-# a watch on main that runs no step passes no head.
+# files a link to a folder, said in the log and gone at its end,
+# under the folder handed where that leads no further than a case's
+# socket binds under and under /tmp where it does, said too; and a
+# watch on main that runs no step passes no head.
 # The rest of the gate's cases are in writers-gate-test.sh, which is
 # long.
 #
@@ -175,34 +177,114 @@ fi
 # awaits a temporary folder's path as it is named, where the code
 # says it as it leads, is red here; a build runs with the one handed.
 # The log says each link and where it leads, and both are gone once
-# the step ends, red or well.
+# the step ends, red or well. The folder handed here leads 43 bytes
+# far, the furthest a step's own is still made under: `near` is a
+# folder short enough as it leads to hold one, this suite's own where
+# that is and one under /tmp where it isn't, and `long` a folder's
+# name that makes its path under `near` as many bytes as asked.
+near=$(cd "${work}" && pwd -P)
+if ((${#near} > 30)); then
+  near=$(mktemp -d /tmp/wgcXXXX)
+  near=$(cd "${near}" && pwd -P)
+  trap 'rm -rf "${work}" "${near}"' EXIT
+fi
+long() {
+  printf "%$(($1 - ${#near} - 1))s" '' | tr ' ' h
+}
+# Whether each step of tests of the last run ran under a link the log
+# says, it and where it leads under the folder named and gone since,
+# and each build with the folder for temporary files the run was
+# handed, named second as the stand-in for cargo keeps it: `handed`
+# and it, or `linked`, it and where it leads where it is a link.
+linked_under() {
+  local under=$1/ handed=$2 why=$3 step builds built
+  for step in lib rest doc; do
+    linked "${step}"
+    if [[ ${link%/*}/ != "${under}" || ${led%/*}/ != "${under}" || ${link} == "${led}" ]]; then
+      echo "FAIL ${why}: the log says the link the step ${step} ran under and where it leads," \
+        "both under ${under}: «${link}» to «${led}», and its log: ${log}" >&2
+      failed=1
+    fi
+    if ! grep -q "^linked ${link} ${led} test " "${STUB}/cargo-tmp"; then
+      echo "FAIL ${why}: the step ${step} ran with the folder for temporary files that link," \
+        "which led to a folder as it ran: $(< "${STUB}/cargo-tmp")" >&2
+      failed=1
+    fi
+    gone "${why}: the step ${step} leaves no folder for temporary files behind"
+  done
+  builds=$(grep -c "^${handed} test .*--no-run" "${STUB}/cargo-tmp") || builds=0
+  built=$(grep -c -- '--no-run' "${STUB}/cargo-tmp") || built=0
+  if [[ ${builds} != 2 || ${built} != 2 ]]; then
+    echo "FAIL ${why}: each build runs with the folder for temporary files the run was" \
+      "handed, and no link: $(< "${STUB}/cargo-tmp")" >&2
+    failed=1
+  fi
+}
+# The line of the log that says a step's folder is made under /tmp,
+# for the step named, the folder handed, where it leads and how far.
+further() {
+  echo "the folder for temporary files the step $1 was handed, $2, leads to $3, $4 bytes" \
+    "where a case's socket still binds under one of 43, so the step's own is made under" \
+    "/tmp, or under the one handed where /tmp takes none"
+}
 orders
 echo 1 > "${STUB}/rc-lib"
-mkdir "${work}/handed"
-TMPDIR="${work}/handed" ran ''
+handed=${near}/$(long 43)
+mkdir "${handed}"
+TMPDIR="${handed}" ran ''
 ends 1 "doc-rc=0 lib-build-rc=0 lib-rc=1 red-first-rc=0 rest-build-rc=0 rest-rc=0 " \
   "a red step of tests under a linked folder for temporary files is red, and the rest end"
-for step in lib rest doc; do
-  linked "${step}"
-  under=${work}/handed/
-  if [[ ${link} != "${under}"* || ${led} != "${under}"* || ${link} == "${led}" ]]; then
-    echo "FAIL the log says the link the step ${step} ran under and where it leads, both" \
-      "under the folder the run was handed: «${link}» to «${led}», and its log: ${log}" >&2
-    failed=1
-  fi
-  if ! grep -q "^linked ${link} ${led} test " "${STUB}/cargo-tmp"; then
-    echo "FAIL the step ${step} ran with the folder for temporary files that link, which led" \
-      "to a folder as it ran: $(< "${STUB}/cargo-tmp")" >&2
-    failed=1
-  fi
-  gone "the step ${step} leaves no folder for temporary files behind"
-done
-builds=$(grep -c "^handed ${work}/handed test .*--no-run" "${STUB}/cargo-tmp") || builds=0
-if [[ ${builds} != 2 ]] || grep -q '^linked .*--no-run' "${STUB}/cargo-tmp"; then
-  echo "FAIL each build runs with the folder for temporary files the run was handed, and no" \
-    "link: $(< "${STUB}/cargo-tmp")" >&2
+linked_under "${handed}" "handed ${handed}" "a folder handed that leads 43 bytes far"
+if [[ ${log} == *"so the step's own is made under /tmp"* ]]; then
+  echo "FAIL a folder handed that leads 43 bytes far is said to hold the step's own: ${log}" >&2
   failed=1
 fi
+
+# A folder handed that leads a byte further, though its own name is
+# short, as a link a session is handed is: a socket under where it
+# leads binds nowhere, so a case no head moved would be red for the
+# machine alone. The step's folder and link are made under /tmp, the
+# log says why, and nothing is left there or under the one handed.
+orders
+far=${near}/$(long 44)
+mkdir "${far}"
+ln -s "${far}" "${near}/far"
+TMPDIR="${near}/far" ran ''
+ends 0 "${every}" "a run handed a folder for temporary files that leads far passes"
+linked_under /tmp "linked ${near}/far ${far}" "a folder handed that leads 44 bytes far"
+for step in lib rest doc; do
+  why=$(further "${step}" "${near}/far" "${far}" 44)
+  logged holds "${why}" "the step ${step} says why its folder for temporary files lies under /tmp"
+done
+left=$(ls -A "${far}")
+if [[ -n ${left} ]]; then
+  echo "FAIL a step whose folder lies under /tmp leaves nothing under the one handed:" \
+    "${left}" >&2
+  failed=1
+fi
+
+# Where /tmp takes no folder, the step's is made under the one
+# handed, far as it leads, and the log says both. Mktemp is stood in
+# for here alone: asked for a folder under /tmp it makes none.
+mktemp=$(command -v mktemp)
+cat > "${work}/bin/mktemp" << EOF
+#!${BASH}
+if [[ \${!#} == /tmp/wgXXXX ]]; then
+  echo "mktemp: /tmp takes no folder" >&2
+  exit 1
+fi
+exec "${mktemp}" "\$@"
+EOF
+chmod +x "${work}/bin/mktemp"
+orders
+TMPDIR="${near}/far" ran ''
+rm "${work}/bin/mktemp"
+ends 0 "${every}" "a run handed a folder that leads far, where /tmp takes none, passes"
+linked_under "${near}/far" "linked ${near}/far ${far}" \
+  "a folder handed that leads far where /tmp takes none"
+why=$(further lib "${near}/far" "${far}" 44)
+logged holds "${why}" \
+  "the step lib says its folder for temporary files was asked for under /tmp first"
 
 # The bound named longer, or as no count of seconds, or not at all.
 for asked in 601 0 ''; do

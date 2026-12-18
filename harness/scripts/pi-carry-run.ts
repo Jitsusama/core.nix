@@ -13,7 +13,10 @@
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
+ *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine>
  *   node scripts/pi-carry.ts left [--session <id>]
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
+ *       (a scratch sent ahead of any carry: lib/internal/carry/scratch-ahead-asked.ts)
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -143,7 +146,6 @@ import {
 	triedAgainBy,
 	untoldOf,
 } from "../lib/internal/carry/arrival-record.ts";
-import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, lackingOf } from "../lib/internal/carry/arrive.ts";
 import {
 	arrivedSays,
@@ -152,15 +154,16 @@ import {
 	saysAsked,
 } from "../lib/internal/carry/arrived-says.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
-import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
-import { beginsOf } from "../lib/internal/carry/begins.ts";
+import {
+	askedToRead,
+	SESSION_ID,
+} from "../lib/internal/carry/asked-to-read.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
 import { handoverOf } from "../lib/internal/carry/handover.ts";
 import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
-	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
 import * as lands from "../lib/internal/carry/lands-here.ts";
 import {
@@ -182,6 +185,7 @@ import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
+import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
@@ -192,6 +196,7 @@ import {
 	type Timed,
 	withLoaded,
 } from "../lib/internal/carry/timings.ts";
+import { treesAheadAsked } from "../lib/internal/carry/trees-ahead-asked.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
 	everyRealmsDir,
@@ -211,9 +216,6 @@ import { memoryDbPath, openMemoryStore } from "../lib/memory/index.ts";
 import { oneLine } from "../lib/mesh/one-line.ts";
 import { steerRoot } from "../lib/mesh/steer-root.ts";
 import { nodeMachine } from "../lib/mesh/steer-who.ts";
-
-/** A session's id as a done file's name may hold it. */
-const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 function say(line: object): void {
 	process.stdout.write(`${JSON.stringify(line)}\n`);
@@ -249,6 +251,9 @@ const asked = (() => {
 				tree: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
+				landed: { type: "string" },
+				whole: { type: "boolean" },
+				dropped: { type: "boolean" },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -256,7 +261,7 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, ...values } = asked.values;
+const { say: saying, whole: wholePass, dropped, ...values } = asked.values;
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -264,12 +269,7 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
-if (positionals[0] === "takes") {
-	const more = Object.values(values).some((word) => word !== undefined);
-	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
-	process.stdout.write(`${takesSaid()}\n`);
-	process.exit(0);
-}
+await aheadAsked(positionals, values, { whole: wholePass, dropped });
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
@@ -279,32 +279,7 @@ if (positionals[0] === "lays") {
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
-
-if (positionals[0] === "begins") {
-	const { session, to, from, by, why } = values;
-	const more = [to, from, by, why].some((word) => word !== undefined);
-	if (
-		positionals.length > 1 ||
-		more ||
-		session === undefined ||
-		!SESSION_ID.test(session)
-	) {
-		refuse(
-			"Say which session's start made again it is, alone: pi-carry begins --session <id>.",
-		);
-	}
-	const begins = beginsOf(sessionsDir(homedir()), session);
-	if (begins === undefined) process.exit(0);
-	if ("why" in begins) {
-		say({
-			kind: "failed",
-			why: `No start made again is led to ${session}: ${begins.why}.`,
-		});
-		process.exit(NO_BEGINNING);
-	}
-	process.stdout.write(`${begins.folder}\n`);
-	process.exit(0);
-}
+await treesAheadAsked(positionals, values);
 
 const landing = positionals[0] === "lands";
 const settling = positionals[0] === "settle" || landing;
@@ -337,11 +312,8 @@ const workspaces = questWorkspacesRoot();
 if (settling) {
 	const { session, tree } = values;
 	if (session === undefined || !SESSION_ID.test(session)) {
-		refuse(
-			landing
-				? "Say which session would land, with --session."
-				: "Say which session's old place to let go, with --session.",
-		);
+		const which = landing ? " would land" : "'s old place to let go";
+		refuse(`Say which session${which}, with --session.`);
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
 	if (landing) {

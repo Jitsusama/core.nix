@@ -7,11 +7,6 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import { namedAtStart } from "../../../lib/mesh/address.ts";
 import type { Crossed } from "../../../lib/mesh/flow.ts";
 import {
-	GONE_FOR_MS,
-	type GoneElsewhere,
-	goneSince,
-} from "../../../lib/mesh/gone-elsewhere.ts";
-import {
 	ALL,
 	groupNamed,
 	groupsNamed,
@@ -56,7 +51,6 @@ import {
 	type Self,
 	sentBy,
 } from "../../../lib/mesh/thread.ts";
-import { senderOf, stampedAt } from "../../../lib/mesh/transport.ts";
 import { doneAlreadyRefusal } from "../../../lib/orchestration/done-acts.ts";
 import { handsRefusal } from "../joels-hands.ts";
 import { questionAsk } from "./ask.ts";
@@ -72,6 +66,8 @@ import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
+import { askerWent } from "./send-gone-asker.ts";
+import { knownLately } from "./send-known-lately.ts";
 import { stopsText } from "./stop.ts";
 import { unheardText } from "./unheard.ts";
 
@@ -125,7 +121,7 @@ function endedOnWord(
 	const hold = re ? at.transport.read(re) : undefined;
 	if (hold?.intent !== "hold") {
 		return {
-			why: `${re ? `[${re.slice(re.lastIndexOf("-") + 1)}]` : "what it answers"} is no other peer's hold, so endsHold was left out`,
+			why: `${re ? `[${shortId({ id: re })}]` : "what it answers"} is no other peer's hold, so endsHold was left out`,
 		};
 	}
 	// This peer's own hold is its to end, with no word to confirm.
@@ -375,8 +371,8 @@ function messageNamed(at: Local, written: string): string | undefined {
 
 /**
  * The messages a send names that this machine's folder lacks and the
- * session's own log holds, each named whole or by its last part where
- * exactly one in the log is. A session carried here was asked on the
+ * session's own log holds, each named whole or by its short id where
+ * exactly one in the log has it. A session carried here was asked on the
  * machine it left, whose folder stayed there: its answer named a
  * message nothing here held, so it answered nothing and the question
  * stayed open at its asker. The log is read only where the folder
@@ -724,7 +720,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		);
 	}
 	const barred = wanted.filter((group) => stoppedAt(group).length > 0);
-	const unbarred = wanted.filter((group) => !barred.includes(group));
+	const allowed = wanted.filter((group) => !barred.includes(group));
 	const barredText = () =>
 		stopsText(
 			stops.filter(({ stopper }) =>
@@ -732,7 +728,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			),
 			" Only it can lift that; until it does, leave it be.",
 		);
-	if (unbarred.length === 0) {
+	if (allowed.length === 0) {
 		return answer(`Not sent: ${barredText()}`, {
 			sent: false,
 			refused: barred,
@@ -748,8 +744,23 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// or none, as the machine's crossing holds do.
 	// An asker that lived on a linked machine and has gone leaves no
 	// presence behind, so it isn't known by its asking: what is written
-	// to it is read by nobody (KP0L6A, 3 December).
-	const askerGone = asker ? goneAsker(at, asker, unbarred, standing) : [];
+	// to it is read by nobody (KP0L6A, 3 December), unless the records
+	// say its session answers elsewhere or lives on a machine gone quiet:
+	// then it is written there, or kept for it (send-gone-asker.ts).
+	const went = asker
+		? await askerWent(at, asker, allowed, standing)
+		: undefined;
+	const askerGone = went !== undefined && "refused" in went ? [went] : [];
+	const goneText = askerGone.map(({ refused }) => refused).join(" ");
+	const written = went !== undefined && "as" in went ? went : undefined;
+	if (written) notes.push(written.note);
+	const unbarred = written
+		? [
+				...new Set(
+					allowed.map((group) => (group === written.to ? written.as : group)),
+				),
+			]
+		: allowed;
 	// An answer read by nobody doesn't count as the question handed, so its
 	// last asking is still to come once its asker is back (round 000002 on
 	// #2790, A).
@@ -759,14 +770,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(proposalAsker ? [proposalAsker] : []),
 	];
 	if (askerGone.length > 0 && askerGone.length === unbarred.length) {
-		return answer(`Not sent: ${goneText(askerGone)}`, {
+		return answer(`Not sent: ${goneText}`, {
 			sent: false,
 			refused: askerGone.map(({ to }) => to),
 		} satisfies SendDetails);
 	}
 	if (askerGone.length > 0) {
 		notes.push(
-			`Not written to ${askerGone.map(({ to }) => to).join(", ")}: ${goneText(askerGone)}`,
+			`Not written to ${askerGone.map(({ to }) => to).join(", ")}: ${goneText}`,
 		);
 	}
 	const nowhere = unheardOf(
@@ -806,7 +817,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		const why = [
 			...(unheardSaid === undefined ? [] : [unheardSaid]),
 			...(tooLong.length > 0 ? [tooLongText] : []),
-			...(askerGone.length > 0 ? [goneText(askerGone)] : []),
+			...(askerGone.length > 0 ? [goneText] : []),
 		];
 		return answer(`Not sent: ${why.join(" And ")}`, {
 			sent: false,
@@ -1017,17 +1028,6 @@ function unreadNote(unread: readonly string[], setAside: readonly string[]) {
 	return `This peer couldn't join every group it sent to, so it won't hear the answers there (${saidGroups(unread)}: this peer is in ${MOST_GROUPS} groups, the most a peer may be in, so ${roomToJoin(setAside.map(saidGroup))}).`;
 }
 
-/** How long ago an address may last have spoken and still be written to with no presence. */
-const SPOKE_LATELY_MS = 60 * 60 * 1000;
-
-/**
- * How far ahead of this machine's clock a message may be stamped and
- * still count as speech: one stamped further ahead, by a clock gone
- * wrong or on purpose, would speak for its address for as long as it
- * was ahead.
- */
-const SPOKE_AHEAD_MS = 60 * 1000;
-
 /**
  * How many more times a send reads the presence folder for an address
  * no presence names, where a node keeps the folder: with the wait
@@ -1075,115 +1075,6 @@ export function unsentIsAnError(answered: Answer): Answer {
 	return isRecord(details) && details.sent === false
 		? { ...answered, isError: true }
 		: answered;
-}
-
-/** How many of an address's latest messages are read to find one of its own. */
-const MOST_READ_FOR_SPEECH = 8;
-
-/**
- * The homes among `unnamed`, which no presence names now, that are
- * known here all the same: an address that sent one of the latest
- * messages this mesh holds within the hour, unless the node has kept
- * its session as gone since then for {@link GONE_FOR_MS}. One that
- * never spoke, or spoke longer ago, is left to the refusal: a quest
- * above this peer's whose session is gone for good is better said as
- * nobody than waited on.
- *
- * Only a message said in this realm by that address counts: one that
- * crossed in from another realm lies here under its sender's address,
- * and what is written to it here is read by nobody, which is what the
- * refusal is for (2026-11-01). So the few messages whose ids name such
- * an address are read, newest first, and one that doesn't read, names
- * another sender or crossed in is passed over.
- *
- * The node's record that a session went is read with the grace a
- * hearer gives it: a node told that a presence ended keeps it as gone
- * from that moment, and a presence that blinks is told so each time.
- *
- * A presence file can be missing for a moment while its session lives.
- * On 7 December a room's node removed a hub's file and made it again
- * every few seconds (43 of 2,442 reads, 10 ms apart, found none), and
- * each send its seats made in a gap was refused as to an address nobody
- * goes by, the hub's own messages lying beside them. What is written to
- * such an address is read once its peer shows again, as an answer to a
- * sender with no presence is.
- */
-function knownLately(
-	at: Pick<Local, "transport" | "goneElsewhere">,
-	unnamed: readonly string[],
-	now: number,
-): string[] {
-	if (unnamed.length === 0) return [];
-	// The ids that name each of them as sender within the hour.
-	const named = new Map<string, [number, string][]>();
-	for (const id of at.transport.recentIds()) {
-		const from = senderOf(id);
-		const when = stampedAt(id);
-		if (from === undefined || when === undefined) continue;
-		if (when > now + SPOKE_AHEAD_MS || now - when > SPOKE_LATELY_MS) continue;
-		const home = homeOf(from);
-		if (!unnamed.includes(home)) continue;
-		named.set(home, [...(named.get(home) ?? []), [when, id]]);
-	}
-	return unnamed.filter((home) => {
-		const when = (named.get(home) ?? [])
-			.sort(([a], [b]) => b - a)
-			.slice(0, MOST_READ_FOR_SPEECH)
-			.find(([, id]) => {
-				const said = at.transport.read(id);
-				return (
-					said !== undefined &&
-					homeOf(said.from) === home &&
-					said.fromRealm === undefined
-				);
-			})?.[0];
-		if (when === undefined) return false;
-		const gone = at.goneElsewhere?.(home.slice(1));
-		return gone === undefined || gone.at <= when || now - gone.at < GONE_FOR_MS;
-	});
-}
-
-/** An asker's address a send names, and the session there that has gone. */
-interface AskerGone {
-	readonly to: string;
-	readonly gone: GoneElsewhere;
-}
-
-/**
- * The asker's address, when the send names it and it went by a session
- * on a linked machine that has gone: no presence here holds it, live or
- * ended, and the node let it go after the asker spoke and has kept it
- * gone for two minutes. An asker that spoke since is another session on
- * the address, its presence not yet here, so it is answered as before,
- * as one whose time can't be read is. So is one the node was told went
- * a moment ago: a presence that blinks is told gone each time, and a
- * plain send to it is written in that very gap (our own council on the
- * send, 7 December). And so is one that spoke in this realm since the
- * node let it go: an answer goes wherever a plain send to the same
- * address goes.
- */
-function goneAsker(
-	at: Local,
-	asker: Message,
-	unbarred: readonly string[],
-	standing: Census,
-): AskerGone[] {
-	const to = homeOf(asker.from);
-	if (!unbarred.includes(to)) return [];
-	if (unheardOf([to], standing).length === 0) return [];
-	const gone = at.goneElsewhere?.(asker.from);
-	if (!gone || !goneSince(gone, asker.at)) return [];
-	return knownLately(at, [to], Date.now()).length > 0 ? [] : [{ to, gone }];
-}
-
-/** Why a send leaves out an asker that has gone from a linked machine. */
-function goneText(gone: readonly AskerGone[]): string {
-	return gone
-		.map(
-			({ to, gone: { machine } }) =>
-				`no session answers to ${to.slice(1)} now: it was told from ${machine}, which no longer tells of it, so what is written to it is read by nobody. Send what matters to a live peer.`,
-		)
-		.join(" ");
 }
 
 function anyoneElseIn(

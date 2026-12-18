@@ -12,13 +12,34 @@
 //! ([`super::super::marks`]): in memory alone, so a node that
 //! started again refuses until they next write.
 //!
-//! Known wrong, each said where the key is declared too. A line the
+//! The seconds end early as the person goes away. A node told the
+//! file that says whether the person is at its machine
+//! ([`super::super::Given::here_mark`]) reads it as each such act
+//! is asked, by one look that waits on nothing, and refuses while
+//! it says `away` and the line it holds is no newer than the file's
+//! last write: the line that sent them away among them, since their
+//! harness lays the word after it. A line it saw after the word
+//! lets its session ask, the word being the whole machine's while
+//! the person may be writing to one session. The mark only narrows:
+//! a node told no file, as one on a machine the person never sits
+//! at, and a file that isn't there, can't be read, reads empty or
+//! holds another word leave the act held by its seconds alone, so
+//! whoever can write the file can refuse its own acts and let none.
+//! A word a made machine keeps of its maker is not read here: it is
+//! timed by another machine's clock, and no line is held on a
+//! worker's word. Nothing is kept of an act refused so, and once the
+//! file says `here` again a line from before lets its session ask
+//! for what is left of its seconds.
+//!
+//! Known wrong, each said where the key is declared too. A key the
 //! person types in a window joined to a session on another machine
-//! is seen by no program of this node's, so it lets nothing run: such
+//! is seen by one program of this machine's alone, the one that
+//! hands it on, so it lets an act run only where that program says
+//! so and the machine declares it (`../marks/keyed.rs`): else such
 //! a session is vouched only by a line sent it from a surface this
-//! machine proves. The proof of a surface, and of a pi, holds against
-//! habit and mistake and not against a process of the person's
-//! account that no fence holds. A line vouches for every act held
+//! machine proves. The proof of a surface, of a pi and of that
+//! program holds against habit and mistake and not against a
+//! process of the person's account that no fence holds. A line vouches for every act held
 //! so that its session asks within the seconds, not for the one
 //! thing the line asked for. And this node reads every ask of a
 //! worker it dialled as a strictly fenced agent's, so such a
@@ -30,6 +51,7 @@ use serde_json::Value;
 use super::super::{Shared, refused};
 use crate::acts;
 use crate::declared::Kind;
+use crate::facts;
 use crate::store::Store;
 use crate::wire::By;
 
@@ -44,7 +66,10 @@ impl<S: Store> Shared<S> {
     /// nothing. The person asking at this node's own socket, who is
     /// no session, is held to no line of their own. A row that names
     /// no seconds lets anyone. `dialled` is whether a worker this
-    /// node dialled asks, whose every ask reads as strict here.
+    /// node dialled asks, whose every ask reads as strict here. Such
+    /// a line lets only while the file this node is told says
+    /// nothing of the person having gone away since
+    /// ([`acts::typed_within::while_here`]).
     ///
     /// # Errors
     ///
@@ -52,7 +77,8 @@ impl<S: Store> Shared<S> {
     /// as a machine it didn't dial said; where no session's address
     /// was proved for the ask; and where this node holds no line of
     /// the person's to that session, or none new enough, in the
-    /// words [`acts::typed_within::held`] says. Each is said to the
+    /// words [`acts::typed_within::held`] says; and where its mark
+    /// says the person went away no earlier than that line. Each is said to the
     /// node's log as a run refused, once, here.
     pub(super) fn lets_its_line(
         &self,
@@ -79,7 +105,14 @@ impl<S: Store> Shared<S> {
             let on: Vec<&str> = on.into_iter().flatten().collect();
             let age = self.marks.wrote_to_ago(address, &on);
             let clock = (self.marks.written_since(), jiff::Timestamp::now());
-            acts::typed_within::held((&self.machine, name), within, address, age, clock)
+            acts::typed_within::held((&self.machine, name), within, address, age, clock)?;
+            // One look on the thread that asks, and no wait: a file
+            // a moment from its word reads as none, which lets.
+            let mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read_once);
+            let away_at = mark.filter(|mark| mark.mark == facts::Here::Away);
+            let away_at = away_at.map(|mark| mark.written);
+            let age = age.unwrap_or_default();
+            acts::typed_within::while_here((&self.machine, name), address, age, away_at, clock.1)
         };
         judged().inspect_err(|why| refused(why))
     }

@@ -115,8 +115,17 @@ RUNNER
 # case that awaits a temporary folder's path as it is named, where
 # the code says it as it leads, is red here, and not first on a
 # machine that hands its sessions a linked one. The link's name is
-# short, since a case's socket lies under it. The log says the link
-# and where it leads, so a step that ran under none is seen.
+# short, since a case's socket lies under it, and so is where it
+# leads, since the code binds a socket where its folder leads: a
+# path binds within 103 bytes on a Mac, the step's link takes 8 of
+# them, the dev shell's and a case's own under it 28, and a case's
+# socket lies some 24 below its own, which leaves the folder handed
+# 43. One that leads further, as a link a session is handed does to
+# a folder deep in its account's, would leave cases no head moved
+# red for the machine alone, so the step's folder and link are then
+# made under /tmp, and under the one handed only where /tmp takes
+# none. The log says the link and where it leads, and why it lies
+# under /tmp where it does, so a step that ran under none is seen.
 # Each test program of the step runs through `runner` above, named to
 # cargo for each machine the crate's flake builds on: cargo and the
 # dev shell keep this machine's home, which their caches lie under.
@@ -130,6 +139,7 @@ RUNNER
 # rustdoc says one where the doc tests hold no test, and runs none.
 tests() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow led tmp=${TMPDIR:-/tmp}
+  local within place leads far room=43
   local home=/homeless-shelter by=${out}/${name}.by stood=${out}/${name}.stood runs ran said
   shift 2
   rm -rf "${out}/${name}.silent" "${out}/${name}.threads" "${stood}" "${by}"
@@ -145,8 +155,26 @@ tests() {
   fi
   runs=writers-gate-as-built
   runner "${by}" "${home}" 2>> "${out}/said.tmp" || runs="no-runner-could-be-written-under-${name}"
-  if led=$(mktemp -d "${tmp}/wgXXXX" 2>> "${out}/said.tmp") &&
-    ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
+  leads=$(cd "${tmp}" 2>> "${out}/said.tmp" && pwd -P) || leads=${tmp}
+  far=$(printf %s "${leads}" | wc -c) || far=0
+  far=$((far))
+  within=("${tmp}")
+  if ((far > room)); then
+    within=(/tmp "${tmp}")
+    echo "the folder for temporary files the step ${name} was handed, ${tmp}, leads to" \
+      "${leads}, ${far} bytes where a case's socket still binds under one of ${room}, so the" \
+      "step's own is made under /tmp, or under the one handed where /tmp takes none" >> "${L}"
+  fi
+  led=
+  for place in "${within[@]}"; do
+    if led=$(mktemp -d "${place}/wgXXXX" 2>> "${out}/said.tmp") &&
+      ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
+      break
+    fi
+    [[ -z ${led} ]] || rm -rf "${led}"
+    led=
+  done
+  if [[ -n ${led} ]]; then
     tmp=${led}l
     echo "the step ${name} runs with the folder for temporary files a link, ${tmp}, which" \
       "leads to ${led}" >> "${L}"

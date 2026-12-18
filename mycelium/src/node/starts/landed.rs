@@ -130,8 +130,12 @@ impl Starts {
     /// the machine it landed on named none, and each machine but
     /// the asker's read a lane a cell started as nobody's. Read as
     /// [`Self::starters`] are, once for as long as no line may have
-    /// changed, and for the listing and a link's end alone: no
-    /// hold is ended, brought back, counted or told of by it.
+    /// changed, for the listing, a link's end and the line of a
+    /// carry, which keeps that cell as the starter its session
+    /// leaves with, so the start that lands the session, there or
+    /// back here, names the cell in the book it lands in. No hold
+    /// is ended, brought back, counted or told of by this reading
+    /// itself.
     #[must_use]
     pub fn said(&self) -> Said {
         let book = self.lock();
@@ -154,9 +158,11 @@ impl Starts {
     /// then the hold's machine and its id, newest first by when the
     /// hold's newest line was kept: the cell the book names its
     /// starter ([`Self::starters`]), which is the cell this node
-    /// counted the start toward at its own socket, and never one a
-    /// line only keeps as asking a start relayed here. Read once for
-    /// as long as no line may have changed, as the starters are.
+    /// counted the start toward at its own socket, or the cell the
+    /// line of a carry kept as the starter its session left with,
+    /// and never one a line only keeps as asking a start relayed
+    /// here. Read once for as long as no line may have changed, as
+    /// the starters are.
     ///
     /// What it gives: what a node says of the holds a cell of its
     /// machine began on other machines

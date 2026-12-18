@@ -69,7 +69,8 @@ async fn a_way_whose_login_ran_out_is_dialled_each_hour_and_said_once() {
     let line = format!(
         "a way in to a machine gone says the account this machine logs in by has run out \
          there ({SAID}), so it is dialled again each 60 minutes for as long as it says so, \
-         or sooner once the text of the file that names it changes"
+         or sooner once the note under its line changes, or its file's text where the \
+         line has none"
     );
     let said = crate::lines::said();
     assert_eq!(

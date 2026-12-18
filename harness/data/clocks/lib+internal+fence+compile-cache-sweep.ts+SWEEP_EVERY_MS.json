@@ -1,0 +1,7 @@
+{
+	"name": "SWEEP_EVERY_MS",
+	"where": "lib/internal/fence/compile-cache-sweep.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "The least time between the starts of two passes over node's compile cache in the login's runtime folder, as the stamp in that folder says. An hour: a pass takes at most 500,000 entries or 4 GiB, and the busiest machine counted held some 900,000 entries and 9 GB read or written inside a day, about 38,000 entries and 375 MB an hour, so a pass an hour holds the cache within that of its most and drains one of 2,378,721 entries in about five."
+}

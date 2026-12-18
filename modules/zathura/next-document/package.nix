@@ -10,15 +10,9 @@
 rustPlatform.buildRustPackage rec {
   pname = "zathura-next-document";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
-    ];
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [ ../../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/zathura/next-document";
   cargoLock.lockFile = ./Cargo.lock;

@@ -30,6 +30,7 @@ export {
 	type InnerCallRecord,
 	type LedgerReader,
 	type LedgerTotal,
+	type MoveRead,
 	openLedgerReader,
 	openTurnStore,
 	type PaybackReplay,

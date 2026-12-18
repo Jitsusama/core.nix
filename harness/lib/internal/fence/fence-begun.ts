@@ -13,7 +13,12 @@
  * its hypha's id before it starts, when its session's id isn't known,
  * and under its session's id once it does (`settleBegun`), so each way
  * back into the session reads the same word: a holder's restart, a
- * wake, a reopen.
+ * wake, a reopen. The session's start settles it, by the hypha it was
+ * handed to load (quest-workflow's lifecycle.ts): a host's conversation
+ * is handed its hypha as a hint and never in its environment, so a
+ * settle that read the environment left every hosted start listed
+ * under its hypha, its none unsaid in the census and its refusals
+ * ending on no way back (the proof on the desktop, 18 December).
  *
  * A session listed as begun with none has `PI_SANDBOX=fence` lifted as
  * it starts (fence-lifted.ts), so a session begun fenced by default is
@@ -22,6 +27,12 @@
  * refuses a command, who started it and how it is begun again
  * (`wayBack`). The census says each none beside its session
  * (fence-census.ts).
+ *
+ * The listing frees a session's commands and nothing more: its node
+ * judges it by the strictest fence it ever saw it in. A spawn that
+ * begins an ended session again asks the node to lower that fence
+ * before it starts it (lib/mesh/fence-lowering.ts), and puts the
+ * listing back as it was where the node says no.
  */
 
 import {
@@ -171,19 +182,19 @@ export function begunHere(
 }
 
 /**
- * List `session` as the start listed under the hypha this pi was
- * started to load was, once it stands, and take that listing off, so
+ * List `session` as the start listed under `hypha`, the one it was
+ * started to load, was, once it stands, and take that listing off, so
  * the next start on the hypha says its own. A session already listed
  * keeps its word, and a listing too old to be this start's is taken off
  * unread. Answers whether it listed it.
  */
 export function settleBegun(
-	env: NodeJS.ProcessEnv,
+	handedHypha: string | undefined,
 	session: string,
 	folder: string = begunFolder(),
 	now: Date = new Date(),
 ): boolean {
-	const hypha = env[HYPHA_VARIABLE]?.trim();
+	const hypha = handedHypha?.trim();
 	if (!hypha || !KEY.test(session)) return false;
 	const begun = begunAs(hypha, folder, now);
 	const listed = begunAs(session, folder) !== undefined;
@@ -207,15 +218,30 @@ export const FENCED_AT_HOME =
 /**
  * What a refusal ends on in a session begun fenced by default: who
  * started it, and how that cell begins it again with none. It says
- * what that doesn't bring back too: the node keeps the strictest fence
- * it ever saw a session in and judges a sense by it, so what it
- * refuses a fenced session stays refused to this one, whose commands
- * alone run free; a fresh session with none is the way to those.
+ * what that brings back only sometimes too: the node keeps the
+ * strictest fence it ever saw a session in and judges a sense by it,
+ * and lowers it only when asked for a session that has ended, which a
+ * node older than the ask never does. So the words promise the
+ * commands, say what brings the rest back, and name a fresh session
+ * with none as the way where it didn't.
  */
+/**
+ * What a refusal in `session` ends on, read as the refusal is said: by
+ * the session's own listing, which its start settles after its shell
+ * is drawn, else `started`, what its start read before it stood.
+ */
+export function wayBackOf(
+	session: string,
+	started?: string,
+	folder: string = begunFolder(),
+): string | undefined {
+	return wayBack(begunAs(session, folder)) ?? started;
+}
+
 export function wayBack(begun: Begun | undefined): string | undefined {
 	if (begun?.fence !== "default") return undefined;
 	const starter = begun.by
 		? `its starter, ${begun.by}, by address (mesh_send, intent question)`
 		: "the cell that started it, by address (mesh_send, intent question)";
-	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as senses on a change or a Slack channel, stays refused to this session: for those, ask for a fresh session with none in its place.`;
+	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as senses on a change or a Slack channel, comes back only where the node lowers the fence it kept: it is asked to where the session has ended before it is begun again, and the starter's answer says whether it did. Where it didn't, ask for a fresh session with none in its place.`;
 }

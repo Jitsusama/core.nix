@@ -26,6 +26,7 @@ import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { indexBehind } from "../../../lib/core/work/stale-index.ts";
 import { reportGuard } from "../../../lib/guardian/report.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { publicCommitObjection } from "../../../lib/internal/guardian/public-commit.ts";
 import { sessionGateDeps } from "../../../lib/internal/guardian/session-deps.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
 import { repositoryKey } from "../../../lib/mesh/scope.ts";
@@ -122,6 +123,25 @@ export async function record(
 	if (swept !== undefined) {
 		return refuse(`${GLYPH.refused} ${swept}${broughtUp}`);
 	}
+	// The reading a shell commit bound for a public remote meets, of
+	// what this one would take: the index and every change in the paths
+	// named, or in the tree. Before anything is staged, so a refusal
+	// leaves the tree as it was. A list that can't be read holds no
+	// commit, and the answer says this one went unread.
+	const bound = await publicCommitObjection(exec, {
+		dir: found.path,
+		message: proposed,
+		stages: paths ?? [],
+	});
+	if (bound && "refusal" in bound) {
+		countRefusal(
+			GUARDS.publicCommit.name,
+			"Commit bound for a public remote",
+			bound.refusal,
+		);
+		return refuse(`${GLYPH.refused} ${bound.refusal}${broughtUp}`);
+	}
+	const unread = bound ? `\n${bound.unread}` : "";
 	await author.stage(found.path, paths);
 	await author.commit(found.path, {
 		subject: asked.subject,
@@ -142,7 +162,7 @@ export async function record(
 		? " The body ran past 72 columns, so it was wrapped to fit."
 		: "";
 	return say(
-		`${GLYPH.clean} Recorded ${count(recorded, "path")} in ${found.identity.key} at ${head.commit.slice(0, 12)}.${rewrapped}${broughtUp}`,
+		`${GLYPH.clean} Recorded ${count(recorded, "path")} in ${found.identity.key} at ${head.commit.slice(0, 12)}.${rewrapped}${broughtUp}${unread}`,
 		{
 			ok: true,
 			commit: head.commit,

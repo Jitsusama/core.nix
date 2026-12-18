@@ -13,12 +13,12 @@ import {
 	type Reply,
 } from "../../../../support/fake-exec.ts";
 
-const repo = { key: "github:Harbour/world" };
+const repo = { key: "github:Harbour/wharf" };
 const ref: ChangeRef = {
 	provider: "github",
 	repo,
 	id: "123",
-	label: "Harbour/world#123",
+	label: "Harbour/wharf#123",
 };
 
 function provider(replies: Reply[]) {
@@ -439,7 +439,7 @@ describe("taking a review back", () => {
 		expect(call?.args).toEqual(
 			expect.arrayContaining([
 				"PUT",
-				"repos/Harbour/world/pulls/123/reviews/77/dismissals",
+				"repos/Harbour/wharf/pulls/123/reviews/77/dismissals",
 			]),
 		);
 		expect(JSON.parse(call?.input ?? "{}")).toEqual({
@@ -476,23 +476,14 @@ describe("replying, resolving and reacting", () => {
 		comments: [question],
 	};
 
-	it("replies keyed by the thread's own id", async () => {
+	it("replies under the comment the thread opens with", async () => {
 		const { gh, calls } = provider([
-			{
-				when: ["addPullRequestReviewThreadReply"],
-				stdout: JSON.stringify({
-					data: {
-						addPullRequestReviewThreadReply: {
-							comment: { id: "PRRC_new", url: "u" },
-						},
-					},
-				}),
-			},
+			{ when: ["comments/555/replies"], stdout: '{"id":556,"html_url":"u"}' },
 		]);
 		const posted = await gh.conversation?.reply(ref, thread, "because");
 		expect(posted?.url).toBe("u");
-		expect(calls.map((call) => call.args.join(" "))).toContainEqual(
-			expect.stringContaining("threadId=PRRT_kwDO"),
+		expect(callMatching(calls, "pulls/123/comments/555/replies")?.input).toBe(
+			'{"body":"because"}',
 		);
 	});
 

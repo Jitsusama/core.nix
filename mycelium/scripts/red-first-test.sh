@@ -29,6 +29,7 @@ set -euo pipefail
 usage="red-first-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
 laid_cases=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/red-first-laid-cases.sh
+hung_cases=${laid_cases%/*}/red-first-hung-cases.sh
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 # A crate under a folder of its repository is asked of where
@@ -2926,23 +2927,23 @@ CARGO_HOME="../tmp-from-here/.cargo" TMPDIR="${work}/tmp-from-here" expect 2 mai
   "/tmp-from-here/.cargo/config.toml, which lies above the folder this check clones" \
   "a cargo home named from where this is asked has its config judged past by no run"
 
-# Nor does a program a writer's own settings name to watch a
-# repository's files run in the check's clone: git runs it as a
-# hook wherever it reads an index, whatever folder of hooks is named.
-printf '#!%s\npwd >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
+# Nor does a program a writer's own settings name to watch a repository's files run in the
+# check's clone: git runs it as a hook wherever it reads an index, whatever folder of hooks is
+# named. Where it ran is read past links on both sides: the program says it so, and git doesn't.
+asked_leads=$(cd "${asked_in}" && pwd -P)
+printf '#!%s\npwd -P >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
 chmod +x "${work}/watch"
 printf '[core]\n\tfsmonitor = %s\n' "${work}/watch" > "${work}/settings-watch"
 GIT_CONFIG_GLOBAL="${work}/settings-watch" expect 0 main red "red: holds" \
   "a watch a writer's own settings name changes no verdict"
-if grep -q -v -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+if grep -q -v -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
   echo "FAIL nor does it run in the check's clone" >&2
   failed=1
 fi
-# That holds only where git runs such a program at all: asked
-# where the writer stands, with those settings, it does.
+# That holds only where git runs such a program at all: asked where the writer stands, it does.
 rm -f "${work}/watch-ran"
 GIT_CONFIG_GLOBAL="${work}/settings-watch" git status > /dev/null
-if ! grep -q -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+if ! grep -q -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
   echo "FAIL a watch a writer's settings name runs where the writer asks git" >&2
   failed=1
 fi
@@ -3388,22 +3389,10 @@ kept 2 "name a build folder by CARGO_TARGET_DIR with none such above it" built-f
   "and the run says to name another build folder"
 rm -r "${shared}/red-first-kept/1/.cargo"
 
-# A test that dies by a signal is no compiler breaking on its
-# threads, though cargo says both in the same words: it is built
-# once, and nothing is said of the compiler.
-git checkout -q -b aborts main
-add_test holds '#[test]'
-touch aborts
-commit 'test(src): hold it where the test dies by a signal'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-RED_FIRST_THREADS=4 kept_run "${work}/tree" main aborts
-kept 2 "said no test's result" built-for "--lib"$'\n'"every target" \
-  "a test that dies by a signal is built once for each run of it"
-if [[ ${said} == *"the compiler broke"* ]]; then
-  echo "FAIL and isn't laid to the compiler: ${said}" >&2
-  failed=1
-fi
+# A run of the tests that ends with no result of a test: one that
+# never ends, and one that dies by a signal.
+# shellcheck source=scripts/red-first-hung-cases.sh
+source "${hung_cases}"
 
 # A build folder named from where the run is asked, with no place
 # held, is the same folder to cargo, which runs in the clone: the
