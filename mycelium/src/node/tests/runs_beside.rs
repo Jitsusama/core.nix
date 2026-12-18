@@ -1433,7 +1433,7 @@ pub(super) fn says_beside(link: &Shared<Memory>) -> Value {
 /// Waits until skiff says `wanted` of the runs it takes for the machines
 /// beside it: a place is given back a moment after a run's asker
 /// hears how it ended.
-async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
+pub(super) async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
     let saying = async {
         while says_beside(link) != *wanted {
             tokio::task::yield_now().await;
