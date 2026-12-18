@@ -464,8 +464,8 @@ describe("spawn into a host", () => {
 			});
 			expect(
 				result.ok && result.details?.fence,
-				"it claims none, which is less than it runs",
-			).toEqual({ kind: "none", from: "default" });
+				"it claims the fence its spawn declares by default, which its pi keeps",
+			).toEqual({ kind: "fence", from: "spawn" });
 		} finally {
 			vi.unstubAllEnvs();
 		}

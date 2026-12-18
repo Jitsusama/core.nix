@@ -12,6 +12,11 @@ use super::*;
 #[cfg(target_os = "linux")]
 mod real_journal;
 
+// The followers held asleep between beats, which `/proc` tells and
+// systemd's journalctl proves.
+#[cfg(target_os = "linux")]
+mod beats;
+
 // The followers health ends as it ends.
 mod followers;
 

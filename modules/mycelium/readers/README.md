@@ -49,6 +49,9 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `names.nix`   | whether the mycelium a machine's nodes are built from      |
 |               | reads a part of a unit a cell spells for itself, which     |
 |               | refs and runs each say a shape by only where it does       |
+| `said.nix`    | the readers of the sources a module outside this one says: |
+|               | the same rounds, over the programs that module names for   |
+|               | each first part of the source's units                      |
 | `ordered.sh`  | the check that systemd starts a reader's stand, rounds,    |
 |               | timer and path unit at login in an order it keeps, with    |
 |               | no cycle                                                   |

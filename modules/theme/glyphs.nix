@@ -2091,9 +2091,9 @@ in
     pixels = animals.puppyBearingAbout;
   };
   # His gallop with a letter held and his pack on, for a far way in with somebody
-  # waiting: puppyBolting's legs under puppyBearingA's head, trunk and pack, so the
-  # letter's place is the carry's (column 10, row 18), and a row lower in B (row 19),
-  # where the whole of him is stretched out a row lower as puppyBoltingB is.
+  # waiting: puppyBolting's legs, pack, ear and tail under puppyBearingA's head, which
+  # goes as puppyBolting's does, so the letter's place is the carry's (column 10, row
+  # 18) in D and in B, a row higher in A (row 17) and a row lower in C (row 19).
   puppyRushingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2117,6 +2117,14 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyRushingD;
+  };
+  # His canter with a letter held: puppyBoltingUpright under puppyBearingA's head, the
+  # letter's place the carry's (column 10, row 18).
+  puppyRushingUpright = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingUpright;
   };
   # Sat up offering a letter to Joel, for what waits on him (Joel, 2026-12-15 19:39Z:
   # "he just starees at me"): his three-quarter sit, never square on, his head up as he
@@ -2280,9 +2288,13 @@ in
     pixels = animals.puppyScratchingB;
   };
   # His gallop with his pack on, for a long way after her (Joel, 2026-12-15 19:39Z:
-  # "follow after the kitty when I move windows"): his head, trunk and pack are
-  # puppyPostingA's own and only his legs change. A pushes off his hind legs, B is
-  # stretched out a row lower, C lands on his forelegs, D gathers all four under him.
+  # "follow after the kitty when I move windows"), all of him moving in each drawing as
+  # all of her does (2026-12-17 23:10Z: "way less care and attention than the kitty"):
+  # it was puppyPostingA over four pairs of legs. A pushes off his hind legs, his head a
+  # row up and his ear swung back; B is stretched out, his trunk and pack a row lower,
+  # his head level and his ear streaming flat; C lands on his forelegs, his head a row
+  # down and his ear thrown up; D gathers all four under him, his back arched and his
+  # pack a row up on it. His pack is the one bag, moved and never redrawn.
   puppyBoltingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2306,6 +2318,17 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBoltingD;
+  };
+  # His canter's one drawing of its own, for the paces between his trot and his gallop
+  # (Joel, 2026-12-16 19:24Z: "not racing across the screen"): his gallop's D, A and C
+  # with this for B, where he's upright with his trunk and pack level and reaches 22
+  # columns paw to paw where B flat out reaches 27, his head level and his ear swung back.
+  # His leg is six rows, too short to hold a foot down through a drawing at that pace.
+  puppyBoltingUpright = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingUpright;
   };
   # Drawings between his others, so none is swapped for the next (Joel, 2026-12-16
   # 06:19Z: "the puppy needs more attention on the quality of its animations and
@@ -2836,6 +2859,13 @@ in
     glyph = nerd "f042a";
     console = "p";
     means = "a printer, with its ink and the pages it has printed";
+  };
+  # A door with its padlock, since the padlock alone is locked's and the
+  # session's.
+  doorLock = {
+    glyph = nerd "f10af";
+    console = "d";
+    means = "a door lock, with its bolt and battery";
   };
   phone = {
     glyph = nerd "f011c";

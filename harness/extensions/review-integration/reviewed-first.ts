@@ -117,6 +117,7 @@ import {
 	realmLedgers,
 	type Witnesses,
 } from "./mirrored-ledgers.ts";
+import { rangeEnds, type Unread, unwalked } from "./range-ends.ts";
 import type { RoundsRoad } from "./rounds-asked.ts";
 import { timedRead } from "./slow-calls.ts";
 
@@ -281,7 +282,7 @@ export interface ChangeCommits {
 /**
  * The change's own commits, and those in its range another pushed
  * branch holds without its head, with those branches' names; or why
- * they couldn't be read.
+ * they couldn't be read and the way on (range-ends.ts).
  */
 type Read =
 	| {
@@ -294,7 +295,7 @@ type Read =
 			/** Read beside more remote branches than are asked about. */
 			crowded?: true;
 	  }
-	| { unread: string };
+	| Unread;
 
 /**
  * The rule a held change waits on, in Joel's words with their date, so
@@ -322,23 +323,26 @@ export async function councilFirst(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<string | undefined> {
-	return (await councilOwed(exec, change, doing))?.said;
+	return (await councilOwed(exec, change, doing, fetch))?.said;
 }
 
 /**
  * The wait `doing` is held by, or nothing when a council of ours has
  * read a commit of the change; its whole time written down when slow,
  * as each of its calls is, since many short calls can make it slow too.
+ * `fetch` runs the fetch of a base the checkout lacks (range-ends.ts).
  */
 export function councilOwed(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<CouncilWait | undefined> {
 	return timedRead(
 		`the own-council gate on ${change.base}..${change.head} in ${change.checkout}`,
-		() => judged(exec, change, doing),
+		() => judged(exec, change, doing, fetch),
 	);
 }
 
@@ -360,19 +364,20 @@ async function judged(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
+	fetch?: Exec,
 ): Promise<CouncilWait | undefined> {
 	const { witnessed, readOn, said } = ledgersNow(
 		change.page,
 		change.headCommit,
 	);
 	const seen = sightOf(exec, change);
-	const read = await commitsOf(exec, change, seen);
+	const read = await commitsOf(exec, change, seen, fetch);
 	const commits = new Set("commits" in read ? read.commits : []);
 	if (change.headCommit) commits.add(change.headCommit);
 	if (await witnessed(change.repo, commits)) return undefined;
 	const range = `${change.base}..${change.head}`;
 	if ("unread" in read) {
-		const why = await unreadHere(change, read.unread, doing, readOn, {
+		const why = await unreadHere(change, read, doing, readOn, {
 			plain: await said(),
 			missing: await said("missing"),
 		});
@@ -416,19 +421,19 @@ async function judged(
  * The host is asked only where its answer could let the change
  * through: once such a council is on the ledgers. Where the host has
  * no way to list them, can't be asked or lists none, the refusal is
- * the checkout's own, which says what to do about the checkout, and
- * says the host was asked.
+ * the checkout's own, which says the host was asked and ends on the
+ * way for the end the checkout lacks.
  */
 async function unreadHere(
 	change: ChangeCommits,
-	unread: string,
+	{ unread, way }: Unread,
 	doing: string,
 	readOn: Ledgers["readOn"],
 	said: { readonly plain: string; readonly missing: string },
 ): Promise<string | undefined> {
 	const range = `${change.base}..${change.head}`;
 	const here = (host = "") =>
-		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}). Push the branch, or pass repo naming a checkout that has it, then ask again.${host}${said.plain}`;
+		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}).${host}${said.plain} ${way}`;
 	const hosted = change.change;
 	if (hosted === undefined || change.listed === undefined) return here();
 	const stack =
@@ -536,31 +541,14 @@ async function commitsOf(
 	exec: Exec,
 	change: ChangeCommits,
 	seen: Sight,
+	fetch?: Exec,
 ): Promise<Read> {
-	// A name is somebody's string, and git reads one opening with a dash
-	// as an option however it is placed.
-	for (const name of [change.base, change.head]) {
-		if (name.startsWith("-")) return { unread: `"${name}" isn't a ref` };
-	}
 	const git = (...args: string[]) =>
 		exec("git", ["-C", change.checkout, ...args]);
-	const pushed = async (name: string) => {
-		const remote = `origin/${name}`;
-		const known = await git(
-			"rev-parse",
-			"--verify",
-			"--quiet",
-			"--end-of-options",
-			`${remote}^{commit}`,
-		);
-		return known.code === 0 ? remote : name;
-	};
-	const base = await pushed(change.base);
-	const head = change.headCommit ?? (await pushed(change.head));
-	const range = await rangeOf(git, base, head, change.head, seen);
-	return range
-		? { ...range, base, head }
-		: { unread: `${base}..${head} can't be read in ${change.checkout}` };
+	const ends = await rangeEnds(exec, change, fetch);
+	if ("unread" in ends) return ends;
+	const range = await rangeOf(git, ends.base, ends.head, change.head, seen);
+	return range ? { ...range, ...ends } : unwalked(exec, change, ends);
 }
 
 /**

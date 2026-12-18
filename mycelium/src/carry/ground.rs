@@ -350,13 +350,46 @@ pub fn runs_nothing(
 /// ([`Machine::fences_held`]), whatever it declares. Such a node starts it
 /// through the login shell alone, and pi lifts its own fence on a Mac,
 /// which has no Landlock, so the session would run there outside any
-/// fence. A Mac whose node says it does is judged as any machine is: by
-/// [`looser`] and [`runs_nothing`], the fence its launcher declares.
+/// fence. So would one in the agent fence on a Mac that declares pi
+/// fences itself ([`Declared::pi_fences_itself`]), whose node starts the
+/// agent's own program outside the launcher, told a fence pi lifts
+/// there. A start that names no program is judged as of that one, and
+/// one of another program by [`lifts_fence_within`]. Any other Mac whose
+/// node says it does is judged as any machine is: by [`looser`] and
+/// [`runs_nothing`], the fence its launcher declares.
 #[must_use]
 pub fn lifts_fence(kind: Kind, machines: &[Machine]) -> Vec<Miss> {
+    lifted(kind, machines, |mac| {
+        !mac.fences_held || pi_lifts(Some(kind), mac.declared.as_ref())
+    })
+}
+
+/// As [`lifts_fence`], of an agent's held start of a program that is not
+/// the agent's own, which a Mac that declares pi fences itself still
+/// starts within the launcher its fence declares: only a Mac whose node
+/// doesn't say it starts one so is refused it.
+#[must_use]
+pub fn lifts_fence_within(kind: Kind, machines: &[Machine]) -> Vec<Miss> {
+    lifted(kind, machines, |mac| !mac.fences_held)
+}
+
+/// Whether pi lifts the fence `kind` it is told to keep on a Mac that
+/// declares itself as `declared` says: the agent fence, where the Mac
+/// says pi fences itself ([`Declared::pi_fences_itself`]). Its node then
+/// starts the agent's own program, or a carried session's arrival,
+/// outside the launcher, told its fence, and pi lifts the agent fence on
+/// a Mac, which has no Landlock. One told the strict fence is judged as
+/// it was.
+fn pi_lifts(kind: Option<Kind>, declared: Option<&Declared>) -> bool {
+    kind == Some(Kind::Fence) && declared.is_some_and(|declared| declared.pi_fences_itself)
+}
+
+/// Each Mac of `machines` that `lifts` says would start a held session
+/// in the fence `kind` outside any fence, refused saying so.
+fn lifted(kind: Kind, machines: &[Machine], lifts: impl Fn(&Machine) -> bool) -> Vec<Miss> {
     machines
         .iter()
-        .filter(|machine| machine.system.as_deref() == Some(MAC) && !machine.fences_held)
+        .filter(|machine| machine.system.as_deref() == Some(MAC) && lifts(machine))
         .map(|machine| Miss {
             machine: machine.name.clone(),
             because: vec![Because::Refuses(Taint {
@@ -375,8 +408,9 @@ pub fn lifts_fence(kind: Kind, machines: &[Machine]) -> Vec<Miss> {
 /// Why a machine made of the offer `to`, a `system` machine, would take
 /// no agent's held start in the fence `kind`, if it wouldn't: a Mac, as
 /// [`lifts_fence`] judges one of the realm whose node doesn't say it
-/// fences one, since an offer can't say which node it would run, so none
-/// is made, and paid for, only to be refused once it links.
+/// fences one, since an offer can't say which node it would run, nor
+/// what that node would start outside its launcher, so none is made, and
+/// paid for, only to be refused once it links.
 #[must_use]
 pub fn lifts_fence_offered(kind: Kind, to: &str, system: Option<&str>) -> Option<String> {
     (system == Some(MAC)).then(|| {
@@ -417,9 +451,11 @@ pub fn runs_nothing_offered(kind: Kind, to: &str, there: Option<&Declared>) -> O
 /// its own `runs`, so a carry is refused when either declared runs
 /// nothing. It is held too, so a carry to a Mac, a `system` machine as
 /// [`lifts_fence`] judges one, is refused whatever it declares where its
-/// node doesn't say it `fences_held` starts, unless the session runs in
-/// `kind` [`Kind::None`]: one already unfenced here runs no looser
-/// unfenced there, and [`firm`] still holds its doors to this machine's.
+/// node doesn't say it `fences_held` starts, and one in the agent fence
+/// where that Mac declares pi fences itself
+/// ([`Declared::pi_fences_itself`]), unless the session runs in `kind`
+/// [`Kind::None`]: one already unfenced here runs no looser unfenced
+/// there, and [`firm`] still holds its doors to this machine's.
 /// A session whose fence can't be told is refused every Mac, since its
 /// node would start it within no launcher. It is the agent's own start
 /// besides, so it is refused where the fence it would start in there
@@ -442,7 +478,8 @@ pub fn brought_back(
              held outside any fence"
         ));
     }
-    if system == Some(MAC) && !fences_held && kind != Some(Kind::None) {
+    let lifts = !fences_held || pi_lifts(kind, declared);
+    if system == Some(MAC) && lifts && kind != Some(Kind::None) {
         return Some(format!(
             "{to} is a Mac, where a fenced session brought back held would run outside any \
              fence"

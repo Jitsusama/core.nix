@@ -43,7 +43,9 @@ pub(super) fn not_started(folder: &Path, error: io::Error) -> io::Error {
 /// `through`, its holding's as they read for this start
 /// ([`hold::launcher::Launcher::through`]), told its wake, next-command
 /// and steers files, and whether nobody is sure to watch it, by what
-/// `woke` it if anything did.
+/// `woke` it if anything did. What `command` hands its session
+/// through `env` is set in the program's environment and named in no
+/// word it starts by ([`hold::hands`]).
 pub(super) fn starting(
     holding: &Holding<'_>,
     through: &[String],
@@ -55,7 +57,8 @@ pub(super) fn starting(
     // end in the person's login shell: a terminal's hold has none.
     let by_the_node = !holding.through.is_empty();
     let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
-    let words: Vec<&String> = through.iter().chain(command).collect();
+    let hands = hold::hands::apart(command);
+    let words: Vec<&String> = through.iter().chain(&hands.shown).collect();
     let Some((program, arguments)) = words.split_first() else {
         return Err(io::Error::other("there is nothing to start"));
     };
@@ -74,6 +77,8 @@ pub(super) fn starting(
     command
         .args(arguments)
         .envs(keeping_path(person, std::env::var("PATH").ok().as_deref()))
+        // After the person's, as `env` sets them over whatever it finds.
+        .envs(hands.handed.iter().map(|(name, value)| (name, value)))
         .env("MYCELIUM_REALM", holding.realm)
         .env(hold::HELD_SAID, holding.id)
         .env(hold::WAKE_SAID, &files.waking)
