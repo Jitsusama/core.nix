@@ -29,6 +29,10 @@ add a level every import then names.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `steer-handed.ts`: a steer's words handed to pi as a user's
+  message, one beginning its run at a time, so none is refused as a
+  run begins, and a steer given back to its inbox where pi takes no
+  more.
 - `first-look.ts`: when a start first looks at its steer inboxes:
   once every extension has started, what was left is read and no
   first prompt of pi's is on its way, and on no clock.

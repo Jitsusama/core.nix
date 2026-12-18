@@ -165,7 +165,10 @@ describe("a start's first look at its steer inboxes", () => {
 		m.steering?.stop();
 
 		expect(sent[0]?.[0]).toContain(WORDS);
-		expect(sent[0]?.[1], "a turn of its own, the session idle").toBeUndefined();
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(sent[0]?.[1], "a turn of its own, the session idle").toEqual({
+			deliverAs: "followUp",
+		});
 		expect(waiting(root), "taken from its inbox").toBe(0);
 	});
 
