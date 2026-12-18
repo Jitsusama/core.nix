@@ -65,9 +65,10 @@ in
         slack = {
           # A channel by its id, a thread by the stamp of the message that
           # opened it, and what waits on the person signed in, by their id,
-          # each beneath the workspace's word.
+          # each beneath the workspace's word, with what the grammar says
+          # of itself for a cell that asks what it may sense.
           units = map (shape: [ [ senseWorkspace ] ] ++ shape) said.units;
-          inherit (said) fields;
+          inherit (said) fields about means;
         };
       };
     })

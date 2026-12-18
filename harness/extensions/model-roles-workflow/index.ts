@@ -4,7 +4,9 @@
  * Registers each kind of work as a model, `role/find`, and moves a
  * session started on one onto the model this machine's roles table
  * names for it (started.ts). A session started on a plain model is
- * left alone.
+ * left alone. One started on a role other than building is moved up,
+ * once, onto what building runs on, at a compaction whose summary
+ * names its work as building (drift.ts).
  *
  * Registers `/model-roles`, which shows what each kind of work runs on
  * here, derives premium, primary and light per provider from the live

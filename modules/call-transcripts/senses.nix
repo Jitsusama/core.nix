@@ -161,7 +161,7 @@ in
       jitsusama.mycelium.senses.sources = lib.mkIf senses {
         calls = {
           units = map (shape: [ [ senseWord ] ] ++ shape) said.units;
-          inherit (said) fields;
+          inherit (said) fields about means;
         };
       };
     })

@@ -162,7 +162,7 @@ export function workingsComplaint(
  *
  * Asked rather than refused: a review that read them may still say so
  * without their numbers, and only the person can tell. `label` is the
- * change's own, as `quay/world#123`, so its own number isn't asked of.
+ * change's own, as `quay/wharf#123`, so its own number isn't asked of.
  */
 export function dependenciesAsked(
 	description: string,

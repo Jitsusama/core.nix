@@ -2,8 +2,10 @@
 //! carry asks this machine's node at its socket: the send taken and
 //! begun ([`crate::wire::Request::BulkSend`]), how each part fared
 //! ([`crate::wire::Request::BulkFared`]), and what dials each stream
-//! ([`Dialling`]). And, of parts that landed on this machine, their
-//! session's scratch laid as the last lands ([`landed`]).
+//! ([`Dialling`]). The parts of a pass ahead of any carry are asked
+//! and sent the same way, by an ask that says which pass. And, of
+//! parts that landed on this machine, their session's scratch laid
+//! as the last lands ([`landed`]).
 //!
 //! The carry's own process holds no way out and no turn among the
 //! node's dials, and its send must be counted among what this
@@ -13,7 +15,10 @@
 //! where the carry of that done file is marked as going, the word
 //! the share sends a worker its files on, so an ask here reaches no
 //! machine the handover was not bound for already
-//! ([`crate::bulk::sends`]).
+//! ([`crate::bulk::sends`]); a pass's are those the session's ahead
+//! file names, and go only where the mark beside it in the handover
+//! binds that file, as a carry's mark binds its done file
+//! ([`crate::bulk::ahead`]).
 //!
 //! A stream to a machine is asked over a way this node keeps whose
 //! machine said that name over it this run ([`given::Ways::bulk_to`]).
@@ -173,11 +178,12 @@ impl<S: Store> Shared<S> {
     }
 }
 
-/// The send `asked` names.
+/// The send `asked` names: a carry's, or the pass ahead it says.
 fn of(asked: BulkAsked) -> Of {
     Of {
         quest: asked.quest,
         session: asked.session,
         to: asked.to,
+        pass: asked.pass,
     }
 }

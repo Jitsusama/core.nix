@@ -18,7 +18,9 @@
 //! node can't keep yet, as of a machine a link holds still, is
 //! answered so with no refusal, the maker having done nothing wrong
 //! ([`crate::wire::MadeKept`]). Only a make this node's book holds
-//! standing is spoken of, by the place its maker gave it.
+//! standing is spoken of, by the place its maker gave it, but that
+//! a start said of a machine made beside the node has the way the
+//! node keeps to it dialled ([`Shared::started_beside`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -32,6 +34,7 @@ use crate::made::Made;
 use crate::store::{self, Store};
 use crate::wire::{BY_LONGEST, MadeKept, MadeSaid, MadeWord, Reply, Response};
 
+mod beside;
 mod released;
 
 /// A start said of a make while what keeps it linked ran, by its
@@ -263,6 +266,9 @@ impl<S: Store> Shared<S> {
     /// clears a stop kept and has the make dialled. A release
     /// unnames a machine that nothing then ends, so it is taken
     /// only from the person or the session the make was made for.
+    /// A start said of a place the book holds no make standing at
+    /// wakes the way this node keeps to the machine there, where it
+    /// keeps one ([`Self::started_beside`]).
     ///
     /// # Errors
     ///
@@ -276,6 +282,9 @@ impl<S: Store> Shared<S> {
         let again = asked.said.call(place);
         let (made, later) = match self.made_at(place, &again).await {
             Ok(found) => found,
+            Err(refused) if asked.said == MadeWord::Started => {
+                return self.started_beside(place, who, refused);
+            }
             Err(refused) => return self.said_once_more(&asked, place, who, refused).await,
         };
         let answered = match asked.said {

@@ -19,6 +19,11 @@ without being led out of it.
   of its conversations; fed instead by what already follows the folder
   once for every process, where its kind names one, as presence names
   the mycelium node.
+- **`folder-reads.ts`**: the one read as asked of each folder of a
+  kind's files, for every reader of it in a process with one
+  conversation, so readers made where one is wanted share each file's
+  parse and not each parse them all, as three of presence did before
+  a session's first answer.
 - **`mirrored-files.ts`**: a kind of file a folder's mirror keeps:
   its ending, how one is parsed, what feeds it, whether its writers
   only ever lay one whole, so a reader answers a touched one unread,

@@ -52,7 +52,7 @@
  *
  * A forge that lands a change through a queue puts it onto its main's
  * newest tip itself, and runs its own checks there, so comparing the
- * base guards nothing; and on World, whose main moved 40 times in 140
+ * base guards nothing; and on a heavy checkout, whose main moved 40 times in 140
  * seconds on 23 November while each read took 3 to 5, it would refuse
  * nearly every gated merge. Such a gate says `"base": "queued"`, and
  * its base is neither read nor compared; the head is read again as

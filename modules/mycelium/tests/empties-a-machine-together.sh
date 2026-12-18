@@ -210,9 +210,9 @@ printf '.Ok.Sessions += [%s]\n' "$wren" >"$WORK/after-first-list"
 run --all
 ends 0 "$case"
 asked_nothing "$case"
-says "passes over skiff: its quest has other sessions on kestrel than it had, read again \
+says "passes over skiff: its hypha has other sessions on kestrel than it had, read again \
 before its asking" "$case"
-says "passes over tern: its quest has other sessions on kestrel than it had, read again \
+says "passes over tern: its hypha has other sessions on kestrel than it had, read again \
 before its asking" "$case"
 
 # Those asked after the others, as one of them is, are asked while a

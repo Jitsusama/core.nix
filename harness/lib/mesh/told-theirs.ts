@@ -57,6 +57,12 @@ export interface EndingTold {
 	readonly title?: string;
 	/** Write a line into its hypha's Journey; false where it could not. */
 	journal(line: string): boolean;
+	/**
+	 * Whether its hypha's Journey holds `line` already, as where the
+	 * close of its hypha counted a hold before its own end did. Left
+	 * out where no Journey can be read.
+	 */
+	counted?(line: string): boolean;
 }
 
 /**
@@ -90,6 +96,22 @@ const CELL_ASKED_THEIRS = {
 		journal: "held for a split with no cell named by its node",
 	},
 } as const;
+
+/**
+ * The line a hypha's Journey keeps of work a cell asked for that is
+ * held for the person, by what `held` it and the address its `cell`
+ * signs with: one line a hold, by its case, for the count of such
+ * holds. A session's own end writes it at its first telling, and the
+ * close of its hypha at its first hold (quest-workflow's
+ * sessions/wrote-on-hypha.ts), whichever comes first and never both.
+ */
+export function heldCounted(
+	cell: string,
+	held: NonNullable<ToldTheirs["held"]>,
+	title?: string,
+): string {
+	return `Its cell ${cell} is ${CELL_ASKED_THEIRS[held].journal}${title ? `: «${title}»` : ""}.`;
+}
 
 /** What a call says of why such work is `held`, where something held it. */
 function heldWhy(held: ToldTheirs["held"]) {
@@ -190,10 +212,9 @@ export async function beforeRow(own: EndingTold): Promise<BeforeRow> {
 		...(held === undefined ? {} : { held }),
 	});
 	if (held !== undefined) {
-		// One line a hold, by its case, for the count of such holds.
-		own.journal(
-			`Its cell ${own.cell} is ${CELL_ASKED_THEIRS[held].journal}${own.title ? `: «${own.title}»` : ""}.`,
-		);
+		// One line a hold, where the close of its hypha wrote none.
+		const line = heldCounted(own.cell, held, own.title);
+		if (own.counted?.(line) !== true) own.journal(line);
 	}
 	return { theirs: { named: by, ...heldWhy(held) } };
 }

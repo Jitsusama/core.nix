@@ -19,7 +19,9 @@
 #                         machine's clock, then each log's size, last
 #                         write and name, then the newest days the
 #                         harness summed its idle cells for, by their
-#                         files' names; or `bare`
+#                         files' names; or `bare`; and `elsewhere`
+#                         where it lists no log and a home beside its
+#                         own holds one
 #   sums <day>...         each of those days' sums the machine holds,
 #                         as a line of base64 apiece: the file's first
 #                         2,049 bytes, one past what a sum may be, so
@@ -73,11 +75,25 @@ lists() {
   printf 'home %s\n' "$sessions"
   now=$(date +%s) || return
   printf 'now %s\n' "$now"
+  shown=
   for log in "$sessions"/*.jsonl "$sessions"/*/*.jsonl; do
     # One gone since it was named is no log to list.
     found=$(stat -c '%s %Y' "$log" 2> /dev/null) || continue
+    shown=1
     printf 'log %s %s\n' "$found" "${log#"$sessions"/}"
   done
+  # A node that runs this as another account than the machine's sessions'
+  # shows it a home that holds none of their logs. So one that lists no
+  # log says whether a home beside its own holds one, and reads none of it.
+  if [ -z "$shown" ]; then
+    for folder in "${HOME%/*}"/*/.pi/agent/sessions; do
+      for log in "$folder"/*.jsonl "$folder"/*/*.jsonl; do
+        [ -f "$log" ] || continue
+        echo elsewhere
+        break 2
+      done
+    done
+  fi
   # Only files named as a day is, and the last eight of them: a week of
   # closed days and the one still open.
   set -- "$idle"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json

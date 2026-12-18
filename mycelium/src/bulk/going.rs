@@ -12,9 +12,9 @@
 
 use std::io::Read as _;
 
-use super::done::{self, HANDOVER};
+use super::done::{self, DONE_FILE, HANDOVER, Naming};
 use super::ground::Folder;
-use crate::carry::through::{DONE, GOING};
+use crate::carry::through::GOING;
 use crate::share::tree::content;
 
 /// The most of a mark that is read: three short lines.
@@ -30,14 +30,28 @@ const MARK_MOST: u64 = 1024;
 /// reads one. Each is read as a plain file through no link.
 #[must_use]
 pub fn goes_to(quest: &Folder, machine: &str, session: &str, to: &str) -> bool {
-    marked(quest, machine, session, to).unwrap_or(false)
+    marked(quest, machine, session, to, (DONE_FILE, GOING)).unwrap_or(false)
 }
 
-fn marked(quest: &Folder, machine: &str, session: &str, to: &str) -> Option<bool> {
+/// Whether the mark of `session` whose name ends as `ending` does,
+/// in the handover of `machine` under the scratch `quest`, names
+/// `to` for the session's file `naming` as it stands: a line each,
+/// the session, `to` and the hash of that file, the mark no older
+/// than the file, and each read as a plain file through no link.
+/// None where either can't be read so or the mark is longer than
+/// three short lines.
+pub(super) fn marked(
+    quest: &Folder,
+    machine: &str,
+    session: &str,
+    to: &str,
+    (naming, ending): (Naming, &str),
+) -> Option<bool> {
     let handover = quest.within(HANDOVER).ok()?.within(machine).ok()?;
-    let done = done::read(&handover, session)?;
-    let mark = format!("{session}{GOING}");
-    if handover.written(&mark)? < handover.written(&format!("{session}{DONE}"))? {
+    let done = done::read(&handover, session, naming)?;
+    let mark = format!("{session}{ending}");
+    let named = format!("{session}{}", naming.ending);
+    if handover.written(&mark)? < handover.written(&named)? {
         return Some(false);
     }
     let mark = handover.file(&mark).ok()?;

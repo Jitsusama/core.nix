@@ -172,8 +172,8 @@ export interface WorkFacts<W> {
 	/**
 	 * What holds work a cell asked for: that the newest line the person
 	 * typed in the session has no finished reply, or, where a caller
-	 * reads them, a line of theirs in another session's log, which does
-	 * not say how its reply ended. Read last, and only for such work.
+	 * reads them, that the newest in another session of its hypha has
+	 * none. Read last, and only for such work.
 	 */
 	readonly unanswered: () => W | undefined;
 	/** What either answers where a log can't be read and may hold a line. */

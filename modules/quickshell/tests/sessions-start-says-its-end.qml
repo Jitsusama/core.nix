@@ -735,6 +735,7 @@ ShellRoot {
                 if (node.watch === null || at.greeted === 0)
                     return;
                 root.realAsks = Sessions.asksNode;
+                GoToCases.undecided(Sessions);
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
                     const holds = command.includes("holds");

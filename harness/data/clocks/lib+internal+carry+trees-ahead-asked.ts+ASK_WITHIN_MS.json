@@ -1,0 +1,7 @@
+{
+	"name": "ASK_WITHIN_MS",
+	"where": "lib/internal/carry/trees-ahead-asked.ts",
+	"number": 120000,
+	"unit": "ms",
+	"why": "How long pi-carry trees-ahead has before its gits are stopped: a machine's launcher runs it before the pass that lays a scratch ahead and waits for it, and any run with that pass's words reaches it, so a cut that hung would hold the pass and the move behind it. Twenty trees of 24,000 files are cut in about ten seconds on a loaded machine of 48 cores, so two minutes is past any cut of the sixty-four a session may name, and a tree not cut by then is left to its arrival."
+}

@@ -118,7 +118,7 @@ const remarked = (...bodies: string[]): ExecAnswers => ({
 });
 
 /** The person's own corner of a repository an organisation holds. */
-const CORNER = [{ repo: "harbour/world", paths: ["home/their-corner/"] }];
+const CORNER = [{ repo: "harbour/wharf", paths: ["home/their-corner/"] }];
 
 describe("marking a change ready", () => {
 	it("says how big it is, by what its lines are", async () => {
@@ -276,21 +276,21 @@ describe("marking a change ready that no council of ours has read", () => {
 	});
 
 	it("waits for a council in a repository that is another's", async () => {
-		const { offer } = unread("Harbour/world");
+		const { offer } = unread("Harbour/wharf");
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
 
 	it("goes ahead in a repository the person lists as their own", async () => {
-		listing(["harbour/world"]);
-		const { offer } = unread("Harbour/world");
+		listing(["harbour/wharf"]);
+		const { offer } = unread("Harbour/wharf");
 
 		expect(await offer({ action: "ready" })).not.toContain(HELD);
 	});
 
 	it("waits where the list names another repository, or part of this one's name", async () => {
-		listing(["harbour/else", "world"]);
-		const { offer } = unread("Harbour/world");
+		listing(["harbour/else", "wharf"]);
+		const { offer } = unread("Harbour/wharf");
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
@@ -308,7 +308,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("goes ahead where every file the change touches lies under them", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/world",
+			"Harbour/wharf",
 			touching("home/their-corner/a.nix", "home/their-corner/deep/b.nix"),
 		);
 
@@ -318,7 +318,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("waits where one file lies outside them, since that part asks other people", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/world",
+			"Harbour/wharf",
 			touching("home/their-corner/a.nix", "areas/core/x.rb"),
 		);
 
@@ -328,7 +328,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	it("waits where a folder only begins with their corner's name", async () => {
 		listing(CORNER);
 		const { offer } = unread(
-			"Harbour/world",
+			"Harbour/wharf",
 			touching("home/their-corner-too/a.nix"),
 		);
 
@@ -337,7 +337,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change moves a file out from under them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/world", {
+		const { offer } = unread("Harbour/wharf", {
 			"pr diff 31": {
 				stdout: [
 					"diff --git a/home/their-corner/x.rb b/areas/core/x.rb",
@@ -354,7 +354,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where one file's path can't be read, since it may lie outside them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/world", {
+		const { offer } = unread("Harbour/wharf", {
 			"pr diff 31": {
 				stdout: [
 					touching("home/their-corner/a.nix")["pr diff 31"]?.stdout,
@@ -372,7 +372,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change moves a file in from outside them", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/world", {
+		const { offer } = unread("Harbour/wharf", {
 			"pr diff 31": {
 				stdout: [
 					"diff --git a/areas/core/x.rb b/home/their-corner/x.rb",
@@ -388,9 +388,9 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	});
 
 	it("waits for a lookalike folder where the corner is listed with no slash after it", async () => {
-		listing([{ repo: "harbour/world", paths: ["home/their-corner"] }]);
+		listing([{ repo: "harbour/wharf", paths: ["home/their-corner"] }]);
 		const { offer } = unread(
-			"Harbour/world",
+			"Harbour/wharf",
 			touching("home/their-corner-too/a.nix"),
 		);
 
@@ -399,15 +399,15 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change touches no file at all", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/world", { "pr diff 31": { stdout: "" } });
+		const { offer } = unread("Harbour/wharf", { "pr diff 31": { stdout: "" } });
 
 		expect(await offer({ action: "ready" })).toContain(HELD);
 	});
 
 	it("says, beside the wait, that the list didn't read, so nobody wonders why a listed corner waits", async () => {
-		listing([...CORNER, { repo: "harbour/world" }]);
+		listing([...CORNER, { repo: "harbour/wharf" }]);
 		const { offer } = unread(
-			"Harbour/world",
+			"Harbour/wharf",
 			touching("home/their-corner/a.nix"),
 		);
 
@@ -428,7 +428,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 				sections: { review: { posting: "nobody", own: CORNER } },
 			}),
 		);
-		const { offer } = unread("Harbour/world", touching("areas/core/x.rb"));
+		const { offer } = unread("Harbour/wharf", touching("areas/core/x.rb"));
 
 		const waits = await offer({ action: "ready" });
 
@@ -438,7 +438,7 @@ describe("marking ready, unread, in a repository listed as their own under some 
 
 	it("waits where the change's files can't be read, or it touches none", async () => {
 		listing(CORNER);
-		const { offer } = unread("Harbour/world", {
+		const { offer } = unread("Harbour/wharf", {
 			"pr diff 31": { code: 1, stderr: "the diff is too big" },
 		});
 
@@ -446,8 +446,8 @@ describe("marking ready, unread, in a repository listed as their own under some 
 	});
 
 	it("goes ahead for a file outside them where another entry lists the whole repository", async () => {
-		listing([...CORNER, "Harbour/world"]);
-		const { offer } = unread("Harbour/world", touching("areas/core/x.rb"));
+		listing([...CORNER, "Harbour/wharf"]);
+		const { offer } = unread("Harbour/wharf", touching("areas/core/x.rb"));
 
 		expect(await offer({ action: "ready" })).not.toContain(HELD);
 	});

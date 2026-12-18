@@ -386,7 +386,8 @@ none, so it names no hold, neither is that session again nor ends
 what stands, and stands for none as it closes. A Mac tells no
 start of a process, and the number its kernel gave that process
 alone is read in its place; where a machine tells neither, the
-process's number is taken at its word. The node's log says that a presence stands, and that
+process's number is taken at its word. The node's log says that a
+presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
 go as its hold ends or parks is said each time, as is one kept for a
@@ -700,6 +701,60 @@ program itself may as it parks, and with `--at-once` the wake
 command is refused there for what it runs: the folder is the
 account's own, and what it names starts as that account does. In
 no hold at all it names nothing and says so.
+One hold of a machine follows a newly laid harness first. A harness
+is laid as the link the machine's sessions start under names
+another, and every session there sees it within the same minutes,
+so one that starts nothing would end them all. Of the holds that ask
+`AgainOwn` with `at_once` under one lay, the node names only the
+first, and refuses every other with a mark beside the reason:
+`{"Err": "why", "lay": "waiting"}` while nothing is known of the
+first, so its asker asks again, and `{"Err": "why", "lay":
+"stopped"}` once the first didn't come back, so its asker runs on
+as it is and asks no more until the link names another harness. A
+harness reads the mark and never the words. A harness that reads a
+`lay` it doesn't know takes it as `stopped`. A node from before the
+mark says the `Err` alone, and names every hold that asks. The
+first is back once a session is present in its hold from a program
+its holder began after the naming, said by another process than the
+one that asked: from then every hold that asks is named. It didn't
+come back where its hold ended, or where the node's judge says its
+session isn't presenting in a program its holder began since. It
+didn't come back either where its holder has kept, since the
+naming, that a start of its program failed (`<id>.unstarted`): a
+session present in the hold while that file stands comes of the
+command its holder fell back to, and says nothing of the lay. A
+first that takes its naming back (`UnnameOwn`) went nowhere, so the
+next hold to ask goes first; so does the next where the first, a
+quarter of an hour on, runs the same program it ran as it was
+named. Only a naming that would otherwise be answered `Named` is
+held so: one refused for another reason is refused in its own words
+with no `lay`, one that names `--harness-tree` follows no lay, and
+one without `at_once` starts nothing by itself. Holds woken together
+under a harness that starts nothing each start on it, since a wake
+is no naming. Only a node whose sessions run as another account
+than its own keeps anything of a lay: any other names every hold
+that asks and adds nothing to a start, since its folder of holds
+lies where a fenced command may write. A session that went first
+and didn't come back is begun again on the harness laid before: the
+node asks its own regrow of one whose hold ended, and to any start
+of that session, while the lay is kept as lost, it adds
+`--harness-tree` and the path the link named before, only where
+that path is a folder within the node's store. The launcher of a
+cloud machine's hold loads it in place of the one laid. Where that
+session is then present on the laid harness itself, as one a hand
+began again is, the stop lifts. The node asks nix to hold the
+harness laid before by a root of its own,
+`links/node-harness.before`, as it first sees the lay; one a
+collection took before then is named to no start. What the node
+knows of the lay is kept beside its holds as `laid-harness.first`,
+JSON: the path laid, the path before it, and the hold that went
+first with its session, when it went and what became of it, so a
+node started again waits on the same hold. And a session names no
+harness in its node's store for itself: an `AgainOwn` whose
+`--harness-tree` is a path within the store, as named or once its
+links are followed, is refused, since a harness there is one root
+took once, an older one among them, and the session would choose
+what fences it.
 `{"UnnameOwn": {}}` takes back what `AgainOwn` named for the hold
 its asker runs in, found and judged as `AgainOwn` finds and judges
 its asker: `<id>.again` is taken away, and with it `<id>.wake`
@@ -1746,6 +1801,19 @@ One refused as a wait is said so, by its hold or with why none is
 named, and why: that it names no `within`, or that four of its
 session's asks wait already. No such line holds a word of the ask.
 
+`{"Senseable": {"address"?}}`, a connection's first and only ask, asks
+what may be sensed on this machine, and is answered as the node's own
+socket answers it ([Sensing](receptors.md#sensing)): `{"Ok":
+{"Senseable": {"fence", "sources"}}}`. It is refused to nobody and
+nothing of the node's start line is weighed, since the answer names
+sources and units and never what a unit holds. The units of the table
+it names are those open to the fence this node says it started the
+asker's hold in, where the asking process runs in one hold kept here,
+is told from any that took its number since it connected, and names
+the address a session goes by whose presence the node stamped with
+that hold's wake. Any other asker, and one of a hold whose fence the
+node doesn't say, is told the units open to every session.
+
 `{"Sense": {"senses", "after"}}`, a connection's first and only ask,
 senses what the node reads of itself, its cells and machines, as a
 place that is no cell senses them at the node's own socket, and is
@@ -2092,19 +2160,19 @@ down to its last sub-command, a command typed by another of its
 names by its own. What the worker socket takes, what the holds ask of
 it, and what asks no node are asked as before.
 
-`mycelium receptors wants`, `receptors found` and `sensed` ask the
-worker socket by the same rule: no socket named, no node's socket
-there, and `MYCELIUM_REALM` naming the realm asked. A worker machine's
-reader runs in no hold, so its node tells it neither variable and what
-starts it names both; one told the socket and not the realm looks for a
-node's socket, which a worker machine's worker account has none of, and
-where none answers is told that the worker socket wasn't asked and which
-realm it was told before it fails. `mycelium hyphae list` and
-`hyphae show` ask it by that rule too, a connection an ask, and each
-fails saying who to tell of a node started before it answered them; on a
-machine they list the node's `hypha` records, every one in one page
-and picked from after an id by the command, and ask its own socket's
-`Hypha`. `found` says
+`mycelium receptors wants`, `receptors found`, `sensed` and
+`senseable` ask the worker socket by the same rule: no socket named,
+no node's socket there, and `MYCELIUM_REALM` naming the realm asked. A
+worker machine's reader runs in no hold, so its node tells it neither
+variable and what starts it names both; one told the socket and not
+the realm looks for a node's socket, which a worker machine's worker
+account has none of, and where none answers is told that the worker
+socket wasn't asked and which realm it was told before it fails.
+`mycelium hyphae list` and `hyphae show` ask it by that rule too, a
+connection an ask, and each fails saying who to tell of a node started
+before it answered them; on a machine they list the node's `hypha`
+records, every one in one page and picked from after an id by the
+command, and ask its own socket's `Hypha`. `found` says
 eight sayings a connection, the most the socket answers, and what is
 left on a fresh one, and gives the node ten seconds to read each
 saying whole and ten more to answer it whole, however little of
@@ -3232,11 +3300,17 @@ landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
-the start go ahead as relayed from this one. It answers
+the start go ahead as relayed from this one. Where a carry moved
+the lane's session, and the node hears the sessions its book keeps
+of that start all standing in one hold on a machine that is
+neither the one the start landed on nor its own, it asks the
+machine and the hold it hears in place of those, and that
+machine's node ends it as a lane a carry brought
+there, for the starter it left with (A Held Session). It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
-and the hold this node asked or ended here, by whatever name that
-machine answered, and `ending` as it said or as it ended here,
-`gently` or `killed`; or
+this node asked or ended on and the hold the cell asked by, by
+whatever name that machine answered, and `ending` as it said or as
+it ended here, `gently` or `killed`; or
 `{"Err": "why"}`, one line. Where that machine answers of another
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the

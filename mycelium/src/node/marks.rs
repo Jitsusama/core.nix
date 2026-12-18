@@ -25,7 +25,9 @@
 //! handed the same first words is vouched by no mark of the first.
 //!
 //! Beside the marks it keeps which sessions it saw the person write
-//! to and when, a time for each address (`marks/written.rs`).
+//! to and when, a time for each address (`marks/written.rs`), one
+//! of them laid on the portal's word that their keys went to a
+//! cell (`marks/keyed.rs`).
 
 use std::collections::VecDeque;
 use std::io;
@@ -37,6 +39,7 @@ use crate::steer::Steer;
 use crate::wire::Request;
 use crate::wire::marked::{SteerMark, TypedMark};
 
+mod keyed;
 mod own;
 mod passed;
 pub(super) mod started;
@@ -65,6 +68,7 @@ pub(super) const fn is_one(asked: &Request) -> bool {
             | Request::WasStarted(_)
             | Request::SteerCrossed(_)
             | Request::SteerPassed(_)
+            | Request::Keyed(_)
     )
 }
 

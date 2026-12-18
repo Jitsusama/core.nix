@@ -75,6 +75,18 @@ check to run before a merge. A new file counts only once git knows it
 lockfile, the vitest config or a setup file reaches every test, so it
 runs them all.
 
+A test holds work to its input, never to a bound in seconds on time
+it measured. The gate runs on lent rooms under whatever load they
+carry, and four of them in turn failed one such bound with no fault
+in the code. Where a count can say it (the calls made, the steps
+taken, the characters written) the test counts, as
+`tests/core/internal/guardian/cloud-scripts-far.test.ts` does.
+Where only time can, `timesLonger` in `tests/core/support/grows.ts` times
+as much input in small pieces and in one large one, in the same run
+and on the process's own processor time, and says how many times
+longer the large one took. A case that waits on a real program's end
+waits with `until` from `tests/support/until.ts`.
+
 A test that runs a shell script reaches it by path, which the graph
 doesn't follow, so it also imports each script it runs
 (`import "../../scripts/merge-gate.sh"`); the loader in
@@ -324,7 +336,13 @@ Errors outside any test, which vitest's report doesn't hold, are
 counted in the first run with the test files vitest says they came
 from, and one that raised any runs those files again alone (every test,
 where vitest names no file) and fails if they come again, unless the
-same run at the base raises them as well. Then it runs `scripts/host-gate.sh`: a change that touches nothing a host runs
+same run at the base raises them as well. Then it runs `scripts/host-gate.sh`, which first refuses a change to the seam
+between a host and the conversations it holds (`lib/core/session/host.ts`
+and the host service's `protocol.ts`, `child-requests.ts` and
+`child-watch.ts`) until `host/generation` names a number higher than
+main's, since a host keeps its own code for hours while its
+conversations follow the install and only that number makes a swap
+wait for the host. After that, a change that touches nothing a host runs
 (`host/`, `lib/ui/`, `lib/core/session/`, `lib/core/viewer/`,
 `tests/host/`, the host scripts, `package.json`, the lockfile and the
 vitest config, every extension, since a host loads every one and its

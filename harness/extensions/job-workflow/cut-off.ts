@@ -58,6 +58,11 @@
  * turn's end and leaves the same record, naming itself as what ended it
  * (mesh-workflow moving.ts), so plain pi is told the move stopped it,
  * not the machine.
+ *
+ * A call that stood at an approval panel as its session was cut did
+ * not fail, and made again it asks the person anew. So the record
+ * names each approval that stood, the return says them, and the
+ * session that returns keeps when each first stood (waited.ts).
  */
 
 import {
@@ -75,6 +80,8 @@ import {
 	type CutOff,
 	isRefusedRun,
 } from "../../lib/internal/session/cut-off-record.ts";
+import { standBefore } from "../../lib/internal/session/stood-before.ts";
+import { waitedIn, waitedSaid } from "./waited.ts";
 
 // The record's shape is shared with a move that ends a run, which reads
 // no sibling extension (lib/internal/session/cut-off-record.ts).
@@ -117,7 +124,8 @@ function field(value: unknown, key: string): unknown {
 		: undefined;
 }
 
-function isCutOff(value: unknown): value is CutOff {
+/** Whether `value` reads as a record, whatever it says was waited on. */
+function isCutOff(value: unknown): value is Omit<CutOff, "waited"> {
 	const jobs = field(value, "jobs");
 	const runCarried = field(value, "runCarried");
 	const by = field(value, "by");
@@ -133,6 +141,27 @@ function isCutOff(value: unknown): value is CutOff {
 				typeof field(job, "label") === "string",
 		)
 	);
+}
+
+/**
+ * The record `value` reads as, or nothing. What it says its calls
+ * waited on is read apart, each approval that reads (waited.ts): one
+ * another version wrote otherwise is left out and the record stands,
+ * since a session told nothing of its cut sits.
+ */
+function recordIn(value: unknown): CutOff | undefined {
+	if (!isCutOff(value)) return undefined;
+	if (field(value, "waited") === undefined) return value;
+	const { at, running, runCarried, by, jobs } = value;
+	const waited = waitedIn(field(value, "waited"), at);
+	return {
+		at,
+		running,
+		...(runCarried === undefined ? {} : { runCarried }),
+		...(by === undefined ? {} : { by }),
+		jobs,
+		...(waited.length === 0 ? {} : { waited }),
+	};
 }
 
 /** The role of a message entry, or nothing for any other entry. */
@@ -178,15 +207,48 @@ export function cutOffIn(
 			field(entry, "type") === "custom" &&
 			field(entry, "customType") === CUT_OFF_ENTRY
 		) {
-			const data = field(entry, "data");
-			if (!isCutOff(data)) return undefined;
+			const data = recordIn(field(entry, "data"));
+			if (data === undefined) return undefined;
 			if (!data.runCarried) return data;
-			if (!returnsInHost)
-				return { at: data.at, running: data.running, jobs: data.jobs };
+			if (!returnsInHost) return uncarried(data);
 			return data.jobs.length === 0 ? undefined : data;
 		}
 	}
 	return returnsInHost ? undefined : killedIn(branch);
+}
+
+/**
+ * `cut` as a run nothing carried on is told: what was under way and
+ * what its calls waited on, without the host's word that it carries
+ * the run.
+ */
+export function uncarried(cut: CutOff): CutOff {
+	const { at, running, jobs, waited } = cut;
+	return { at, running, jobs, ...(waited ? { waited } : {}) };
+}
+
+/**
+ * Keep, for the session that returns, when each act first stood that
+ * the cut it returns from left unanswered (stood-before.ts): read
+ * from the record nothing has taken up since, whether or not its
+ * host carries the run on, so the gate that asks an act again says
+ * its first start. A return from no such cut keeps nothing, and a
+ * start that is no return is given no branch, so it keeps nothing
+ * of the session before it: on plain pi one process holds each.
+ */
+export function takeUpWaited(branch: readonly unknown[] | undefined): void {
+	for (let i = (branch?.length ?? 0) - 1; i >= 0; i--) {
+		const entry = branch?.[i];
+		if (tookUp(entry)) break;
+		if (
+			field(entry, "type") === "custom" &&
+			field(entry, "customType") === CUT_OFF_ENTRY
+		) {
+			standBefore(recordIn(field(entry, "data"))?.waited ?? []);
+			return;
+		}
+	}
+	standBefore([]);
 }
 
 /**
@@ -222,10 +284,8 @@ export function carriedRunIn(branch: readonly unknown[]): CutOff | undefined {
 			field(entry, "type") === "custom" &&
 			field(entry, "customType") === CUT_OFF_ENTRY
 		) {
-			const data = field(entry, "data");
-			return isCutOff(data) && data.runCarried && data.jobs.length === 0
-				? data
-				: undefined;
+			const data = recordIn(field(entry, "data"));
+			return data?.runCarried && data.jobs.length === 0 ? data : undefined;
 		}
 	}
 	return killedIn(branch);
@@ -297,26 +357,34 @@ function killedIn(branch: readonly unknown[]): CutOff | undefined {
  * What the restored session is told, its time said by `time`. Where
  * its node regrew it, `nodesWord` is what the node says of that, and
  * goes first: what went with the old hold is read before «rerun»
- * (nodes-word.ts).
+ * (nodes-word.ts). What its calls waited on is said for a person
+ * `away` or here, as the session's own state says where not given.
  */
 export function resumeText(
 	cut: CutOff,
 	time: (at: number) => string,
 	nodesWord?: string,
+	away?: boolean,
 ): string {
-	const own = ownResumeText(cut, time);
+	const own = ownResumeText(cut, time, away);
 	return nodesWord === undefined ? own : `${nodesWord}\n\n${own}`;
 }
 
 /** What this extension says of the cut-off itself. */
-function ownResumeText(cut: CutOff, time: (at: number) => string): string {
+function ownResumeText(
+	cut: CutOff,
+	time: (at: number) => string,
+	away?: boolean,
+): string {
 	const when = endedWhen(cut, time);
 	const what = cut.runCarried
 		? `${when}. Its host carried on the run it had under way, but nothing has taken up its background work.`
 		: cut.running
 			? `${when}, mid-run, and nothing has resumed it since.`
 			: `${when}, while it waited on background work, and nothing has resumed it since.`;
-	return `${what}${diedWith(cut)}${CARRY_ON}`;
+	// Said last: «rerunning what still matters» is read before the
+	// one call that is not to be taken for a failure.
+	return `${what}${diedWith(cut)}${CARRY_ON}${waitedSaid(cut, time, away)}`;
 }
 
 /**
@@ -326,9 +394,10 @@ function ownResumeText(cut: CutOff, time: (at: number) => string): string {
 export function carriedRunFailedText(
 	cut: CutOff,
 	time: (at: number) => string,
+	away?: boolean,
 ): string {
 	const what = `${endedWhen(cut, time)}, mid-run. Its host carried the run on, and it ended in an error.`;
-	return `${what}${diedWith(cut)}${CARRY_ON}`;
+	return `${what}${diedWith(cut)}${CARRY_ON}${waitedSaid(cut, time, away)}`;
 }
 
 /** How a session's end is said, its time said by `time`. */

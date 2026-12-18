@@ -15,20 +15,16 @@
 rustPlatform.buildRustPackage rec {
   pname = "transcripts-people";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [
       ./tests/senses.rs
       ./tests/source.rs
+    ];
+    beside = [
       ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
       ../ready-rows/Cargo.toml
-      ../ready-rows/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/call-transcripts";

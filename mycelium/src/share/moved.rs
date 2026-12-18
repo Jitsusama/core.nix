@@ -41,7 +41,8 @@
 //!
 //! What the marks said as a look last asked the disk of them is
 //! remembered with the table, and answered from while the table
-//! can say that none of them moved ([`remembered`]).
+//! can say that none of them moved ([`remembered`]), and so is
+//! which ledgers the disk held as this process keeps them as read.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -57,7 +58,9 @@ use crate::watching::{self, Answer};
 mod remembered;
 
 use remembered::Writes;
-pub(super) use remembered::{Held, Marks, Writing, recalled, writing, wrote};
+pub(super) use remembered::{
+    Held, Marks, Recalled, Writing, recalled, recalled_apart, writing, wrote,
+};
 
 /// The most things moved that are kept at once.
 pub(super) const MOST: usize = 4096;

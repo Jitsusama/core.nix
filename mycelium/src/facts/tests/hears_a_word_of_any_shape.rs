@@ -273,6 +273,7 @@ fn a_word_past_reading_under_each_key_costs_a_record_read_from_text_only_itself(
     for key in [
         "made_by",
         "emptied_by",
+        "carried_unwhole",
         "here_mark",
         "beside",
         "talked",

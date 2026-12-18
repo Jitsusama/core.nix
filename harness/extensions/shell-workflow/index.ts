@@ -44,10 +44,9 @@ import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
 import {
-	begunAs,
 	begunHere,
-	settleBegun,
 	wayBack,
+	wayBackOf,
 } from "../../lib/internal/fence/fence-begun.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
 import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
@@ -99,6 +98,7 @@ import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
 import { askNothingOnScreen } from "./environment.ts";
 import { labelOf, runOrHandOff } from "./hand-off.ts";
 import { outlivingIt } from "./outliving.ts";
+import { agesTempCode } from "./temp-code.ts";
 import { takeUpTimer } from "./timer-again.ts";
 
 /** The settings pi builds its own bash with, as this project sees them. */
@@ -146,21 +146,6 @@ function listByIdOnce(session: string): void {
 	}
 }
 
-/**
- * List how this session was begun under its id, where its start was
- * listed under its hypha (fence-begun.ts), and answer what a refusal
- * in it ends on where it was begun `fenced` by default.
- */
-function settledBack(fenced: boolean, session: string): string | undefined {
-	try {
-		settleBegun(process.env, session);
-	} catch {
-		// Unsettled, its start stays listed under its hypha, where the
-		// next start there reads it: this session runs as it began.
-	}
-	return fenced ? wayBack(begunAs(session)) : undefined;
-}
-
 /** The refusals a fenced bash call's output is routed for. */
 type RoutedRefusal =
 	| "packed-refs"
@@ -180,13 +165,14 @@ type RoutedRefusal =
  * (`fence/fence-route.ts`), or where direnv refused an `.envrc`
  * (`fence/fence-direnv.ts`), counted in the
  * system's log; nothing, for any other call. In a session begun fenced
- * by default it ends on the way `back` to none (fence-begun.ts).
+ * by default it ends on the way `back` to none (fence-begun.ts), asked
+ * for only once a refusal is routed.
  */
 function routeRefused(
 	event: ToolResultEvent,
 	logger: string | undefined,
 	session: string,
-	back?: string,
+	back: () => string | undefined,
 ): Pick<ToolResultEvent, "content" | "structuredContent"> | undefined {
 	if (event.toolName !== "bash") return undefined;
 	const counted =
@@ -202,13 +188,13 @@ function routeRefused(
 		routedKeep(event.content, counted("keep", "nix-offload")) ??
 		routedDirenv(event.content, counted("direnv", "direnv")) ??
 		routedReadOnly(event.content, counted("read-only", "bash"));
+	if (!content) return undefined;
+	const ending = back();
 	// The structured result codemode reads is kept, its output as it was said.
-	return content
-		? {
-				content: back ? endedOn(content, back) : content,
-				structuredContent: event.structuredContent,
-			}
-		: undefined;
+	return {
+		content: ending ? endedOn(content, ending) : content,
+		structuredContent: event.structuredContent,
+	};
 }
 
 /** Whether a context is one a tool's call is given. */
@@ -261,13 +247,18 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// Before anything this process starts: no git or ssh of pi's own asks
 	// on the person's screen (environment.ts).
 	askNothingOnScreen();
+	// As a run ends, never at a start: the compiled code pis share in
+	// the temporary folder is kept bounded by a pass of its own.
+	agesTempCode(pi);
 	// With sudo's road out of the fence, which only this bash takes, and
 	// only where the machine's image allows it (fence-sudo.ts).
 	const sandbox = sessionsSudo(sandboxFor());
 	// What a refusal ends on where an agent's start began this session
-	// fenced by default: read as it was started, and again by its id once
-	// it stands.
-	let back = sandbox.kind === "fence" ? wayBack(begunHere()) : undefined;
+	// fenced by default: read here as it was started, for the bash's own
+	// words, and by its id as each refusal is said, since its start lists
+	// it under its id only after this shell is drawn (quest-workflow's
+	// lifecycle.ts), and a host's conversation is listed no other way.
+	const back = sandbox.kind === "fence" ? wayBack(begunHere()) : undefined;
 	// Said to a host, whose record a mycelium node carrying it reads, once
 	// this shell's bash stands in pi's (as the session starts), and before
 	// each command, which runs only once it is written.
@@ -388,7 +379,6 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			tell(sandbox.note);
 		}
 		if (sandbox.kind === "fence") listByIdOnce(sessionKeyOf(ctx));
-		back = settledBack(sandbox.kind === "fence", sessionKeyOf(ctx)) ?? back;
 		askTheCloudAhead(sandbox);
 		// What a call kept and nobody took up, a week on, swept once an hour
 		// for the process however many sessions it starts (kept.ts).
@@ -408,7 +398,9 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	});
 	if (sandbox.kind === "fence")
 		pi.on("tool_result", (event, ctx) =>
-			routeRefused(event, sandbox.logger, sessionKeyOf(ctx), back),
+			routeRefused(event, sandbox.logger, sessionKeyOf(ctx), () =>
+				wayBackOf(sessionKeyOf(ctx), back),
+			),
 		);
 
 	pi.registerTool({

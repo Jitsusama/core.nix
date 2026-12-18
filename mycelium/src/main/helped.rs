@@ -55,7 +55,14 @@ const HEADINGS: &[(&str, &[&str])] = &[
     ),
     (
         "Networks",
-        &["networks", "cells", "forage", "receptors", "sensed"],
+        &[
+            "networks",
+            "cells",
+            "forage",
+            "receptors",
+            "sensed",
+            "senseable",
+        ],
     ),
     (
         "Hyphae",

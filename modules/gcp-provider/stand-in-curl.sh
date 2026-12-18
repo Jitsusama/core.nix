@@ -18,7 +18,8 @@
 # connect and on each answer, its URLs asked at once, each with a file
 # of its own for its body, in a folder beside the places, which URL it was and its status written
 # after each on a line of its own that ends ` answered`, and for a
-# POST the JSON content type and a body. As Compute Engine's API does, it says an
+# POST the JSON content type and a body, in its words or, with
+# `--data-binary @/dev/fd/3`, on that descriptor. As Compute Engine's API does, it says an
 # error's body on many lines though asked for one, and every body so
 # while $API_PRETTY is set. Any other word is refused, as is a header
 # in its words, where a token would be read by any process: the token
@@ -78,6 +79,17 @@
 #   with the cloud's refusal as its error where it refused; a start
 #   whose answer is lost ($START_ANSWER_LOST) starts the VM and answers
 #   nothing, ending 28 as a curl cut off does.
+# - `POST instances` creates a VM of its body, which it reads back
+#   into the words gcloud's create takes and asks the stand-in cloud
+#   with, so each fault a check plants in a create is the API's too:
+#   a body gcloud wouldn't send, a field more or less, is answered
+#   400 and makes nothing. It answers with an insert that names the
+#   VM's id, or none while $INSERT_UNTARGETED is set, and that never
+#   ends while $INSERT_RUNS is; or with one that ends with the
+#   cloud's refusal as its error, the code a zone out of stock says
+#   where that is why; in a zone $TAKEN names the VM is made and the
+#   ask answered nothing. The metadata asked is kept beside the
+#   cloud, in `NAME.metadata`.
 # - `POST instances/NAME/setLabels` lays the labels its body holds that
 #   the VM lacks or holds with another value, where the body names
 #   each the VM has and their fingerprint as last read; else 412, or
@@ -147,6 +159,16 @@ while (($#)); do
     with_data=yes
     shift 2
     ;;
+  --data-binary)
+    # A body too large for a word, read whole from the descriptor
+    # the provider holds it on, as curl reads a file named after
+    # an `@`: never from a file another process could write.
+    [[ "${2:-}" = @/dev/fd/3 ]] ||
+      refuse "asked with the body ${2:-nothing}, not on a descriptor of its own"
+    data=$(cat <&3)
+    with_data=yes
+    shift 2
+    ;;
   https://*)
     [[ -n "${into}" ]] || refuse "asked of $1 with no file of its own for its answer"
     urls+=("$1")
@@ -207,16 +229,18 @@ fingerprint_of() {
 }
 
 # Keeps an operation of the kind $1 as done, with the error $2 where
-# there is one, of the code $3 where one is said, and answers with it
-# as running still.
+# there is one, of the code $3 where one is said, and the id $4 of
+# what it made where it made something, and answers with it as
+# running still.
 operation() {
   local name at
   mkdir -p "${beside}/operations"
   name=operation-$1-$(($(find "${beside}/operations" -type f | wc -l) + 1))
   at=$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)
   jq -cn --arg name "${name}" --arg at "${at}" --arg error "${2:-}" \
-    --arg code "${3:-STAND_IN_REFUSAL}" \
+    --arg code "${3:-STAND_IN_REFUSAL}" --arg target "${4:-}" \
     '{name: $name, status: "DONE", insertTime: $at}
+    + (if $target == "" then {} else {targetId: $target} end)
     + (if $error == "" then {} else {error: {errors: [{code: $code, message: $error}]}} end)' \
     >"${beside}/operations/${name}"
   answer 200 "$(jq -c '.status = "RUNNING" | del(.error)' "${beside}/operations/${name}")"
@@ -447,6 +471,116 @@ for nth in "${!urls[@]}"; do
       answer 200 "$(jq -c '{id} + with_entries(select(.key == "lastAttachTimestamp" or .key == "lastDetachTimestamp"))' <<<"${body}")"
     else
       answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+    fi
+    ;;
+  "POST instances")
+    # A create is held to the body gcloud sends for one, each field
+    # and no other, and read back into the words gcloud would have
+    # been given, by which the stand-in cloud makes the VM as it
+    # makes gcloud's: its metadata, which that cloud reads nothing
+    # of, is kept beside the VM. A body gcloud wouldn't send is
+    # refused as the cloud refuses one it can't read, and no VM made:
+    # the provider then asks gcloud, which a case sees.
+    unsent=
+    listed=$(jq -r --arg of "https://compute.googleapis.com/compute/v1/projects/${project}" --arg zone "${zone}" '
+      def under($open): if startswith($open) then .[($open | length):] else error("not under " + $open) end;
+      def is($wanted): if . == $wanted then . else error("not as gcloud sends it") end;
+      ($of + "/zones/" + $zone) as $at
+      | {autoDelete: true, mode: "READ_WRITE", type: "PERSISTENT"} as $disk
+      | (keys - ["advancedMachineFeatures", "canIpForward", "deletionProtection", "disks", "labels",
+          "machineType", "metadata", "name", "networkInterfaces", "scheduling", "serviceAccounts",
+          "shieldedInstanceConfig", "tags"] | is([])) as $known
+      | ([.canIpForward, .deletionProtection, .advancedMachineFeatures, .shieldedInstanceConfig]
+        | is([false, false, {enableNestedVirtualization: true},
+          {enableVtpm: true, enableIntegrityMonitoring: true, enableSecureBoot: false}])) as $fixed
+      | (.networkInterfaces | map(keys) | is([["subnetwork"]])) as $net
+      | (.metadata.items | map(.key) | is(sort)) as $sorted
+      | .disks[0] as $boot
+      | ($boot | del(.initializeParams) | is($disk + {boot: true})) as $booted
+      | ($boot.initializeParams | keys | is(["diskSizeGb", "diskType", "sourceImage"])) as $from
+      | .scheduling as $run
+      | (if $run.provisioningModel == "SPOT"
+        then ($run | del(.maxRunDuration) | is({provisioningModel: "SPOT", onHostMaintenance: "TERMINATE",
+            automaticRestart: false, preemptible: true, instanceTerminationAction: "DELETE"})) as $spot
+          | ["--provisioning-model=SPOT", "--instance-termination-action=DELETE",
+            "--max-run-duration=" + ($run.maxRunDuration | keys | is(["seconds"]) | $run.maxRunDuration.seconds)
+              + "s", "--maintenance-policy=TERMINATE", "--no-restart-on-failure"]
+        else ($run | is({provisioningModel: "STANDARD", onHostMaintenance: "MIGRATE",
+            automaticRestart: true})) as $standard
+          | ["--provisioning-model=STANDARD", "--maintenance-policy=MIGRATE", "--restart-on-failure"]
+        end) as $scheduled
+      | [.name, "--machine-type=" + (.machineType | under($at + "/machineTypes/"))] + $scheduled
+      + ["--no-address",
+        "--subnet=" + (.networkInterfaces[0].subnetwork
+          | under($of + "/regions/" + ($zone | sub("-[a-z]$"; "")) + "/subnetworks/")),
+        "--tags=" + (.tags.items | join(",")), "--shielded-vtpm", "--shielded-integrity-monitoring",
+        "--no-shielded-secure-boot", "--enable-nested-virtualization",
+        "--image=" + ($boot.initializeParams.sourceImage | under($of + "/global/images/")),
+        "--image-project=" + ($of | sub(".*/"; "")),
+        "--boot-disk-size=" + $boot.initializeParams.diskSizeGb + "GB",
+        "--boot-disk-type=" + ($boot.initializeParams.diskType | under($at + "/diskTypes/"))]
+      + (.disks[1:] | map(
+        if has("source")
+        then (del(.source, .deviceName) | is($disk + {boot: false})) as $held
+          | "--disk=name=" + (.source | under($at + "/disks/")) + ",device-name=" + .deviceName
+            + ",auto-delete=yes"
+        else (del(.initializeParams, .deviceName) | is($disk + {boot: false})) as $filled
+          | .initializeParams as $made
+          | ($made | keys - ["diskName", "diskSizeGb", "diskType", "sourceSnapshot"] | is([])) as $said
+          | "--create-disk=name=" + $made.diskName + ",device-name=" + .deviceName + ",size="
+            + $made.diskSizeGb + "GB,type=" + ($made.diskType | under($at + "/diskTypes/")) + ",auto-delete=yes"
+            + (if $made | has("sourceSnapshot")
+              then ",source-snapshot=" + ($made.sourceSnapshot | under($of + "/global/snapshots/"))
+              else "" end)
+        end))
+      + (if has("serviceAccounts")
+        then (.serviceAccounts | map(keys) | is([["email", "scopes"]])) as $account
+          | ["--service-account=" + .serviceAccounts[0].email,
+            "--scopes=" + (.serviceAccounts[0].scopes | join(","))]
+        else ["--no-service-account", "--no-scopes"] end)
+      + ["--labels=" + (.labels | to_entries | map(.key + "=" + .value) | join(","))]
+      | .[]' <<<"${data}" 2>&1) || unsent=$(tr '\n' ' ' <<<"${listed:-unsaid}")
+    mapfile -t words <<<"${listed}"
+    name=${words[0]}
+    mkdir -p "${beside}"
+    made=0
+    target=
+    [[ -n "${unsent}" ]] || {
+      jq -c '.metadata.items' <<<"${data}" >"${beside}/${name}.metadata"
+      target=$(cloud instances create "${name}" "--project=${project}" "--zone=${zone}" "${words[@]:1}" \
+        --quiet '--format=value(id)' 2>"${said}") || made=$?
+    }
+    if [[ -n "${unsent}" ]]; then
+      answer 400 "$(error 400 "a body gcloud wouldn't send (${unsent% })")"
+    elif [[ " ${TAKEN:-} " = *" ${zone} "* ]]; then
+      # Made, and the answer lost, as a create cut off is.
+      answer 000 ''
+      printf 'curl: (28) Operation timed out\n' >&2
+      silent=yes
+    elif [[ "${made}" = 0 || "${made}" = 124 ]]; then
+      # One the stand-in cloud is slow to make says no id at its
+      # create, and is made all the same.
+      [[ -n "${target}" ]] ||
+        target=$(cloud instances describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(id)')
+      [[ -z "${INSERT_UNTARGETED:-}" ]] || target=
+      operation insert '' '' "${target}"
+      # One that never ends is kept as running still, so each wait
+      # on it says so.
+      if [[ -n "${INSERT_RUNS:-}" ]]; then
+        for kept in "${beside}/operations"/operation-insert-*; do
+          jq -c '.status = "RUNNING"' "${kept}" >"${beside}/runs"
+          mv "${beside}/runs" "${kept}"
+        done
+      fi
+    else
+      # The cloud takes a create it then can't make, and ends its
+      # insert with the error, its code first, as of a zone out of
+      # stock.
+      why=$(tr '\n' ' ' <"${said}")
+      why=${why#ERROR: (gcloud.compute.instances.create) }
+      code=STAND_IN_REFUSAL
+      [[ "${why}" != *ZONE_RESOURCE_POOL_EXHAUSTED* ]] || code=ZONE_RESOURCE_POOL_EXHAUSTED
+      operation insert "${why% }" "${code}"
     fi
     ;;
   "POST instances/"*/start | "POST instances/"*/stop)

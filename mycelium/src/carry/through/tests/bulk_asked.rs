@@ -62,6 +62,7 @@ fn hands_ask_their_node_to_send_a_sessions_parts_and_say_how_many_it_read() {
         quest: QUEST.to_owned(),
         session: "0193-ab".to_owned(),
         to: "tern".to_owned(),
+        pass: None,
     };
     assert_eq!(
         *asked.lock().expect("unpoisoned"),

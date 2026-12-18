@@ -197,6 +197,7 @@ fn of(session: &str, to: &str) -> Of {
         quest: QUEST.to_owned(),
         session: session.to_owned(),
         to: to.to_owned(),
+        pass: None,
     }
 }
 

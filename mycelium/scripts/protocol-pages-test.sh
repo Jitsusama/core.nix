@@ -77,11 +77,12 @@ closes="on the newest merge's tree"
 names_a_page='"([^" ]*/)?(PROTOCOL\.md|RETRIES\.md|protocol(/[^" ]+)?|retries/[^" ]*)"'
 # red-first-test.sh lays a PROTOCOL.md of its own in the repositories
 # it makes, and reads none of the crate's; so do the cases of the
-# writers' gate's leave. The leave runs no test program for a head
-# that moves a page, so each program read here as a reader is held
-# below to a check of nix/checks.nix that runs it: a line there, no
-# comment, that opens `run = ` and names it.
-lays_its_own="red-first-test.sh writers-gate-left-test.sh"
+# writers' gate's leave, and those of the merge gate's lists lay a
+# page under protocol/ for a head to add to. The leave runs no test
+# program for a head that moves a page, so each program read here as
+# a reader is held below to a check of nix/checks.nix that runs it: a
+# line there, no comment, that opens `run = ` and names it.
+lays_its_own="red-first-test.sh writers-gate-left-test.sh merge-gate-grows-test.sh"
 checked=""
 if [[ -r ${crate}/nix/checks.nix ]]; then
   checked=$(grep -E '^[[:space:]]*run = ' "${crate}/nix/checks.nix" || true)

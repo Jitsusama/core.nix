@@ -27,9 +27,9 @@ import { isOwner } from "../core/process/index.ts";
 import { hosted } from "../core/session/host.ts";
 import {
 	folderMirrors,
-	folderRead,
 	type Mirrored,
 } from "../internal/files/folder-mirror.ts";
+import { folderReads } from "../internal/files/folder-reads.ts";
 import type {
 	Feed,
 	FeedEvents,
@@ -914,15 +914,14 @@ export function createPresences(
 	options: Pick<WholeWritesOptions, "failed" | "write"> = {},
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
-	// Each file's parse, kept while the file is the one it was read from: a
-	// publish renames a new file in, so its inode says a change, and one whose
-	// time alone a node moved is answered unread. Every pi lists every presence at least once
-	// a minute (the minute's look, which the peer refresh, the live count and the
-	// steer wakes share), and a hundred parses each time were most of what an
-	// idle pi allocated. A host holds every conversation on one thread, so there
-	// they all read the folder's one mirror instead, refreshed off the thread,
-	// told a write again as it lands: a listing read while it waited lost it.
-	const direct = folderRead(dir, PRESENCE_FILES);
+	// Each file's parse, kept while the file is the one it was read from: a publish renames a new
+	// file in, so its inode says a change, and one whose time alone a node moved is answered unread.
+	// Every pi lists every presence at least once a minute (the minute's look, which the peer
+	// refresh, the live count and the steer wakes share), and a hundred parses each time were most of
+	// what an idle pi allocated; a folder's readers share its one read (folder-reads.ts). A host
+	// holds every conversation on one thread, so there all read the folder's one mirror, refreshed
+	// off the thread, told a write again as it lands: a listing read while it waited lost it.
+	const direct = asked(dir);
 	const offThread = (): boolean => !!hosted();
 	const folder = () => (offThread() ? mirrored(dir) : direct);
 	const onDisk = (path: string, text: string | null): void =>
@@ -1096,8 +1095,9 @@ function nodesPresenceFolder(): string | undefined {
 		: undefined;
 }
 
-/** Presence's mirror of each folder, one for each copy of this module. */
+/** Presence's mirror of each folder and its read as asked, one for each copy of this module. */
 const mirrored = folderMirrors(PRESENCE_FILES);
+const asked = folderReads(PRESENCE_FILES);
 
 /** A presence file the sweep judged unreadable, and its stat as judged. */
 interface Judged {

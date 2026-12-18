@@ -84,7 +84,7 @@ impl Node for OwnNode<'_> {
     }
 
     fn take(&mut self, machine: &str, take: &Take) -> io::Result<Answered> {
-        let request = Request::Take {
+        let request = Request::Take(mycelium::wire::TakeAsked {
             machine: machine.to_owned(),
             kind: take.kind,
             path: take.path.clone(),
@@ -92,7 +92,7 @@ impl Node for OwnNode<'_> {
             passed: false,
             vouched: None,
             onward: take.onward.clone(),
-        };
+        });
         match Client::connect_within(self.0, TAKES_WITHIN)?.ask(&request)? {
             Ok(Response::Taken(said)) => {
                 let taken = serde_json::from_value(said).map_err(io::Error::other)?;
