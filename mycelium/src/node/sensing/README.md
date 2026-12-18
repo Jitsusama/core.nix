@@ -26,7 +26,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   move, and at most once in 120 s, naming every unit that moved since.
   A park newly held is woken too by a move its cell was never shown,
   as one made between its last read and the gathering that first
-  holds its park.
+  holds its park. A move a lane alone said wakes it once the node's
+  own word or, on an agents' machine, its maker's says the same, and
+  that machine is asked of each such unit a parked cell senses.
 - `rolled.rs`: the session a cell's log rolled over from, as its
   presence names it and only where that one has gone.
 - `sensed_by.rs`: what a receptor's record says the node counted of
