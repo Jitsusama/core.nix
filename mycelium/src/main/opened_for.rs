@@ -38,9 +38,7 @@ const OPENS_FOR_A_HAND: &str = "this machine opens a session on another for a ke
 /// keeps no copies: it says no `way` its key came from, in any
 /// word, and not that its machine keeps `copies`.
 pub(super) const fn by_a_hand(way: Option<&OsStr>, copies: bool) -> bool {
-    // A stand-in, until the code its cases ask for is written.
-    let _ = (way, copies);
-    false
+    way.is_none() && !copies
 }
 
 /// That the node at this machine's socket didn't say `what` of
@@ -98,9 +96,20 @@ fn by_its_program(
     from: &str,
     asked: (&str, &str, &str),
 ) -> Result<Vec<String>, (String, Option<String>)> {
-    // A stand-in, until the code its cases ask for is written.
-    let _ = (stands, from, asked, said_to_join, OPENS_FOR_A_HAND);
-    Err((String::new(), None))
+    let (_, machine, id) = asked;
+    let told = format!(
+        "{OPENS_FOR_A_HAND}, and none joins {id} on {machine}: look with `mycelium sessions`"
+    );
+    let Ok(words) = said_to_join(stands, asked) else {
+        return Err((told, None));
+    };
+    let program = words.first().map(Path::new).and_then(Path::file_name);
+    if program.is_some_and(|program| program != "ssh") {
+        return Ok(words);
+    }
+    let kept =
+        format!("{OPENS_FOR_A_HAND}; {from} asked for one on {machine}, which is joined over SSH");
+    Err((told, Some(kept)))
 }
 
 #[cfg(test)]

@@ -212,6 +212,7 @@ mod bulk_landing;
 mod helped;
 #[path = "main/opened_for.rs"]
 mod opened_for;
+use opened_for::{by_a_hand, for_a_hands_key, unsaid};
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
@@ -5846,7 +5847,16 @@ fn run_as_asked(
                 }
                 maker => maker,
             };
-            match through_here(&socket, &realm, this, (maker, &from), (&machine, &id)) {
+            let opened = through_here(&socket, &realm, this, (maker, &from), (&machine, &id));
+            let opened = match opened {
+                // A hand's key, of a machine that didn't make this one.
+                Err(Unopened::Refused { .. }) if by_a_hand(way, copies) => {
+                    let keep = |kept: &str| keep_refused(&state, &from, original, kept);
+                    for_a_hands_key((&socket, this), &from, (&realm, &machine, &id), keep)
+                }
+                opened => opened,
+            };
+            match opened {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
                 // is to a key that attaches: no key asked what it may
@@ -5959,19 +5969,7 @@ fn through_here(
         // the node read them out for it.
         return opened_through(maker, from, None, (realm, machine, id));
     }
-    let stands = stands_of(socket, account).map_err(|(what, why)| {
-        let said = format!(
-            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
-             opened through it now"
-        );
-        match cause_of(&why) {
-            Some(cause) => Unopened::Anothers {
-                said,
-                cause: cause.to_owned(),
-            },
-            None => Unopened::Missed(said),
-        }
-    })?;
+    let stands = stands_of(socket, account).map_err(|(what, why)| unsaid(machine, what, &why))?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
 }
 
