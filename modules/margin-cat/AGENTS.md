@@ -703,15 +703,15 @@ and of everything else. she needs to give me insane amounts of joy and
 companionship."
 
 So she's drawn again, 32 pixels square: a big round head with her eyes set low
-and lit, a small body and a thick tail, her legs short and whole rather than
-lines on a slant, in eight shades. Sitting she's 28 of the gap's 32 pixels
-tall, seven eighths of it, four rows clear over her ears: a good portion and
+and lit, a small body and a thick tail, her legs short and whole,
+in eight shades. Sitting she's 28 of the gap's 32 pixels
+tall, four rows clear over her ears: a good portion and
 never all of it, and the room a hop rises in. Her walk is eight drawings where
-it was four, each stride drawn as itself and then a step on, and in every one
-of the eight her feet move and so does something above them, her head, her
+it was four, each stride drawn and then a step on, and in every one
+her feet move and so does something above them, her head, her
 back or her tail, which the theme's check holds (`modules/theme/pose-rules.nix`,
 the walk's `whole` rule). Where she stops to turn or think she stands on all
-four paws rather than in mid-stride. After the keys she walks however far it
+four paws. After the keys she walks however far it
 is, an amble near and a trot far, 60 cells a second at the most, under four of
 her lengths; a gallop is only for what she chases, her butterfly and her dash,
 at 120, and its four drawings are held to the same rule as her walk's
@@ -1510,9 +1510,8 @@ view in the overview, which moves the view as his touchpad does.
   `MarginCatScreen.qml`'s wiring and needs Quickshell and niri; whether she keeps to her
   window to his eye under a real touchpad, which no nested niri has, he says on his
   laptop.
-- Owed since 2026-12-15: a swipe between workspaces, up or down, is another gesture of
-  niri's that it still says nothing of while held; she holds her ground through it as
-  before.
+- Owed since 2026-12-15: a swipe between workspaces, up or down, niri still says nothing
+  of while held; she holds her ground through it.
 
 ### What He Saw on His Laptop: Her Corners, Her Drop and the Puppy
 
@@ -1523,7 +1522,7 @@ the dog. i hate how he just appears when the kitty picks a spot, and he just sta
 i also think he should have like a mailbag and follow after the kitty when I move windows
 and shit like that."
 
-How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her Reach Up.
+How each is drawn is in `README.md`, Her Corners, Her Step Down and Her Reach Up.
 
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
@@ -1546,8 +1545,8 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   to from a crouch on it, and a side with less than her height of it over a ledge, or over
   a gap taller than she is, she still leaps onto level.
 - Owed since 2026-12-15: his just appearing: with the mail he now comes over the screen's
-  edge or drops in from over its top, never out of bare desktop at her window's corner, and
-  waits turned from him. Left: his word on his laptop.
+  edge or drops in from over its top, and waits turned from him. Left: his word on his
+  laptop.
 
 ### What He Saw on 16 December: Nine Things
 
@@ -1563,9 +1562,9 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
+At 19:24Z: "the bag on his back doesn't look great". A canvas bag now, across his
 back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
-like shit". It's drawn over him now, whole.
+like shit". Drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1577,6 +1576,7 @@ like shit". It's drawn over him now, whole.
 - Held by `margin-cat-journeys.qml`: "sprung up from the floor by the screen's edge her paws
   are to her window"
 - Held by `margin-cat.qml`: "a column told at the screen's foot, or under it, holds it nowhere"
+- Held by `margin-cat-rides.qml`: "taken into the column beside it, it rides with it to its new row"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
@@ -1605,6 +1605,7 @@ or off him."
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
 - Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
 - Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
+- Held by `margin-cat-pets.qml`: "at a gallop every drawing moves all of him"
 - Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
 - Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
 - Held by `margin-cat-pets.qml`: "at a trot with no bag, no drawing holds his head still"

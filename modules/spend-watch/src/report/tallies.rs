@@ -2,6 +2,7 @@
 //! to draw beside them, for the shell's rows rather than a report.
 
 use super::Period;
+use super::own::{Own, Runs, Turn};
 use crate::money::dollars;
 use crate::picture::Picture;
 use crate::series::Piece;
@@ -229,13 +230,22 @@ pub struct Helper {
 }
 
 /// How a pi session's day has gone, for the launcher's Agents: its spend
-/// hour by hour as a graph the shell draws, and what rebuilding its
-/// context cost.
+/// hour by hour as a graph the shell draws, what rebuilding its context
+/// cost, and what the day is made of as figures (`own.rs`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SessionDay {
     pub graph: Spark,
     /// At list, empty when under a cent.
     pub rebuilt: String,
+    /// What the runs it started cost today, left out for a session of
+    /// another machine, whose runs are read nowhere here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runs: Option<Runs>,
+    /// What is left of its today as its own.
+    pub own: Own,
+    /// Its last answer, left out where the history holds none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Turn>,
 }
 
 /// A history as the shell's Graph draws it: values from nothing to one,
@@ -275,6 +285,7 @@ pub fn today_by_session(picture: &Picture) -> std::collections::BTreeMap<String,
     }
     let spent = by_session(picture, Period::Today);
     let top = hours.values().flatten().copied().fold(0.0_f64, f64::max);
+    let mut parts = super::own::parts_today(picture);
     spent
         .into_keys()
         .map(|session| {
@@ -301,12 +312,16 @@ pub fn today_by_session(picture: &Picture) -> std::collections::BTreeMap<String,
                 .copied()
                 .filter(|rebuilt| *rebuilt >= 0.005)
                 .map_or_else(String::new, dollars);
+            let parts = parts.remove(session.as_str()).unwrap_or_default();
             let day = SessionDay {
                 graph: Spark {
                     shape: "spark",
                     values,
                 },
                 rebuilt,
+                runs: parts.runs,
+                own: parts.own,
+                turn: parts.turn,
             };
             (session, day)
         })

@@ -12,9 +12,11 @@ onLinux {
   # The file names each cgroup by its id, sums the tracer's counts by cgroup
   # and command name, most pages first, keeps the name of a cgroup that ended
   # during the count, sums what a cgroup never seen dirtied by command, sums
-  # all past the first forty, and fails with no file where it can't count
-  # (tests/dirtiers-test.py), as the program itself, built. The tracer is
-  # stood in for by its counts as it prints them, since a build can't trace.
+  # all past the first forty, says beside them who made the index's blocks be
+  # copied where that tracer's counts are given, and fails with no file where
+  # it can't count (tests/dirtiers-test.py), as the program itself, built.
+  # Each tracer is stood in for by its counts as it prints them, since a
+  # build can't trace.
   disk-dirtiers-are-named-most-first =
     pkgs.runCommandLocal "disk-dirtiers-are-named-most-first" { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
@@ -22,7 +24,8 @@ onLinux {
         touch $out
       '';
 
-  # A machine Joel writes code on counts who dirties its disk's pages for
+  # A machine Joel writes code on counts who dirties its disk's pages, and
+  # who makes its index be rewritten, for
   # three minutes each hour, away from the hour's start, as a unit that
   # ends by itself with no network and no home to read, under a bound on
   # its memory, on how long a count may run and on how often it starts,
@@ -35,9 +38,11 @@ onLinux {
       rules = workstation.config.security.polkit.extraConfig;
     in
     holds "disk-dirtiers-count-three-minutes-an-hour"
-      "A workstation doesn't count who dirties its disk's pages for three minutes an hour away from the hour's start, counts with a network or a home to read or with no bound on its memory, its starts or its time, doesn't keep its folder once a count ends, or doesn't let wheel start the count and only start it."
+      "A workstation doesn't count who dirties its disk's pages and who makes its index be rewritten for three minutes an hour away from the hour's start, counts with a network or a home to read or with no bound on its memory, its starts or its time, doesn't keep its folder once a count ends, or doesn't let wheel start the count and only start it."
       (
         count.environment.SPAN == "180"
+        && lib.hasSuffix "dirtied.bt" count.environment.DIRTIED
+        && lib.hasSuffix "index.bt" count.environment.INDEX
         && count.serviceConfig.Type == "oneshot"
         && count.serviceConfig.PrivateNetwork
         && count.serviceConfig.ProtectHome

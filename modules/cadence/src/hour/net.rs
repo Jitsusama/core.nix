@@ -21,8 +21,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use super::NET;
 use super::measures::{self, Measure};
-use super::{NET, NET_RULES};
+use crate::KEEPER;
 use crate::reverted::Told;
 
 /// The file at `path` whole, `None` when it was never written, or why it
@@ -52,8 +53,8 @@ pub fn read_both(
         None => Ok(String::new()),
     });
     let reverts = match kept {
-        Ok(text) => measures::reverts(&text, now, NET_RULES),
-        Err(why) => measures::unread(measures::reverts("", now, NET_RULES), &why),
+        Ok(text) => measures::reverts(&text, now, KEEPER),
+        Err(why) => measures::unread(measures::reverts("", now, KEEPER), &why),
     };
     let judged = |text: &str, main: &measures::Main| {
         measures::broken(text, now, NET, main, &measures::failed_in)

@@ -288,6 +288,21 @@ impl Asked {
         self
     }
 
+    /// As asked without `--here-when-idle`, saying so where it was given,
+    /// for a machine that sends its builds away (`away.rs`): an idle
+    /// minute there is no leave to build on it, and `--here` still is.
+    #[must_use]
+    pub fn never_idle_here(mut self) -> Asked {
+        if self.here.idle {
+            eprintln!(
+                "nix-offload: this machine sends its builds away, so --here-when-idle builds \
+                 nothing here; --here builds here what must touch this machine's hardware"
+            );
+            self.here.idle = false;
+        }
+        self
+    }
+
     /// Where the flake is when what's asked is checks whose passing is all
     /// that comes of them, so one that passed there needn't be built again:
     /// a GitHub flake at a whole commit, or a git tree here that's its
@@ -11417,6 +11432,33 @@ mod tests {
             ran.status, 0,
             "a build that ended before busy was read was lost"
         );
+    }
+
+    #[test]
+    fn a_machine_that_sends_its_builds_away_builds_nothing_here_while_idle() {
+        // On 18 December a machine a person sits at, its lender gone, had
+        // every check asked this way built on it while it was idle.
+        let idle = || {
+            "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
+             full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                .to_owned()
+        };
+        let asked = asked(&words("--here-when-idle github:o/r/abc checks.x.a")).expect("asked");
+        let ran = here_when_idle(&asked, &idle, &[], "true").expect("an idle machine built it");
+        assert_eq!(ran.status, 0, "the build here, as asked, didn't pass");
+        let away = asked.never_idle_here();
+        assert!(
+            !away.builds_here(),
+            "a machine that sends its builds away could still build this here"
+        );
+        assert!(
+            here_when_idle(&away, &idle, &[], "/nonexistent/nix").is_none(),
+            "a machine that sends its builds away built here while idle"
+        );
+        let typed = super::asked(&words("--here github:o/r/abc checks.x.a"))
+            .expect("asked")
+            .never_idle_here();
+        assert!(typed.builds_here(), "a typed --here was taken away too");
     }
 
     #[test]

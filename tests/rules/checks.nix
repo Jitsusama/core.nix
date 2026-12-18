@@ -483,6 +483,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
             { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
+        mycelium-runs-ended = script "mycelium-runs-ended" ../../modules/mycelium/readers/runs-ended.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
@@ -532,6 +533,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
+        raise-window = script "raise-window" ../../modules/desktop-acts/raise-window.sh { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
         rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };

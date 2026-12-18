@@ -37,9 +37,9 @@ use crate::{companion, homekit};
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
 
-/// The controls a row may set: a thermostat's, as it declares them, and a
-/// TV's power.
-const CONTROLS: [&str; 4] = ["mode", "heat", "cool", "power"];
+/// The controls a row may set: a thermostat's, as it declares them, a
+/// TV's power and a lock's bolt.
+const CONTROLS: [&str; 5] = ["mode", "heat", "cool", "power", "bolt"];
 
 /// The keys a TV's rows press; the rest of its remote waits for a surface
 /// of the launcher's own, since a row moves the launcher's cursor, not the
@@ -192,10 +192,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
     let (Asked::Set { device, .. } | Asked::Press { device, .. } | Asked::App { device, .. }) = act;
     // Only a device of the house takes a turn, so the locks are the
     // house's, not every id an asker sends.
-    let known = held_house(served)?
-        .devices
-        .iter()
-        .any(|listed| listed.id == device);
+    let house = held_house(served)?;
+    let known = house.devices.iter().any(|listed| listed.id == device)
+        || house.locks.iter().any(|listed| listed.id == device);
     let lock = known.then(|| acting.of(device));
     // A lock a panicking act left is still the device's turn to give.
     let _turn = lock
@@ -225,6 +224,17 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             }
             Ok(())
         }
+        // A lock's bolt is its line's, as typed; an unlock is sent only
+        // from the row the launcher asked Joel to be sure of.
+        Asked::Set {
+            device,
+            control: "bolt",
+            to,
+        } => match to {
+            "locked" => ran(device, &["devices", device, "lock"]),
+            "unlocked" => ran(device, &["devices", device, "unlock", "--yes"]),
+            _ => Err(("bad-ask", format!("a bolt is locked or unlocked, not {to}"))),
+        },
         Asked::Set {
             device,
             control,

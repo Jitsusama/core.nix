@@ -36,6 +36,7 @@ mod figures;
 mod history;
 mod home;
 mod homekit;
+mod locks;
 pub mod model;
 mod record;
 mod room;
@@ -139,9 +140,21 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
 }
 
 /// Runs what Home's words ask, telling the journal nothing: the daemon,
-/// which runs a row's act through here, tells its own of who asked it.
+/// which runs a row's act through here, tells its own of who asked it. A
+/// lock is no device on the network, so the record's locks are looked
+/// among first (home/locks.rs).
 fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
+    home::locks::command(context, words, || record().ok())
+        .unwrap_or_else(|| run_home_devices(context, words))
+}
+
+/// What Home's words ask of the network's devices.
+fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
     match words {
+        // Only a lock's unlock takes --yes, and a lock is answered before
+        // here, so it's refused anywhere else rather than read as a word,
+        // as a pairing code would be.
+        _ if words.contains(&"--yes") => Err(yes_refused(words)),
         // Typed bare, as `net` shows the network, `home` shows the house.
         [] | ["devices" | "device"] => {
             let network = record()?;
@@ -305,6 +318,18 @@ fn apps_option(name: &str, rest: &[&str]) -> Failure {
         terminal_kit::failure::shell_word(name)
     );
     terminal_kit::flags::no_option(&command, option, &[]).try_this(format!("{command} --help"))
+}
+
+/// What Home says to `--yes` typed after `words`, none of them a lock's
+/// unlock.
+fn yes_refused(words: &[&str]) -> Failure {
+    let typed: Vec<_> = words
+        .iter()
+        .take_while(|word| **word != "--yes")
+        .map(|word| terminal_kit::failure::shell_word(word))
+        .collect();
+    let command = format!("home {}", typed.join(" "));
+    terminal_kit::flags::no_option(&command, "--yes", &[]).try_this(format!("{command} --help"))
 }
 
 /// What Home says to words it doesn't take.

@@ -252,12 +252,13 @@ rules, and where it doesn't yet.
   `skills/*/scripts/*.sh` have no shellcheck, and markdown no
   linter.
 - **Test levels:** the `unit` project, `tests/**/*.test.ts`; the
-  `process` project, each file named `*.process.test.ts` and those
+  `process` project, each `*.process.test.ts` and those
   `PROCESS_TESTS` in `vitest.config.ts` names, a list now closed,
   one at a time but on a lender;
   `tests/screen/`, real
-  pi on a terminal read back; `tests/core/browser/`, a real
-  Chrome; and `tests/package/`, rules read across every file.
+  pi on a terminal; `tests/core/browser/`, real
+  Chrome; and `tests/package/` and `tests/core/package/`, rules
+  over every file.
 - **Exemptions:** each list names its entries with why:
   `WAITING` in `every-folder-says-what-it-holds` and
   `tools-say-the-glossary`, `EXEMPT` in `docs-name-what-exists`

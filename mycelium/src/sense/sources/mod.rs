@@ -439,18 +439,23 @@ impl Sources {
     }
 
     /// What `line`, one a reader of `source` said, holds: the unit and
-    /// each field as it is held. It never ends: nothing of a said
-    /// source is over.
+    /// each field as it is held, with why each field the source has none
+    /// of was left out. Such a field's value is neither held nor said
+    /// back, so a reader may say a field before every machine's table
+    /// names it, and a machine whose table is older keeps the rest. It
+    /// never ends: nothing of a said source is over.
     ///
     /// # Errors
     ///
     /// When the table says no such source; when the line is no object
     /// of `unit` and `fields` alone, or is its reader's word that it
     /// couldn't read the unit, an object holding `refused`; when its
-    /// unit is none of the source's shapes, whole; or when a field is
-    /// none of the source's or holds what its kind may not. Why names
-    /// the source and the field and never says a value back.
-    pub fn said(&self, source: &str, line: &Value) -> Result<Said, String> {
+    /// unit is none of the source's shapes, whole; when a field the
+    /// source has holds what its kind may not, which makes the whole
+    /// line suspect; or when every field it said is none of the
+    /// source's, so nothing of it is left to hold. Why names the source
+    /// and the field and never says a value back.
+    pub fn said(&self, source: &str, line: &Value) -> Result<(Said, Vec<String>), String> {
         let Some(shaped) = self.said.get(source) else {
             return Err("this machine's table says no such source".to_owned());
         };
@@ -481,21 +486,30 @@ impl Sources {
             .get("fields")
             .and_then(Value::as_object)
             .ok_or("a line holds its fields as an object")?;
-        let mut fields = Fields::new();
+        let (mut fields, mut left_out) = (Fields::new(), Vec::new());
         for (field, value) in said {
             let Some(kind) = shaped.fields.get(field) else {
-                return Err(format!("{source} has no field {}", a_key(field)));
+                left_out.push(format!("{source} has no field {}", a_key(field)));
+                continue;
             };
             let held = kind
                 .held(value)
                 .ok_or_else(|| format!("the field {field} of {source} holds {kind}"))?;
             fields.insert(field.clone(), vec![held]);
         }
-        Ok(Said {
+        if fields.is_empty() && !left_out.is_empty() {
+            return Err(left_out.swap_remove(0));
+        }
+        let left_out = left_out
+            .into_iter()
+            .map(|why| format!("{why}, left out"))
+            .collect();
+        let said = Said {
             unit,
             fields,
             ends: false,
-        })
+        };
+        Ok((said, left_out))
     }
 
     /// Whether the source of what `sense` is of can ever answer it,

@@ -1,5 +1,6 @@
 //! A carry of an agents' machine's session to a machine beside that a
-//! program on this machine, the one that made both machines, asks of its
+//! program on this machine, the one that made both machines or one
+//! the session's machine names as its emptier, asks of its
 //! node with a reason, over the daemon's interface: asked of the machine
 //! the session runs on in one frame that names the unit that asks and never
 //! says the person's mark; only between machines made for agents; one carry
@@ -9,6 +10,7 @@
 
 use super::*;
 
+mod emptiers;
 mod failed_there;
 mod leaves;
 mod not_shown;

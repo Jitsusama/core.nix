@@ -41,6 +41,16 @@ pub(in crate::link) fn bare_start() -> Start {
 pub(in crate::link) const ONLY_A_SPROUT: &str =
     "skiff starts only a sprout with no repository for a worker";
 
+/// A mission of the one shape a node keeps, as a session says what
+/// it is for and what ends it.
+pub(in crate::link) fn mission() -> Value {
+    json!({
+        "purpose": "Keep the far shore's lights lit",
+        "end": {"when": "the last of them is lit"},
+        "by": "cell", "at": "2026-01-02T03:04:05.678Z", "changes": 2,
+    })
+}
+
 /// The start of a lane a session on tern sprouts on skiff with no
 /// repository, as tern's node sends it: a sprout's own command,
 /// declaring the strict fence, begun strictly in a folder of the

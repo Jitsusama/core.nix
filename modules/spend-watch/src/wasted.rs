@@ -200,6 +200,11 @@ impl Wasted {
         }
     }
 
+    /// Whether it was taken for a picture read for its spend alone.
+    pub(crate) fn alone(&self) -> bool {
+        self.alone
+    }
+
     /// Brings every hour from `from` on up to date with the history, and
     /// each session's sums from `detail` on: the hours that moved since
     /// the last read, or every one when none was kept from as early. As

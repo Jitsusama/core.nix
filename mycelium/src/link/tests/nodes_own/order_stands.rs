@@ -1,5 +1,6 @@
-//! What a worker machine's end of its maker's link hands its own
-//! node of a program's carry: beside who asks and why, how long the
+//! What a worker machine's end of its maker's link, or of a link
+//! with a machine beside it held to its name, hands its own node
+//! of a program's carry: beside who asks and why, how long the
 //! order stands, or that it is taken back, each as it was said.
 
 use super::*;
@@ -58,5 +59,39 @@ async fn a_programs_taking_back_reaches_the_machines_node_as_withdrawn() {
             "unit": "mover.service", "why": "", "withdrawn": true,
         }}),
         "told that the order is taken back, with no reason"
+    );
+}
+
+// The ruling of mycelium's node code's owner: a paid node empties
+// a machine it didn't make, and a worker's end
+// refused a machine beside it every carry before its node was asked
+// anything, so that node's program moved no session. A program's
+// carry from a machine beside this one that a key proved goes to
+// this machine's node, which judges whose word it takes; said with
+// the person's mark it is refused whole, as its maker's is.
+#[tokio::test]
+async fn a_carry_a_program_on_a_machine_beside_asks_is_handed_to_the_machines_node() {
+    let (why, asked) = programs_carry_asked_of_skiff(Carrier::Sibling, false).await;
+    assert_eq!(
+        asked,
+        [
+            "{\"CarryAsked\":{\"quest\":\"QEST-20261115-HARBOR\",\"to\":\"wren\",\
+          \"from\":\"tern\",\"unit\":\"mover.service\",\"why\":\"wren has more room\"}}"
+        ],
+        "its node is asked once, told which machine's program asks and why: {why}"
+    );
+    assert_eq!(
+        why, "it answers none",
+        "and the far end hears what that node answered"
+    );
+    let (why, asked) = programs_carry_asked_of_skiff(Carrier::Sibling, true).await;
+    assert_eq!(
+        (why.as_str(), asked.len()),
+        (
+            "tern said both that it saw the person ask and that a program of its own \
+             asks, so skiff carries none of QEST-20261115-HARBOR's sessions for it",
+            0
+        ),
+        "said both ways it is refused, its node asked nothing: {asked:?}"
     );
 }

@@ -15,6 +15,8 @@ itself.
 | `copy-text.sh`        | puts the text it is fed on the session's clipboard  |
 | `copy-held.sh`        | what niri starts to hold that text, from its file   |
 | `copy-text.nix`       | those two programs, with the niri they ask          |
+| `raise-window.sh`     | brings a session's own window to the front          |
+| `raise-window.nix`    | that program, with the niri and mycelium it asks    |
 | `desktop-session.sh`  | names the niri of the desktop signed in here        |
 | `desktop-session.nix` | that program                                        |
 | `checks.nix`          | what the programs do on a real niri, nested         |
@@ -36,6 +38,24 @@ Text for the clipboard is held as plain text whatever its bytes look like,
 and waits for niri in a file of the account's runtime folder, which is
 memory; what niri starts takes the file away once the clipboard holds it.
 
-A program here only starts something on the desktop. None reads the
-desktop back: what a screen, a clipboard or a list of windows holds may be
-no work of the realm's, and stays on the machine.
+A session's window is the one opened with the app id a node of the
+machine says the session is in, as the shell finds it: whoever opens a
+session's window tells the node its app id, and a hosted session's viewer
+is named for the session. A title is never read, since any program sets
+one and two sessions share one. An act is told no realm, and a session
+elsewhere is joined here through the node of its own realm, so each node
+of the machine is asked. `raise-window` reads niri's list of windows only
+to find that one, and says nothing of the list: where none, or more than
+one, was opened with that app id, it raises nothing and says only that the
+session has no window open here. It opens none.
+
+The window raised takes the keys, as going to a session from the launcher
+does, since niri brings a window forward no other way. Keys typed as it
+comes land in the session's line, so the act is declared only for an ask
+the machine can prove its person made moments before, of the session whose
+window it is, and held apart from its last run.
+
+A program here only starts something on the desktop, or moves what is on
+it. None reads the desktop back to whoever asked: what a screen, a
+clipboard or a list of windows holds may be no work of the realm's, and
+stays on the machine.
