@@ -355,7 +355,12 @@ const SETS = { crouches: 7, back: 2, settles: 11 };
 // crouch it `sets` off in, it's in that before its first stride, a turn being its own
 // way in; and where it `settles`, stood after its last, but into a turn. A way that
 // follows her route has only to give steps of this shape.
+let made = 0;
+function spent() {
+    return made;
+}
 function way(from, to, at) {
+    made += 1 + Math.floor(Math.abs(to - from) / 100);
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to, at.hurries, at)
         : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass,

@@ -906,8 +906,8 @@ def test_a_plain_move_on_his_halves(shell: Shell) -> None:
         for leftover in shell.windows():
             shell.close(leftover)
         time.sleep(2)
-        left = shell.opened("the left half")
-        right = shell.opened("the right half")
+        left = kept["left"] = shell.opened("the left half")
+        right = kept["right"] = shell.opened("the right half")
         say_letters(shell, 1)
         waited(heard, rests(right, 1), 60 + 60 * SLOW, "one letter lies on the right half")
         time.sleep(2)
@@ -937,6 +937,26 @@ def test_a_plain_move_on_his_halves(shell: Shell) -> None:
         say_letters(shell, "held")
 
     scene("a plain move frame-by-frame", play)
+
+
+def test_a_burst_of_switches(shell: Shell) -> None:
+    """After the plain move: four switches in three seconds, three letters lying, then her rest."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        left, right = kept["left"], kept["right"]
+        third = shell.opened("the third half")
+        say_letters(shell, 3)
+        waited(heard, rests(third, 3), 60 + 60 * SLOW, "three letters lie on the third half")
+        time.sleep(2)
+        for nth, to in enumerate((left, third, left, right)):
+            note(f"SWITCH x{nth}-a-key-of-the-burst begins at {time.monotonic() * 1000:.0f}")
+            shell.as_account(f"niri msg action focus-window --id {to['id']}")
+            time.sleep(0.75)
+        burst(shell, heard, "x-after-a-burst-of-four", rests(right, 3), 40 + 40 * SLOW)
+        say_letters(shell, "held")
+
+    scene("a burst of switches frame-by-frame", play)
 
 
 def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:

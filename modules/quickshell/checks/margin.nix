@@ -546,7 +546,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=1"
-      "PICTURED_ONLY=lone stack+stack on his halves+her window rides+plain move"
+      "PICTURED_ONLY=lone stack+stack on his halves+her window rides+plain move+burst of switches"
       "PICTURED_BURSTS=none"
     ];
   };

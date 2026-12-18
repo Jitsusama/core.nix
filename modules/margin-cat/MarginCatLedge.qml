@@ -507,10 +507,11 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+        const [t0, m0, s0] = [KeyTimes.now(), Heap.standing().madeInAll, Trots.spent()];
         try {
             settled(read);
         } finally {
+            Probe.add("settle ways", Trots.spent() - s0, 0);
             Probe.add("ledge settle", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
         }
     }
@@ -744,10 +745,11 @@ Item {
         // that hears Joel's keys a frame: cut short, it's made on next frame (`slice`).
         const sliced = Rests.slices(plans, wants, fresh ? { enters, fresh } : quits, Date.now());
         let plan = null;
-        const [p0, q0] = [KeyTimes.now(), Heap.standing().madeInAll];
+        const [p0, q0, s0] = [KeyTimes.now(), Heap.standing().madeInAll, Trots.spent()];
         const planned = late => console.warn("PLAN " + JSON.stringify({
             at: Math.round(p0), ms: Math.round((KeyTimes.now() - p0) * 10) / 10,
             mb: Math.round((Heap.standing().madeInAll - q0) * 1000) / 1000, late,
+            ways: Trots.spent() - s0,
             cuts: sliced.cuts, steps: plan?.steps.length ?? -1, wants: wants.slice(0, 200) }));
         try {
             plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(), row
@@ -906,10 +908,11 @@ Item {
         id: clock
 
         onTriggered: {
-            const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+            const [t0, m0, s0] = [KeyTimes.now(), Heap.standing().madeInAll, Trots.spent()];
             try {
                 framed();
             } finally {
+                Probe.add("frame ways", Trots.spent() - s0, 0);
                 Probe.add("ledge frame", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
             }
         }
