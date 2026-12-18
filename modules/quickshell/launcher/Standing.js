@@ -171,10 +171,10 @@ function keysFitted(keys, wide, room, yielding = []) {
 // give way to the three keys that say what becomes of the entry, and
 // to no other, so no key beside them is drawn in the room a mark gave.
 function entryFitted(keys, wide, rooms, yielding) {
-    const fitted = keysFitted(keys, wide, rooms.room, yielding);
+    const beside = keysFitted(keys, wide, rooms.room, yielding);
     const three = keys.filter((key, at) => at === 0 || key[LASTS] === true
         || key[SAVES] === true);
-    return three.every(key => fitted.includes(key)) ? fitted
+    return three.every(key => beside.includes(key)) ? beside
         : keysFitted(three, wide, rooms.most, yielding);
 }
 

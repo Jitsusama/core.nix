@@ -327,11 +327,7 @@ function shellSays(locked, still) {
 // WantRaisings.js's wantBellInCall), as its line ends: the mark's words
 // first, as before the shell's own away held one too, so a count of
 // either reads the journal apart; held notices' own; the lock's; a call's.
-// The mark's say what the machine holds of him, that he said he was
-// away: the harness writes the mark as he tells a session he is leaving
-// and takes it off as he says he's back (markedAway). They read "since
-// his desktop marks him away" until 2026-12-18, which named the mark
-// and not what set it, and a count kept by those words reads these.
+// The mark's read "since his desktop marks him away" until 2026-12-18.
 function heldSince(bell) {
     if (bell === "called") {
         return "since a call is on";
