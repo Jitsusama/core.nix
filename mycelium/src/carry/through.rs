@@ -18,6 +18,7 @@ use serde_json::Value;
 use self::mark_named::{controls, names_a_mark};
 use self::own_name::carrys_name;
 use self::pi_carry_said::{failed_why, how_ended};
+use self::stray::Stray;
 use super::cell::{self, Brought};
 use super::{
     Arrived, Arriving, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground,
@@ -41,6 +42,7 @@ mod named_in;
 mod own_name;
 mod pi_carry_said;
 mod stands;
+mod stray;
 mod woken;
 pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
 pub use stands::Stands;
@@ -2251,29 +2253,6 @@ struct Handed {
     unstarted: Vec<(Done, String)>,
     /// Those passed over, nothing starting from them, by name.
     strays: Vec<Stray>,
-}
-
-/// A done file nothing starts from.
-struct Stray {
-    /// The file's name.
-    named: String,
-    /// Why nothing of it starts.
-    why: String,
-    /// The session it is filed as, where its name could be one's.
-    filed: Option<String>,
-}
-
-impl Stray {
-    /// What is said of it, a done file in `handover`. Its name is
-    /// another's words, so it is escaped and cut ([`escaped_and_cut`]).
-    fn line(&self, handover: &Path) -> String {
-        format!(
-            "{} in {} starts nothing, since {}: move it out of the handover",
-            escaped_and_cut(&self.named, STRAY_NAMED),
-            handover.display(),
-            self.why
-        )
-    }
 }
 
 /// Reads the done files in `handover` ([`Handed`]).
