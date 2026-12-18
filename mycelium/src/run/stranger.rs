@@ -9,7 +9,14 @@
 //! nothing of the person's in reach; a machine that declares none
 //! refuses it. It begins in a scratch its machine makes for it
 //! alone and removes as it ends, so nothing it writes is where a
-//! later run begins.
+//! later run begins. Where the words run it as another account
+//! than the node's, what it wrote is that account's, so the node
+//! has those same words clear the scratch before it removes it
+//! ([`CLEARS`]). One that is laid goes on past its node's wait on
+//! it, so its node keeps that scratch as a live run's
+//! ([`crate::run::laid::scratch`]), and its laying rides under a
+//! key of its own, which a node that would remove the scratch
+//! under it reads past ([`crate::wire::Laid::stranger`]).
 //!
 //! A node from before the word reads past it on a run and would run
 //! the command as the person's own. So the word is read on the
@@ -65,6 +72,35 @@ impl From<Whose> for bool {
         whose.is_strangers()
     }
 }
+
+/// The command that clears the scratch made for a stranger's run,
+/// run in that scratch through the words its machine declares for
+/// such a run, so as the account and in the fence the run wrote
+/// in: it makes what is there its owner's to write and enter, then
+/// deletes all under the folder it begins in. It is told that
+/// scratch's whole path after these words ([`clears_in`]), and
+/// where the words it goes through began it anywhere else, as a
+/// launcher that can't enter a folder starts in another, it ends
+/// 64 saying where and deletes nothing. It follows no link and
+/// names nothing the stranger's run wrote.
+pub const CLEARS: [&str; 3] = [
+    "sh",
+    "-c",
+    "[ \"$(pwd -P)\" = \"$1\" ] || { echo \"it began in $(pwd -P), which is not the scratch it \
+     clears\" >&2; exit 64; }; chmod -R u+rwX . 2>/dev/null; find . -mindepth 1 -delete",
+];
+
+/// What follows [`CLEARS`] to clear the scratch at `whole`, its
+/// path with every link in it read: the name the command goes by
+/// and the one folder it may begin in.
+#[must_use]
+pub fn clears_in(whole: &std::path::Path) -> [String; 2] {
+    ["clears".to_owned(), whole.display().to_string()]
+}
+
+/// How long the command that clears a stranger's scratch has, which
+/// may hold a whole build, before it is stopped.
+pub const CLEARED_WITHIN: std::time::Duration = std::time::Duration::from_secs(900);
 
 /// What follows a launcher's refusal of the words a machine declares
 /// for a stranger's run, so its reader knows which words were read.

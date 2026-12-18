@@ -27,6 +27,8 @@
 //! whole and knows who works on it, where a worker's copy may be old and
 //! its node knows only its own sessions. Where that machine gives no
 //! answer the view is read from a copy, and says so (`view_of_a_copy`).
+//! So is a record or a document, of what this node kept of the quest
+//! when that machine last answered it whole (`kept_read`).
 //! What is answered isn't remembered
 //! as a quest read elsewhere ([`read_from`]): a reader that walks every
 //! quest's view would turn out what the machine's sessions read by name.
@@ -114,6 +116,7 @@ use crate::store::Store;
 use crate::wire::{Document, Hypha, OPEN, View};
 
 pub(super) mod chemosense;
+mod kept_read;
 pub(super) mod machines;
 pub(super) mod own_socket;
 mod view_of_a_copy;
@@ -121,6 +124,7 @@ mod view_of_a_copy;
 use machines::{
     NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, rounded, unnamed, view_or_copy, views,
 };
+use view_of_a_copy::as_of;
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -153,7 +157,8 @@ pub(super) struct Page {
 /// document asked for of it, if one was: sent whole, or kept and
 /// why. Where another machine answered it, `from` is that machine,
 /// by the name the link that answered knows it by. Where that is a
-/// view read from a copy ([`view_or_copy`], `view_of_a_copy`), `asked` is the
+/// view read from a copy ([`view_or_copy`], `view_of_a_copy`), or anything
+/// read of what this node kept (`kept_read`), `asked` is the
 /// machine this node hangs from, which gave no answer, and `asOf`
 /// when the copy's record says the newest of its documents changed
 /// there ([`as_of`]); neither is said of anything else.
@@ -533,17 +538,21 @@ async fn elsewhere<S: Store>(
         }
     } else if viewed {
         view_of_a_copy::view_or_a_copy(shared, lender, asked).await
-    } else if beside.is_empty() {
-        // A record that can't be looked at names none, and nothing
-        // then says none was meant.
-        hung_then_beside(&shared.asks, lender, whole, async { !unlooked })
-            .await
-            .map_err(|(why, none)| {
+    } else {
+        let asking = async {
+            if !beside.is_empty() {
+                return far(&shared.asks, (lender, &beside), whole, BESIDE_AFTER).await;
+            }
+            // A record that can't be looked at names none, and
+            // nothing then says none was meant.
+            let hung = hung_then_beside(&shared.asks, lender, whole, async { !unlooked });
+            hung.await.map_err(|(why, none)| {
                 none.told(&shared.hyphae, &by);
                 format!("{why}{}", none.said())
             })
-    } else {
-        far(&shared.asks, (lender, &beside), whole, BESIDE_AFTER).await
+        };
+        // What this node kept is read where the lender says nothing.
+        kept_read::ahead(shared, lender, asked, asking).await
     };
     let read = read.map_err(|why| unheld(&rounded(&shared.hyphae, quest, lately, why)))?;
     // Nothing else answered for a view's word is one: no view comes to
@@ -551,8 +560,14 @@ async fn elsewhere<S: Store>(
     if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
         return Err(unheld(&format!("{} answered no view of the hypha", read.0)));
     }
-    // Read of a copy where any machine but the lender answered a view.
-    let copied = Some(lender).filter(|lender| viewed && read.0 != *lender);
+    // Read of a copy where any machine but the lender answered a
+    // view, or this machine or one beside answered of what it
+    // kept; and what the lender answered whole is kept.
+    let copy = viewed || kept_read::of_a_copy(shared, &read).await;
+    let copied = Some(lender).filter(|lender| copy && read.0 != *lender);
+    if read.0 == lender {
+        kept_read::keep(shared, &by, document, &read.1).await;
+    }
     Ok(read_from(shared, &by, (quest, document, copied), read))
 }
 
@@ -622,8 +637,9 @@ async fn beside_alone<S: Store>(
 /// every quest in turn by a reader that lists what stands open, and
 /// remembered, each would turn out a quest a session read by name.
 /// `asked` is the machine this node hangs from where that said
-/// nothing and the view is of `from`'s copy, which the answer and
-/// the log then say.
+/// nothing and what is read is `from`'s copy, which the answer and
+/// the log then say; and a copy is remembered as read elsewhere no
+/// more than a view is.
 fn read_from<S: Store>(
     shared: &Shared<S>,
     by: &str,
@@ -637,12 +653,18 @@ fn read_from<S: Store>(
                 "read {quest}'s open view from {from}'s copy of it, {asked} having given no answer"
             )
         }
-        (Some(_), _) if viewed => format!("read {quest}'s open view from {from}"),
-        (Some(_), _) => format!("read a document of {quest} from {from}"),
-        (None, _) => format!("read {from}'s record of {quest}"),
+        (Some(_), Some(asked)) => {
+            format!("read a document of {quest} from {from}'s copy, {asked} having given no answer")
+        }
+        (None, Some(asked)) => {
+            format!("read {from}'s copy of {quest}'s record, {asked} having given no answer")
+        }
+        (Some(_), None) if viewed => format!("read {quest}'s open view from {from}"),
+        (Some(_), None) => format!("read a document of {quest} from {from}"),
+        (None, None) => format!("read {from}'s record of {quest}"),
     };
     shared.hyphae.told_of(by, &read);
-    if !viewed {
+    if !viewed && asked.is_none() {
         // The machine as the link that answered names it, whatever the
         // record says of itself.
         shared.hyphae.elsewhere.read(quest, &from, &answer.record);
@@ -654,24 +676,6 @@ fn read_from<S: Store>(
         record: answer.record,
         document: answer.document,
     })
-}
-
-/// What a view read of a copy says where the copy's record says no
-/// time it last changed.
-const AS_OF_UNKNOWN: &str = "unknown";
-
-/// When the newest of a quest's documents changed on the machine
-/// whose `record` of it this is, by that record's own word (`heard`,
-/// in milliseconds), as a time; or that it is unknown, where it
-/// says none or nought. The copy is no older than that, and nothing
-/// says how much newer the quest is where it is whole. It is that
-/// machine's word, said as a time and never as its text.
-fn as_of(record: &Value) -> String {
-    let heard = record.get("heard").and_then(Value::as_i64);
-    heard
-        .filter(|heard| *heard > 0)
-        .and_then(|heard| jiff::Timestamp::from_millisecond(heard).ok())
-        .map_or_else(|| AS_OF_UNKNOWN.to_owned(), |at| at.to_string())
 }
 
 /// The machines beside this one that are asked for `quest` too:
@@ -757,7 +761,7 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     } else {
         let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
         let elsewhere = shared.hyphae.elsewhere.listed(held);
-        (elsewhere, shared.hyphae.copies.said())
+        (elsewhere, kept_read::counts(shared).said())
     };
     Ok(Said::Hyphae(Page {
         records,

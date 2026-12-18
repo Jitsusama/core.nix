@@ -2,6 +2,11 @@
 
 What `../reached.rs` keeps in files of their own:
 
+- `above.rs`: what a wait counts of the hyphae above the one it
+  waits for: whose READMEs they are, what the machine said it
+  holds of each, and which of those it lacks a wait for a worker
+  given a session leaves out and names, the worker holding
+  another copy of it; and what a share held so says of them.
 - `attached.rs`: what a wait says of the attachments it counts past
   the size a reader is sent: how many they are and what they weigh.
 - `landing.rs`: how long a wait may take: what it was told, whole,

@@ -65,16 +65,53 @@
 //! - `asks_left.rs`: a session that runs here asks the machine it
 //!   was carried from, through this node, to let go the trees its
 //!   carry left there.
+//! - `asks_landed.rs`: the scratch a carry left on another machine,
+//!   asked taken by this node at the minute's look once the
+//!   session it brought here says its arrival was laid whole, with
+//!   what the node keeps in memory of having asked.
+//! - `settle_landed.rs`: that ask answered on the machine left: the
+//!   scratch taken by `pi-carry`, run as a session's account runs,
+//!   only for the machine this node's own record says the session
+//!   left for.
+//! - `lays_ahead.rs`: a pass ahead of a session that runs here,
+//!   asked laid on the machine it will land on through this node,
+//!   or its landing there dropped.
+//! - `lay_ahead_asked.rs`: a pass ahead laid here, or a landing
+//!   dropped, as the node of the machine its session runs on asks
+//!   over its link, honoured by what this node itself sees of the
+//!   asker and the session.
+//! - `fixed_word.rs`: a fixed word of `pi-carry` run here for
+//!   another machine's node, as a session's account and in its
+//!   fence.
+//! - `ahead_kept.rs`: the passes ahead this node laid here, kept in
+//!   a book of its own until each one's session arrives or its
+//!   landing is dropped.
+//! - `ahead_unfollowed.rs`: a pass ahead no ask named for a day and
+//!   no session arrived in, taken away once the next ask on this
+//!   machine is answered.
+//! - `ahead_weighed.rs`: the disk read before a pass ahead is laid,
+//!   and the lay refused where one part more would take it past the
+//!   line its keeper holds it under.
+//! - `ahead_let_go.rs`: a hypha held here for a pass ahead alone,
+//!   let go once the pass is dropped.
 
+mod ahead_kept;
+mod ahead_let_go;
+mod ahead_unfollowed;
+mod ahead_weighed;
 mod arrival_said;
+pub(super) mod asks_landed;
 mod asks_left;
 mod back;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
+mod fixed_word;
 mod gave_beside;
 pub(super) mod judged;
 mod kept;
+mod lay_ahead_asked;
+mod lays_ahead;
 mod looked_at;
 mod moved;
 mod on;
@@ -84,6 +121,7 @@ mod owed_home;
 mod own_failed;
 pub(super) mod paced;
 mod settle_asked;
+mod settle_landed;
 mod shared_from;
 mod stopped;
 mod sworn_beside;
@@ -94,8 +132,8 @@ mod told_beside;
 mod unended;
 mod whys;
 
-/// What the node's one answer says of two asks answered elsewhere.
-pub(super) const ANSWERED_BY: &str =
-    "an asked carry is answered by `carry_asked`, an ask to settle by `settle_for_asker`";
+/// What the node's one answer says of three asks answered elsewhere.
+pub(super) const ANSWERED_BY: &str = "an asked carry is answered by `carry_asked`, an ask to \
+    settle by `settle_for_asker`, one to lay a pass ahead by `lay_ahead_for_asker`";
 
 pub(super) use own_failed::OwnFailed;

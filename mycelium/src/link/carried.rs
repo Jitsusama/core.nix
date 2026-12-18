@@ -22,7 +22,7 @@
 //! A lend is carried, since a machine borrows its model calls over the
 //! link the lender dialled. Its answer comes back a line a piece, and the
 //! node never waits on a lend's reader to read the next line: a reader
-//! [`STALLED_AFTER`] pieces behind has its lend let go, as one that hangs
+//! [`handing::STALLED_AFTER`] pieces behind has its lend let go, as one that hangs
 //! up does, so no lend holds up the other asks of that machine.
 //!
 //! A lend the other machine hands this one ([`crate::lend::Hands`]) goes
@@ -88,13 +88,6 @@ pub(super) struct Node {
     told_away: bool,
 }
 
-/// How many pieces of a lend's answer the node holds for a reader that
-/// has stopped taking them, before it lets the lend go. A streamed answer
-/// comes in many small pieces, a few bytes each, so a reader busy for a
-/// moment must not count as one that stopped: at most 16 KiB each, these
-/// hold 16 MiB at the very most.
-const STALLED_AFTER: usize = 1024;
-
 /// How many pieces of what a run says a link writes its node ahead of
 /// those the node said the run's asker took, and how many the node
 /// keeps waiting to go on to that asker. A piece is taken once it is
@@ -158,11 +151,9 @@ enum Carried {
     },
     JoinBack(crate::wire::JoinBack),
     Sessions,
-    Settle {
-        session: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        tree: Option<String>,
-    },
+    Settle(super::settle::Trees),
+    LayAhead(crate::wire::LayAheadAsked),
+    SettleLanded(super::settle::landed::Arrival),
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -230,7 +221,9 @@ impl Carried {
             Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::JoinBack(join) => Self::JoinBack(join),
             Asked::Sessions => Self::Sessions,
-            Asked::Settle { session, tree } => Self::Settle { session, tree },
+            Asked::Settle(of) => Self::Settle(of),
+            Asked::LayAhead(asked) => Self::LayAhead(asked),
+            Asked::SettleLanded(of) => Self::SettleLanded(of),
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -306,7 +299,9 @@ impl Carried {
             Self::Uses { sessions } => Asked::Uses { sessions },
             Self::JoinBack(join) => Asked::JoinBack(join),
             Self::Sessions => Asked::Sessions,
-            Self::Settle { session, tree } => Asked::Settle { session, tree },
+            Self::Settle(of) => Asked::Settle(of),
+            Self::LayAhead(asked) => Asked::LayAhead(asked),
+            Self::SettleLanded(of) => Asked::SettleLanded(of),
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
@@ -1096,6 +1091,7 @@ async fn carry(
 #[cfg(test)]
 mod tests {
     mod fed;
+    mod lay_ahead;
     mod machine_moved;
     mod out_of_shape;
     mod quests;
@@ -2121,7 +2117,7 @@ mod tests {
         };
         link.say(&FromLink::Lent { ask, lent: first }).await;
         // More than the reader's backlog and the node's hold together.
-        let sent = BACKLOG + STALLED_AFTER + 8;
+        let sent = BACKLOG + handing::STALLED_AFTER + 8;
         for _ in 0..sent {
             let lent = Lent::Body("cGllY2U=".to_owned());
             link.say(&FromLink::Lent { ask, lent }).await;

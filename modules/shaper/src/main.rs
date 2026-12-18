@@ -768,7 +768,7 @@ fn start(
         "shaping {} on {network} at {up} kbit/s up, {down} down",
         uplink.name
     );
-    let probes = Probes::start(&uplink.name, hosts, 0.3, echoes);
+    let probes = Probes::start(&uplink.name, hosts, echoes);
     let mut shaped = Shaped {
         uplink,
         ifb,
@@ -1200,8 +1200,38 @@ fn vpn_taken_up(rides: bool, there: bool, read: bool) -> bool {
     if rides { read } else { !there }
 }
 
+/// One rate move changes several classes together. Keep their order,
+/// and use separate processes as before for anything tc's batch reader
+/// could reinterpret, such as a device name containing a comment sign.
+fn rate_batch(commands: &[Vec<String>]) -> Option<String> {
+    if commands.len() < 2 {
+        return None;
+    }
+    let mut batch = String::new();
+    for command in commands {
+        if !command.get(..3).is_some_and(|prefix| {
+            prefix == ["tc", "class", "change"] || prefix == ["tc", "qdisc", "change"]
+        }) || command.iter().any(|word| {
+            word.is_empty()
+                || !word
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
+        }) {
+            return None;
+        }
+        batch.push_str(&command[1..].join(" "));
+        batch.push('\n');
+    }
+    Some(batch)
+}
+
 /// Runs each command, saying what failed, and gives whether all went.
 fn run_all(commands: Vec<Vec<String>>) -> bool {
+    if let Some(batch) = rate_batch(&commands) {
+        // With -force, tc attempts later changes even after a refusal,
+        // but still exits unsuccessfully so the next step retries.
+        return script("tc", &["-force", "-batch", "-"], &batch);
+    }
     let mut fine = true;
     for command in commands {
         match sh(&command) {
@@ -1652,28 +1682,35 @@ fn place_for_the_call(
 /// Loads one transaction, saying what nftables refused, and gives
 /// whether it went.
 fn transact(text: &str) -> bool {
-    let child = Command::new("nft")
-        .args(["-f", "-"])
+    script("nft", &["-f", "-"], text)
+}
+
+fn script(program: &str, args: &[&str], text: &str) -> bool {
+    let child = Command::new(program)
+        .args(args)
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn();
     let Ok(mut child) = child else {
-        eprintln!("couldn't run nft");
+        eprintln!("couldn't run {program}");
         return false;
     };
-    let _ = child
+    let sent = child
         .stdin
         .take()
         .expect("piped")
         .write_all(text.as_bytes());
+    if let Err(e) = &sent {
+        eprintln!("writing to {program}: {e}");
+    }
     match child.wait_with_output() {
-        Ok(out) if out.status.success() => true,
+        Ok(out) if out.status.success() => sent.is_ok(),
         Ok(out) => {
-            eprintln!("nft: {}", String::from_utf8_lossy(&out.stderr).trim());
+            eprintln!("{program}: {}", String::from_utf8_lossy(&out.stderr).trim());
             false
         }
         Err(e) => {
-            eprintln!("nft: {e}");
+            eprintln!("{program}: {e}");
             false
         }
     }
@@ -2321,7 +2358,7 @@ fn look(
                     }
                 }
                 if !s.probes.running() {
-                    s.probes = Probes::start(&s.uplink.name, &options.hosts, 0.3, send);
+                    s.probes = Probes::start(&s.uplink.name, &options.hosts, send);
                 }
                 // A cable moved to another port can link at another speed
                 // without the link going away: a desk's went from 100 Mbit/s
@@ -3571,6 +3608,28 @@ fn sweep(kept: &BTreeSet<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rate_move_is_one_batch_in_order_but_never_reinterprets_a_name() {
+        let down = qdisc::change_down("shaper4", 50_000);
+        let batch = rate_batch(&down).expect("a download move");
+        assert_eq!(
+            batch
+                .lines()
+                .map(|line| words(&format!("tc {line}")))
+                .collect::<Vec<_>>(),
+            down
+        );
+        assert_eq!(rate_batch(&down[..1]), None, "one command needs no pipe");
+        for name in ["one#two", "one\\", "two'parts", "a\nb"] {
+            let mut changed = down.clone();
+            changed[0][4] = name.into();
+            assert_eq!(rate_batch(&changed), None, "literal device {name:?}");
+        }
+        let mut unrelated = down;
+        unrelated.push(words("ip link add shaper4 type ifb"));
+        assert_eq!(rate_batch(&unrelated), None, "installation runs separately");
+    }
 
     // A link's line is said once its network is known and again only as
     // it changes, stepped as step_links steps it, so a line said every

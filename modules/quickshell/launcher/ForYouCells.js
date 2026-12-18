@@ -52,22 +52,20 @@ function flat(groups, rowsOf) {
         items: group.items.map(item => ({ item, rows: rowsOf([item]) }))
             .filter(one => one.rows.length > 0) }))
         .filter(group => group.items.length > 0);
-    const rowsIn = items => items.reduce((rows, one) => rows.concat(one.rows), []);
+    const rowsIn = items => items.reduce((all, one) => all.concat(one.rows), []);
     const heaviest = items => items.reduce((most, one) =>
         Math.max(most, one.item.weight ?? 0), 0);
     const loose = made.filter(group => group.cell === null)
         .reduce((items, group) => items.concat(group.items), []);
-    let rows = [];
-    let at = 0;
-    for (const block of made.filter(group => group.cell !== null)) {
+    // Each block in turn, after those of his own not yet laid that weigh no less.
+    const laid = made.filter(group => group.cell !== null).reduce((so, block) => {
         const weight = heaviest(block.items);
-        const lighter = loose.findIndex((one, index) =>
-            index >= at && (one.item.weight ?? 0) < weight);
-        const until = lighter < 0 ? loose.length : lighter;
-        rows = rows.concat(rowsIn(loose.slice(at, until)), rowsIn(block.items));
-        at = until;
-    }
-    return rows.concat(rowsIn(loose.slice(at)));
+        const lighter = loose.slice(so.at).findIndex(one => (one.item.weight ?? 0) < weight);
+        const until = lighter < 0 ? loose.length : so.at + lighter;
+        return { at: until,
+            rows: so.rows.concat(rowsIn(loose.slice(so.at, until)), rowsIn(block.items)) };
+    }, { at: 0, rows: [] });
+    return laid.rows.concat(rowsIn(loose.slice(laid.at)));
 }
 
 // The item that leads Needs You's rows as flat lays out `groups`

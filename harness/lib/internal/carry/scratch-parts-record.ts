@@ -87,22 +87,38 @@ const RECORD_MOST = 8 * 1024 * 1024;
 const WHY_MOST = 480;
 
 /**
- * Where a laying of the parts `session` brought from `machine` into
- * the scratch at `scratch` is remembered: in that scratch, beside
- * its arrivals' records, under a name no session's own record has,
- * since no session's id holds an `@`. Nothing where either name is
- * none a file's name may be made of: a record of the session's last
+ * The name, beside a scratch's records of its arrivals, of what
+ * this machine keeps of the kind `kept` about `session` and the
+ * machine `machine`: one no session's own record has, since no
+ * session's id holds an `@`. Nothing where either name is none a
+ * file's name may be made of: a record of the session's last
  * arrival says which machine it left, and a fenced command writes
  * that record.
+ */
+export function recordNameOf(
+	session: string,
+	machine: string,
+	kept: string,
+): string | undefined {
+	if (!isMachineName(machine) || !SESSION.test(session)) return undefined;
+	return `${session}@${machine}.${kept}.json`;
+}
+
+/**
+ * Where a laying of the parts `session` brought from `machine` into
+ * the scratch at `scratch` is remembered: in that scratch, beside
+ * its arrivals' records ({@link recordNameOf}). Nothing where
+ * either name is none a file's name may be made of.
  */
 export function laidRecordOf(
 	scratch: string,
 	machine: string,
 	session: string,
 ): Omit<Remembered, "carry"> | undefined {
-	if (!isMachineName(machine) || !SESSION.test(session)) return undefined;
+	const name = recordNameOf(session, machine, "parts");
+	if (name === undefined) return undefined;
 	const before = recordOf(scratch, machine, session, "carry-laid");
-	return { scratch, name: `${session}@${machine}.parts.json`, before };
+	return { scratch, name, before };
 }
 
 /** Why no record of a laying is kept, where the names fit none. */
@@ -135,24 +151,19 @@ export function rememberedFor(
 	return kept === undefined ? NO_NAME : { ...kept, carry };
 }
 
-/**
- * The name, in this machine's state, the pass ahead that stands
- * here is kept under (scratch-ahead-laid.ts): a record of it tells
- * a folder the harness laid from one a session made (scratch-bulk.ts).
- */
-export const LAID_KEPT = "carry-ahead-laid";
-
 /** How much of a scratch's path its record's folder is told apart by. */
 const PRINT_LENGTH = 16;
 
 /**
- * The file a record of the kind `kept`, its own name in this
- * machine's state, is written in for the scratch at `scratch`, the
- * machine `machine` and `session`: under that state, by the quest
- * the scratch is, told apart from another scratch of that name by a
- * print of its whole path. A laying of parts is remembered in the
- * scratch ({@link laidRecordOf}); these are a pass ahead's, and a
- * run in the agent fence can write none of them.
+ * The file a harness that kept a record of the kind `kept`, its own
+ * name in this machine's state, wrote it in for the scratch at
+ * `scratch`, the machine `machine` and `session`: under that state,
+ * by the quest the scratch is, told apart from another scratch of
+ * that name by a print of its whole path. Nothing is written there
+ * any more, since a run in the agent fence can't write it: a laying
+ * of parts is remembered in the scratch ({@link laidRecordOf}), and
+ * a pass ahead's records are kept there too
+ * (scratch-ahead-record.ts).
  */
 export function recordOf(
 	scratch: string,

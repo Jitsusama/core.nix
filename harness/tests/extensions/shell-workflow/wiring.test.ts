@@ -343,6 +343,10 @@ describe("a timer a carry to another machine left", () => {
 				summary: expect.stringMatching(
 					/^`sleep 600; echo "the count is due"` exited 0 after 11 minutes 4\ds\.\nthe count is due$/,
 				),
+				said: {
+					how: expect.stringMatching(/^exited 0 after 11 minutes 4\ds$/),
+					output: "the count is due",
+				},
 			},
 		]);
 	});

@@ -28,6 +28,7 @@ import {
 	type Stood,
 	type Taken,
 } from "../lib/mesh/behind-green.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 /** Where core's checked commit is read from. */
 const REMOTE = "https://github.com/Jitsusama/core.nix";
@@ -133,7 +134,7 @@ async function stoodOf(
 	const one = async (): Promise<void> => {
 		for (let name = left.shift(); name !== undefined; name = left.shift()) {
 			const said = stoodIn(
-				await asks("mycelium", ["stood", name, "-o", "json"], STOOD_MS),
+				await asks(nodesMycelium(), ["stood", name, "-o", "json"], STOOD_MS),
 			);
 			if (said !== undefined) stood.push(said);
 		}
@@ -150,7 +151,7 @@ export async function count(opts: {
 }): Promise<Behind | undefined> {
 	const asks = opts.ask ?? ask;
 	const machines = machinesIn(
-		await asks("mycelium", ["machines", "-o", "json"], LIST_MS),
+		await asks(nodesMycelium(), ["machines", "-o", "json"], LIST_MS),
 	);
 	if (machines === undefined) return undefined;
 	const ready = machines

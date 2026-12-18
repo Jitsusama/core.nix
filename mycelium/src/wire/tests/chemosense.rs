@@ -4,7 +4,20 @@
 
 use serde_json::{Value, json};
 
-use crate::wire::{Request, Response};
+use crate::wire::{OneSaid, Request, Response};
+
+/// What a node says of the `quests` it names, a row each, with
+/// each count at `count`.
+fn saying_of(quests: &[&str], count: u64) -> OneSaid {
+    let row = |quest: &&str| {
+        json!({"quest": quest, "title": null, "document": "README.md",
+        "passage": "the halibut run at dusk"})
+    };
+    let rows: Vec<Value> = quests.iter().map(row).collect();
+    let said = json!({"rows": rows, "more": count, "kept_home": count, "unread": count,
+        "quests": count, "saying": [count, count]});
+    serde_json::from_value(said).expect("what a node says")
+}
 
 /// What the socket writes of `line` read as a request, or why the
 /// line is none.
@@ -103,5 +116,46 @@ fn a_key_a_later_node_says_of_its_records_is_read_past() {
     assert!(
         kept.get("heard").is_none(),
         "and the key it doesn't know is read past: {kept}"
+    );
+}
+
+// A link lets one answer cross, of its machine alone, and a node
+// that keeps copies of another machine's hyphae reads two stores
+// for one recall: what it says of each is said as one.
+#[test]
+fn what_a_node_says_of_two_stores_is_one_answer_held_to_the_rows_asked() {
+    let own = saying_of(&["QEST-20261101-OSPREY", "QEST-20261102-LATER1"], 2);
+    let kept = saying_of(
+        &[
+            "QEST-20261102-LATER1",
+            "QEST-20261103-THIRD1",
+            "QEST-20261104-FOURTH",
+        ],
+        3,
+    );
+
+    let one = serde_json::to_value(own.with(kept, 3)).expect("what a node says");
+
+    let named: Vec<&Value> = (one["rows"].as_array().into_iter().flatten())
+        .map(|row| &row["quest"])
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "QEST-20261101-OSPREY",
+            "QEST-20261102-LATER1",
+            "QEST-20261103-THIRD1"
+        ],
+        "its own rows first, a hypha named once, and no more rows than asked: {one}"
+    );
+    assert_eq!(
+        (&one["more"], &one["kept_home"], &one["unread"]),
+        (&json!(6), &json!(5), &json!(5)),
+        "the row past the most is one more unsaid, and each count is the two's: {one}"
+    );
+    assert_eq!(
+        (&one["quests"], &one["saying"]),
+        (&json!(5), &json!([5, 5])),
+        "how many were read and how many say each word, together: {one}"
     );
 }

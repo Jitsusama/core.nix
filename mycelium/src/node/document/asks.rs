@@ -26,7 +26,10 @@ impl<S: Store> Shared<S> {
     /// dropped, so no session is written of as a link's end is, and
     /// the log says why, once a minute as any line. They are for the
     /// log, and an ask that says them is answered from this node's
-    /// own store alone, whoever says them.
+    /// own store alone, whoever says them; but that the end of a
+    /// link, asking whole for a hypha the node's index holds none
+    /// of, is answered what the node kept of it, read from the
+    /// machine it hangs from ([`worker::kept_for_a_link`]).
     ///
     /// An ask that says none, for a hypha this node's index doesn't
     /// hold, is asked of the machines a link here reaches where a
@@ -79,7 +82,10 @@ impl<S: Store> Shared<S> {
     /// asks there, since each ask costs every machine reached a
     /// reading.
     /// Any other asker is answered of this machine alone, the end of
-    /// a link among them, and counted as nothing.
+    /// a link among them, and counted as nothing. The end of a link
+    /// is answered of what this node kept too, of the hyphae it read
+    /// from the machine it hangs from, as one answer with its own
+    /// ([`worker::sensed_with_kept`]).
     pub(in crate::node) async fn chemosense(&self, asked: Chemosense) -> Reply {
         asked.bounded()?;
         let session = worker::own_asker(self, &asked).await?;
@@ -89,7 +95,8 @@ impl<S: Store> Shared<S> {
         };
         let client = (self.client, self.client_user);
         let by = crate::take::told::Asker::of(client, procs, None).to_string();
-        let own = Arc::clone(&self.documents).chemosensed(by, asked.clone());
+        let own = Arc::clone(&self.documents).chemosensed(by.clone(), asked.clone());
+        let kept = asked.clone();
         let far = async {
             match &session {
                 Some(session) => worker::beside_own(self, session, asked).await,
@@ -97,7 +104,11 @@ impl<S: Store> Shared<S> {
             }
         };
         let (own, far) = tokio::join!(own, far);
-        let mut machines = vec![OneMachine::said(self.machine.clone(), own?)];
+        let mut own = own?;
+        if session.is_none() && self.no_links_end_because().await.is_none() {
+            own = worker::sensed_with_kept(self, by, kept, own).await;
+        }
+        let mut machines = vec![OneMachine::said(self.machine.clone(), own)];
         machines.extend(far);
         Ok(Response::Chemosense(Chemosensed { machines }))
     }
@@ -151,10 +162,23 @@ impl<S: Store> Shared<S> {
             }
         }
         let holding = quest.clone();
-        Arc::clone(&self.documents)
-            .asked_for_one((asker, named), quest, name, at)
-            .await
-            .map(|hypha| Response::Hypha(Box::new(self.held_by(&holding, hypha))))
+        // The end of a link asking whole, and who it says asked, as
+        // the log of what this node kept names them.
+        let links = named.as_ref().filter(|_| at.is_none() && viewed.is_none());
+        let links = links.map(|AskedBy { machine, by }| {
+            format!("{asker}, for {by:?} of {machine:?} by its link's end's word")
+        });
+        let document = name.clone();
+        let own = Arc::clone(&self.documents).asked_for_one((asker, named), quest, name, at);
+        let own = match (own.await, links) {
+            (Err(why), Some(by)) => {
+                let document = document.as_deref();
+                let kept = worker::kept_for_a_link(self, &by, &holding, document).await;
+                kept.ok_or(why)
+            }
+            (own, _) => own,
+        };
+        own.map(|hypha| Response::Hypha(Box::new(self.held_by(&holding, hypha))))
     }
 
     /// `hypha`, this node's answer for the quest `quest`, with the

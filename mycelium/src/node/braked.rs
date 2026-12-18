@@ -191,7 +191,7 @@ struct Word {
 }
 
 /// Lays or lifts the mark as [`act`] does, away from the node's one
-/// thread: it syncs a file and its folder, which a busy disk holds
+/// thread: it syncs a file or its folder, which a busy disk holds
 /// for seconds, and every other ask of this node would wait on it.
 ///
 /// # Errors
@@ -244,9 +244,13 @@ fn act(links: &Path, lift: bool, word: &Word) -> Result<Option<String>, String> 
 /// the command that asks it laid and the one that lifts it, each as
 /// that machine types it ([`Word`]). One that stands already is
 /// left as it is, whoever laid it: it holds as this would. The file
-/// and its folder are synced, one that stood already too where it
-/// is a file, so a mark answered as standing stands after a power
-/// cut.
+/// is synced, so a mark laid here stands after a power cut. One
+/// that stood already is synced too, and is answered as standing
+/// where that sync fails: whether it stands after a power cut is
+/// as whoever laid it left it. Its folder
+/// is not: a file's own sync keeps the name it was made under, and
+/// a folder's would empty each file another writer renamed into it
+/// unsynced ([`crate::lasting`]).
 fn laid(links: &Path, word: &Word) -> io::Result<()> {
     let Word {
         maker, realm, name, ..
@@ -260,12 +264,10 @@ fn laid(links: &Path, word: &Word) -> io::Result<()> {
     let mut file = match made {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            // Whoever laid it may not have synced it. What stands
-            // there as no file holds as it is, and is said so.
-            if let Ok(stood) = std::fs::File::open(&mark) {
-                let _ = stood.sync_all();
-            }
-            return std::fs::File::open(links)?.sync_all();
+            // Whoever laid it may not have synced it. One that
+            // can't be synced holds as it is, and is said so.
+            let _ = crate::lasting::named(&mark);
+            return Ok(());
         }
         Err(error) => return Err(error),
     };
@@ -275,11 +277,16 @@ fn laid(links: &Path, word: &Word) -> io::Result<()> {
          --realm {realm} stays {name}` asks there; `mycelium --realm {realm} stays {name} \
          --lift` from there, or removing this file, lifts it"
     )?;
-    file.sync_all()?;
-    std::fs::File::open(links)?.sync_all()
+    file.sync_all()
 }
 
-/// Lifts the mark in `links`, which may not stand.
+/// Lifts the mark in `links`, which may not stand, and syncs the
+/// folder: a name taken out leaves no file to sync, and nothing but
+/// its folder's sync or the file system's next commit keeps it out
+/// after a power cut. That sync brings back empty a file renamed
+/// into the folder unsynced, and none is: a take syncs each file
+/// before it renames it here, and a link it renames here is kept
+/// whole by the folder's sync.
 fn lifted(links: &Path) -> io::Result<()> {
     match std::fs::remove_file(links.join(passed::STAYS)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),

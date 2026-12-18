@@ -282,7 +282,7 @@ impl<S: Store> Shared<S> {
     /// work, as [`Self::session_may_be_carried`] says it: the judge
     /// is asked, and its answer kept, only where this machine is
     /// none made and `to` is none of the person's own.
-    fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
+    pub(in crate::node) fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
         self.is_made()
             || self.is_the_persons_own(to)
             || self.words_may_leave(Road::Carry, session).is_ok()
@@ -334,7 +334,7 @@ impl<S: Store> Shared<S> {
     /// Whether this machine is one made to work: its store names
     /// the machine that made it and it declares itself a worker.
     /// None where either can't be read.
-    fn is_made(&self) -> bool {
+    pub(in crate::node) fn is_made(&self) -> bool {
         (self.shares.as_deref()).is_some_and(|places| matches!(places.maker(), Ok(Some(_))))
             && crate::declared::kept(&self.declared)
                 .is_some_and(|said| said.is_worker(&self.guarded))

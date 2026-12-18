@@ -1326,8 +1326,10 @@ hung from gives no answer to is read from a copy all the same, inside
 the same ninety seconds: where that machine is asked nothing or says
 nothing, as above, or once it has been asked and has said nothing for
 two seconds with its link standing. The copy is this machine's own
-where its node's index holds the quest, and reading it asks no machine
-anything. Else the machines beside are asked the view as they are
+where its node's index holds the quest, or where its node kept the
+quest's documents as that machine last answered them whole, below,
+and reading either asks no machine anything. Else the machines beside
+are asked the view as they are
 asked a record: those this machine's record says were given the
 quest, where it names any a link here reaches, else each machine a
 link here proves. They are asked eight at once and thirty-two at
@@ -1344,23 +1346,37 @@ is read ahead of any newer one a machine beside may hold; and a
 machine beside answers by its own word alone, so it may say a view of
 a quest it was never given, as it may a record.
 
-The node counts what it read so, from when it began: each view read
-from a copy by the machine whose copy it was, and each refused for
-want of one by why. The index's first page says the counts where it
-holds any, `{"Ok": {"Hyphae": {"copies": {"read", "refused"}}}}`:
+The node counts what it read so: each view read from a copy by the
+machine whose copy it was, each record and each document read of what
+the node kept (below) under this machine's own name, and each refused
+for want of a copy by why. The index's first page says the counts
+where it holds any,
+`{"Ok": {"Hyphae": {"copies": {"read", "refused", "since"}}}}`:
 `read` a count by each machine's name, as `from` says it, and
 `refused` a count by each why. That is `askAgain` where a machine
 beside that was asked said to ask again, `noneHeld` where each one
 asked held none of the quest, `askedLately` where none was asked
-within the minute after such a round, and `noneAsked` where there was
-none to ask or this machine's record couldn't be looked at.
-`mycelium hyphae list` says them in its last line. So what a node did
-while the machine it hangs from was out of reach is read from it
-after, with no trial and no ask of any machine. Known wrong: the
-counts are kept in memory alone and begin again as the node does; a
-view read from the copy of a machine laid to keep them is counted in
-none; and a machine beside that answers a view's ask with no view is
-counted neither as read nor as refused.
+within the minute after such a round, `noneAsked` where there was
+none to ask or this machine's record couldn't be looked at, and
+`noneKept` where a record or a document was asked for, no link
+reached the machine hung from, the node kept none of it and no
+machine beside answered. A node with a folder of its own keeps the
+counts in the file `copies-read.json` there, written whole at each
+count and made for the node's account alone, so they outlast the node
+and each build it begins on; `since` is when the first of them was
+counted. A node with no folder counts in memory from when it began,
+and says no `since`. No more than sixty-four machines are counted by
+name, and the rest as `other machines`. `mycelium hyphae list` says
+the counts in its last line, with `since` where the node says it. So
+what a node did while the machine it hangs from was out of reach is
+read from it after, with no trial and no ask of any machine. Known
+wrong: the file is not synced, so a machine that stops may lose the
+last of what was counted; a file that says no count has the count
+begin anew, which the node's log says; a view read from the copy of a
+machine laid to keep them is counted in none; a record or a document
+refused by a node that keeps nothing is counted in none; and a machine
+beside that answers a view's ask with no view is counted neither as
+read nor as refused.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
@@ -1447,6 +1463,93 @@ its asker made the name. A reader waits on such an ask longer than on
 one its own node answers: past the ten seconds and the ninety the node
 waits. A node that hangs from no machine refuses as before, unless it is
 a worker machine that a link reaches, below.
+
+What that machine answers whole, a worker machine's node keeps on its
+own disk and reads again where that machine gives no answer: so a
+session reads a quest its machine was never given, one ended long
+since among them, while that machine sleeps or can't be reached, with
+no machine laid to keep copies. Kept is each document that machine
+itself said whole (`Said`, with text), as a file
+`kept-of/<machine>/<quest>/<name>` under the node's own folder, each
+folder and file of it made for the node's account alone whatever mask
+the node runs under, the quest by the id the answered record is keyed
+by. Only what the machine hung from answered whole is kept, so
+nothing reaches a cloud machine by this that it was not answered: what
+a machine beside answers is never kept, nor a document that machine
+kept back, nor the list of a quest's attachments, nor a view. A
+quest's `README.md` is kept first: a document of a quest whose README
+isn't kept is not, since the kept README is the quest's record here
+and says its marks. A file is made beside the quests and renamed to
+its name, and nothing is synced: a machine that stops may leave a file
+empty, which is read as not kept. The store takes no file that would
+bring it past a gibibyte, and none while the disk it lies on is 63
+parts in a hundred used. Nothing is let go to make room, and a
+document not kept is said on the node's log with why (`read a document
+this node kept no copy of: <why>`), its reader answered all the same.
+
+What is kept is read by the code that reads a node's own store, so
+every mark and bound a quest is answered by holds of a copy: a strict
+hold reads none, and a quest whose kept README bears the mark that
+keeps its documents home is answered to nobody and let go as it is
+next asked for, or as a recall next finds one so marked
+([Chemosense](chemosense.md#chemosense)). What was kept of a quest is
+let go too where that machine answers that the quest keeps its
+documents home, for a document or for a view. A record or a document
+is read of it at once where no link reaches the machine hung from as
+the ask is taken; once that machine and the machines beside, asked as
+below, have given nothing for two seconds; and where they refuse and
+no link reaches that machine as they do. Whatever they say inside the
+two seconds while a link reaches that machine stands, a refusal among
+it, and where nothing is kept they are waited on for as long as a
+node that keeps nothing waits. What is
+read so says `from`, this machine's own name; `asked`, the machine
+hung from; and `asOf`, when the newest of what is kept of the quest
+was kept, as a view read from a copy says them, above. It is listed
+with no quests read elsewhere, and the log says `read a document of
+<quest> from <machine>'s copy, <asked> having given no answer` or
+`read <machine>'s copy of <quest>'s record, <asked> having given no
+answer`. The hyphae command says a record or a document read so as
+this machine's copy, how new, and which machine gave no answer. Known
+wrongs: a copy is as old as when it was kept, and nothing asks whether
+the quest moved since; it is read ahead of any machine beside, which
+may hold a newer one; a machine hung from whose link stands but is
+asked nothing, as one too old for a quest's ask, has the kept copy
+read only after the two seconds, and so has one that is reached and
+slow: its newer answer is dropped, and the older copy is what the
+reader has; a quest marked to keep its documents
+home after it was kept is read from the copy until that machine next
+answers for it; a quest is kept only as far as its documents were
+asked for while that machine answered, so one never read while it did
+is not read without it; a copy is answered to every hold on this
+machine that is not strict, where the machine hung from judged only
+the session that first read it, by its own record of what that
+session was started for; a kept document lies as a file, so a command
+of the node's account that is fenced and not strict reads it without
+asking the node; and a store at its gibibyte, or on a disk at its
+mark, keeps nothing further until something of it is let go, which
+only a quest coming to keep its documents home does.
+
+A session on a machine beside reads what a node kept too. The end of
+a link that asks the node, at its own socket, for a quest its index
+holds none of is answered what the node kept of it: asked whole,
+for a record or a document, once the link judged by the kept README
+that the asking session is read the quest
+([A Link](../a-link.md#a-link), `Hypha`). The record so answered says
+one word more, `keptOf`, the machine the node kept it of. The node
+whose session asked says such an answer as a copy is said, above:
+`from` the machine that answered, `asked` the machine this node
+hangs from, and `asOf` as that record says it; it counts the read
+under that machine's name, and keeps none of it. So a quest one
+worker machine read is read from each worker machine a link reaches
+it by, while the machine they hang from gives no answer. Known
+wrong: the first machine beside to answer is the one taken, which
+may hold an older copy than another does; a node from before this
+says such an answer as that machine's own record, with no word of a
+copy; a piece of a kept document is answered to no link's end, so
+one past what a link writes in a line is not read so; a view is not
+read so; what the machine hung from answers with `keptOf` is said
+as its own word, and not kept; and the machine that answered counts
+nothing for it.
 
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record
@@ -1788,7 +1891,11 @@ which units they read: a node that asks the machine that made it of
 what its cells sense goes on asking of each unit of the source that
 no line said on this machine told, or told beneath, within three of
 the reader's rounds before its last say, so a unit the reader refuses
-stays that machine's to read.
+stays that machine's to read. A unit whose last move the worker's
+account alone said, and that a parked cell senses, is asked of that
+machine all the same: such a move wakes no parked cell until the
+node's own word or that machine's says the same, and that machine's
+word of it wakes the cell.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
@@ -2442,7 +2549,7 @@ A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "give"?, "quest_as"?,
 "typed"?, "behind"?, "unattended"?, "fence"?, "persons_model"?,
-"kind"?}}`,
+"kind"?, "stays"?}}`,
 a lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2733,7 +2840,37 @@ kind goes with it, and among that lane's lines of why the log says
 `the kind of work it hands over goes with its seed, so its session
 is handed none`. A node from before the key refuses a sprout that
 says it and begins nothing, and `mycelium sprout --kind` then asks
-once more without it (`"Sprout"`). It
+once more without it (`"Sprout"`). It may say `stays`, why its
+session stays on the machine it starts on, in the shape a sprout at
+the node's own socket says it in (`"Sprout"`): one line of 1 to 240
+characters with a letter among them and no control character, and
+any other shape, `null` among them, is no ask of this socket, its
+reason that socket's words after `not an ask of the worker
+socket:`. The node lays it in the seed the lane's command hands its
+session, as `stays` there, whatever else the lane says, and nowhere
+else: its start has no such key, and the node keeps nothing of it.
+A lane that says it lands only on a machine a person works at, as
+the node's own socket reads one (`"Sprout"`), judged of the machine
+the lane lands on once that is named, this one or one beside it.
+Any other is refused in that socket's sentence, `MACHINE starts a
+session that says why it stays only on a machine a person works at,
+and reads THERE as none, so nothing was started: name one with
+--on, or leave `stays` out`, and the log says `ADDRESS in HOLD
+sprouted nothing:` and that sentence. One asked again under a
+name, `once`, that the node holds a start by is left to that start.
+A lane that names the `quest` it works on is handed no seed, and
+only a seed says the why, so one that says both is refused before
+its asker's hold is read, `MACHINE hands a lane that names the
+hypha it works on no seed, and only a seed says why its session
+stays, so nothing was started: leave `quest` out, its session
+making a hypha of its own, or leave `stays` out`, the log saying `a
+sprout is refused at a worker socket:` and that sentence. Where the
+seed is left out the why goes with it, and among that lane's lines
+of why the log says `why it stays goes with its seed, so its
+session is carried as any other`. A node from before the key
+refuses a sprout that says it and begins nothing, and `mycelium
+sprout --stays` asks nothing in its stead and fails in the
+words it says of the node's own socket (`"Sprout"`). It
 names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its
@@ -3508,7 +3645,10 @@ ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
 beside, while this node keeps that its machine answered an end this
 node relayed, which is two days, or until it sees that hold run on
-(above). A machine
+(above). A carry may have moved the lane to another machine. An end
+that machine answered is kept so of the hold asked there and of the
+lane as the book names it, by the machine the lane landed on and the
+hold its sprout was answered. A machine
 beside says nothing over a link of a lane that ended there with no
 end asked through this node, so such a lane is told still, with no
 address once no session is listed in its hold, until the book lets
@@ -3728,7 +3868,16 @@ said, counted, begun in a scratch it keeps for the quest or for this
 machine, and on no machine that doesn't say it runs Linux ([A
 Link](../a-link.md#a-link)); one of a build from before it took a
 worker's run refuses it as `MACHINE runs nothing for a worker`, a
-`Failed` after this node said it runs. One that names a machine
+`Failed` after this node said it runs. One that names a worker
+machine beside this one which no link here reaches is that
+machine's alone: it waits for that link, looking each second for 25
+seconds at the most, where the link was let rest and is dialled
+again, dropped within 120 seconds, or stood before this node
+began, within 120 seconds; it is asked of that machine as its link
+comes, and is refused as naming a machine no link here reaches
+where it doesn't, or where none is on its way. No other machine is
+asked it. Only a hold that may ask a run waits. One that names a
+machine
 which is no worker machine beside this one, and which no link here
 reaches, is asked through the machine this node reads for itself as
 having made it, where a link here reaches that one: a run needing
@@ -3898,7 +4047,10 @@ says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
 run's.
 
 The same ask may lay a run in its command's place, `{"Run": {"on",
-"laid"}}`, or ask of one laid before, `{"Run": {"on", "ran"}}`
+"laid"}}`, lay a stranger's, `{"Run": {"on", "laid_stranger"}}`,
+which the node asks as a stranger's run above and which says no
+`"stranger"` of its own, or ask of one laid before,
+`{"Run": {"on", "ran"}}`
 ([A Laid Run](a-laid-run.md#a-laid-run)): `mycelium run --lay` and
 `mycelium ran NAME` ask them where the node's own socket isn't there
 and `MYCELIUM_WORKER_SOCKET` is told for the realm asked. Each is
@@ -3911,7 +4063,15 @@ names none: this names a command of its own, an act, or both, so
 nothing was asked`, and a `ran` whose name opens with another
 machine than `on` as `"NAME" names no run laid on "MACHINE": a laid
 run's name opens with its machine, and it is asked of that machine`.
-The log line says `ADDRESS in HOLD asks a run to lay on MACHINE`, or
+One that says `"laid"` and `"laid_stranger"` both is refused as
+``a run lays one command, under `laid` or under `laid_stranger`,
+and this ask says both, so nothing is asked: ask again with one of
+them alone``, one that says `"laid_stranger"` as anything that is
+no laying, `null` among them, is refused as an ask that doesn't
+read, and a node from before `"laid_stranger"` refuses the whole
+ask as one it doesn't read. The log line says
+`ADDRESS in HOLD asks a run to lay
+on MACHINE`, `asks a stranger's run to lay on MACHINE`, or
 `asks of the laid run NAME on MACHINE`, then as a run's.
 
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a

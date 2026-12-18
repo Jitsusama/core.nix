@@ -172,13 +172,13 @@ function startedAs(talk, went, words) {
 // day, is the same line after. One it can take back says so, while a cell
 // has it (TalkHeld.js's hasIt, as the list reads it).
 function lines(to, events) {
-    const seen = [];
+    const seen = new Set();
     const firsts = (events ?? []).filter(event => {
         const key = String(event?.line ?? "");
         const first = event?.by === "line" && typeof event.words === "string"
-            && Number.isFinite(event.since) && timeOf(key) !== "" && !seen.includes(key);
+            && Number.isFinite(event.since) && timeOf(key) !== "" && !seen.has(key);
         if (first) {
-            seen.push(key);
+            seen.add(key);
         }
         return first;
     });

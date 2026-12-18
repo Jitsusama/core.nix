@@ -52,7 +52,7 @@ fn read(id: &str, (kept, landings): (&[Value], &[Value]), reading: &Reading) -> 
     let (mut records, held) = landed(kept.iter(), &[Session(&session)], reading, SOON);
     drawn(
         &mut records,
-        &Words::default(),
+        (&Words::default(), &str::to_owned),
         &HashMap::<&str, &str>::new(),
         &Carried::default(),
     );

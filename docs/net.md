@@ -54,6 +54,10 @@ a day at main's pace of 17 December, where whole they would hold each of
 36 heads seventeen minutes for a red a revert mends. No desktop test owns
 a crate's source, so on 16 December a change to that one named no VM
 test, and the two failed on main for three hours and twelve minutes.
+What the daemon keeps of an ask, `modules/agents/src/wants` with
+`receipts.rs` and `sources.rs`, owes `vm-desktop-launcher-holds-meetings`
+the same way beside those two, since a change to them left it failing on
+main for an hour and fifty-eight minutes with neither of the two red.
 `merge-net needs` says such tests apart from those that own a file, under
 the area and the files that named them, since none owns a file of the
 change and which subtests walk it is the writer's to pick. Those four
@@ -315,7 +319,8 @@ told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
-fails. No rule asks for the status. Each ask reads the head's statuses
+fails. Since 12 December 2026 a rule on main lets GitHub merge only a head
+that bears the status. Each ask reads the head's statuses
 before it weighs the head, and says a yes it finds there. Where it then
 refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
@@ -932,7 +937,12 @@ the call that lists each commit's, the four names to export and the call
 that writes each commit again under them, since a rebase or an amend alone
 keeps the author's. A head rewritten so keeps its tree, and so the pass
 changed-checks gave it; its VM tests and its writers' gate, held to a
-commit's own name, are owed again. Where main holds fewer than 20 such
+commit's own name, are owed again. Where only the merges among a head's
+commits bear another address, as the merge a host makes when asked to bring
+a branch up from its base does, the refusal says so and names the two ways
+out in place of the four names: the head's other commits written again onto
+main, which leaves each merge out, or the merge made again in the head's own
+checkout. Where main holds fewer than 20 such
 commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
@@ -2128,6 +2138,21 @@ a quarantined test still runs, but its failure is said and blocks nothing.
 The net reads the list at its round's head and at main's newest head, so a
 test listed while a round runs is searched for and held no more.
 
+The net lands each listing as a change of its own, which no `ready` is asked
+of, so it writes the `merge-net/ready` status the rule on main asks for
+itself, before it asks GitHub for the merge. The status says the yes is the
+net's own, for the branch it pushed and the main that branch was made on,
+and it is written on one commit alone: the one the net cut, checked and
+pushed in that land, which the merge is then asked for by name. From
+12 December, when the rule came, until the net wrote it, GitHub refused
+each of the net's merges and three listings stood open and unmerged. What
+stands behind the net's yes is less than `ready` weighs: the listing's
+checks passed on the commit it cut, or failed only as main's did, and
+main's newest head was merged in after with no check run again. A write
+that fails stops no merge, and a refusal that still comes is said in the
+net's finding in GitHub's words, with why the yes wasn't written after them
+where it wasn't (`tools/merge-net/src/watch/vouched.rs`).
+
 The net lists a test by the subtests that failed, under `subtests`, and an
 entry naming them excuses only a run whose failed subtests are all among
 them: a failure in another of its subtests is searched for and held
@@ -2155,7 +2180,8 @@ A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
 net's machine kept from building is tried again two minutes on, fifteen times
 a round in all, then left for the next round, and the net's journal says when
-it was the store. The store keeps a run from building where it wouldn't take
+it was the store. The store keeps a run from building where no daemon
+answered at its socket, where it wouldn't take
 the run's connection, or where it couldn't clear a path to make it again
 because something on the machine held the file (nix's `cannot unlink` with
 `Device or resource busy`); the journal names the path, since a held path
@@ -2165,6 +2191,40 @@ whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A
 store that drops a connection mid-build says other
 words and fails as before.
+
+A run that ends on nix's own line `error: cannot connect to socket at`
+a path, with `Connection refused` or `No such file or directory`
+after it, found no nix daemon to ask. It is not run: it counts as no
+failure, names no merge and holds nothing, and it is sent again by
+the same count. Since every run on the machine ends so until its
+daemon is back, the run first waits, asking `nix store info` every
+fifteen seconds, until nix answers or nothing needs the run. The
+net's log says it three ways, each once for all the runs that wait:
+"this machine can't ask nix, seen since" a time of day, with the run,
+its line and its log; "this machine has not asked nix since" that time,
+once it has lasted thirty minutes, with how many runs wait and that
+main is unread since then; and "this machine asks nix again", with
+when nix answered, how long that was and how many runs ended unasked.
+The first two end on what a session can do: ask the machine's keeper
+to start its nix daemon. The time is when the net first saw a run end
+so, not when the daemon stopped. An outage that has lasted thirty
+minutes is a finding of kind `unwatched` for the net itself as well,
+written once for the outage with when it began and how many runs
+wait, since the log alone reaches no session: the log then says
+"this outage is told as a finding", or once that the finding
+couldn't be written, and each ask after tries again. Nix answering
+again is said in the log alone, which is what ends it. The running
+net holds the outage, so one restarted inside an outage counts its
+thirty minutes from the restart. Where `nix store info` answers at
+once, the line was said of another store or the daemon is back, and
+nothing is said of an outage. A run still waiting when another run's
+ask found nix back, whose own next ask finds it away again, begins
+the next outage and says so. A run sent to another machine that ends
+there on any of the store's three ways isn't counted where the plan
+counts failures there: the net's log says "the nix store on" that
+machine, why, and "so it built nothing", and the run is made here. A
+socket the net's user may not open is a machine set up wrong, which
+no wait mends, and fails as before.
 
 A round that fails before its tests run, as one does where main's checks
 can't be compared or main can't be fetched, blames no merge: it is said in the

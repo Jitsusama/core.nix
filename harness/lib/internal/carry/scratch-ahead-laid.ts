@@ -31,9 +31,10 @@
  * (disk-synced.ts), which Linux alone gives; elsewhere each file
  * is flushed as it is laid.
  *
- * Which pass stands is kept in this machine's state: the scratch is
- * a fenced command's to write, and a run in the agent fence can't
- * write that state. It is written down that a pass is being laid before
+ * Which pass stands is kept in the scratch, beside its records of
+ * its arrivals: a node lays a pass as a run in the agent fence,
+ * which can't write this machine's state (scratch-ahead-record.ts).
+ * It is written down that a pass is being laid before
  * the folder is touched and that it stands only once its files are
  * flushed, so a laying cut short leaves a record that says so, and
  * then only a pass that holds the scratch whole is laid. A pass
@@ -57,10 +58,8 @@ import {
 	closeSync,
 	fstatSync,
 	lstatSync,
-	mkdirSync,
 	openSync,
 	readdirSync,
-	readFileSync,
 	rmdirSync,
 	unlinkSync,
 } from "node:fs";
@@ -68,7 +67,6 @@ import { basename, dirname, join } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { removeNamedIn } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
-import { writeWhole } from "../write-whole.ts";
 import { diskSynced, type Synced } from "./disk-synced.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -82,15 +80,24 @@ import {
 	type HeldFolder,
 	heldUnder,
 	letGo,
+	madeEmptyIn,
 	nameIn,
 	pathOf,
 } from "./scratch-ahead-folders.ts";
-import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
+import { HELD_BY_ANOTHER } from "./scratch-ahead-held.ts";
+import {
+	type AheadRecord,
+	aheadForgotten,
+	aheadHeld,
+	aheadKeep,
+	aheadKnown,
+	aheadRead,
+	aheadRecordOf,
+} from "./scratch-ahead-record.ts";
 import { BULK, type Stayed } from "./scratch-goes.ts";
 import { HELD_PATHS, HOLD_FOLDER } from "./scratch-laid.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
 import { layParts } from "./scratch-parts-laid.ts";
-import { LAID_KEPT, recordOf } from "./scratch-parts-record.ts";
 
 /** How many folders are held open at once while paths are taken out. */
 const HELD_MOST = 64;
@@ -157,9 +164,15 @@ export type PassLaid =
 /** A scratch, the machine a session left or runs on, and the session. */
 type Folder = Pick<PassLaying, "scratch" | "from" | "session">;
 
-/** The file the pass that stands in `folder`'s folder is kept in. */
-function keptIn({ scratch, from, session }: Folder): string {
-	return recordOf(scratch, from, session, LAID_KEPT);
+/**
+ * The most bytes of which pass stands that are read: a number, two
+ * words and two sums.
+ */
+const STANDS_MOST = 4096;
+
+/** The record the pass that stands in `folder`'s folder is kept in. */
+function keptIn({ scratch, from, session }: Folder): AheadRecord | undefined {
+	return aheadRecordOf(scratch, from, session, "ahead-stands");
 }
 
 /**
@@ -168,7 +181,7 @@ function keptIn({ scratch, from, session }: Folder): string {
  * passes left is taken away, placed or not.
  */
 export function passesKnown(folder: Folder): boolean {
-	return lstatSync(keptIn(folder), { throwIfNoEntry: false }) !== undefined;
+	return aheadKnown(keptIn(folder));
 }
 
 /** Which pass stands in `folder`'s folder; none where none is kept. */
@@ -176,7 +189,7 @@ export function standsIn(folder: Folder): Stands {
 	const none = { pass: 0, whole: false };
 	let read: unknown;
 	try {
-		read = JSON.parse(readFileSync(keptIn(folder), "utf8"));
+		read = JSON.parse(aheadRead(keptIn(folder), STANDS_MOST) ?? "");
 	} catch {
 		// None was written, or one that is no record: none stands.
 		return none;
@@ -198,9 +211,7 @@ export function standsIn(folder: Folder): Stands {
 
 /** Keeps `stands` as what stands in `folder`'s folder, flushed. */
 export function keepStands(folder: Folder, stands: Stands): void {
-	const file = keptIn(folder);
-	mkdirSync(dirname(file), { recursive: true });
-	writeWhole(file, `${JSON.stringify(stands)}\n`, { durable: true });
+	aheadKeep(keptIn(folder), `${JSON.stringify(stands)}\n`, "this pass");
 }
 
 /**
@@ -208,7 +219,7 @@ export function keepStands(folder: Folder, stands: Stands): void {
  * or place it: what lets it go, or nothing where another holds it.
  */
 export function folderHeld(folder: Folder): (() => void) | undefined {
-	return heldAlone(keptIn(folder));
+	return aheadHeld(keptIn(folder));
 }
 
 /** Why a folder's parts can't be reached where they lie. */
@@ -231,15 +242,6 @@ export function partsHeld({ scratch, from }: Folder): HeldFolder | undefined {
 
 /** The name of the folder `session`'s passes are laid in, among its parts. */
 export const laidNameOf = (session: string): string => `${session}.ahead`;
-
-/**
- * Empties the folder `session`'s passes are laid in, in the parts'
- * folder `parts`, whatever stands at its name, and makes it.
- */
-function madeEmpty(parts: HeldFolder, session: string): void {
-	removeNamedIn(pathOf(parts), laidNameOf(session));
-	mkdirSync(nameIn(parts, laidNameOf(session)));
-}
 
 /**
  * Takes each of `gone`, paths of the folder at `folder`, out of it:
@@ -415,9 +417,7 @@ export function layPass(laying: PassLaying): PassLaid {
  */
 export function passesDropped(folder: Folder): boolean {
 	const { session } = folder;
-	const kept = keptIn(folder);
-	let stood = lstatSync(kept, { throwIfNoEntry: false }) !== undefined;
-	if (stood) unlinkSync(kept);
+	let stood = aheadForgotten(keptIn(folder));
 	const parts = partsHeld(folder);
 	if (parts === undefined) return stood;
 	try {
@@ -487,7 +487,7 @@ function laidFrom(
 		whole: false,
 		cut: said.pass,
 	});
-	if (whole) madeEmpty(parts, session);
+	if (whole) madeEmptyIn(parts, laidNameOf(session));
 	const kept = takenOut(into, said.gone);
 	const synced = syncedBy(laying.synced);
 	const laid = layParts({

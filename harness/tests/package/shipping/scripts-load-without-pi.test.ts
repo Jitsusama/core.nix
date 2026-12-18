@@ -84,6 +84,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/lent-check-errors.ts"),
 	"scripts/lent-check-failed.ts": () =>
 		import("../../../scripts/lent-check-failed.ts"),
+	"scripts/lent-check-left.ts": () =>
+		import("../../../scripts/lent-check-left.ts"),
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
@@ -119,6 +121,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-rounds-here.ts": () =>
 		import("../../../scripts/pi-rounds-here.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
+	"scripts/pi-sweep-carried-trees.ts": () =>
+		import("../../../scripts/pi-sweep-carried-trees.ts"),
 	"scripts/pi-sweep-hypha-trees.ts": () =>
 		import("../../../scripts/pi-sweep-hypha-trees.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
@@ -140,6 +144,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/strains-of-realm.ts": () =>
+		import("../../../scripts/strains-of-realm.ts"),
 	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/hyphae-standing.ts": () =>
 		import("../../../scripts/hyphae-standing.ts"),
@@ -175,6 +181,8 @@ const STARTED_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../lib/internal/quest/discovery/tree-read.mjs"),
 	"lib/internal/stripped-source-start.mjs": () =>
 		import("../../../lib/internal/stripped-source-start.mjs"),
+	"lib/mesh/nodes-program-asks.mjs": () =>
+		import("../../../lib/mesh/nodes-program-asks.mjs"),
 	"lib/subagent/runpi/supervisor.mjs": () =>
 		import("../../../lib/subagent/runpi/supervisor.mjs"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),

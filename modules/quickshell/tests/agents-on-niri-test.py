@@ -150,6 +150,12 @@ DOZEN = (
 )  # fmt: skip
 # What making a cell's row makes: the row, and its Return, an act of the shell's own.
 ROW_AND_RETURN = 2
+# The parts of Agents' top that say what the machine's processors and disks measure. The
+# agents daemon tells both anew as its node measures them, and Agents makes both again as
+# the telling is taken, whatever was typed and whichever cell changed: on a builder at work a
+# telling came 9 s to a minute apart, Footprint's "37.4 cores" then "38.4 cores" and
+# Machines' "39% of 96 cores" then "40%" (2026-12-18).
+MEASURED = ("row:mycelium:machines", "row:mycelium:footprint")
 # Past the two seconds a session's drawer kept on its row, or its answer shown under its
 # Talk's field, once took to tell its answer read: a shell that still read by a stay would
 # have said so by then.
@@ -1811,6 +1817,15 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
     letter typed at home to no row of Agents' went with the tree of sessions (a council,
     2026-12-14). A letter more makes home the one row it lists and Agents each cell found,
     each with its Return, and a found cell that changes is made again alone.
+
+    What is counted is what the letter or the cell's change made. Each count spans about a
+    second, and a telling of the machine's measures inside one made Machines' row and
+    Footprint's too: four rows for the one cell, changed or at home, in two of four runs of
+    one build, and 26 for the dozen in Agents where a telling was held inside that count
+    (2026-12-18). The dozen's rows in Agents are more than the shell names, so there the rows
+    a telling made are left out by their count; after it each row is named, and only those
+    two parts are left out, so a change that had every cell found made again as its telling
+    was taken still fails.
     """
     quiet = {"state": "listening", "busy": False}
     today = datetime.now().astimezone().date().isoformat()
@@ -1842,22 +1857,22 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.type_in("driftin")
         shell.launcher_until(all_found)
         shell.made_settled("agents")
-        before = made_by_agents(shell)
+        before = made_untold(shell)
         shell.type_in("g")
         shell.launcher_until(all_found)
         shell.made_settled("agents")
-        listed = made_by_agents(shell) - before
+        listed = made_untold(shell) - before
         # The last of them named, so a run that makes more says which: a count of 26 for a
         # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
             f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
-            f"the last of them: {made_lately(shell)}"
+            f"those a telling made apart, the last of them all: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
         shell.launcher_until(fills, timedelta(seconds=5))
         shell.made_settled("agents")
-        made = shell.rows_made_since("agents", before)
+        made = made_but_measures(shell, before)
         assert len(made) <= ROW_AND_RETURN, (
             f"one found cell changed, and Agents made {', '.join(made)}"
         )
@@ -1871,7 +1886,7 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.type_in("g", selecting="Drifting")
         shell.launcher_until(best_and_more)
         shell.made_settled("agents")
-        made = shell.rows_made_since("agents", before)
+        made = made_but_measures(shell, before)
         assert len(made) <= ROW_AND_RETURN, (
             f"a letter more at home, where one cell found is listed, made {', '.join(made)}"
         )
@@ -5574,6 +5589,27 @@ def made_by_agents(shell: Shell) -> int:
     return shell.rows_made("agents")
 
 
+def made_untold(shell: Shell) -> int:
+    """Give how many rows Agents has made but as a telling of its daemon's was taken.
+
+    Those a telling made are no key's (Provider.qml's `told`), and a count past the rows the
+    shell names (launcher_on_niri's LATELY_KEPT) can leave them out no other way. Read in
+    one answer of the shell's, so no row made between two reads is counted on one side only.
+    """
+    made = shell.made()
+    return int(made["rows"]["agents"]) - int(made["told"]["agents"])
+
+
+def made_but_measures(shell: Shell, before: int) -> list[str]:
+    """Give the rows Agents made after it had made `before`, but its top's MEASURED parts.
+
+    Each whole, marked shut or walked, as the shell names it. Every other row is given,
+    whether a key made it or a telling did, which a count less those told would not give.
+    """
+    made = shell.rows_made_since("agents", before)
+    return [row for row in made if row.split(" ")[0] not in MEASURED]
+
+
 def listed_nowhere(shell: Shell, address: str, title: str, since: str) -> None:
     """Find no row for a look that asks nothing and would only show him its session's terminal.
 
@@ -8562,7 +8598,12 @@ def foot_tells(act: str) -> Callable[[Json], bool]:
 
 
 def on_an_ask(shell: Shell, asked: str) -> None:
-    """Rest on the ask that says this in Needs You, where it stands named by what it asks."""
+    """Rest on the ask that says this in Needs You, where it stands named by what it asks.
+
+    An ask whose session has gone stands on in Needs You until its session is heard again,
+    one entry among the rest, so each case here asks in words no other case's ask says: a
+    row found by its name is then the one its case laid.
+    """
     in_needs(shell)
     shell.launcher_until(lambda shown: asked in shown["rows"])
     shell.normal()
@@ -8590,10 +8631,11 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
     """
     inbox = STEER / "LEAVES"
     steered = set(inbox.glob("*.json"))
-    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "question", "since": since, "said": "Which way out?"}
     lay("LEAVES", "Leaving Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask(shell, "Which way?")
+        on_an_ask(shell, "Which way out?")
         shell.launcher_until(foot_tells("dd clear"))
         shell.launcher_until(foot_tells("ss later"))
         ask_left_by(shell, "dd", "agent:LEAVES")
@@ -8611,20 +8653,20 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
         # Later: Agents finds the new name, so the shell has heard it.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
         slipped = found(shell, "leaving still", "Leaving Still Quest")
-        assert (slipped["note"], slipped["verb"]) == ("Which way?", "go to"), slipped
+        assert (slipped["note"], slipped["verb"]) == ("Which way out?", "go to"), slipped
         shell.close_launcher()
         in_needs(shell)
-        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way out?" not in shell.showing()["rows"], shell.showing()["rows"]
         shell.close_launcher()
         in_for_you(shell)
         in_menu(shell, "Later")
-        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way out?" not in shell.showing()["rows"], shell.showing()["rows"]
         # Asking something new, it needs him again, while For You is still open.
-        anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
+        anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I leave?"}
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I leave?" in shown["rows"])
     finally:
         (PRESENCE / "leaves.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8640,10 +8682,11 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
     foot saying why and that ss saves it. ss does, and it stands in For You's Later, where its
     foot says ss brings it back; ss does, and it needs him again.
     """
-    wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "approval", "since": since, "said": "May I ship the panel?"}
     lay("PANELS", "Panel Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask(shell, "May I ship?")
+        on_an_ask(shell, "May I ship the panel?")
         shell.send_chars("dd")
         # The foot opens on its mark, so the sentence is looked for within it.
         shell.launcher_until(
@@ -8659,9 +8702,9 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         # It stands in Later, listed by itself, and ss there brings it back to Needs You.
         in_for_you(shell)
         in_menu(shell, "Later")
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship the panel?" in shown["rows"])
         shell.normal()
-        shell.down_to("May I ship?")
+        shell.down_to("May I ship the panel?")
         shell.launcher_until(foot_tells("ss back"))
         shell.send_chars("ss")
         # Its row dims where it stood, or with Later's last row gone the launcher steps out.
@@ -8673,7 +8716,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         )
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship the panel?" in shown["rows"])
     finally:
         (PRESENCE / "panels.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8729,14 +8772,14 @@ def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell:
     the walk rather than as For You is stepped into; and - climbs back onto For You's menus.
     What the pile asks of the launcher is tests/now-moment.qml's; this is the path through it.
     """
-    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which name?"}
     lay("NAMED", "Named Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
         shell.as_account(shell.ipc("collection", "needsYou"))
         shell.launcher_ready()
         shell.launcher_until(
             lambda shown: (
-                shown["held"] == ["now", "For You", NEEDS] and "Which way?" in shown["rows"]
+                shown["held"] == ["now", "For You", NEEDS] and "Which name?" in shown["rows"]
             )
         )
         shell.normal()
@@ -9270,20 +9313,20 @@ def sent_on_at_return(shell: Shell, to: Json) -> None:
 def goes_on_once(shell: Shell, to: Json, next_question: str, refused: str, why: str) -> None:
     """Hold that his words to a session, refused for a want replaced, go on at one Return.
 
-    Its ask is laid, then replaced as `next_question` while his line stands open; the foot
+    Its ask, `to["asked"]`, is laid, then replaced as `next_question` while his line stands
+    open; the foot
     says `refused`; its Talk's entry says `why` and that Return there sends it on, and his
     Return on it, picked, sends his words once as a line and never again.
     """
     address, title = str(to["address"]), str(to["title"])
     inbox = cast("Path", to["inbox"])
     first = datetime.now(UTC) - timedelta(seconds=5)
-    lay(address, title, asking_at("Which berth first?", first))
+    lay(address, title, asking_at(str(to["asked"]), first))
     inbox.mkdir(parents=True, exist_ok=True)
     steered = set(inbox.glob("*.json"))
-    asking = {**to, "asked": "Which berth first?"}
     try:
         next_ask = asking_at(next_question, datetime.now(UTC))
-        refused_for_a_want_replaced(shell, asking, next_ask, refused)
+        refused_for_a_want_replaced(shell, to, next_ask, refused)
         at = picked_in_its_talk(shell, to, f"not delivered \u00b7 {why} \u00b7 {SENDS_ON}")
         sent_on_at_return(shell, to)
         # The key left at the handing: a Return doubling the first sends nothing, and the
@@ -9324,6 +9367,7 @@ def test_his_words_the_daemon_refused_for_a_want_replaced_go_on_as_a_line_at_one
         "address": "SENDON",
         "title": "Sending Quest",
         "inbox": STEER / "SENDON",
+        "asked": "Which berth first?",
         "words": "hold the berth",
     }
     goes_on_once(
@@ -9349,6 +9393,7 @@ def test_his_words_the_shell_refused_for_an_ask_replaced_go_on_as_a_line_at_one_
         "address": "SENTBY",
         "title": "Mooring Quest",
         "inbox": STEER / "SENTBY",
+        "asked": "Which mooring first?",
         "words": "take the far one",
     }
     goes_on_once(

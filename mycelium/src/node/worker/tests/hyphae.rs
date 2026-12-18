@@ -23,6 +23,8 @@ mod cell_view;
 mod chemosense;
 mod held_none;
 mod in_no_hold;
+mod kept_beside;
+mod kept_read;
 pub(super) mod older;
 mod own_socket;
 mod shared;

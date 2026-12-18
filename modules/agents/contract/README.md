@@ -31,7 +31,7 @@ Small enough to read, with every standing and every shape of network.
 | harbour    | this machine, a laptop       | 16    | 19%  | 5     |
 | heron      | made by a provider           | 96    | 100% | 3     |
 | osprey     | made by a provider           | 96    | 45%  | 2     |
-| tern       | made by a provider           | 96    | 4%   | 1     |
+| tern       | a provider's, called petrel  | 96    | 4%   | 1     |
 | lighthouse | made by a provider, idle     | 96    | 0%   | 0     |
 | skiff      | out of reach since yesterday | 96    | none | 0     |
 | dory       | out of reach for three hours | 96    | none | 1     |
@@ -41,6 +41,10 @@ heron at $2.05 an hour, made three days ago for TIDE01; lighthouse at
 the same rate, running and idle; and skiff, stopped, whose disks still
 cost $0.04 an hour. The whole is $4.94 an hour, $0.80 of it for disks
 no machine uses, with two notes of what its figures leave out.
+
+tern's node calls it `petrel` (`declared.called`), so every row, side
+and drawer says petrel, and tern stays what keys it and what finds it
+(One Name for a Machine, below). The others say no such name.
 
 | Cell              | Address | Standing  | Machine | Says                                     |
 | ----------------- | ------- | --------- | ------- | ---------------------------------------- |
@@ -245,6 +249,37 @@ for whoever reads the record.
   `cell:<ADDRESS>`, in every place, and likewise `network:<name>` and
   `machine:<name>`. A row of a thing found outside its own place is a
   door: its step goes to the thing's page in its own place.
+- **One name for a machine.** A machine is said as its node calls it:
+  the `called` of its record's `declared`, a name a person can say,
+  where the node gives one, and its whole `name` where it gives none,
+  as a cloud machine's whole name is its place at a provider. Every row
+  that names a machine, every side that says one, a page's headline, a
+  drawer's title, eyebrow and Machine fact, a note ("on petrel",
+  "carried to petrel") and a line of Health or Footprint says that one
+  name. The whole name stays what the machine is: its `thing`
+  (`machine:<name>`), its place (`machine/<name>`), its drawer's key,
+  what a row holds (`held`), what an ask names and what its page's
+  Name copies, which its drawer folds under its identifiers. A machine's
+  row said by another name than its whole one, and a figure of
+  Footprint named for it, serves the whole one as `keywords`, which the
+  shell's typing matches beside `name`, and a cell is found by either
+  name of its machine. Two machines called alike, or one called as
+  another is named, whatever the case of the letters, each say their
+  whole name: a short name is said only where it names one machine, so
+  no two rows read alike. Each of those serves what it is called as its
+  `keywords`, so the word they share still finds them both and their
+  cells. A machine called exactly its whole name has no second name
+  and serves none. A name of more than 64 characters, of more than one
+  line or of none, or holding a character that isn't drawn or a brace,
+  is passed over. Where a list orders machines by name it orders them
+  by the whole one. Two things say a whole name where a short one is
+  known: words the node wrote itself, as why a carry waits ("carried
+  to petrel by Tide Tables · tern has the room"), are passed on as it
+  wrote them; and a machine the node lists no more, or says no name of
+  while it doubts its make, is said as it was named, so a row of
+  Recent or Landed may read whole after its machine is gone. A row
+  made before its machine's name was heard says it as soon as the
+  name is.
 - **Rows hold their place.** A part or a check with nothing to say reads
   "none", and one not yet read "…"; neither leaves.
 - **Colour only where wrong.** `alert` for needs you and a bad check;
@@ -257,7 +292,8 @@ for whoever reads the record.
 
 Every row has `key`, `place`, `kind`, `name`, `order`, `depth`, and where
 it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
-`acts`, `parent` and `held`. `side` and `note` are lists of
+`acts`, `parent`, `held` and `keywords`, more words typing finds the
+row by, which a machine said by a short name gives its whole one. `side` and `note` are lists of
 `{said, hue?, keep?, path?}`, or a time as `{as, at}` for the shell to
 word. An item whose words hold a folder may name it as `path`, letter
 for letter as `said` holds it: a shell that reads the key folds that
@@ -854,8 +890,8 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine at its right, as every part says its value,
-  and steps in to it; it has no note, which is drawn on the chosen row
+- Machine names its machine at its right, as its node calls it and as
+  every part says its value, and steps in to it; it has no note, which is drawn on the chosen row
   alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and its book of today for Its Own, Its Runs and A Turn
@@ -955,9 +991,18 @@ On a cell's page as the daemon makes it today:
   address, and each says the hypha's figure, which a sum counts once
   and a page's costliest list once. A cell on another's hypha is read
   by its session's id, so a helper's spend is in its own figure and in
-  that hypha's cell's too. What a session spent on no hypha is in no
-  hypha's figure, so a cell read by hypha can say less than its
-  session spent, and what earlier sessions of a hypha spent on a
+  that hypha's cell's too. What a session spent on another hypha or
+  on none is in its id's figure and not in its own hypha's, so the
+  hypha's book can hold less of a span than the cell's session spent
+  over it. The cell then says its session's figure, a floor, "$12+",
+  on its page, in its row and in its drawer's Spent Today, and the
+  figure's drawer says that it is its session's and that the watch
+  counts less on its own hypha; half a cent apart is one amount, and
+  the hypha's. Without it a page said Today none over Its Own $3.98.
+  A sum over the cell still counts its hypha's figure: what its
+  session spent off its hypha may be another cell's hypha's, which the
+  sum counts there, so a sum can count less for a cell than its page
+  says. What earlier sessions of a hypha spent on a
   machine whose logs the watch isn't brought is in none. A cell whose
   session no book by session names is read by that id: it says none
   only where its session is trusted (a network's page, below) and,
@@ -1046,7 +1091,28 @@ On a cell's page as the daemon makes it today:
   today only while its `day`, its machine's own, is now's date in
   UTC. The figure's drawer says why the watch says none and then what
   the figure is, and the part's does where its Today is so said. A
-  span its harness counts nothing over, under a cent so far or ended
+  span holds the spans inside it, so no floor of it is said below
+  one of theirs: Today says the greater of its own count and This
+  Hour's, Week the greater of its own and Today's, and Month the
+  greater of its own and Week's, or of its own and Today's where the
+  week began before the month did (a week is seven days to its end,
+  a month as many as its last day's number) or the month its
+  harness counts has ended, which says nothing of when this one
+  began. A span its harness
+  counts nothing over or has no word of says the floor inside it
+  too, where there is one. A floor so taken is still one, "about
+  $104+", and its drawer says last whose count it is: "its harness
+  counts no more this week than today, which is inside it and whose
+  count this is". Every sum and the costliest lens read the same
+  floor. Where the watch says today in words and no figure of the
+  week or the month, the cell's page weighs that too: a span its
+  harness says no floor of, or a lesser one, says the watch's today
+  as a floor, "$7.88+", its drawer ending "this is what the spend
+  watch says of today, which is inside it; no more is known of this
+  week". A sum weighs each cell's harness alone, so it counts the
+  harness's floor of such a cell. A
+  span with no floor inside it that its harness counts nothing over,
+  under a cent so far or ended
   with nothing said since, says "…" and never none, since what the
   cell's runs cost is unknown: its drawer says the watch's cause and
   what is known, "its own calls cost nothing this hour, as its harness
@@ -1140,8 +1206,9 @@ On a cell's page as the daemon makes it today:
   and their drawers leave Spent Under It and Spent a Landing out.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
-  its address, then its machine ("TIDE01 · heron"), and the address
-  alone where no machine is known; both are names from the world, so
+  its address, then its machine as its node calls it ("TIDE01 · heron",
+  "KELP01 · petrel"), and the address alone where no machine is
+  known; both are names from the world, so
   the drawer says `eyebrowNames` and the shell sets them as written,
   not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
@@ -1638,8 +1705,12 @@ holds; its side says what it is short of first, then how busy its
 processors are, with a bar that warns from 95%. One out of reach is
 muted and says since when, as a time.
 
+A machine's row is named as its node calls it, and one said by another
+name than its whole one serves the whole one as `keywords`, so typing
+either finds it (One Name for a Machine, above).
+
 The `held` of a machine's row here, and in a fold of this place, is the
-`name` the node calls it by, whether it is `here`, `cells`, how many
+whole `name` the node keys it by, whether it is `here`, `cells`, how many
 living cells it holds as a number, and for one out of reach its
 `state`. The count is there so a door to this machine's cells elsewhere
 in the launcher is drawn only where it is above none, with no row's
@@ -2370,6 +2441,20 @@ finds itself doing one of those asks for the row instead.
   judges that record's `rings` by it, false where the asks kept show
   the panel reached here before the mark (`wants/unanswered.rs`). The
   shell reads the field nowhere yet.
+  What a rehearsal asks is served there too and is none of his: a
+  record of kind `rehearsal-want`, keyed `rehearsal-want:agents:ADDRESS`,
+  with every field a want's record bears and `rehearsal: true` beside
+  its kind. A rehearsal is a session its node's row says was started
+  as one (`rehearsal: true` beside its presence), each thing it asks
+  him saying so too and being a question or a run that ended blocked.
+  No watch of the shell's names that kind, so no list, count or bell
+  of his holds such a record, and no record of kind `want` ever bears
+  the field: where the two words disagree, all its session asks is
+  served as wants are. An `answer` to one is taken only from a program
+  that is no surface of his, and refused (`refused`) from the shell,
+  the sites' server and a portal. What rehearsals ask is kept in
+  `wants-rehearsed.json`, beside the file of his asks and never in it
+  (`wants/rehearsed.rs`).
   The older top level, `agents-top`, and its summary, `summary:agents`,
   are served no longer: Carried is a place of its own, a name a
   `mycelium:` link gives is asked by `named`, the stop on starts is

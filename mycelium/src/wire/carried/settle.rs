@@ -2,7 +2,7 @@
 //! left to let the trees its carry left there go now, and what that
 //! machine says became of each.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// What a session asks of its own machine's node
 /// ([`crate::wire::Request::Settle`]): that `machine`, which it was
@@ -73,6 +73,19 @@ pub struct Settled {
     /// out where it spoke of none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scratch: Vec<SettledScratch>,
+    /// Each entry right in the scratch a carry left that its
+    /// `pi-carry` spoke of, asked to take that scratch
+    /// ([`super::SettleLanded`]), left out where it spoke of none.
+    /// The scratch is taken where one row or more came and each
+    /// says it was let go. Rows that can't be read, or more than
+    /// [`Self::ROWS_MOST`], read as none said, whole, so nothing
+    /// reads as a scratch taken that the rows don't say.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "rows_or_none"
+    )]
+    pub scratch_left: Vec<SettledScratch>,
     /// How many trees it let go.
     #[serde(rename = "let")]
     pub let_go: u64,
@@ -105,11 +118,32 @@ impl Settled {
         };
         self.trees.len() <= Self::ROWS_MOST
             && self.scratch.len() <= Self::ROWS_MOST
+            && self.scratch_left.len() <= Self::ROWS_MOST
             && (self.trees.iter()).all(SettledTree::said_within)
-            && (self.scratch.iter()).all(SettledScratch::said_within)
             && (self.trees.iter()).all(|tree| named(&tree.path, tree.why.as_ref()))
-            && (self.scratch.iter()).all(|folder| named(&folder.path, folder.why.as_ref()))
+            && (self.scratch.iter().chain(&self.scratch_left))
+                .all(|folder| folder.said_within() && named(&folder.path, folder.why.as_ref()))
     }
+
+    /// Whether the rows say the scratch a carry left was taken: one
+    /// entry of it or more, and each let go.
+    #[must_use]
+    pub fn scratch_taken(&self) -> bool {
+        !self.scratch_left.is_empty()
+            && (self.scratch_left.iter()).all(|entry| entry.did == ScratchDid::LetGo)
+    }
+}
+
+/// The rows of a scratch left `said` hands, or none where they
+/// can't be read as rows or are more than [`Settled::ROWS_MOST`].
+fn rows_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Vec<SettledScratch>, D::Error> {
+    let crate::wire::words::Word(said) = Deserialize::deserialize(said)?;
+    let rows = serde_json::from_value::<Vec<SettledScratch>>(said).unwrap_or_default();
+    Ok(if rows.len() > Settled::ROWS_MOST {
+        Vec::new()
+    } else {
+        rows
+    })
 }
 
 /// Whether a word from later of what became of a tree or a folder

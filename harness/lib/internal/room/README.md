@@ -39,6 +39,11 @@ reached are a place's, told in its machines' config.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.
+- **`strict-fence.ts`**: the fence a pi a spawn starts begins in on
+  a room: what the room declares of its strict fence read before
+  anything is shared, the fence its node says the hold began in read
+  after, a hold that began in any other ended, and the words of each
+  refusal, the room first and then the cause.
 - **`lane-capture.ts`**: the capture of what is only in a lane's
   folder, read back before it counts: the files outside its `.tmp`
   and, of each repository to six levels, its uncommitted changes as a
@@ -85,6 +90,24 @@ reached are a place's, told in its machines' config.
   that a pass cut short; the folder kept aside where any part can't
   be kept; and the files outside any repository that go unkept,
   counted.
+- **`lane-aside-keep-goes.ts`**: such a keep taken once it is past
+  the thirty days nothing takes it for: counted from the day its
+  folder went, from the day it was kept where the folder was given
+  back, and never before the latest day a keep beside it goes by;
+  none while a folder of its name lies aside; named by a mark in
+  the keep, in the pass's line and in its hypha's Journey, and
+  taken only by a pass a day or more after, once twenty-four
+  passes an hour or more apart have found it named, which says
+  its path, its bytes and its repositories' heads; of two keeps of
+  one name the one by whose day both go is taken last; a keep
+  whose note doesn't read stays, as does one whose hypha's record
+  can't be told to be kept here or not, or is kept here no more
+  since its Journey named the keep, and nothing is removed but a
+  keep's own folder.
+- **`lane-asked-back.ts`**: the file of who asked for which folder
+  back: read, a row added for a session that asks, and a row
+  dropped once its folder lies neither in the trees nor where a
+  pass moves one.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
   of where it stood and whose it was: its git work kept at the first
@@ -102,6 +125,7 @@ reached are a place's, told in its machines' config.
   lane's folder under a room's trees: the list, the take of an ended
   session's that nobody stands in, the folders set aside, the keep
   of their git work and the take of those whose quiet days have
-  passed, the one line to a
+  passed, the keeps past their days and the rows of who asked a
+  folder back, the one line to a
   living session of its own, and the settling of what a pass cut
   short left.

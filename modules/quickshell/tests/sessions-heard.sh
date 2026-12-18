@@ -15,7 +15,8 @@
 # own name, eight lines a file at most, its line's own words never repeated; and a window
 # opened as a portal's, unread for want of the sessions terminal's pid, is said so once;
 # and each sound that sounded, and none that was held, says under its own line which window
-# had the keys and what its portal's file gave, with why where its line wasn't believed;
+# had the keys and what its portal's file gave, with why where its line wasn't believed, a
+# window that isn't kitty's by its app id named by it and said to hold no portal's file;
 # and a want that keeps its place while its machine's link is made again is said once as
 # it begins to and once as it no longer does; and a thing asked beside a first that rides
 # so is said once as it begins to and once, after, as it no longer does.
@@ -126,12 +127,13 @@ heard "a calls program that never answered" 1 \
 heard "a calls program that didn't say, the three above and no other" 3 "${untold}"
 # Four with his keys in use or under an hour still and as he's marked
 # here again, four where the calls program said no call, couldn't tell,
-# couldn't be run or never answered, and four where the window with the
-# keys shows another cell, no running portal's, or none. Then three for
+# couldn't be run or never answered, and six where the window with the
+# keys shows another cell, in his terminal or in a portal the launcher
+# opened, no running portal's, or none, a browser's among them. Then three for
 # a want marked no answer, which rings as any does, and for an answer
 # whose presence speaks of another moment than the want that rang.
-heard "the want bell rung: twelve by his keys, mark, calls and window, three marked no answer" \
-  15 "sessions: rang the want bell for LIVE01 (question)"
+heard "the want bell rung: fourteen by his keys, mark, calls and window, three marked no answer" \
+  17 "sessions: rang the want bell for LIVE01 (question)"
 # The record that rings says a kind for LIVE01 throughout, so no line of
 # its bell says none, whatever its presence said as it rang (18 of 443
 # ring lines on his desktop from 4 to 12 December said none).
@@ -441,14 +443,22 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty-six bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 67 "sessions: as it rang "
+# Under the sixty-eight bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 69 "sessions: as it rang "
 heard "no window having the keys as it rang" 64 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
   "${rang}not believed, its pid running no portal"
 heard "a terminal of his own holding no portal as it rang" 1 "${rang}saying nothing"
+heard "a portal the launcher opened showing another cell as it rang, said as ever" 1 \
+  "sessions: as it rang window 77 had the keys, its portal's file FARAWY showing OUTRCH"
+# His browser's window, as on 2026-12-18: named by its app, and its file never said its portal's.
+heard "a browser's window with the keys as it rang, named and said not kitty's" 1 \
+  "sessions: as it rang window 8 (google-chrome) had the keys, not kitty by its app id, the file \
+a portal there would write, kitty-213705, saying nothing"
+heard "a portal's file said of a window, the terminal's three and the launcher's and no other" 4 \
+  " had the keys, its portal's file "
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"

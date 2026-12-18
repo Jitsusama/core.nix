@@ -108,8 +108,9 @@ export interface Want {
 	 * When its ask first stood, as an ISO time earlier than `since`,
 	 * where the person's words ended it and it was asked again: `since`
 	 * is then that asking's start, by which the want is known, and this
-	 * is how long the ask has waited in all. Absent where it never
-	 * stood before, and from older harnesses.
+	 * is how long the ask has waited in all. A reader says of such a
+	 * want that it asks again. Absent where it never stood before, and
+	 * from older harnesses.
 	 */
 	readonly firstSince?: string;
 	/**
@@ -122,9 +123,10 @@ export interface Want {
 	readonly parts?: WantParts;
 	/**
 	 * When a line of the person's came for its ask, as an ISO time,
-	 * where the reply to that line has not settled the ask yet: the
-	 * want is otherwise as it was before the line, so a reader shows
-	 * it as written to and rings nothing for the mark coming or going.
+	 * where no reply has settled the ask since: a reader shows it as
+	 * answered then, never as waiting on them, and rings nothing for
+	 * the mark. It leaves only as the want ends; a reply that asks
+	 * the same again raises a want anew, which says `firstSince`.
 	 * Absent on a want nobody wrote to, and from older harnesses.
 	 */
 	readonly writtenTo?: string;

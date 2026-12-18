@@ -176,7 +176,9 @@ no caller reads by.
   and made again under it, the folder at its path for what comes
   next to start in (`remade-folder.ts`); and the file a session's
   question and `Blocked:` are kept in, which a carry reads where the
-  session leaves and writes where it lands (`kept-wants.ts`); and
+  session leaves and writes where it lands (`kept-wants.ts`), and
+  what an idle session rests on, its last run's line and the block
+  that file says stands (`rests-on.ts`); and
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
   (`approvals.ts`); and whether a session's host bound it with no
@@ -228,7 +230,8 @@ no caller reads by.
   fence's nest runs outside its Landlock, and the tools the ledger
   counts by name: those that run another tool by name and those
   that retrieve (`ledger-tools.ts`), and which remotes are public
-  with what a commit bound for one may not hold
+  with what a commit bound for one may not hold, by a pattern or
+  by how mixed the value a pattern takes is
   (`public-commits.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, how its
   token is asked, the command, the programs and how a cloud machine

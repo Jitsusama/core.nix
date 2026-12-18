@@ -3,6 +3,13 @@
  * what it says of the lines it found: those of the document, its front
  * matter among them, and, for a README, those of its hypha's Journey.
  * `sought.ts` says what a search asks of a line.
+ *
+ * A document's line is said whole, with its number, its section and
+ * the item it sits under, which is what a shell search of the file
+ * gave and what sessions went back to one for: each was first said
+ * cut to 200 characters, so a session after the lines of a rule ran
+ * `grep -n` on the plan, cut to 900 a line, 5 times in 3 sessions on
+ * one machine in the day to 2026-12-18, and was refused each time.
  */
 
 import { displayPath } from "../../../ui/path.ts";
@@ -25,6 +32,11 @@ export interface Searched {
 	readonly query: string;
 	/** Why they name no item, said where no line holds them either. */
 	readonly noItem: EditRefused;
+	/**
+	 * The document's file, where it is one here: what its lines' numbers
+	 * count, for a `read` of it with an offset.
+	 */
+	readonly where?: string;
 	/**
 	 * The folder of the hypha whose README this is, where its files are
 	 * here: a search of the README reads the Journey kept there too.
@@ -78,6 +90,7 @@ export function searched({
 	body,
 	query,
 	noItem,
+	where,
 	journeyIn,
 	journey: answered,
 	hypha,
@@ -107,12 +120,13 @@ export function searched({
 		};
 	}
 	const how: Held = { query, sought, held };
+	const file = where ? { name, where } : { name };
 	if (!read || (journey.length === 0 && !read.unread)) {
-		return { ok: true, said: foundLines(name, how, lines), lines };
+		return { ok: true, said: foundLines(file, how, lines), lines };
 	}
 	const said = [
 		lines.length > 0
-			? foundLines(name, how, lines)
+			? foundLines(file, how, lines)
 			: `${name}: No line of the README holds "${query}", and no item reads it.`,
 	];
 	if (journey.length > 0) {
@@ -201,12 +215,40 @@ function holdingSaid({ sought, held }: Held, asked: string): string {
 	if (held === WHOLE) return `holding ${asked}`;
 	const all = sought.words.length;
 	const many = held === all ? `each of the ${all}` : `${held} of the ${all}`;
-	return `holding ${many} words of three letters or more in ${asked}, which no line holds whole`;
+	return `holding ${many} words in ${asked}, which no line holds whole`;
 }
 
-/** What a long line found is cut around: what its search asked for. */
-function cutAround({ sought, held }: Held): readonly string[] {
-	return held === WHOLE ? sought.alternatives : sought.words;
+/** How many lines outside an item an answer names beside it. */
+const OUTSIDE_NAMED = 20;
+
+/**
+ * What a read of one item says of the lines outside it that hold the
+ * words it was named by, whole: their numbers as the file counts them,
+ * each with the item it sits under. Nothing where no line outside
+ * does, or where it was named by its number. Words found inside one
+ * item's line name that item, so a session after every line holding a
+ * phrase would be answered the item and its notes alone, and go to the
+ * shell for the rest.
+ */
+export function heldOutside(
+	{ head, body, query }: Pick<Searched, "head" | "body" | "query">,
+	item: { readonly first: number; readonly last: number },
+): string | undefined {
+	if (/^\d+$/.test(query.trim())) return undefined;
+	const sought = soughtBy(query);
+	const above = head.split("\n").length - 1;
+	const outside = linesHolding(body, (line) => sought.held(line) === WHOLE)
+		.filter((one) => one.line < item.first || one.line > item.last)
+		.map(
+			(one) => `${one.line + above}${one.item ? ` (item ${one.item})` : ""}`,
+		);
+	if (outside.length === 0) return undefined;
+	const named = outside.slice(0, OUTSIDE_NAMED).join(", ");
+	const more =
+		outside.length > OUTSIDE_NAMED
+			? ` and ${outside.length - OUTSIDE_NAMED} more`
+			: "";
+	return `Outside it, "${query.trim()}" is held by ${outside.length === 1 ? "line" : "lines"} ${named}${more}, numbered as the file counts them.`;
 }
 
 /**
@@ -242,36 +284,68 @@ function heldNowhere(
 const FOUND_LISTED = 40;
 
 /**
+ * How much of a document's found line an answer shows: the whole of
+ * nearly every line a plan holds, and what the shell searches this
+ * answers cut theirs to.
+ */
+const LINE_CHARS = 900;
+
+/**
+ * How many bytes of a document's found lines an answer lists inline,
+ * so that it stays under what an answer may hold before it is cut;
+ * the lines past it are stored.
+ */
+const LISTED_BYTES = 6_000;
+
+/**
  * How many of a Journey's found lines an answer lists inline, fewer
  * than a document's since each is a part of a long entry.
  */
 const JOURNEY_LISTED = 20;
 
-/** How much of a found line an answer shows. */
+/** How much of a Journey's found line an answer shows. */
 const FOUND_CHARS = 200;
 
 /**
- * The lines a search found, each with its number in the file and its
- * section, so a `read` with that offset can take the lines around it.
+ * The lines a search found, each whole, with its number in the file,
+ * its section and the item it sits under, so a `read` with that offset
+ * can take the lines around it. A line past {@link LINE_CHARS} is cut
+ * round what it holds, and the answer says so.
  */
 function foundLines(
-	name: string,
+	{ name, where }: { readonly name: string; readonly where?: string },
 	how: Held,
 	lines: readonly FoundLine[],
 ): string {
-	const shown = lines.slice(0, FOUND_LISTED);
-	const wanted = cutAround(how);
+	const shown: string[] = [];
+	let bytes = 0;
+	let cut = false;
+	for (const one of lines.slice(0, FOUND_LISTED)) {
+		const text = one.text.trim();
+		const part = partHolding(text, how.sought, LINE_CHARS);
+		bytes += Buffer.byteLength(part);
+		if (shown.length > 0 && bytes > LISTED_BYTES) break;
+		cut ||= part !== text;
+		const under = [
+			one.section ? `, under ${one.section}` : "",
+			one.item ? `, item ${one.item}` : "",
+		].join("");
+		shown.push(`- ${one.line}${under}: ${part}`);
+	}
+	const whole = cut
+		? `each whole or, past ${LINE_CHARS} characters, cut round what it holds`
+		: "each whole";
+	const numbered = where
+		? `numbered as ${where} counts them, for read's offset`
+		: "numbered as the file counts them";
 	const out = [
-		`${name}, ${lines.length === 1 ? "the line" : `${lines.length} lines`} ${holdingSaid(how, `"${how.query.trim()}"`)} (no item reads it), numbered as the file counts them, for read's offset:`,
+		`${name}, ${lines.length === 1 ? "the line" : `${lines.length} lines`} ${holdingSaid(how, `"${how.query.trim()}"`)} (no item reads it), ${whole}, ${numbered}:`,
 		"",
-		...shown.map(
-			(one) =>
-				`- ${one.line}${one.section ? `, under ${one.section}` : ""}: ${partHolding(one.text.trim(), wanted, FOUND_CHARS)}`,
-		),
+		...shown,
 	];
-	if (lines.length > FOUND_LISTED) {
+	if (lines.length > shown.length) {
 		out.push(
-			`- and ${lines.length - FOUND_LISTED} more, stored in $.lines; name more of what you look for, or read one section with \`title\`.`,
+			`- and ${lines.length - shown.length} more, stored in $.lines; name more of what you look for, or read one section with \`title\`.`,
 		);
 	}
 	return out.join("\n");
@@ -287,7 +361,6 @@ function foundInJourney(
 	how: Held,
 	lines: readonly FoundJourneyLine[],
 ): string {
-	const wanted = cutAround(how);
 	const out = [
 		`Its Journey, ${lines.length === 1 ? "the line" : `${lines.length} lines`} ${holdingSaid(how, "it")}, the newest day first, ${where}:`,
 	];
@@ -296,7 +369,7 @@ function foundInJourney(
 		if (one.file !== file) out.push("", `${one.file}:`);
 		file = one.file;
 		out.push(
-			`- ${one.line}${one.stamp ? `, ${one.stamp}` : ""}: ${partHolding(one.text, wanted, FOUND_CHARS)}`,
+			`- ${one.line}${one.stamp ? `, ${one.stamp}` : ""}: ${partHolding(one.text, how.sought, FOUND_CHARS)}`,
 		);
 	}
 	if (lines.length > JOURNEY_LISTED) {
@@ -309,23 +382,16 @@ function foundInJourney(
 }
 
 /**
- * A line cut to `chars` around the first of the words it holds, so a
- * long one shows why it was found rather than how it opens.
+ * A line cut to `chars` around where it first holds what was asked, so
+ * a long one shows why it was found rather than how it opens.
  */
-function partHolding(
-	text: string,
-	wanted: readonly string[],
-	chars: number,
-): string {
+function partHolding(text: string, sought: Sought, chars: number): string {
 	if (text.length <= chars) return text;
-	const lower = text.toLowerCase();
-	const starts = wanted
-		.map((one) => lower.indexOf(one))
-		.filter((at) => at >= 0);
-	if (starts.length === 0) return `${text.slice(0, chars - 3)}...`;
+	const first = sought.firstAt(text);
+	if (first < 0) return `${text.slice(0, chars - 3)}...`;
 	const end = Math.min(
 		text.length,
-		Math.max(chars, Math.min(...starts) + Math.floor((chars * 2) / 3)),
+		Math.max(chars, first + Math.floor((chars * 2) / 3)),
 	);
 	const start = Math.max(0, end - chars);
 	return `${start > 0 ? "..." : ""}${text.slice(start, end)}${end < text.length ? "..." : ""}`;

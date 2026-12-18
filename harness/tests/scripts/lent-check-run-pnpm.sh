@@ -14,8 +14,17 @@
 # there, the run fails having counted no test, as vitest does when it
 # won't start: a report of none, and nothing more. What PI_HOST_WORKERS
 # the run was given goes to $SCEN/workers-<stage>, or `unset`, and what
-# PI_UNIT_WORKERS to $SCEN/unit-workers-<stage>. Every
+# PI_UNIT_WORKERS to $SCEN/unit-workers-<stage>. `pnpm exec vitest
+# list` says what $SCEN/listed holds, where it is there, its words
+# after `list` going to $SCEN/listed-asked, and fails where
+# $SCEN/listed.fails is there. Every
 # other command's first word goes to $SCEN/commands, a line each.
+if [[ "$1 $2 $3" == "exec vitest list" ]]; then
+  echo "${*:4}" > "$SCEN/listed-asked"
+  [[ ! -e $SCEN/listed.fails ]] || exit 1
+  [[ ! -e $SCEN/listed ]] || cat "$SCEN/listed"
+  exit 0
+fi
 if [[ "$1 $2 $3" != "exec vitest run" ]]; then
   echo "$1" >> "$SCEN/commands"
   exit 0

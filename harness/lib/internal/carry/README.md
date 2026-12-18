@@ -83,7 +83,7 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else, a folder named as one passes are laid in among them unless
-this machine's state keeps which pass stands in it,
+the scratch keeps which pass stands in it,
 `scratch-ahead.ts` for a scratch sent ahead of any carry to the
 machine its session would land on, in passes that each hold what
 changed since the last one that landed, named by a file of their
@@ -114,7 +114,13 @@ machine left down reads that every file its carry named stands
 where it landed, by name and size,
 `scratch-ahead-held.ts` for the hold that lets one
 process at a time pack or lay a session's passes, kept fresh while
-its process lives, and
+its process lives,
+`scratch-ahead-record.ts` for where that hold and what this
+machine knows of a session's passes are kept (what they sent,
+which stands, what a carry placed): in the scratch beside its
+arrivals' records, as `<session>@<machine>.ahead-<kind>.json`,
+where the run in the agent fence a node packs and lays a pass by
+can write, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
 pass packed, kept as landed, or laid, and what a landing named
 ahead and not taken holds taken away (`--dropped`), each refused
@@ -161,6 +167,9 @@ gone,
 `handover` that no carry takes, which that record names,
 `left-kept.ts` for what each ask of a carry said, kept in the
 machine's own state between them so the record is made of both,
+`left-unsettled.ts` for the carries from this machine that are
+still owed a settle, which a hypha's sealing leaves its scratch for,
+the done file a settle reads lying in it,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -252,6 +261,9 @@ by `pi-carry lays` as the session's pi starts it and as a run of it
 begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
+`archive-stands.ts` for whether a file under the archive's name is
+the archive, by the size its done file gives it, and for the
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by
@@ -271,7 +283,9 @@ archives),
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
 for the machine it came to (the end of its hypha gives such a tree
-back, by `../quest/workspace/carried-here.ts`),
+back, by `../quest/workspace/carried-here.ts`, and the machine's
+sweep once its sessions have ended, by
+`../../core/work/carried-swept.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
@@ -281,12 +295,20 @@ hypha put up, kept beside that folder, `waiting-along.ts` for what it
 has waiting on its person under every hypha, and `waiting-went.ts`
 for what the machine it left reads of those its carry named),
 where a start made again begins what arrived, or why no one folder is
-told (`begins.ts`), the folder and the fence an arrived session
+told (`begins.ts`), `begins-hand.ts` for that answer given to a
+room's launcher, which asks before every start of a session by its
+id, with pi-carry's program never loaded, the folder and the fence an arrived session
 starts in and under, as two verbs say them and as an arrival asked
 `--say` says them last (`arrived-says.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
+`stood-at.ts` for where a hypha's tree its carry named at a place
+of its own stood, as its done file says it (`pathLeft`), and that
+tree as the machine it left settles it,
+`left-placed.ts` for that tree on its session's way back before any
+settle, let go by the arrival where it holds only what went, so the
+place is cut anew, and asked of by a machine asked beforehand,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname

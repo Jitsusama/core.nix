@@ -26,7 +26,8 @@
 //!
 //! A lane held elsewhere is judged by less. A link takes a session's
 //! presence away as its machine says it ended and keeps what it last
-//! said for a week ([`crate::store::Store::gone`]); how it ended stays
+//! said for a week ([`crate::store::Store::gone_when`]); how it ended
+//! stays
 //! on its machine, which says none of it over a link. So such a lane
 //! is told as ended, how not known here, once this node has known it
 //! gone for [`SETTLED_AFTER`] and it has come back nowhere: a holder
@@ -171,8 +172,9 @@ impl Telling {
     }
 
     /// Notes that this node relayed an end of the hold `held` on
-    /// `machine`, which that machine took. One that can't be kept is
-    /// said, and held for this node's life.
+    /// `machine`, which that machine took, or the machine a carry
+    /// moved its lane to did. One that can't be kept is said, and
+    /// held for this node's life.
     pub fn relayed_end(&self, machine: &str, held: &str) {
         let noted = self.relayed.noted(machine, held, jiff::Timestamp::now());
         unanswered::said_unkept(noted, machine, held);

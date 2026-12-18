@@ -31,8 +31,9 @@ What `../asker.rs` keeps apart from itself:
   declared for it, and dropped of any other, its log saying why;
   what a machine's kernel tells that such a program is proved by,
   and whether a process runs the file a declared program leads to,
-  by which the portal's word of the person's keys is proved too
-  (`../marks/keyed.rs`);
+  by which the portal is proved too (`surface/portal.rs`); the
+  one word `portal`, kept besides of an asker proved the portal,
+  and dropped of any other saying why it is neither;
   and the one word `command` of a sprout, kept of any asker that
   is the person's own and still the process that connected, but
   one in a service a command started; whether a sprout's
@@ -52,6 +53,14 @@ What `../asker.rs` keeps apart from itself:
   listing of the machine's tools tells them, with what the job it
   runs in adds on a Mac; and whether one told so may speak as the
   person.
+
+- `surface/portal.rs`: the portal proved of the process at a
+  connection, as the one program its machine declares as saying
+  where the person's keys go, run by the person's own login and
+  still the process that connected; and why it isn't, one cause
+  for each thing that fails. Its word of the person's keys
+  (`../marks/keyed.rs`) and its word that it asks are both taken
+  by it, each saying a cause in its own words.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it; and the login a

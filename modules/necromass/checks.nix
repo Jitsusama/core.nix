@@ -161,7 +161,7 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or when it booted `booted.at` and was measured `measured_at`, so the gatherer takes none for booted since its pass, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, or no longer names the key a machine being emptied refuses work by as the gatherer says it, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody; or core's locked mycelium no longer takes `stands --on` or says an end, how it came and who asked it in the words the gatherer reads them by, so no line names who asked its end; or core's locked mycelium no longer says whether a machine takes work in the word the gatherer's watch reads it by, so no machine come back into reach is gathered."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or when it booted `booted.at` and was measured `measured_at`, so the gatherer takes none for booted since its pass, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, or no longer names the key a machine being emptied refuses work by, or one whose work disk is full, as the gatherer says each, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied or too full for new work, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody; or core's locked mycelium no longer takes `stands --on` or says an end, how it came and who asked it in the words the gatherer reads them by, so no line names who asked its end; or core's locked mycelium no longer says whether a machine takes work in the word the gatherer's watch reads it by, so no machine come back into reach is gathered."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [
           "    pub made_by: Option<String>,"
@@ -187,6 +187,10 @@ onLinux {
           "pub const CORDONED: &str = \"cordoned\";"
         ]
         && saying ./gather.py [ "EMPTYING = \"cordoned\"" ]
+        && saying "${self.lib.mycelium}/src/placement.rs" [
+          "pub const DISK_FULL: &str = \"disk-full\";"
+        ]
+        && saying ./gather.py [ "FULL = \"disk-full\"" ]
         && saying ./necromass.py [ "fail(FAILED, \"the log couldn't be read\"" ]
         && saying ./necromass.py taken
         && saying ./gather.py [

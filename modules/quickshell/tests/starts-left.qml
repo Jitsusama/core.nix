@@ -125,6 +125,51 @@ QtObject {
         Expect.same("and its Return says what going there ends",
             starts.leftGoes, "go to it, read");
 
+        // A row that goes with no key of his on it says why in the journal, by its
+        // feed and address, as the lines that count For You's rows name it.
+        const named = each => `given:${each.key}`;
+        const goes = "launcher: the row of a cell he left goes from For You, since ";
+        const barGone = StartsLeft.without(leftTwo, "ab12cd");
+        Expect.same("a row is named in the journal by For You's feed and its own key",
+            StartsLeft.held(leftTwo).map(named),
+            ["given:on:waiting:started:Ab12Cd", "given:on:waiting:started:EF34GH"]);
+        Expect.same("a key of his that reached its cell elsewhere than the row, as a Talk "
+            + "or a Go To from another row, takes the row and the journal says so, once",
+            StartsLeft.goneSaid(leftTwo, barGone, "reached"),
+            [`${goes}a key of his elsewhere than the row reached its cell: `
+                + "given:on:waiting:started:Ab12Cd"]);
+        Expect.same("a cell that ended is held no more, and the journal says that of its row",
+            StartsLeft.goneSaid(leftTwo, StartsLeft.standing(leftTwo,
+                [listed("EF34GH", "heron", true)]), "ended"),
+            [`${goes}its session has ended: given:on:waiting:started:Ab12Cd`]);
+        Expect.same("each of two that ended at once has its own line, the oldest first",
+            StartsLeft.goneSaid(leftTwo, StartsLeft.standing(leftTwo,
+                [listed("MN78OP", "heron", true)]), "ended"),
+            [`${goes}its session has ended: given:on:waiting:started:Ab12Cd`,
+                `${goes}its session has ended: given:on:waiting:started:EF34GH`]);
+        Expect.same("his Return on the row and his d there are keys of his on it, and the "
+            + "line he typed in its window has a line of its own, so none says this",
+            [StartsLeft.goneSaid(leftTwo, barGone, "row"),
+                StartsLeft.goneSaid(leftTwo, barGone, "typed")], [[], []]);
+        Expect.same("a visit told while his Return on the row goes to its cell is the "
+            + "row's own, in either case of its address; any other reached it elsewhere",
+            [StartsLeft.roadOf("AB12CD", "Ab12Cd"), StartsLeft.roadOf("AB12CD", ""),
+                StartsLeft.roadOf("AB12CD", "EF34GH"), StartsLeft.roadOf("", "")],
+            ["row", "reached", "reached", "reached"]);
+        Expect.same("a visit to a cell that isn't held, a cell left again at its address "
+            + "as another ends, and a stay, which takes no row, say nothing",
+            [StartsLeft.goneSaid(leftTwo, StartsLeft.without(leftTwo, "ZZ99ZZ"), "reached"),
+                StartsLeft.goneSaid(leftTwo, StartsLeft.left(StartsLeft.standing(leftTwo,
+                    [listed("EF34GH", "heron", true)]), Object.assign({}, leftBar,
+                    { address: "AB12CD" })), "ended"),
+                StartsLeft.goneSaid(leftTwo, StartsLeft.wentTo(leftTwo, ["ab12cd"],
+                    began + minute), "reached")], [[], [], []]);
+        Expect.same("a start that failed, cleared or started again, is no cell left and "
+            + "says none of it",
+            StartsLeft.goneSaid([leftBar, { asked: began, token: "t", key: "k", words: "w",
+                folder: "", on: "", failed: "no", how: "refused", at: began }], [leftBar],
+                "reached"), []);
+
         // Go To that finds nobody at a cell left says which of three ends it came to.
         const machine = written().find(one => one.id === "agents:machine")?.said ?? {};
         Expect.same("while the sessions aren't heard none is known gone; heard, one that "

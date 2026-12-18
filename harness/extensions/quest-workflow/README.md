@@ -233,11 +233,8 @@ shipped and tested.
   and a pass the node gives no answer to keeps the `leftBehind` the
   list holds, except on a hypha a session runs on here. What a
   session is doing stays in presence. A session started with
-  `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its hypha and marks
-  nothing, as any start does: the variable is taken out of its
-  environment and read by nothing. The launcher's Orchestrate
-  still sets it until the launcher drops that entry.
+  nothing: no start asks for a session above others.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one hypha). Loading a hypha, and each start on one,
@@ -343,17 +340,19 @@ shipped and tested.
   name it by and the release noted as blocked, and the answer says
   what the folder holds at its top and which provider to tell. A
   hypha's pruning at its end still takes the provider's answer as
-  the tree gone. That pruning (`sessions/trees-at-end.ts`) releases
+  the tree gone. That pruning (`sessions/trees/trees-at-end.ts`) releases
   only the trees on the machine it runs on, so it is asked a
   second way, by no session: the machine's sweeper lists each tree
   of a hypha that is sealed, or is live and has had no live cell
   on any machine for seven days, and asks the same release, with
   no force, of those it listed a day or more before
-  (`sessions/ended-trees-swept.ts`). It takes nothing where this
-  machine's node doesn't answer, a cell present that says it
-  extends the hypha keeps its trees, and a tree its provider
-  refuses, or couldn't be told its work has ended, stays, said
-  with why. `tree-adopt`'s
+  (`sessions/trees/ended-trees-swept.ts`). It takes nothing where this
+  machine's node gives no word of how sessions stand, or a
+  presence file reads as none while no node says its session
+  ended; a cell present that says it extends the hypha keeps its
+  trees, and a tree its provider refuses, or couldn't be told its
+  work has ended, stays, said with why. The Journey's line of a
+  take carries what the provider said it kept and where. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -685,9 +684,7 @@ shipped and tested.
   person's own sessions move only by their choice. The launcher asks
   `scripts/spawn-decide.ts --start [--model M]` in the
   hypha's folder with the hypha to load, with the same lines and exits
-  as a spawn's. Its Orchestrate entry asks the same with
-  `--orchestrate`, which the script takes and reads nowhere until
-  the launcher drops the entry. A start goes to the host only with the setting on and
+  as a spawn's. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its hypha,
   marked as nothing whichever started it, told nothing, since the
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
@@ -813,16 +810,39 @@ shipped and tested.
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.
-- **A pi on a cloud room**: a room starts every session at
-  its own fence level and none strict: handed strict, it ends
-  the session as it begins, after its start answered as
-  started, or starts it at fence all the same. So a pi that
-  would start strict on one (a `cloud` need, or a machine a
-  provider named), declared so or undeclared under a strict
-  spawner, is refused here before its node is asked, naming
-  `fence: "fence"` and the two tests. One handed no fence
-  starts, and the answer says it runs at the room's fence
-  level. Each of those lines, and the refusal of a pi whose
+- **A pi on a cloud room**: a room's launcher starts each
+  session at the fence its node began the hold in, whatever
+  the session's own words say, so a pi that would start
+  strict on one (a `cloud` need, or a machine a provider
+  named), declared so or undeclared under a strict spawner,
+  is asked of the room's node as strict
+  (`lib/internal/room/strict-fence.ts`). It never stays looser than
+  that. Before anything is shared or started the room's own
+  declaration is read from the node
+  (`lib/mesh/strict-start.ts`): a room that declares no
+  launcher for its strict fence, or that no agent's session
+  starts in it, is asked for nothing, and so is one whose
+  declaration can't be read. Once started, the fence its
+  node says the hold began in is read from the start's
+  answer: the spawn's answer says it, and a hold that began
+  in any other, or in one its node didn't say, is ended
+  through the node, the refusal saying what it began in and
+  that it was ended, or how to end it where the node
+  wouldn't. A start that drew no answer to read names no
+  hold, so none can be ended: it is never said as started,
+  and the refusal says its fence is unread and that the
+  spawn asked again under its kept name reads it back.
+  Each refusal says the room first and then the
+  cause, and ends naming `fence: "fence"`, the two tests
+  and the person's own machine. Not seen: a room whose node
+  says the hold began strict and whose launcher then ends
+  the session as it begins, which answers as started; and
+  a hold that began looser runs, told its first words,
+  until its end lands. A room known by neither a `cloud`
+  need nor the room names the asking machine's config
+  tells is read as no room, as before. One
+  handed no fence starts, and the answer says it runs at the
+  room's fence level. Each of those lines, and the refusal of a pi whose
   words a cloud machine can't take, sends work a cloud machine
   can't run to the person's own machine, by the name the asking
   machine's config tells (see The Person's Own Machine). The
@@ -1023,7 +1043,11 @@ while it waits its turn leaves without running.
   stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
-  disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
+  disk guard, or a carry from this machine is still owed a settle
+  (`harness/lib/internal/carry/left-unsettled.ts`), whose done file
+  lies in it, or a record of one there can't be read: the seal then leaves it, and the answer says
+  whose trees stand and who asks their settle. Only the seal's hand is held: the machine's node and
+  its disk guard still take an ended hypha's scratch by their own rules; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
 - A retired hypha's drafts: a retire closes each draft the
   hypha's own record names that the account signed in to its host
@@ -1071,15 +1095,24 @@ while it waits its turn leaves without running.
   `quest`, a hypha's `id`, `kind` or `status`) is refused
   with the verb that changes it.
 - Reads of a document's body: `show` given a document's id
-  answers its outline (each `##` section with its size, the
+  answers its outline (each `##` section with its size and
+  the line it starts at, the document's count of lines, the
   open checkbox items and the next), and with `title` one
   section, or, where no `##` section bears the name, a
   deeper heading up to the next at its level, or with
   `query` one item and the notes nested
   under it, matched as `section` and `tick` match them. Words
   in `query` that no item reads list the lines holding them
-  instead (`a|b` for either), each with its section and its
-  number in the file for a `read` with an offset; a bare
+  instead (`a|b` for either), each whole, with its section,
+  the item it sits under by the number or place that names
+  it, and its number in the file for a `read` with an
+  offset. A line past 900 characters is cut round what it
+  holds and the answer says so; the lines listed stop at
+  6,000 bytes or 40, and the rest are stored. A shell search
+  gave a line whole and numbered, and a search here first
+  cut each to 200 characters: 3 sessions on one machine
+  searched a plan from the shell 5 times in the day to
+  18 December 2026 for the lines of a rule. A bare
   number is an item wherever the document has any, and words
   to find in one with none. The search reads the front
   matter too, said as what a line found there sits under. A
@@ -1091,9 +1124,12 @@ while it waits its turn leaves without running.
   number there, its entry's stamp and the part of the entry
   that holds the words. Where no line holds the words as
   written, the search lists the lines holding the most of
-  those of three letters or more, in any order: at least
-  two, and more than half of them
-  (`lib/internal/quest/documents/sought.ts`). A session
+  them, in any order: at least two, and more than half of
+  them or of those of three letters or more. A word of one
+  or two letters, or a mark, is held only where it stands
+  by itself (`lib/internal/quest/documents/sought.ts`). A
+  read of one item named by words says the line it is on
+  and the lines outside it that hold those words. A session
   remembers a row of its record by a few of its words, in
   another order or form than the record says them. A search
   that finds nothing says so in a line, without the list of
@@ -1106,7 +1142,11 @@ while it waits its turn leaves without running.
   sed instead. A shell command that searches or prints a
   document, or a `read` of a whole one, is refused with the
   `show` call that answers it (`quest-document-read`, in
-  redirect: asked again, it goes through). A codemode
+  redirect: asked again, it goes through). For a `grep` or
+  an `rg` the refusal says the one call: `show` with the
+  document's id and the search's own words as `query`, or
+  with the id alone where it searched for the headings
+  (`lib/internal/quest/documents/shell-search.ts`). A codemode
   script's read goes through at once, since only what the
   script returns reaches the context. The tool's own answers
   say the road where they name a document, so a session meets
@@ -1445,7 +1485,20 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a sporulated plan
+  is counted, nor of an aborted one once a change of the hypha's
+  is known to be on a machine of theirs, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with; the close then says in its Journey line and its answer
+  that the plan was aborted, why, and what was delivered in its
+  place. With nothing delivered an aborted plan does not make
+  its hypha landed: its items hold the conclude, and the session
+  is pointed at regress, which asks them once. A conclude
+  refused for a plan's items tells its session, and never their
+  row, the plan by its id, the first unchecked item by its
+  number and first words, how many more follow and the ways on
+  (`lib/internal/quest/documents/plan-at-close.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was

@@ -129,7 +129,9 @@ machine.
   Any other ending, whether a summary,
   a question or an error, is sent back with your goal, the focused
   plan's progress and what is held. A `Done:` with plan items still
-  open is sent back once.
+  open is sent back once. A reply to a peer or to background work
+  while a `Blocked:` of the session's stands is not: it rests on the
+  block ([below](#a-block-stands-through-a-reply-to-a-peer)).
 - **A blocked or waiting run rests only with something set to wake
   it.** Its own background jobs and watched checks count, as do
   calls held for you and, from the mesh, a hold it waits on, a
@@ -230,7 +232,10 @@ plan, and the rest are listed when you are back. A run that ends
 `Blocked:` shows what it is blocked on, once for each thing. A run
 that ends `Waiting:` reaches nobody, and takes back a `Blocked:`
 before it: on 30 November cells waiting only on a peer had written
-"Blocked: nothing needs Joel", and showed as asks for him. A
+"Blocked: nothing needs Joel", and showed as asks for him. It takes
+none back where the block stood as a run no line of yours began
+settled, unless its line says the block is over
+([below](#a-block-stands-through-a-reply-to-a-peer)). A
 session that stops being sent back says so quietly. Each session
 carries on with what does not need you. This uses `notify-send` on
 Linux and `osascript` on macOS, and does nothing where neither is
@@ -372,7 +377,9 @@ to a pick is not listed as answering you):
   is not the reply's own. As a reply's last line, `Needs you: nothing`
   is its word that nothing of it waits on you, and takes back a
   question an earlier reply left standing, as `Done:` and `Waiting:`
-  do, away or not. On 9 December a seat's question was answered
+  do at the end of a reply to a line of yours; at the end of a reply
+  to a peer, away or not, either takes it back only where it says so
+  ([below](#a-question-stands-through-a-reply-to-a-peer)). On 9 December a seat's question was answered
   through a peer and its row stood on your list, since a session you
   are not away from is taught neither ending. It is read narrowly,
   since a model may close on it by habit:
@@ -419,7 +426,8 @@ to a pick is not listed as answering you):
     back a question ninety minutes old and asked it again twelve
     minutes on, as new. A run that ends `Done:` or `Waiting:`
     takes a question back as `Needs you: nothing` does, and is
-    remembered the same way.
+    remembered the same way; in a reply to a peer, away or not,
+    only where its line says `no longer asked`.
   - The two are one where their words are the same, case and
     marks aside; or where they open with the same whole words,
     through forty characters or through the whole of the shorter
@@ -505,17 +513,22 @@ to a pick is not listed as answering you):
   - A line of yours ends no question the session itself asked.
     It marks the question as written to (`writtenTo`, when your
     line came, said on the want and kept in the session's file),
-    and the reply to your line settles it. A reply that ends on
-    the same `Needs you:` line keeps the want it was, the mark
-    off: the same start, nothing raised anew, and the words that
-    first laid it out, so nothing rings and an ask you put off
-    stays put off. Only the parts that reply says under its mark
-    replace the ones before. A reply that ends with no ask, on
-    another ask, on `Blocked:` or saying nothing is left for you
-    ends it as of your line. A run that is stopped, one that
-    ends with no words and a session that starts again take the
-    mark off and leave the ask as it stood; a reload in place
-    keeps the mark for the run under way to settle. The reply to
+    so from that second it reads as answered then, and only the
+    reply to your line settles it. Every reply ends it as of
+    your line. One that ends on the same `Needs you:` line asks
+    it again: a want raised anew as that reply ends, once, which
+    reaches you as any ask does and says when the ask first
+    stood (`firstSince`), so your list can say it is asked again
+    after your answer. A reply that ends with no ask, on another
+    ask, on `Blocked:` or saying nothing is left for you only
+    ends it. A run that ends with no reply settles nothing: one
+    stopped (by you, a steer, a roll or a compaction), one that
+    ends with no words and a session that starts again leave the
+    ask standing, marked, until the session next replies,
+    whoever began that run. On 18 December an ask you had
+    answered lost its mark as a compaction cut the run your
+    answer began, and waited on you again with no bell; a reply
+    that ended on the same ask did the same. The reply to
     your words from the launcher while you are away, and one in
     a session nobody reads, settle it by the same rule. On 16
     December a question with two choices left your list at a
@@ -524,16 +537,16 @@ to a pick is not listed as answering you):
     you to read, end at your line as before.
   - A line of yours ends no `Blocked:` either. It is marked as
     written to the same way, and the reply to your line settles
-    it: one that ends on that very `Blocked:` line, word for
-    word, keeps the want it was, the mark off, and any other
-    reply with words ends it as of your line, so another
-    `Blocked:` line rises anew. A run that is stopped, one that
-    ends with no words and a session that starts again take the
-    mark off and leave it as it stood. Your line once ended it
-    at once, and such a run then put nothing back: your answer
-    was spent, nothing had taken it, and the ask was off your
-    list. A `Blocked:` that names nothing is kept by no reply,
-    since nothing tells two of those apart.
+    it: every reply with words ends it as of your line, and one
+    that ends on that very `Blocked:` line, word for word,
+    raises it anew, once, saying when it first stood, as
+    another `Blocked:` line rises anew without that. A run that
+    is stopped, one that ends with no words and a session that
+    starts again leave it standing, marked. Your line once ended
+    it at once, and such a run then put nothing back: your
+    answer was spent, nothing had taken it, and the ask was off
+    your list. A `Blocked:` that names nothing is the same as no
+    other, since nothing tells two of those apart.
   - The session is told so with your line, each time one comes
     while its ask stands (`away-written-to`, `written-to.ts`):
     the ask's line, that a reply which leaves it unanswered ends
@@ -543,24 +556,25 @@ to a pick is not listed as answering you):
     said only that the choice was still yours, and the choice
     was off your list for forty minutes. A line of yours that
     starts no run leaves the note for the next run to read.
-  - A reply that asks the ask you wrote to in other words keeps
-    it too, where it is the same ask by its opening and its
-    words (`same-ask.ts`) and no run since your line made a
-    tool call that may have changed something: the want it was,
-    the mark off, the same start and count, its words the new
-    ones, and nothing rings. On 17 December a question rang, you
-    typed a line asking it back, and the reply ended on the same
-    ask reworded: a second row rose and rang for nothing. A call
-    changes nothing where its tool only reads or sets the
-    session's own strip (`keep-going.ts`); a shell command, an
-    edit, a message sent and any tool not listed may have, and a
-    run nobody counted is read as one that did. Each ask kept so
-    is said in the session's log with both lines whole
-    (`reworded`, `askedAs`), so one that was in truth a new
-    question can be found. A session nobody reads keeps it only
-    on the very line. A reply that asks so with another reply
-    after it before the session settled is held to the same
-    rule, by what every reply of that settling may have changed.
+  - A reply that asks the ask you wrote to in other words asks
+    it again too, where it is the same ask by its opening and
+    its words (`same-ask.ts`) and no run since your line made a
+    tool call that may have changed something: raised anew, once,
+    its words the new ones, saying when it first stood however
+    long ago that was. On 17 December a question rang, you typed
+    a line asking it back, and the reply ended on the same ask
+    reworded: a second row rose and rang, and said nothing of
+    being the ask you had answered. A call changes nothing where
+    its tool only reads or sets the session's own strip
+    (`keep-going.ts`); a shell command, an edit, a message sent
+    and any tool not listed may have, and a run nobody counted
+    is read as one that did. Each ask read so is said in the
+    session's log with both lines whole (`reworded`, `askedAs`),
+    so one that was in truth a new question can be found. A
+    session nobody reads asks again only on the very line. A
+    reply that asks so with another reply after it before the
+    session settled is held to the same rule, by what every
+    reply of that settling may have changed.
   - A rewording after a run that may have changed something is
     another ask: it is
     raised anew and rings, at most once for each line you write.
@@ -571,16 +585,25 @@ to a pick is not listed as answering you):
     ask never stood before.
   - An ask taken for the one before is said in the session's log
     (`away-ask-asked-again`), with both lines and both times, so
-    a launcher that stayed quiet can be explained afterwards. An
-    ask that stood through a line of yours is said there too:
-    when your line came, when the run it started ended (`kept`)
-    and what left the ask standing (`cause`: `reply`, `no words`,
-    `stopped`, or `start`, where `kept` is when the session
-    started again), so how long such an ask then stood can be
-    counted. So is one the reply to your line ended: when that
-    reply ended (`over`) and on what (`cause`: `unmarked`,
-    `other ask`, `blocked` or `nothing left`), so the asks a
-    reply ended that your line had not answered can be read.
+    a launcher that stayed quiet can be explained afterwards.
+    What became of an ask you wrote to is said there too. The
+    mark itself, once for each ask (`away-ask-written-to`: its
+    kind, line, start and when your line came). The reply that
+    asked it again: when your line came and when that reply
+    ended (`kept`, `cause`: `reply`, and `kind`: `blocked` for a
+    `Blocked:`), followed for a question by the entry of the ask
+    raised anew. The reply that ended it: when it ended (`over`)
+    and on what (`cause`: `unmarked`, `other ask`, `blocked` or
+    `nothing left`), so the asks a reply ended that your line
+    had not answered can be read. And each run that ended with
+    no reply while the mark stood (`away-ask-no-reply`: the
+    mark, when the run ended and `cause`: `stopped`, `no words`
+    or `start`), so how long an ask read as answered with
+    nothing said back can be counted; a compaction's stop has
+    its `compaction-asked` entry beside it. Where the session
+    said the mark and the want its machine then heard bore none,
+    the log says that once (`away-ask-written-unsaid`): no such
+    case is known, and the entry is there to show one.
   - Words of yours written while nothing stood, and taken after
     the ask was asked again, answer nothing: an ask asked again
     is answered only by what you write after that.
@@ -617,7 +640,9 @@ to a pick is not listed as answering you):
   it was said in: back at the machine, you have still not given it
   what it needs. A later run that ends unmarked or on
   `Needs you: nothing`, as a reply to a peer's line does, leaves it
-  standing.
+  standing. While you are away, a `Done:` or `Waiting:` at the end
+  of a reply to a peer takes it down only where it says so
+  ([below](#a-block-stands-through-a-reply-to-a-peer)).
 - **A reply to a line you wrote, in a conversation no window shows**
   (`answered.ts`). Nothing in it is read: you wrote, the next run to
   end answered, and you were not looking, so it is listed as
@@ -956,9 +981,11 @@ one a move waits for are left alone, and so, while you are away, is a
 rests on the job that will wake it. Anything you type withdraws a send-back not yet
 said and starts afresh; one already said is still answered by the run
 that reads it. `PI_JOB_WAIT=off` turns it off. With you here, a
-reply so sent back that ends `Needs you: nothing`, `Done:` or
-`Waiting:` takes its question back before it is, not when the answer
-comes; while you are away it is taken back as that answer is judged.
+reply so sent back that takes its question back, by `Needs you:
+nothing` or a `Done:` or `Waiting:` that does
+([below](#a-question-stands-through-a-reply-to-a-peer)), takes it
+back before it is sent back, not when the answer comes; while you
+are away it is taken back as that answer is judged.
 
 ## When a Run Is Stopped After Its Last Reply
 
@@ -1139,6 +1166,127 @@ from the harness's top.
 - A reload while a send-back is held for a move loses the look for
   the move being called off; the send-back then waits until the log
   next opens, or until you type.
+
+## A Block Stands Through a Reply to a Peer
+
+While you are away every run ends on one of three words, and a run
+that only answers a peer reaches for `Waiting:`, which took a
+`Blocked:` back as saying nothing is left for you. On 18 December
+2026 a session stood `Blocked:` on its person from 12:42:22Z. A
+peer's question began a run there at 13:21:02Z, its last reply ended
+on `Waiting:` at 13:26:00Z, and the block left their list 4.6 s
+later. It closed on `Blocked:` again at 13:40:35Z: for 14 minutes a
+want of theirs was off their list with no word of theirs.
+
+So while you are away a `Blocked:` is held as a question is with you
+here: it stands through every reply to a peer or to background work
+(`block-stands.ts`). A run that no line of yours began, settling
+while a block of its session's stands:
+
+- **may end unmarked.** The block stands, the session rests on it,
+  and the run is not sent back or counted as idle.
+- **takes the block down by a `Done:` or `Waiting:` line only where
+  that line says `no longer blocked`.** The words are read on the
+  reply's last line and nowhere else. A `Done:` or `Waiting:` that
+  says nothing of the block leaves it standing and rests on it, with
+  or without something set to wake the session.
+- **is judged as before where it ends `Blocked:`,** which is the
+  session's own word of what blocks it, and where it ends on a
+  `Needs you:` line, which is sent back naming the ask and the block
+  that stands.
+
+A run your own words from the launcher began is judged as before:
+it answers you, so its `Done:` or `Waiting:` takes the block down and
+an unmarked ending is sent back. With you here nothing changes: a
+reply to a peer ends unmarked already, and a `Done:` or `Waiting:`
+ends a block.
+
+The session is told as it needs it. Whether you are away stands in
+its context (`told.ts`), and while a block of its own stands that
+context says the block's line and the rule above, as the next run
+starts, which is the run a peer's message begins; once the block is
+over it says the absence alone again. The away tool teaches the rule
+in a line of its own, and a send-back names the block where one
+stands. Each run a block stood through leaves an `away-block-stood`
+entry in the session's log, with the block's line and how the run
+ended (`unmarked`, `done` or `waiting`), so the rows a `Done:` or
+`Waiting:` kept without a word of the block can be counted.
+
+The mesh wakes an idle session for news from a peer that the line
+it rests on names, and read that line from its last run alone. A
+session whose last run answered another peer now rests on a block
+that run never said, so the block that stands is read beside the
+run's line (`lib/internal/session/rests-on.ts`), and the peer it
+names still wakes the session.
+
+Known wrong: a `Done:` or `Waiting:` that means the block is over
+and doesn't say the words keeps a row that asks nothing, until a
+later run says them, ends `Blocked:` on another line, or you write.
+It is taught, not guessed: a block wrongly kept costs a stale row,
+and one wrongly taken down costs you the ask. A run sent back by
+your absence is no line of yours either, so a session that works on
+with a block standing rests where it ends unmarked.
+
+## A Question Stands Through a Reply to a Peer
+
+A question a session asked you had the same leak. A `Done:` or
+`Waiting:` at the end of any run took it back as saying nothing is
+left for you, whoever began the run, so a reply to a peer that said
+nothing of the question took it off your list. An ask leaves your
+list by your act, or by its session taking it back in words that say
+so of that ask (ruled 18 December 2026). The ruling names the run,
+not where you are, so it holds away and here.
+
+So a question that stands is held through every run no line of yours
+began (`question-stands.ts`; `asks-stand.ts` reads it beside the
+block as a run settles and as one starts):
+
+- **a `Done:` or `Waiting:` line takes it back only where that line
+  says `no longer asked`.** The words are read on the reply's last
+  line and nowhere else, and what they take back is said in the
+  session's log as a `Needs you: nothing` line's is.
+- **`Needs you: nothing` takes it back as before,** and so does your
+  own answer.
+- **a reply listed as answering you unseen is taken back by none of
+  this.** It is no ask of the session's, and such a run is judged as
+  before.
+
+A question parts from a block on one point. A block says everything
+left needs you, so a reply that leaves it standing rests on it. A
+question leaves the session its other work, so nothing else of the
+run's judging changes: a run that ends unmarked is sent back as any
+is, and one that ends `Done:` or `Waiting:` rests or is sent back as
+any does. The question stands either way, and what is sent back
+names it.
+
+A run your own words began is judged as before: it answers you, so
+its `Done:` or `Waiting:` takes the question back.
+
+With you here the hold is read from the question itself. A line of
+yours written to it marks it, and the reply to that line settles it
+as before (`here.ts`): so every run that settles with no such mark
+on the question holds it, a run stopped once its last reply was
+whole among them. That is narrower than a run your words began in
+one case: a line of yours written before the question stood, or to
+an ask since gone, is no line to it, and the reply to that line
+holds the question too. An unmarked reply is sent back to nobody
+with you here, as before.
+
+The session is told as it needs it: while a question of its own
+stands in your absence its context says the question's line and the
+rule above beside the block's (`told.ts`), the away tool teaches the
+rule in a line of its own, and a send-back names the question. Each
+run a question stood through leaves an `away-question-stood` entry
+in the session's log, with the question's line, how the run ended
+(`unmarked`, `done` or `waiting`) and `here` where you were at your
+keys, so the rows a `Done:` or `Waiting:` kept without a word of the
+question can be counted.
+
+Known wrong: a `Done:` or `Waiting:` that means the question is
+answered and doesn't say the words keeps a row that asks you
+something already settled, until a later run says them, ends on
+`Needs you: nothing`, or you answer. It is taught, not guessed, for
+the reason the block's words are.
 
 ## When a Session Lands on an Ask
 

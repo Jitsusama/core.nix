@@ -7,8 +7,10 @@ What `../sprout.rs` keeps apart from itself for its length:
   it may name too, and the id its quest is made under; what its lane
   is told first and runs as, a sprout's own command handed a seed
   where it names no quest to work, that id in the seed where it
-  names one, and the kind of work it hands over where it says one
-  and names no model; what its asker is answered of that
+  names one, the kind of work it hands over where it says one
+  and names no model, and why its session stays where it says so
+  and lands on a machine a person works at; what its asker is
+  answered of that
   lane; and what the node says of its
   asking, how the asking hold stood and what its session says was
   typed, kept only from a process its pi started itself and fenced

@@ -50,8 +50,8 @@
  * holding the folder, a move stopped part-way, and, for a hand to
  * ask, a fault before it.
  *
- * What was placed is kept in this machine's state, by the carry
- * that brought it, as soon as its files are moved, so an arrival
+ * What was placed is kept in the scratch, beside its arrivals'
+ * records (scratch-ahead-record.ts), by the carry that brought it, as soon as its files are moved, so an arrival
  * of the same carry asked again says what the first did and not
  * that no pass stands. What tidying up after it couldn't do is said
  * beside it (`untidied`) and fails nothing.
@@ -61,11 +61,10 @@
  * the arrival takes it away ({@link aheadPlaced}).
  */
 
-import { closeSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { closeSync, lstatSync } from "node:fs";
+import { basename } from "node:path";
 import { removeNamedIn } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
-import { writeWhole } from "../write-whole.ts";
 import { carryOf } from "./arrival-holds.ts";
 import { scratchSaid } from "./arrival-record.ts";
 import type { Synced } from "./disk-synced.ts";
@@ -95,6 +94,7 @@ import {
 	takenOut,
 } from "./scratch-ahead-laid.ts";
 import { countedIn, type Put, put } from "./scratch-ahead-put.ts";
+import { aheadKeep, aheadRead, aheadRecordOf } from "./scratch-ahead-record.ts";
 import { type Counted, type Whole, wholeIn } from "./scratch-counted.ts";
 import { saidOf } from "./scratch-goes.ts";
 import { isGzippedName } from "./scratch-gzipped.ts";
@@ -105,11 +105,13 @@ import {
 	type ScratchLaid,
 } from "./scratch-laid.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
-import { recordOf } from "./scratch-parts-record.ts";
 import { layCrossed } from "./scratch-unzipped.ts";
 
-/** The name, in this machine's state, a scratch placed is kept under. */
-const PLACED = "carry-ahead-placed";
+/**
+ * The most bytes of what a carry placed that are read: its counts,
+ * and the first of what stayed with why each did.
+ */
+const PLACED_MOST = 8 * 1024 * 1024;
 
 /**
  * How the why of a scratch opens whose placing began to move its
@@ -210,9 +212,9 @@ export function lastNamedIn(handover: Handover): LastSaid | string | undefined {
 	return { after, gone, ...whole };
 }
 
-/** The file what `placing` placed is kept in. */
-function placedIn({ scratch, from, session }: Placing): string {
-	return recordOf(scratch, from, session, PLACED);
+/** The record what `placing` placed is kept in. */
+function placedIn({ scratch, from, session }: Placing) {
+	return aheadRecordOf(scratch, from, session, "ahead-placed");
 }
 
 /**
@@ -223,7 +225,7 @@ function placedIn({ scratch, from, session }: Placing): string {
 function placedBefore(placing: Placing): PlacedAhead | undefined {
 	let read: unknown;
 	try {
-		read = JSON.parse(readFileSync(placedIn(placing), "utf8"));
+		read = JSON.parse(aheadRead(placedIn(placing), PLACED_MOST) ?? "");
 	} catch {
 		// None was written, or one that is no record: none was placed.
 		return undefined;
@@ -238,10 +240,8 @@ function placedBefore(placing: Placing): PlacedAhead | undefined {
 /** Keeps `laid` as what `placing`'s carry placed, where it names its carry. */
 function keepPlaced(placing: Placing, laid: PlacedAhead): void {
 	if (placing.carry === undefined) return;
-	const file = placedIn(placing);
-	mkdirSync(dirname(file), { recursive: true });
 	const kept = { carry: placing.carry, sum: placing.said.sha256, laid };
-	writeWhole(file, `${JSON.stringify(kept)}\n`, { durable: true });
+	aheadKeep(placedIn(placing), `${JSON.stringify(kept)}\n`, "this placing");
 }
 
 /** The scratch named whole and needed, not laid, for `why`. */

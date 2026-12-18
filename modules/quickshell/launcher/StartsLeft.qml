@@ -1,10 +1,12 @@
 // The starts Joel gave Start New Work, each kept from his Return until it's
 // seen through (StartsLeft.js says why, and what each is), and what For You
 // holds of them: the cells he left until a key of his reads each, and the
-// starts that failed until he starts one again or clears it. Kept in the shell's
-// state folder so a shell started again, as every update starts it, still
-// holds them: a cell started a minute before an update is as left after it
-// as before, and one still coming up then is watched on.
+// starts that failed until he starts one again or clears it. A cell's row
+// that goes with no key of his on it, since a key of his reached its cell
+// elsewhere or its session ended, says why in the journal (leaves). Kept in
+// the shell's state folder so a shell started again, as every update starts
+// it, still holds them: a cell started a minute before an update is as left
+// after it as before, and one still coming up then is watched on.
 //
 // The file is read as the shell starts and again as another shell writes
 // it, as the one a switch hands over to or from does (followed), and
@@ -126,15 +128,30 @@ Scope {
 
     // The cell `one` is up and he was told so rather than taken to it.
     // Those whose cells have ended since go as it comes, so the file never
-    // grows by what nothing lists.
+    // grows by what nothing lists, and the journal says each row gone so.
     function left(one) {
-        keep(StartsLeft.left(StartsLeft.standing(held, sessions()), one));
+        leaves(StartsLeft.left(StartsLeft.standing(held, sessions()), one), "ended");
     }
 
     // A key of his read the cell at `address`: he went to it from here, said
     // or answered something to it, typed a line in its own window or cleared it.
-    function visited(address) {
-        keep(StartsLeft.without(held, address));
+    // By the `road` its caller names: his Return or his d on its row ("row"),
+    // or a line he typed ("typed"). Told with none, as Agents tells every act
+    // of his on a session (its onVisited), it's the row's own Return while
+    // that goes, and otherwise a key of his elsewhere than the row, which
+    // the journal says (leaves).
+    function visited(address, road) {
+        leaves(StartsLeft.without(held, address), road ?? StartsLeft.roadOf(address, returning));
+    }
+    // The cell left his Return on its row is going to, while it goes
+    // (goToLeft): Go To tells he was at it before it returns.
+    property string returning: ""
+    // `next` is kept in place of what's held, and the journal says of each
+    // cell left that goes by it, by `road`, why its row went from For You,
+    // where no key of his on the row took it (StartsLeft.goneSaid).
+    function leaves(next, road) {
+        StartsLeft.goneSaid(held, next, road).forEach(line => console.info(line));
+        keep(next);
     }
 
     // Those running and parked, as a cell left is judged still to stand.
@@ -143,17 +160,18 @@ Scope {
     }
     // Judged as he opens the launcher, where he'd meet them, and only once
     // the sessions are heard, since before that none is here and each would
-    // go: a cell left that has ended is held no more, and one whose machine
-    // can't be reached stays, said out of reach. One he went to and typed
-    // nothing in is drawn unread, which the journal says each opening, by its
-    // row and when he was there, so an hour counts those he met so.
+    // go: a cell left that has ended is held no more, which the journal says
+    // of its row (leaves), and one whose machine can't be reached stays, said
+    // out of reach. One he went to and typed nothing in is drawn unread,
+    // which the journal says each opening, by its row and when he was there,
+    // so an hour counts those he met so.
     function judged() {
         if (!Sessions.heard)
             return;
         typed();
         if (cells && Date.now() - keysSince >= ForYouKeys.STAYED)
             seen();
-        keep(StartsLeft.standing(held, sessions()));
+        leaves(StartsLeft.standing(held, sessions()), "ended");
         const out = StartsLeft.away(held, sessions());
         if (JSON.stringify(out) !== JSON.stringify(away))
             away = out;
@@ -216,7 +234,8 @@ Scope {
     // so at its side, in the muted ink a cell out of reach wears. d clears it
     // from what's kept too, so one that can never be told ended goes at his word.
     function leftRow(one, out, there) {
-        const clear = clears(`started:${one.address}`, () => root.visited(one.address), one);
+        const clear = clears(`started:${one.address}`,
+            () => root.visited(one.address, "row"), one);
         const goes = agents.thing({
             key: "verb:agent:switch",
             verb: Words.verb("verb:agent:switch"),
@@ -263,7 +282,14 @@ Scope {
     // since is said gone, as a Go To that finds nobody is (Launcher.qml's
     // toldGone), and held no more: a press must never do nothing.
     function goToLeft(one) {
-        if (agents.goToFor(one.address) !== null)
+        returning = one.address;
+        let went = false;
+        try {
+            went = agents.goToFor(one.address) !== null;
+        } finally {
+            returning = "";
+        }
+        if (went)
             return;
         const end = StartsLeft.unfound(one, sessions(), Sessions.heard);
         if (end !== "gone") {
@@ -272,7 +298,7 @@ Scope {
             return;
         }
         agents.launcher?.toldGone?.();
-        visited(one.address);
+        visited(one.address, "row");
     }
     // Starts `one` again, a start that failed, from its row (failedRow): forgotten as
     // made unless it may have started (StartsLeft.forgets), so his Return there starts
@@ -391,7 +417,7 @@ Scope {
         StartsLeft.held(held).filter(each => those.includes(each.one.address)).forEach(each => {
             console.info("Now: read by a line he typed in its own window: "
                 + `${Presented.quoted(each.key)} typed ${When.clock(spoke(each.one.address))}`);
-            visited(each.one.address);
+            visited(each.one.address, "typed");
         });
     }
     Connections {
@@ -432,7 +458,9 @@ Scope {
     // Another shell wrote the file, as the one a switch hands over from does
     // while this one stands held beside it, and this one to it: what it says
     // is taken, unless a write of this shell's is going or owed, which is the
-    // later word, or it says no list, as a file caught half made would.
+    // later word, or it says no list, as a file caught half made would. The
+    // file is read again and waited for (its blockAllReads), so what's taken
+    // is what this change left and not the text from before it.
     function followed() {
         if (Kept.owedAtStop(keeping))
             return;
@@ -449,6 +477,10 @@ Scope {
         id: file
         path: Quickshell.statePath("agents-starts-left.json")
         blockLoading: true
+        // Every read waits for a load asked before it: blockLoading alone
+        // waits only for the first, and a read after a reload would give the
+        // text from before the change it follows.
+        blockAllReads: true
         blockWrites: false
         printErrors: false
         watchChanges: true

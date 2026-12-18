@@ -88,6 +88,7 @@ use crate::pained::{self, Pain};
 mod afar;
 pub mod answer_held;
 mod ended;
+mod given;
 mod held;
 mod left;
 mod let_by;
@@ -112,6 +113,9 @@ pub use passed::KIND as PASSED;
 // Declared apart from the list above, which several heads add a
 // line to at once: beside them it would clash with each by git.
 mod passed;
+
+// A keep that holds no ask of his, declared apart for the same reason.
+mod apart;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -380,14 +384,17 @@ pub enum Gave {
 
 /// An answer to hand the node now: the session's address, the ask the
 /// daemon's socket takes of an answer (wants.rs's `answer_of`), the
-/// record it answers, and the surface it was pressed on where that
-/// was kept with it (`by_page.rs`).
+/// record it answers, the surface it was pressed on where that
+/// was kept with it (`by_page.rs`), and what the steer that hands it
+/// says of its giving: when he gave it and the ask his row showed
+/// him (kept/given.rs), null where the keep says no time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
     pub surface: Option<&'static str>,
+    pub kept: Value,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -872,13 +879,28 @@ impl Kept {
 
     /// As `read`, with the `answers` handed back, or none.
     fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
-        let file = path.display();
         // Read whatever becomes of the asks: an answer that reached
         // nobody stands by its own file (ungiven.rs).
         let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
         ungiven.given_back(answers);
         let (passed, unread) = passed::Passed::kept_at(&path.with_file_name(passed::FILE));
         lines.extend(unread);
+        let (kept, read) = Self::read_beside(path, answers, ungiven, &passed);
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read_with`, beside the answers that reached nobody and the
+    /// passings read already, `ungiven` and `passed`: the asks alone,
+    /// with the lines of reading them.
+    fn read_beside(
+        path: &Path,
+        answers: Option<&Value>,
+        ungiven: ungiven::Ungiven,
+        passed: &passed::Passed,
+    ) -> (Self, Vec<String>) {
+        let file = path.display();
+        let mut lines = Vec::new();
         let none = |ungiven, pains| Self {
             ungiven,
             pains,
@@ -1510,7 +1532,8 @@ impl Kept {
     /// names, by the want it offers its answers under, the one an
     /// unheard line that offers none is served under (`own_words`) or
     /// the id its session knows it by (`id`), or, naming none, the
-    /// first thing he has not answered. One to a thing beside the
+    /// first thing he has not answered, with that thing's start and
+    /// sum as his row showed them (kept/given.rs). One to a thing beside the
     /// first is kept as that thing alone (`beside_of`), in place of
     /// what said his answer to it was lost with a daemon. False where
     /// no such thing is kept, or it is answered already.
@@ -1541,6 +1564,11 @@ impl Kept {
         let Some(thing) = thing.filter(|thing| !held(thing)) else {
             return false;
         };
+        let mut kept = answer.clone();
+        kept["at"] = json!(now_ms);
+        // What his row showed him goes with it (kept/given.rs): the
+        // record is the one its session says again by the handing.
+        given::showed(&mut kept, thing);
         let made = (!std::ptr::eq(thing, record)).then(|| beside_of(record, thing));
         let at = made.map_or(top, |made| {
             let lost =
@@ -1550,8 +1578,6 @@ impl Kept {
                 self.asks.len() - 1
             })
         });
-        let mut kept = answer.clone();
-        kept["at"] = json!(now_ms);
         let one = &mut self.asks[at];
         one.answer = Some(kept);
         one.taken = false;
@@ -1781,7 +1807,8 @@ impl Kept {
     /// which asking they answer as it does a line typed now. That
     /// answer names the handing's talk as any does (turned.rs): a
     /// session whose harness reads no earlier asking turns it back,
-    /// and by the talk his words come back on the ask.
+    /// and by the talk his words come back on the ask. Each is handed
+    /// with what its steer says of when he gave it (kept/given.rs).
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -1821,6 +1848,7 @@ impl Kept {
                     ask,
                     record: one.record.clone(),
                     surface: by_page::kept_on(answer),
+                    kept: given::said(answer),
                 })
             })
             .collect()

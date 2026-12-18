@@ -1,13 +1,14 @@
 # shellcheck shell=bash
 # Starts the shell's word on whether Joel is away (away.qml, in the account's
-# shell folder) on the niri tests/lib/nested-niri.sh runs, six times over,
+# shell folder) on the niri tests/lib/nested-niri.sh runs, nine times over,
 # each from what the shell before it left in the runtime folder: its last
 # word, kept past its end, and whether someone is marked at the machine.
 # Nothing types here, so each start's first second passes with no key, and
-# the one key this asks for comes at Away's own door (away.qml): that the
+# the keys this asks for come at Away's own door (away.qml): that the
 # compositor tells of a key stays the desktop's to show (docs/testing.md,
 # The Desktop on niri). Each start is read once the shell has said two seconds
-# passed with no key, which comes after its own look at the first. Over the
+# passed with no key, which comes after its own look at the first, but for
+# three read as soon as they have loaded, for a shell's first word. Over the
 # last two starts something comes to keep the screen awake, which is no
 # key: over one that started with him away, and over one that said him
 # away itself. The check's shell stands that in and says once the
@@ -41,14 +42,21 @@ ended() {
 }
 trap ended EXIT
 
-# Starts a shell logging to a file of its own, and waits until its first
-# look is done: `started <name>`. What the caller sets before it reaches
-# the shell, as AWAY_CHECK_SOON does.
-started() {
+# Starts a shell logging to a file of its own, and waits only until it has
+# loaded, its first word written and its first second not yet looked at:
+# `begun <name>`. What the caller sets before it reaches the shell, as
+# AWAY_CHECK_SOON does.
+begun() {
   said=$logs/shell-$1.log
   qs -p "$shell" > "$said" 2>&1 &
   drawing=$!
   says "Configuration Loaded"
+}
+
+# Starts a shell so, and waits until its first look is done:
+# `started <name>`.
+started() {
+  begun "$1"
   says "away check: two seconds with no key"
 }
 
@@ -106,8 +114,34 @@ says "nobody is marked at the machine"
 reads away "a shell started where the last said him away and nobody is marked there"
 ended
 
-# The word that shell kept says away to the next, but someone is marked at
-# the machine by then, as a key since would have: he's here.
+# A shell's first word is the one the shell before it left: where that said
+# him away, the mark and the word kept say away as the shell loads, before
+# its first second is looked at, and not "here" until then. So a shell that
+# ends inside its first second, as one a switch starts twice over does,
+# leaves away to the next, which nobody marked at the machine leaves away
+# still.
+begun first-word
+reads away "a shell just loaded where the last said him away"
+ended
+begun twice-over
+reads away "a shell just loaded where the one before it ended inside its first second"
+says "away check: two seconds with no key"
+says "nobody is marked at the machine"
+reads away "a shell started after one that ended inside its first second"
+ended
+
+# A key inside that first second is his all the same: he's here from it,
+# and the journal is told, as it is of any key that ends his being away.
+begun keyed
+asked key
+says "away: a key, so Joel is here again"
+reads here "a shell started where the last said him away, at a key inside its first second"
+ended
+
+# The word that shell kept says here to the next. Where the last said away
+# but someone is marked at the machine by then, as a key since would have,
+# he's here.
+printf 'away\n' > "$kept"
 touch "$someone"
 started marked
 says "someone is marked at the machine"

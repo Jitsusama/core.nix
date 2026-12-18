@@ -22,8 +22,10 @@ use crate::holds;
 use crate::running;
 use crate::state::{State, now, short};
 use crate::subtests;
+use crate::watch::vouched::{self, Made};
 use crate::watch::{
-    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, untaken,
+    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, unasked,
+    untaken,
 };
 
 /// What the net's changed-checks runs ask, so a builder lets them ahead of
@@ -600,21 +602,30 @@ impl Real {
                 ),
             );
         }
-        let (_, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
+        let (main, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
         drop(moving);
-        self.pull(branch, title, body, &sha)
+        // The one commit the net's own yes is written on: this land cut
+        // it, checked it and pushed it, and none comes from elsewhere.
+        let made = Made {
+            branch: branch.to_owned(),
+            sha,
+            main,
+        };
+        self.pull(title, body, &made)
     }
 }
 
 impl Real {
-    /// Open a PR for `branch`, or take up the one already open for it, and
-    /// merge it at `sha`. On 10 November GitHub refused the net's merge of
-    /// a quarantine a moment after its push, saying the head had moved, and
-    /// the PR it left open made every later land of that test fail at
-    /// opening one.
-    fn pull(&self, branch: &str, title: &str, body: &str, sha: &str) -> Result<Merged, String> {
+    /// Open a PR for the branch of `made`, or take up the one already
+    /// open for it, and merge it at its commit, the net's own yes written
+    /// there first (`watch/vouched.rs`). On 10 November GitHub refused the
+    /// net's merge of a quarantine a moment after its push, saying the
+    /// head had moved, and the PR it left open made every later land of
+    /// that test fail at opening one.
+    fn pull(&self, title: &str, body: &str, made: &Made) -> Result<Merged, String> {
         let slug = self.slug();
-        let made = run(Command::new("gh").args([
+        let branch = made.branch.as_str();
+        let opened = run(Command::new("gh").args([
             "pr",
             "create",
             "--repo",
@@ -628,9 +639,9 @@ impl Real {
             "--body",
             body,
         ]));
-        let pr = match made {
-            Ok(made) => {
-                pr_named(&made).ok_or_else(|| format!("gh made a PR it didn't name: {made}"))?
+        let pr = match opened {
+            Ok(link) => {
+                pr_named(&link).ok_or_else(|| format!("gh made a PR it didn't name: {link}"))?
             }
             Err(why) => {
                 let pr = open_already(&why).ok_or(why)?;
@@ -651,32 +662,17 @@ impl Real {
                 pr
             }
         };
-        let merge = || {
-            run(Command::new("gh").args([
-                "pr",
-                "merge",
-                &pr.to_string(),
-                "--repo",
-                &slug,
-                "--merge",
-                "--match-head-commit",
-                sha,
-            ]))
+        // The yes's write is given the twenty seconds `ready`'s is; the
+        // merge is waited on, as it was.
+        let gh = |asked: &[&str]| match asked.first() {
+            Some(&"api") => crate::pulls::gh_within(20, asked),
+            _ => run(Command::new("gh").args(asked)),
         };
-        let mut merging = merge();
-        for _ in 0..3 {
-            match &merging {
-                Err(why) if head_not_seen(why) => {
-                    // GitHub takes a few seconds to see a push as the PR's
-                    // head, and the merge names that head, so it's asked
-                    // again after a pause rather than at once.
-                    std::thread::sleep(Duration::from_secs(10));
-                    merging = merge();
-                }
-                _ => break,
-            }
-        }
-        merging.map_err(|why| refused(pr, &why))?;
+        // GitHub takes a few seconds to see a push as the PR's head, and
+        // the merge names that head, so it's asked again after a pause
+        // rather than at once.
+        let pause = || std::thread::sleep(Duration::from_secs(10));
+        vouched::merged(&slug, pr, made, &gh, &pause).map_err(|why| refused(pr, &why))?;
         Ok(Merged { pr })
     }
 }
@@ -768,12 +764,6 @@ fn refused(pr: u64, why: &str) -> String {
     format!("#{pr} is open but didn't merge: {why}")
 }
 
-/// Whether GitHub refused a merge only because it hadn't yet seen the
-/// pushed commit as the PR's head.
-fn head_not_seen(why: &str) -> bool {
-    why.contains("Head branch was modified")
-}
-
 /// Whether a build's log says its builder couldn't fetch the commit's own
 /// source, as when GitHub answered 503 to every builder at 06:38 on
 /// 8 November, and the net called a test it never ran flaky.
@@ -832,10 +822,11 @@ pub const FAILED_BUILDS: [&str; 4] = [
 /// How a landing's changed-checks run that ended `code`, saying `said` in
 /// its own part of `log`, failed without checking everything, which its
 /// words then say: no builder took it, or the store here shut one of
-/// its builds out. Unlike one check's run, a failure beside a refusal
-/// doesn't outrank it: changed-checks builds several at once, and the
-/// change lands when every failure it names was failing before, which a
-/// build that never ran can't be asked.
+/// its builds out or had no daemon at its socket. Unlike one check's
+/// run, a failure beside a refusal doesn't outrank it: changed-checks
+/// builds several at once, and the change lands when every failure it
+/// names was failing before, which a build that never ran can't be
+/// asked.
 fn unchecked(
     code: Option<i32>,
     said: impl IntoIterator<Item = impl AsRef<str>>,
@@ -844,16 +835,21 @@ fn unchecked(
     if untaken(code) {
         return Some(format!("{UNCHECKED}, {}", log.display()));
     }
-    let shut = code != Some(0)
-        && said
-            .into_iter()
-            .any(|line| shut_out(line.as_ref().trim_start()));
-    shut.then(|| {
-        format!(
-            "{UNCHECKED}: the nix store here wouldn't take a connection, {}",
-            log.display()
-        )
-    })
+    if code == Some(0) {
+        return None;
+    }
+    let why = said.into_iter().find_map(|line| {
+        let line = line.as_ref().trim_start();
+        if unasked::names(line) {
+            Some(unasked::WHY)
+        } else {
+            shut_out(line).then_some("wouldn't take a connection")
+        }
+    })?;
+    Some(format!(
+        "{UNCHECKED}: the nix store here {why}, {}",
+        log.display()
+    ))
 }
 
 /// A log's lines, read one at a time and ended as `str::lines` ends them,
@@ -1042,7 +1038,29 @@ impl Real {
             .stderr(output)
             .spawn()
             .ok()?;
-        ended(child, &mut clock, commit, log, dropped)
+        ended(child, &mut clock, commit, log, dropped, &|run| {
+            self.rests(run, dropped);
+        })
+    }
+
+    /// Wait, for a run that ended on nix finding no daemon at its
+    /// store's socket, until the store here answers or nothing needs
+    /// the run, the net's log saying when its machine stopped
+    /// answering and when it answered again (`watch/unasked.rs`), and
+    /// a finding saying so once it has lasted long
+    /// (`watch/unwatched.rs`).
+    fn rests(&self, run: &unasked::Run<'_>, dropped: &dyn Fn() -> bool) {
+        AWAY.rested(
+            run,
+            &unasked::Asking {
+                answers: &store_answers,
+                dropped,
+                wait: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
+                now: &now,
+                say: &|what| crate::state::say_in(&self.state, what),
+                tell: &|long| crate::watch::told_away(&State::at(self.state.clone()), long),
+            },
+        );
     }
 
     /// Compare a Mac's checks at `commit` against `base` into `log`, as a
@@ -1103,7 +1121,9 @@ impl Real {
             Ok(child) => child,
             Err(why) => return unstarted(format!("nix-offload: {why}")),
         };
-        let code = ended(child, &mut clock, commit, log, dropped);
+        let code = ended(child, &mut clock, commit, log, dropped, &|run| {
+            self.rests(run, dropped);
+        });
         mac_ended(code, &mut clock, log)
     }
 }
@@ -1337,6 +1357,7 @@ fn ended(
     commit: &str,
     log: &Path,
     dropped: &dyn Fn() -> bool,
+    rests: &dyn Fn(&unasked::Run<'_>),
 ) -> Option<i32> {
     loop {
         match child.try_wait() {
@@ -1358,6 +1379,16 @@ fn ended(
                         commit.get(..12).unwrap_or(commit),
                         log.display()
                     );
+                    // Where no daemon answered, the next run ends the
+                    // same until one does, so this one waits for it
+                    // before it is sent again.
+                    if let Some(line) = unasked::said(lines_since(log, from)) {
+                        rests(&unasked::Run {
+                            line: &line,
+                            commit,
+                            log,
+                        });
+                    }
                     return Some(UNSENT);
                 }
                 return status.code();
@@ -2060,6 +2091,44 @@ fn kept_drv(
     Ok(drv)
 }
 
+/// The outage the net's machine is in, where it can't ask nix: one
+/// for every run, so it is said once however many wait on it.
+static AWAY: unasked::Away = unasked::Away::new();
+
+/// How long `nix store info` may take to answer before it is read as
+/// no answer: a socket that takes a connection and says nothing is no
+/// store to build with.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
+
+/// Whether the nix store on this machine answers, asked as
+/// `nix store info` asks it, of the store the net's builds ask.
+fn store_answers() -> bool {
+    let asked = Command::new("nix")
+        .args(["store", "info"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    // A nix that can't be started answers nothing.
+    let Ok(mut asked) = asked else {
+        return false;
+    };
+    let began = Instant::now();
+    loop {
+        match asked.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if began.elapsed() < ANSWERS_WITHIN => {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            _ => {
+                let _ = asked.kill();
+                let _ = asked.wait();
+                return false;
+            }
+        }
+    }
+}
+
 /// Run a command, giving what it printed, trimmed, or what it said wrong.
 fn run(command: &mut Command) -> Result<String, String> {
     let ran = command
@@ -2159,21 +2228,6 @@ mod tests {
             pr_named("https://github.com/someone/core.nix/pull/2952\n"),
             Some(2952),
             "the PR gh opened wasn't read from its link"
-        );
-    }
-
-    #[test]
-    fn a_merge_github_refused_before_seeing_the_push_is_asked_again() {
-        assert!(
-            head_not_seen(
-                "gh failed: GraphQL: Head branch was modified. Review and try the merge again. \
-                 (mergePullRequest)"
-            ),
-            "GitHub's lag after a push wasn't seen as one"
-        );
-        assert!(
-            !head_not_seen("gh failed: GraphQL: Base branch was modified. (mergePullRequest)"),
-            "a moved main, which the net lands onto afresh, was asked again"
         );
     }
 
@@ -2355,6 +2409,19 @@ mod tests {
             None,
             "checks that passed were read as never run"
         );
+        let away = "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+                    Connection refused";
+        assert_eq!(
+            (tried(Some(1), away), tried(Some(0), away)),
+            (
+                Some(format!(
+                    "{UNCHECKED}: the nix store here couldn't be reached at its socket, land.log"
+                )),
+                None
+            ),
+            "a landing's checks that found no daemon at the store's socket were read as \
+             run, or ones that passed as never run"
+        );
     }
 
     #[test]
@@ -2363,6 +2430,8 @@ mod tests {
         fs::create_dir_all(&dir).expect("the test's folder is made");
         let log = dir.join("log");
         let commit = "df45383375c37fbbfb1cee0afa8943ff123e4ac6";
+        // Nix's line of each run that was made to wait for nix's answer.
+        let rested = std::cell::RefCell::new(Vec::new());
         // The sends before it wrote `before` to the log, and the run that
         // exits `code` writes `ours` after it.
         let ending = |before: &str, ours: &str, code: u8| {
@@ -2378,7 +2447,9 @@ mod tests {
             written.expect("the run's part is written");
             // Waited for here, so `ended` finds it ended at its first look.
             child.wait().expect("sh ends");
-            ended(child, &mut clock, commit, &log, &|| false)
+            ended(child, &mut clock, commit, &log, &|| false, &|run| {
+                rested.borrow_mut().push(run.line.to_owned());
+            })
         };
         let shut = format!("{SHUT}\n");
         let failed = "a-check> assertion failed\n\
@@ -2424,6 +2495,26 @@ mod tests {
             ending("", &fetch, 1),
             Some(UNSENT),
             "a run whose builder couldn't fetch the source was read as the check failing"
+        );
+        assert_eq!(
+            rested.take(),
+            Vec::<String>::new(),
+            "a run the store shut out, or one that built, waited for nix to answer"
+        );
+        // Nix's own last line of 52 runs on 18 December, word for word.
+        let away = "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+                    Connection refused";
+        assert_eq!(
+            (
+                ending("", &format!("{away}\n"), 1),
+                ending(&format!("{away}\n"), failed, 1),
+                ending("", &format!("{away}\n{failed}"), 1),
+                rested.take(),
+            ),
+            (Some(UNSENT), Some(1), Some(1), vec![away.to_owned()]),
+            "a run that ended on nix finding no daemon at its socket was read as the \
+             check failing or didn't wait for nix, or a check that failed after or \
+             beside one was sent again or waited"
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -4062,7 +4153,7 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         });
         assert!(written, "the sleep's pid was written");
         let mut clock = Clock::new(&log, Instant::now());
-        assert_eq!(ended(child, &mut clock, "c", &log, &|| true), None);
+        assert_eq!(ended(child, &mut clock, "c", &log, &|| true, &|_| {}), None);
         let sleep = fs::read_to_string(&pid).unwrap();
         let state = || fs::read_to_string(format!("/proc/{}/stat", sleep.trim())).ok();
         let stopped = (0..1500).any(|_| {

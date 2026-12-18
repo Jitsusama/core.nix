@@ -71,10 +71,22 @@ folder for each thing asked.
   that dialled hands the other end's ask to its own node, naming
   that end as the window's machine, for no worker and only by words
   shaped as a machine's name, a hold's id and a window's token.
+- `lay_ahead.rs`: a pass ahead asked laid over a link, both
+  halves. The frame, the asking of the machine a session will land
+  on with no bound on the wait, the handing of the other end's ask
+  to this machine's node only over a link something proved and of
+  names within their bounds, and what an asker is told of an end or
+  a link from before the ask.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
   none.
+- `marks.rs`: the turns in which an end makes the marks that
+  arrivals and lanes the other end asks are let on. Four are made
+  at once and each asked meanwhile waits its turn, however many
+  wait; one is refused untried only where the marks made since it
+  was asked each found this machine's gifts stuck, and the words
+  that say so are here.
 - `measured.rs`: the measure of its machine a node's links share.
   A measure one link took at a keep, or as the node said a move,
   stands fifteen seconds for every link the node keeps in its own

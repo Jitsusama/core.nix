@@ -77,8 +77,9 @@ function lookNamed(look) {
     return String(look.id).startsWith(WANT_LOOK) ? name : named(name, look, lookSaid);
 }
 
-// When a notice came and was last raised, as one of Lately's is the same
-// notice by (ForYouGone.js's noticeNamed).
+// When a notice came and was last raised, which a notice is the same
+// notice by: one said again in place and not raised is itself, and one
+// raised again, or given its id again by a store begun afresh, is new.
 function noticeSaid(notice) {
     return `${notice.at ?? ""} ${notice.raisedAt ?? ""}`;
 }
@@ -92,26 +93,6 @@ function noticeNamed(notice) {
 // name kept before names were stamped does, and a link to a look.
 function unstamped(name) {
     return String(name).replace(STAMPED, "");
-}
-
-function isStamped(name) {
-    return STAMPED.test(String(name));
-}
-
-// The kept names `then` with each one kept before names were stamped
-// given the stamp its thing has now, `listed` the names a whole read of
-// its source lists: from then a change to it is one. Until then such a
-// name stands for its thing whatever it says (thereIn), as it did. The
-// same list where none is to stamp.
-function restamped(then, listed) {
-    const now = Object.create(null);
-    for (const name of listed) {
-        if (isStamped(name)) {
-            now[unstamped(name)] = name;
-        }
-    }
-    const next = then.map(kept => (!isStamped(kept) && kept in now ? now[kept] : kept));
-    return next.some((kept, at) => kept !== then[at]) ? next : then;
 }
 
 const WANT = "want:";
@@ -314,17 +295,6 @@ function livesOn(record) {
 // share one and neither shares the first's.
 function besideKey(address, one) {
     return `on:waiting:want:${address}:${one.wants ?? ""}@${one.since ?? ""}`;
-}
-
-// What says whether a name is among `names` as the same thing: by its
-// name without the stamp of what it says, so one thing said anew takes
-// the place of what was kept of it.
-function among(names) {
-    const cells = Object.create(null);
-    for (const one of names) {
-        cells[unstamped(one)] = true;
-    }
-    return name => cells[unstamped(name)] === true;
 }
 
 // What says whether a name was among `then`, those a row held as he

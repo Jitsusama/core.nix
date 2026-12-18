@@ -204,14 +204,11 @@ function older(one, other) {
 // How many each menu holds, as items for a row's side, in the menus'
 // order: "3 need you \u00b7 2 important \u00b7 14 of interest", one alone
 // "1 needs you" (O3RDTN's design, ruled by VV0WMB, 2026-12-18). A menu
-// holding none is left out with its break, and Later and History are
-// never said. The first figure is the one number the bar, the tray and
-// the portal say, so it `stays` (Reading.js's keptItems): short of room
-// of interest gives way first, then important. For You's own row says
-// all three; home's Now row says the last two only while nothing needs
-// him now, since then it leads with what he acts on. `counts` holds
-// `needs`, `important` and `interest`, any left out counting none;
-// `said` holds the words.
+// holding none is left out, and Later and History are never said. The
+// first figure is the one number the bar, the tray and the portal say,
+// so it `stays` (Reading.js's keptItems): short of room of interest
+// gives way first, then important. `counts` holds `needs`, `important`
+// and `interest`, any left out counting none; `said` holds the words.
 function menusRun(counts, said) {
     const held = menu => Number(counts?.[menu] ?? 0);
     return [["needs", held("needs") === 1 ? "needsYou" : "needYou", 3],

@@ -259,5 +259,14 @@
   journal says how many were shown as a row and how
   many he cleared, no line of the shell's holding a word of what he answered; and one the
   daemon marks as sent says it may not have arrived, on its row and in its drawer, and
-  nowhere that it reached nobody
+  nowhere that it reached nobody; and an answer of his that the agents daemon kept and gave
+  to the same ask once its session raised it again is a row of its own in History, made of
+  the daemon's record alone and placed by when it was used, saying whose ask, what was
+  asked, when it was used and what he answered when, led by that the act may have run
+  twice where the record says an earlier giving was taken unread, its drawer the ask
+  whole, his answer, both moments to the second and why it was used; History's count and
+  its drawer's own line hold it, and the tray, every other count, home's row, the letters
+  and every menu before History stand as they did; inside is Go To only while its session
+  has a window or is parked, with the door to its cell, and nothing that clears it; and
+  the journal says how many History holds and of how many the act may have run twice
 ''

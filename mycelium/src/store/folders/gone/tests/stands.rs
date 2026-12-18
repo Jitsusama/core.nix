@@ -28,7 +28,7 @@ fn steps(store: &Folders) -> Vec<(String, Value)> {
     settled();
     let gone = store.let_go();
     gone.into_iter()
-        .map(|one| (one.presence.session, one.presence.body["step"].clone()))
+        .map(|one| (one.session, one.written.read()["step"].clone()))
         .collect()
 }
 

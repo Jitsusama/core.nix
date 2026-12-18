@@ -25,6 +25,7 @@ import {
 
 export const NAME = "abc123-1205082752-3b885b54";
 export const NOW = Date.parse("2026-12-19T09:00:00Z");
+export const DAY = 24 * 60 * 60 * 1000;
 export const NOTE = {
 	stood: `/room/trees/${NAME}`,
 	machine: "kestrel",

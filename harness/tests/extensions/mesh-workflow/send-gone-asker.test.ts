@@ -8,7 +8,10 @@
  * day, once minutes after the cell had sealed its hypha and ended. The
  * sender couldn't tell an end from a machine gone quiet or a session
  * carried elsewhere, and its words were gone. An answer is refused
- * only where a record says the cell ended (send-kept.test.ts).
+ * only where a record says the cell ended (send-kept.test.ts), and
+ * then an fyi or finding goes on by itself to whoever holds the cell's
+ * work (finding-goes-on.test.ts): what is refused, and said so, is a
+ * question.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -52,15 +55,15 @@ function answersTo(id: string) {
 }
 
 /**
- * A session here answering that question: the question's id, and what
- * the session is told of its answer.
+ * A session here answering that question with an `intent` message:
+ * the question's id, and what the session is told of its answer.
  */
-async function answered(now: number) {
+async function answered(now: number, intent = "fyi") {
 	const { tools } = await startSession();
 	const id = asked(now);
 	const answer = await tools
 		.get("mesh_send")
-		?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		?.execute("call-1", { intent, text: "yes", re: id });
 	return { id, text: answer?.content[0]?.text };
 }
 
@@ -68,13 +71,30 @@ const WAY_BY_NEED =
 	"mesh_send to need, with about saying what the send is about, finds the live cell that works on it.";
 
 describe("an answer to an asker a node let go from a linked machine", () => {
+	it("goes on as an fyi to the cell its hypha's record names as asking for it", async () => {
+		const now = Date.now();
+		hypha("QEST-20261217-ZQ7K2M", { status: "concluded", asker: "XP2B6K" });
+		letGo(now, { ended: new Date(now - 6 * 60 * 1000).toISOString() });
+		peer("s-asker", ["XP2B6K"], []);
+
+		const { id, text } = await answered(now);
+
+		expect(text).toContain(
+			"Not written to ZQ7K2M: osprey, the machine ZQ7K2M was last on, said at ",
+		);
+		expect(text).toContain(
+			"This fyi went on by itself to XP2B6K, which its hypha's record names as the cell that asked for it. Sent as",
+		);
+		expect(answersTo(id)).toEqual([["@XP2B6K"]]);
+	});
+
 	it("says the end its session said, when and on which machine, its hypha sealed and who asked for it", async () => {
 		const now = Date.now();
 		const ended = new Date(now - 6 * 60 * 1000).toISOString();
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded", asker: "XP2B6K" });
 		letGo(now, { ended });
 
-		const { id, text } = await answered(now);
+		const { id, text } = await answered(now, "question");
 
 		expect(text).toContain(
 			`Not sent: osprey, the machine ZQ7K2M was last on, said at ${clock({ at: ended })} that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and ${WAY_BY_NEED} Its hypha's record names XP2B6K as the cell that asked for it: send it there where it is that cell's to have.`,
@@ -87,7 +107,7 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		hypha("QEST-20261217-ZQ7K2M");
 		letGo(now, { ended: new Date(now - 6 * 60 * 1000).toISOString() });
 
-		const { text } = await answered(now);
+		const { text } = await answered(now, "question");
 
 		expect(text).toContain(
 			"that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it:",
@@ -101,7 +121,7 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 			startedByAs: "XP2B6K",
 		});
 
-		const { text } = await answered(now);
+		const { text } = await answered(now, "question");
 
 		expect(text).toContain(
 			`its cell ended. No hypha's record here is its own: ${WAY_BY_NEED} Its machine's node names XP2B6K as the cell that started it: send it there where it is that cell's to have.`,
@@ -145,7 +165,7 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded" });
 		letGo(now, { unreachableSince: now - 6 * 60 * 1000 });
 
-		const { id, text } = await answered(now);
+		const { id, text } = await answered(now, "question");
 
 		expect(text).toContain(
 			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended.",

@@ -34,9 +34,7 @@
 //! in one sentence that reads the same whatever this machine holds;
 //! why goes to its log alone.
 
-use std::sync::Arc;
-
-use super::starting::MARKS_IN_HAND;
+use super::marks;
 use crate::link::{End, hyphae};
 use crate::share::exchange::{Exchange, Marking, OnNoWord, Places};
 use crate::store::Store;
@@ -116,32 +114,19 @@ impl<S: Store> End<S> {
     /// Makes `marking`, the mark a lane of `quest` is let on, and then
     /// hands `start` to this machine's node, away from this link's
     /// own work, among the marks an end makes of arrivals and in
-    /// their turns ([`Self::hand_on`], [`MARKS_IN_HAND`]): the mark
+    /// their turns ([`Self::hand_on`], [`marks::Turns`]): the mark
     /// is made holding this machine's gifts, which may be another's
     /// for as long as a person's word waits on them. One that can't
-    /// be made, or that finds as many in hand as this end keeps,
-    /// refuses the lane as one never handed on.
+    /// be made, or whose turn comes behind marks that found the
+    /// gifts stuck, refuses the lane as one never handed on.
     fn hand_on_given(&self, ask: u64, start: Start, quest: String, marking: Marking) {
-        let Ok(place) = Arc::clone(&self.marks_in_hand).try_acquire_owned() else {
-            let waiting = format!(
-                "{MARKS_IN_HAND} starts {} asked already wait for their marks here, as many \
-                 as this end keeps in hand",
-                self.other
-            );
-            return self.refuse_given(ask, &quest, &waiting);
-        };
-        let (handing, turns) = (self.handing(), Arc::clone(&self.marks));
+        let (handing, turn) = (self.handing(), self.marks.asked());
         let refusing = self.refusing_given(ask, &quest);
         let machine = self.other.clone();
         tokio::spawn(async move {
             // Its turn comes as an earlier mark is made or refused.
-            let turn = turns.acquire_owned().await;
-            let marked = tokio::task::spawn_blocking(move || marking.make()).await;
-            drop((turn, place));
-            let marked = match marked {
-                Ok(marked) => marked.map_err(|error| error.to_string()),
-                Err(stopped) => Err(format!("the marking stopped: {stopped}")),
-            };
+            let untried = || marks::stuck_ahead(&machine);
+            let marked = turn.makes(marking, untried).await;
             match marked {
                 Ok(()) => {
                     said!(

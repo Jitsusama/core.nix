@@ -30,9 +30,10 @@ import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 
 /**
  * How long a notice waits to hear that the session's inboxes were
- * first read. The steerer takes them three seconds into a start and
- * reads each off the thread; five times that allows for a loaded
- * machine's disk, and past it the mesh is taken not to have started.
+ * first read. The steerer takes them once every extension has
+ * started, or behind pi's first prompt where one is on its way, and
+ * reads each off the thread; this allows for a loaded machine's
+ * start and disk, and past it the mesh is taken not to have started.
  */
 export const NODES_WORD_WAIT_MS = 15_000;
 

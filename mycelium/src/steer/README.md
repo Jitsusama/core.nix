@@ -6,7 +6,9 @@ The parts of `../steer.rs` kept apart from it:
   that carry only when they were asked and who asks, a park and an
   again, which asks a session to begin again on its own conversation.
 - `answering.rs`: what a steer says only of an answer, which is what
-  it answers, what it gives, and which showing of that it names.
+  it answers, what it gives, and which showing of that it names, and
+  what it says of an answer kept and handed later: when the person
+  gave it and which ask it answered.
 - `asked.rs`: who asked a steer, which is what its own words claim
   of it and what the node lays on its line once it proved it: which
   of the person's surfaces asked, and that the person typed its

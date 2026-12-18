@@ -193,8 +193,8 @@ function nodeSaysFailed(): void {
 }
 
 // Each case is given 30 s, so one that hangs says so soon: a session
-// first looks at its inbox three seconds after it starts, as it does
-// for a person, and each of its two waits below may take its ten.
+// first looks at its inbox as its start ends, as it does for a
+// person, and each of its two waits below may take its ten.
 describe("a session its own mesh carried, whose close failed and whose node then said the carry failed", () => {
 	it("takes its node's next order where an order carried it", async () => {
 		const one = await carriedSession();

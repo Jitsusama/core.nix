@@ -19,7 +19,7 @@
  * (`withCallSignal`), since a provider built once reads that rather
  * than an argument. Durable aborts a review call's signal as that call
  * ends (host/engine/hosted-conversation.ts), which for a handed-off
- * call is at the minute; under it, a World cut a round began before
+ * call is at the minute; under it, a heavy checkout's cut a round began before
  * then died with SIGTERM about a minute in, four times on 24 November.
  * A command aborted now names its signal's reason, so a stop from
  * anywhere else reads apart. With no host, or nested, the call never
@@ -58,7 +58,12 @@ import {
 } from "../internal/secrets/secrets.ts";
 import { count, verb } from "../ui/count.ts";
 import { firstText } from "../ui/tool-result.ts";
-import { findJobHost, type Job, type JobCarry } from "./host.ts";
+import {
+	findJobHost,
+	type Job,
+	type JobCarry,
+	type JobOutcome,
+} from "./host.ts";
 import { onMoveAsked } from "./move-above.ts";
 import { onSteered, steerWaiting } from "./steer.ts";
 
@@ -112,6 +117,24 @@ const HAND_OFF_LINES = 20;
 
 /** Lines of output the finished job says before pointing at the rest. */
 export const FINISHED_LINES = 40;
+
+/**
+ * The most characters a finished job's summary runs to, its status line
+ * and the line naming its file among them: short of the 4,000 a job
+ * host says of one (job-workflow's `MAX_SUMMARY_CHARS`), with room for
+ * the word a failed one opens on, so the host cuts nothing off it. The
+ * line naming the file is a summary's last, and forty long lines ran
+ * past the host's bound, which then cut that line off: on 18 December
+ * 2026 one machine counted five sessions in a day whose command ended
+ * so, each left with neither the end of its output nor the file's name.
+ */
+export const FINISHED_CHARS = 3_600;
+
+/**
+ * The most of a finished job's output kept for a read after its end
+ * (`said` on its outcome): as much as the jobs tool's read says at most.
+ */
+export const SAID_CHARS = 8_000;
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -449,7 +472,7 @@ export function finishWhenSettled<T>(
 				return;
 			}
 			job.finish({
-				summary: finishedSummary(label, status, saidBy(result), fileName, keep),
+				...finishedOutcome(label, status, saidBy(result), fileName, keep),
 				...(result.isError ? { failed: true } : {}),
 			});
 		},
@@ -478,7 +501,7 @@ export function finishWhenSettled<T>(
 				return;
 			}
 			job.finish({
-				summary: finishedSummary(label, status, said, fileName, keep),
+				...finishedOutcome(label, status, said, fileName, keep),
 				failed: true,
 			});
 		},
@@ -632,25 +655,65 @@ function saidBy(result: AgentToolResult<unknown>): string {
 }
 
 /**
- * What the job says once the work has ended: its status, its last lines,
- * and where the rest is kept when there's more. A job carried to another
- * process by a move says its end there in the same words.
+ * How pi's text names the file it saved a cut output to, in the trailer
+ * it ends one with: `[Showing lines 1-2000 of 9000. Full output: <path>]`.
+ * Only that shape is pi's word: a command that prints `Full output: `
+ * itself, as a test of this module does, names no file of its own.
  */
-export function finishedSummary(
+const NAMED_BY_PI = /\[Showing [^\]\n]*Full output: ([^\]\n]+)\]/g;
+
+/**
+ * The last `most` characters of `text`, as a string of its own: a slice
+ * holds the whole string it was cut from in memory for as long as it is
+ * kept, and what a job said is kept past its end.
+ */
+function endOf(text: string, most: number): string {
+	if (text.length <= most) return text;
+	return Buffer.from(text.slice(-most)).toString();
+}
+
+/** `text` within `most` characters, cut from the front and saying so. */
+function endWithin(text: string, most: number): string {
+	if (text.length <= most) return text;
+	const mark = (kept: number) => `[cut to its last ${kept} characters]`;
+	const kept = Math.max(0, most - mark(most).length - 1);
+	return `${mark(kept)}\n${endOf(text, kept)}`;
+}
+
+/**
+ * What the job says once the work has ended: its status, its last
+ * lines, and where all of it is kept when that leaves any out, whether
+ * by their count or by their length. The whole runs to `FINISHED_CHARS`
+ * at most, the lines cut from the front to fit, so the status opens it
+ * and the file's name ends it whatever the output held. With it goes
+ * what the work said, for a read after its end. A job carried to
+ * another process by a move says its end there in the same words.
+ */
+export function finishedOutcome(
 	label: string,
 	status: string,
 	output: string,
 	fileName: string,
 	keep: (name: string, text: string) => string,
-): string {
-	const lines = [`\`${label}\` ${status}.`];
+): Required<Pick<JobOutcome, "summary" | "said">> {
+	const head = `\`${label}\` ${status}.`;
 	const trimmed = output.replace(/\n+$/, "");
-	if (trimmed === "") return lines[0] ?? "";
-	const all = trimmed.split("\n");
-	lines.push(lastLines(trimmed, FINISHED_LINES));
-	// pi names its own file when it cut the output; otherwise keep it here.
-	if (all.length > FINISHED_LINES && !/Full output: /.test(trimmed)) {
-		lines.push(`Full output: ${keep(fileName, trimmed)}`);
+	if (trimmed === "") {
+		return { summary: head, said: { how: status, output: "" } };
 	}
-	return lines.join("\n");
+	const said = { how: status, output: endOf(trimmed, SAID_CHARS) };
+	const last = lastLines(trimmed, FINISHED_LINES);
+	const room = FINISHED_CHARS - head.length - 1;
+	const whole = trimmed.split("\n").length <= FINISHED_LINES;
+	if (whole && last.length <= room) {
+		return { summary: `${head}\n${last}`, said };
+	}
+	// pi names its own file when it cut the output; otherwise keep it here.
+	const kept =
+		[...trimmed.matchAll(NAMED_BY_PI)].at(-1)?.[1] ?? keep(fileName, trimmed);
+	const naming = `Full output: ${kept}`;
+	const lines = [head, endWithin(last, room - naming.length - 1)];
+	// pi's own trailer names it already, unless the cut took the trailer.
+	if (!lines.join("\n").includes(naming)) lines.push(naming);
+	return { summary: lines.join("\n"), said: { ...said, kept } };
 }

@@ -12,7 +12,7 @@ use jiff::tz::TimeZone;
 use super::measures::cited::agent_folder;
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{Measure, wifi};
-use super::today;
+use super::{reads, today};
 use crate::DAY;
 
 /// The sessions' logs, in pi's own folder.
@@ -25,7 +25,9 @@ const ORIGINS: &str = "CADENCE_ORIGINS";
 /// The hour's measures of the calls, the paths, the relay and the wifi.
 pub fn met(state_home: &Path, now: i64) -> Vec<Measure> {
     let sessions = agent_folder().map(|agent| agent.join(SESSIONS));
+    let before = reads::from_disk();
     let mut calls = sessions.map_or_else(|| calls::calls(None, now), |s| calls::hour(&s, now));
+    reads::of("the sessions' calls", before);
     let folder = state_home.join(path::FOLDER);
     let day = |at| fs::read_to_string(folder.join(format!("{}.jsonl", today(at))));
     let lines = [day(now - DAY), day(now)]

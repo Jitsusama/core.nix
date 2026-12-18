@@ -6,8 +6,10 @@
 # ask the tree's root for cache at all; that the cache of a group under
 # a floor stays while the rest is given; that nothing is asked where no
 # floor leaves enough; that a round is followed by none for ten
-# minutes; that the asking ends when whoever asked hangs up; and that an
-# account outside the administrators can't ask. A VM can't run the
+# minutes; that the asking ends when whoever asked hangs up; that an
+# account outside the administrators can't ask; and that the unit
+# finds and reads, in the kernel's own files, how long what a user
+# touches has waited for memory. A VM can't run the
 # model, so a folder of one file as large stands in for it, which the
 # tests make on the machine's own disk, with no block written: the
 # making reads only its size. The tests are summarizer-room-vm-test.py,
@@ -50,12 +52,30 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # those cases' too, and that both programs are told it that
     # check's.
     jitsusama.call-transcripts.summarizerLoadCovered = 0;
+    # And its asks are held to a wait of what a user touches that no
+    # round here comes to, a million seconds: this machine fills its
+    # memory with cache to have a room to make, so whatever alice runs
+    # may wait for it, and an asking ended for that is those cases' as
+    # well. Not 0, which minds no count: held to a most, root's unit
+    # makes no ask where it can't read every user's count on a real
+    # kernel with the rights it's left.
+    jitsusama.call-transcripts.summarizerMostWaited = 1000000000000;
+    # And alice has a count to read: the tests ask as her through su,
+    # which starts no user manager, so hers is kept running (linger,
+    # below) and runs one program, which systemd puts in her
+    # app.slice, where the kernel then keeps how long it has waited.
+    systemd.user.services.touched = {
+      description = "A program alice has open";
+      wantedBy = [ "default.target" ];
+      serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+    };
     virtualisation.memorySize = 4096;
     # Room for the files whose cache fills the machine's memory.
     virtualisation.diskSize = 8192;
     users.users.alice = {
       isNormalUser = true;
       extraGroups = [ "wheel" ];
+      linger = true;
     };
     users.users.bob.isNormalUser = true;
   };

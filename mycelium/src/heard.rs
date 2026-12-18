@@ -33,7 +33,9 @@ impl<'de> Deserialize<'de> for Plain {
 }
 
 /// The word `written` is the text of: none where it can't be read.
-fn read(written: &str) -> Option<Value> {
+/// A word this read and that was written again as text, as a value
+/// writes itself, reads here as the same word.
+pub(crate) fn read(written: &str) -> Option<Value> {
     let mut text = serde_json::Deserializer::from_str(written);
     let word = Plain::deserialize(&mut text).and_then(|word| text.end().map(|()| word));
     word.ok().map(|Plain(word)| word)
@@ -157,6 +159,23 @@ impl<'de> serde::de::Visitor<'de> for Word<'_> {
 /// the name `serde_json` keeps to itself among them.
 pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
     word_or_past(said).map(|(word, _)| word)
+}
+
+/// The string `said` hands, or else what it is, in the words a
+/// refusal names a value of another shape by. A key that takes one
+/// word or line refuses every other value by what it is, `null`
+/// among them, and each such key names the shapes alike.
+pub(crate) fn string_or_shape<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Result<String, &'static str>, D::Error> {
+    Ok(match word(said)? {
+        Value::String(said) => Ok(said),
+        Value::Null => Err("null"),
+        Value::Bool(_) => Err("a boolean"),
+        Value::Number(_) => Err("a number"),
+        Value::Array(_) => Err("a list"),
+        Value::Object(_) => Err("an object"),
+    })
 }
 
 /// [`word`], and whether the word was written and couldn't be read

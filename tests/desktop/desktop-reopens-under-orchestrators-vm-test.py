@@ -1707,12 +1707,11 @@ def typed_line_reads(desktop: Desktop, left: str, began: str, since: str) -> Non
     """Hold SPROUT's cell again as `left` had it, then type a line in its own window."""
     put = f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
     desktop.as_account(put)
-    # For You holds it again once the shell has followed its file, which it does a change
-    # late: what it reads as the file changes is the text from before (StartsLeft.qml's
-    # followed, whose reload has read nothing yet), so the file is written once more.
+    # For You holds it again at that one write: the shell follows its file as it changes,
+    # reading what the change left and not the text from before it (StartsLeft.qml's
+    # followed).
     desktop.machine.send_key("meta_l-n")
     desktop.launcher_ready()
-    desktop.as_account(put)
     desktop.step_into("Might Interest You")
     desktop.launcher_until(lambda shown: any(row.startswith("SPROUT") for row in shown["rows"]))
     # A line he types in its own window reads it: its session says when he last wrote, two

@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LeftUnread } from "../../../../../lib/internal/carry/beside-record.ts";
 import {
+	everySeatsSessions,
 	keepSeatSessions,
 	readSeatSessions,
 	seatKeepsSessions,
@@ -255,6 +256,69 @@ describe("a seat's file", () => {
 			sessions: [SEAT],
 			gone: ["old"],
 		});
+	});
+});
+
+describe("what every machine keeps beside one README", () => {
+	let questDir = "";
+
+	beforeEach(() => {
+		questDir = mkdtempSync(join(tmpdir(), "seat-sessions-"));
+	});
+
+	afterEach(() => {
+		rmSync(questDir, { recursive: true, force: true });
+	});
+
+	it("is each machine's file there, the one a session was carried on from and the one it went to", () => {
+		keepSeatSessions(questDir, { sessions: [], gone: ["seat"] }, "kestrel");
+		keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "osprey");
+		writeFileSync(
+			join(dirname(seatSessionsPath(questDir, "kestrel")), "notes.json"),
+			"{}",
+		);
+
+		expect(everySeatsSessions(questDir)).toEqual([
+			{ machine: "kestrel", sessions: [], gone: ["seat"] },
+			{ machine: "osprey", sessions: [SEAT], gone: [] },
+		]);
+	});
+
+	it("is none where the quest keeps no attachments", () => {
+		expect(everySeatsSessions(questDir)).toEqual([]);
+	});
+
+	it("is thrown as left unread where one machine's file can't be read, since it may name a session", () => {
+		keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "osprey");
+		chmodSync(seatSessionsPath(questDir, "osprey"), 0o000);
+		try {
+			expect(() => everySeatsSessions(questDir)).toThrow(LeftUnread);
+		} finally {
+			chmodSync(seatSessionsPath(questDir, "osprey"), 0o644);
+		}
+	});
+
+	it.each([
+		["is cut short", '{"sessions":'],
+		["holds text that is no record", "[]"],
+	])(
+		"is thrown as left unread where one machine's file %s, since read as naming nobody it would hide a session",
+		(_, text) => {
+			keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "kestrel");
+			writeFileSync(seatSessionsPath(questDir, "osprey"), text);
+
+			expect(() => everySeatsSessions(questDir)).toThrow(LeftUnread);
+		},
+	);
+
+	it("is thrown as left unread where one machine's file is a link, which is never read through", () => {
+		keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "kestrel");
+		symlinkSync(
+			seatSessionsPath(questDir, "kestrel"),
+			seatSessionsPath(questDir, "osprey"),
+		);
+
+		expect(() => everySeatsSessions(questDir)).toThrow(LeftUnread);
 	});
 });
 

@@ -142,7 +142,7 @@ fn begun<S: Read + Write>(
 }
 
 /// Why the Apple TV `device` broke off a session, said for Joel.
-fn broke(device: &Device, error: &io::Error) -> Failure {
+pub(super) fn broke(device: &Device, error: &io::Error) -> Failure {
     match session::refusal(error) {
         Some(reason) => Failure::new(Exit::Refused, format!("{} refused it", device.name))
             .because(format!("it said {reason:?}")),
@@ -153,7 +153,7 @@ fn broke(device: &Device, error: &io::Error) -> Failure {
 
 /// A begun session with the paired Apple TV `device`. Away from home
 /// nothing is asked, as the TV's acts ask nothing.
-fn session(network: &Network, device: &Device) -> Result<Session<TcpStream>, Failure> {
+pub(super) fn session(network: &Network, device: &Device) -> Result<Session<TcpStream>, Failure> {
     if television::off_home_now(network) {
         return Err(television::away(format!("{} can't be asked", device.name)));
     }
@@ -284,7 +284,7 @@ fn pressed<S: Read + Write>(session: &mut Session<S>, code: i64) -> io::Result<(
 /// Whether an Apple TV's answer to `FetchAttentionState` says it sleeps:
 /// its `state` is 1 asleep, 2 its screensaver, 3 awake and 4 idle
 /// (pyatv's `SystemStatus`), and none where it says another or nothing.
-fn asleep_in(answer: &Opack) -> Option<bool> {
+pub(super) fn asleep_in(answer: &Opack) -> Option<bool> {
     match answer.get("state").and_then(Opack::int)? {
         1 => Some(true),
         2..=4 => Some(false),

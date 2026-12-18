@@ -41,6 +41,7 @@ import "HeldListing.js" as HeldListing
 import "Kept.js" as Kept
 import "Ostioles.js" as Ostioles
 import "Places.js" as Places
+import "Rehearsals.js" as Rehearsals
 import "Reopening.js" as Reopening
 import "Rides.js" as Rides
 import "SessionLines.js" as SessionLines
@@ -134,7 +135,8 @@ Singleton {
         const address = (presence.addresses ?? [])[0];
         const name = named(presence);
         // What its node says it is stuck on, only where its record says so
-        // (PiSource.js's stuckSaid), as For You reads one standing not presenting.
+        // (PiSource.js's stuckSaid), as For You reads one standing not presenting,
+        // and that it was started as a rehearsal, where it says that (rehearsalSaid).
         return Object.assign({
             window: windowOf(record, kitties, opened),
             address: address,
@@ -148,7 +150,8 @@ Singleton {
             attach: record.attach ?? null,
             reachable: record.reachable ?? true,
             changed: record.changed ?? 0
-        }, record.stuck ? { stuck: record.stuck } : {});
+        }, record.stuck ? { stuck: record.stuck } : {},
+            record.rehearsal === true ? { rehearsal: true } : {});
     }
 
     // A session parked, by any address it goes by, or null.
@@ -1816,6 +1819,8 @@ Singleton {
     // [4a00987e]). With the daemon not answering, none is offered. The
     // same watch takes each session's `want`, by which the bell rings
     // (`stopped`), unpaced, since the bell means something needs Joel now.
+    // A want bearing a rehearsal's mark is never held (Rehearsals.js), so
+    // nothing below that reads the wants held meets one, and is said once.
     Daemon {
         id: reopenKind
 
@@ -1823,6 +1828,8 @@ Singleton {
         kind: ["reopen", "restoring", "to-reopen", "arrangement", "kept-places", "want"]
         watching: ({ place: "agents" })
         answersWhole: true
+        turnsAway: Rehearsals.turnedAway
+        onTurnedAway: record => root.rehearsalKeptOff(record)
         // Answering again, it hears the asks it wasn't there for.
         onTold: {
             root.wantsHeardAgain();
@@ -7303,8 +7310,12 @@ Singleton {
     // is known by the address in its name (portalNamed), in the capitals
     // every address is minted in, as the portal was given it. Any other
     // is known by the pid of the kitty drawing it, where he typed `portal`
-    // in a terminal of his own, as every join of his on 2026-12-10 began;
-    // never the sessions' kitty's, whose one pid draws every window the
+    // in a terminal of his own, as every join of his on 2026-12-10 began.
+    // The shell knows no program by a pid, so that name is given for any
+    // window whose pid niri says, a browser's among them, where it reads
+    // nothing: held to the app id kitty opens under, a kitty he starts
+    // under a class of his own would ring for the cell it shows. Never
+    // the sessions' kitty's, whose one pid draws every window the
     // launcher opens, each portal among them writing over that name, nor
     // a window opened under a session's class while that kitty's pid
     // isn't known, nor one whose pid niri doesn't say. While that pid
@@ -7351,9 +7362,12 @@ Singleton {
     // its own (SessionWindows' keysSaid): on 2026-12-11 a room's want rang
     // with his portal on its cell, every part of this road reading right
     // after, and nothing kept said which window had the keys or what its
-    // file read then. Its fields are written over, never the object, so
-    // an ask inside a pass makes nothing again.
-    readonly property var focusSaw: ({ focused: "", window: null, name: "", unread: "",
+    // file read then. The app id that window opened under is kept beside
+    // its number (`app`), so the line names a window that isn't kitty's
+    // for what it is and never says the file read for it is its portal's.
+    // Its fields are written over, never the object, so an ask inside a
+    // pass makes nothing again.
+    readonly property var focusSaw: ({ focused: "", window: null, app: "", name: "", unread: "",
         said: false, cell: "", doubt: "" })
     function focusCell() {
         const window = focusedWindow();
@@ -7363,7 +7377,7 @@ Singleton {
         const named = String(window?.opened ?? "");
         Object.assign(focusSaw, { focused: Number.isInteger(Niri.current)
             ? String(Niri.current) : "", window: window === undefined ? null : Number(window.id),
-            name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
+            app: named, name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
                 named.startsWith("pi-"), String(window?.pid ?? ""), kitty),
             said: false, cell: "", doubt: "" });
         if (name === "") {
@@ -9280,6 +9294,53 @@ Singleton {
         for (const line of SessionLines.noLongerLeftOff(back, wordsShown))
             console.info(line);
     }
+    // A want the agents daemon served bearing a rehearsal's mark, which a watch of its
+    // wants turned away, here or in Agents: said as a warning, once an ask between them
+    // (Rehearsals.js's said), since the daemon serves a rehearsal's want as no want, and
+    // a real ask wrongly marked is found by this line alone.
+    function rehearsalKeptOff(record) {
+        const line = Rehearsals.said(record, wordsShown);
+        if (line !== "")
+            console.warn(line);
+    }
+    // Whether what a session asks is left off what waits on him as a rehearsal's want
+    // (Rehearsals.js's leftOut): its node and its presence's want both say rehearsal and
+    // the daemon serves no want of it. Where the daemon serves one, it judged the session
+    // no rehearsal, and his row shows: the shell judges nothing itself.
+    function rehearses(session) {
+        return Rehearsals.leftOut(session,
+            wants[String(session?.address ?? "").toUpperCase()]);
+    }
+    // Those left off so, by address, so the journal says which asks never reached his
+    // lists and why: without it a real ask wrongly marked reads the same as one never
+    // asked. Until the daemon first answers a shell it serves no want, so one it would
+    // serve a want of is left off till then, and said back as its want comes.
+    readonly property string rehearsed: running.concat(parked)
+        .filter(session => session.presence !== null
+            && Waiting.asksJoel(session.presence, WaitingOnYou.standing) && rehearses(session))
+        .map(session => String(session.address)).sort().join(" ")
+    // Said as each is left off, and as each comes back into what waits on him with the one
+    // cause that is true. One whose ask ended or was answered while left off says nothing
+    // more: the line of its leaving stands as the record.
+    property string rehearsedSaid: ""
+    onRehearsedChanged: {
+        const { left, back } = Waiting.moved(rehearsedSaid, rehearsed);
+        rehearsedSaid = rehearsed;
+        for (const line of Rehearsals.leftOff(left, wordsShown))
+            console.info(line);
+        const since = {};
+        for (const session of running.concat(parked)) {
+            const address = String(session.address);
+            if (!back.includes(address) || !asks(session))
+                continue;
+            const why = Rehearsals.backSince(session, wants[address.toUpperCase()]);
+            since[why] = (since[why] ?? []).concat([address]);
+        }
+        for (const why of Object.keys(since).sort()) {
+            for (const line of Rehearsals.back(why, since[why].sort(), wordsShown))
+                console.info(line);
+        }
+    }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
         .filter(session => things(session).length > 0)
@@ -9632,9 +9693,13 @@ Singleton {
     // Whether a session's want is truly on Joel, rather than one its
     // presence mirrors from a file of things he can't do yet, or a
     // secret asked for, which is put to him elsewhere.
+    // Nor is a rehearsal's want (rehearses): this is the one place that
+    // leaves one out, so For You, its count, Now and the margin's pi, which
+    // all read `wanting`, can't differ on it.
     function asks(session) {
         return session.presence !== null
-            && Waiting.asksJoel(session.presence, WaitingOnYou.standing);
+            && Waiting.asksJoel(session.presence, WaitingOnYou.standing)
+            && !rehearses(session);
     }
 
     // What a want is, in words after the session's name: "needs you",

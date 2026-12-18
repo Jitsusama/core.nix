@@ -15,7 +15,8 @@ but a loopback of its own. One that is fed reads what its asker hands it, behind
 fence, and one that is not reads nothing of it. One that writes a folder of the account's home
 finds it made, keeps each line it adds there from one run to the next and leaves nothing
 beside it, and reads, in a file it can't change, what a command outside its fence said for it,
-which read none of the act's input; where that command fails, the act's own never runs.
+which read none of the act's input; where that command fails, the act's own never runs. Where
+a link stands at that folder or on the way to it, the act says so, makes nothing and never runs.
 """
 
 from __future__ import annotations
@@ -31,6 +32,11 @@ if TYPE_CHECKING:
 MARKS = "marks-the-machine"
 # What timeout ends with where it ended what it ran.
 ENDED = 124
+# What an act says where a link stands at the folder it writes or on the way to it.
+LINKED = (
+    "this act writes kept/records under the account's home, and a link stands at that "
+    "folder or on the way to it, so nothing was started: ask again once no link stands there\n"
+)
 
 
 def asked(machine: BaseMachine, account: str, words: list[str]) -> tuple[int, str]:
@@ -159,6 +165,20 @@ def test_an_act_that_writes_a_folder_keeps_what_it_wrote_there_and_reads_what_it
     assert up.succeed("cat /home/someone/kept/records/said") == "a line\na line\n"
     assert up.succeed("stat --format=%U /home/someone/kept/records") == "someone\n"
     up.succeed(f"! test -e /home/someone/beside && ! test -e {laid}")
+
+
+@pytest.mark.parametrize(
+    ("link", "unmade"), [("kept/records", "seen/said"), ("kept", "seen/records")]
+)
+def test_an_act_never_runs_where_a_link_stands_at_or_before_a_folder_it_writes(
+    up: BaseMachine, values: dict[str, Any], link: str, unmade: str
+) -> None:
+    home, words = "/home/someone", shlex.join(values["keeps-a-record"])
+    up.succeed(f"rm -rf {home}/kept && runuser -u someone -- mkdir -p {home}/{link}")
+    up.succeed(f"rmdir {home}/{link} && runuser -u someone -- ln -s {home}/seen {home}/{link}")
+    status, said = up.execute(f"cd / && runuser -u someone -- env -i {words} 2>&1 </dev/null")
+    assert (status, said) == (1, LINKED)
+    up.succeed(f"! test -e {home}/{unmade} && rm -rf {home}/kept")
 
 
 def test_an_act_told_by_a_command_that_fails_never_runs(
