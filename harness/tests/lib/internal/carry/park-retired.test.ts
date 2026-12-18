@@ -12,7 +12,6 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -136,6 +135,28 @@ function left(parkedAt: string | null = PACKED) {
 		);
 	const marker = parkedPath(SESSION, from.park);
 	return { from, done, at, said, retires, marker, beside };
+}
+
+/**
+ * That a retire ended 1 for `one`, saying its session still reads
+ * as parked here, with the marker standing and nothing beside it
+ * taken; `heard` says what its node hears by that.
+ */
+function heldUnretired(
+	code: number | undefined,
+	one: Pick<ReturnType<typeof left>, "said" | "marker" | "beside">,
+	heard: string,
+): void {
+	expect(code, heard).toBe(1);
+	expect(
+		(one.said.at(-1) as ParkLine).why,
+		"it says the session still reads as parked here",
+	).toContain("still reads as parked on this machine");
+	expect(existsSync(one.marker), "the marker stands").toBe(true);
+	expect(
+		one.beside.filter((file) => !existsSync(file)),
+		"and nothing beside it was taken",
+	).toEqual([]);
 }
 
 describe("the park a packed session left, retired", () => {
@@ -347,28 +368,25 @@ describe("the park a packed session left, retired", () => {
 				"2026-12-18T17:00:00.001Z",
 			],
 		])("ends 1, keeping a marker %s", (_what, parkedAt, claimed) => {
-			const { retires, said, marker, beside } = left(parkedAt);
+			const one = left(parkedAt);
 
-			const code = retires({ "claimed-at": claimed });
+			const code = one.retires({ "claimed-at": claimed });
 
-			expect(code, "its node hears that a park stands unjudged").toBe(1);
-			expect(
-				(said.at(-1) as ParkLine).why,
-				"it says the session still reads as parked here",
-			).toContain("still reads as parked on this machine");
-			expect(existsSync(marker), "the marker stands").toBe(true);
-			expect(
-				beside.filter((file) => !existsSync(file)),
-				"and nothing beside it was taken",
-			).toEqual([]);
+			heldUnretired(code, one, "its node hears that a park stands unjudged");
 		});
 
 		it("ends 1, keeping a marker that names no moment at all", () => {
-			const { retires, marker } = left();
-			const { parkedAt: _none, ...rest } = JSON.parse(
-				readFileSync(marker, "utf8"),
-			);
-			writeFileSync(marker, JSON.stringify(rest));
+			const { retires, marker, from } = left();
+			const unsaid = {
+				session: SESSION,
+				sessionFile: "/its.jsonl",
+				cwd: "/",
+				addresses: ["RETIRE"],
+				pid: 2,
+				wake: "",
+			};
+			// As a writer that left the moment out would have marked it.
+			markParked(unsaid as never, from.park);
 
 			const code = retires({ "claimed-at": CLAIMED });
 
@@ -433,7 +451,8 @@ describe("the park a packed session left, retired", () => {
 	});
 
 	it("ends 1, retiring nothing, where the marker can't be read for the moment", () => {
-		const { at, said, marker, beside } = left();
+		const one = left();
+		const { at, said } = one;
 		const busy = () => {
 			throw Object.assign(new Error("EMFILE: too many open files"), {
 				code: "EMFILE",
@@ -447,16 +466,7 @@ describe("the park a packed session left, retired", () => {
 			{ ...at, from: { ...at.from, said: busy } },
 		);
 
-		expect(code, "a park unread is not a park that is none").toBe(1);
-		expect(
-			(said.at(-1) as ParkLine).why,
-			"it says the session still reads as parked here",
-		).toContain("still reads as parked on this machine");
-		expect(existsSync(marker), "the marker stands").toBe(true);
-		expect(
-			beside.filter((file) => !existsSync(file)),
-			"and nothing beside it was taken",
-		).toEqual([]);
+		heldUnretired(code, one, "a park unread is not a park that is none");
 	});
 
 	it.skipIf(process.getuid?.() === 0)(

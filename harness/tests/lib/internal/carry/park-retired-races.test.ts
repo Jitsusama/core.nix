@@ -117,7 +117,6 @@ function left() {
 			now: Date.parse("2026-12-18T17:00:00.000Z"),
 		});
 	const retires = retiring({ at: PACKED });
-	const retiresClaimed = retiring({ claimed: CLAIMED });
 	const parksAgain = (parkedAt: string) => () =>
 		markParked(parks(parkedAt), from.park);
 	const standing = () =>
@@ -130,7 +129,6 @@ function left() {
 		beside,
 		retires,
 		retiring,
-		retiresClaimed,
 		parksAgain,
 		standing,
 		aside,
@@ -205,55 +203,43 @@ describe("a retire handed a claim that reads as no time", () => {
 });
 
 describe("a park made between the retire's two looks", () => {
-	it("is put back and kept, with its cache carry, its pending warms and its timed wake's note", () => {
-		const { retires, parksAgain, standing, beside, aside } = left();
-		fsRaces.rename = parksAgain(SINCE);
+	it.each([
+		[
+			"with its cache carry, its pending warms and its timed wake's note",
+			{ at: PACKED },
+			SINCE,
+			true,
+		],
+		[
+			"where the retire goes by its node's claim, being made after it",
+			{ claimed: CLAIMED },
+			SINCE,
+			true,
+		],
+		[
+			"the word ending 1, where its moment reads as no time under a claim",
+			{ claimed: CLAIMED },
+			"lately",
+			false,
+		],
+	])("is put back and kept, %s", (_what, packed, since, well) => {
+		const { retiring, parksAgain, standing, beside, aside } = left();
+		fsRaces.rename = parksAgain(since);
 
-		const retired = retires();
+		const retired = retiring(packed)();
 
-		expect(retired.well, "keeping it is no failure").toBe(true);
+		expect(
+			retired.well,
+			"keeping it is a failure only where nothing tells it from the packed park",
+		).toBe(well);
 		expect(retired.line, "it says the park is kept").toMatchObject({
 			kind: "park",
 			did: "kept",
 		} satisfies Partial<ParkLine>);
-		expect(standing(), "the park made since stands again").toBe(SINCE);
+		expect(standing(), "the park made since stands again").toBe(since);
 		expect(
 			beside.filter((file) => !existsSync(file)),
 			"and what lies beside it is its own still",
-		).toEqual([]);
-		expect(aside(), "nothing is left set aside").toEqual([]);
-	});
-
-	it("is put back and kept where the retire goes by its node's claim, being made after it", () => {
-		const { retiresClaimed, parksAgain, standing, beside, aside } = left();
-		fsRaces.rename = parksAgain(SINCE);
-
-		const retired = retiresClaimed();
-
-		expect(retired.well, "keeping it is no failure").toBe(true);
-		expect(retired.line, "it says the park is kept").toMatchObject({
-			kind: "park",
-			did: "kept",
-		} satisfies Partial<ParkLine>);
-		expect(standing(), "the park made since stands again").toBe(SINCE);
-		expect(
-			beside.filter((file) => !existsSync(file)),
-			"and what lies beside it is its own still",
-		).toEqual([]);
-		expect(aside(), "nothing is left set aside").toEqual([]);
-	});
-
-	it("is put back and kept, the word ending 1, where its moment reads as no time under a claim", () => {
-		const { retiresClaimed, parksAgain, standing, beside, aside } = left();
-		fsRaces.rename = parksAgain("lately");
-
-		const retired = retiresClaimed();
-
-		expect(retired.well, "its node hears a park stands unjudged").toBe(false);
-		expect(standing(), "the park made since stands again").toBe("lately");
-		expect(
-			beside.filter((file) => !existsSync(file)),
-			"and nothing that lies beside it was taken",
 		).toEqual([]);
 		expect(aside(), "nothing is left set aside").toEqual([]);
 	});
