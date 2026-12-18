@@ -295,6 +295,11 @@ pub enum Response {
     /// What a cell is told of what it senses, a record a sense.
     #[serde(deserialize_with = "super::words::list")]
     Sensed(Vec<serde_json::Value>),
+    /// What may be sensed here by who asked
+    /// ([`Senseable`](super::Senseable)): the fence its units were
+    /// judged by, and each source by name.
+    #[serde(deserialize_with = "super::words::word")]
+    Senseable(serde_json::Value),
     /// What a machine is told of the units it said its cells sense,
     /// written in its older word, which every node reads.
     #[serde(rename = "RoomSensed", alias = "MachineSensed")]

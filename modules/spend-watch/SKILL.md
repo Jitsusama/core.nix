@@ -12,7 +12,7 @@ description: >
 # spend-watch
 
 spend-watch keeps a history of every dollar the account's AI use cost, by
-hour, session, quest, model, agent, repo, machine and budget: the money a request
+hour, session, hypha, model, agent, repo, machine and budget: the money a request
 draws on, such as a proxy's cap, a team's token or a Claude plan. Its figures are the bill where a
 feed gives one (a provider's warehouse, then its live meter), an estimate from
 pi's logs times each model's learned ratio of bill to list where the bill
@@ -50,7 +50,7 @@ spend-watch findings                       # what holds now
 ```
 
 Periods: today, yesterday, this week, last week, this month, last month, 30
-days. Cuts: quest, model, agent, repo, session, tool, day, source, budget,
+days. Cuts: hypha, model, agent, repo, session, tool, day, source, budget,
 machine.
 
 ## Reading the Answers
@@ -60,8 +60,8 @@ machine.
 - By agent, "pi sessions" is the person's own; an agent nobody types into
   is named with its kind, as "acp@team (swarm)" or "test-skeptic
   (council)". A council's or judge's reviewers count toward the session
-  that asked for them and its quest, at the hours they worked; a swarm's
-  agents toward the quest whose workspace they work in.
+  that asked for them and its hypha, at the hours they worked; a swarm's
+  agents toward the hypha whose workspace they work in.
 - A budget stands in its own unit: dollars against an allowance in
   dollars, or the share of a plan's window used, which is never turned
   into dollars. The whole across budgets is billed spend: what was metered

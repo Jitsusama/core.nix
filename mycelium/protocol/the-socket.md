@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
+| `{"Senseable": {"address"?}}` | `{"Senseable": {"fence", "sources"}}`, what may be sensed on this machine: each source by name with its `units`, `fields`, `about`, `means` and, as `open`, the units of the table open to the asker: every unit to the person's own login; those open to its fence to a session proved to be the one at `address`; and to any other asker those open to every session. It is refused to nobody (Sensing) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
@@ -6112,7 +6113,19 @@ nothing; where what keeps the make linked runs still, that dials it as
 its wait ends, 60 s at the most where the machine linked ever and 600
 s where it never has, and where one of its dials says the machine
 stopped within 60 s of the word, the make is dialled once more, and
-once only. `released` has the book keep the make released, its why
+once only. `started` of a place the book holds no make standing at
+is kept where a way this node keeps reaches the machine there, as
+a line of a links file names one made beside the node: the machine
+is the one a link over the way this node's provider has to the
+place said last. Each way to it is then dialled at once: one whose
+way in said the machine stopped is dialled once more, a link let
+rest is dialled again, and one waiting out a drawn wait is dialled
+early. Each waits 2 s after a dial that fails, for 60 s from the
+word or until a link to the machine stands, four machines so at a
+time (A Link). The word
+moves no record, so the machine reads as that dial says, and keeps
+no way for its asker. `released` has the book keep the make
+released, its why
 `its maker says it is released (BY)`, and the machine leave the
 realm's machines, where nothing keeps the make linked. `kept` is
 false, and nothing is refused or lost, since the way in says the same
@@ -6131,7 +6144,9 @@ says its realm may hide this realm's make, whichever realm wrote
 it, and another realm's release ends no doubt here), the book
 saying so already, in words
 that name the place and no machine; for `started` while
-this node is itself letting the make go; for `stopped` and `started`
+this node is itself letting the make go, and for `started` of a
+machine made beside the node that a link holds, nothing
+more being dialled; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
 alone, the later make's machine as it was; and for `stopped` of a make
@@ -6139,8 +6154,12 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, a release said once more apart,
-so a place the book never held is refused whatever is said of it, or
+holds no make standing at the place, a release said once more and a
+start that a way kept takes up, as above, apart, so a place the
+book never held is refused whatever is said of it, a start among
+them where no machine is known at the place, no way kept
+reaches that machine or its name is the one of the machine that
+keeps copies of the hyphae this machine shares, or
 can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the
@@ -8241,8 +8260,14 @@ leads to, read at each proof; and the process is still the one that
 connected. On a Mac, whose kernel keeps no control groups, the unit
 declared is a label of launchd's: the process runs the declared
 program, its own memory holds that label, launchd itself started it,
-and the kernel's own number for the process is the same before
-those three are read and after. That program answers for each
+launchd itself names it as the process it runs as that label in the
+account's login, and the kernel's own number for the process is the
+same before those four are read and after. Launchd is asked by
+`launchctl print` of the label in that login's domain. What the
+command writes holds the login's environment, so the node reads two
+of its lines, the one that says launchd runs the job and the one that
+names the job's process, and keeps, logs and sends nothing else of
+it. That program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -8277,7 +8302,14 @@ launchd's, not DECLARED, which this machine declares as proving its
 surfaces`; `this machine's kernel tells nothing of launchd, which
 would have started its asker`; `its asker holds launchd's label
 DECLARED, which this machine declares as proving its surfaces, but
-launchd didn't start it itself`. FOUND and LED are written with
+launchd didn't start it itself`; `launchd names no process that it
+runs as DECLARED, which this machine declares as proving its
+surfaces`, where that command can't be run, ends badly, as it does
+of a label launchd knows no job of, or names no one process of a
+job launchd says it runs; `its
+asker holds launchd's label DECLARED, which this machine declares
+as proving its surfaces, but launchd runs another process as that
+label`. FOUND and LED are written with
 each line break and each letter that draws nothing as its escape,
 such as
 `\n`: a process names the unit it runs in and the path of its

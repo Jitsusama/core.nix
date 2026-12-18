@@ -75,6 +75,18 @@ check to run before a merge. A new file counts only once git knows it
 lockfile, the vitest config or a setup file reaches every test, so it
 runs them all.
 
+A test holds work to its input, never to a bound in seconds on time
+it measured. The gate runs on lent rooms under whatever load they
+carry, and four of them in turn failed one such bound with no fault
+in the code. Where a count can say it (the calls made, the steps
+taken, the characters written) the test counts, as
+`tests/core/internal/guardian/cloud-scripts-far.test.ts` does.
+Where only time can, `timesLonger` in `tests/core/support/grows.ts` times
+as much input in small pieces and in one large one, in the same run
+and on the process's own processor time, and says how many times
+longer the large one took. A case that waits on a real program's end
+waits with `until` from `tests/support/until.ts`.
+
 A test that runs a shell script reaches it by path, which the graph
 doesn't follow, so it also imports each script it runs
 (`import "../../scripts/merge-gate.sh"`); the loader in

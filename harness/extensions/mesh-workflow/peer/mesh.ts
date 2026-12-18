@@ -44,6 +44,7 @@ import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { Stays, StaysGiven } from "../../../lib/mesh/presence-stays.ts";
+import type { QuietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -310,6 +311,12 @@ export interface MeshState {
 	steering: Steering | undefined;
 	/** Where the steer inboxes are, once the mesh says. */
 	steerRoot: string | undefined;
+	/**
+	 * The steer inboxes this session remembers as holding nothing, for
+	 * its minute's look at parked peers' (lib/mesh/quiet-inboxes.ts);
+	 * none where it watches no steer inbox, or in a mesh made in part.
+	 */
+	readonly inboxes?: QuietInboxes;
 	/** The last restart in place asked of this session, if any. */
 	restartAsked: RestartAsk | undefined;
 	/**

@@ -31,7 +31,7 @@
   long before and a ready long after, reads a service's stopping and start from systemd and not a
   scope's, weighs each group's processor time by the hour from its cgroup, counting none from
   before its first look or a restart of it, names pi's sessions and their commands for the
-  quest a presence or their slice says and the rest for their slice or service, finds the
+  hypha a presence or their slice says and the rest for their slice or service, finds the
   account's manager above its own service, tells Joel's crashes from ours, counts no refused
   `sudo -n true` probe as an error, and says each figure's side; and on systemd's own
   journalctl, over a journal journal-remote wrote, each follower reads its line of two boots

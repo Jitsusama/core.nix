@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_KEPT_MS",
+	"where": "lib/internal/carry/trees-ahead-kept.ts",
+	"number": 86400000,
+	"unit": "ms",
+	"why": "How long a session's trees stay cut ahead on a machine with no pass writing their record: a session that ends where it runs, or whose machine is lost, sends no pass that takes them away, so after a day the next ask on that machine does, whoever's it is. A pass is sent whenever a session's trees change, and at least once before a move, so a day without one means no move is coming."
+}
