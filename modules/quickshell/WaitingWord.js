@@ -15,13 +15,18 @@
 //   said then, whole (Waiting.js's `said`), read here by where each
 //   field stands in it, and how it was known done beside it. So a word
 //   kept before holds as it held, and nothing is lost at an update or
-//   by going back.
-// - A to-do back under his word is one of three (VV0WMB, 2026-12-17),
+//   by going back. The same is kept of a done, in a map of its own
+//   beside the moment he said it, and the raising either word was given
+//   on beside it.
+// - A to-do back under his word is one of four (VV0WMB, 2026-12-17),
 //   which `letter` tells: (a) raised anew since his word, a new ask
 //   that rings once; (b) asking otherwise than he put it off on, which
 //   is drawn and counted and silent, since he chose Later and its
 //   owner's edit gets no bell out of that; (c) put off, and the time it
-//   is for moved to one that has come, which rings once as (a). The
+//   is for moved to one that has come, which rings once as (a); (d)
+//   said done, asking otherwise since, and its time has come, a new
+//   ask that rings once, where one whose time is still to come, or
+//   that names none, is silent as (b). The
 //   journal is told each once, by its letter, so they can be counted
 //   (`tended`), and one found the first time this is ever run, at the
 //   update that brought it, rings nothing: a pile of bells then would
@@ -78,22 +83,45 @@ function asksOtherwise(word, item) {
         ? moved.concat(["done"]) : moved;
 }
 
+// Whether an item says another raising than the one Joel's `word` was
+// given on; null where the word keeps no raising, as one kept before a
+// word kept its raising. One that said no raising then and says one now
+// is raised anew.
+function raisedSince(word, item) {
+    return word?.raised === undefined ? null : (item.raisedAt ?? null) !== word.raised;
+}
+
 // How Joel's word stands on an item of the folder's, from when he said
-// it done (`done`) and his put-off of it (`put`, { said, done, at }),
-// either undefined: `gone`, said done and not raised since; `putOff`,
-// his put-off holding; and `back`, for one that waits again under a word
-// of his that holds no longer, { how, at, anew, changed }: which word
-// and when he gave it, whether its owner raised it anew since, and else
-// what of its ask changed. A done holds whatever the item says after,
-// until its owner settles it and raises it anew, which is an ask he has
-// never seen; a put-off holds while it asks the same. The later of the
-// two is his word.
-function wordOn(item, done, put) {
-    const anew = done !== undefined && Date.parse(item.raisedAt ?? "") > done;
+// it done (`done`), what it asked then (`on`, { said, done, at, raised },
+// read only under the moment of that done) and his put-off of it
+// (`put`, { said, done, at, raised }), each undefined where there is
+// none: `gone`, said done and standing; `putOff`, his put-off holding;
+// and `back`, for one that waits again under a word of his that holds no
+// longer, { how, at, anew, changed }: which word and when he gave it,
+// whether its owner raised it anew since, and else what of its ask
+// changed. His word holds under the raising it was given on while the
+// item asks the same: raised anew it is an ask he has never seen, and
+// asking otherwise it is one he has not answered. A done kept before
+// what its item asked was kept beside it holds whatever the item says
+// after, until it is raised after that done, and a put-off kept before
+// its raising was kept holds through any raising. The later of the two
+// is his word. The to-do daemon weighs the same (modules/to-do's
+// stream.rs, `joel`).
+function wordOn(item, done, put, on) {
+    const asked = done !== undefined && on?.at === done ? on : undefined;
+    const anew = done !== undefined
+        && (raisedSince(asked, item) ?? Date.parse(item.raisedAt ?? "") > done);
     if (done !== undefined && !anew) {
-        return { gone: true, putOff: false, back: null };
+        const changed = asked === undefined ? null : asksOtherwise(asked, item);
+        return changed === null || changed.length === 0
+            ? { gone: true, putOff: false, back: null }
+            : { gone: false, putOff: false, back: { how: "done", at: done, anew: false, changed } };
     }
     if (put !== undefined && !(anew && done > put.at)) {
+        if (raisedSince(put, item) === true) {
+            return { gone: false, putOff: false,
+                back: { how: "notNow", at: put.at, anew: true, changed: [] } };
+        }
         const otherwise = asksOtherwise(put, item);
         const holds = otherwise !== null && otherwise.length === 0;
         return { gone: false, putOff: holds, back: holds ? null
@@ -124,8 +152,9 @@ function wordSaid(how) {
 const ASKED = { title: "its title", steps: "its steps", at: "its time",
     deadline: "its deadline", done: "how it is known done" };
 
-// Which of the three a to-do back under his word is, at `now`: "a",
-// raised anew; "c", put off and the time it is for moved to one that
+// Which return a to-do back under his word is, at `now`: "a", raised
+// anew; "c", put off and the time it is for moved to one that has
+// come; "d", said done, asking otherwise since, and the time it is for
 // has come; else "b".
 function letter(item, now) {
     const back = item.back;
@@ -133,7 +162,10 @@ function letter(item, now) {
         return "a";
     }
     const come = Date.parse(item.at ?? "") <= now;
-    return back.how === "notNow" && back.changed.includes("at") && come ? "c" : "b";
+    if (back.how === "done") {
+        return back.changed.length > 0 && come ? "d" : "b";
+    }
+    return back.changed.includes("at") && come ? "c" : "b";
 }
 
 // What tells one return of a to-do from another: which word of his it
@@ -162,13 +194,14 @@ function steady(said) {
 }
 
 // What the journal is told as a to-do comes back, the `which` of the
-// three it is and whether it rings; none does that is found the `first`
+// four it is and whether it rings; none does that is found the `first`
 // time ever. One that was back already, and is back otherwise now,
 // `still` waits: it is no return to count.
 function backLine(name, item, told) {
     const back = item.back;
     const rings = { a: "a new ask, so it rings once", b: "silent",
-        c: "its time has come, so it rings once" }[told.which];
+        c: "its time has come, so it rings once",
+        d: "its time has come, so it rings once" }[told.which];
     const bell = told.first && told.which !== "b" ? "found at the update, so not rung" : rings;
     const waits = told.still ? "still waits" : "waits again";
     if (back.anew) {
@@ -182,12 +215,12 @@ function backLine(name, item, told) {
 }
 
 // The word a return is back under, read out of what tells it apart
-// (`token`): which word, and when he gave it; null where that can't be
-// read.
+// (`token`): which word, when he gave it, and the raising it is of;
+// null where that can't be read.
 function under(kept) {
     try {
-        const [how, at] = JSON.parse(kept.token);
-        return { how, at };
+        const [how, at, raised] = JSON.parse(kept.token);
+        return { how, at, raised };
     } catch (_unread) {
         return null;
     }
@@ -215,7 +248,7 @@ function ended(before, word, drawn) {
 }
 
 // What the journal is told as a return leaves what is remembered, at
-// `now`: which of the three it was, how long it stood, and `how` it
+// `now`: which of the four it was, how long it stood, and `how` it
 // ended. Before 2026-12-17 only one back silent was told as it left, in
 // one line whether he answered it or not, so a bell rung for a row its
 // session then took back could not be counted (MJ1XJC).
@@ -272,10 +305,16 @@ function tended(memory, heard, now) {
         // Back under another word of his than before, he answered the
         // return remembered, and this is one more.
         const answered = before !== undefined && under(before)?.at !== row.item.back.at;
+        // Raised anew once more under the same word, the raising
+        // remembered is over and this is one more.
+        const raisedAgain = before !== undefined && !answered && row.item.back.anew
+            && under(before)?.raised !== (row.item.raisedAt ?? null);
         if (answered) {
             lines.push(leftLine(before, "until the person answered it", now));
+        } else if (raisedAgain) {
+            lines.push(leftLine(before, "until it was raised anew", now));
         }
-        const still = before !== undefined && !answered;
+        const still = before !== undefined && !answered && !raisedAgain;
         next.back[row.id] = { token: token(row.item), letter: which,
             at: still && before.letter === "b" && which === "b" ? before.at : now,
             name: row.name, far: row.far, owed: !first && which !== "b" };
