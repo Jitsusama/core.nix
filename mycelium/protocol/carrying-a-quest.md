@@ -1492,7 +1492,9 @@ line is sent on, so it names that machine only where it is the one
 that reads, or one its book (`made.jsonl`) says its realm's node made,
 let go since or not; any other is said as `a machine it doesn't know`.
 A line of its own timings names where its own node carried to. A line
-stamped more than a minute ahead is of no hour yet.
+stamped more than a minute ahead is of no hour yet. A carry that
+failed at `find` is an order refused before a session was told of it:
+it carried nothing, and is no move.
 
 A carry a machine told of is that machine's claim as well. It is
 taken as from the machine its file is named for and only where its
