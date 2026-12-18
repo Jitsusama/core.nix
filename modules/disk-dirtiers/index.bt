@@ -19,14 +19,19 @@
 //            the log out; any other tree's were written out early.
 //   extents  data extents that landed, by the file's writeback's cgroup
 //   syncs    syncs of a file, by who asked
+//   synced   the same syncs, by the tree the file is in and the number of
+//            the folder that holds it, so a sync's cost is laid to the
+//            writer whose folder it is: a daemon's hands sync many kinds
+//            of file, and who asked says nothing of which
 //   sent     tree blocks sent down, by device, by whether the block layer
 //            charged the root cgroup, by whether the write was a synced
 //            one (a commit's or a sync's) or the flusher's ahead of the
 //            commit, and by the command that sent them
 //   commits  commits that copied their last block
 //
-// It reads numbers the kernel keeps and nothing of a file: no name, no
-// argument, nothing written. Every Btrfs mounted is counted as one.
+// It reads numbers the kernel keeps and of a file only those: no name, no
+// argument, nothing written, and of a file synced the number its folder
+// has in its tree. Every Btrfs mounted is counted as one.
 //
 // A kernel that lacks one of its probes, as a link-time optimiser leaves one
 // that folds a function into its caller, costs only that probe's counts and
@@ -95,6 +100,7 @@ tracepoint:btrfs:btrfs_transaction_commit
 tracepoint:btrfs:btrfs_sync_file_enter
 {
   @syncs[cgroup, comm] = count();
+  @synced[args->root_objectid, args->parent, cgroup, comm] = count();
 }
 
 // A tree's block goes down as one write marked as metadata, of the 16 KiB

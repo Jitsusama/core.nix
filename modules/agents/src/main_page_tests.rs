@@ -63,6 +63,66 @@ fn the_daemons_socket_says_a_page_pressed_words_that_say_so_whoever_sent_them() 
     }
 }
 
+/// An answer a key of the person's gave in a portal, as a stand-in says
+/// its connection is one, is asked of the node as its socket says a
+/// steer, naming the portal, and says back the surface the node laid.
+/// The same answer from a connection nothing proves a portal's goes
+/// through the node's interface, naming no surface, as it did; and no
+/// other press a portal says a key made names one.
+#[test]
+fn the_daemons_socket_says_a_portal_pressed_the_answer_its_key_gave_and_no_other_press() {
+    let asked_of_the_node = |name: &str, portal: Proof, ask: &str| {
+        let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+            "answers": {"want": "which"}});
+        let wanted = Wants::default();
+        let _ = wanted.hold([&want].into_iter(), 0);
+        let by = (BY_NEITHER.0, BY_NEITHER.1, portal);
+        let Stood {
+            folder,
+            node,
+            socket,
+            ..
+        } = stood_by(name, by, wanted);
+        let standing_in = thread::spawn(move || either_asked(&node));
+        let press = json!({"id": 2, "ask": ask, "address": "ABCDEF", "want": "which",
+            "value": "this", "keyed": true});
+        let answer = asked_alone(&socket, &press);
+        let (first, _) = standing_in.join().expect("the node stood in");
+        let _ = std::fs::remove_dir_all(&folder);
+        (serde_json::from_str(&first).unwrap_or(Value::Null), answer)
+    };
+    let (ask, answer): (Value, Value) = asked_of_the_node("portal-keyed", |_| Ok(()), "answer");
+    assert_eq!(
+        (&ask["Steer"]["address"], &ask["Steer"]["surface"]),
+        (&json!("ABCDEF"), &json!("portal")),
+        "a portal's keyed answer names its surface to the node: {ask}"
+    );
+    assert_eq!(
+        ask["Steer"]["steer"]["act"], "answer",
+        "as an answer: {ask}"
+    );
+    assert_eq!(
+        answer["steered"]["machine"], "here",
+        "and the portal is answered that it was steered: {answer}"
+    );
+    let unproved: Proof = |_| Err(agents::asker::UNPROVED.to_string());
+    for (name, portal, press) in [
+        ("portal-unproved", unproved, "answer"),
+        ("portal-paused", |_| Ok(()), "pause"),
+    ] {
+        let (first, answer) = asked_of_the_node(name, portal, press);
+        assert!(
+            first["ask"] == "hello" && first.get("Steer").is_none(),
+            "a keyed {press} went to the node's socket as a surface's: {first}"
+        );
+        assert_eq!(
+            answer["steered"],
+            json!({"machine": "here"}),
+            "steered naming no surface, and refused nothing: {answer}"
+        );
+    }
+}
+
 /// An answer in the person's own words that says it is a page's, to a
 /// session nothing hears, is kept with the page beside it and answered
 /// so, whoever sent it; one that says no such thing is kept bare.

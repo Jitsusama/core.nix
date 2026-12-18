@@ -21,13 +21,16 @@ import {
 	gatherMissions,
 	type MissionsSources,
 } from "../../../extensions/spend-workflow/missions-input.ts";
+import { hyphaeSaid } from "../../../extensions/spend-workflow/reports.ts";
 import {
 	openLedgerReader,
 	openTurnStore,
 } from "../../../lib/core/observability/ledger/index.ts";
+import { createQuestState } from "../../../lib/core/quest/state.ts";
 import { sharedChangesFrom } from "../../../lib/internal/carry/shared-changes.ts";
 import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges, type Stands } from "../../../lib/mesh/looks/own-landed.ts";
+import { seedQuest } from "../../core/quest/support/quests.ts";
 import {
 	fileFrom,
 	keepStanding,
@@ -574,6 +577,59 @@ describe("the missions report", () => {
 		]);
 	});
 
+	// On 18 December a lead's row read one change against $558 in seven
+	// days, with some 25 merged changes built for it on hyphae of their
+	// own: «is every dollar giving me value» had no answer at a lead.
+	it("says under a lead's row what the hyphae under it spent and landed, and counts the rows that are unplaced", async () => {
+		standing(SHIPS, pull(1), merged(NOW - DAY, "Draw the tide"));
+		standing(MERGES, pull(2), merged(NOW - HOUR, "Count the gulls"));
+
+		const input = await gatherMissions(
+			ledger({
+				here: { [SHIPS]: 900, [MERGES]: 50.5, [TALKS]: 250, [AWAY]: 4 },
+				said: { [MERGES]: 1200 },
+			}),
+			sources({
+				above: new Map([
+					[TALKS, {}],
+					[SHIPS, { leading: TALKS }],
+					[MERGES, { asker: "SHIPS1" }],
+					[AWAY, { asker: "GONE99" }],
+				]),
+			}),
+		);
+		const lines = formatMissions(input, 12).split("\n");
+
+		expect([
+			input.unplaced,
+			input.rows.map((one) => [one.quest, one.parent, one.under?.quests]),
+			lines[7],
+			lines.slice(lines.indexOf(`  ${TALKS}`)),
+		]).toEqual([
+			1,
+			[
+				[SHIPS, TALKS, 1],
+				[MERGES, SHIPS, undefined],
+				[TALKS, undefined, 2],
+				[AWAY, undefined, undefined],
+			],
+			"  rows that name an asker or a maker no hypha here answers to, or that sit in a loop: 1",
+			[
+				`  ${TALKS}`,
+				"      $250 · live 0 · merged, not live 0 · open 0",
+				"      under it, at every depth: 2 hyphae spent $951 + $1,200 said · live 1 · merged, not live 1 · open 0 · in part: a row under it is in part or sits in a loop with it",
+				`  ${AWAY}`,
+				"      $4.00 · live 0 · merged, not live 0 · open 0",
+				"",
+				"Something live",
+				`  ${SHIPS}`,
+				"      $900 · live 1 · merged, not live 0 · open 0",
+				"      live, merged 15 Dec: «Draw the tide»",
+				"      under it, at every depth: 1 hypha spent $50.50 + $1,200 said · live 0 · merged, not live 1 · open 0 · in part: a row under it is in part or sits in a loop with it",
+			],
+		]);
+	});
+
 	it("counts what the day's figures are made of", async () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY));
 
@@ -628,6 +684,33 @@ describe("the missions report", () => {
 			{ from: bounds.from - DAY, to: bounds.from },
 			true,
 			"  on 15 Dec (UTC): no mission spent",
+		]);
+	});
+});
+
+describe("what the rows are told of this machine's hyphae", () => {
+	it("is each one's title and who each is under, and neither on a machine that holds no hypha", async () => {
+		const state = createQuestState({ questsRoot: join(dir, "quests") });
+		seedQuest(state, "Talks", { id: TALKS });
+		seedQuest(state, "Ships", { id: SHIPS, _extra: { asker: "TALKS1" } });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 3, [TALKS]: 2 } }),
+			sources(hyphaeSaid(state.questsRoot)),
+		);
+		const none = hyphaeSaid(join(dir, "gone"));
+
+		expect([
+			input.rows.map((one) => [one.title, one.parent, one.under?.quests]),
+			none.titleOf?.(TALKS),
+			[...(none.above ?? [])],
+		]).toEqual([
+			[
+				["Ships", TALKS, undefined],
+				["Talks", undefined, 1],
+			],
+			undefined,
+			[],
 		]);
 	});
 });
