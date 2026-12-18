@@ -44,7 +44,16 @@ pub(super) enum Why {
     Own,
     /// Root's file doesn't name it.
     Unarmed,
+    /// A placer lists it to place runs on and doesn't let it go.
+    Listed,
+    /// It booted too lately for what it was started for to have
+    /// reached it.
+    Booted,
 }
+
+/// For how many seconds after it booted a machine is passed:
+/// twenty minutes.
+pub(super) const BOOTED_HOLDS: i64 = 1200;
 
 /// A machine a look passed to name another, as its kept line says
 /// it.
@@ -61,7 +70,13 @@ pub(super) type Passes = BTreeMap<String, Why>;
 
 /// The machines the look of the node on `own` passes among
 /// `machines`: its own, and each the node `may` not stop.
-pub(super) fn of(own: &str, machines: &[facts::Machine], may: &May) -> Passes {
+pub(super) fn of(
+    own: &str,
+    machines: &[facts::Machine],
+    may: &May,
+    now: jiff::Timestamp,
+) -> Passes {
+    let _ = (now, BOOTED_HOLDS);
     let names = machines.iter().map(|one| one.name.as_str());
     let unarmed = names.filter(|name| !may.contains_key(*name));
     let mut passes: Passes = unarmed
