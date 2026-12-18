@@ -46,7 +46,13 @@ onLinux {
   # each to-do is worded for For You from the launcher's words, its note's
   # parts, its drawer's facts in order and its acts asking the daemon; and
   # Joel's word, asked as an act, is kept beside what he said before, and
-  # a file that can't be read is left as it is; and its verdicts are kept
+  # a file that can't be read is left as it is; his put-off is taken
+  # back by an act of its own, the folder's leaving his file with all
+  # else in it kept and a far one's the daemon's keeping by its own row
+  # alone, what stood under it his word again, refused with why where
+  # none stands and kept where its to-do is not told, the record of a
+  # to-do it stands on giving that ask whole, and the journal told one
+  # line of each taking and each refusal; and its verdicts are kept
   # in a folder of its own as well as beside the to-dos, what was done
   # read at a start from that folder alone, a done from before its to-do
   # was raised judged again, and nothing written through a folder that

@@ -929,12 +929,6 @@ fn a_machine_whose_record_names_no_maker_laid_opens_for_none() {
             "kestrel is kept as the one that did on its own first word",
         ),
         (
-            SKIFF,
-            None,
-            false,
-            "no machine is kept as the one that made this one",
-        ),
-        (
             unshared,
             Some("kestrel\n"),
             false,
@@ -1307,4 +1301,5 @@ fn asked_plainly(dir: &Path, socket: &Path, id: &str) -> (Option<i32>, String) {
     (ran.status.code(), said)
 }
 
+mod hands;
 mod plainly;

@@ -1,6 +1,7 @@
 //! A session's scratch parts sent as a node is asked at its socket:
 //! the two bulk asks as a client's lines, each answered or refused in
 //! words, and the turn a send's stream takes among the node's dials.
+//! And a scratch laid as its last part lands here ([`landed`]).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -12,6 +13,9 @@ use crate::link::budget::{Flight, IN_FLIGHT};
 use crate::link::dial::bulk::{Asked, Through, Unborne};
 use crate::node::bulk_sent::Dialling;
 use crate::share::tree::content;
+
+#[path = "bulk_landed.rs"]
+mod landed;
 
 /// The hypha whose scratch the cases send parts of.
 const QUEST: &str = "QEST-20261216-AAAAAA";

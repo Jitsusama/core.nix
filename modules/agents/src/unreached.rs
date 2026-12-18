@@ -198,7 +198,8 @@ pub fn kept(
             // session says of that talk is said of this want.
             let talk = crate::receipts::id_of(&asked["talk"]).ok().flatten();
             let talk = talk.map(str::to_owned);
-            let _ = told.send(Heard::WantTaken(address, want.to_owned(), talk));
+            let taken = Heard::WantTaken(address, want.to_owned(), talk, answer.clone());
+            let _ = told.send(taken);
         }
         return said(asked, answered);
     };
@@ -457,7 +458,7 @@ mod tests {
             let (told, heard) = mpsc::channel();
             let _ = kept(&wants, &asked, answered, (0, None), &told);
             let taken = heard.try_iter().filter_map(|said| match said {
-                Heard::WantTaken(address, want, talk) => Some((address, want, talk)),
+                Heard::WantTaken(address, want, talk, _) => Some((address, want, talk)),
                 _ => None,
             });
             taken.collect::<Vec<_>>()

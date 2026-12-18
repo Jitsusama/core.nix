@@ -494,27 +494,44 @@ export async function cellAskedStart(
 	return cellStartedIn(kept.said) ?? cellRelayedIn(kept.said);
 }
 
+/** What a node says of who asked a start, for whose the work it began is. */
+export interface StartAsked {
+	/** It names a cell as who asked, as {@link cellAskedStart} reads one. */
+	readonly cell: boolean;
+	/**
+	 * It may say the person `asked` the start, or only that the asking
+	 * session said they were `behind` it; nothing where it says neither.
+	 */
+	readonly person?: "asked" | "behind";
+}
+
 /**
- * Ask the node at `socket` whether the person may have asked the start
- * of the hold this process runs in, or stood behind it: its answer
- * says an ask that isn't a cell's ({@link mayBePersonsIn}), or the
- * asking session's word that they are behind it. False where it says
- * neither, whatever cell it names or none, where it gives no answer,
- * and where the start is still going when its time is up.
+ * Ask the node at `socket`, once, who asked the start of the hold this
+ * process runs in: a cell, where {@link cellAskedStart} would name one
+ * a session answers to, and the person, where its answer says an ask
+ * that isn't a cell's ({@link mayBePersonsIn}) or the asking session's
+ * word that they are behind it. A node that gives no answer, and a
+ * start still going when its time is up, names neither.
  *
- * It is read to ring the person as work that names nobody closes, so
- * a start nothing says is theirs is not: the narrow side of
- * {@link cellAskedStart}, which takes that same silence as no cell.
+ * The person's side is read to ring them as work that names nobody
+ * closes, so a start nothing says is theirs is not: the narrow side
+ * of {@link cellAskedStart}, which takes that same silence as no
+ * cell.
  */
-export async function personMayHaveAskedStart(
+export async function startAsked(
 	socket: string,
 	withinMs: number = STARTED_GOING_MS,
 	againMs: number = STARTED_AGAIN_MS,
 	goingMs: number = STARTED_GOING_MS,
-): Promise<boolean> {
+): Promise<StartAsked> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	if (!("said" in kept)) return false;
-	return mayBePersonsIn(kept.said) || saidBehindIn(kept.said) !== undefined;
+	if (!("said" in kept)) return { cell: false };
+	if (mayBePersonsIn(kept.said)) return { cell: false, person: "asked" };
+	const cell = cellStartedIn(kept.said) ?? cellRelayedIn(kept.said);
+	return {
+		cell: cell !== undefined && isAddress(cell),
+		...(saidBehindIn(kept.said) === undefined ? {} : { person: "behind" }),
+	};
 }
 
 /**

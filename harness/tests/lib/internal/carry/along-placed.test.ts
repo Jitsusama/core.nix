@@ -21,6 +21,7 @@ import {
 	carryPlaces,
 	saidOfPlaced,
 } from "../../../../lib/internal/carry/along-placed.ts";
+import { roomTreesLink } from "../../../../lib/internal/carry/arrival-place.ts";
 import { arrive } from "../../../../lib/internal/carry/arrive.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
@@ -391,7 +392,8 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 
 	it("leaves out one in the trees a room's sessions share, which a room takes by its name", () => {
 		const { from } = home();
-		const shared = join(from.home, "world", "trees", "app", "src");
+		const link = roomTreesLink() ?? [];
+		const shared = join(from.home, ...link, "app", "src");
 		mkdirSync(join(shared, ".git"), { recursive: true });
 		holdAddedTree(shared, "s-adder", from.added);
 

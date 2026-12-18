@@ -128,8 +128,10 @@ pub enum Heard {
     /// this address, to the want named so (unreached.rs), so that
     /// want's leaving is said as answered (wants/kept/left.rs), and
     /// the talk that answer named, where its shell named one, so the
-    /// keep reads what its session says of it (wants/kept/turned.rs).
-    WantTaken(String, String, Option<String>),
+    /// keep reads what its session says of it (wants/kept/turned.rs),
+    /// and the answer itself, which is kept nowhere else, for the
+    /// record of one that session then turns back.
+    WantTaken(String, String, Option<String>, Value),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -807,8 +809,9 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
-            Heard::WantTaken(address, want, talk) => {
+            Heard::WantTaken(address, want, talk, answer) => {
                 self.kept_wants.took(address, want, talk.as_deref());
+                self.kept_wants.gave(address, talk.as_deref(), answer);
                 return false;
             }
             _ => {}
@@ -2691,7 +2694,7 @@ pub(crate) mod tests {
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
             Heard::UngivenRead,
-            Heard::WantTaken(String::new(), String::new(), None),
+            Heard::WantTaken(String::new(), String::new(), None, Value::Null),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),
@@ -4701,7 +4704,13 @@ pub(crate) mod tests {
         let _ = heard(&mut inputs, asking(1), NOON);
         let want = "question@2026-12-15T12:00:00.000Z";
         let talk = "answer-1797336001000-1";
-        let took = Heard::WantTaken("SKIFF".to_owned(), want.to_owned(), Some(talk.to_owned()));
+        let chose = json!({"want": want, "value": "yes"});
+        let took = Heard::WantTaken(
+            "SKIFF".to_owned(),
+            want.to_owned(),
+            Some(talk.to_owned()),
+            chose,
+        );
         let _ = heard(&mut inputs, took, NOON + 1_000);
         assert_eq!(
             skiff_want(&inputs, NOON + 1_000).map(|one| one["turnedBack"].clone()),
@@ -5015,7 +5024,7 @@ pub(crate) mod tests {
         };
         let alone = stepped(&mut inputs, None);
         let want = "question@2026-12-15T12:00:00.000Z".to_owned();
-        let took = Heard::WantTaken("SKIFF".to_owned(), want, None);
+        let took = Heard::WantTaken("SKIFF".to_owned(), want, None, Value::Null);
         let taken = stepped(&mut inputs, Some(took));
         let window = Heard::Windows(json!({"changed": [{"key": "window:1", "title": "a"}]}));
         let moved = stepped(&mut inputs, Some(window));

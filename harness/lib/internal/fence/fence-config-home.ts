@@ -2,12 +2,13 @@
  * The config home, where it lies outside what the agent fence already
  * keeps read-only. pi reads its own settings from it, the commands a
  * push runs among them, the git pi runs outside the fence reads its
- * own there, and nix the plugins it loads: the home folder's `.config`
+ * own there, nix the plugins it loads, and the fence's default what
+ * the machine says of itself, from its node's folder: the home folder's `.config`
  * is kept read-only for that (`fence-read-only.ts`), but a machine whose
  * `XDG_CONFIG_HOME` names another folder, whose `.config` is a link
  * out of the home folder, or whose folder in it is a link a dotfile
  * manager made, keeps them where the fence binds everything writable.
- * So pi's folder, git's and nix's are found here, made before the
+ * So pi's folder, git's, nix's and the node's are found here, made before the
  * fence where they are missing, so no command makes its own, and
  * handed to the fence at their real paths, which keeps them as it
  * keeps the home's. The rest of such a config home stays writable, as
@@ -78,9 +79,11 @@ const LOOKED: ConfigHomeDisk = {
 /**
  * The folders in a config home whose settings run a command outside the
  * fence: pi's own, git's, which pi's own git reads, and nix's, whose
- * settings name plugins nix loads.
+ * settings name plugins nix loads. And the node's, where the machine's
+ * declaration lies: it says whether pi fences itself there, which a
+ * session an agent starts is fenced by (`fence-machine-says.ts`).
  */
-const KEPT_WITHIN = ["pi", "git", "nix"] as const;
+const KEPT_WITHIN = ["pi", "git", "nix", "mycelium"] as const;
 
 /** What reads the config home's folders the fence keeps, unless `keptConfigHome`. */
 export type ConfigHomeReader = (

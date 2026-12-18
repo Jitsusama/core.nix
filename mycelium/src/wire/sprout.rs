@@ -107,8 +107,9 @@ pub struct Sprout {
     /// The quest its session works, by that quest's id, where it
     /// names one ([`crate::sprout::a_quests_id`]): its session is told
     /// to load that quest and make none
-    /// ([`crate::sprout::works_in`]), and its seed says so. No node
-    /// shares a quest, and one judges whose it is only so far: a
+    /// ([`crate::sprout::works_in`]), and its seed says so. A node
+    /// shares a quest only where the sprout asks (`give`, below),
+    /// and one judges whose it is only so far: a
     /// quest a session the node holds extends takes no second
     /// session, so a sprout that names it is refused and starts
     /// nothing. Left out where it names none. A node from
@@ -117,6 +118,22 @@ pub struct Sprout {
     /// one was named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// Whether it asks that the machine its session lands on be
+    /// given the quest it names, to write, before anything starts
+    /// there: a worker socket gives a ramus of the hypha its asker
+    /// works to a worker machine beside it so, on its own word, or
+    /// starts nothing, and the node's own socket, which gives
+    /// nothing so, refuses a sprout that says it. It means nothing
+    /// without `quest`, and such a sprout is refused. One asked
+    /// again under a `once` its node holds a start by is answered
+    /// its first before any gift is judged, so nothing is given
+    /// twice. A yes or a no and no rider: any other shape refuses
+    /// the sprout whole. On the wire `true`, and left out where it
+    /// asks none. A node from before it refuses a sprout that says
+    /// it, as any field it doesn't know, naming the field, so none
+    /// begins a session where the quest it was to load isn't held.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub give: bool,
     /// Whether nobody attends its session ([`Unattended`]): its
     /// start says so, and the node that keeps the session keeps the
     /// word. A sprout asked from a hold kept so is kept so whatever
