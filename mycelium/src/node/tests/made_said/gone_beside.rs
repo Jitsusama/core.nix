@@ -126,6 +126,52 @@ async fn a_release_said_while_its_provider_is_asked_keeps_nothing_more() {
     );
 }
 
+// A provider that says nothing in time gives no word that its
+// machine is gone: one stopped with its disk kept, or one its
+// provider is slow to speak of, keeps what it holds, and the
+// place can be asked of again.
+#[tokio::test(start_paused = true)]
+async fn a_release_said_of_a_machine_its_provider_is_silent_of_keeps_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = osprey_beside(dir.path(), "exec sleep 30");
+    let asked = || {
+        Ok((
+            false,
+            "osprey, no make of this node's book, is let go only on its provider's word \
+             that it is gone, which is being asked for: the book lets it go once its \
+             provider says so, as this node's log tells"
+                .to_owned(),
+        ))
+    };
+
+    for round in ["first", "again"] {
+        assert_eq!(
+            maker_says(&shared, ("osprey-place", "released", BY), made::UNKNOWN).await,
+            asked(),
+            "the word is answered while its provider is asked: {round}"
+        );
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+
+    assert_eq!(
+        crate::lines::said_holding(
+            "osprey, no make of the book's, is said released at \"osprey-place\", unknown \
+             saying it, but its provider doesn't say it is gone: asked now it says nothing \
+             of that, so nothing is kept"
+        )
+        .len(),
+        2,
+        "the log says how each asking ended"
+    );
+    assert_eq!(
+        let_go_for_good(&shared),
+        Vec::<String>::new(),
+        "silence lets nothing go"
+    );
+    let book = fs::read_to_string(dir.path().join("made.jsonl")).unwrap_or_default();
+    assert!(!book.contains("\"released\""), "the book says none: {book}");
+}
+
 // A false word must drop nothing: a machine stopped keeps its
 // disks and links again, and one let go meanwhile would come back
 // holding files the realm deleted.
