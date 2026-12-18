@@ -363,7 +363,7 @@ pub(in super::super) struct Unanswered {
 
 impl Unanswered {
     /// No machine beside asked, nor passed over.
-    const NONE: Self = Self {
+    pub(super) const NONE: Self = Self {
         asked: 0,
         again: 0,
         unasked: 0,

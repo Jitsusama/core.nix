@@ -13841,14 +13841,14 @@ impl<S: Store> Shared<S> {
                 quests: Vec::new(),
             }),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::MachineSenses {
+            Request::MachineSenses(crate::wire::MachineSenses {
                 machine: name,
                 source,
                 units,
                 after,
                 fences,
                 ..
-            } => self.machine_senses((&name, &source), &units, after, &fences),
+            }) => self.machine_senses((&name, &source), &units, after, &fences),
             other => elsewhere::said(&other),
         }
     }
@@ -22684,27 +22684,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
-        if let Ok(Request::SensedWithin {
-            cell,
-            after,
-            within,
-        }) = request
-        {
+        if let Ok(Request::SensedWithin(asked)) = request {
             // A cell that waits says nothing more; anything it does
             // send, or its hanging up, ends its wait.
             tokio::select! {
-                sensed = shared.sensed_within(cell, after, within) => {
+                sensed = shared.sensed_within(asked.cell, asked.after, asked.within) => {
                     let _ = write(&mut writing, &sensed).await;
                 }
                 _ = lines.next_line() => {}
             }
             return;
         }
-        if let Ok(asked @ Request::MachineSenses { .. }) = request {
+        if let Ok(Request::MachineSenses(asked)) = request {
             return hold_machine_senses(&shared, asked, lines, writing).await;
         }
-        if let Ok(Request::DialTurn { machine, within }) = request {
-            return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
+        if let Ok(Request::DialTurn(of)) = request {
+            return tell_dial_turn(&shared, (&of.machine, of.within), lines, writing).await;
         }
         let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
         if let Some((machine, said)) = carry {
@@ -22723,8 +22718,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Lend(lend)) = request {
             return hand_on_lend(&shared, lend, lines, writing).await;
         }
-        if let Ok(Request::LendBeside { from, lend }) = request {
-            lend_beside(&shared, (from, lend), lines, writing).await;
+        if let Ok(Request::LendBeside(of)) = request {
+            lend_beside(&shared, (of.from, of.lend), lines, writing).await;
             return;
         }
         if let Ok(Request::Watch(asks)) = request {
@@ -22815,11 +22810,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell).await.into()
         }
-        Ok(Request::EndOrphan {
-            held,
-            from,
-            orphaned,
-        }) => shared.end_orphan(&held, &from, &orphaned).into(),
+        Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
             shared.of_a_surface(of).await.into()
@@ -22828,11 +22819,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
-        Ok(Request::Spawned {
-            pid,
-            started,
-            session,
-        }) => shared.spawned((pid, started), session).await.into(),
+        Ok(Request::Spawned(of)) => shared
+            .spawned((of.pid, of.started), of.session)
+            .await
+            .into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
@@ -24035,21 +24025,18 @@ async fn tell_dial_turn<S: Store>(
 /// or its hanging up, ends the hold.
 async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
-    asked: Request,
+    asked: crate::wire::MachineSenses,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let Request::MachineSenses {
+    let crate::wire::MachineSenses {
         machine: name,
         source,
         units,
         after,
         fences,
         ..
-    } = asked
-    else {
-        return;
-    };
+    } = asked;
     tokio::select! {
         told = shared.machine_senses_held((&name, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
@@ -50734,11 +50721,11 @@ esac
         asks_below_spawner(&socket, P7102, P7101);
         let forged = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s-two".to_owned(),
-            },
+            }),
         )
         .await;
         assert!(
@@ -50747,11 +50734,11 @@ esac
         );
         let overlong = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s".repeat(257),
-            },
+            }),
         )
         .await;
         assert!(

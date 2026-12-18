@@ -14,7 +14,7 @@ import { createQuestState } from "../../../../../extensions/quest-workflow/state
 import {
 	type FarAsk,
 	showFar,
-} from "../../../../../extensions/quest-workflow/verbs/far.ts";
+} from "../../../../../extensions/quest-workflow/verbs/far/far.ts";
 import { refuse } from "../../../../../lib/core/quest/verbs/shared.ts";
 import { clearDiscoveryCache } from "../../../../../lib/internal/quest/discovery/discovery.ts";
 import {

@@ -612,6 +612,12 @@
 # what jitsusama/start-again-is-pressed adds to the one file
 # tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
 # more, so the room main had stays what it was.
+# The sorter's ceiling for a unit of the background slice is one more
+# test in the file of the sorter's cache ceilings: that the account may
+# write a service's ceiling there, that its list is that slice's own
+# and that the stop lifts it show only with the manager's real cgroups.
+# By the figure's reviewer VM tests' lines are held 13 higher, at 52059,
+# that test in tests/vm/admin/slices/work-cache-vm-test.py and no more.
 # A machine that only counts its disks runs no guard: a timer's unit
 # counts them, and rests while a file it names is held locked. That the
 # unit is there with no guard beside it, that the kernel's list of locks
@@ -620,7 +626,7 @@
 # go, and that a disk walked and a disk read by its trees are kept
 # side by side as root's unit left them, are systemd's and the kernel's
 # doing, which no case of the crate's can show; the rest's own logic is
-# in the crate's cases. VM tests' lines are held 124 higher, at 52170:
+# in the crate's cases. VM tests' lines are held 124 higher, at 52183:
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
@@ -640,7 +646,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52170;
+    vm-test-lines = 52183;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
