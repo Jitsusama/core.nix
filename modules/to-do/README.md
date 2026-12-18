@@ -378,9 +378,10 @@ done, his put-off or a done the daemon found, a far one said again
 after its session took his done or raised at another time after his
 put-off, and one renamed under his done or his put-off, which sheds
 his word with its key: its session said it again, and `from` names
-the key it had. `back` is also a far to-do whose put-off the daemon
-holds no longer, as after a start, while it is raised when it was and
-asks the same: a surface that keeps that put-off gives it anew.
+the key it had. `back` is also a far to-do he put off that its session
+says again under another count, raised when it was and asking the
+same, since his put-off is told only of the saying it was given on; a
+start that forgets that put-off is no rising, as below.
 `turnedBack` is said as its session turns a done back, each time, and
 never for the mark of an earlier turning that still stands on the
 record. `rose` does not move while the row stays under now, whatever
@@ -408,14 +409,29 @@ What else the ask says, as `of` and `said`, is not read.
 The book is each to-do as it was last told, kept in the file `--rose`
 names and read as the daemon starts, so a row that stood under now as
 the daemon stopped rises for no start, and no notice is spent by one;
-without the flag it stands in memory alone. A start tells some rows
-otherwise for a while: one made ready by a check is held until that
-check first ends, and a done owed its session is late only a minute
-after. So a row the book has under now, told after a start as not
-there yet with nothing of its ask or his word moved, stays in the book
-as it was until it is told under now again, or told otherwise. A to-do
-told no longer is kept, 512 of them at the most, so one that comes back
-raised when it was and asking the same keeps the rising it had.
+without the flag it stands in memory alone. A to-do told no longer is
+kept, 512 of them at the most, so one that comes back raised when it
+was and asking the same keeps the rising it had.
+
+What a start of the daemon alone makes of a to-do is never a rising
+([`src/rose/start.rs`][start]), so the record can be the one keeper of
+a to-do's bell. A start tells some rows otherwise for a while:
+
+- One made ready by a check is held until that check first ends, and a
+  done owed its session is late only a minute after. A row the book
+  has under now, told after a start as not there yet with nothing of
+  its ask or his word moved, stays in the book as it was until it is
+  told under now again, or told otherwise.
+- His put-off on a far to-do is kept in the daemon's memory alone, so
+  a start tells that to-do under now until a surface that keeps the
+  put-off gives it anew. A far to-do the book has put off, told after
+  a start under now with no word of his and nothing else of it moved,
+  stays in the book as it was and its record bears no `rose`, until
+  it is told put off again, or told otherwise.
+- Where no book is read, what is told first stood before it, and one
+  a check makes ready is held then. It stood before the book all the
+  same: it bears no `rose` as that check's first end brings it under
+  now. One whose check first says it waits rises `new` once it passes.
 
 The file is this account's alone, and nothing read back from it is
 taken on trust: one cut short, of another version, or holding an entry
@@ -443,12 +459,10 @@ What it does not do:
 - It brings no row back and keeps none away: his word and the to-do's
   own saying do that. It only names why.
 - A to-do that stood as the daemon first kept a book, or as it starts
-  with a book it can't read, bears no `rose` until it next rises. One
-  a check makes ready is held as such a daemon starts, so it rises
-  `new` as that check first passes, once.
-- A start does raise each far to-do he put off, as `back`, unspent:
-  the daemon keeps that put-off in memory alone and can't tell a start
-  from his taking it back. The surface that keeps it gives it anew.
+  with a book it can't read, bears no `rose` until it next rises.
+- A far to-do he put off, whose put-off no surface gives anew after a
+  start, stands under now with no `rose` until its ask moves or it is
+  raised again: the daemon can't tell that from a row that stood.
 - The book is believed whatever its age: after a spell unwritable, or
   a switch back to a generation from before the book and forward
   again, each to-do that came meanwhile rises `new` at the start, and
@@ -660,4 +674,5 @@ What it does not do:
 [owed]: src/owed.rs
 [laid]: src/laid.rs
 [rose]: src/rose.rs
+[start]: src/rose/start.rs
 [left]: src/history/left.rs
