@@ -248,7 +248,9 @@ impl Acts {
     /// meanwhile, so this is all a reader can show him of it. One still
     /// owed, its hand under way or refused, awaits no word of a session
     /// it hasn't reached, and one given on a saying its session (`afar`)
-    /// has since raised anew is no done on this to-do.
+    /// has since raised anew is no done on this to-do. The folder's
+    /// to-do says it as a far one does, for a done on the folder's
+    /// alone (acts/home.rs).
     pub(super) fn awaited(&self, records: &mut [Value], afar: &Afar) {
         let Some(sends) = self.sends.get() else {
             return;
@@ -258,15 +260,18 @@ impl Acts {
             return;
         }
         let owed = sends.owed();
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
             let key = record["key"]
                 .as_str()
                 .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+            let (Some(key), Some(of)) = (key, home::of(record)) else {
                 continue;
             };
-            let raised = afar.get(key).filter(|says| says.of == of);
-            let raised = raised.map(|says| says.raised);
+            let word = far.get(&(key.to_owned(), of.clone()));
+            let says = afar.get(key).filter(|says| says.of == of);
+            let says = says.filter(|says| word.is_some_and(|word| word.home == says.home));
+            let raised = says.map(|says| says.raised);
             let its = |done: &Done| done.key == key && done.of == of && Some(done.raised) == raised;
             let handed = awaited.iter().map(|(done, _)| done).rfind(|done| its(done));
             let Some(done) = handed.filter(|_| !owed.iter().any(|(done, _)| its(done))) else {

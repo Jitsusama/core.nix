@@ -256,17 +256,22 @@ fn a_done_its_session_took_or_whose_to_do_asks_otherwise_waits_on_him_again() {
     let acts = keeping(&path, Some(&stood));
     let first = near(3, NINE, &json!({}));
     done_on(&acts, Some(&stood), &path, &first);
-    round(&acts, &path, &first);
+    let handed = round(&acts, &path, &first);
     stood.turned_after(0);
     let id = stood.named.lock().expect("the ids").last().cloned();
     acts.receipt("HOME01", &id.unwrap_or_default(), &Receipt::Taken);
-    round(&acts, &path, &first);
+    let taken = round(&acts, &path, &first);
     stood.turned_after(0);
     assert_eq!(
-        sent(&stood),
-        [home(3)],
+        (
+            sent(&stood),
+            handed["awaiting"]["since"].is_string(),
+            taken.get("awaiting")
+        ),
+        (vec![home(3)], true, None),
         "handed over, and then taken, a done is sent once however often its to-do is \
-         told as it was"
+         told as it was, its record saying it awaits its session's word until that \
+         word came"
     );
     let told = round(&acts, &path, &near(4, TEN, &json!({})));
     stood.turned_after(0);
@@ -403,12 +408,13 @@ fn a_done_for_a_session_that_ended_rests_and_goes_to_the_one_that_has_its_hypha(
         (
             &told["state"],
             late.get("owed"),
+            late["resting"]["since"].is_string(),
             &late["state"],
             sent(&stood)
         ),
-        (&json!("done"), None, &json!("done"), vec![]),
+        (&json!("done"), None, true, &json!("done"), vec![]),
         "its session has ended and no session has its hypha loaded, so the done rests, \
-         sent nowhere, its row done and never marked owed"
+         sent nowhere, its row done, its record saying it rests and never owed: {late}"
     );
     let holds = Holds::from([("Q".to_owned(), "NEXT01".to_owned())]);
     let held = round_held(&acts, &path, &ended, &holds);

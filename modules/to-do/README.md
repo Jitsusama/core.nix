@@ -165,7 +165,8 @@ is the ask that clears it, given the same way. Neither needs the
 launcher's words, so each is there with or without `acts`.
 
 `owed` is on the record of such a to-do while a done of his has not
-reached the session that says it for a minute ([Retries](#retries)):
+reached the session that says it for a minute ([Retries](#retries),
+[`src/acts/owing.rs`][owing]):
 `since`, when he gave it, and `machine`, where that session runs, left
 out where the node names none, and only on the saying his done stands
 on, in the words it stands on. The record reads as waiting again
@@ -777,7 +778,12 @@ the second without the first; [`src/acts/home.rs`][home]).
   the file is moved to the raising said now before his word is read,
   so the row never shows, the done is sent for that saying, and the
   journal is told the same `stands though` line.
-- A minute unsent, its record bears `owed` and its row stays done.
+- Its record says where the done stands as a far one's does, its row
+  done through each: `owed` a minute unsent, `resting` while its
+  session has ended and no session has its hypha loaded, `awaiting`
+  once handed over with no word of its session's yet. No surface
+  reads them on a to-do of the folder's yet: History shows such a
+  done as plain done by him.
 - One its session turns back leaves the file, so its row stands again
   with `turnedBack`, and a done there sends it anew.
 - The file is changed by one of the daemon's threads at a time, from
@@ -888,6 +894,7 @@ What it does not do:
 [turned]: src/acts/turned.rs
 [borne]: src/acts/borne.rs
 [home]: src/acts/home.rs
+[owing]: src/acts/owing.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
