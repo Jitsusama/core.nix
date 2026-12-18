@@ -18,9 +18,10 @@ pragma Singleton
 // It finds what it read by name (`named`), each name made ready to match
 // once, and screenshots by the words in them (`search`), asking the
 // screen-text daemon (modules/screen-text) over one connection of its own
-// through Daemon.qml. That's made only once a search is asked, and let go
-// when what searched rests (`rest`), as the launcher closing does
-// (ScreenText.qml), so no socket is held at rest. It watches no record,
+// through Daemon.qml. That's made once a search is asked, or ahead of one
+// as a letter is typed at home (`reach`), and let go when what searched
+// rests (`rest`), as the launcher closing does (ScreenText.qml), so no
+// socket is held at rest. It watches no record,
 // since a search's answer is all it needs: each text is asked once, and
 // the last few answers are kept through a rest, so typing back over a word
 // asks nothing again.
@@ -200,6 +201,16 @@ Singleton {
         reader.active = true;
         root.ask();
         return null;
+    }
+
+    // Makes the connection with nothing asked, as a letter typed at home
+    // does (ScreenText.qml), so a text long enough to ask goes on one that
+    // stands. Made at that text, its answer came 30 to 75 ms after the key
+    // in each of Joel's four openings typed three letters into, past the
+    // 8 ms a key's list waits, and the key was listed twice (2026-12-16 to
+    // 2026-12-18).
+    function reach() {
+        reader.active = true;
     }
 
     // Whether an answer to these words is still on its way: asked and not
