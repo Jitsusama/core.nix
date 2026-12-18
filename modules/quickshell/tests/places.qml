@@ -1873,6 +1873,36 @@ QtObject {
                 WantRaisings.bareAfter(came, "LIVE01",
                     Object.assign({}, bare, piled(pile, null)))],
             [{ row: `LIVE01 ${pile}`, at: 123 }, null, null, null, null]);
+        // A session that asks a second thing while its first stands
+        // says it under the first's want, a count higher: his row kept
+        // its place and its beginning and took the second's words, so
+        // it read as one thing standing (a rerun's row became a
+        // merge's nineteen seconds on, his laptop, 2026-12-18). The
+        // raisings keep when a count took the place of a lower one
+        // that went by the bell, told by the count alone. A third
+        // over the second moves that time and stacks nothing; one
+        // come up from beneath moves nothing; and a later start
+        // saying an ask again takes no place, whether or not one
+        // took a place before it.
+        const took = "approval@took";
+        const tookNone = WantRaisings.wantBelled(undefined, "live01", piled(took, 5), 100);
+        const tookOnce = WantRaisings.wantBelled(tookNone, "live01", piled(took, 6), 200);
+        const tookTwice = WantRaisings.wantBelled(tookOnce, "live01", piled(took, 8), 300);
+        expect("the raisings keep when a count took the place of a lower one that went by "
+            + "the bell, moved by a third, and unmoved from beneath or by a later start",
+            [tookNone, tookOnce, tookTwice,
+                WantRaisings.wantBelled(tookTwice, "live01", piled(took, 6), 400),
+                WantRaisings.wantBelled(tookTwice, "live01", piled(took, 1008), 500),
+                WantRaisings.wantBelled(tookNone, "live01", piled(took, 1005), 600),
+                WantRaisings.wantBelled(floored, "live01", piled(`question@${stamp}`, 4), 700)]
+                .map(heard => heard[`LIVE01 ${took}`] ?? heard[`LIVE01 question@${stamp}`]),
+            [{ first: 5, newest: 5, belled: 5, belledAt: 100 },
+                { first: 5, newest: 6, belled: 6, belledAt: 200, tookAt: 200 },
+                { first: 5, newest: 8, belled: 8, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 8, belled: 8, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 1008, belled: 1008, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 1005, belled: 1005, belledAt: 100 },
+                { first: -1, newest: 4, belled: 4, belledAt: 700 }]);
         // An ask went by the bell itself where the highest raising of
         // its want that did is its own. Its names are let go while
         // another ask of its want stands over it, the daemon serving

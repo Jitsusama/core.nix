@@ -570,6 +570,7 @@ ShellRoot {
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
         bellLeavesTheBareApproval(bells);
+        bellKeepsWhenAnAskTookAnothersPlace(bells);
         noticeLeavesWhatHeAnswered(live, bells);
         bellRingsOnceForAnAnswerTurnedBack(live, bells);
         bellRingsOnceForAnAnswerLetGo(live, bells);
@@ -1545,6 +1546,80 @@ ShellRoot {
         expect("a bare approval at the panel's start spends no second bell, rung or held, "
             + "but one a millisecond later rings",
             JSON.stringify(heard) === "[1,1,1,2,2,2]", JSON.stringify(heard));
+    }
+
+    // A session asked his word to run a change's checks again and,
+    // nineteen seconds on, his word to merge it. The second stood
+    // under the first's want, a count higher, and each rang as built,
+    // but his row kept its beginning and took the merge's words, and
+    // the journal said the same line twice (his laptop, 2026-12-18).
+    // A changed ask under one want says it changed and keeps its own
+    // bell, and the same ask said again keeps none (DM2UB0's ruling,
+    // that day). So the raisings keep when an ask took the place of
+    // one that went by the bell, by the count alone: unmoved as that
+    // ask is named anew, worded anew at its count or said again by a
+    // later start, each of which rings for nothing; moved by a third
+    // over it, which rings; and unmoved as the first comes up again
+    // from beneath, for nothing. The journal says each taking once
+    // before the line of its bell, and whether the one before it rang
+    // or was held (sessions-heard.sh counts the lines).
+    function bellKeepsWhenAnAskTookAnothersPlace(bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const before = bells();
+        const now = Date.now();
+        const ask = (offset, raised, said) => {
+            const since = new Date(now + offset).toISOString();
+            return { known: `LIVE01 approval@${since} raised:${raised}`, wants: "approval",
+                since: since, rings: true, putOff: false, said: said,
+                answers: { want: `approval@${since}`, raised: raised, own: false,
+                    choices: [{ value: "yes", label: "Yes" }] } };
+        };
+        const row = offset => `LIVE01 approval@${new Date(now + offset).toISOString()}`;
+        const tookAt = offset => Sessions.raisings[row(offset)]?.tookAt;
+        const told = one => {
+            Sessions.wantsKind.said(JSON.stringify({ id: "all",
+                changed: [one === null ? first : Object.assign({}, first, one, { also: [] })] }));
+            return bells() - before;
+        };
+        const rerun = ask(10, 5, "Rerun the checks?");
+        const merge = ask(10, 6, "Merge it?");
+        const heard = [told(rerun)];
+        const none = tookAt(10);
+        heard.push(told(merge));
+        const took = tookAt(10);
+        heard.push(told(Object.assign({}, merge, { known: `${row(10)} asks:merge` })),
+            told(Object.assign({}, merge, { said: "Merge it now?" })),
+            told(ask(10, 1006, "Merge it?")));
+        const kept = tookAt(10);
+        // The time kept is set back, so a third's is told from it
+        // whatever the clock reads within one pass.
+        Sessions.raisings = Object.assign({}, Sessions.raisings,
+            { [row(10)]: Object.assign({}, Sessions.raisings[row(10)], { tookAt: 1 }) });
+        heard.push(told(ask(10, 1007, "Close it?")));
+        const moved = tookAt(10);
+        heard.push(told(rerun));
+        const beneath = tookAt(10);
+        // One whose bell was held behind the lock, and one over it.
+        Sessions.behindTheLock = true;
+        heard.push(told(ask(20, 5, "Rerun the checks?")));
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        heard.push(told(ask(20, 6, "Merge it?")));
+        const afterHeld = tookAt(20);
+        told(null);
+        Sessions.rung = rungWas;
+        expect("an ask raised over another of its want rings, as does a third over it, and "
+            + "that ask named anew, worded anew or said again by a later start rings for "
+            + "nothing, as the first does come up again from beneath",
+            JSON.stringify(heard) === "[1,2,2,2,2,3,3,3,4]", JSON.stringify(heard));
+        expect("the raisings keep when an ask took the place of one that went by the bell, "
+            + "rung or held: unmoved while that ask is said again, moved by a third over "
+            + "it and unmoved from beneath",
+            none === undefined && Number.isFinite(took) && took >= now && kept === took
+                && Number.isFinite(moved) && moved >= took && beneath === moved
+                && Number.isFinite(afterHeld),
+            JSON.stringify([none, took, kept, moved, beneath, afterHeld]));
     }
 
     // An ask he answered from the launcher, or in a window that shows

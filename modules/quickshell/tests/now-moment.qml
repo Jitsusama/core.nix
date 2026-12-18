@@ -6266,6 +6266,56 @@ ShellRoot {
                 && changedUnmarked.side === "needs your answer \u00b7 2 choices"
                 && !changedUnmarked.drawer().facts.some(one => one.label === "Changed"),
             JSON.stringify([changedAfter?.side, changedFacts, changedUnmarked?.side]));
+        // An ask its session raised over another of its want, no word of his between,
+        // keeps the row's place and its beginning and takes the row's words: a rerun's
+        // row became a merge's nineteen seconds on and read as one thing standing (his
+        // laptop, 2026-12-18). A changed ask under one want says it changed (DM2UB0's
+        // ruling, that day; the words O3RDTN's): at its side, first, so it is the last
+        // of the side to give way, and in its drawer, from when the shell's bell says
+        // it took the other's place (Sessions.qml's wantTook), with every act it had.
+        // One that serves no answers counts no raising, so nothing tells it from the
+        // same ask said again and it says none of this. A word of his its session
+        // marks wins the side. His answer to it, once the node has put
+        // it, is said as any answer is. And the first ask, leading the row again once
+        // its session has taken that answer, says nothing of a change and nothing of
+        // an answer: it is the ask that began the row, told from the one he answered
+        // by its count, and that one is gone from the row at once.
+        const counted = raised => ({ answers: Object.assign({}, twoWays, { raised: raised }) });
+        agents.wants = { WANTB: counted(6) };
+        Sessions.took = { WANTB: heardLostAt };
+        const tookPlace = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const tookFacts = (tookPlace?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        agents.wants = { WANTB: Object.assign(counted(6),
+            { changedAfterPersonsWord: new Date(heardLostAt + 3600000).toISOString() }) };
+        const tookAfterWord = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.wants = {};
+        const tookThere = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.wants = { WANTB: counted(6) };
+        agents.answeredTo = { WANTB: [{ want: twoWays.want, at: "2026-11-12T07:20:00.000Z",
+            words: "Yes", stage: "answered", says: JSON.stringify({ raised: 6 }) }] };
+        const tookAnswered = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.wants = { WANTB: counted(5) };
+        Sessions.took = {};
+        const tookBeneath = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.answeredTo = {};
+        agents.wants = { WANTB: { answers: twoWays } };
+        const tookSaid = `asks something else since ${heardLostSaid}`;
+        expect("an ask that took the place of another of its session's says so, first at its "
+            + "side and in its drawer; answered, it says so as any is; and the first says "
+            + "nothing of either as it leads again",
+            tookPlace !== heardAsking
+                && tookPlace.side === `${tookSaid} \u00b7 needs your answer`
+                && JSON.stringify(tookFacts.slice(-2)) === JSON.stringify([["Changed",
+                    `It took the place of another ask of its session, ${heardLostSaid}.`],
+                    ["Session", "Session B"]])
+                && JSON.stringify(actsOf(tookPlace)) === JSON.stringify(actsOf(heardAsking))
+                && tookAfterWord.side.startsWith("changed since your word ")
+                && tookThere.side === "needs your answer \u00b7 in its window"
+                && tookAnswered.side === "answered \u00b7 waiting for its session"
+                && tookBeneath.side === "needs your answer \u00b7 2 choices"
+                && !tookBeneath.drawer().facts.some(one => one.label === "Changed"),
+            JSON.stringify([tookPlace?.side, tookFacts, tookAfterWord?.side, tookThere?.side,
+                tookAnswered?.side, tookBeneath?.side]));
         // One the daemon let go says why it could not be given, in the daemon's own
         // line (wants/kept.rs's `answerRefused`), at its side and whole in its drawer,
         // read as lost with a daemon, he would give the same answer to an ask that had
