@@ -761,7 +761,7 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     } else {
         let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
         let elsewhere = shared.hyphae.elsewhere.listed(held);
-        (elsewhere, shared.hyphae.copies.said())
+        (elsewhere, kept_read::counts(shared).said())
     };
     Ok(Said::Hyphae(Page {
         records,

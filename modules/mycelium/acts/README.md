@@ -154,8 +154,9 @@ declaration hands the node as `typed_within_s`. The node then runs it
 only for a session it saw them write to itself, no more than those
 seconds ago, and refuses any other and every strictly fenced asker; the
 person asking at the machine itself is held to no line. Three things
-count as their line: one sent to the session from the launcher, as this
-machine's node proves, one the session's own pi said typed here where
+count as their line: one sent to the session from the launcher or the
+portal, as this machine's node proves, one the session's own pi said
+typed here where
 its commands are fenced away from it, and a key typed in a window joined
 to the session, on the word of the program that hands it on, which the
 machine names to its node (`provesKeys`). Where the machine names none,
