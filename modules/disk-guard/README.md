@@ -4089,8 +4089,9 @@ name.
   again says so for its first two, mid-call too, and the guard looks
   every five, a hold keeping it from easing («Steps»); a look at
   which the file says nothing starts the count again, as a follower
-  started twice says `off` twice with nothing between. Each account's call is timed by itself, and one on
-  past four hours holds nothing more until it has ended once, so a
+  started twice says `off` twice with nothing between. Each
+  account's call is timed by itself, and one on past four hours
+  holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
   can keep, holds the tidying four hours and ends no hold another
   account's call asks for. Five things are known

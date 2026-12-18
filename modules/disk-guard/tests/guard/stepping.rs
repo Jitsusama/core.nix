@@ -18,13 +18,13 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-/// The config of the guard of `scope`, its first band at the share
-/// `filling` of a disk free and the rest as `more` says.
+/// The config of the guard of `scope`, its first band and its target
+/// at the share `filling` of a disk free and the rest as `more` says.
 fn config(scope: &str, filling: &str, more: &str) -> Config {
     Config::parse(&format!(
         r#"{{ "version": 1, "scope": "{scope}", {more}
              "bands": {{ "filling": "{filling}", "nearly_full": "10%",
-                        "critically_full": "4%", "target": "35%" }} }}"#
+                        "critically_full": "4%", "target": "{filling}" }} }}"#
     ))
     .unwrap()
 }
@@ -217,15 +217,15 @@ fn the_machine_s_guard_and_a_plain_wait_keep_their_step() {
     );
 }
 
-/// What waits as the account's guard does whose every band starts at
-/// half a disk free, as the guards of these cases' are, and the clock
+/// What waits as the account's guard does whose first band starts at
+/// half a disk free, as the guards of these cases' do, and the clock
 /// it is told the time by.
 fn halved() -> (Eases, Rc<Cell<Duration>>) {
     timed(&config("user", "50%", r#""sources": {},"#))
 }
 
 // Through the loop itself, over a guard whose disk reads what the case
-// says: a hundred megabytes, its bands all at half of it. The clock
+// says: a hundred megabytes, its first band at half of it. The clock
 // moves only as the case waits, so a step takes the time it says.
 #[test]
 fn the_loop_waits_as_its_guard_eases_after_each_step_s_own_read_and_time() {
@@ -303,7 +303,7 @@ fn the_loop_keeps_its_step_after_one_that_failed_whatever_the_one_before_read() 
 
 /// An account's guard over two folders of `root`, the second answered
 /// as on a disk of its own that won't measure, the first read as a
-/// hundred megabytes with ninety free; its bands all at half a disk.
+/// hundred megabytes with ninety free; its first band at half a disk.
 fn with_a_disk_unread(root: &Path) -> Guard {
     let (read, unread) = (root.join("read"), root.join("unread"));
     let sources = format!(
