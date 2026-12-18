@@ -129,8 +129,12 @@ file is unread or holds no `sessions` there is no such place, never an
 empty list. Its head says the tally every lens says.
 `lens/costliest` holds every cell that hasn't ended, the one that spent
 the most today first by spend-watch's `sessionsOver`, each saying that
-after how long it has stood; a cell the watch says nothing of comes after
-those it does, in the one order, and says no amount. It shows its first
+after how long it has stood. A cell the watch says nothing of is
+ordered by the floor its own harness counts of its own calls, among
+the watch's figures, and says it as its page's Today does, "about
+$6.42+": the "+" says it is a floor and "about" that it is at list
+price. One with no such floor comes after those with an amount, in the
+one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
 `lens/heaviest` is the same by what each cell uses of its machine: the
 one keeping the most processors busy first, then by the memory it holds,
@@ -343,11 +347,18 @@ and its folder's name), the door finds no row of Code's.
   is shared. A row keeps no place for money: it says an amount only
   where its page's Today says one, read by one function, and ends
   with nothing where that says "none" or "…", so a file with no cut
-  by session, or a hold's, says no amount on a row either. Its
+  by session, or a hold's, says no amount of the watch's on a row
+  either. Where the watch says nothing of the cell and its page's
+  Today says the floor its own harness counts (A Page, below),
+  its row ends with that floor, "about $6.42+", and with nothing where
+  its harness counts nothing today or says nothing to read. Its
   drawer's Spent Today is read by that function too: the amount its
-  page's Today says, what went on its councils and fleets beside it,
-  and no fact at all where that Today says no amount; an ended cell's
-  drawer says it though its row doesn't. In the costliest lens
+  page's Today says, what went on its councils and fleets beside it
+  where the watch said the amount, the floor alone where its harness
+  did, since that counts no run, and no fact at all where that Today
+  says no amount; an ended cell's drawer says it though its row
+  doesn't. A session's row in Agents' own list is made knowing the
+  same. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -951,8 +962,10 @@ On a cell's page as the daemon makes it today:
   words among it, it alone speaks, on the cell's page, in every sum
   and among a page's costliest alike. A floor stands on a watched
   page until the page is next made, which the end of its span alone
-  doesn't bring. A cell's row in a list and its drawer's Spent Today
-  say the watch's figure alone.
+  doesn't bring. A cell's row in a list, its drawer's Spent Today and
+  the costliest lens say today's floor too, in the page's words, and
+  nothing, as they keep no place for a mark, where its Today says
+  "…".
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged

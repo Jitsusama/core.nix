@@ -404,9 +404,17 @@ impl Inputs {
 
     /// What a cell spent today, by its own quest or pi's id for its
     /// session as the watch's books name it, where its page's
-    /// Today says an amount (`cell_spend.rs`), a floor where `short`.
-    fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
-        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
+    /// Today says an amount (`cell_spend.rs`'s `today`), a floor where
+    /// `short`, and where the watch says nothing of it the floor its
+    /// `own` harness counts.
+    fn spent(
+        &self,
+        named: (cell_spend::Who, bool),
+        own: cell_spend::Harness,
+        quiet: impl FnOnce() -> bool,
+    ) -> Option<String> {
+        let spend = self.spend.as_ref();
+        let (said, _) = cell_spend::today(spend, self.sharing, named, own, quiet)?;
         Some(said.into_owned())
     }
 
@@ -1177,7 +1185,12 @@ impl Inputs {
         let (answers, waiting) = (self.answers(), self.waiting());
         self.laying(now_ms, |by| {
             let (_, orchestrating) = row::laid(&sessions, by);
-            self.drawers(&sessions, &orchestrating, (&answers, &waiting), &named)
+            self.drawers(
+                &sessions,
+                &orchestrating,
+                (&answers, &waiting),
+                (&named, now_ms),
+            )
         })
     }
 
@@ -1241,15 +1254,19 @@ impl Inputs {
         // Whom spend-watch's books name a session by, by pi's id for it,
         // with whether its today is short of what its address spent
         // (`cell_spend.rs`'s `Who` and `short_today`); none where no
-        // amount is said at all. Read as a row first says what that one
+        // amount is said at all. Which sessions the watch is trusted
+        // to have left out is read of them all, and only once a row
+        // has a floor of its own harness's to say. Read as a row first says what that one
         // spent and kept for the rows after it: a search lists fifty
         // rows at the most, and read for every session before each it
         // was a ninth of a search at 472 cells.
         let by_id: OnceCell<HashMap<&str, Session>> = OnceCell::new();
         let today = OnceCell::new();
         let named = RefCell::new(HashMap::new());
+        let now = i64::try_from(now_ms).unwrap_or(i64::MAX);
+        let trusted = OnceCell::new();
         let spent = |id: &str| {
-            if self.sharing || self.spend.is_none() {
+            if self.sharing {
                 return None;
             }
             let sessions = by_id.get_or_init(|| {
@@ -1258,12 +1275,12 @@ impl Inputs {
             });
             let (id, session) = sessions.get_key_value(id)?;
             let (who, short) = *named.borrow_mut().entry(*id).or_insert_with(|| {
-                let today =
-                    today.get_or_init(|| clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX)));
+                let today = today.get_or_init(|| clock::date_of(now));
                 let short = cell_spend::short_today(self.spend.as_ref(), *session, today);
                 (cell_spend::Who::of(*session), short)
             });
-            self.spent(who, short)
+            let quiet = || (trusted.get_or_init(|| cell_spend::quiet_of(self, now))).contains(id);
+            self.spent((who, short), cell_spend::Harness::of(*session, now), quiet)
         };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
@@ -1302,7 +1319,8 @@ impl Inputs {
         let rows = self.rows(&sessions, known, (&answers, &waiting));
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
-        let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting), drawn);
+        let talked = (&answers[..], &waiting[..]);
+        let drawers = self.drawers(&sessions, &orchestrating, talked, (drawn, now_ms));
         let made = served::made(&rows)
             .with_drawers(drawers)
             .with_recent(recent)
@@ -1333,16 +1351,24 @@ impl Inputs {
         sessions: &[Session],
         orchestrating: &HashSet<&str>,
         (answers, waiting): (&[Answer], &[Waiting]),
-        named: &Drawn,
+        (named, now_ms): (&Drawn, u128),
     ) -> Vec<Value> {
         let needs = |quest: &str| self.needs(quest);
         let today = clock::today();
+        // Read of every session, and only for a drawer that has a
+        // floor of its own harness's to say (`cell_spend.rs`).
+        let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX);
+        let trusted = OnceCell::new();
+        let quiet =
+            |id: &str| (trusted.get_or_init(|| cell_spend::quiet_of(self, now_ms))).contains(id);
         let drawn = drawer::Known {
             needs: &needs,
             spend: self.spend.as_ref(),
             budgets: self.budgets.as_ref(),
             sharing: self.sharing,
             today: &today,
+            now_ms,
+            quiet: &quiet,
         };
         let called = |name: &str| session::called(sessions, name);
         sessions
