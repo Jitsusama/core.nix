@@ -753,7 +753,7 @@ QtObject {
         expect("the places a want's look may name are those the handler lists, in its order",
             LookPlaces.PLACES, Beside.text(Qt.resolvedUrl("places.txt")).split("\n")
                 .filter(line => line !== ""));
-        expect("only a want's look of a place goes to it inside the launcher: never a "
+        expect("a want's look of a place goes to it inside the launcher: never a "
             + "file's of the same link, nor a want's page off the web",
             [LookPlaces.goesTo(health), LookPlaces.goesTo({ kind: "page", place: "health",
                 target: "mycelium:health", file: "h.json" }),
