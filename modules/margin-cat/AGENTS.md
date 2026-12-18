@@ -65,7 +65,7 @@ the frozen `WALKS` and `STRIDING` in `MarginCatWays.js`, and the cat's
 pose check holds her strides to it. A change to `WALKS`'s strides fails it
 until hers are drawn for it, and a gait added to `STRIDING` by a list
 other than `WALKS` fails it until `walk-read.nix` reads it. The puppy's
-check reads its trot the same way, from the one line of `TROTS` in
+check reads its trot from the one line of `TROTS` in
 `MarginCatPuppy.js`, which stays as it's written. The reader
 takes the walk from those two declarations alone, and fails the file if
 either is declared twice or `WALKS` is named anywhere else; a gait the
@@ -161,7 +161,7 @@ right edge"
 niri lays a workspace's columns on one strip and scrolls it. While the keys
 rest on the new column it stays on the window it sat on, carried off the
 screen with it on niri's spring if that's where niri scrolls it, and back
-with it the same way if the keys come back first. niri says the keys back
+with it if the keys come back first. niri says the keys back
 and the scroll back in two words, so on the first alone it waits where it
 was carried, its window cut by the screen's edge and not moved since, for
 the second, and takes its seat once the keys have rested there with niri
@@ -169,7 +169,7 @@ moving nothing. Then it comes in at that edge head first, as between
 workspaces, and walks the strip to its seat, leaping the gap at the edge
 only where its window is all past it.
 Caught mid-walk by the scroll standing on its window's top, it stops where
-it's drawn and rides the same way, then walks on to its seat as the keys come
+it's drawn and rides, then walks on to its seat as the keys come
 back; caught mid-leap or anywhere else, or carried by a drag or a column
 moved beside it rather than a scroll, it walks on to that window where it
 moved. Back on its column grown or shrunk across, it walks to its seat; back
@@ -259,7 +259,7 @@ windows, or along the floor where its workspace is emptied.
 - Owed since 2026-11-25: a word cached before the tiles watch goes live is dated as begun
   its `ago` before the shell heard it, not before niri sent it, so an old scroll may read as
   just begun and start a ride for one spring; unmeasured. niri's own stream, connecting as a
-  stand-in and taken again after, dates its old words the same way.
+  stand-in and taken again after, dates its old words so.
 
 ### Climb, Path and Leap About the Windows
 
@@ -794,7 +794,7 @@ legs bent at the hock, her tail up and curled forward, and she goes into it and 
 of it: from sitting she turns half round (`halfTurned`) and stands, her fore paws step
 out (`stretchingA`), her chest sinks and her arms reach (`stretchingB`), she's down
 (`stretching`), and she rises the way she
-came, each drawing between held an eighth of a second. By itself, while he reads, she
+came, each drawing between held an eighth of a second. While he reads, she
 pushes a little deeper before she rises, eyes shut and claws out (`stretchingDeep`); after
 a yawn and as the screen unlocks she's down and up, a second and a third in all. She leans back
 as she bows, her head drawing back from her paws a pixel a drawing while her hind feet
@@ -1012,7 +1012,7 @@ positions and that it looks natural. we need to make sure that jumping on to any
 makes sense too."
 
 Her cleaning and her bat were a paw drawn over her sit: all four feet stayed on the ground
-and a fifth paw hung by her face, joined to nothing. Each is her own leg now. The fore leg
+and a fifth paw hung by her face. Each is her own leg now. The fore leg
 she lifts is gone from the ground, her belly in shadow where it stood, and runs unbroken
 from her side to the paw; a scratch lifts a hind leg the same way. A paw is lifted and set
 down by a drawing between (`pawRaised`, `hindRaised`), her head goes down to her paw and
@@ -1243,7 +1243,7 @@ seat, never on his typing.
 those alone, for a name that hears his keys: what `MarginCatScreen.qml`
 hands the ledge (her seat, what she's doing, the visit) is not read,
 since that file hears his keys for her play. Super+O is not the cat's.
-Super+N opens what needs him next by itself in the launcher, the things
+Super+N opens what needs him next in the launcher, the things
 the letters lie for among them (docs/design.md, The Next Letter).
 
 - Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
@@ -1608,6 +1608,7 @@ or off him."
 - Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
 - Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
 - Held by `margin-cat-pets.qml`: "at a trot with no bag, no drawing holds his head still"
+- Held by `margin-cat-pets.qml`: "by way of his sit his bag stays in sight, five rows at most"
 - Owed since 2026-12-17: his holds on her beat; his halt; his bag carried in sight.
 
 [design]: ../../docs/design.md

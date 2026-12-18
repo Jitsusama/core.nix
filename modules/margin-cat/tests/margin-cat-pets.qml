@@ -32,6 +32,7 @@ QtObject {
         shakes(expect);
         winds(expect);
         flicks(expect);
+        slings(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -141,6 +142,26 @@ QtObject {
             above(trot + on).join() === above(trot + strides[(at + 1) % 8]).join());
         expect("at a trot with no bag, no drawing holds his head still",
             ["puppyTrotting", "puppyCarrying"].map(still), [[], []]);
+    }
+
+    // His bag goes on and comes off by way of his sit (the same words of Joel's; it was
+    // hidden behind him and then on his back in one drawing): sat with it on, it lies where
+    // it's laid, so he sits down against it and gets up wearing it, a letter held or none.
+    // Each drawing of the way up with how far its bag is off the ledge: the laid bag's own
+    // pixels there, some of them in sight.
+    function slings(expect) {
+        const laid = Drawings.poses.mailbag;
+        const lies = (name, up) => Drawings.poses[name].every((row, y) => Array.from(row)
+            .every((cell, x) => !/[%&]/.test(cell) || (laid[y + up] ?? "")[x - 7] === cell));
+        const shown = name => Drawings.poses[name].join("").replace(/[^%&]/g, "").length;
+        const way = (stood, bare, laden) => [stood, bare + "Squatting", bare + "Settling",
+            laden + "Sat", laden + "SittingDown", laden + "Squatting"]
+            .map((name, at) => [name, [0, 0, 0, 0, 5, 9][at]]);
+        const ways = way("puppyShoulderingA", "puppyShouldering", "puppyPosting")
+            .concat(way("puppyUnslingingB", "puppyUnslinging", "puppyBearing"));
+        expect("by way of his sit his bag stays in sight, five rows at most",
+            ways.filter(([name, up]) => !lies(name, up) || shown(name) < 12).map(([name]) => name),
+            []);
     }
 
     // Winding up before his first stride with his pack on (the same words of Joel's; the
