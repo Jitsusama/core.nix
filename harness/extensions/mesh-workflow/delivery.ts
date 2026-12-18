@@ -3,7 +3,7 @@
  * glances, one line each.
  */
 
-import { homeOf } from "../../lib/mesh/group.ts";
+import { homeOf, saidGroups } from "../../lib/mesh/group.ts";
 import {
 	clock,
 	INTENTS,
@@ -487,7 +487,7 @@ export function noted(
 			addresses.some((address) => message.to.includes(homeOf(address)))
 				? `\n\n${needAsks(put, shortId(message))}`
 				: "";
-		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${message.to.join(", ")} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}${need}`;
+		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${saidGroups(message.to)} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}${need}`;
 	});
 	const asks = INTENTS.flatMap((intent) => {
 		const said = messages.filter((message) => message.intent === intent);
