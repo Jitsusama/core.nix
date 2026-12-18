@@ -37,7 +37,7 @@ function endProcess(): void {
 
 beforeEach(() => {
 	endProcess();
-	vi.stubEnv("PI_CACHE_RETENTION", "long");
+	vi.stubEnv("PI_COMPACTION_KEEP_REQUEST", "");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -63,9 +63,9 @@ function loaded() {
 	};
 }
 
-const session = (id: string) => ({
+const session = (id: string, model = "m") => ({
 	mode: "tui",
-	model: { api: "anthropic-messages", id: "m", provider: "a" },
+	model: { api: "anthropic-messages", id: model, provider: "a" },
 	isIdle: () => true,
 	hasPendingMessages: () => false,
 	sessionManager: { getSessionId: () => id, getLeafId: () => "leaf" },
@@ -139,5 +139,28 @@ describe("the last request's end, as a session parked past the hour wakes", () =
 		await woken("session_start", { reason: "resume" }, session(id));
 
 		expect(await sends(woken, id, afterWake)).toBeUndefined();
+	});
+
+	it("is not marked from a carry another model's entry was warmed for", async () => {
+		const id = "01a27d63-0000-7000-8000-00000000skiff";
+		await parked(id, 10 * MINUTE);
+
+		const woken = loaded();
+		await woken("session_start", { reason: "resume" }, session(id, "n"));
+
+		expect(await sends(woken, id, afterWake)).toBeUndefined();
+	});
+
+	it("gives way to an end the process keeps already", async () => {
+		const id = "01a27d63-0000-7000-8000-000000000tern";
+		await parked(id, 10 * MINUTE);
+		lastEndOfKept(id, { payload: { messages: [user(marked("go"))] } });
+
+		const woken = loaded();
+		await woken("session_start", { reason: "resume" }, session(id));
+
+		const sent = await sends(woken, id, afterWake);
+		expect(sent?.messages[0], "the end it kept").toEqual(user(marked("go")));
+		expect(sent?.messages[2], "the carry's").toEqual(user(text("on")));
 	});
 });

@@ -26,17 +26,23 @@
  * A later request with room is one that marks no last end: the first
  * after a start that kept none, as a session parked past the hour
  * wakes to. Cut, it is the one request of the session's that sends
- * two blocks where those around it send one, and pi asks Anthropic to
- * drop thinking that no longer binds to what leads it rather than
- * refuse the request. So the thinking made under one block was
- * dropped, the conversation no longer read as the one cached, and all
- * of it past the standing text was written again: on 17 December 2026
- * a wake read 57,640 tokens and wrote 156,545 where the request after
- * it, sent as one block, read 215,503. Tried on a session of three
- * answers on 18 December: its first request after a start that kept
- * no last end read 29,468 and wrote 308 cut, where the same request
- * marked at its last end and sent as one block read 29,711 and wrote
- * 88.
+ * two blocks where those around it send one, and it read the standing
+ * text and nothing of the conversation, which was written again: on
+ * 17 December 2026 a wake read 57,640 tokens and wrote 156,545 where
+ * the request after it, sent as one block, read 215,503. Tried on a
+ * session of three answers on 18 December: its first request after a
+ * start that kept no last end read 29,468 and wrote 308 cut, and sent
+ * as one block read 29,711 and wrote 88, with a marker at its last
+ * end and without. Why is read from the counts and not said by
+ * Anthropic: pi asks it to drop thinking that no longer binds to what
+ * leads it rather than refuse the request, and each cut request was
+ * shorter by about the thinking made under one block.
+ *
+ * So the cut is a session's first request's alone, and that costs two
+ * things. A session begun on a conversation it was handed, which
+ * holds answers at its first request, writes its standing text whole.
+ * And by the same counts the first answer's thinking, made under two
+ * blocks, is dropped from the second request on.
  *
  * Anthropic reads the cache by the words and not by where a block
  * ends, so a session begun before this reads what it wrote as one
@@ -93,9 +99,9 @@ export function withFolderBreakpoint(
 	if (typeof last.text !== "string" || last.cache_control === undefined) {
 		return undefined;
 	}
+	if (answered(payload.messages)) return undefined;
 	const at = folderAt(last.text);
 	if (at === undefined || markersIn(payload) >= MOST_MARKERS) return undefined;
-	if (answered(payload.messages)) return undefined;
 	return {
 		...payload,
 		system: [
