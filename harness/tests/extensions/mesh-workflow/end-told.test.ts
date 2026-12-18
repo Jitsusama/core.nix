@@ -113,9 +113,6 @@ describe("a session told the person has their say first", () => {
 			"An `asker` line written since frees nothing alone, since it is this session's own to write",
 		);
 		expect(again).toContain(NO_CELL);
-		expect(again, "the road that is its own to take").toContain(
-			"put it to that cell as a question, to its address alone",
-		);
 		expect(again).toContain("Call mesh_end again with `undelivered`");
 		expect(seen.closed, "nothing closes").toEqual([]);
 		expect(seen.judged, "the first answer stands").toBe(1);
@@ -271,7 +268,7 @@ describe("what says a session's work may be the person's", () => {
 		const wrote = "the person wrote in this session";
 
 		expect(await theirsBy(wrote, SOCKET, names("HARBOR"))).toBe(wrote);
-		expect(await theirsBy(wrote, SOCKET, names(), async () => true)).toBe(
+		expect(await theirsBy(wrote, SOCKET, names(), async () => "cell")).toBe(
 			wrote,
 		);
 	});
@@ -291,9 +288,31 @@ describe("what says a session's work may be the person's", () => {
 	});
 
 	it("is nothing where no node names a cell and something else it did not write says one asked", async () => {
-		const says = async () => true;
+		const says = async () => "cell" as const;
 
 		expect(await theirsBy(undefined, SOCKET, names(), says)).toBeUndefined();
 		expect(await theirsBy(undefined, undefined, names(), says)).toBeUndefined();
+	});
+
+	it("says the road left to the session where the named cell's yes would still free it", async () => {
+		const ask = async () => "ask" as const;
+		const way =
+			"put it to that cell as a question, to its address alone, whether it did: its answer under that question, opening with yes, frees this end at the next call of mesh_end";
+
+		const noNode = await theirsBy(undefined, undefined, names(), ask);
+		const noCell = await theirsBy(undefined, SOCKET, names(), ask);
+
+		expect(noNode).toContain(
+			"this machine has no node to say who asked this session's start, and the cell its record names has not said yes by address",
+		);
+		expect(noNode).toContain(way);
+		expect(noCell).toContain(`${NO_CELL}, and the cell its record names`);
+		expect(noCell).toContain(way);
+	});
+
+	it("says no such road where its node says the work is theirs", async () => {
+		const theirs = async () => "theirs" as const;
+
+		expect(await theirsBy(undefined, SOCKET, names(), theirs)).toBe(NO_CELL);
 	});
 });

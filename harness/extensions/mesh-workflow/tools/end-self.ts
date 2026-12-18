@@ -235,6 +235,14 @@ type Said =
 	| { readonly had: boolean; readonly row?: string };
 
 /**
+ * That the cell a record names has not said the work is its ask, and
+ * the road by which it may: the one way left that is the session's
+ * own to take, said as the end of a clause.
+ */
+const NO_YES =
+	"the cell its record names has not said yes by address (where that cell asked for this work, put it to that cell as a question, to its address alone, whether it did: its answer under that question, opening with yes, frees this end at the next call of mesh_end)";
+
+/**
  * What says the work of a session may be the person's whatever cell
  * its record names, as a clause, read as the seal of a hypha reads it
  * (quest-workflow's verbs/seal-asked.ts); nothing where nothing does.
@@ -248,22 +256,29 @@ type Said =
  * none to ask. Where no node names a cell, only something else the
  * session did not write frees it, as `unwritten` says: the named
  * asker's yes by address, or the hypha's title and summary as they
- * stood when the session was told the say is theirs. The record's own
- * line is the session's to write, and frees nothing alone.
+ * stood when the session was told the say is theirs (`cell`). Where
+ * that yes could still free it the clause says how to `ask` for it,
+ * and where its node says the work is `theirs` nothing would. The
+ * record's own line is the session's to write, and frees nothing
+ * alone.
  */
 export async function theirsBy(
 	wrote: string | undefined,
 	socket: string | undefined = workerSocket(),
 	asked: (socket: string) => Promise<string | undefined> = cellAskedStart,
-	unwritten: () => Promise<boolean> = async () => false,
+	unwritten: () => Promise<"cell" | "ask" | "theirs"> = async () => "theirs",
 ): Promise<string | undefined> {
 	if (wrote !== undefined) return wrote;
 	const cell =
 		socket === undefined || hosted() ? undefined : await asked(socket);
-	if (cell !== undefined || (await unwritten())) return undefined;
-	return socket === undefined
-		? "this machine has no node to say who asked this session's start, and nothing else this session did not write says a cell asked for its work"
-		: "its node names no cell as who asked this session's start, which they may then have asked";
+	if (cell !== undefined) return undefined;
+	const says = await unwritten();
+	if (says === "cell") return undefined;
+	const node =
+		socket === undefined
+			? "this machine has no node to say who asked this session's start"
+			: "its node names no cell as who asked this session's start, which they may then have asked";
+	return says === "ask" ? `${node}, and ${NO_YES}` : node;
 }
 
 /**

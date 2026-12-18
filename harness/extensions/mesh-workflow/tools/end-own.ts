@@ -83,31 +83,38 @@ interface Unwritten {
 
 /**
  * Whether something a session did not write, beside a cell its node
- * names, says a cell asked for its work (lib/mesh/whose-work.ts): the
- * hypha's title or summary named a session it serves when the session
- * was told the say is the person's, or the cell its record names has
- * said yes by address to a question the session put since then.
- * Never where its node may say the person asked its start or stood
- * behind it, whatever else says a cell did.
+ * names, says a `cell` asked for its work (lib/mesh/whose-work.ts):
+ * the hypha's title or summary named a session it serves when the
+ * session was told the say is the person's, or the cell its record
+ * names has said yes by address to a question the session put since
+ * then. Where neither does, that cell's yes is still the session's
+ * to `ask` for. Never where its node may say the person asked its
+ * start or stood behind it, whatever else says a cell did: the work
+ * is then `theirs`, as it is where the record names no address to
+ * ask.
  */
-async function unwrittenSays(of: Unwritten): Promise<boolean> {
+async function unwrittenSays(
+	of: Unwritten,
+): Promise<"cell" | "ask" | "theirs"> {
 	const socket = workerSocket();
 	if (
 		socket !== undefined &&
 		!hosted() &&
 		(await of.asked(socket)).person !== undefined
 	)
-		return false;
+		return "theirs";
 	const told = toldTheirs(flowFolder(), of.session, of.quest);
-	if (told?.serves === true) return true;
+	if (told?.serves === true) return "cell";
+	if (of.asker === undefined) return "theirs";
 	const since = told?.at ?? rowLaid(flowFolder(), of.session);
-	if (of.asker === undefined || since === undefined) return false;
-	return askerSaidYes(
+	if (since === undefined) return "ask";
+	const yes = askerSaidYes(
 		of.messagesSince(Date.parse(since)),
 		of.asker,
 		of.mine,
 		of.aliases,
 	);
+	return yes ? "cell" : "ask";
 }
 
 /** What sending `text` from this session came to. */

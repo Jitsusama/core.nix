@@ -61,14 +61,6 @@ export interface EndingTold {
 const NAMES_NOBODY =
 	"Nothing ended, and no row is written: nothing shows who asked for this hypha's work. Its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start, so nobody is rung. Where a cell asked for this work, write `asker: ADDRESS`, with that cell's address, in the front matter of the hypha's README with your edit tool, and call mesh_end again, which then goes by the cell's road. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.";
 
-/**
- * How a session told the say is theirs may be freed by the cell its
- * record names, said after why it is not: the one road left that is
- * the session's own to take.
- */
-const ASK_THE_ASKER =
-	"Where that cell asked for this work, put it to that cell as a question, to its address alone, whether it did: its answer under that question, opening with yes, frees this end at the next call of mesh_end.";
-
 /** Who a record named when its session was told, as a phrase. */
 const NAMED_THEN = {
 	person: "the person",
@@ -105,9 +97,9 @@ export type BeforeRow =
  * What becomes of a session `told` the person has their say first,
  * whose record has since come to name a cell: it goes by the cell's
  * road where what it did not write says a cell asked for its work
- * (`mayBeTheirs`), and else the say stays theirs, with why. A line
- * that names no address may name them in other letters, and frees
- * nothing.
+ * (`mayBeTheirs`), and else the say stays theirs, with why, which
+ * says the road left to it where there is one. A line that names no
+ * address may name them in other letters, and frees nothing.
  */
 async function toldStands(
 	own: EndingTold,
@@ -123,7 +115,7 @@ async function toldStands(
 		return {
 			theirs: {
 				named: told.named,
-				why: `this session was told at ${at} that the person has their say first, when its hypha's record named ${NAMED_THEN[told.named]}. An \`asker\` line written since frees nothing alone, since it is this session's own to write, and ${theirs}. ${ASK_THE_ASKER} Else they have their say first, once, from one row.`,
+				why: `this session was told at ${at} that the person has their say first, when its hypha's record named ${NAMED_THEN[told.named]}. An \`asker\` line written since frees nothing alone, since it is this session's own to write, and ${theirs}. So they have their say first, once, from one row.`,
 			},
 		};
 	}

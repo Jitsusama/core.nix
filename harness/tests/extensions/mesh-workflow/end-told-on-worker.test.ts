@@ -125,6 +125,9 @@ describe("a session told the person has their say first, on a worker machine", (
 		expect(again).toContain(
 			"its node names no cell as who asked this session's start",
 		);
+		expect(again, "the road that is its own to take").toContain(
+			"put it to that cell as a question, to its address alone",
+		);
 		expect(again).toContain("Call mesh_end again with `undelivered`");
 		await fire("agent_end");
 		expect(quits, "nothing ends").toEqual([]);
