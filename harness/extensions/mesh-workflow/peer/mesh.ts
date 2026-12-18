@@ -43,6 +43,7 @@ import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { createPresences } from "../../../lib/mesh/presence.ts";
+import type { StaysGiven } from "../../../lib/mesh/presence-stays.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -414,6 +415,12 @@ export interface MeshState {
 	 * named.
 	 */
 	heldAsks?: Map<string, readonly HeldAsk[]>;
+	/**
+	 * The word each session's start gave of why it stays, as its seed
+	 * said it on the bus, by session: held until the peer reads it
+	 * (stays-at-start.ts).
+	 */
+	staysGiven?: Map<string, StaysGiven>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */

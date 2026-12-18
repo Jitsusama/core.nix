@@ -123,6 +123,7 @@ import { type QuestRead, refusesReadIn } from "./presence-rooms.ts";
 import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
+import { type StaysSaid, staysSaid } from "./presence-stays.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
 import { type SaysStuck, stuckSaid } from "./presence-stuck.ts";
 import { terminalSaid } from "./presence-terminal.ts";
@@ -180,6 +181,7 @@ export interface Presence
 		CarriesOn,
 		Run,
 		RealmChoice,
+		StaysSaid,
 		SaysFooter,
 		SaysOutgrown,
 		SaysStuck {
@@ -1406,6 +1408,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			: {}),
 		...runSaid(one),
 		...realmChosenSaid(one),
+		...staysSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

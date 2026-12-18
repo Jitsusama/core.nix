@@ -29,6 +29,7 @@ import {
 } from "../../../lib/internal/session/person-behind.ts";
 import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
+import { STAYS_SAID } from "../../../lib/mesh/presence-stays.ts";
 import {
 	callsName,
 	type DeclaredFence,
@@ -52,6 +53,11 @@ import {
 	nodeTookNoKind,
 } from "../../../lib/mesh/sprout-kind.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
+import {
+	BEFORE_STAYS,
+	sayingStays,
+	staysRefused,
+} from "../../../lib/mesh/sprout-stays.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import {
 	KIND_SAYS,
@@ -76,6 +82,8 @@ export interface SproutParams {
 	readonly name?: string;
 	/** The fence the session it starts must run its commands in. */
 	readonly fence?: "strict";
+	/** Why the session it starts stays on the machine it starts on. */
+	readonly stays?: string;
 }
 
 /** Where the session asking sits, as far as a sprout must know. */
@@ -239,6 +247,11 @@ const SPROUT_SAYS = {
 				description: `Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says. ${FENCED_AT_HOME} A sprout takes no none: start work needing one of them with hypha inoculate, fence none and a reason`,
 			}),
 		),
+		stays: Type.Optional(
+			Type.String({
+				description: `Say ${STAYS_SAID}. Nothing starts where this machine's mycelium or its node takes no such word, or where the start lands on a cloud machine`,
+			}),
+		),
 	}),
 };
 
@@ -264,6 +277,10 @@ export async function sproutFrom(
 	const given = params.name?.trim();
 	const refused = nameRefused(given);
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
+	const unsaid = staysRefused(params.stays);
+	if (unsaid) return answer(`⊘ Nothing was sprouted: ${unsaid}`, {});
+	// Said on every ask of this start, and never left out to get one.
+	const stays = sayingStays(run, params.stays);
 	const named = (again?: string) => given || (seat.name ?? freshName)(again);
 	const name = named();
 	// Only a worker's start on a machine it names beside its own is
@@ -303,7 +320,7 @@ export async function sproutFrom(
 	let nodeTookNone = false;
 	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
 		let plain = asked;
-		let went = await sprout(plain, cwd, run, signal);
+		let went = await sprout(plain, cwd, stays.run, signal);
 		for (let again = 0; again < 2 && !went.ok; again += 1) {
 			if (plain.kind !== undefined && nodeTookNoKind(went)) {
 				const { kind: _refused, ...unkinded } = plain;
@@ -315,7 +332,7 @@ export async function sproutFrom(
 			} else {
 				break;
 			}
-			went = await sprout(plain, cwd, run, signal);
+			went = await sprout(plain, cwd, stays.run, signal);
 		}
 		return went;
 	};
@@ -340,6 +357,9 @@ export async function sproutFrom(
 		fell === undefined
 			? first
 			: await asks({ ...sprouting, once: named(PLAIN) });
+	if (stays.unknown()) {
+		return answer(`⊘ Nothing was sprouted: ${BEFORE_STAYS}`, {});
+	}
 	if (!answered.ok) {
 		const outside =
 			folderRefused(answered, params, seat) ??

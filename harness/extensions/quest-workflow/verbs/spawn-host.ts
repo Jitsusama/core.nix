@@ -314,7 +314,10 @@ function goingItsOwnWay(params: QuestToolParams): string[] {
 /** A bare inoculate that names nothing a host refuses beside it. */
 function plainSpawn(params: QuestToolParams): boolean {
 	const names = params.host?.trim() || params.machine?.trim();
-	return !names && goingItsOwnWay(params).length === 0;
+	// A host hands on no word that a session stays
+	// (lib/internal/quest/sessions/spawn-stays.ts).
+	const stays = params.stays?.trim();
+	return !names && !stays && goingItsOwnWay(params).length === 0;
 }
 
 /** What a host spawn needs from the spawn that resolved it. */

@@ -2230,6 +2230,26 @@ describe("spawn into a host", () => {
 		expect(received).toEqual([]);
 	});
 
+	// A host opens a conversation in its own process and hands it no
+	// environment, so the word would be lost and the session carried off.
+	it("keeps a spawn that says why its session stays on its terminals, asking no host", async () => {
+		await serveHost("home", "background");
+		const asked = (stays?: string) =>
+			hostBySetting({
+				setting: "background",
+				params: { action: "spawn", ...(stays ? { stays } : {}) },
+				placedHere: true,
+				agent: async () => "pi",
+				env: { MYCELIUM_REALM: "home", XDG_RUNTIME_DIR: runtime },
+			});
+
+		const chosen = await asked("the key is kept here");
+
+		expect(chosen.kind).toBeUndefined();
+		expect(received).toEqual([]);
+		expect((await asked()).kind, "one that says none").toBe("background");
+	});
+
 	// Joel, 1 December: agents "need to be running in mycelium, not
 	// stranded pi hosts on this local machine".
 	it("leaves a spawn the node placed here to start held, asking no host", async () => {

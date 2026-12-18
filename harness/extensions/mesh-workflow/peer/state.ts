@@ -523,6 +523,7 @@ export function createState(
 					session: m.peer?.session ?? "",
 					ownCarry: orderedHold,
 					going,
+					stays: m.peer && m.presences.of(m.peer.session)?.stays,
 				},
 				runEnded,
 			),

@@ -61,6 +61,7 @@ import type { TerminalSessionHandle } from "../../../lib/terminal/types.ts";
 import type { Entry } from "../glances.ts";
 import { hostedPresence } from "../in-place.ts";
 import type { MeshState } from "./mesh.ts";
+import { staysAtStart } from "./stays-at-start.ts";
 
 /** What a session is told of the senses its log kept, and whether it took them up. */
 export const SENSES_CARRIED = "mesh-senses-carried";
@@ -255,6 +256,8 @@ export function presenceAtStart(
 		fence: fenceKindOf(m.env),
 		// Which starter chose its realm, where one did (presence-realm.ts).
 		...realmChosenAtStart(m, started),
+		// Why it stays on this machine, where its start said (stays-at-start.ts).
+		stays: staysAtStart(m, started, session),
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,

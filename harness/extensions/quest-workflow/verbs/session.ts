@@ -62,6 +62,7 @@ import {
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { REACHED } from "../../../lib/internal/quest/sessions/spawn-started.ts";
+import { spawnStays } from "../../../lib/internal/quest/sessions/spawn-stays.ts";
 import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
@@ -794,6 +795,16 @@ async function spawnNaming(
 		spawned.resumedSessionId ??
 		resumedBy(spawned.command)?.id ??
 		sessionResumedBy(spawned.command);
+	// The word that its session stays, where the call gives one, settled
+	// before any host is asked, since no host hands one on (sessions/spawn-stays.ts).
+	const stays = spawnStays({
+		stays: params.stays,
+		...(restartAsked !== undefined ? { resumes: restartAsked } : {}),
+		startsPi: !params.command?.trim() || startsPi(spawned.command),
+		...(params.host !== undefined ? { host: params.host } : {}),
+		...(askingCell !== undefined ? { by: askingCell } : {}),
+	});
+	if (!stays.ok) return refuse(stays.refusal);
 	// A kind of work the spawn names chooses what a fresh pi runs on, now
 	// that where it lands is settled (spawn-model.ts).
 	const kinded = await spawnOnKind(
@@ -1018,7 +1029,7 @@ async function spawnNaming(
 			fence,
 			...(sandbox ? { sandbox } : {}),
 			...(staged && local ? { stage: staged } : {}),
-			chosen: realmChosen,
+			chosen: { ...realmChosen, ...stays.env },
 			command,
 			...(names
 				? { namesSession: (id: string) => namingSession(command, id) }
@@ -1088,7 +1099,14 @@ async function spawnNaming(
 		command,
 		cwd,
 		questId: questIdForSpawn,
-		named: Boolean(params.terminal?.trim() || asked || params.nesting?.trim()),
+		// One given a word that it stays opens here, where its
+		// environment carries the word: the launcher carries only an id.
+		named: Boolean(
+			params.terminal?.trim() ||
+				asked ||
+				params.nesting?.trim() ||
+				params.stays?.trim(),
+		),
 		// A default fence still goes by the launcher, which carries only an
 		// id: the session is listed for the fence by that id, below.
 		sandboxed: sandbox !== undefined && !said.defaulted,
@@ -1101,7 +1119,7 @@ async function spawnNaming(
 	const token = leftUnder(forLauncher?.id ?? uuidv7());
 	if (token) env[FIRST_WORDS_VARIABLE] = token;
 	if (staged) env[STAGE_VARIABLE] = staged;
-	Object.assign(env, declaredSandbox(sandbox), realmChosen);
+	Object.assign(env, declaredSandbox(sandbox), realmChosen, stays.env);
 	if (staged && forLauncher?.fresh) stagedById(forLauncher.id, stage);
 	// The launcher hands on no environment, so a session it starts fenced
 	// by default is listed by its id, for the fence and for its way back.

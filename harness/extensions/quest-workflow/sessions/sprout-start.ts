@@ -86,6 +86,7 @@ import {
 	type Unasked,
 } from "../../../lib/internal/session/started-ask.ts";
 import { questAddress } from "../../../lib/mesh/address.ts";
+import { sayStaysGiven } from "../../../lib/mesh/presence-stays.ts";
 import type { PersonAsked } from "../../../lib/mesh/started-own.ts";
 import { parseRef, type Ref, urlForRef } from "../../../lib/refs/index.ts";
 import { logOf, pendingWords } from "../lifecycle.ts";
@@ -156,11 +157,19 @@ export async function startSprouted(
 	// Kept before anything can fail: a start made again on this
 	// conversation may be handed no seed, and is known as a sprout's
 	// by this one.
-	if (sproutSeedFrom(raw)) {
-		keepSeed(
-			seedLog(ctx, (type, data) => pi.appendEntry(type, data)),
-			raw,
-		);
+	const handed = sproutSeedFrom(raw);
+	if (handed) {
+		const log = seedLog(ctx, (type, data) => pi.appendEntry(type, data));
+		keepSeed(log, raw);
+		// Why it stays where it starts, for whatever keeps its presence:
+		// said at each start handed the seed, which only the machine it
+		// was sprouted on is (lib/mesh/presence-stays.ts).
+		if (handed.stays && log.session) {
+			sayStaysGiven(pi.events, log.session, {
+				why: handed.stays,
+				...(handed.from ? { by: handed.from } : {}),
+			});
+		}
 	}
 	// A start told its work is done takes on nothing, its ask included.
 	const work = { over: false };

@@ -8,6 +8,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
 import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
 import { README_GAINS } from "../../../lib/internal/quest/documents/body-edits.ts";
+import { STAYS_SAID } from "../../../lib/mesh/presence-stays.ts";
 import { HYPHA_ACTIONS, RANK_ACTIONS } from "../actions.ts";
 
 /** The hypha tool's arguments, which pi checks each call against. */
@@ -155,6 +156,11 @@ export const QUEST_PARAMETERS = Type.Object({
 	thinking: Type.Optional(
 		Type.String({
 			description: "inoculate: its level, off to max.",
+		}),
+	),
+	stays: Type.Optional(
+		Type.String({
+			description: `inoculate: ${STAYS_SAID}.`,
 		}),
 	),
 	command: Type.Optional(

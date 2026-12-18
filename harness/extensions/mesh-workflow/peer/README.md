@@ -56,6 +56,10 @@ add a level every import then names.
 - `start.ts`: a session starting as a peer: what every start
   resets, then each piece of a start in its order.
 - `start-presence.ts`: the presence a session starts with.
+- `stays-at-start.ts`: the word a session's start gave that it
+  stays on its machine, and why: read from its environment or
+  its seed, held to how many a machine takes, and told to the
+  session once.
 - `start-kept.ts`: what a start picks up again of what the
   session noted and kept before it.
 - `start-hearing.ts`: a start hearing afresh, its watch on the

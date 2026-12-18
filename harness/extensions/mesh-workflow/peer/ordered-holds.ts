@@ -16,6 +16,7 @@ import {
 } from "../../../lib/internal/session/kept-wants.ts";
 import { onlyShows } from "../../../lib/internal/session/wants.ts";
 import type { Board } from "../../../lib/mesh/lease.ts";
+import type { Stays } from "../../../lib/mesh/presence-stays.ts";
 import { nodeMachine, type OrderedCarry } from "../../../lib/mesh/steer-who.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import { leasesHolding, treesHolding } from "../leases/holding.ts";
@@ -55,6 +56,12 @@ export interface HoldsAt {
 	 * can't be read; what its kept file holds by default.
 	 */
 	readonly kept?: (session: string) => readonly KeptWant[] | undefined;
+	/**
+	 * Why the session stays on this machine, as its presence says its
+	 * start gave it (lib/mesh/presence-stays.ts); nothing where it
+	 * says none.
+	 */
+	readonly stays?: Stays;
 }
 
 /**
@@ -85,6 +92,30 @@ function windowHolding(at: HoldsAt): string | undefined {
 		// A word on windows that can't be asked holds nothing.
 		return undefined;
 	}
+}
+
+/**
+ * The hold a start's word that the session stays puts on the carry
+ * asking.
+ *
+ * Whatever sends a machine's idle sessions away reads that word and
+ * asks no carry of such a session, but an order comes from more than
+ * one asker, and each would have to learn the word apart. So the
+ * session holds it itself: a carry a node or any other cell ordered
+ * is refused, with who gave the word and why, in the refusal its node
+ * reads. One the session asked of itself goes, since the work that
+ * kept it here is its own to call done, and the person's own Carry is
+ * no order and never comes here. A why no cell is named for may be a
+ * line the person typed, so the refusal says its length alone.
+ */
+function staysHolding(at: HoldsAt): string | undefined {
+	if (at.stays === undefined || at.going?.itself) return undefined;
+	const { why, by } = at.stays;
+	const said =
+		by === undefined
+			? `no cell is named as its giver, so its ${why.length} letters of why are not said`
+			: `${by} gave the word, and why: ${why}`;
+	return `its start said it stays on this machine, and ${said}; it goes only by a carry it asks of itself or the person's own`;
 }
 
 /** What each kind of want is called where a hold names it. */
@@ -152,7 +183,8 @@ function asksHolding(at: HoldsAt): string | undefined {
 /**
  * What keeps a session from an ordered carry besides a run under way:
  * what would keep it from moving (moving.ts's holdsOf, its run aside),
- * a window open on it where a node chose the carry, an ask of the
+ * a window open on it where a node chose the carry, a word its start
+ * gave that it stays where the session didn't ask the carry, an ask of the
  * person's the machine it would go to wouldn't say again, the leases it
  * holds, a rebase halted in a tree it holds, a tree the
  * room it would go to doesn't take or doesn't say it makes. A harness
@@ -174,6 +206,7 @@ export async function orderedHolds(
 			leaving: true,
 		}),
 		windowHolding(at),
+		staysHolding(at),
 		asksHolding(at),
 		leasesHolding(at.board, at.session, runEnded),
 		...(await treesHolding(at.session, at.going)),

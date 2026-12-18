@@ -501,7 +501,7 @@ const PARSER_REFUSED: readonly number[] = [2, 64];
  * whose mycelium was from before `--behind` began nothing. The mark
  * is read as any one word, since a build draws it as it can.
  */
-function knowsNo(flag: string, ran: Ran): boolean {
+export function knowsNo(flag: string, ran: Ran): boolean {
 	const refusal = `unexpected argument '${flag}'`;
 	return (
 		ran.code !== null &&

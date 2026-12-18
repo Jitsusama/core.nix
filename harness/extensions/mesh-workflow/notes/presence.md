@@ -320,7 +320,38 @@ the session only took the realm its shell held, as every
 login shell names the machine's first realm, and where the
 word was out of shape, which its log notes once. A spawn
 hands the choice on under its own word only where its own
-session's realm was chosen. A pi host that refused its last
+session's realm was chosen. A presence says `stays`
+([`lib/mesh/presence-stays.ts`](../../../lib/mesh/presence-stays.ts))
+where its session's start said it stays on the machine it
+started on: `why`, one sentence of at most 240 characters
+that holds a letter; `by`, the address of the cell that
+gave it, missing where no cell did; and `at`, when the
+session took it. Whatever sends a machine's idle sessions
+away reads it and asks no carry of such a session, and the
+session refuses a carry a node or another cell ordered
+([`peer/ordered-holds.ts`](../peer/ordered-holds.ts)), going
+only by one it asks of itself or the person's own. The word
+comes at a start alone, two ways: `hypha inoculate` leaves
+it in `PI_SESSION_STAYS` on the pi it starts, in a window
+or held by its node, and `mesh_sprout` has the node lay it
+in the session's seed, which the quest workflow says on
+pi's events as the start reads it
+([`peer/stays-at-start.ts`](../peer/stays-at-start.ts)). A
+pi host and the desktop's launcher hand a session no such
+word, so a start that gives one goes by neither. It stands
+as `realmChosenBy` does, through every way back into the
+same session on its machine, and a carry's arrival says
+none: the word was for the machine the session started on.
+A machine takes four live sessions that stay so, counted by
+the started session's own harness, and a worker machine
+takes none; a session whose word wasn't taken says no
+`stays`, and is told so, with whom to tell. A `why` with
+no `by` may be a line the person typed, so whatever hands
+a presence on says such a why's length and never its
+words. The word is the session's own to say: a session
+whose commands run in no fence can write one, and a
+harness from before it reads past the seed's key and the
+variable alike, so its session stays by nothing. A pi host that refused its last
 wake keeps why beside that file until it next starts, and
 mesh_send, mesh_groups and the unanswered list say so
 ([`refusals.ts`](../refusals.ts)), reading it again only once
