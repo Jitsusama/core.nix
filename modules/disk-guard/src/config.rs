@@ -593,11 +593,17 @@ fn check_command(command: &[String]) -> Result<(), String> {
 /// a budget on a class the account doesn't declare, or on each folder
 /// of one that counts none apart, a root two classes declare, and a
 /// kind of the store's holders that would hold nothing or can't be
-/// told apart.
+/// told apart; and a share of stall to rest at that is no share.
 fn plain_classes(account: &Counting) -> Result<(), String> {
     let Counting {
         classes, budgets, ..
     } = account;
+    // No share of a minute is none of it, less, or more than all of
+    // it: at none a count would rest for ever.
+    let stalled = account.rests_while_stalled;
+    if stalled.is_some_and(|share| share.is_nan() || share <= 0.0 || share > 100.0) {
+        return Err("account.rests_while_stalled is not over 0 and at most 100".to_owned());
+    }
     account.store.check()?;
     // A budget on a class renamed or dropped would hold nothing, with
     // nothing saying so. The count's own rows are held as classes are.
@@ -1260,12 +1266,6 @@ impl Config {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
             }
-        }
-        // No share of a minute is none of it, less, or more than all
-        // of it: at none a count would rest for ever.
-        let stalled = rendered.account.rests_while_stalled;
-        if stalled.is_some_and(|share| share.is_nan() || share <= 0.0 || share > 100.0) {
-            return Err("account.rests_while_stalled is not over 0 and at most 100".to_owned());
         }
         plain_classes(&rendered.account)?;
         crate::pain::told(rendered.pain.as_ref(), rendered.scope)?;

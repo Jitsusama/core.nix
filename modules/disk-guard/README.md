@@ -2320,14 +2320,33 @@ name.
   while that is at or past the machine's share, looking again each
   second: alone it holds the figure about there, so a machine names a
   share well under the one its door turns work away at, and beside
-  work that keeps the disks busy it stays out of the way. It says
-  that it rests, with both shares, again each hour it rests still,
-  and that it goes on. A lock is asked after first, and again each
-  second through such a rest. A kernel that keeps no such word, a
-  Mac's among them, rests no count, which is said once as a warning,
-  and so is a word that stops reading under a rest. Known and left: a
-  count beside work that keeps the disks past the share for its
-  whole span ends at the span unfinished.
+  work that keeps the disks busy it stays out of the way. The rest
+  is what the share costs: a count alone reads for about the share
+  it is given over the share it would wait at full speed, a
+  fourteenth of its speed at a share of 5 on that cold disk, so a
+  walk of five and a half minutes takes about an hour and a quarter,
+  and a machine sets the span its count is given by that. Alone a
+  count so rests and reads by turns every few seconds a night
+  through, so it says that it rests, with both shares, the first time
+  it does, and after that how long it rested, at a rest an hour or
+  more after it last said so; it never says that it goes on. The
+  stall is asked after first and the locks once it is under the
+  share, so a lock taken while a count rests for a stall is rested
+  for as the stall ends, before anything is read. A kernel that
+  keeps no such word, a Mac's among them, rests no count, which is
+  said once as a warning, and so is a word that stops reading under
+  a rest: on the machine that asked for the rest the count then reads
+  at full speed, as it did before the machine could ask. Known and
+  left: a walk asks whether to rest once a folder and lists a folder
+  whole, so one wide cold folder is read through whatever the share;
+  the share is of all the machine's work, so any account that keeps
+  a disk busy past it holds every count at rest, and the locks a
+  count keeps, for as long as it does, as whoever may lock a file
+  named holds one; a count beside work that keeps the disks past the
+  share for its whole span ends at the span unfinished; and that a
+  count alone holds the kernel's slower figures under a door's is
+  the kernel's doing, which no case here shows: it is read on the
+  first machine that names a share.
   What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
   in mind, its disk's lock and the lock its machine names
