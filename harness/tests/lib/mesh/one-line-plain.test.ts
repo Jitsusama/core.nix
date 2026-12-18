@@ -34,6 +34,33 @@ describe("a line of plain words", () => {
 	});
 });
 
+describe("every printable ASCII character", () => {
+	const printable = Array.from({ length: 0x7f - 0x20 }, (_, at) =>
+		String.fromCharCode(0x20 + at),
+	);
+
+	it.each(printable.map((mark) => [mark.charCodeAt(0).toString(16), mark]))(
+		"reads as the fold leaves it, alone and beside words: U+00%s",
+		(_code, mark) => {
+			for (const text of [
+				mark,
+				`a${mark}`,
+				`${mark}a`,
+				`a${mark}b`,
+				`a ${mark} b`,
+			]) {
+				expect(oneLine(text), JSON.stringify(text)).toBe(folded(text));
+			}
+		},
+	);
+});
+
+describe("what is no text", () => {
+	it("is not answered as a plain line: the fold fails on it, as it did", () => {
+		expect(() => oneLine(50 as unknown as string)).toThrow(TypeError);
+	});
+});
+
 describe("a text that is not one line of plain words", () => {
 	it.each([
 		["nothing", ""],

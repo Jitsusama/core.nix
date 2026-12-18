@@ -35,4 +35,12 @@ describe("whether a text is one line of plain words", () => {
 	])("is not so for %s", (_what, text) => {
 		expect(isPlainLine(text)).toBe(false);
 	});
+
+	it.each([
+		["a number", 50],
+		["null", null],
+		["a list of one word", ["listening"]],
+	])("is not so for what is no text: %s", (_what, value) => {
+		expect(isPlainLine(value as unknown as string)).toBe(false);
+	});
 });

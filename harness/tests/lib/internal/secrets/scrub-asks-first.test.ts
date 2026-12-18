@@ -5,7 +5,7 @@
  * however often the same shape is asked.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	scrubbedMark,
 	scrubSecrets,
@@ -15,7 +15,19 @@ const TOKEN = `ghp_${"a1B2".repeat(9)}`;
 const OTHER = `ghp_${"c3D4".repeat(9)}`;
 const KEY = `sk-ant-${"e5F6".repeat(6)}`;
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 describe("a scrub that asks each shape first", () => {
+	it("replaces nothing in a text that holds no shape", () => {
+		const replaced = vi.spyOn(String.prototype, "replace");
+
+		scrubSecrets("Reviewing a peer's change to the minute look", []);
+
+		expect(replaced).not.toHaveBeenCalled();
+	});
+
 	it("answers a text that holds no shape as the very text it was given", () => {
 		const text = "Reviewing a peer's change to the minute look";
 
@@ -35,8 +47,8 @@ describe("a scrub that asks each shape first", () => {
 	});
 
 	it("finds a shape at a text's start though the scrub before it found one further on", () => {
-		// A pattern that kept its place from the text before would begin
-		// its search past this one's start.
+		// Neither the ask nor the replace reads a pattern's place as the
+		// scrub before left it: both begin at a text's start.
 		scrubSecrets(`${"padding ".repeat(20)}${TOKEN}`, []);
 
 		const scrubbed = scrubSecrets(`${OTHER} and no more`, []);

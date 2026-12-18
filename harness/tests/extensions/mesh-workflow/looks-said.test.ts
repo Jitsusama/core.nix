@@ -285,6 +285,62 @@ describe("the clock a start sets over a session's looks", () => {
 		expect(word?.from).toEqual({ session: "seat-1", machine: "room-a", since });
 	});
 
+	it("takes a seat's word from its host's mirror where a host runs it", async () => {
+		const uninstall = installHost({ kind: "pi-durable" } as unknown as Host);
+		try {
+			vi.useFakeTimers();
+			vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+			rmSync(machineAwayPath(), { force: true });
+			const since = new Date(Date.now() - 60_000).toISOString();
+			const seat = {
+				session: "seat-1",
+				machine: "room-a",
+				person: { mark: "away", since },
+			};
+			const { m, peer } = mesh();
+			Object.assign(m, {
+				presences: { listed: async () => [seat], all: () => [] },
+			});
+			keepLooksClock(m, peer);
+
+			await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+			clearInterval(m.looksClock);
+			const word = readMachineWord();
+			rmSync(machineAwayPath(), { force: true });
+
+			expect(word?.from).toEqual({
+				session: "seat-1",
+				machine: "room-a",
+				since,
+			});
+		} finally {
+			uninstall();
+		}
+	});
+
+	it("reads again at the next tick where a read of what is kept throws", async () => {
+		vi.useFakeTimers();
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		const { m, peer } = mesh();
+		let asked = 0;
+		Object.assign(m, {
+			presences: {
+				listed: () => [],
+				all: () => {
+					asked += 1;
+					throw new Error("the folder can't be read");
+				},
+			},
+		});
+		keepLooksClock(m, peer);
+
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		clearInterval(m.looksClock);
+
+		expect(asked, "asked at each tick, the throw caught").toBe(2);
+	});
+
 	it("takes no seat's word on a room, which keeps none", async () => {
 		vi.useFakeTimers();
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));

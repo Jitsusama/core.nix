@@ -19,7 +19,7 @@ import {
 	looksListed,
 } from "../../../lib/mesh/looks/looks.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import { questEnded } from "../../../lib/mesh/presence.ts";
+import { type Presence, questEnded } from "../../../lib/mesh/presence.ts";
 import { seatsSaying } from "../../../lib/mesh/presence-person.ts";
 import { sumsAgain } from "../look-copy.ts";
 import {
@@ -164,14 +164,18 @@ export function keepLooksClock(
 			// What he said of himself in a seat on another machine is this
 			// machine's word once read here; a room keeps no word.
 			if (!onRoom()) {
-				// A plain pi lists the folder off the thread once a minute, at
+				// A plain pi reads the folder off the thread once a minute, at
 				// its minute's look, and keeps each file's parse by its stamp:
-				// here it asks what is kept, a stat a file on the thread, which
-				// reads a seat's word as this tick finds it on disk. A second
-				// listing off the thread each minute was, at 393 presences,
+				// here it asks on the thread, the folder's names and a stat a
+				// file, parsing only one that moved since, which reads a seat's
+				// word as this tick finds it on disk. A second read off the
+				// thread each minute, a promise a file, was at 393 presences
 				// 7.5 of the 17.4 CPU seconds an hour such a pi spent at rest.
-				// A host's sessions ask its one mirror, off the thread.
-				Promise.resolve(hosted() ? m.presences.listed() : m.presences.all())
+				// A host's sessions ask its one mirror, off the thread. Asked
+				// inside the promise, so a read that throws is caught below.
+				new Promise<Presence[]>((resolve) => {
+					resolve(hosted() ? m.presences.listed() : m.presences.all());
+				})
 					.then((all) => takeSeatsWord(seatsSaying(all)))
 					.catch(() => {
 						// Unreadable now: read again on the next tick.

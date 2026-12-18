@@ -17,7 +17,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { wakeSteered } from "../../../lib/mesh/parked.ts";
-import { quietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
+import {
+	LOOKS_VOUCHED,
+	quietInboxes,
+} from "../../../lib/mesh/quiet-inboxes.ts";
 import { inboxOf, waitingSteers } from "../../../lib/mesh/steer.ts";
 import { parked } from "./support/parked.ts";
 
@@ -45,14 +48,20 @@ function steer(address: string, body: object): void {
 	renameSync(join(inbox, "1-a.json.tmp"), join(inbox, "1-a.json"));
 }
 
-/** The inboxes under the root, counting each listing, read and ask of a marker. */
-function counted() {
+/**
+ * The inboxes under the root, counting each listing, read and ask of a
+ * marker; `listed` runs as each listing ends, and `now` is its clock.
+ */
+function counted(listed: () => void = () => undefined, now?: () => number) {
 	const count = { listings: 0, reads: 0, parkedAsks: 0 };
 	const inboxes = quietInboxes(root, {
-		list: (inbox) => {
+		list: async (inbox) => {
 			count.listings += 1;
-			return readdir(inbox).catch(() => undefined);
+			const names = await readdir(inbox).catch(() => undefined);
+			listed();
+			return names;
 		},
+		...(now ? { now } : {}),
 		read: (inbox) => {
 			count.reads += 1;
 			return waitingSteers(inbox);
@@ -130,18 +139,70 @@ describe("a look at the steer inboxes of parked peers", () => {
 		expect(await look()).toEqual(["s-parked"]);
 	});
 
-	it("finds a steer that came within the same second as the look before it", async () => {
-		// Neither folder is settled: its time is this second's, so it
-		// vouches for nothing and each look reads.
+	it("finds a steer whose folder has settled again by the next look", async () => {
+		for (const address of parked.addresses) {
+			mkdirSync(inboxOf(root, address));
+			settle(inboxOf(root, address));
+		}
+		settle(root);
+		const { look } = counted();
+		await look();
+		await look();
+
+		steer("85PKB2", { act: "close" });
+		// A minute on its folder is a second old again: only its stamp,
+		// other than the one remembered, says a name came.
+		settle(inboxOf(root, "85PKB2"));
+
+		expect(await look()).toEqual(["s-parked"]);
+	});
+
+	it("lists again an inbox whose folder changed within the second before the look", async () => {
+		// Its time is this second's, and a coarse clock could give a
+		// later change the same: it vouches for nothing.
 		mkdirSync(inboxOf(root, "85PKB2"));
 		const { count, look } = counted();
 		await look();
 		const first = count.listings;
 
-		steer("85PKB2", { act: "close" });
-		// As a clock too coarse to tell the two changes apart would leave it.
-		expect(await look()).toEqual(["s-parked"]);
-		expect(first, "the unsettled inbox was listed").toBe(1);
+		await look();
+
+		expect(first, "the first look lists it").toBe(1);
+		expect(count.listings, "and so does the second").toBe(2);
+	});
+
+	it("judges a folder by the time it was seen at, not by when its listing ended", async () => {
+		// The folder is this second's as it is seen; its listing is slow,
+		// and five seconds have passed by the time it ends.
+		mkdirSync(inboxOf(root, "85PKB2"));
+		let time = Date.now();
+		const { count, look } = counted(
+			() => {
+				time += 5000;
+			},
+			() => time,
+		);
+		await look();
+
+		await look();
+
+		expect(count.listings, "listed at both looks").toBe(2);
+	});
+
+	it("lists an inbox again after thirty looks, though its folder stands as it stood", async () => {
+		for (const address of parked.addresses) {
+			mkdirSync(inboxOf(root, address));
+			settle(inboxOf(root, address));
+		}
+		settle(root);
+		const { count, look } = counted();
+		for (let looks = 0; looks < LOOKS_VOUCHED; looks += 1) await look();
+		const vouched = count.listings;
+
+		await look();
+
+		expect(vouched, "one listing each answers for thirty looks").toBe(2);
+		expect(count.listings, "then each is listed again").toBe(4);
 	});
 
 	it("reads an inbox that holds a steer at each look, since what wakes goes by more than the folder", async () => {

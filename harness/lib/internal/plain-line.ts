@@ -24,8 +24,9 @@ const PLAIN = /^[\x21-\x7E]+(?: [\x21-\x7E]+)*$/;
  * Whether `text` is one line of plain words: not empty, every
  * character printable ASCII, no blank but single spaces between
  * words. A text that is not may still be one line; it is folded to
- * find out.
+ * find out. What is no text is not one, whatever it would read as:
+ * a fold handed a number by a caller's mistake still fails on it.
  */
 export function isPlainLine(text: string): boolean {
-	return PLAIN.test(text);
+	return typeof text === "string" && PLAIN.test(text);
 }

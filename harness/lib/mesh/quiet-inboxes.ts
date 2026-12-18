@@ -32,10 +32,20 @@ const SETTLED_MS = 1000;
 /** How many inboxes are remembered as holding nothing before all are let go. */
 const MOST_REMEMBERED = 4096;
 
+/**
+ * How many looks one listing answers for before the inbox is listed
+ * again whatever its folder says: a folder whose time did not move
+ * with a name, as a disk that keeps times loosely may leave it, hides
+ * a steer for half an hour of minute looks and no longer.
+ */
+export const LOOKS_VOUCHED = 30;
+
 /** What said an inbox held no steer: its own folder, or the root it wasn't under. */
 interface SaidBy {
 	readonly inbox?: string;
 	readonly root?: string;
+	/** How many looks it has answered for since it was listed. */
+	looks: number;
 }
 
 /** One look at the inboxes under a root. */
@@ -58,6 +68,8 @@ export interface InboxReads {
 	readonly list?: (inbox: string) => Promise<string[] | undefined>;
 	/** The steers waiting in an inbox. */
 	readonly read?: (inbox: string) => Promise<Steer[]>;
+	/** The time, for a test of a folder that has or hasn't settled. */
+	readonly now?: () => number;
 }
 
 /** A folder as a stat sees it: `none` where it isn't there, nothing where it can't be asked. */
@@ -70,10 +82,18 @@ function seen(folder: string): Stats | "none" | undefined {
 	}
 }
 
-/** What a folder seen says of the names it holds, where its time has settled. */
-function vouched(at: Stats | "none" | undefined): string | undefined {
+/**
+ * What a folder seen at `asked` says of the names it holds, where its
+ * time had settled by then: judged by when it was seen, never by a
+ * later clock, which a slow listing would let vouch for a name that
+ * came in the second the folder was seen in.
+ */
+function vouched(
+	at: Stats | "none" | undefined,
+	asked: number,
+): string | undefined {
 	if (at === undefined || at === "none") return undefined;
-	if (Date.now() - at.mtimeMs < SETTLED_MS) return undefined;
+	if (asked - at.mtimeMs < SETTLED_MS) return undefined;
 	return `${at.ino}:${at.mtimeMs}:${at.ctimeMs}`;
 }
 
@@ -96,6 +116,7 @@ export function quietInboxes(
 ): QuietInboxes {
 	const list = reads.list ?? namesIn;
 	const read = reads.read ?? waitingSteers;
+	const now = reads.now ?? Date.now;
 	const quiet = new Map<string, SaidBy>();
 	const remember = (address: string, by: SaidBy | undefined): void => {
 		if (by === undefined) quiet.delete(address);
@@ -106,31 +127,37 @@ export function quietInboxes(
 	};
 	return {
 		look() {
-			const under = vouched(seen(root));
+			const under = vouched(seen(root), now());
 			return {
 				holdsNone(address) {
 					const was = quiet.get(address);
 					if (was === undefined) return false;
-					if (was.root !== undefined) return was.root === under;
-					return was.inbox === vouched(seen(inboxOf(root, address)));
+					const stands =
+						was.root !== undefined
+							? was.root === under
+							: was.inbox === vouched(seen(inboxOf(root, address)), now());
+					if (!stands) return false;
+					was.looks += 1;
+					return was.looks < LOOKS_VOUCHED;
 				},
 				async waiting(address) {
 					const inbox = inboxOf(root, address);
 					// Seen before it is listed, so a name added since moves it on.
+					const asked = now();
 					const at = seen(inbox);
 					const names = at === "none" ? [] : await list(inbox);
 					if (names === undefined || readyOf(names).length > 0) {
 						quiet.delete(address);
 						return read(inbox);
 					}
-					const stamp = at === "none" ? under : vouched(at);
+					const stamp = at === "none" ? under : vouched(at, asked);
 					remember(
 						address,
 						stamp === undefined
 							? undefined
 							: at === "none"
-								? { root: stamp }
-								: { inbox: stamp },
+								? { root: stamp, looks: 0 }
+								: { inbox: stamp, looks: 0 },
 					);
 					return [];
 				},
