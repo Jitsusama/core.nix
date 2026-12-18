@@ -119,6 +119,9 @@ collection() {
 			"QEST-20261218-BELOW1": spans(5; 5),
 			"QEST-20261218-OPEN01": spans(5; 5),
 			"QEST-20261218-BARE01": spans(5; 5),
+			"QEST-20261218-FRONT0": spans(5; 5),
+			"QEST-20261218-BENEAT": spans(5; 5),
+			"QEST-20261218-LINKED": spans(5; 5),
 			"QEST-20261218-NOFOLD": spans(5; 5)
 		}} + $more
 	' >"$folder/collection.json"
@@ -170,10 +173,10 @@ tally today/budget 412.99 30 "$to" "$to" '{"own":["mine","plan"]}'
 tally this-month/budget 3051.5 30 "$first" "$to" '{"own":["mine"]}'
 asked spend/kestrel
 holds 0 '{"unit":"spend/kestrel","fields":{"today":400,"month":3039}}' "the account less its own"
-tally today/budget 3.3 30 "$to" "$to" '{"own":["mine"],"names":[["mine",0.3,false,0]]}'
+tally today/budget 8.2 30 "$to" "$to" '{"own":["mine"],"names":[["mine",0.2,false,0]]}'
 tally this-month/budget 10 30 "$first" "$to" '{"own":["mine","planted"]}'
 asked spend/kestrel
-holds 0 '{"unit":"spend/kestrel","fields":{"today":3,"month":0}}' \
+holds 0 '{"unit":"spend/kestrel","fields":{"today":8,"month":0}}' \
 	"a sum a hair under a dollar, and own budgets that paid more than the total"
 
 # A tally that doesn't say whose its budgets are, as a watch from
@@ -261,8 +264,10 @@ holds 69 "" "a hypha of a watch that isn't there, whatever it wrote"
 # by the id, whose README's front matter says the realm. Beside them,
 # ones the realm's folder doesn't show to be its own: another realm's,
 # one that says its realm twice, in quotes or with a note, one that
-# says none, one that says it below the front matter alone, one whose
-# front matter never closes, one with no README and one with no folder.
+# says none, one that says it below the front matter alone or with
+# none opened, one whose front matter never closes, one with no README,
+# one kept a folder further down, as another realm's are, one that is
+# a link to a hypha of the realm's and one with no folder.
 for id in QEST-20261218-HKFY60 HYPH-20261218-HKFY60 QEST-20261218-FF8F14 QEST-20261218-ZZZZZZ \
 	QEST-20261218-WORDS1 QEST-20261218-UNDER1 QEST-20261218-GREAT1 planted-HKFY60 \
 	QEST-2026121-HKFY60 QEST-20261218-HKFY60-NOT; do
@@ -278,6 +283,12 @@ mkdir -p "$hyphae/QEST-20261218-BELOW1" "$hyphae/QEST-20261218-OPEN01" \
 	"$hyphae/QEST-20261218-BARE01"
 printf '%s\n' --- "kind: quest" --- "realm: harbour" >"$hyphae/QEST-20261218-BELOW1/README.md"
 printf '%s\n' --- "realm: harbour" >"$hyphae/QEST-20261218-OPEN01/README.md"
+mkdir -p "$hyphae/QEST-20261218-FRONT0"
+printf '%s\n' "# Planted Words" "realm: harbour" --- >"$hyphae/QEST-20261218-FRONT0/README.md"
+ln -s QEST-20261218-HKFY60 "$hyphae/QEST-20261218-LINKED"
+mkdir -p "$hyphae/realms/elsewhere/QEST-20261218-BENEAT"
+printf '%s\n' --- "realm: harbour" --- \
+	>"$hyphae/realms/elsewhere/QEST-20261218-BENEAT/README.md"
 
 # A hypha by its tag: every id of that tag summed that is shown to be
 # the realm's, a hypha the watch names nothing of said 0, none of
@@ -307,7 +318,8 @@ tallies
 
 # A hypha the realm's folder doesn't show to be the realm's is unsaid,
 # never said 0, whatever the watch holds of it, and the others said.
-for tag in OTHER1 TWICE1 QUOTE1 NOTED1 UNSAID BELOW1 OPEN01 BARE01 NOFOLD NEVER1; do
+for tag in OTHER1 TWICE1 QUOTE1 NOTED1 UNSAID BELOW1 OPEN01 FRONT0 BARE01 BENEAT LINKED \
+	NOFOLD NEVER1; do
 	asked "spend/kestrel/hyphae/$tag" "$ours"
 	holds 1 "$hypha" "a hypha not shown to be the realm's, $tag"
 	asked "spend/kestrel/hyphae/$tag"

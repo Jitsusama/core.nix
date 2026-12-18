@@ -189,8 +189,7 @@ tally() {
 		| select((.total | type) == "number" and .total >= 0 and .total < 1e9)
 		| select((.at | type) == "number" and .at <= $now + 1 and $now - .at <= $stands)
 		| select(.from == $from and .to == $to)
-		| if (.own | type) == "array" and (.names | type) == "array"
-		    and (.own | all(type == "string")) then
+		| if (.own | type) == "array" and (.names | type) == "array" then
 		    .own as $own
 		    | [.names[] | select(type == "array")
 		        | select(.[0] as $name | any($own[]; . == $name)) | .[1]] as $theirs
@@ -239,12 +238,11 @@ if [ -n "$tags" ]; then
 			find "$hyphae_at" -mindepth 1 -maxdepth 1 -type d -name "*-$tag" 2>/dev/null || true
 		done <<<"$tags" | sort | while IFS= read -r at; do
 			id=${at##*/}
-			[[ $id =~ ^[A-Z]+-[0-9]{8}-[A-Z0-9]{1,32}$ ]] || continue
 			says=$(head -c 8192 "$at/README.md" 2>/dev/null | tr -d '\0' | awk '
 				NR == 1 { front = ($0 == "---"); next }
 				!front || closed { next }
 				$0 == "---" { closed = 1; next }
-				/^realm:/ { said++; sub(/^realm:[ \t]*/, ""); sub(/[ \t]+$/, ""); realm = $0 }
+				/^realm:/ { said++; sub(/^realm:[ \t]*/, ""); realm = $0 }
 				END { if (closed && said == 1) print realm }
 			') || says=""
 			if [[ $says == "$realm" ]]; then

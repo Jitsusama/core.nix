@@ -132,10 +132,11 @@ printf '{"unit":"%s","fields":{}}\n' "spend/$word/hyphae/HKFY60" "spend/$word" |
 	env PATH=/var/empty "$counts" read "$word" "$folder" "$work/hyphae" "$realm" \
 		>"$work/said" 2>"$work/why" || ended=$?
 said=$(cat "$work/said")
+why=$(cat "$work/why")
 want="$want
 {\"unit\":\"spend/$word/hyphae/HKFY60\",\"fields\":{\"today\":12,\"month\":40}}"
 [[ $ended == 0 && $said == "$want" ]] ||
-	fail "of the account and a hypha it ended $ended and said: $said: $(cat "$work/why")"
+	fail "of the account and a hypha it ended $ended and said: $said: $why"
 
 # An account with no runtime folder has no watch to ask.
 ended=0
