@@ -13,6 +13,8 @@ use super::super::runs_beside::{declared, strict_runs};
 use super::asked_on::{crossed_to_wren, keeps_wren_paid_for};
 use super::at_commit::{ID, at_commit, declares, heard_both, kept, lays, persons};
 use super::*;
+use crate::hold::start::{Scope, Starter};
+use crate::node::laid_run::named;
 use crate::run::stranger;
 
 /// What a run says of its fence and of what its launcher was told.
@@ -376,4 +378,406 @@ fn a_command_asks_a_strangers_run_only_where_a_machine_listed_says_it_runs_one()
         stranger::unasked(&[], Some("wren")),
         Some(stranger::says_none("wren"))
     );
+}
+
+/// Has `link` start, as the holder of each run it lays, a stand-in
+/// that keeps the words it was started with in the file answered
+/// and says `held`.
+fn holds(link: &mut Shared<Memory>, dir: &Path, held: &str) -> PathBuf {
+    let (program, words) = (dir.join("holder"), dir.join("holder-words"));
+    let script = format!(
+        "#!/bin/sh\nfor word in \"$@\"; do echo \"$word\"; done > '{}'\necho '{held}'\n",
+        words.display()
+    );
+    crate::stand_in::program(&program, &script);
+    link.starter = Some(Arc::new(Starter {
+        program,
+        scope: Scope::None,
+        kit: None,
+        worker_socket: None,
+    }));
+    words
+}
+
+/// `run` as the wire says one that lays its command under `key`,
+/// said a stranger's beside it where `marked`, and made its own as
+/// a node's socket makes a laying.
+fn lays_under(run: &Run, key: &str, marked: bool) -> Run {
+    let mut said = serde_json::to_value(run).expect("a run writes");
+    said[key] = json!({"command": said["command"]});
+    said["command"] = json!([]);
+    if marked {
+        said["stranger"] = json!(true);
+    }
+    let mut laid = serde_json::from_value(said).expect("it reads back");
+    named(&mut laid).expect("it names what it lays");
+    laid
+}
+
+/// The two ways a run says it lays a stranger's command: under the
+/// key of its own, and marked a stranger's beside a plain laying,
+/// as an ask written by hand may say it.
+const EACH_WAY: [(&str, bool); 2] = [("laid_stranger", false), ("laid", true)];
+
+/// The strangers' scratches `dir`'s machine holds.
+fn strangers_left(dir: &Path) -> Vec<String> {
+    let Ok(held) = fs::read_dir(dir.join("scratch")) else {
+        return Vec::new();
+    };
+    held.filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with("stranger."))
+        .collect()
+}
+
+/// Whether `holds` comes to hold within as long as a test waits.
+async fn comes(holds: impl Fn() -> bool) -> bool {
+    let waiting = async {
+        while !holds() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, waiting).await.is_ok()
+}
+
+/// Has skiff's strict fence declare, for a stranger's run, words
+/// whose stand-in keeps in the file answered where each run through
+/// them began, and ends 7, running nothing, one begun in a folder
+/// named `stranger.7`.
+fn declares_strangers_kept(link: &Shared<Memory>, dir: &Path) -> PathBuf {
+    let went = dir.join("went");
+    let mut words = strict_runs(link);
+    let keeps = format!(
+        "export STRANGER=told; pwd -P >> '{}'; \
+         case \"$(pwd -P)\" in */stranger.7) exit 7;; esac; ",
+        went.display()
+    );
+    words[2].insert_str(0, &keeps);
+    declares_strangers(link, &json!(words));
+    went
+}
+
+/// A folder at `at` its owner may not write, holding a file: what
+/// another account wrote in a scratch is so to the node's own hand.
+fn shut(at: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::create_dir_all(at).expect("a folder is made");
+    fs::write(at.join("planted"), "left").expect("a file is left");
+    fs::set_permissions(at, fs::Permissions::from_mode(0o500)).expect("it is shut");
+}
+
+/// Opens the folder at `at` to its owner again, so a test's own
+/// folder goes with it.
+fn opened(at: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let _ = fs::set_permissions(at, fs::Permissions::from_mode(0o700));
+}
+
+// A laid run goes on past the one line its laying is answered, and
+// past its node. A stranger's was refused the laying by the command
+// and, said at a socket, had its scratch taken away under it as
+// that line was answered. Its node keeps the scratch beside the
+// run's record, where the run's account reaches nothing, and it
+// stands while the run goes; the run goes through the words
+// declared for a stranger's run as any does.
+#[tokio::test]
+async fn a_strangers_run_that_is_laid_keeps_its_scratch_past_the_line_its_laying_is_answered() {
+    for (key, marked) in EACH_WAY {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut link = a_machine_that_dialled(dir.path());
+        declares_strangers(&link, &told(&link));
+        let words = holds(&mut link, dir.path(), "held 1797000042");
+        let asked = lays_under(&asked_from("gull", "true"), key, marked);
+        let (on, said) = (link.run(asked).await).expect("it is laid here");
+        let (out, _, ended) = heard_both(said).await;
+        assert_eq!(
+            (on.as_str(), ended),
+            ("skiff", Ran::Exited(0)),
+            "{key}: a laying ends 0: {out}"
+        );
+        let words = fs::read_to_string(&words).expect("the holder's words");
+        let words: Vec<&str> = words.lines().collect();
+        let left = strangers_left(dir.path());
+        let [own] = &left[..] else {
+            panic!("{key}: the one scratch made for it stands past its laying's line: {left:?}");
+        };
+        let own = dir.path().join("scratch").join(own);
+        let kept = fs::read_dir(run::laid::kept_in(&link.runs.journal));
+        let kept = kept.expect("where laid runs are kept");
+        let said: Vec<String> = kept
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(|path| path.extension().is_some_and(|kind| kind == "scratch"))
+            .filter_map(|path| fs::read_to_string(path).ok())
+            .collect();
+        assert_eq!(
+            said,
+            [own.display().to_string()],
+            "{key}: kept beside its record as the run's own"
+        );
+        assert!(
+            (words.iter()).any(|word| word.starts_with("export STRANGER=told; ")),
+            "{key}: through the words declared for a stranger's run: {words:?}"
+        );
+        assert!(
+            own.join("tmp").is_dir(),
+            "{key}: which stands past the line its laying is answered"
+        );
+        let kept = begun(&link);
+        let newest = kept.last().expect("the record of runs keeps it");
+        assert_eq!(
+            (&newest["stranger"], newest["laid"].is_u64()),
+            (&json!(true), true),
+            "{key}: kept as a stranger's, and as laid: {newest}"
+        );
+    }
+}
+
+// A laying that fails laid nothing, so nothing is left of the
+// scratch made for it.
+#[tokio::test]
+async fn a_strangers_laying_that_fails_leaves_no_scratch() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    holds(&mut link, dir.path(), "failed: it did not start");
+    let asked = lays_under(&asked_from("gull", "true"), "laid_stranger", false);
+    let (_, said) = (link.run(asked).await).expect("it is placed");
+    let (out, _, ended) = heard_both(said).await;
+    let why = "it wasn't laid: it did not start".to_owned();
+    assert_eq!(ended, Ran::Failed(why), "nothing was laid: {out}");
+    let none = comes(|| strangers_left(dir.path()).is_empty()).await;
+    let left = strangers_left(dir.path());
+    assert!(none, "nothing is left of the scratch made for it: {left:?}");
+}
+
+// A node that lays runs and knows no stranger's laying would lay
+// one said `stranger` beside `laid` and take its scratch away under
+// it. So it crosses a link under a key of its own, which such a
+// node reads past, left a run that names no command; and only to a
+// machine that says the words for a stranger's run.
+#[tokio::test]
+async fn a_strangers_laying_crosses_a_link_under_a_key_of_its_own() {
+    for (key, marked) in EACH_WAY {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let link = a_machine_that_dialled(dir.path());
+        keeps_wren_paid_for(&link);
+        let own = persons("wren", "true");
+        let asked = lays_under(&own, key, marked);
+        let why = refused(&link, asked.clone()).await;
+        assert_eq!(
+            why,
+            stranger::says_none("wren"),
+            "{key}: with nothing said to a machine that says no words for one"
+        );
+        let mut machines = link.store.machines().into_iter();
+        let wren = machines.find(|one| one.name == "wren");
+        let wren = saying(&wren.expect("skiff keeps wren"));
+        link.store.put_machine(&wren).expect("what it said is kept");
+        let crossed = crossed_to_wren(&link, asked).await;
+        assert_eq!(
+            (
+                &crossed["stranger"],
+                crossed.get("laid"),
+                &crossed["command"]
+            ),
+            (&json!(true), None, &json!([])),
+            "{key}: as a stranger's, under no key a node from before this lays by: {crossed}"
+        );
+        assert_eq!(
+            crossed["laid_stranger"]["command"],
+            json!(own.command),
+            "{key}: its command inside its own key: {crossed}"
+        );
+    }
+}
+
+// On a machine whose launcher runs a stranger's code as another
+// account, what the run wrote is that account's, and the node's own
+// hand was refused it: every scratch stood, each a whole build. One
+// its own hand is refused is cleared through the words the run went
+// through, begun in the scratch itself, and then goes.
+#[tokio::test]
+async fn a_scratch_the_nodes_own_hand_is_refused_is_cleared_by_the_words_its_run_went_through() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    let went = declares_strangers_kept(&link, dir.path());
+    let shuts = "mkdir kept && echo left > kept/planted && chmod 500 kept && pwd -P";
+    let (_, said) = (link.run(strangers(&asked_from("gull", shuts))).await).expect("it is taken");
+    let (out, _, ended) = heard_both(said).await;
+    assert_eq!(ended, Ran::Exited(0), "it ran and shut what it left: {out}");
+    let began = PathBuf::from(out.trim());
+    let own = began.parent().expect("a scratch holds it").to_path_buf();
+    let gone = comes(|| !own.exists()).await;
+    opened(&began.join("kept"));
+    assert!(
+        gone,
+        "its scratch goes, cleared as the account that wrote in it: {:?}",
+        crate::lines::said()
+    );
+    let went = fs::read_to_string(went).expect("where each run through them began");
+    assert_eq!(
+        went.lines().map(Path::new).collect::<Vec<_>>(),
+        [began.as_path(), own.as_path()],
+        "the run, and then what cleared its scratch, begun in the scratch itself"
+    );
+}
+
+// What a stopped node left is cleared the same way as the next
+// stranger's run begins, where the node's own hand is refused it.
+#[tokio::test]
+async fn what_a_stopped_node_left_that_its_own_hand_is_refused_goes_by_those_words_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    let left = dir.path().join("scratch").join("stranger.7");
+    shut(&left.join("tmp").join("kept"));
+    let (_, said) = (link.run(strangers(&asked_from("gull", "true"))).await).expect("it is taken");
+    assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
+    let gone = comes(|| !left.exists()).await;
+    opened(&left.join("tmp").join("kept"));
+    assert!(
+        gone,
+        "what the stopped node left goes, cleared as the account that wrote in it: {:?}",
+        crate::lines::said()
+    );
+}
+
+// Each stranger's run that began said again, of every scratch that
+// stood, that it couldn't be taken away: 1,692 lines for 28 of them
+// on one machine. One that stands after what clears it ended is
+// said once and tried by no later run.
+#[tokio::test]
+async fn a_scratch_that_cant_be_taken_away_is_said_once_and_tried_by_no_later_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    let went = declares_strangers_kept(&link, dir.path());
+    let left = dir.path().join("scratch").join("stranger.7");
+    shut(&left.join("tmp").join("kept"));
+    let stands = format!(
+        "a stranger's run has ended, but its scratch at {} couldn't be taken away",
+        left.display()
+    );
+    let said_of_it = || crate::lines::said_holding(&stands).len();
+    let mut each = Vec::new();
+    for _ in 0..2 {
+        let asked = strangers(&asked_from("gull", "true"));
+        let (_, said) = (link.run(asked).await).expect("it is taken");
+        assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
+        let said = comes(|| said_of_it() > 0).await;
+        let went = fs::read_to_string(&went).unwrap_or_default();
+        let cleared = went.lines().filter(|began| began.ends_with("/stranger.7"));
+        each.push((said, said_of_it(), cleared.count()));
+    }
+    opened(&left.join("tmp").join("kept"));
+    assert_eq!(
+        each,
+        [(true, 1, 1), (true, 1, 1)],
+        "said once that it stands, and cleared once, by no later run: {:?}",
+        crate::lines::said()
+    );
+}
+
+/// Keeps, where the node whose record of runs is `journal` keeps its
+/// laid runs, one that runs and began in `scratch`: its record, the
+/// scratch beside it and its holder's lock, taken here and answered,
+/// so it runs for as long as that is held.
+fn a_laid_run_that_began_in(journal: &Path, scratch: &Path) -> fs::File {
+    use std::os::unix::ffi::OsStrExt as _;
+    let (kept, letters) = (run::laid::kept_in(journal), "abcdefghijklmnop");
+    fs::create_dir_all(&kept).expect("where laid runs are kept");
+    let record = run::laid::Kept {
+        name: format!("skiff:{letters}"),
+        by: By::Agent(crate::declared::Kind::Strict),
+        quest: None,
+        from: "gull".to_owned(),
+        sessions: Vec::new(),
+        word: None,
+        command: vec!["true".to_owned()],
+        life: 600,
+        holder: std::process::id(),
+        began_at: 1,
+        cut_bytes: 0,
+        ended: None,
+    };
+    run::laid::keep(&kept, letters, &record).expect("its record is kept");
+    let beside = |kind: &str| kept.join(format!("{letters}.{kind}"));
+    fs::write(beside("scratch"), scratch.as_os_str().as_bytes()).expect("its scratch is kept");
+    let lock = fs::File::create(beside("lock")).expect("its lock is made");
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive).expect("it is held");
+    lock
+}
+
+// A node that starts looks once at what a node before it left,
+// whether or not a stranger's run is ever asked of it: what no
+// laid run runs in goes, and a laid run's stands, its node having
+// started again under it.
+#[tokio::test]
+async fn a_node_that_starts_takes_away_what_a_node_before_it_left_and_no_laid_run_runs_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shares = Places {
+        quests: dir.path().join("quests"),
+        scratch: dir.path().join("scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    let (left, held) = (
+        shares.scratch.join("stranger.7"),
+        shares.scratch.join("stranger.8"),
+    );
+    let others = shares.scratch.join("QEST-OTHERS");
+    for folder in [&left, &held, &others, &shares.quests, &shares.home] {
+        fs::create_dir_all(folder.join("tmp")).expect("a folder is made");
+    }
+    fs::create_dir_all(&shares.state).expect("a folder is made");
+    let socket = one_budget::socket_in(dir.path());
+    let _runs = a_laid_run_that_began_in(&socket.with_file_name("runs.jsonl"), &held);
+    let none = Vec::<Piped>::new();
+    let _running = node_sharing(
+        &Memory::default(),
+        "skiff",
+        none,
+        None,
+        &socket,
+        Some(shares),
+    );
+    let gone = comes(|| !left.exists()).await;
+    assert!(gone, "what a node before it left goes as it starts");
+    assert!(
+        held.join("tmp").is_dir() && others.join("tmp").is_dir(),
+        "and what a laid run runs in stands, as does a hypha's own scratch"
+    );
+}
+
+// A scratch a laid run that runs began in is that run's for as long
+// as its holder lives, whichever node looks: the node that laid it
+// may have started again. What says so is the node's own record of
+// the run, which the run's account can't reach: a lock taken on a
+// scratch itself, as a stranger's code could take one, keeps
+// nothing. One no laid run runs in goes as before.
+#[tokio::test]
+async fn a_scratch_a_running_laid_run_began_in_is_let_go_by_no_later_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    let scratch = dir.path().join("scratch");
+    let (held, locked) = (scratch.join("stranger.7"), scratch.join("stranger.8"));
+    for folder in [&held, &locked] {
+        fs::create_dir_all(folder.join("tmp")).expect("a scratch is made");
+    }
+    let runs = a_laid_run_that_began_in(&link.runs.journal, &held);
+    let theirs = fs::File::open(&locked).expect("the scratch opens");
+    rustix::fs::flock(&theirs, rustix::fs::FlockOperation::LockExclusive).expect("it is locked");
+    let (_, said) = (link.run(strangers(&asked_from("gull", "true"))).await).expect("it is taken");
+    assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
+    assert!(
+        held.join("tmp").is_dir(),
+        "what a laid run runs in stands as a stranger's run begins"
+    );
+    assert!(
+        !locked.exists(),
+        "and a lock on a scratch itself keeps nothing"
+    );
+    drop(runs);
+    let (_, said) = (link.run(strangers(&asked_from("gull", "true"))).await).expect("it is taken");
+    assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
+    assert!(!held.exists(), "and goes once its holder holds it no more");
 }

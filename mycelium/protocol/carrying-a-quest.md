@@ -2447,10 +2447,12 @@ a line that says whole and names something is kept as not whole. A
 program that ran to its end and said no such line of the session, as
 one from before this word does, is kept as a line with no `whole`,
 which is not said whole. A settling of one tree keeps no such line,
-and neither does a program that refused the form, with its exit 2
-or 64, one that didn't run or one a signal ended, so the file is
-written only as a carry settles and a node that settles none makes
-none. Each carry's newest line stands, lines fade as those of
+nor does the taking of a scratch left that said none (A Node Asks
+the Machine a Session Left to Take Its Scratch), and neither does
+a program that refused the form, with its exit 2 or 64, one that
+didn't run or one a signal ended, so the file is written only as a
+carry settles or a taking says a record, and a node that settles
+none makes none. Each carry's newest line stands, lines fade as those of
 `settles.jsonl` do, and the file is kept under a lock on
 `carried-whole.jsonl.lock` and moved into place whole. The node
 keeps the program's own line and reads no file of that record, which
@@ -3638,6 +3640,138 @@ hand starts beside it, so a drop asked as the carry was ordered can
 take the pass ahead away under the session that lands on it. What
 keeps the two apart is whoever asks: it asks no drop of a pass ahead
 it has ordered a carry to follow.
+
+### A Node Asks the Machine a Session Left to Take Its Scratch
+
+A carried session leaves its scratch on the machine it left, and
+that machine is never told that what it sent was laid where the
+session landed, so a settling lets the carry's trees go and the
+scratch stays until its hypha ends. The machine landed on knows:
+the harness there writes the session's arrival file,
+`handover/outbox/<session>.arrival.json` in the hypha's scratch
+folder, which says `"whole": true` once all the session was sent is
+in place. So that machine's node asks the node of the machine left
+to take the scratch, handing the file. No session and no client
+asks it.
+
+At each minute's look the node reads that file of each arrival it
+holds from another machine, where its own book says that machine
+relayed the arrival here with the carry kept and a link reaches
+that machine. The file is read only as a plain file reached
+through no link, of 262144 bytes at the most, that is an object
+saying `whole`; any other is passed over until it is one. The file
+is a session's words, so it is handed on only where a carry of that
+session to that machine would take nothing unshown off a person's
+machines; where it would, nothing is asked, and the log says once a
+writing of the file `the scratch SESSION's carry left on MACHINE is
+asked taken of no one: its arrival file may not leave this machine,
+so that scratch stays until its hypha ends`.
+
+The node hands the ask to the link that reaches the machine left,
+which carries it as `SettleLanded` (A Link, frame 50) to an end
+that hands its own node `{"SettleLanded": {"session", "arrival",
+"from"}}`, `from` the machine its link proved. The answer is waited
+on thirty minutes. An arrival is asked of once as its file turns
+whole, again at each new writing of the file, and once more as
+another link reaches the machine left. An ask that took no scratch
+is made again a minute on and after that at twice the wait each
+time, an hour at the most, and sixteen times in all of one writing; one
+refused because that machine's node, its end or the link here is
+from before this word is asked again only over another link. Asks
+go one at a time, in the order of their sessions' ids. The log says
+each ask's end and never the file: `the scratch SESSION's carry left
+on MACHINE is taken, at ask N: WHAT`, `isn't taken, at ask N of 16
+at the most: WHY`, or `isn't taken at ask N, the last this node
+makes of it, so it stays until its hypha ends: WHY`. WHAT is how
+many entries were let go, their bytes, how many were kept and why
+the first of those stays; WHY opens `nothing was asked:` where no
+link took the ask and `no answer was heard:` where it went and its
+link dropped or thirty minutes passed. KNOWN WRONG: what the node
+keeps of having asked is in memory alone, so a node started afresh
+asks again of each whole arrival it holds, sixteen times at the
+most, and a scratch not taken by its last ask stays until its
+hypha ends. KNOWN WRONG: a machine that is no worker writes no
+such file, so nothing is asked for a session that landed on one.
+
+The node asked honours the ask by what it reads itself, and by no
+word of the asker's but the session. The asker is the end of its
+link with `from`, proved as an asker that relays a start is, else
+`HERE takes the scratch a carry left only as the end of its link
+with the machine that asks, and this asker isn't proved that end`;
+so a machine whose sessions run as its node's account, which proves
+no end, takes none. The ask names a session within 128 bytes and
+hands an arrival within its bound, else `HERE takes no ask to take
+a scratch that names no session or one past 128 bytes, or hands an
+arrival past 262144 bytes`. The arrival says `"whole": true`,
+else `HERE takes no scratch on an arrival that doesn't say it was
+laid whole; it is asked again once that session's arrival file says
+so`. The newest carry of the session it keeps is one from this
+machine, refused in a settling's own words
+where it isn't, and that carry left for `from`, else `HERE's own
+record says that session left for another machine than FROM, so it
+takes none of its scratch as FROM asks`. It doesn't see the session
+running here, else `HERE sees that session running on HERE, so the
+scratch its carry left there is in use and stays`. And it sees the
+session running on `from`, else `HERE doesn't see that session
+running on FROM now, so it takes none of its scratch as FROM asks;
+it is asked again`. And since the scratch is the hypha's, it sees
+no other session that says it extends the carry's hypha running or
+parked here, else `HERE sees another session of the same hypha
+running on HERE, so the scratch that carry left there is in use
+and stays; it is asked again`. A carry kept for good, and one a
+settling or another taking holds, is refused as a settling asked
+is. The node reads nothing else in the arrival, which is a claim:
+the harness holds it against the done file this machine's own
+carry wrote. The log says nothing of a refusal; it says each ask
+it honours, `FROM's
+node asks that the scratch ADDRESS's carry left here be taken: its
+session landed there`. KNOWN WRONG: a scratch whose session was
+carried on from `from`, or ended there, before the ask was honoured
+stays until its hypha ends. KNOWN WRONG: where the session is seen
+is read once, before the run, and nothing holds an arrival behind a
+taking, so a session carried back here while its scratch is being
+taken lands under the run.
+
+An ask it honours has the node run `pi-carry settle <quest>
+--session <session> --landed`, the hypha and the session its own
+record of the carry says, with `{"on": FROM, "arrival": ARRIVAL}`
+on its input. It runs as a session in no fence does, through the
+launcher the machine declares for one and never as the node's
+account: where sessions run as an account of their own the node's
+can't empty what a session made, and a fenced run sees none of the
+machine's processes, so it couldn't tell a folder one stands in. A
+machine that declares no such launcher takes nothing, `HERE couldn't run
+its pi-carry as its sessions' account, so nothing of that scratch
+was taken; it is asked again. It said: WHY`. No line of the day's
+settling is kept, since no tree is touched. Where the run took the
+ask as put and ends on a `record` line of the session, the node
+keeps what it said in `carried-whole.jsonl` as a settling's is
+kept; where it says none, no line of the carry is written there,
+so what a settling said of the carry stands.
+
+The answer is `{"Settled": {"trees", "scratch_left", "let"}}`,
+`trees` empty and `let` nought. `scratch_left` holds each entry
+right in that scratch `pi-carry` spoke of, which so asked says a
+`scratch` line of each and of nothing else, as `{"path", "did",
+"bytes", "why"}`: `did` is `let go`, `listed` where it would be
+let go at the next ask, `stays`, with `why`, or `kept` where its
+removal began and didn't finish. It is left out
+where it spoke of none, and rows that can't be read, or more than
+1024, read as none said. The scratch is taken where one row or
+more came and each says `let go`. Where `pi-carry` ended with 1
+and said no row, the answer is `HERE's pi-carry took nothing of
+that scratch: WHY`; where it refused the ask as put, exiting 2 or
+64 as one from before `--landed` does, `HERE's pi-carry refused the
+ask as put, exiting CODE, so nothing of that scratch was taken; it
+is asked again once HERE runs a harness that holds this ask. It
+said: WHY`; and where it ended otherwise, `HERE's pi-carry ended
+with CODE and said nothing of that scratch, so nothing is known
+taken; it is asked again`. WHY, where a sentence here quotes what
+`pi-carry` or the launcher said, is those words with no control
+character as itself, cut to 240 characters with a mark where they
+were cut, and said last. A node from before this word answers
+`SettleLanded` as it answers any line it can't read, and takes
+nothing.
 
 ### A Machine Easing Itself
 

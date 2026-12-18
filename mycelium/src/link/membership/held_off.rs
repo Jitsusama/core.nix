@@ -1,13 +1,15 @@
 //! A machine held off for a while: where its hold is kept, how long
 //! one may last, and the fixed parts of the words a link is refused
-//! by while it stands, with their reading on the machine held off.
-//! The wrap that refuses by them is `Holding`, in `../membership.rs`.
+//! by while it stands, with their reading on the machine held off,
+//! and `Holding`, the wrap of a membership that refuses by them.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::{fs, io, process};
 
 use jiff::{SignedDuration, Timestamp};
 
+use super::{Hello, Membership, Pinned};
 use crate::store::folders::safe;
 
 /// The most minutes a machine is held off at one word, so a hold a
@@ -100,11 +102,11 @@ fn furthest(now: Timestamp) -> Option<Timestamp> {
 }
 
 /// What follows the machine held off in the words it is refused by
-/// ([`super::Holding`]), before the time its hold ends.
-pub(super) const HELD_OFF_UNTIL: &str = " is held off until ";
+/// ([`Holding`]), before the time its hold ends.
+const HELD_OFF_UNTIL: &str = " is held off until ";
 
 /// What follows that time, before the machine the hold was said on.
-pub(super) const BY_A_WORD_ON: &str = " by a word said on ";
+const BY_A_WORD_ON: &str = " by a word said on ";
 
 /// What ends the words a machine held off is refused by, so its
 /// refusal is told from any other.
@@ -112,7 +114,7 @@ pub const HOLD_OFF: &str = "(mycelium hold-off)";
 
 /// Until when `said`, the words a link was refused by, say the machine
 /// `held` is held off by a word said on the machine `by`, as of `now`:
-/// the words [`super::Holding`] refuses by, read on the machine held off. As
+/// the words [`Holding`] refuses by, read on the machine held off. As
 /// on the machine that holds ([`HeldOff::until`]), a time that has
 /// come, or one further off than a hold can be set, holds nothing, so
 /// words kept from an earlier hold, or made up, hold no longer than a
@@ -124,4 +126,85 @@ pub fn held_off_until(said: &str, held: &str, by: &str, now: Timestamp) -> Optio
     let until: Timestamp = until.parse().ok()?;
     let named = on.strip_suffix(HOLD_OFF)?.trim_end() == by;
     (named && now < until && until <= furthest(now)?).then_some(until)
+}
+
+/// A membership that admits what `by` admits but for a machine held
+/// off ([`HeldOff`]), which it refuses in words saying until when, and
+/// which withdraws the machine it admitted once that is held off.
+/// Each is one link's: a clone has heard none yet.
+#[derive(Debug)]
+pub struct Holding<M> {
+    by: M,
+    holds: HeldOff,
+    /// The link's other end, once `by` admitted it: held off as it
+    /// said hello or not.
+    other: OnceLock<String>,
+}
+
+impl<M> Holding<M> {
+    /// What `by` admits, less each machine `holds` holds off.
+    pub const fn new(by: M, holds: HeldOff) -> Self {
+        Self {
+            by,
+            holds,
+            other: OnceLock::new(),
+        }
+    }
+}
+
+impl<M: Clone> Clone for Holding<M> {
+    fn clone(&self) -> Self {
+        Self::new(self.by.clone(), self.holds.clone())
+    }
+}
+
+impl<M: Membership> Holding<M> {
+    /// Why `machine` is refused as of now, if it is held off.
+    fn held_off(&self, machine: &str) -> Option<String> {
+        let until = self.holds.until(machine, Timestamp::now())?;
+        Some(format!(
+            "{machine}{HELD_OFF_UNTIL}{until}{BY_A_WORD_ON}{} {HOLD_OFF}",
+            self.by.hello().machine
+        ))
+    }
+}
+
+impl<M: Membership> Membership for Holding<M> {
+    fn hello(&self) -> Hello {
+        self.by.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.by.admit(other)?;
+        // The first `by` admits is the link's other end, kept though it
+        // is held off now, so the link's end can be read as a hold's.
+        let _ = self.other.set(other.machine.clone());
+        self.held_off(&other.machine).map_or(Ok(()), Err)
+    }
+
+    fn proves(&self) -> bool {
+        self.by.proves()
+    }
+
+    fn pinned(&self) -> Pinned {
+        self.by.pinned()
+    }
+
+    fn keeps_copies(&self) -> bool {
+        self.by.keeps_copies()
+    }
+
+    fn keyed_to(&self) -> Option<&str> {
+        self.by.keyed_to()
+    }
+
+    fn passed_on_by(&self) -> Option<&str> {
+        self.by.passed_on_by()
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        (self.other.get())
+            .and_then(|other| self.held_off(other))
+            .or_else(|| self.by.withdrawn())
+    }
 }

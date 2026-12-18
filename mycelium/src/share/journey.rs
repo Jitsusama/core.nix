@@ -195,6 +195,98 @@ mod tests {
     }
 
     #[test]
+    fn a_days_journal_is_named_for_its_day_and_its_machine() {
+        let kept_by = |name: &str| {
+            let path = format!("attachments/journey/{name}");
+            day_kept_by(&path).map(str::to_owned)
+        };
+        let tern = kept_by("2026-12-09-from-tern.md");
+        assert_eq!(tern.as_deref(), Some("tern"));
+        assert_eq!(
+            kept_by("2026-12-09-from-a-from-tern.md").as_deref(),
+            Some("a-from-tern"),
+            "a machine is named whole, from the first -from-"
+        );
+        for nearly in [
+            "2026-12-9-from-tern.md",
+            "2026-12-09-from-tern.md.txt",
+            "2026-12-09-from-.md",
+            "2026-12-09.md",
+            "more/2026-12-09-from-tern.md",
+            "2026-12-09-from-more/tern.md",
+        ] {
+            assert_eq!(kept_by(nearly), None, "{nearly} is no day's journal");
+        }
+        assert_eq!(day_kept_by("2026-12-09-from-tern.md"), None);
+        let key = "record/attachments/journey/2026-12-09-from-tern.md";
+        assert!(own_day(key, "tern"), "tern's own, by its key");
+        assert!(!own_day(key, "ern") && !own_day(key, ""), "and no other's");
+        let bare = "attachments/journey/2026-12-09-from-tern.md";
+        assert!(!own_day(bare, "tern"), "and only in a record");
+    }
+
+    /// A day's journal holding `entries`, each opening with its time.
+    fn journal(entries: &[&str]) -> String {
+        let entry = |entry: &&str| format!("- **2026-12-18 {entry}\n");
+        HEADING.to_owned() + &entries.iter().map(entry).collect::<String>()
+    }
+
+    #[test]
+    fn a_days_journal_is_joined_as_every_entry_either_holds() {
+        let ours = journal(&["08:06 -05:00**: four", "05:10 -05:00**: one\n  more of it"]);
+        let theirs = journal(&[
+            "06:25 -05:00**: three",
+            "05:40 -05:00**: two",
+            "05:10 -05:00**: one\n  more of it",
+        ]);
+        assert_eq!(
+            day_joined(&ours, &theirs),
+            Some(journal(&[
+                "08:06 -05:00**: four",
+                "06:25 -05:00**: three",
+                "05:40 -05:00**: two",
+                "05:10 -05:00**: one\n  more of it",
+            ])),
+            "each entry once, newest first, with the lines that follow it"
+        );
+        let alike = journal(&[
+            "08:06 -05:00**: theirs",
+            "05:10 -05:00**: one\n  more of it",
+        ]);
+        assert_eq!(
+            day_joined(&ours, &alike),
+            Some(journal(&[
+                "08:06 -05:00**: theirs",
+                "08:06 -05:00**: four",
+                "05:10 -05:00**: one\n  more of it",
+            ])),
+            "the other end's above this end's where two open alike"
+        );
+        let undated = "- **2026-12-18**: with no time\n";
+        assert_eq!(
+            day_joined(&(ours.clone() + undated), &ours),
+            Some(ours.clone() + undated),
+            "an entry dated as a journey's is one too"
+        );
+    }
+
+    #[test]
+    fn a_days_journal_that_would_lose_text_is_not_joined() {
+        let ours = journal(&["08:06 -05:00**: four"]);
+        let headed = ours.replacen(HEADING, "# Another\n\n", 1);
+        assert_eq!(day_joined(&ours, &headed), None, "another heading");
+        assert_eq!(day_joined("one\n", "two\n"), None, "no entries at all");
+        let short = ours.trim_end();
+        assert_eq!(day_joined(&ours, short), None, "theirs ends short");
+        assert_eq!(day_joined(short, &ours), None, "ours ends short");
+        assert_eq!(
+            day_joined(&ours, &ours),
+            Some(ours.clone()),
+            "the same text is itself"
+        );
+    }
+
+    #[test]
     fn what_each_end_added_is_kept_newest_first() {
         let base = journey(&["- **2026-10-25**: began"]);
         let ours = journey(&["- **2026-10-26**: ours", "- **2026-10-25**: began"]);

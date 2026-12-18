@@ -2312,7 +2312,7 @@ mod most_tests;
 
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]
-mod over_tests;
+pub(crate) mod over_tests;
 
 #[cfg(test)]
 #[path = "collection_own_tests.rs"]

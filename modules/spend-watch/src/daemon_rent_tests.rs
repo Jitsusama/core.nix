@@ -26,6 +26,24 @@ pub(super) fn config_at(dir: &std::path::Path, rent: Value) -> Config {
     serde_json::from_value(config).expect("the config reads")
 }
 
+/// A samples file written under `dir`, and where: two samples a quarter
+/// of an hour apart, of one machine of the shape `big` running.
+pub(super) fn sampled(dir: &std::path::Path) -> std::path::PathBuf {
+    let samples = dir.join("samples.jsonl");
+    let listed = |at: &str| {
+        json!({"at": at, "machines": [
+            {"name": "rent-a", "state": "RUNNING", "shape": "big", "disks": []},
+        ]})
+        .to_string()
+    };
+    let lines = [
+        listed("2026-10-14T14:05:00Z"),
+        listed("2026-10-14T14:20:00Z"),
+    ];
+    std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
+    samples
+}
+
 /// What the file `name` written under `dir`'s runtime folder holds.
 pub(super) fn file_written(dir: &std::path::Path, name: &str) -> Value {
     let text =
@@ -47,18 +65,7 @@ fn rent_written(dir: &std::path::Path) -> Option<Value> {
 #[test]
 fn a_pass_writes_the_machines_rent_with_the_collection() {
     let dir = tempfile::tempdir().expect("a folder is made");
-    let samples = dir.path().join("samples.jsonl");
-    let listed = |at: &str| {
-        json!({"at": at, "machines": [
-            {"name": "rent-a", "state": "RUNNING", "shape": "big", "disks": []},
-        ]})
-        .to_string()
-    };
-    let lines = [
-        listed("2026-10-14T14:05:00Z"),
-        listed("2026-10-14T14:20:00Z"),
-    ];
-    std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
+    let samples = sampled(dir.path());
     let passed = |rent: Value| -> Option<Value> {
         let config = config_at(dir.path(), rent);
         let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
