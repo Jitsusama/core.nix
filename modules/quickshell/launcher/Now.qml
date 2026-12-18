@@ -43,6 +43,7 @@ import "Letters.js" as Letters
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "LookCopies.js" as LookCopies
+import "LookPlaces.js" as LookPlaces
 import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
@@ -804,10 +805,13 @@ Provider {
     // What an item's note tells beyond its title, worked out apart from the
     // view (NeedsYou.js) from what this says in words: its times as the
     // clock says them, the machine it's done on, whether anything will see
-    // it done, and its side, so its note never says the side again.
+    // it done, and its side, so its note never says the side again; and
+    // which things one he never answered asks otherwise than when it
+    // first asked, each of which it rang for (WaitingOnYou.changedOf).
     // In For You, its side is the strongest reason it's there (`reason`).
     function toldOf(each, reason) {
         return {
+            changed: WaitingOnYou.changedOf(each)?.names ?? [],
             watched: WaitingOnYou.watched(each),
             side: (reason ?? "") !== "" ? reason : sideOf(each),
             ready: each.ready === true && !each.putOff,
@@ -854,13 +858,18 @@ Provider {
             { identifies: true }, under ? { words: true } : {});
         // One back under his word says why and when he gave it, before
         // its other facts: it is what tells this row from the one he
-        // answered (WaitingWord.js).
+        // answered (WaitingWord.js). One he never answered whose ask
+        // changed says what changed and when the last did, in their
+        // place: the two never stand together (O3RDTN, 2026-12-18).
         const back = each.back ?? null;
+        const changed = WaitingOnYou.changedOf(each);
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
             fact("back", NeedsYou.backWhy(back, say)),
             fact(back?.how === "done" ? "saidDone" : "putOff",
                 back === null ? "" : say.clock(back.at)),
+            fact("changed", NeedsYou.changedWhy(changed?.names, say)),
+            fact("changedAt", changed === null ? "" : say.clock(changed.at)),
             fact("due", owner.due),
             fact("set-for", owner.setFor),
             fact("takes", typeof each.minutes === "number"
@@ -2047,8 +2056,10 @@ Provider {
             lookTexts = Object.assign({}, lookTexts, { [file]: was });
     }
 
-    // Opening a look: a terminal's session gone to, anything else opened
-    // by what opens its link or its file. Opened, it no longer needs Joel,
+    // Opening a look: a terminal's session gone to, a place of the
+    // launcher's own that a session's want names shown inside it
+    // (placeShown), anything else opened by what opens its link or its
+    // file. Opened, it no longer needs Joel,
     // so a waiting one is written so and moves to History, as does one
     // gone quiet there, whose file still says it waits. A terminal whose
     // session is gone opened nothing, so it stays as it was. Whether it
@@ -2094,6 +2105,11 @@ Provider {
             } else {
                 Niri.spawn(copy.by.concat([at]));
             }
+        } else if (LookPlaces.goesTo(one)) {
+            // One that couldn't be shown opened nothing, so it's answered nothing
+            // and stays his to press, as a copy that couldn't be written does.
+            if (!placeShown(one))
+                return false;
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -2211,13 +2227,21 @@ Provider {
     // (wholeEnded), each by id to every sum it named and way the copier ended that its
     // session was told of: told once for each, not at every press, nor again where the
     // copier ends now one way and now another. One opened since is as one never told,
-    // and one whose line the node didn't take is told at his next press.
+    // and one whose line the node didn't take is told at his next press. A look whose
+    // place couldn't be shown is kept here the same, by how its press went (placeShown).
     property var wholeTold: ({})
     // Tells the session of look `one`, as the machine's own line, that his Open of its
     // whole file opened nothing (LookCopies.js's unopenedTold), and says for the journal
     // whether it was told. It is no going there of his, and no word of his.
     function unopenedTells(one, code) {
-        const said = `${one.whole.sum} ${code}`;
+        return pressTells(one, `${one.whole.sum} ${code}`, LookCopies.unopenedTold(one.title,
+            one.whole, code), "its file opened nothing, its line not taken");
+    }
+    // Tells the session of look `one` the line `text`, the machine's own, of a press of
+    // his that showed him nothing, once for each `said`, what the press came to (kept
+    // in wholeTold), and says for the journal whether it was told; `unsaid` is what the
+    // journal says of a line the node didn't take, which his next press then tells.
+    function pressTells(one, said, text, unsaid) {
         if ((wholeTold[one.id] ?? []).includes(said))
             return "was told so before";
         // One raised as a want is its session's own, at the address that raised it.
@@ -2225,15 +2249,75 @@ Provider {
         if (address === null)
             return "isn't held here to be told";
         wholeTold[one.id] = (wholeTold[one.id] ?? []).concat([said]);
-        Sessions.steerUnasked(address, { text: LookCopies.unopenedTold(one.title,
-            one.whole, code), from: "machine" }, put => {
+        Sessions.steerUnasked(address, { text: text, from: "machine" }, put => {
             if (put)
                 return;
             wholeTold[one.id] = (wholeTold[one.id] ?? []).filter(each => each !== said);
-            console.warn(`Now: look ${Presented.quoted(one.id)}'s session wasn't told its `
-                + "file opened nothing, its line not taken, so his next press tells it");
+            console.warn(`Now: look ${Presented.quoted(one.id)}'s session wasn't told `
+                + `${unsaid}, so his next press tells it`);
         });
         return "is being told so";
+    }
+
+    // The vocabulary's word for each step to a place a look may name, by the step as
+    // LookPlaces.js names it.
+    readonly property var placeNames: ({
+        agents: Words.name("agents"),
+        cells: Words.name("agents:cells"),
+        health: Words.name("agents:health"),
+        footprint: Words.name("agents:footprint"),
+        node: Words.name("agents:footprint:node"),
+        quests: Words.name("quests"),
+        spend: Words.name("spend")
+    })
+    // Shows the place of the launcher's own that look `one`, a session's want, names,
+    // inside the launcher, as a door goes through (Doors.qml's toPlace), and says
+    // whether it did. Its Return runs with the launcher up, and the desktop's handler
+    // for its link would ask the launcher from outside, which opens nothing over a
+    // launcher in use: so it never goes by the link. Only his own Return shows it: a
+    // walk from outside would move his launcher to a place under his next Return, so
+    // it is refused and told why, as a pick is (pickFrom). A place this launcher has
+    // none of now, as a cell no session here goes by or a part Agents hasn't read
+    // yet, or a walk that stopped short of it, showed him nothing: the look stays on
+    // his list, answered nothing, his foot says so, in the launcher's words alone and
+    // never a name its session chose, and its session is told once for each way it
+    // went, where the look stands still as he pressed it (LookPlaces.js's awayTold).
+    // The foot says its session is told only where this press tells it.
+    function placeShown(one) {
+        const launcher = provider.launcher ?? null;
+        const named = `look ${Presented.quoted(one.id)}`;
+        if (!Sprouting.fromJoel(launcher)) {
+            const outside = (Words.of("verb:on:look:place").said ?? {}).outside ?? "";
+            launcher?.walkRefused?.(outside);
+            console.info(`Now: ${named} wasn't shown its place: ${outside}`);
+            return false;
+        }
+        const doors = (launcher?.sources ?? []).find(each => each.settings?.name === "doors");
+        const how = doors?.toPlace?.(one.place) ?? "unlisted";
+        if (how === "went") {
+            delete wholeTold[one.id];
+            // What becomes of its row, so a reader of a leaving knows why it left.
+            console.info(`Now: ${named} was shown its place ${Presented.quoted(one.target)} `
+                + "in the launcher, and it " + (LookWants.openAnswers(one) === null
+                    ? "stays on his list for his pick" : "is answered as seen"));
+            return true;
+        }
+        const tells = standsAsRead(one) ? pressTells(one, `place ${how}`,
+            LookPlaces.awayTold(one.title, one.place, how, placeNames),
+            "its place wasn't shown, since its line wasn't taken") : "";
+        console.warn(`Now: ${named} names the place ${Presented.quoted(one.target)}, which `
+            + "the launcher couldn't show, so nothing opened, " + (tells === ""
+                ? "and it stands on his list no longer as he pressed it, so its session "
+                    + "is told nothing"
+                : `it stays on his list unseen, and its session ${tells}`));
+        const its = { cell: "placeCell", quest: "placeQuest", budget: "placeBudget" };
+        const naming = LookPlaces.namingOf(one.place);
+        const why = waitingSaid(tells === "is being told so" ? "placeAwayTold" : "placeAway", {
+            what: naming === "" ? LookPlaces.saidOf(one.place, placeNames)
+                : waitingSaid(its[naming], {})
+        });
+        launcher?.toldNothing({ told: [[why, ""]], loose: true, about: one.id }, why);
+        return false;
     }
     // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
     // all, its own words of why journalled. The cases put their own in its place.
@@ -2563,11 +2647,15 @@ Provider {
     // look's own words where it says them, else Go To for a terminal's and
     // Open for any other's.
     function lookOpenName(one) {
-        return LookForm.actOf(one, lookActNames) || Words.name(lookOpens(one));
+        return LookForm.actOf(one, lookActNames) || Words.name(lookOpens(one), undefined,
+            LookPlaces.goesTo(one) ? { place: LookPlaces.stepsOf(one.place, placeNames)[0] } : {});
     }
     // The launcher's word for what Return does on a look: goes to a terminal's
-    // session, opens any other.
+    // session, shows a place of the launcher's own that a session's want names,
+    // which it names by the collection it's in, and opens any other.
     function lookOpens(one) {
+        if (LookPlaces.goesTo(one))
+            return "verb:on:look:place";
         return one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
     }
 
@@ -3079,6 +3167,7 @@ Provider {
         const say = forYouSaid(now);
         const waits = one.state === "waiting";
         const target = ["pr", "page", "diff"].includes(one.kind) ? one.target : "";
+        const place = one.kind === "page" ? LookPlaces.placeOf(one.target) : null;
         // Its choices and what happens if Joel does nothing, in place of a
         // weight and when it clears, which told him a score and nothing to
         // do (Joel, 2026-11-19): in its second form, where it says what
@@ -3117,10 +3206,13 @@ Provider {
             // it says what its Open opens: a copy, or only its start.
             // One naming its whole file here says that opens, and one carrying words
             // shows how they begin, so what it is reads before it's opened.
-            fact("target", LookWants.opensSaid(one) === "" && !LookStands.opensWhole(one)
-                ? ForYou.pointsAt(one.kind, target, say)
-                : waitingSaid(LookStands.opensSaid(one) || LookCopies.opensSaid(one)
-                    || LookWants.opensSaid(one), {})),
+            // A place of the launcher's own is said by its steps, as its crumbs
+            // are, where its link's last step said "page" of a cell's.
+            fact("target", LookWants.opensSaid(one) !== "" || LookStands.opensWhole(one)
+                ? waitingSaid(LookStands.opensSaid(one) || LookCopies.opensSaid(one)
+                    || LookWants.opensSaid(one), {})
+                : place === null ? ForYou.pointsAt(one.kind, target, say)
+                    : LookPlaces.saidOf(place, placeNames)),
             fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
@@ -3169,7 +3261,8 @@ Provider {
     // nor a choice may pass for (LookForm.js's actOf and poses).
     readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:answer",
         "verb:on:look:clear", "verb:on:waiting:go", "verb:on:waiting:explain",
-        "verb:agent:talk"].map(id => Words.name(id))
+        "verb:agent:talk"].map(id => Words.name(id)).concat(["agents", "quests", "spend"]
+        .map(id => Words.name("verb:on:look:place", undefined, { place: Words.name(id) })))
 
     // The choices a look offers while it waits, but for one named as the
     // launcher's own acts are, which a look's writer could word to pass for
@@ -3223,13 +3316,15 @@ Provider {
     function lookRow(one, now) {
         const say = forYouSaid(now);
         const waits = one.state === "waiting";
-        // One raised as a want that asks, or names a whole file with no words, is saved
-        // for later by ss and cleared by no dd, its question being its session's to
-        // close, which dd on one says; one that only shows him something (`shows`) dd
-        // clears as it clears a session's ask (askEnds; ForYouClears.js); and any other
-        // is the yes it was raised as, which only its window answers.
+        // One raised as a want that asks, or names a whole file with no words or a place
+        // of the launcher's, is saved for later by ss and cleared by no dd, its question
+        // being its session's to close, which dd on one says; one that only shows him
+        // something (`shows`) dd clears as it clears a session's ask (askEnds;
+        // ForYouClears.js); and any other is the yes it was raised as, which only its
+        // window answers.
+        const placed = LookPlaces.goesTo(one);
         const putsOff = waits && one.want !== undefined
-            && (one.asks || one.whole && one.text === "");
+            && (one.asks || one.whole && one.text === "" || placed);
         const wantKnown = () => one.besides ? ForYouHolds.knownBeside(one)
             : Sessions.wantKnown(one.want.address);
         const ends = verb => !waits || one.want === undefined ? { act: null, row: {} }
@@ -3251,9 +3346,14 @@ Provider {
         });
         // One raised as a want may answer it as it opens (openLook), so it runs while a walk
         // that pressed it still holds (`now`), where answerLook refuses an answer from outside;
-        // the rest wait for the launcher to be gone.
+        // the rest wait for the launcher to be gone. One that shows a place of the
+        // launcher's keeps the launcher and only goes somewhere, as a door's Return does
+        // (Doors.js's goesOnly), changing no row where it stands; the : line names it
+        // by its own words, filled with the collection its place is in.
         const wanted = one.want !== undefined;
-        const when = { later: !wanted, now: wanted };
+        const when = placed ? { stays: true, changes: false, through: true, wordsId: opens,
+            fill: { place: LookPlaces.stepsOf(one.place, placeNames)[0] } }
+            : { later: !wanted, now: wanted };
         // One that waits on a pick he can make now steps in (pickFrom); one that only shows
         // him something, its one choice that he saw it, is answered as it opens. Only one
         // that waits offers any (lookOffers). Its verb is its own, so the row stays an act
@@ -3300,7 +3400,8 @@ Provider {
         // needs him is one he can take out (putOffWant).
         // So does one with no words that names a whole file, a picture: its Open may open
         // nothing and then answers nothing (wholeEnded), and before it ended so its row
-        // had no ending at all where its file never came.
+        // had no ending at all where its file never came. So does one naming a place of
+        // the launcher's, which may not be here to show (placeShown).
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
         }, when))].concat(provider.cellActs(one),
             // One with a file of its own is cleared here by its name, which u takes

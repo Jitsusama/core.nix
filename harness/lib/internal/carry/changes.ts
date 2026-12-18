@@ -88,7 +88,9 @@ export type Patched =
  * patch names and can't carry, and a file never added that is older
  * than its session stays the person's (older-files.ts). They are
  * given to git in a file, since thousands of names pass no command
- * line.
+ * line. The changes are told against `against`, the tree's head
+ * unless said: a repository with no commit has none, and its files
+ * are told against the empty tree.
  */
 export async function patchChanges(
 	exec: Exec,
@@ -96,6 +98,7 @@ export async function patchChanges(
 	into: string,
 	name: string,
 	leftOut: readonly string[] = [],
+	against = "HEAD",
 ): Promise<Patched> {
 	const scratch = mkdtempSync(join(tmpdir(), "pi-carry-index-"));
 	// Named by chance rather than by pid: a host runs every conversation
@@ -164,7 +167,7 @@ export async function patchChanges(
 			"--no-color",
 			"--no-ext-diff",
 			`--output=${staged}`,
-			"HEAD",
+			against,
 		]);
 		if (diffed.code !== 0) return refused("write its changes", diffed.stderr);
 		if (statSync(staged).size === 0) return { kind: "clean" };

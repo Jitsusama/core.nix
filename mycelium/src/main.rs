@@ -5589,19 +5589,13 @@ fn same_folder(one: &Path, other: &Path) -> bool {
 /// is 21, where a link watches a path for each folder it shares.
 fn raise_open_files() {
     match mycelium::open_files::raise() {
-        Ok(Some(raised)) => tell!(
-            "open files: the soft limit rose from {} to {}",
-            limit_said(raised.from),
-            limit_said(raised.to)
-        ),
+        Ok(Some(raised)) => {
+            let open = mycelium::open_files::open();
+            mycelium::lines::tell(&mycelium::open_files::rose(&raised, open));
+        }
         Ok(None) => {}
         Err(error) => tell!("open files: the soft limit stays, as {error}"),
     }
-}
-
-/// A limit as said: its number, or `unlimited` where it has none.
-fn limit_said(limit: Option<u64>) -> String {
-    limit.map_or_else(|| "unlimited".to_owned(), |limit| limit.to_string())
 }
 
 /// Serves this end of a link over this process's input and output, as

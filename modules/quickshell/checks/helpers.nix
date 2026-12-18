@@ -743,6 +743,9 @@ let
         property var sessionOf: ({})
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
+        // What one he never answered asks otherwise than when it first
+        // asked, which none here does.
+        function changedOf(each) { return null; }
         // What one not ready waits for, in its owner's words where it says
         // them (`when`); how it is known done, which none here says; and
         // how each quest's owner stands, of which none here is known.

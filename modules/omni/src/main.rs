@@ -20,8 +20,14 @@
 //! are the command's, so where the table says the command completes,
 //! omni becomes it there too, asked what the kit's script asked omni,
 //! and answers from its own help where the command can't start.
+//!
+//! The help of an action, or of a noun run whole, draws the options of
+//! the command it runs: asked for as text, omni asks that command what
+//! it says of itself first (own.rs), and draws the leaf as its table
+//! alone has it where the command says nothing.
 
 mod commands;
+mod own;
 mod resolve;
 mod table;
 #[cfg(test)]
@@ -52,12 +58,12 @@ fn main() -> ExitCode {
         }
     };
     let typed: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let help = commands::help_for(&table, &typed);
+    let mut help = commands::help_for(&table, &typed);
     // A word that isn't text goes to the kit, which refuses it as asked
     // wrongly rather than letting it reach a command.
     let args: Option<Vec<String>> = typed
-        .into_iter()
-        .map(|arg| arg.into_string().ok())
+        .iter()
+        .map(|arg| arg.clone().into_string().ok())
         .collect();
     // Tab past a route to a command that knows its own names is that
     // command's to answer, asked as omni was. Where it can't start, as
@@ -70,6 +76,14 @@ fn main() -> ExitCode {
     let (plan, spelt) = args.map_or((Plan::Kit, Vec::new()), |args| {
         resolve::plan_typed(&table, &help, &args, &environment)
     });
+    // A leaf's help draws what the command it runs says of itself, which
+    // that command is asked now, by the line as it's read: `omni my se li
+    // -h` at a terminal asks what `omni mycelium session list -h` does.
+    if plan == Plan::Kit
+        && let Some(own) = resolve::help_asked_of(&table, &spelt).and_then(|runs| own::asked(&runs))
+    {
+        help = commands::help_knowing(&table, &typed, Some(&own));
+    }
     // A planned run's kit reads the line spelt, so it meets `end` where a
     // cut was typed for it; the kit's own line it reads, cuts and all, as
     // typed.

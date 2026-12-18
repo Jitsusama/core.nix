@@ -58,7 +58,8 @@ pub(super) fn help() -> Help {
         )
         .exit(
             Exit::TryAgain,
-            "a count of the disk is under way, or a balance is moving it",
+            "a count of the disk is under way, a balance is moving it, or the count \
+             was told to end before it had read the disk",
         )
 }
 
@@ -180,20 +181,44 @@ const ROOTS: &str = "only root can read a disk's trees to count them";
 #[cfg(target_os = "macos")]
 const ROOTS: &str = "only root keeps a count where the machine's guard keeps its own";
 
+/// What a count told to end says as it ends: a walk that kept what
+/// it had read, and a count of a disk's trees, which keeps nothing.
+const KEPT_A_PART: &str = "the count was told to end before it had read all of the disk: \
+                           what it had read is kept as a part, beside the count kept before";
+const KEPT_NOTHING: &str = "the count was told to end before it had read all of the disk: \
+                            nothing of it is kept, and the count kept before stands";
+
+/// How often at most a count asks whether it was told to end: it is
+/// asked at every item a count of a disk's trees reads, and the
+/// answer costs a call into the kernel.
+const ASKS_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
+
 /// Counts the classes of the disk `path` is on, as the machine's guard
-/// does by night, and keeps what it found where that guard does.
+/// does by night, and keeps what it found where that guard does. Told
+/// to end meanwhile (SIGTERM, as a unit's manager sends one at the end
+/// of the time the unit is given), a walk keeps what it had read as a
+/// part, beside the count kept before, and the command fails saying
+/// so, as one to ask again; the signal is held from here on, so
+/// nothing ends the command before it has kept that.
 pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     // SAFETY: geteuid only reads the process's own credentials.
     if unsafe { libc::geteuid() } != 0 {
         return Err(Failure::new(Exit::Refused, ROOTS).try_this("sudo disk-guard account --count"));
     }
     let config = super::read_config(&env.system_config)?;
+    crate::commands::hold_end().map_err(failed)?;
     let counted = counted(env, &config.account, path);
     let counted = counted.map_err(|error| uncounted(&error, path))?;
-    match counted {
-        Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
-        None => Ok(()),
+    let Some(counted) = counted else {
+        // Only its end stops a count by hand.
+        return Err(Failure::new(Exit::TryAgain, KEPT_NOTHING));
+    };
+    let part = counted.ended;
+    crate::accounting::keep(&env.system_state, counted).map_err(failed)?;
+    if part {
+        return Err(Failure::new(Exit::TryAgain, KEPT_A_PART));
     }
+    Ok(())
 }
 
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
@@ -218,8 +243,23 @@ fn counted(
     let says = |line: &str| say!("{line}");
     let named = RestsFor::of(account);
     let rests = BothRests::through(&named, &listing, &says);
-    let stop = || rests.stops(&|| false);
-    crate::counting::of_any_kind(&real, &account.classes, &swaps, &env.system_state, &stop)
+    // A count told to end rests no longer and is not stopped, which
+    // would keep nothing: its walk is refused what it has yet to read.
+    let told = std::cell::Cell::new(false);
+    let asked = std::cell::Cell::new(std::time::Instant::now());
+    let ended = || {
+        if !told.get() && asked.get().elapsed() >= ASKS_EVERY {
+            asked.set(std::time::Instant::now());
+            told.set(crate::commands::end_waiting());
+        }
+        told.get()
+    };
+    let stop = || {
+        let _ = rests.stops(&ended);
+        false
+    };
+    let asks: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (&stop, &ended);
+    crate::counting::of_any_kind_until(&real, &account.classes, &swaps, &env.system_state, asks)
 }
 
 /// The path a count was asked of as root named it, whatever links lie

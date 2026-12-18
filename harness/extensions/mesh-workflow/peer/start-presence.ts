@@ -17,6 +17,7 @@ import { leavesHere } from "../../../lib/internal/carry/credential-files.ts";
 import { fenceKindOf } from "../../../lib/internal/carry/fence.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
+import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
 import { saidGroups } from "../../../lib/mesh/group.ts";
 import {
 	type CarriedHeard,
@@ -237,6 +238,7 @@ export function presenceAtStart(
 						started.sessionManager.getSessionFile(),
 						openedAt,
 						m.env,
+						drawsNothing(started),
 					),
 				}
 			: {}),

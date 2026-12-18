@@ -9,15 +9,16 @@
 .import "ForYou.js" as ForYou
 .import "LookCopies.js" as LookCopies
 .import "LookForm.js" as LookForm
+.import "LookPlaces.js" as LookPlaces
 .import "Looks.js" as Looks
 .import "Raised.js" as Raised
 .import "Shows.js" as Shows
 
-// What such a look may be about: a page or a pull request, on the web. A room's path, diff or
-// terminal names something on the room, not here, and any other scheme would have this
-// machine open what a room picked, so a want pointing at one stays what its session asks,
-// unless it offers choices, when it is a look that leads to its session (leadsThere), or
-// asks nothing back, when it is no row at all (asking).
+// What such a look may be about: a page or a pull request, on the web, or a page that is a
+// place of the launcher's own (LookPlaces.js). A room's path, diff or terminal names something
+// on the room, and any other scheme would have this machine open what a room picked, so a want
+// pointing at one stays what its session asks, unless it offers choices, when it is a look
+// that leads to its session (leadsThere), or asks nothing back, when it is no row (asking).
 const KINDS = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/]+(?:\/\S*)?$/u;
 // How many of a look's choices are offered, as Looks.js's OFFERED.
@@ -129,8 +130,8 @@ function pointedBy(wants, quest) {
         }
         // A path, diff or terminal a room points at is the room's, so a want naming one
         // points at nothing here (leadsThere), and its words aren't read for another.
-        return KINDS.includes(given.kind) || given.kind === undefined
-            ? pointing(given.title, given.target, given.kind) : null;
+        return !KINDS.includes(given.kind) && given.kind !== undefined ? null
+            : LookPlaces.pointing(given) ?? pointing(given.title, given.target, given.kind);
     }
     const said = String(wants.said ?? "");
     const lines = String(wants.asked ?? "").split("\n");
