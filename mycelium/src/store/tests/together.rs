@@ -788,3 +788,73 @@ fn a_file_within_its_bound_has_no_record_written_whole() {
         "so each record lies as it was"
     );
 }
+
+// Forty machines each let go 450 of a thousand held, and one of
+// three that are older: some sixteen thousand bytes said of each
+// hour's record, just under what may be said of one since its
+// whole, and two thirds of a million in all. The file is held to no
+// length of its own, so each record lies as it was, and the file is
+// as long as what is said of each comes to: under eighteen thousand
+// bytes a record, the quotes in it marked. A store apart reads each
+// with the file laid over it, and so does one that starts over what
+// a node killed here left.
+#[test]
+fn a_record_said_within_its_own_bound_stays_said_however_long_the_file_is() {
+    let (dir, store, claims) = together();
+    let machines: Vec<String> = (0..40).map(|nth| format!("tern-{nth:02}")).collect();
+    let _links: Vec<_> = (machines.iter())
+        .map(|machine| linked(&store, machine))
+        .collect();
+    let old: Vec<String> = (0..3)
+        .map(|nth| kept_sent(&store, 180 * MINUTE, nth))
+        .collect();
+    let ids = sent(&store, 1_000);
+    let keep = |held: &[String]| {
+        let held: BTreeSet<String> = held.iter().cloned().collect();
+        for machine in &machines {
+            let kept = store.keep_held_back(machine, &held, 0);
+            kept.expect("what is held back is kept");
+        }
+    };
+    keep(&[old.clone(), ids.clone()].concat());
+    store.write_together().expect("written out");
+    let records = || -> Vec<(String, String)> {
+        let record = |machine: &String| {
+            let (held, long) = (format!("{machine}.held"), format!("{machine}.heldlong"));
+            (text(&claims, &held), text(&claims, &long))
+        };
+        machines.iter().map(record).collect()
+    };
+    let wholes = records();
+    let left = [&old[1..], &ids[450..]].concat();
+    keep(&left);
+    store.write_together().expect("written out again");
+    let said = fs::metadata(moved(&claims)).expect("the file stands").len();
+    assert!(
+        (40 * 15 * 1024..40 * 18 * 1024).contains(&said),
+        "the file says fifteen to eighteen thousand bytes of each machine: {said}"
+    );
+    let rewritten = (records().iter().zip(&wholes))
+        .filter(|(now, was)| now != was)
+        .count();
+    assert_eq!(
+        rewritten, 0,
+        "and each record lies as it was, however long the file is"
+    );
+    let reads_as_kept = |from: &Folders| {
+        let held = |machine: &String| from.held_back(machine, 0).into_iter();
+        machines
+            .iter()
+            .all(|machine| held(machine).eq(left.iter().cloned()))
+    };
+    assert!(
+        reads_as_kept(&apart(&dir)),
+        "a store apart reads each as last kept, the file laid over its records"
+    );
+    let after = killed(&dir);
+    let started = apart(&after).writing_together();
+    assert!(
+        reads_as_kept(&started),
+        "and so does a store that starts over what a node killed here left"
+    );
+}
