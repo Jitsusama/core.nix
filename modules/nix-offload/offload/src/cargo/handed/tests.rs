@@ -1,4 +1,5 @@
 use super::*;
+use std::process::ExitStatus;
 
 fn words(line: &str) -> Vec<String> {
     line.split(' ').map(str::to_owned).collect()
@@ -194,6 +195,8 @@ fn an_origin_is_handed_over_without_what_signs_in() {
             "https://github.com/o/r",
         ),
         ("http://one:se@cret@host:8080/o/r", "http://host:8080/o/r"),
+        // A scheme reads the same in any case, and so does its token.
+        ("HTTPS://token@github.com/o/r", "HTTPS://github.com/o/r"),
         // Without its user nothing answers an ssh URL, so it stays.
         ("ssh://git@github.com/o/r", "ssh://git@github.com/o/r"),
         (
@@ -471,6 +474,72 @@ fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
         why, "hand-over was told to stop, and the run it started is its to stop too",
         "a program that heeded its stop was said as one that hadn't"
     );
+    let (code, what, why) = said_of(Ended::Held);
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was handed to hand-over, which hadn't ended 10 s after it was told to \
+             stop",
+            "hand-over couldn't be ended from here and goes on, so the run it started may \
+             still be going where it went"
+        )
+    );
+}
+
+// Read as cargo's own, the code a program ends with once it has put its
+// run down was said as a test that failed where it was handed.
+#[test]
+fn what_a_stopped_program_ends_with_is_said_as_its_word_on_the_stop() {
+    let (code, what, _) = said_of(Ended::Stopped(ExitStatus::from_raw(143 << 8)));
+    assert_eq!(
+        (code, what.as_str()),
+        (
+            143,
+            "cargo test was stopped here, and hand-over, told so, ended 143"
+        )
+    );
+    // The low bits of a raw status are the signal that ended it.
+    let (code, what, why) = said_of(Ended::Stopped(ExitStatus::from_raw(15)));
+    assert_eq!(
+        (code, what.as_str(), why.as_str()),
+        (
+            69,
+            "cargo test was handed over by hand-over, which signal 15 ended before the run's \
+             end came home",
+            "the run it started may still be going where it went"
+        )
+    );
+    let (code, what, _) = said_of(Ended::As(ExitStatus::from_raw(9)));
+    assert_eq!(code, 69, "{what}");
+    assert!(
+        what.contains("which signal 9 ended"),
+        "a program a kill ended wasn't said by its signal: {what}"
+    );
+    let away = Away {
+        through: None,
+        says: None,
+    };
+    let stopped = Ok(Ended::Stopped(ExitStatus::from_raw(0)));
+    assert!(
+        through(
+            stopped,
+            "cargo test",
+            "hand-over",
+            Duration::from_mins(1),
+            &away
+        )
+        .is_ok(),
+        "a run that ended done as the stop came was said as failed"
+    );
+}
+
+// Every run waited for the default is told this, should it outlast it.
+#[test]
+fn the_longest_a_program_is_waited_for_is_said_in_minutes() {
+    assert_eq!(spell(HANDED_LONGEST), "90 minutes");
+    assert_eq!(spell(Duration::from_secs(45)), "45 s");
+    assert_eq!(spell(Duration::from_secs(90)), "90 s");
 }
 
 #[test]

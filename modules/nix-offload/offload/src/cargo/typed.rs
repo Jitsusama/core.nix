@@ -150,8 +150,9 @@ pub fn cargo(real: &str, words: &[String], subcommand: &str) -> Result<(), Failu
     let run = format!("cargo {subcommand}");
     let started = Instant::now();
     let before = waited_for();
-    // No time is named, so it ends only as cargo does.
-    let status = waited::waited(Command::new(real).args(words), None)
+    // No time is named, so cargo is never ended from here: it has each
+    // stop passed on, and ends only as cargo does.
+    let status = waited::waited(Command::new(real).args(words))
         .map(|ended| ended.status())
         .map_err(|error| super::exited(&error))?;
     let took = Took {

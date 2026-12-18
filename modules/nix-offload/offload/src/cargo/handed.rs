@@ -32,6 +32,7 @@
 //! the most, and a stop sent here is passed on to it (`waited.rs`),
 //! since the run it started elsewhere is its to stop.
 
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -341,11 +342,15 @@ pub fn named(origin: &str) -> Option<String> {
         return Some(origin.to_owned());
     };
     let user = user.split_once(':').map_or(user, |(user, _)| user);
-    Some(if scheme.starts_with("http") || user.is_empty() {
-        format!("{scheme}://{host}{path}")
-    } else {
-        format!("{scheme}://{user}@{host}{path}")
-    })
+    // A scheme reads the same in any case, so a token under `HTTPS` is
+    // a token still.
+    Some(
+        if scheme.to_ascii_lowercase().starts_with("http") || user.is_empty() {
+            format!("{scheme}://{host}{path}")
+        } else {
+            format!("{scheme}://{user}@{host}{path}")
+        },
+    )
 }
 
 /// The words the machine's program is given for cargo's `sent`, in
@@ -496,9 +501,9 @@ pub fn cargo(
                     );
                 }
                 let longest = handed_longest();
-                let ended = waited::waited(
+                let ended = waited::within(
                     Command::new(program).args(handed(&origin, &commit, &tree.folder, &sent)),
-                    Some(longest),
+                    longest,
                 );
                 return through(ended, &run, &program.display().to_string(), longest, away);
             }
@@ -517,7 +522,7 @@ fn through(
     longest: Duration,
     away: &Away,
 ) -> Result<(), Failure> {
-    let code = match ended {
+    let status = match ended {
         Err(error) => {
             return Err(away.refuses(run, &format!("{program} couldn't start: {error}"), None));
         }
@@ -548,19 +553,36 @@ fn through(
             )
             .because(format!("{program} was ended, so {STILL_GOING}")));
         }
-        Ok(Ended::As(status)) => status.code(),
+        Ok(Ended::Held) => {
+            return Err(Failure::new(
+                Exit::Unavailable,
+                format!(
+                    "{run} was handed to {program}, which hadn't ended {} after it was told \
+                     to stop",
+                    spell(waited::GRACE)
+                ),
+            )
+            .because(format!(
+                "{program} couldn't be ended from here and goes on, so {STILL_GOING}"
+            )));
+        }
+        // What a program ends with once it is stopped is its word on
+        // the stop: read as cargo's, a run put down as asked was said
+        // as a test that failed.
+        Ok(Ended::Stopped(status)) => {
+            return match status.code() {
+                Some(0) => Ok(()),
+                Some(code) => Err(Failure::passed(
+                    u8::try_from(code).unwrap_or(1),
+                    format!("{run} was stopped here, and {program}, told so, ended {code}"),
+                )),
+                None => Err(ended_unsaid(run, program, &status)),
+            };
+        }
+        Ok(Ended::As(status)) => status,
     };
-    let Some(code) = code else {
-        // The program died of a signal, a stop passed on among them,
-        // and said nothing of the run: a silent 1 read as cargo's own.
-        return Err(Failure::new(
-            Exit::Unavailable,
-            format!(
-                "{run} was handed over by {program}, which a signal ended before the run's \
-                 end came home"
-            ),
-        )
-        .because(STILL_GOING));
+    let Some(code) = status.code() else {
+        return Err(ended_unsaid(run, program, &status));
     };
     match code {
         code if code == i32::from(NOT_TAKEN) => Err(away.refuses(
@@ -582,6 +604,24 @@ fn through(
         ))),
         code => ended_as(Some(code), run, "where it was handed"),
     }
+}
+
+/// What is said of `run` where a signal ended `program` with `status`,
+/// a stop passed on among them: it said nothing of the run, and a
+/// silent 1 read as cargo's own.
+fn ended_unsaid(run: &str, program: &str, status: &std::process::ExitStatus) -> Failure {
+    let signal = status.signal().map_or_else(
+        || "a signal".to_owned(),
+        |signal| format!("signal {signal}"),
+    );
+    Failure::new(
+        Exit::Unavailable,
+        format!(
+            "{run} was handed over by {program}, which {signal} ended before the run's end \
+             came home"
+        ),
+    )
+    .because(STILL_GOING)
 }
 
 /// What is said of a run whose program ended without stopping it.

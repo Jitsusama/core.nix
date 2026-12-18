@@ -153,6 +153,39 @@ fn a_stop_sent_here_reaches_the_machines_program() {
         exists(&machine.at("program-stopped")),
         "the program was never told of the stop sent to nix-offload: {said}"
     );
+    // What it ended with is its word on the stop: read as cargo's, or
+    // as a run unheard of, a run put down as asked was said as neither.
+    says(
+        &said,
+        &["cargo test was stopped here, and", "told so, ended 69"],
+    );
+    assert!(
+        !said.contains("never came home") && !said.contains("failed where it was handed"),
+        "a run stopped as asked was said as unheard of, or as cargo's failure: {said}"
+    );
+}
+
+// A bound nobody could read was taken for ninety minutes with nothing
+// said, so a mistyped one looked like one that held.
+#[test]
+fn a_time_that_is_no_count_of_seconds_is_said_and_the_usual_one_kept() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(machine.at("status"), "0").expect("the program's status");
+    let (ran, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "soon")]);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    says(
+        &said,
+        &[
+            "NIX_OFFLOAD_HANDED_LONGEST=soon is no count of seconds, so the program is waited \
+           for 90 minutes as ever",
+        ],
+    );
+    let (_, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "45")]);
+    assert!(
+        !said.contains("NIX_OFFLOAD_HANDED_LONGEST"),
+        "a time that reads as seconds was said as one that doesn't: {said}"
+    );
 }
 
 // The 69 above is the stand-in's own. A program the stop ends says
@@ -172,7 +205,7 @@ fn a_program_the_stop_ends_is_said_as_a_run_that_may_still_be_going() {
         &said,
         &[
             "cargo test was handed over by",
-            "which a signal ended before the run's end came home",
+            "which signal 15 ended before the run's end came home",
             "the run it started may still be going where it went",
         ],
     );
