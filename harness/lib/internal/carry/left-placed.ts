@@ -38,8 +38,8 @@
  *
  * A machine asked before a carry is made (lands.ts) asks the same
  * judgement and lets nothing go. Its judgement reads the tree's
- * changes as a settle does, into an index of its own, and is not
- * held to the time the ask is given.
+ * changes as a settle does, into an index of its own, on a git the
+ * ask holds to its time.
  *
  * What it doesn't do: let a tree go for a done file written before
  * one said where a tree stood, one its hypha added under another
@@ -111,13 +111,17 @@ export type LetsLeftGo = (
 	holder: string,
 ) => Promise<LeftGoes | undefined>;
 
-/** The sentence an arrival adds for a tree left that stays. */
+/**
+ * The sentence an arrival adds for a tree left that stays. A settle
+ * gives no reason only for a folder that is gone, and the tree is a
+ * worktree git named a moment before.
+ */
 function stays(why: string | undefined): LeftGoes {
 	const left = "It is the tree this session's carry left there";
 	return {
 		stays:
 			why === undefined
-				? `${left}, which no settle lets go as a worktree.`
+				? `${left}, which is gone from there by now, though git still names it as holding the branch.`
 				: `${left}, which stays: ${why}`,
 	};
 }
