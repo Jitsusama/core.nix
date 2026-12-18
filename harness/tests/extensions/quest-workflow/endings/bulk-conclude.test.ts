@@ -14,6 +14,11 @@ import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/parameters.ts";
 import { defaultWorkspaceRoot } from "../../../../extensions/quest-workflow/workspace.ts";
 import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
+import {
+	handoverOf,
+	writeHandover,
+} from "../../../../lib/internal/carry/handover.ts";
+import { namesHere } from "../../../../lib/internal/machine/machine.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { harnessLogPath } from "../../../../lib/internal/quest/documents/harness-log.ts";
 import { mutateQuestFrontMatter } from "../../../../lib/internal/quest/fields/mutate.ts";
@@ -102,6 +107,41 @@ function ranElsewhere(questDir: string): void {
 		],
 	}));
 	if (!written.ok) throw new Error("could not record the far session");
+}
+
+/** A session no test runs, which a carry took from this machine. */
+const CARRIED = "01a19111-carried-away";
+
+/**
+ * Writes, as a carry from this machine would, the done file of a
+ * session of `id` that left one tree standing here; answers the tree.
+ */
+function carriedAway(id: string): string {
+	const tree = join(root, "trees", `${id}-topic`);
+	mkdirSync(tree, { recursive: true });
+	const { record, kept, hostname } = namesHere();
+	const from = handoverOf(
+		defaultWorkspaceRoot(),
+		id,
+		record ?? kept ?? hostname,
+	);
+	mkdirSync(from, { recursive: true });
+	writeHandover(from, {
+		session: CARRIED,
+		quest: id,
+		cwd: tree,
+		trees: [
+			{
+				path: tree,
+				origin: "https://example.test/app.git",
+				branch: "topic",
+				head: "a".repeat(40),
+				needs: [],
+			},
+		],
+		at: "2026-12-18T07:00:00.000Z",
+	});
+	return tree;
 }
 
 async function batch(size: number) {
@@ -373,6 +413,57 @@ describe("sweeping hyphae by id", () => {
 		);
 	});
 
+	it("leaves standing the scratch of a hypha whose carry from this machine is owed a settle", async () => {
+		const { state, ids, workspace, sweep } = await twoQuests();
+		const [owed = "", other = ""] = ids;
+		const tree = carriedAway(owed);
+
+		const result = await sweep("conclude");
+
+		expect(result).toMatchObject({ ok: true });
+		if (!result.ok) return;
+		const settle = `\`pi-carry settle ${owed} --session ${CARRIED}\``;
+		expect(result.message).toContain(`${owed}: Left its scratch folder`);
+		expect(result.message).toContain(settle);
+		expect(result.message).toContain(`${other}: Removed its scratch folder`);
+		expect(
+			existsSync(workspace(owed, "lab/results.csv")),
+			`${workspace(owed, "lab/results.csv")} is kept`,
+		).toBe(true);
+		expect(existsSync(tree), `${tree} is kept`).toBe(true);
+		expect(
+			existsSync(workspace(other, "lab/results.csv")),
+			`${workspace(other, "lab/results.csv")} is removed`,
+		).toBe(false);
+		expect(
+			readFileSync(harnessLogPath(join(state.questsRoot, owed)), "utf8"),
+		).toContain(settle);
+	});
+
+	it("names in a dry run the scratch folder it would leave standing for a carry's settle", async () => {
+		const { state, ids } = await twoQuests();
+		const [owed = "", other = ""] = ids;
+		carriedAway(owed);
+
+		const result = await handle(state, fakePi(), fakeCtx(root), {
+			action: "conclude",
+			id: ids.join(","),
+			dryRun: true,
+		});
+
+		expect(result).toMatchObject({ ok: true });
+		if (!result.ok) return;
+		expect(result.message).toContain("it also removes this scratch folder");
+		expect(result.message).toMatch(
+			new RegExp(`removes this scratch folder[^]*\\n  ${other}: `),
+		);
+		expect(result.message).toMatch(
+			new RegExp(
+				`What it leaves standing here:\\n  ${owed}: .*quest-workspace/${owed}/: this machine still holds 1 tree that session ${CARRIED} left`,
+			),
+		);
+	});
+
 	it("names the other machine when the hypha this session extends concludes", async () => {
 		const { state } = await twoQuests();
 		if (!state.questDir) throw new Error("no hypha was loaded");
@@ -388,6 +479,28 @@ describe("sweeping hyphae by id", () => {
 		expect(result.message).toContain(
 			`Its scratch may remain on ${FAR_MACHINE}`,
 		);
+	});
+
+	it("leaves the scratch standing for a carry's settle when the hypha this session extends concludes", async () => {
+		const { state, workspace } = await twoQuests();
+		const id = state.questId ?? "";
+		carriedAway(id);
+
+		const result = await handle(state, fakePi(), fakeCtx(root), {
+			action: "conclude",
+			id,
+		});
+
+		expect(result).toMatchObject({ ok: true });
+		if (!result.ok) return;
+		expect(result.message).toContain("Left its scratch folder");
+		expect(result.message).toContain(
+			`\`pi-carry settle ${id} --session ${CARRIED}\``,
+		);
+		expect(
+			existsSync(workspace(id, "lab/results.csv")),
+			`${workspace(id, "lab/results.csv")} is kept`,
+		).toBe(true);
 	});
 
 	it("reaps the scratch each hypha recorded before workspaces", async () => {

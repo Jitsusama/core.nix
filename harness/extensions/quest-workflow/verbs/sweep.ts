@@ -22,7 +22,11 @@ import { recordBreakage } from "../record-watch.ts";
 import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
-import { scratchLeftElsewhere, scratchRemoved } from "./scratch-removal.ts";
+import {
+	scratchKeptFor,
+	scratchLeftElsewhere,
+	scratchRemoved,
+} from "./scratch-removal.ts";
 import { openChangesLeft, ownDraftsEnded } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 import { bulkConcludeOrRetire } from "./structural.ts";
@@ -242,19 +246,24 @@ const UNDO_KEEPS =
 
 /**
  * What a dry run of a sweep would remove: each quest's scratch folder
- * that exists, and any scratch recorded before workspaces.
+ * that exists, and any scratch recorded before workspaces. One a
+ * carry from this machine is owed a settle by is named apart, as
+ * staying, with why.
  */
 function scratchToGo(
 	changes: readonly { id: string }[],
 	index: ReturnType<typeof discoverQuests>["index"],
 ): string {
 	const going: string[] = [];
+	const staying: string[] = [];
 	const left: string[] = [];
 	for (const { id } of changes) {
 		const dir = workspaceDirOf(defaultWorkspaceRoot(), id);
 		const older = index.quests.get(id)?.doc.frontMatter.scratchDir;
+		const kept = dir && existsSync(dir) ? scratchKeptFor(id) : undefined;
+		if (dir && kept) staying.push(`  ${id}: ${displayPath(dir)}/: ${kept}`);
 		const paths = [
-			...(dir && existsSync(dir) ? [`${displayPath(dir)}/`] : []),
+			...(dir && existsSync(dir) && !kept ? [`${displayPath(dir)}/`] : []),
 			...(older && existsSync(older) ? [displayPath(older)] : []),
 		];
 		if (paths.length > 0) going.push(`  ${id}: ${paths.join(", ")}`);
@@ -264,10 +273,15 @@ function scratchToGo(
 		);
 		if (elsewhere) left.push(`  ${id}: ${elsewhere}`);
 	}
-	const beyond =
+	const stays =
+		staying.length === 0
+			? ""
+			: `\nWhat it leaves standing here:\n${staying.join("\n")}`;
+	const beyond = `${stays}${
 		left.length === 0
 			? ""
-			: `\nWhat it can't remove from here:\n${left.join("\n")}`;
+			: `\nWhat it can't remove from here:\n${left.join("\n")}`
+	}`;
 	if (going.length === 0) {
 		return `None has a scratch folder to remove; ${UNDO_KEEPS}.${beyond}`;
 	}

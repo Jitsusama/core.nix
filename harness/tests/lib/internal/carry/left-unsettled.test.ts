@@ -112,8 +112,8 @@ describe("the carries a hypha's end would leave unsettled", () => {
 		carried(workspaces, ["~/trees/other"], { session: OTHER });
 
 		expect(leftUnsettled(asked)).toEqual([
-			{ session: OTHER, trees: 1 },
 			{ session: SESSION, trees: 2 },
+			{ session: OTHER, trees: 1 },
 		]);
 	});
 

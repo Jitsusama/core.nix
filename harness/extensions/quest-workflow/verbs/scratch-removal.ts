@@ -3,6 +3,11 @@
  * with what it held said, and the scratch other machines hold named,
  * since a seal can't remove that from here. Both a single seal and a
  * sweep say these.
+ *
+ * The folder here stays where a carry from this machine is owed a
+ * settle (lib/internal/carry/left-unsettled.ts): the done file that
+ * settle reads lies in it, and with it gone the trees the carry left
+ * here stood for good.
  */
 
 import { hostname } from "node:os";
@@ -11,6 +16,11 @@ import {
 	removeQuestWorkspace,
 	type WorkspaceUsers,
 } from "../../../lib/core/internal/quest/workspace.ts";
+import {
+	leftUnsettled,
+	type Unsettled,
+	unsettledSaid,
+} from "../../../lib/internal/carry/left-unsettled.ts";
 import {
 	duMeasure,
 	formatSize,
@@ -46,6 +56,25 @@ export function scratchLeftElsewhere(
 	);
 }
 
+/** The carries from this machine that `hypha`'s scratch under `workspaces` is kept for. */
+type Owed = (workspaces: string, hypha: string) => readonly Unsettled[];
+
+const owedHere: Owed = (workspaces, hypha) =>
+	leftUnsettled({ workspaces, hypha });
+
+/**
+ * Why a seal would leave the quest's scratch folder standing for a
+ * carry's settle, as {@link scratchRemoved} says it after the folder
+ * and what it held; nothing where it would remove it.
+ */
+export function scratchKeptFor(
+	questId: string,
+	root: string = defaultWorkspaceRoot(),
+	owed: Owed = owedHere,
+): string | undefined {
+	return unsettledSaid(questId, owed(root, questId));
+}
+
 /**
  * How long a conclude may spend measuring the workspace it keeps.
  *
@@ -60,7 +89,9 @@ const CONCLUDE_MEASURE_MS = 5_000;
  * Remove a sealed quest's scratch folder, its caches and builds with it,
  * and say what that freed: a cache goes with its owner, not with its
  * age. One a process or hosted conversation still works in stays for
- * the disk guard. Nothing
+ * the disk guard, and one `owed` names a carry for, which reads the
+ * hypha's own handover under `root`, stays for that carry's settle,
+ * said with the command that asks it. Nothing
  * when it has no scratch folder. Its temporary folder under `temps`,
  * where those lie apart from the scratches, is counted and goes with
  * it, and stays with it.
@@ -75,6 +106,7 @@ export async function scratchRemoved(
 	root: string = defaultWorkspaceRoot(),
 	users?: WorkspaceUsers,
 	temps: string | undefined = questTempsRoot(),
+	owed: Owed = owedHere,
 ): Promise<string | undefined> {
 	const dir = questId ? workspaceDirOf(root, questId) : undefined;
 	if (!questId || !dir) return undefined;
@@ -83,8 +115,10 @@ export async function scratchRemoved(
 		await measure(dir),
 		apart ? await measure(apart) : undefined,
 	);
-	const removal = await removeQuestWorkspace(root, questId, users, temps);
 	const held = size ? `, which held ${formatSize(size)}` : "";
+	const unsettled = scratchKeptFor(questId, root, owed);
+	if (unsettled) return `Left its scratch folder${held}: ${unsettled}`;
+	const removal = await removeQuestWorkspace(root, questId, users, temps);
 	if (removal.removed) {
 		dropTempLink(questId, undefined, cacheWorkspacesRoot());
 		return `Removed its scratch folder${held}.`;

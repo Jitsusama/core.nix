@@ -149,7 +149,10 @@ instead. The whole scratch folder, and that folder with
 it, is removed when the hypha is autolysed or regressed,
 by the session extending it or swept by id, and `undo`
 never brings it back; one a process still works in is left
-for the disk guard. The scratch folder is never backed up,
+for the disk guard, and one that holds the record of a
+session carried from this machine whose trees still stand
+here stays until that carry is settled, which the answer
+says how to ask. The scratch folder is never backed up,
 so nothing a later reader needs may live only there.
 
 Cite what the record stands on. An attachment counts as
