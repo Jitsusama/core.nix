@@ -683,7 +683,9 @@ leave out.
 A list read on a machine linked as a worker is thinner than the one
 its maker reads, and nothing on it says so. Such a machine is told
 most sessions of another machine as a stub (A Link), which holds no
-`mission`; it is told no `usage` of a session of the machine that
+`mission` where a node from before this cut it, where its quest is
+kept home or where it was passed on of a third machine's session; it
+is told no `usage` of a session of the machine that
 made it, stub or whole; and no link carries `made_by` or `asked_by`,
 which each node says of its own book of starts alone. So there a cell
 that says none of the four may have one all the same, and a reader
