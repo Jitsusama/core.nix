@@ -65,6 +65,40 @@ closes "moved 6, 6 read back whole by an arrival's file and 0 by the list alone;
 closes "asked a carry of 6 of 6: 0 refused it themselves, the node refused it of 0; not asked 0" \
 	"$case"
 
+# Asking crane after auk came in spends part or all of the second
+# before the next look. The first look still waits its full second.
+between_looks() {
+	local case="$1 ms between looks" slept
+	fresh
+	listing "$auk" "$bittern" "$crane"
+	echo "Q-C $1" >"$WORK/between"
+	run --all --at-once 2
+	ends 0 "$case"
+	before "moved auk to osprey" "gives Q-C to osprey" "$case"
+	slept=$(paste -sd, "$WORK/sleeps")
+	[[ "$slept" == "$2" ]] || fail "$case: the sleeps were '$slept', not '$2'"
+}
+between_looks 1000 1
+between_looks 2100 1
+between_looks 350 1,0.650
+between_looks 0 1,1
+between_looks -100 1,1
+
+# The second spent asking bittern was not spent waiting for it.
+# Its first, early look finds it still out. It has a second yet.
+case="a new carry at an early look"
+fresh
+listing "$auk" "$bittern"
+lands 1 Q-B
+echo "Q-B 1000" >"$WORK/between"
+ended=0
+bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
+	--again 0 --all --within 1 --at-once 1 >"$WORK/out" 2>"$WORK/err" || ended=$?
+ends 0 "$case"
+says "moved bittern to osprey" "$case"
+slept=$(paste -sd, "$WORK/sleeps")
+[[ "$slept" == 1,1 ]] || fail "$case: the sleeps were '$slept', not '1,1'"
+
 # Unless said it is four.
 case="four unless said"
 fresh
