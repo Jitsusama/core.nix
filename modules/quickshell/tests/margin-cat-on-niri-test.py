@@ -2568,7 +2568,29 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
     heard(shell, lands_on_her_row(across), since)
     out = shell.mark()
+    early, _ = shell.said_since(since)
     shell.as_account("niri msg action consume-or-expel-window-right")
+    time.sleep(8)
+    late, _ = shell.said_since(since)
+    lines: list[str] = []
+    for nth, report in enumerate(late):
+        if nth == len(early):
+            lines.append("---- PUT OUT ----")
+        if not report.startswith(SITS):
+            continue
+        at = placed(report[len(SITS) :])
+        if at is None:
+            continue
+        walk = at.get("walk") or {}
+        puppy = at["ledge"]["puppy"] or {}
+        line = (
+            f"{at['x']},{at['y']} air {at['air']} win {at['window']} dep {at['departing']} "
+            f"walk {walk.get('beat')} move {bool(at.get('move'))} | {at['ledge']['beat']} "
+            f"{puppy.get('pose')} {puppy.get('x')}"
+        )
+        if not lines or lines[-1] != line:
+            lines.append(line)
+    raise AssertionError("PROBE\n" + "\n".join(lines[-170:]))
     laid_beside(shell, lower, out, letters=letters)
     takes_her_window_back(shell, lower, letters)
     again = shell.mark()
