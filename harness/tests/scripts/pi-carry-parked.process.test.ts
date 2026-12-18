@@ -241,21 +241,14 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 			`Only the pack of a parked session takes --hypha: ${PACKS} --hypha.`,
 		],
 		[
-			// Until an arrival lands a session parked, so that no machine
-			// answers 0 to a parked arrival it would start awake.
-			"--parked on an arrival",
-			["arrive", QUEST, "--from", ELSEWHERE, "--session", SESSION, "--parked"],
-			`Only a carry takes --parked: ${PACKS}.`,
-		],
-		[
 			"--parked on a settle",
 			["settle", QUEST, "--session", SESSION, "--parked"],
-			`Only a carry takes --parked: ${PACKS}.`,
+			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
 		],
 		[
 			"--parked on takes",
 			["takes", "--parked"],
-			`Only a carry takes --parked: ${PACKS}.`,
+			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
 		],
 		[
 			"--retire with --session beside it",

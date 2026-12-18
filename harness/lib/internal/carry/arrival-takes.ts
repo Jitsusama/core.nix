@@ -63,7 +63,12 @@
  * packs a parked session where it lies (pack-parked.ts) and retires
  * the park it leaves (park-retired.ts). Nothing here reads it; a
  * node does, to ask those words of no pi-carry that would refuse
- * them as asked wrongly. Whatever else the
+ * them as asked wrongly. And `landsParked`, that an arrival
+ * here asked `--parked` lands a session that left at rest parked,
+ * with no pi started (parked-lands.ts): a pi-carry older than the key
+ * refuses that flag, so a node offers a parked landing only to a
+ * machine that says so, and wakes a resting session to carry it
+ * anywhere else ({@link landsParkedSaid}). Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -120,6 +125,7 @@ export function takesSaid(
 		scratchGzipped: true,
 		scratchAhead: true,
 		packsParked: true,
+		landsParked: true,
 	});
 }
 
@@ -221,6 +227,17 @@ export function scratchGzippedSaid(said: string | undefined): boolean {
  */
 export function scratchAheadSaid(said: string | undefined): boolean {
 	return saysYes(said, "scratchAhead");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says an arrival
+ * there asked `--parked` lands a session at rest parked: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ * For a leaving side that says its session left at rest only to a
+ * machine that parks it.
+ */
+export function landsParkedSaid(said: string | undefined): boolean {
+	return saysYes(said, "landsParked");
 }
 
 /** Whether `said` is a line this reader reads whose `key` is true. */

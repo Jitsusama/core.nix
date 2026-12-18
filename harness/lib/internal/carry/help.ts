@@ -68,6 +68,7 @@ Usage:
   pi-carry QUEST --to MACHINE [--session ID --parked [--hypha]]
   pi-carry arrive QUEST --from MACHINE --session ID
       [--by ADDRESS --why REASON] [--say where,fence]
+  pi-carry arrive QUEST --from MACHINE --session ID --parked
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID [--tree PATH | --landed]
@@ -101,7 +102,18 @@ Forms:
            the machine it goes to; --by and --why tell it who
            carried it and why; --say has one that came whole
            print what where and fence print as its last lines,
-           one for each word asked, empty where one says nothing
+           one for each word asked, empty where one says nothing;
+           with --parked, run by a node as a hold's own program,
+           it then lands a session that left at rest parked, with
+           no pi started, and exits 75 as a parking pi does; where
+           a step of that is refused it starts no pi and says what
+           --say asked last, for a launcher to start it, or asked
+           no --say becomes the session's pi itself; a line of
+           kind landed says which and the machine it left, with
+           the step refused and why, or why its cache carry wasn't
+           laid where no live session here would warm it.
+           It exits 1, nothing started, where the session didn't
+           arrive whole
   where    print the folder the arrived session starts in
   fence    print what PI_SANDBOX the arrived session starts under
   settle   let go of the trees a confirmed carry left here, or of

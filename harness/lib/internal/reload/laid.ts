@@ -22,18 +22,23 @@
  * that command would find the seat's conversation (`startMisses`). The
  * ask of who started the hold (`StartedOwn`) goes the same way, and is
  * read by lib/mesh/started-own.ts; so does the ask of where the hold
- * was begun (`HeldOwn`), which begins-held.ts judges a start by.
+ * was begun (`HeldOwn`), which begins-held.ts judges a start by, and
+ * what else the node's record says of that hold (held-answer.ts).
+ *
+ * Nothing here imports pi: a carry's arrival, which plain node runs,
+ * puts these asks too. The folder a start reads, which pi alone says,
+ * is start-reads.ts's.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { createConnection } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { recordSays } from "../carry/begins.ts";
 import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
 import { socketName } from "../socket-name.ts";
+import { type HeldAnswer, heldAnswerIn } from "./held-answer.ts";
 import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
 import { type LayMark, layMarkOf } from "./lay-mark.ts";
 
@@ -199,15 +204,6 @@ export const START_UNREAD =
 	"where its conversation lies, or where a start made again on its room would read it, can't be told";
 
 /**
- * The folder a start made again on a room reads a conversation from:
- * pi's sessions folder itself, which a room's launcher names for every
- * start but a carry's arrival.
- */
-export function roomStartReads(): string {
-	return join(getAgentDir(), "sessions");
-}
-
-/**
  * Why a start made again on a room wouldn't find the conversation in
  * `sessionFile`, or nothing where it would.
  *
@@ -240,7 +236,7 @@ export function roomStartReads(): string {
  */
 export function startMisses(
 	sessionFile: string | undefined,
-	startReads = roomStartReads(),
+	startReads: string,
 	begins?: BeginsCarried,
 ): string | undefined {
 	if (sessionFile === undefined) return START_UNREAD;
@@ -437,17 +433,43 @@ export async function endOwn(
  * its mission's stretch (lib/mesh/own-wake.ts), which only its node
  * can act on where the session may write no wake file. It answers
  * `{"Ok": "Parked"}`. A node from before the time parks the hold and
- * passes the time over; one from before the ask refuses it.
+ * passes the time over; one from before the ask refuses it. Given no
+ * time the ask names none, and the node keeps none for the hold: for
+ * a carry's landing that parks a session that named none
+ * (../carry/parked-node.ts), which asks the node itself either way.
+ *
+ * Only a refusal in the node's own words says the hold isn't parked.
+ * Where it hung up, stayed silent or answered what doesn't read, the
+ * answer is `unanswered`: the node may have marked the hold all the
+ * same, so a caller must leave standing what a parked hold needs.
  */
 export async function parkOwn(
 	socket: string,
-	wakesAt: string,
+	wakesAt: string | undefined,
 	withinMs: number = ANSWERS_WITHIN_MS,
-): Promise<EndAnswer> {
-	const ask = { ParkOwn: { wakes_at: wakesAt } };
-	const answer = await asked(socket, ask, "Parked", withinMs);
-	return answer.ok ? { ok: true } : answer;
+): Promise<ParkAnswer> {
+	const ask = { ParkOwn: wakesAt === undefined ? {} : { wakes_at: wakesAt } };
+	let refused = false;
+	const answer = await nodeSaid<AgainAnswer>(socket, ask, withinMs, (line) => {
+		const read = answered(line, "Parked");
+		refused = !read.ok && refuses(line);
+		return read;
+	});
+	if (answer.ok) return { ok: true };
+	return refused
+		? { ok: false, why: answer.why }
+		: { ok: false, why: answer.why, unanswered: true };
 }
+
+/** What the node answered an ask to park the hold a process runs in. */
+export type ParkAnswer =
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** It never said whether it parked the hold. */
+			readonly unanswered?: true;
+	  };
 
 /** What the node answered an ask of who started the hold a process runs in. */
 export type StartedAnswer =
@@ -464,13 +486,18 @@ export function askStarted(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<StartedAnswer> {
-	return said<StartedAnswer>(socket, { StartedOwn: {} }, withinMs, (line) => {
-		try {
-			return { ok: true, said: JSON.parse(line) };
-		} catch {
-			return { ok: false, why: "its node answered what doesn't read" };
-		}
-	});
+	return nodeSaid<StartedAnswer>(
+		socket,
+		{ StartedOwn: {} },
+		withinMs,
+		(line) => {
+			try {
+				return { ok: true, said: JSON.parse(line) };
+			} catch {
+				return { ok: false, why: "its node answered what doesn't read" };
+			}
+		},
+	);
 }
 
 /** How long the node gets to say where a hold was begun. */
@@ -496,7 +523,7 @@ export async function askHeldIn(
 	socket: string,
 	withinMs: number = HELD_IN_WITHIN_MS,
 ): Promise<string | undefined> {
-	const answer = await said<{ ok: true; folder: string }>(
+	const answer = await nodeSaid<{ ok: true; folder: string }>(
 		socket,
 		{ HeldOwn: {} },
 		withinMs,
@@ -532,7 +559,7 @@ export function askHereMark(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<StartedAnswer> {
-	return said<StartedAnswer>(socket, "HereMark", withinMs, (line) => {
+	return nodeSaid<StartedAnswer>(socket, "HereMark", withinMs, (line) => {
 		try {
 			return { ok: true, said: JSON.parse(line) };
 		} catch {
@@ -542,54 +569,18 @@ export function askHereMark(
 }
 
 /**
- * What the node answered an ask for the record of the hold a process
- * runs in: the command it starts with and, where the node says one,
- * the session it holds as that hold's own (`own_session`). A node
- * from before that word says none, as does one that holds none so.
- */
-export type HeldAnswer =
-	| {
-			readonly ok: true;
-			readonly command: readonly string[];
-			readonly ownSession?: string;
-	  }
-	| { readonly ok: false; readonly why: string };
-
-/**
  * Ask the node at `socket` for the record its holder keeps of the hold
  * this process runs in (`HeldOwn`), which it answers to any process in
- * that hold and writes nothing for. Answers the command that hold
- * starts with, as the record says it, with the hold's own session
- * where the node says it, or why none was read.
+ * that hold and writes nothing for. Answers what that record says of
+ * the hold (held-answer.ts), or why none was read.
  */
 export function askHeld(
 	socket: string,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<HeldAnswer> {
-	return said<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
-		const unread: HeldAnswer = {
-			ok: false,
-			why: "its node answered what doesn't read",
-		};
-		let heard: unknown;
-		try {
-			heard = JSON.parse(line);
-		} catch {
-			return unread;
-		}
-		const record = field(field(heard, "Ok"), "HeldOwn");
-		const command = field(record, "command");
-		if (
-			Array.isArray(command) &&
-			command.every((word) => typeof word === "string")
-		) {
-			const own = field(record, "own_session");
-			return typeof own === "string"
-				? { ok: true, command, ownSession: own }
-				: { ok: true, command };
-		}
-		const why = field(heard, "Err");
-		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
+	return nodeSaid<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
+		const held = heldAnswerIn(line);
+		return held.ok ? held : { ok: false, why: oneLine(held.why) };
 	});
 }
 
@@ -610,26 +601,37 @@ function asked(
 	ok: Done,
 	withinMs: number,
 ): Promise<AgainAnswer> {
-	return said<AgainAnswer>(socket, ask, withinMs, (line) => answered(line, ok));
+	return nodeSaid<AgainAnswer>(socket, ask, withinMs, (line) =>
+		answered(line, ok),
+	);
 }
 
 /**
  * One ask on a connection of its own, its only line: the node's one
- * line back as `read` takes it, or why none came.
+ * line back as `read` takes it, or why none came. The connection ends
+ * with the answer, except where `stays` is given: that is handed the
+ * connection as it opens, and an answer that is no refusal leaves it
+ * open, for what a node counts only while the connection that said it
+ * holds (a presence). What comes on one left open is passed over.
  */
-function said<T>(
+export function nodeSaid<T extends { readonly ok: boolean }>(
 	socket: string,
 	ask: Record<string, unknown> | string,
 	withinMs: number,
 	read: (line: string) => T | { ok: false; why: string },
 	most: number = MOST_ANSWER,
+	stays?: (connection: Socket) => void,
 ): Promise<T | { ok: false; why: string }> {
 	return new Promise((resolve) => {
 		const connection = createConnection(socketName(socket));
+		stays?.(connection);
 		let heard = "";
+		let settled = false;
 		const settle = (answer: T | { ok: false; why: string }) => {
+			if (settled) return;
+			settled = true;
 			clearTimeout(late);
-			connection.destroy();
+			if (stays === undefined || !answer.ok) connection.destroy();
 			resolve(answer);
 		};
 		const late = setTimeout(
@@ -645,6 +647,7 @@ function said<T>(
 			connection.write(`${JSON.stringify(ask)}\n`);
 		});
 		connection.on("data", (chunk: string) => {
+			if (settled) return;
 			heard += chunk;
 			const end = heard.indexOf("\n");
 			if (end >= 0) settle(read(heard.slice(0, end)));
@@ -662,6 +665,16 @@ function said<T>(
 			settle({ ok: false, why: "its node hung up without an answer" }),
 		);
 	});
+}
+
+/** Whether `line`, a node's one line back, is a refusal in its own words. */
+function refuses(line: string): boolean {
+	try {
+		return typeof field(JSON.parse(line), "Err") === "string";
+	} catch {
+		// A line that doesn't read refuses nothing.
+		return false;
+	}
 }
 
 /** The word a node answers an ask done with. */

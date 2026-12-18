@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	landsParkedSaid,
 	roomTreesSaid,
 	scratchAheadSaid,
 	scratchGzippedSaid,
@@ -30,7 +31,7 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true,"landsParked":true}',
 		);
 	});
 
@@ -42,6 +43,24 @@ describe("what a pi-carry says its arrival takes", () => {
 			said.map((line) => JSON.parse(line).packsParked),
 			"a room's disk and one that is none",
 		).toEqual([true, true]);
+	});
+
+	// A pi-carry from before the key refuses `--parked` as an option it
+	// doesn't know, so a node offers a parked landing only where it is
+	// said, and wakes a resting session to carry it anywhere else.
+	it("says an arrival asked --parked lands a session at rest parked, on any disk, which a leaving side reads only said so", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(said.map(landsParkedSaid)).toEqual([true, true]);
+		const others = [
+			undefined,
+			"",
+			"unsaid",
+			'{"takes":1,"scratchAhead":true}',
+			'{"takes":1,"landsParked":"true"}',
+			'{"takes":2,"landsParked":true}',
+		];
+		expect(others.map(landsParkedSaid)).toEqual(others.map(() => false));
 	});
 
 	// A pi-carry from before the key lays a carry's one archive as the
@@ -130,7 +149,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true,"landsParked":true}';
 		expect(takesSaid(diskOf("/wharf", "/wharf/trees")), "no store").toBe(none);
 		expect(
 			takesSaid(diskOf("/wharf/wharf.git/objects", "/wharf/trees")),

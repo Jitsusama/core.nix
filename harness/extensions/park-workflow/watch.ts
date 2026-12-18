@@ -28,7 +28,6 @@ import {
 	type BeginsCarried,
 	KEEPS_SESSIONS,
 	keepsUnsaid,
-	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
 import {
@@ -37,6 +36,7 @@ import {
 	launcherSays,
 	type ReadFrom,
 } from "../../lib/internal/reload/launcher-says.ts";
+import { roomStartReads } from "../../lib/internal/reload/start-reads.ts";
 import { type Holding, whatHolds } from "../../lib/internal/session/free.ts";
 import { whyWriting } from "../../lib/internal/session/hand-over.ts";
 import { idleWait } from "../../lib/internal/session/idle-wait.ts";
@@ -91,6 +91,7 @@ import {
 	onNiri,
 } from "../../lib/internal/session/park-desktop.ts";
 import { markParked } from "../../lib/internal/session/park-marker.ts";
+import { keptByNode, wakeNamed } from "../../lib/internal/session/park-wake.ts";
 import {
 	type HeldWindow,
 	heldWindowsOf,
@@ -328,21 +329,6 @@ function onRoom(env: NodeJS.ProcessEnv): boolean {
 		workerSocket(env) !== undefined &&
 		hosted() === undefined
 	);
-}
-
-/**
- * Whether its room's node keeps this session's hold: its node names
- * what a wake starts and marks the hold parked when asked
- * (lib/mesh/own-hold.ts). So on a room, unless a holder named a wake
- * file and runs this very pi, `pid`, itself. A room's hold names one
- * too, and runs its seat through the room's fence program, in a pid
- * space of its own, where the holder's record can never name it and
- * may not be readable: on 7 December no seat on a proof room could
- * park for that.
- */
-function keptByNode(env: NodeJS.ProcessEnv, pid: number): boolean {
-	const wake = env[WAKE_ENV];
-	return onRoom(env) && !(wake && heldDirectly(wake, pid));
 }
 
 /**
@@ -625,8 +611,8 @@ export function watch(
 	const pid = options.pid ?? process.pid;
 	// Kept by its room's node, which wakes its hold itself: the wake
 	// file a room's hold names is not this pi's to write or to name.
-	const room = keptByNode(env, pid);
-	const wake = room ? "" : (env[WAKE_ENV] ?? "");
+	const room = keptByNode(env, pid, onRoom(env));
+	const wake = wakeNamed(env, pid, onRoom(env));
 	// Nor is the again file: a restart asked there is refused as it was
 	// before a room's hold named one, since only its node starts it again.
 	const again = room ? "" : (env[AGAIN_ENV] ?? "");
@@ -1021,7 +1007,7 @@ export function watch(
 		const misses = room
 			? startMisses(
 					ctx.sessionManager.getSessionFile(),
-					options.startReads,
+					options.startReads ?? roomStartReads(),
 					begun,
 				)
 			: undefined;
@@ -1086,7 +1072,7 @@ export function watch(
 			// Asked afresh as it goes: what a look kept may be minutes old.
 			const missesNow = startMisses(
 				ctx.sessionManager.getSessionFile(),
-				options.startReads,
+				options.startReads ?? roomStartReads(),
 				begins(asksBegins),
 			);
 			if (missesNow !== undefined) return missesNow;

@@ -1,0 +1,7 @@
+{
+	"name": "PRESENT_WITHIN_MS",
+	"where": "lib/internal/carry/parked-node.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long this machine's node gets to take the presence a parked landing says for its session before the landing gives it up and starts the session's pi. It is what laid.ts gives the node for each of a seat's asks: a node that answers at all answers in milliseconds, and one that doesn't in ten seconds isn't going to keep the session's address either."
+}
