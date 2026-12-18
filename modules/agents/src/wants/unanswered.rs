@@ -8,9 +8,9 @@
 //! seen. Served as any approval, it rang: the panel's ask had rung
 //! ten minutes before, and the mark, which says no count, is known
 //! here under another name than the panel's, so the shell took it
-//! for an ask come anew (one standing approval of a session came to
-//! the bell at 10:45:07Z and again at 10:55:06Z, 2026-12-18). Its
-//! session says so itself (`unanswered`, the harness's
+//! for an ask come anew (counted once, 2026-12-18: one panel, taken
+//! back after its ten minutes, came to the shell's bell a second
+//! time). Its session says so itself (`unanswered`, the harness's
 //! lib/mesh/want.ts), and the bell is told here, where every want's
 //! ring is judged, so it holds whether or not the shell heard the
 //! panel the mark stands for.
@@ -29,8 +29,7 @@ use serde_json::Value;
 /// writes it rings as it did. On any other kind the word says
 /// nothing.
 pub(super) fn marks(wants: &Value) -> bool {
-    let _ = wants;
-    false
+    wants["kind"] == "approval" && wants["unanswered"] == true && wants["ask"].is_null()
 }
 
 #[cfg(test)]
@@ -97,7 +96,13 @@ mod tests {
             .iter()
             .map(|one| {
                 let also = &one["also"][0];
-                json!([one["address"], one["wants"], one["rings"], also["wants"], also["rings"]])
+                json!([
+                    one["address"],
+                    one["wants"],
+                    one["rings"],
+                    also["wants"],
+                    also["rings"]
+                ])
             })
             .collect();
         assert_eq!(
@@ -123,11 +128,17 @@ mod tests {
                 json!({"ask": {"choices": [], "allowOther": true}}),
                 "it takes his own words",
             ),
-            (json!({"ask": {"choices": []}}), "it says an ask of no choice"),
+            (
+                json!({"ask": {"choices": []}}),
+                "it says an ask of no choice",
+            ),
             (json!({"ask": {}}), "it says an ask of nothing"),
             (json!({"unanswered": "true"}), "it says the word as text"),
             (json!({"unanswered": 1}), "it says the word as a count"),
-            (json!({"unanswered": false}), "it says it did not go unanswered"),
+            (
+                json!({"unanswered": false}),
+                "it says it did not go unanswered",
+            ),
             (json!({"kind": "question"}), "it is a question"),
         ] {
             assert_eq!(

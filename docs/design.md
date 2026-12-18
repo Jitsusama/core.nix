@@ -2744,7 +2744,11 @@ works the same way everywhere.
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
-  or an item For You lists, and never while notices are held. Nor does it
+  or an item For You lists, and never while notices are held. A yes left
+  unanswered is taken back by its session, which then says a mark in its
+  place that asks nothing new: the mark keeps its session on his list and
+  makes no sound, as its session says it (`unanswered`), whether or not
+  the yes it stands for was heard here. Nor does the desktop
   sound while he's away (his words, 2026-12-10: "when i am away it
   should be silenced"), which two things say: his own word, from the
   one that he's leaving until the one that he's back, as the machine's

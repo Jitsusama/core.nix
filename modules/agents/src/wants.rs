@@ -13,7 +13,9 @@
 //! is refused. Each says too whether it rings the
 //! shell's bell (`rings`) and who it is (`known`), by which the shell
 //! rings once for each (Sessions.qml's stopped), so the shell judges no
-//! want itself (KRINS0 item 4, ending #3853's stopgap). Joel may put one
+//! want itself (KRINS0 item 4, ending #3853's stopgap). The mark a
+//! session leaves where a panel went unanswered is served and rings for
+//! nothing (`unanswered`). Joel may put one
 //! off for an hour (`PutOff`), and it says so and rings for none of it, so
 //! the shell leaves it out of what needs him until then. He may save one
 //! for later too, which is put off with no hour: until he brings it back
@@ -1867,9 +1869,13 @@ fn hex(letters: &mut std::str::Chars) -> Option<u32> {
 /// while he was away, which waits for him to look (WCJQSG's pivot,
 /// 2026-11-12, on Joel's "my computer constantly dinging instead of being
 /// brought to what i need to interact with"), nor a look that asks
-/// nothing back, which is a thing to read (`joels::only_shows`).
+/// nothing back, which is a thing to read (`joels::only_shows`), nor
+/// the mark of a panel that went unanswered, whose ask rang when it
+/// was put up (`unanswered::marks`).
 fn rings(wants: &Value) -> bool {
-    matches!(wants["kind"].as_str(), Some("question" | "approval")) && !joels::only_shows(wants)
+    matches!(wants["kind"].as_str(), Some("question" | "approval"))
+        && !joels::only_shows(wants)
+        && !unanswered::marks(wants)
 }
 
 /// Who a want is, whatever its words say as they count up, so one
