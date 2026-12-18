@@ -506,12 +506,15 @@ const LISTING_TRIES: usize = 3;
 /// Each file is given as the list names one, by its device's two
 /// numbers and its own, as stat says them; a file on Btrfs is so
 /// never found, the list naming its device by numbers stat doesn't
-/// give. A waiter's line holds nothing, and neither does a lease. The
-/// list is read by root outside every namespace of processes: read
-/// from inside one it leaves out a lock whose taker has ended, as the
-/// program that took a lock for all it then started has.
+/// give. A waiter's line holds nothing, and neither does a lease, nor
+/// a lock the process `me` took: a count holds its own disk's lock and
+/// its readers' while it reads, and one that rested for either would
+/// rest for itself. The list is read by root outside every namespace
+/// of processes: read from inside one it leaves out a lock whose taker
+/// has ended, as the program that took a lock for all it then started
+/// has.
 #[must_use]
-pub fn locked(listing: &str, files: &[(u32, u32, u64)]) -> Option<usize> {
+pub fn locked(listing: &str, files: &[(u32, u32, u64)], me: u32) -> Option<usize> {
     // Each line: id, an arrow for a waiter, kind, mode, access, pid,
     // then major:minor:inode, the first two in hex.
     let named = |line: &str| -> Option<(u32, u32, u64)> {
@@ -520,7 +523,10 @@ pub fn locked(listing: &str, files: &[(u32, u32, u64)]) -> Option<usize> {
         if !["FLOCK", "POSIX", "OFDLCK"].contains(&kind) {
             return None;
         }
-        let mut numbers = words.nth(3)?.split(':');
+        if words.nth(2)?.parse() == Ok(me) {
+            return None;
+        }
+        let mut numbers = words.next()?.split(':');
         let major = u32::from_str_radix(numbers.next()?, 16).ok()?;
         let minor = u32::from_str_radix(numbers.next()?, 16).ok()?;
         Some((major, minor, numbers.next()?.parse().ok()?))

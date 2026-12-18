@@ -142,13 +142,15 @@ fn a_count_at_rest_stands_down_as_its_hours_end() {
     assert_eq!(reading.asked.load(Ordering::Relaxed), 1, "asked once");
 }
 
-// A machine that names no file is asked nothing of any lock, held or
-// not: its count reads through.
+// A machine that names no file is asked nothing of any lock: its
+// count reads through and never reads the kernel's list, which here
+// isn't there to read, so a count that asked after it would say, as a
+// warning, that it won't.
 #[test]
-fn a_machine_that_names_no_file_rests_for_no_lock() {
+fn a_machine_that_names_no_file_reads_no_list_of_locks() {
     let home = Home::new();
     let run = Run::of(&home);
-    run.locked(true);
+    assert!(!run.listing.exists(), "the case's list of locks is there");
     let mut guard = home.guard(declaring(&home));
     let heard = hearing(&mut guard);
     let reading = reading(&mut guard);

@@ -23,7 +23,7 @@ fn the_files_a_count_rests_for_are_plain_absolute_paths_or_refused_by_name() {
     let unsaid = Config::parse(&with_account("{}")).expect("a machine that names none");
     assert_eq!(
         unsaid.account.rests_while_locked,
-        [PathBuf::new(); 0],
+        Vec::<PathBuf>::new(),
         "none unless said"
     );
     for path in ["runs/in-hand", "/srv/../runs"] {

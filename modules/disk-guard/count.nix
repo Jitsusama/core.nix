@@ -9,7 +9,9 @@
 # The classes are the machine's to say, in jitsusama.disk-guard.settings
 # as a machine that runs the guard says them (system.nix), with the files
 # a count rests for, `account.rests_while_locked`. A machine takes this or
-# nixos.nix, never both: the guard counts by night itself.
+# nixos.nix, never both: the guard counts by night itself, and a machine
+# that took both would have its store collected, which the assertion
+# below refuses.
 {
   config,
   lib,
@@ -20,9 +22,10 @@
 let
   package = pkgs.callPackage ./package.nix { };
   inherit (config.jitsusama.disk-guard) configFile count;
-  # Every disk is asked, whatever the one before came to, and the unit
-  # fails where any count did. The journal holds each disk's account as
-  # the command says it.
+  # Each disk is asked whatever the count before it came to, and the unit
+  # fails where any count did; what ends the unit itself, as its span or
+  # its memory's most, ends the night with the disks after left unasked.
+  # The journal holds each disk's account as the command says it.
   counted = pkgs.writeShellScript "disk-guard-count" ''
     failed=0
     for disk in "$@"; do
@@ -41,7 +44,10 @@ in
       description = ''
         Anything on each disk the night counts, one after another in this
         order. A disk that isn't Btrfs is counted by a walk of each class's
-        roots on it.
+        roots on it, so each disk named holds a root of some class: the
+        count of one that holds none fails, saying so, and the night's unit
+        with it. Name a disk once, since two names of one disk count it
+        twice.
       '';
     };
     at = lib.mkOption {
@@ -66,6 +72,18 @@ in
   };
 
   config = {
+    assertions = [
+      {
+        assertion = !(config.systemd.services ? disk-guard);
+        message = ''
+          A machine takes disk-guard-count or disk-guard, never both: the
+          guard's daemon counts by night itself, and collects the store,
+          expires generations and clears caches, which a machine that only
+          counts its disks must never have done to it.
+        '';
+      }
+    ];
+
     jitsusama.disk-guard.settings = {
       # Read by nothing here: the guard's config names one for a machine,
       # and a count asks after none.
@@ -106,8 +124,9 @@ in
 
         # Nothing that changes what a count sees: it reads every folder
         # of every class and the kernel's list of locks as root outside
-        # every namespace of processes. What it never needs goes.
-        ProtectSystem = "full";
+        # every namespace of processes. What it never needs goes, and it
+        # writes nowhere but its state folder: a count removes nothing.
+        ProtectSystem = "strict";
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectKernelLogs = true;

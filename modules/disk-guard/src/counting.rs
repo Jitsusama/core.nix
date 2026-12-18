@@ -637,6 +637,8 @@ struct Marked {
     /// What the account says beside the count: each root left unmarked
     /// that its machine would expect counted.
     notes: Vec<String>,
+    /// Whether a root was left out as a link, counting nothing.
+    linked: bool,
 }
 
 /// Marks each root of `declared` and each of `swaps` that is on `disk`.
@@ -653,6 +655,7 @@ fn marked(
         marks: BTreeMap::new(),
         swaps: Vec::new(),
         notes: Vec::new(),
+        linked: false,
     };
     let roots = declared.iter().flat_map(|(name, class)| {
         let roots = class.roots.iter();
@@ -677,11 +680,10 @@ fn marked(
                     found.swaps.push(root.clone());
                 }
             }
-            Ok(Rooted::Linked) => found.notes.push(format!(
-                "{} is reached through a link, so nothing is counted as it: declare the \
-                 path the link leads to",
-                root.display()
-            )),
+            Ok(Rooted::Linked) => {
+                found.linked = true;
+                found.notes.push(said::linked(root));
+            }
             Ok(Rooted::Unsaid) => {
                 return Err(io::Error::other(
                     "this kernel doesn't say which subvolume a folder is in, which Linux \
@@ -743,6 +745,7 @@ pub fn disk(
         marks,
         swaps,
         notes,
+        linked,
     } = marked(disk, declared, swaps, &number)?;
     // The roots as the disk names them, so one moved or made anew has
     // the subvolumes placed file by file read again.
@@ -791,6 +794,6 @@ pub fn disk(
         kept_bytes: count.kept_bytes,
         notes,
         walked_of: None,
-        whole: true,
+        whole: !(linked || read_only),
     }))
 }

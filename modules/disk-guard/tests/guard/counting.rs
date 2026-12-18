@@ -222,7 +222,7 @@ fn what_a_count_found_is_said_by_class_with_the_largest_of_each_first() {
                 each: true,
                 made_by: "a case".to_owned(),
                 what_for: "showing".to_owned(),
-                part: name.to_owned(),
+                part: format!("{name}part"),
             };
             (name.to_owned(), class)
         })
@@ -242,7 +242,7 @@ fn what_a_count_found_is_said_by_class_with_the_largest_of_each_first() {
     assert_eq!(items, ["tree-b", "tree-a"], "the one holding most first");
     assert_eq!(trees.items[0].own, 9 * BLOCK, "with what it holds");
     let told = [&trees.made_by, &trees.what_for, &trees.part];
-    assert_eq!(told, ["a case", "showing", "trees"], "as declared");
+    assert_eq!(told, ["a case", "showing", "treespart"], "as declared");
     assert_eq!(trees.roots, [PathBuf::from("/trees")], "with its roots");
     assert_eq!(said[3].roots, swaps, "the swap files are the class's roots");
     let unswapped = by_class(&classes(), &declared, &[], &count);

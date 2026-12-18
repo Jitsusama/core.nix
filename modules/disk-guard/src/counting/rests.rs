@@ -26,6 +26,17 @@ const WIDEST: usize = 4096;
 /// often it asks, and how long it rests between two.
 const EVERY: Duration = Duration::from_secs(1);
 
+/// How many looks a count at rest makes between saying that it rests
+/// still: an hour of them, so a rest of a night shows in the journal
+/// as one that goes on and not as a count that stopped.
+const REMINDS: u32 = 3600;
+
+/// The most of the kernel's list a look reads, which a machine's list
+/// is far short of at some sixty bytes a lock: a longer one is read no
+/// further, so no look holds more than this.
+#[cfg(target_os = "linux")]
+const LONGEST: u64 = 8 << 20;
+
 /// The files `declared` stand for, each with what the kernel's list of
 /// locks names it by: a file as itself and a folder as every file
 /// straight in it, neither through a link. One that isn't there, or
@@ -60,27 +71,49 @@ fn files(declared: &[PathBuf]) -> Vec<(PathBuf, (u32, u32, u64))> {
     files
 }
 
-/// The first of the files `declared` stand for that another holds
-/// locked now, by the kernel's list of locks at `listing`, where one
-/// is. The list is read only where a file stands to be asked after,
-/// and once more where it names none of them: the kernel lists its
-/// locks a page at a time, and one taken or let go elsewhere meanwhile
-/// can leave a held lock out of a reading.
+/// The first of the files `declared` stand for that another process
+/// holds locked now, by the kernel's list of locks at `listing`, where
+/// one is: a lock this process took itself is none. The list is read
+/// only where a file stands to be asked after.
 ///
 /// # Errors
 ///
-/// Where a file stands to be asked after and the list won't read.
+/// Where a file stands to be asked after and the list won't read, or
+/// is longer than a look reads.
 #[cfg(target_os = "linux")]
 pub fn held(declared: &[PathBuf], listing: &Path) -> io::Result<Option<PathBuf>> {
-    let files = files(declared);
+    let reads = || {
+        use std::io::Read;
+        let mut listed = String::new();
+        let file = std::fs::File::open(listing)?;
+        file.take(LONGEST + 1).read_to_string(&mut listed)?;
+        if u64::try_from(listed.len()).is_ok_and(|read| read <= LONGEST) {
+            Ok(listed)
+        } else {
+            Err(io::Error::other("it lists more locks than a look reads"))
+        }
+    };
+    asked(&files(declared), &reads, std::process::id())
+}
+
+/// The first of `files` that a process other than `me` holds locked,
+/// by what `reads` reads of the kernel's list. The list is read once
+/// more where it names none of them: the kernel lists its locks a page
+/// at a time, and one taken or let go elsewhere meanwhile can leave a
+/// held lock out of a reading.
+#[cfg(target_os = "linux")]
+fn asked(
+    files: &[(PathBuf, (u32, u32, u64))],
+    reads: &dyn Fn() -> io::Result<String>,
+    me: u32,
+) -> io::Result<Option<PathBuf>> {
     if files.is_empty() {
         return Ok(None);
     }
     let named: Vec<_> = files.iter().map(|(_, named)| *named).collect();
     for _ in 0..2 {
-        let listed = std::fs::read_to_string(listing)?;
-        if let Some(found) = crate::linux::locked(&listed, &named) {
-            return Ok(files.into_iter().nth(found).map(|(path, _)| path));
+        if let Some(found) = crate::linux::locked(&reads()?, &named, me) {
+            return Ok(files.get(found).map(|(path, _)| path.clone()));
         }
     }
     Ok(None)
@@ -112,11 +145,14 @@ pub struct Rests<'a> {
     /// A look at the files named, and the list it reads them from.
     look: Look<'a>,
     listing: &'a Path,
-    /// How long between two looks.
+    /// How long between two looks, and how many of them a count at
+    /// rest makes between saying that it rests still.
     every: Duration,
+    reminds: u32,
     /// When it last looked and found none locked.
     looked: Cell<Option<Instant>>,
-    /// Whether it has said that the list won't read.
+    /// Whether it has said that the list won't read, since it last
+    /// read.
     unread: Cell<bool>,
     /// Where it says that it rests, and that it goes on.
     says: &'a dyn Fn(&str),
@@ -127,14 +163,21 @@ impl<'a> Rests<'a> {
     /// list of them at `listing`, said through `says`.
     #[must_use]
     pub fn through(locks: &'a [PathBuf], listing: &'a Path, says: &'a dyn Fn(&str)) -> Self {
-        Self::looking(Box::new(move || held(locks, listing)), listing, EVERY, says)
+        let asks = Box::new(move || held(locks, listing));
+        Self::looking(asks, listing, (EVERY, REMINDS), says)
     }
 
-    fn looking(look: Look<'a>, listing: &'a Path, every: Duration, says: &'a dyn Fn(&str)) -> Self {
+    fn looking(
+        look: Look<'a>,
+        listing: &'a Path,
+        (every, reminds): (Duration, u32),
+        says: &'a dyn Fn(&str),
+    ) -> Self {
         Rests {
             look,
             listing,
             every,
+            reminds,
             looked: Cell::new(None),
             unread: Cell::new(false),
             says,
@@ -145,10 +188,12 @@ impl<'a> Rests<'a> {
     /// count's own thread between one read and the next. While a file
     /// the machine names is held locked the thread waits here, reading
     /// nothing, and looks again each second until the lock is let go
-    /// or `stop` says to stop; it says once that it rests, by the file,
-    /// and once that it goes on. A count that reads looks once a
-    /// second at most, however often it asks. A list that won't read
-    /// rests no count, which is said once as a warning with why.
+    /// or `stop` says to stop; it says that it rests, by the file, as
+    /// the rest begins and each hour of looks after, and once that it
+    /// goes on, with why. A count that reads looks once a second at
+    /// most, however often it asks. A list that won't read rests no
+    /// count and ends a rest under way, which is said as a warning
+    /// with why, once for as long as it won't.
     #[must_use]
     pub fn stops(&self, stop: &dyn Fn() -> bool) -> bool {
         if stop() {
@@ -158,28 +203,37 @@ impl<'a> Rests<'a> {
         if self.looked.get().is_some_and(lately) {
             return false;
         }
-        let mut rested = false;
+        // The looks that found a file locked, and why the rest ended.
+        let mut looks = 0_u32;
+        let mut why = "the lock let go";
         loop {
             match (self.look)() {
-                Ok(Some(file)) if !rested => {
-                    rested = true;
-                    (self.says)(&format!(
-                        "disk-guard: a count rests where it is while {} is held locked, \
-                         reading nothing, and goes on from there once it is let go",
-                        file.display()
-                    ));
+                Ok(Some(file)) => {
+                    if looks.is_multiple_of(self.reminds) {
+                        let still = if looks == 0 { "" } else { " still" };
+                        (self.says)(&format!(
+                            "disk-guard: a count rests{still} where it is while {} is held \
+                             locked, reading nothing, and goes on from there once it is let go",
+                            crate::said(&file)
+                        ));
+                    }
+                    looks = looks.wrapping_add(1);
+                    self.unread.set(false);
                 }
-                Ok(Some(_)) => {}
-                Ok(None) => break,
+                Ok(None) => {
+                    self.unread.set(false);
+                    break;
+                }
                 Err(error) => {
                     if !self.unread.replace(true) {
                         (self.says)(&format!(
                             "{}disk-guard: the kernel's list of locks, {}, won't read \
                              ({error}), so a count rests for no lock until it does",
                             crate::WARNING_LEVEL,
-                            self.listing.display()
+                            crate::said(self.listing)
                         ));
                     }
+                    why = "the list of locks no longer reading";
                     break;
                 }
             }
@@ -188,8 +242,10 @@ impl<'a> Rests<'a> {
                 return true;
             }
         }
-        if rested {
-            (self.says)("disk-guard: a count goes on from where it rested, the lock let go");
+        if looks > 0 {
+            (self.says)(&format!(
+                "disk-guard: a count goes on from where it rested, {why}"
+            ));
         }
         self.looked.set(Some(Instant::now()));
         false
@@ -198,12 +254,18 @@ impl<'a> Rests<'a> {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::{Rests, held};
+    use super::{Rests, asked, held};
     use std::cell::{Cell, RefCell};
     use std::fs;
+    use std::io::{self, BufRead, BufReader};
     use std::os::unix::fs::MetadataExt;
     use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
     use std::time::Duration;
+
+    /// No time between two looks, and a count at rest that says so
+    /// again only after more looks than a case makes.
+    const AT_ONCE: (Duration, u32) = (Duration::ZERO, u32::MAX);
 
     /// The line the kernel's list has for a lock of `kind` held on
     /// `file`, or waited for where `waits`.
@@ -227,12 +289,142 @@ mod tests {
         let listed = "7: FLOCK  ADVISORY  WRITE 911 fd:1a:4660 0 EOF\n\
                       8: POSIX  ADVISORY  READ 912 10:11:12 0 EOF\n";
         let files = [(253, 26, 4661), (253, 1, 4660), (253, 26, 4660)];
-        assert_eq!(locked(listed, &files), Some(2), "by all three numbers");
-        assert_eq!(locked(listed, &[(10, 11, 12)]), None, "10 and 11 in tens");
-        assert_eq!(locked(listed, &[(16, 17, 12)]), Some(0), "10 and 11 in hex");
-        assert_eq!(locked(listed, &[(16, 17, 18)]), None, "a file's in hex");
-        assert_eq!(locked("", &files), None, "an empty list");
-        assert_eq!(locked(listed, &[]), None, "no file asked after");
+        assert_eq!(locked(listed, &files, 1), Some(2), "by all three numbers");
+        assert_eq!(
+            locked(listed, &[(10, 11, 12)], 1),
+            None,
+            "10 and 11 in tens"
+        );
+        assert_eq!(
+            locked(listed, &[(16, 17, 12)], 1),
+            Some(0),
+            "10 and 11 in hex"
+        );
+        assert_eq!(locked(listed, &[(16, 17, 18)], 1), None, "a file's in hex");
+        assert_eq!(locked("", &files, 1), None, "an empty list");
+        assert_eq!(locked(listed, &[], 1), None, "no file asked after");
+        // The asker's own lock is none to rest for, and another's on
+        // the file beside it still is.
+        assert_eq!(locked(listed, &files, 911), None, "its own lock");
+        assert_eq!(locked(listed, &[(16, 17, 12)], 911), Some(0), "another's");
+    }
+
+    // The kernel lists its locks a page at a time, so a lock held all
+    // along can be left out of one reading: the list is read once
+    // more, and no more than that.
+    #[test]
+    fn a_lock_one_reading_left_out_is_found_by_the_second_and_no_third_is_made() {
+        let files = [(PathBuf::from("/runs/in hand"), (253, 26, 4660))];
+        let line = "7: FLOCK  ADVISORY  WRITE 911 fd:1a:4660 0 EOF\n";
+        let made = Cell::new(0);
+        let reading = |named: &[&str]| {
+            made.set(0);
+            let reads = || -> io::Result<String> {
+                made.set(made.get() + 1);
+                Ok((*named.get(made.get() - 1).unwrap_or(&"")).to_owned())
+            };
+            (asked(&files, &reads, 1).unwrap(), made.get())
+        };
+        let found = Some(PathBuf::from("/runs/in hand"));
+        assert_eq!(reading(&[line]), (found.clone(), 1), "found at the first");
+        assert_eq!(reading(&["", line]), (found, 2), "found at the second");
+        assert_eq!(reading(&["", "", line]), (None, 2), "a third reading");
+    }
+
+    // A folder named by mistake, as a store is, keeps no look listing
+    // it, and a list longer than a look reads is refused whole: half
+    // of one could end inside the line of a held lock.
+    #[test]
+    fn a_look_takes_only_so_many_of_a_folder_s_files_and_so_much_of_the_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let wide = dir.path().join("wide");
+        fs::create_dir(&wide).unwrap();
+        for file in 0..=super::WIDEST {
+            fs::write(wide.join(file.to_string()), "").unwrap();
+        }
+        assert_eq!(
+            super::files(std::slice::from_ref(&wide)).len(),
+            super::WIDEST,
+            "the files of a folder one wider than a look takes"
+        );
+        let (run, listing) = (dir.path().join("run"), dir.path().join("locks"));
+        fs::write(&run, "").unwrap();
+        let most = usize::try_from(super::LONGEST).unwrap();
+        fs::write(&listing, " ".repeat(most)).unwrap();
+        assert_eq!(
+            held(std::slice::from_ref(&run), &listing).ok(),
+            Some(None),
+            "a list as long as a look reads"
+        );
+        fs::write(&listing, " ".repeat(most + 1)).unwrap();
+        let refused = held(std::slice::from_ref(&run), &listing).unwrap_err();
+        assert!(
+            refused.to_string().contains("more locks than a look reads"),
+            "a list one byte longer: {refused}"
+        );
+    }
+
+    /// Set to the file the case below holds locked where it runs again
+    /// as a process of its own.
+    const HOLDS: &str = "DISK_GUARD_TEST_HOLDS_A_FILE_LOCKED";
+
+    // Every other case writes the list's line itself, from the same
+    // stat a look reads. Here the kernel writes it: the case runs
+    // again as a process of its own, which takes a lock on the file,
+    // says so and holds it until its input ends, so nothing waits on a
+    // clock. A file on Btrfs is listed by another number than stat
+    // gives, so a suite run on such a disk holds that the look finds
+    // no lock there, as the README says of one.
+    #[test]
+    fn a_file_another_process_holds_locked_is_found_in_the_kernel_s_own_list() {
+        if let Some(file) = std::env::var_os(HOLDS) {
+            let file = fs::File::open(file).unwrap();
+            rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive).unwrap();
+            println!("{HOLDS}");
+            let mut rest = String::new();
+            let _ = io::stdin().read_line(&mut rest);
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("1.2.3.run");
+        fs::write(&file, "").unwrap();
+        let declared = [dir.path().to_owned()];
+        let kernels = Path::new("/proc/locks");
+        let found = || held(&declared, kernels).unwrap();
+        assert_eq!(found(), None, "a file nobody holds locked");
+        // A lock this process takes itself is none to rest for.
+        let ours = fs::File::open(&file).unwrap();
+        rustix::fs::flock(&ours, rustix::fs::FlockOperation::LockShared).unwrap();
+        assert_eq!(found(), None, "a file only the asker holds locked");
+        drop(ours);
+        let case = "counting::rests::tests::\
+                    a_file_another_process_holds_locked_is_found_in_the_kernel_s_own_list";
+        let mut other = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture", "--test-threads=1", case])
+            .env(HOLDS, &file)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        // Kept open until the other process ends, which says how its
+        // case went as it does.
+        let mut said = BufReader::new(other.stdout.take().unwrap()).lines();
+        let took = (said.by_ref().map_while(Result::ok)).any(|line| line.contains(HOLDS));
+        assert!(took, "the other process never said it took the lock");
+        let on_btrfs = crate::linux::is_btrfs(&rustix::fs::statfs(dir.path()).unwrap());
+        let expected = (!on_btrfs).then(|| file.clone());
+        assert_eq!(
+            found(),
+            expected,
+            "a file another process holds locked, on Btrfs ({on_btrfs}) or not"
+        );
+        // Its input ended, the other process ends, and the kernel lets
+        // its lock go before it says the process is over.
+        drop(other.stdin.take());
+        assert!(other.wait().unwrap().success(), "the other process failed");
+        drop(said);
+        assert_eq!(found(), None, "a lock let go with its holder");
     }
 
     #[test]
@@ -263,18 +455,23 @@ mod tests {
             fs::write(&listing, listed).unwrap();
             held(&declared, &listing).unwrap()
         };
+        // The list's line for a lock this process took itself.
+        let ours =
+            line(&other, "FLOCK", false).replace(" 4242 ", &format!(" {} ", std::process::id()));
         let unheld = [
             String::new(),
             line(&beside, "FLOCK", false),
             line(&run, "FLOCK", true),
             line(&run, "LEASE", false),
             line(&runs, "FLOCK", false),
+            ours,
         ];
         assert_eq!(
             asked(&unheld.concat()),
             None,
-            "a lock on a file not named, a wait for one named, a lease of it or a lock \
-             on the folder itself was taken for a lock held on a file named"
+            "a lock on a file not named, a wait for one named, a lease of it, a lock on \
+             the folder itself or the asker's own lock was taken for a lock another \
+             holds on a file named"
         );
         for (file, kind) in [(&other, "FLOCK"), (&alone, "POSIX"), (&run, "OFDLCK")] {
             let listed = format!("{}{}", unheld.concat(), line(file, kind, false));
@@ -318,7 +515,7 @@ mod tests {
         let made = Cell::new(0);
         let found = [false, true, true, true, false, true, false];
         let none = Path::new("/none");
-        let rests = Rests::looking(looks(&found, &made), none, Duration::ZERO, &says);
+        let rests = Rests::looking(looks(&found, &made), none, AT_ONCE, &says);
         assert!(
             !rests.stops(&|| false),
             "a count with no file locked stopped"
@@ -334,8 +531,101 @@ mod tests {
             heard[0].contains(rest) && heard[2].contains(rest),
             "{heard:?}"
         );
-        let on = "goes on from where it rested";
+        let on = "goes on from where it rested, the lock let go";
         assert!(heard[1].contains(on) && heard[3].contains(on), "{heard:?}");
+    }
+
+    // A rest of hours says itself again as it goes, by its looks and
+    // no clock: here at every second look that finds the file locked.
+    #[test]
+    fn a_count_long_at_rest_says_that_it_rests_still() {
+        let lines = RefCell::new(Vec::new());
+        let says = |line: &str| lines.borrow_mut().push(line.to_owned());
+        let made = Cell::new(0);
+        let found = [true, true, true, true, true, false];
+        let twice = (Duration::ZERO, 2);
+        let rests = Rests::looking(looks(&found, &made), Path::new("/none"), twice, &says);
+        assert!(!rests.stops(&|| false), "a count stopped for a lock let go");
+        let heard = lines.borrow().clone();
+        let said: Vec<_> = (heard.iter())
+            .map(|line| {
+                (
+                    line.contains("rests where"),
+                    line.contains("rests still where"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [(true, false), (false, true), (false, true), (false, false)],
+            "the rest, twice that it rests still, and that it goes on: {heard:?}"
+        );
+    }
+
+    // A file's name is another process's to choose: one with a line
+    // break in it is said quoted, on the one line.
+    #[test]
+    fn a_rest_says_a_file_whose_name_breaks_a_line_quoted_on_one_line() {
+        let lines = RefCell::new(Vec::new());
+        let says = |line: &str| lines.borrow_mut().push(line.to_owned());
+        let made = Cell::new(0);
+        let look: super::Look<'_> = Box::new(|| {
+            made.set(made.get() + 1);
+            Ok((made.get() == 1).then(|| PathBuf::from("/runs/1.run\ndisk-guard: all is well")))
+        });
+        let rests = Rests::looking(look, Path::new("/none"), AT_ONCE, &says);
+        assert!(!rests.stops(&|| false), "a count stopped for a lock let go");
+        let heard = lines.borrow().clone();
+        assert!(
+            heard[0].contains(r#"while "/runs/1.run\ndisk-guard: all is well" is held"#)
+                && !heard[0].contains('\n'),
+            "{heard:?}"
+        );
+    }
+
+    // A list that stops reading under a count at rest ends the rest,
+    // and the count says so and not that the lock let go. One that
+    // won't read is said once for as long as it won't, and again once
+    // it has read between.
+    #[test]
+    fn a_list_that_stops_reading_ends_a_rest_and_is_said_as_why_the_count_goes_on() {
+        let lines = RefCell::new(Vec::new());
+        let says = |line: &str| lines.borrow_mut().push(line.to_owned());
+        let made = Cell::new(0);
+        // Held, unread, unread, read with none held, unread.
+        let look: super::Look<'_> = Box::new(|| {
+            made.set(made.get() + 1);
+            match made.get() {
+                1 => Ok(Some(PathBuf::from("/runs/in hand"))),
+                4 => Ok(None),
+                _ => Err(io::Error::other("no list")),
+            }
+        });
+        let rests = Rests::looking(look, Path::new("/none"), AT_ONCE, &says);
+        for _ in 0..4 {
+            assert!(!rests.stops(&|| false), "a count stopped for a list unread");
+        }
+        let heard = lines.borrow().clone();
+        let said: Vec<_> = (heard.iter())
+            .map(|line| {
+                let words = ["rests where", "won't read (no list)", "no longer reading"];
+                words.map(|word| line.contains(word))
+            })
+            .collect();
+        assert_eq!(
+            (made.get(), said),
+            (
+                5,
+                vec![
+                    [true, false, false],
+                    [false, true, false],
+                    [false, false, true],
+                    [false, true, false],
+                ]
+            ),
+            "the rest, the list unread, the count going on for that and not for a lock \
+             let go, and the list unread again once it had read between: {heard:?}"
+        );
     }
 
     #[test]
@@ -349,7 +639,7 @@ mod tests {
         let made = Cell::new(0);
         let found = [true; 8];
         let none = Path::new("/none");
-        let rests = Rests::looking(looks(&found, &made), none, Duration::ZERO, &says);
+        let rests = Rests::looking(looks(&found, &made), none, AT_ONCE, &says);
         assert!(
             rests.stops(&|| stopped.get()),
             "told to stop at rest, it read on"
@@ -377,9 +667,14 @@ mod tests {
         let says = |_: &str| {};
         let made = Cell::new(0);
         let none = Path::new("/none");
-        let hour = Duration::from_secs(3600);
+        let hour = (Duration::from_secs(3600), u32::MAX);
         let rests = Rests::looking(looks(&[], &made), none, hour, &says);
-        assert!(!rests.stops(&|| false) && !rests.stops(&|| false) && !rests.stops(&|| false));
+        for _ in 0..3 {
+            assert!(
+                !rests.stops(&|| false),
+                "a count with no file locked stopped"
+            );
+        }
         assert_eq!(made.get(), 1, "it looked at each ask");
     }
 
@@ -392,7 +687,7 @@ mod tests {
         let lines = RefCell::new(Vec::new());
         let says = |line: &str| lines.borrow_mut().push(line.to_owned());
         let look: super::Look<'_> = Box::new(|| held(&declared, &listing));
-        let rests = Rests::looking(look, &listing, Duration::ZERO, &says);
+        let rests = Rests::looking(look, &listing, AT_ONCE, &says);
         assert!(
             !rests.stops(&|| false) && !rests.stops(&|| false),
             "it stopped"
@@ -401,5 +696,23 @@ mod tests {
         assert_eq!(heard.len(), 1, "the list unread, said once: {heard:?}");
         let named = format!("{}, won't read", listing.display());
         assert!(heard[0].contains(&named), "by the list's name: {heard:?}");
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod on_a_mac {
+    use super::held;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_mac_that_names_a_file_is_told_its_kernel_lists_no_locks() {
+        let listing = Path::new("/proc/locks");
+        assert_eq!(held(&[], listing).ok(), Some(None), "one that names none");
+        let refused = held(&[PathBuf::from("/tmp/run")], listing).unwrap_err();
+        assert_eq!(
+            refused.kind(),
+            std::io::ErrorKind::Unsupported,
+            "one that names a file: {refused}"
+        );
     }
 }

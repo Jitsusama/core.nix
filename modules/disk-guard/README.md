@@ -2261,23 +2261,37 @@ name.
   entries, through no link. While another holds one locked a count,
   by night or by hand, waits where it is, reading nothing, and goes on
   from the folder it was in once the lock is let go, saying that it
-  rests, by the file, and that it goes on (`src/counting/rests.rs`).
+  rests, by the file, again each hour it rests still, and that it
+  goes on, with why (`src/counting/rests.rs`). A file's name is
+  another program's to choose, so one a line can't say as it is is
+  said quoted.
   A walk cut short keeps nothing, so a count stood down for each
   build would never end on a machine that has one under way most of
   the time. A rest lasts as long as the lock and no longer: the
   kernel lets a lock go with its last holder, so no age is asked of a
   holder that died, and a file left behind unlocked rests nothing.
+  Nothing else ends a rest but what ends the count: a night's hours,
+  the timer's span, or by hand the hand that asked. So whoever may
+  open a file named, or make one in a folder named, can hold every
+  count for as long as it keeps a lock there, and through a count at
+  rest the locks that count keeps: a machine names only files whose
+  lockers it trusts with that.
   The count reads the kernel's list of locks (`/proc/locks`), once a
   second at most while it reads and each second while it rests, and
   opens none of the files: a lock it took to ask, even for a moment,
   would refuse whoever asks for the file without waiting, as a switch
   of the system asks for its own. `linux::locked` holds the reading of
   the list: a held lock of the kinds `FLOCK`, `POSIX` and `OFDLCK`
-  counts, a waiter's line and a lease don't, and a file is known by
-  its device's two numbers and its own. The list is read only while a
-  file named stands, and once more where it names none, since the
-  kernel lists a page at a time and can leave a held lock out of one
-  reading. What ends a night's count ends one at rest within a second,
+  counts, a waiter's line and a lease don't, nor a lock the count's
+  own process took, since a count that rested for its disk's lock
+  would rest for itself, and a file is known by its device's two
+  numbers and its own. The list is read only while a file named
+  stands, and once more where it names none, since the kernel lists a
+  page at a time and can leave a held lock out of one reading; a look
+  reads 8 MiB of it at most, far more than a machine's locks come to,
+  and takes a longer list as one that won't read. A list that stops
+  reading under a count at rest ends the rest, and the count says
+  that and not that the lock let go. What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
   in mind, its disk's lock and the lock its machine names
   (`account.reads_lock`), and the seconds it says it took hold the
@@ -2297,7 +2311,11 @@ name.
   each disk the machine names once a night
   (`jitsusama.disk-guard.count`), at idle priority for processor and
   disk, for no longer than the machine says, and which a switch
-  neither starts nor ends. A count the timer's span ends keeps
+  neither starts nor ends; the unit may write nowhere but the guard's
+  state folder, and a machine that takes both modules is refused as
+  it is built. A VM test starts the unit under a lock another program
+  holds, on a disk of each kind (`tests/vm/disks/disk-count.nix`). A
+  count the timer's span ends keeps
   nothing of the disk it was reading, which the journal says, and the
   count before stays with its own time. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
@@ -2310,6 +2328,9 @@ name.
   on it while it reads and lets it go as it ends
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
+  A count at rest keeps it, so on a machine that names files to rest
+  for as well, whatever else locks this one waits for as long as the
+  count rests, hours where a build runs for hours.
   A count that finds the lock held waits, said as the wait begins and
   each hour it goes on, with the tool named that tells the holder
   (`lslocks`, or `lsof` on a Mac); hours that end on the wait say, as a warning, that the
@@ -2549,8 +2570,12 @@ name.
   `store` for the Nix store. A count that met less
   than it was asked of says `"whole": false`: a walk that left a root
   unread, couldn't read something beneath one or came to the most it
-  keeps in mind, whose notes say which, so its classes hold more than
-  it says. A count says nothing of it otherwise, one kept before this
+  keeps in mind, and a count of a disk's trees that left a root out as
+  a link or read a disk it couldn't write to, whose notes say which,
+  so its classes hold more than it says. A folder gone between its
+  listing and its opening holds nothing and leaves a walk whole, as a
+  root that isn't there does: a count that rested for hours meets
+  many. A count says nothing of it otherwise, one kept before this
   was said reads as whole, and a walk stood down is kept not at all.
   Both are in the file alone: the account's own words say neither. A
   disk not counted for thirty days has its count and

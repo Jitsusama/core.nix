@@ -200,6 +200,17 @@ pub fn cut_short(names: &[String], unnamed: &[u32]) -> Vec<String> {
     classes.into_iter().map(note).collect()
 }
 
+/// The account's note for `root`, which a class declares and which is
+/// reached through a link, so that nothing is counted as it.
+#[must_use]
+pub fn linked(root: &Path) -> String {
+    format!(
+        "{} is reached through a link, so nothing is counted as it: declare the path the \
+         link leads to",
+        root.display()
+    )
+}
+
 /// The account's note for `root`, which two classes declare, or which a
 /// class declares and the kernel lists as a `swap` file: what it is
 /// counted as, and what to declare instead.

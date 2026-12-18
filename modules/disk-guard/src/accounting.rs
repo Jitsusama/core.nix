@@ -286,8 +286,10 @@ pub struct Counted {
     pub walked_of: Option<PathBuf>,
     /// Whether the count met all it was asked of. Not so for a walk
     /// that left a root unread, couldn't read something beneath one or
-    /// came to the most a walk keeps in mind: its classes then hold
-    /// more than it says, and its notes say what. Written only where
+    /// came to the most a walk keeps in mind, nor for a count of a
+    /// disk's trees that left a root out as a link or read a disk it
+    /// couldn't write to: its classes then hold more than it says,
+    /// and its notes say what. Written only where
     /// it isn't, so a count kept before this was said reads as whole:
     /// a `bool` clones to itself, which leaves a true one out.
     #[serde(default = "whole", skip_serializing_if = "Clone::clone")]

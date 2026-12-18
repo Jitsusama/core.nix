@@ -397,8 +397,8 @@ impl<F: Folders> Walk<'_, F> {
 
     /// Opens and lists the folder `name` in `folder`, on the filesystem
     /// `device`, as `path` names it; or why it isn't walked into, none
-    /// where nothing of it goes unsaid: it is another disk's, or a root
-    /// by another name, or walked into already.
+    /// where nothing of it goes unsaid: it is another disk's, a root by
+    /// another name, walked into already, or gone since it was listed.
     fn enter(
         &mut self,
         folder: &F::Folder,
@@ -406,7 +406,10 @@ impl<F: Folders> Walk<'_, F> {
         path: &Path,
         device: u64,
     ) -> Result<(F::Folder, Vec<Entry>), Option<String>> {
-        let unread = |error: io::Error| Some(error.to_string());
+        // A folder gone since it was listed holds nothing, as a root
+        // that isn't there: nothing of it goes unsaid.
+        let gone = io::ErrorKind::NotFound;
+        let unread = |error: io::Error| (error.kind() != gone).then(|| error.to_string());
         let inner = self.folders.open(folder, name).map_err(unread)?;
         if self.folders.device(&inner) != device {
             return Err(self.crossed(&inner));

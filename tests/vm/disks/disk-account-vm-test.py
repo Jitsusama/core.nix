@@ -183,6 +183,8 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    # So the count kept says it met less than it was asked of, to a reader that sums by part.
+    laid_out.succeed(f"jq -e 'any(.[]; .walked_of == null and .whole == false)' {KEPT}")
     # Two classes reach the file, each by a name of its own, which only a look at it shows.
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"

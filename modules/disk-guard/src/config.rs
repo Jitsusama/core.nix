@@ -960,6 +960,9 @@ pub struct Counting {
     /// as the lock is held and no longer: the kernel lets a lock go
     /// with its last holder. Read from the kernel's list of locks, on
     /// Linux, so the count opens none of them and takes no lock.
+    /// Whoever may open one, or make a file in a folder named, can
+    /// hold every count so, and with it the locks a count keeps while
+    /// it rests: name only files whose lockers are trusted with that.
     #[serde(default)]
     pub rests_while_locked: Vec<PathBuf>,
     /// Whether a disk that keeps no trees a count can read, as any

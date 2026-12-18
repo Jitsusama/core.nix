@@ -36,6 +36,18 @@ fn a_walk_is_whole_only_where_it_read_all_it_was_asked_of() {
         "a root that isn't there left the walk short: {:?}",
         walked.notes
     );
+    // A folder gone since its root was listed holds nothing, whether
+    // its opening or its listing says so: on a machine whose count
+    // rests for hours, folders listed before a rest are gone after it.
+    let mut left = made();
+    left.refusing("/w/left", libc::ENOENT)
+        .unlisted("/w/emptied", libc::ENOENT);
+    let walked = count(&left, &declared, &[], 1, WHO, &|| false).unwrap();
+    assert!(
+        walked.whole && walked.notes.len() == 1,
+        "a folder gone since it was listed left the walk short: {:?}",
+        walked.notes
+    );
     // A folder beneath a root that won't list.
     let mut shut = made();
     shut.unlisted("/w/shut", libc::EACCES);
