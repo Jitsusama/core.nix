@@ -502,16 +502,19 @@ and judges nothing until they're heard:
   way is found from it. She fallen or ridden to a seat on another
   level with no way said, that seat is her seat to be
   (`Grounds.leaves`), so it goes after her by the edge or the tops.
-- While she sits there with no seat said and that top stands, as for
-  the moment niri takes her window into a column, the row lies as it
-  lay and nothing is packed, for as long as she sits so and by no
-  clock: a slow niri is no reason to take the pile away. Away, in the
-  overview or a shared screen, it's gone with her as ever.
+- While she's there with no seat said, sat or on a wander along her
+  top and not leaving (`Grounds.stays`), as for the moment niri takes
+  her window into a column, the row lies as it lay and nothing is
+  packed, for as long as that lasts and by no clock: a slow niri is no
+  reason to take the pile away. Heard, with no top under it at its
+  level, its ground is gone and that beats the hold: it falls. Away,
+  in the overview or a shared screen, it's gone with her as ever.
 - The puppy packed and on its feet on the ledge's level, nothing laid,
   is all there is of the row (`Grounds.afoot`), and its own square is
-  what's asked a top. Its top standing as she sits unsaid, its run to
-  her plays on to its halt (the ledge's `strays` counts her sat unsaid
-  as no change of mind). Its top gone, it falls at once where it is,
+  what's asked a top, on the last of a way round to her too. Its top
+  standing as she sits unsaid, its run to her plays on to its halt
+  (the ledge's `strays` counts her sat unsaid as no change of mind).
+  Its top gone, it falls at once where it is,
   stood with its bag on (`Grounds.halted`), in its drop, by itself and
   onto the highest ground under it, and is held there, the floor
   being nobody's tile, until her seat is said; then it goes on by the
@@ -540,11 +543,8 @@ row part off the glass is judged by the part on it; and a window
 between her top's end and both edges leaves the puppy no round from
 the floor, and it springs; its top is asked only as her screen says
 the tiles anew, so a top that stands under it and ends short of its
-halt lets it run on off its end; waiting apart on a top of its own
-that's closed, or on the last of its way to her from one, it stands
-there yet; and her seat unsaid while she's
-not sat, as in a fall of her own with no way said, is forgiven a
-tenth of a second and then the row is gone, as ever.
+halt lets it run on off its end; and waiting apart on a top of its
+own that's closed, it stands there yet.
 
 On a move between workspaces the row rides off with the one she left
 (below), and the puppy comes in behind her on the next

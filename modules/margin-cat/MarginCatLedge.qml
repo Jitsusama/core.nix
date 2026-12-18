@@ -301,9 +301,12 @@ Item {
     // piece, nothing packed in the air and nothing gone (Grounds.falls),
     // lands, and is settled from there. Whether this turn settles no more.
     function grounds(now: var, held: bool): bool {
-        const rooted = up && perch === null && tailed === "" && !rode.on && lies !== null
+        const based = up && tailed === "" && !rode.on && lies !== null
             && !(now.riding || now.carried || now.moving || now.sliding);
-        const afoot = rooted && fall === null && Grounds.afoot(stands);
+        // Afoot on the ledge's level it's on her top, whatever ground it
+        // came round from; waiting apart on one of its own, it isn't.
+        const afoot = based && fall === null && Grounds.afoot(stands);
+        const rooted = based && (perch === null || afoot);
         if (rooted && fall !== null && now.sitting && Letters.there(home, drawnAt)) {
             stood(fall.stood);
             [fall, drawnOn] = [null, column];
@@ -321,9 +324,9 @@ Item {
         astray = read.asks;
         if (rooted && read.on !== drawnOn)
             drawnOn = read.on;
-        // Held with no clock as she sits there unsaid: a slow niri is no
-        // reason to take the pile away.
-        const unsat = home === null && Boolean(now.sitting && now.place);
+        // Held with no clock as she's there unsaid, the tiles to hear
+        // yet: a slow niri is no reason to take the pile away.
+        const unsat = home === null && Grounds.stays(now);
         if (!(read.falls || fall !== null))
             return read.holds || (read.waits && (unsat || scout.running));
         // A puppy afoot comes down on what's under it, and by itself.
@@ -334,6 +337,8 @@ Item {
         const beside = !alone && now.place && !(now.moving || now.sliding || now.held)
             && Math.abs(now.place.x - drawnAt.x) < 0.5;
         const was = fall?.stood ?? Grounds.halted(stands);
+        if (alone)
+            perch = null;
         if (fall === null && showing !== null) {
             clock.stop();
             [showing, wantedFor] = [null, ""];

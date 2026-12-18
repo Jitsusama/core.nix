@@ -101,6 +101,18 @@ function taken(lies, drawn, wide, puppy) {
         to: Math.max(drawn.x + wide, his + (puppy ? Letters.SQUARE * lies.pixel : 0)) };
 }
 
+// Whether she's on her ground yet, sat or on a wander along it, from
+// what she does `now`: not off for another window, between workspaces,
+// riding her window, in his hand or let go. With no seat said for her
+// so, niri is laying her window out anew (a real niri, 2026-12-18: her
+// window was taken into a column as she wandered along its top, and
+// pile and puppy were gone in that frame, the puppy back by the
+// screen's top).
+function stays(now) {
+    return Boolean(now.place)
+        && !(now.departing || now.moving || now.riding || now.held || now.landed);
+}
+
 // What the ledge makes of the ground under a row that's up, drawn `on`
 // a tile with no top of the puppy's own apart from it (`kept`: that
 // tile, what the row `spans` of a screen so far `across`, and whether
@@ -109,28 +121,27 @@ function taken(lies, drawn, wide, puppy) {
 // while somebody asks, and her own always (MarginCat.travels), so the
 // row `asks` wherever its tile is no longer hers, and judges nothing
 // until they're `heard`. Then it's `on` the tile under it (under()),
-// which it `holds` to, nothing planned, for as long as she sits there
-// with no seat said, as she does for the moment niri takes her window
+// which it `holds` to, nothing planned, for as long as she's there
+// with no seat said (stays()), as for the moment niri takes her window
 // into a column (a real niri, 2026-12-17: pile and puppy were gone in
 // that frame), though never while she's away, in the overview or a
 // shared screen, where it's gone with her as ever; and with none under
-// it, it `falls` once she's left, but
-// where her seat is said `level` with it yet: her window made narrower
-// is no ground gone, and it goes to her along her top as ever. A puppy
-// `afoot` (afoot()) is no row laid by her that waits for her to go: its
-// top gone it falls at once where it is. Landed on the floor, which is
-// nobody's tile, it's held to there as she sits unsaid yet.
+// it, it `falls`, ground gone beating that hold, but where her seat is
+// said `level` with it yet: her window made narrower is no ground
+// gone, and it goes to her along her top as ever. A puppy `afoot`
+// (afoot()) is no row laid by her, and its top gone it falls even so.
+// Landed on the floor, which is nobody's tile, it's held to there as
+// she's unsaid yet.
 function reads(kept, now, column) {
     const asks = Boolean(kept.on) && !kept.on.floors && !among([column], kept.on);
-    const unsat = !kept.seated && Boolean(now.sitting && now.place);
+    const unsat = !kept.seated && stays(now);
     if (!(asks && now.heard)) {
         return { asks, on: kept.on, holds: Boolean(kept.on?.floors) && unsat, falls: false,
             waits: asks };
     }
     const on = under(now.tiles, kept.on, kept.spans, kept.across);
-    const drops = on === null && (kept.afoot || !(unsat || kept.level));
-    return { asks, on: on ?? kept.on, holds: on !== null && unsat, falls: drops,
-        waits: on === null && unsat && !drops };
+    const drops = on === null && (kept.afoot || !kept.level);
+    return { asks, on: on ?? kept.on, holds: on !== null && unsat, falls: drops, waits: false };
 }
 
 // What she does `now` as the ledge takes it, a row up and drawn at

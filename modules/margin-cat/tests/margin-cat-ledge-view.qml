@@ -1031,7 +1031,16 @@ ShellRoot {
                     + "asked for, and the row lies as it lay, nothing packed",
                     [ledge.scouts, ledge.lie.length, ledge.about, ledge.showing === null, blank],
                     [true, 2, true, true, 0]);
-                joined();
+                // A real niri, 2026-12-18: she was on a wander along her top.
+                doing = does({ place: { x: 290, y: 136 }, sitting: false, heard: false,
+                    tiles: [foot] });
+                after(600, () => {
+                    expect("and on a wander along her top with no seat said, the same: nothing "
+                        + "packed and nothing gone",
+                        [ledge.lie.length, ledge.about, ledge.showing === null, blank],
+                        [2, true, true, 0]);
+                    joined();
+                });
             });
         });
     }
@@ -1242,8 +1251,72 @@ ShellRoot {
                             [ledge.pose, ledge.puppyAt, ledge.drawnOn.floors, ledge.lifted,
                                 blank, flew()],
                             ["puppyPostingB", from, true, 0, 0, false]);
-                        ends();
+                        perches();
                     }));
+                });
+            });
+        });
+    }
+
+    // Her window put out of a stack as it comes round to her (a real
+    // niri, 2026-12-18: the lower row gone from under what was on it and
+    // nothing at that level). In over the screen's edge on the last of
+    // its way round, it's on her row and no longer on the ground it came
+    // from, so it falls from there like any puppy afoot.
+    function perches(): void {
+        const [upper, lower] = [{ x: 250, y: 136 }, { x: 250, y: 336 }];
+        column = loft;
+        home = upper;
+        tile = { id: 1, column: 1, row: 1, left: 20, top: 200, width: 344, height: 200 };
+        doing = does({ place: { x: 98, y: 336 }, sitting: false, tiles: [loft, west] });
+        after(300, () => {
+            doing = does({ tiles: [loft, west] });
+            until("laid out on the upper row from the floor", () => rests(2)
+                && ledge.perch === null, () => {
+                expect("her seat said on a row whose end is by the screen's edge, he's up "
+                    + "from the floor round by that edge: never by the screen's top",
+                    [blank, flew(), ledge.drawnOn], [0, false, loft]);
+                column = west;
+                home = lower;
+                doing = does({ sitting: false, place: { x: 250, y: 200 }, tiles: [loft, west] });
+                until("his wait to go round to the lower row planned", () => ledge.lifted === 100
+                    && ledge.showing === null && ledge.stands.puppy.waits === true, () => {
+                    doing = does({ tiles: [loft, west] });
+                    until("in over the edge and running to her on her row", () => ledge.lifted === 0
+                        && ledge.perch !== null && ledge.beat === "follows" && ledge.puppyAt < 96
+                        && /Posting[A-D](On)?$/.test(ledge.pose), () => perched(lower));
+                });
+            });
+        });
+    }
+
+    function perched(sat: var): void {
+        const out = { left: 396, top: 200, width: 344 };
+        seen = [];
+        blank = 0;
+        column = out;
+        home = { x: 474, y: 136 };
+        tile = { id: 1, column: 2, row: 1, left: 396, top: 200, width: 344, height: 400 };
+        doing = does({ place: sat, sitting: false, heard: false, tiles: [out] });
+        after(50, () => {
+            doing = does({ place: sat, sitting: false, tiles: [loft, out] });
+            after(40, () => {
+                expect("round by the edge and running to her on her row, that row taken from "
+                    + "under him: he falls at once, his bag on, and the ground he came round "
+                    + "from is his no longer",
+                    [ledge.beat, ledge.pose, ledge.perch],
+                    ["falls", "puppyPostingDroppingA", null]);
+                until("landed on the floor under her old row", () => ledge.showing === null
+                    && ledge.beat === "" && ledge.drawnAt.y === 536, () => {
+                    doing = does({ tiles: [loft, out] });
+                    until("laid out by her seat on the window put out", () => rests(2)
+                        && ledge.perch === null, () => {
+                        expect("from the floor he runs under her column to the screen's edge "
+                            + "her top's end is by, and in at her level: never gone, and "
+                            + "never by the screen's top",
+                            [blank, flew(), ledge.drawnOn], [0, false, out]);
+                        ends();
+                    });
                 });
             });
         });
