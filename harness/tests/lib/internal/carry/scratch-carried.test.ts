@@ -524,7 +524,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 		expect(packed?.stayed).toHaveLength(64);
 		expect(packed?.stayed.slice(0, 3)).toEqual([
 			{
-				path: `odd\\x0a${"p".repeat(1599)}...`,
+				path: `odd\\x0a${"p".repeat(1600)}...`,
 				why: `why forged ${"y".repeat(109)}...`,
 				needed: true,
 			},

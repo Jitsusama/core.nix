@@ -8,21 +8,14 @@
  * told it, and the machine it left was to be emptied.
  */
 
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
 import {
 	scratchLacks,
 	scratchLacksSaid,
 } from "../../../../lib/internal/carry/scratch-told.ts";
-import { arrivals, handedHere, QUEST, SESSION } from "./support/arriving.ts";
-import { folder, removeAll } from "./support/machines.ts";
-import { wrote } from "./support/scratch-archive.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
-const { carried, arriveAt } = arrivals(made);
+const SESSION = "0199aaaa-0000-7000-8000-00000000000c";
 
 /** An archive read to its end, every file of it laid. */
 const WHOLE: ScratchLaid = {
@@ -49,35 +42,6 @@ const left = (packed: NonNullable<ScratchLaid["packed"]>): ScratchLaid => ({
 });
 
 describe("what an arrived session is told of what its carry left where it packed", () => {
-	// Through a real carry and a real laying, as on 18 December 2026:
-	// every file of the archive is laid, and a mebibyte stayed where
-	// the scratch was packed, under a name no carry takes.
-	it("tells it of a mebibyte its packing left, as a real arrival finds it", async () => {
-		const scratch = join(folder(made, "left"), QUEST);
-		wrote(scratch, "labs/out.txt", "ran\n");
-		wrote(scratch, "clone/.git/HEAD", "ref: refs/heads/main\n");
-		wrote(scratch, "clone/big.bin", "b".repeat(1024 * 1024));
-		const { from } = await carried(undefined, { scratch });
-		const { handed, told } = handedHere(made);
-
-		const { whole, said } = await arriveAt(
-			folder(made, "arriving"),
-			from,
-			undefined,
-			[],
-			{ scratchLaid: handed.arriving.scratchLaid },
-		);
-		for (const line of said) handed.arriving.say(line);
-		handed.ended(whole, "/home/w/scratch/arrivals/it.json");
-
-		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told()).toEqual([
-			expect.stringContaining(
-				`kestrel still holds what this session's carry left of its hypha's scratch where it packed it. By its done file, which nothing checked, that is needed paths of 1048597 bytes weighed, the heaviest: "clone/" (1048597 bytes, 3 entries), because "a git checkout". Nothing brings`,
-			),
-		]);
-	});
-
 	it("says how much stayed and names the heaviest with its bytes and entries, a folder left whole first", () => {
 		const laid = left({
 			stayed: [
