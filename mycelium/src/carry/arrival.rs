@@ -3,7 +3,8 @@
 
 mod parked;
 
-pub(crate) use self::parked::{arrives_ordered, parked_arrival, parked_arriving};
+pub use self::parked::parked_arriving;
+pub(crate) use self::parked::{arrives_ordered, parked_arrival};
 use super::{Done, Ordered, PI_CARRY, carry_on};
 use crate::placement::{Need, Work};
 use crate::wire::Start;

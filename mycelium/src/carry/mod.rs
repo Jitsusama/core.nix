@@ -62,8 +62,8 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::{BEGAN_NONE, HOLD_RUNS};
-#[cfg_attr(not(test), expect(unused_imports, reason = "a leaving node's ask"))]
-pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival, parked_arriving};
+pub use self::arrival::parked_arriving;
+pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival};
 pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
