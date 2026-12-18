@@ -396,6 +396,8 @@ describe("spawn resume", () => {
 	// now would move it under them.
 	it("resumes it on no role where the spawn says a kind of work, and says why", async () => {
 		const { state, id } = await questWithIdleSession();
+		// The spawner has left its tip, so the idle one is taken up.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,
