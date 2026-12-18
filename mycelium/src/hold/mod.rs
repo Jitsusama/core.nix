@@ -60,6 +60,7 @@
 //! the title it set last, then the program's output as it came.
 
 pub mod attach;
+pub mod back;
 #[cfg(test)]
 pub mod counted;
 pub mod end;
@@ -78,6 +79,7 @@ pub mod modes;
 pub mod named;
 pub mod outcome;
 mod passed;
+pub mod piped;
 mod said;
 pub mod start;
 pub mod steering;
@@ -594,9 +596,11 @@ mod record_tests;
 
 #[cfg(test)]
 mod tests {
+    mod back;
     mod kit_followed;
     mod listed_anew;
     mod listed_once;
+    mod piped;
     mod start_ends;
 
     use super::*;
