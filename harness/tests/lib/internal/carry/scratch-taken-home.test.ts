@@ -17,7 +17,7 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	arrivalHomeOf,
@@ -186,7 +186,7 @@ describe("a room that took the archive a scratch came in", () => {
 
 	it("says why the word didn't go where it couldn't be put, at every asking it doesn't, and the asking after says it", async () => {
 		const one = await laidOnRoom();
-		const outbox = dirname(one.file);
+		const outbox = join(one.file, "..");
 		const before = one.word();
 		const aside = folder(made, "aside");
 		rmSync(one.file);
