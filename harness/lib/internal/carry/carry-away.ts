@@ -95,8 +95,8 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import { scratchArchiveOf, wentThenLeft } from "./scratch-packed.ts";
-import { type Lays, packedWhole } from "./scratch-parts-packed.ts";
+import { wentThenLeft } from "./scratch-packed.ts";
+import { archivesOf, type Lays, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { packedAway } from "./start-fenced.ts";
@@ -368,7 +368,7 @@ async function carryAll(
 			// with it what it names, so none this carry doesn't name again is
 			// left behind.
 			stage.place(filesOf(trees), earlierOf(into, home, session.id));
-			stage.place(scratch?.placed ?? [], [scratchArchiveOf(session.id)]);
+			stage.place(scratch?.placed ?? [], archivesOf(session.id));
 			if (log !== undefined) {
 				// Each form drops the others an earlier carry left.
 				stage.place(filesOfLog(log), otherFormsOf(log));
