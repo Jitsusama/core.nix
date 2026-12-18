@@ -20379,6 +20379,35 @@ onLinux {
         # Another machine asking by name for a file of a quest's scratch
         # withheld for its size, which this node then offers it.
         "share Name"
+        # Another machine saying that a hypha it shares with this one
+        # goes by a new id, at which this machine renames what it
+        # keeps of the hypha: its record's folder, its scratch's, its
+        # ledger and the marks that name it. The word's two ids are
+        # the sayer's only words, held to their shapes before either
+        # names a path: the older an id under QEST, and the newer
+        # that same id with HYPH where QEST stood, its day and tag
+        # kept, so they pick only a hypha this machine keeps under
+        # the older id, and one shaped otherwise renames nothing
+        # (`renames` of src/share/renamed.rs). It is taken only from
+        # the end that made this machine, or between two machines no
+        # machine made, the other no worker; a worker's, and one
+        # from a worker beside this one, renames nothing and is
+        # logged once a link (`hear_renamed` and `beside_a_peer` of
+        # src/share/renamed/exchanged.rs). Nothing that stands under
+        # the newer id is written over: where both ids stand neither
+        # is moved, and where a process works inside the hypha's
+        # folders the moves wait until none does (`takes_rename`
+        # there, `renames` and `moved` of its `Places`). No file of
+        # the record is opened by it, and nothing is said back.
+        # So by this word the machine that made this one, or a
+        # machine beside it that no machine made, can have this
+        # machine move the folders of a hypha they share to the id
+        # that hypha's own id gives, once, and learns nothing by it:
+        # which is the word's purpose. It is said only to an end
+        # whose hello says `renames`.
+        # Read: the files named here, at the head it came in with.
+        # Not read: the tests.
+        "share Renamed"
       ];
       # Read and named ahead of the lock that first brings them, each with
       # its letBeAt, the locks its absence is let be at, by the rule the
