@@ -18,6 +18,7 @@ import {
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	keepsFor,
 	keptPaths,
 	keptPathsFor,
 	MACHINE_KEEPS,
@@ -178,6 +179,9 @@ describe("an entry the fence can't keep", () => {
 		["in another account's home", "/home/other/store.git"],
 		["in a runtime folder", "/run/user/1001/store.git"],
 		["in another account's runtime folder", "/run/user/1000/store.git"],
+		// The fence covers a lender's folder there after its grants, and a
+		// bind laid last would bring back what the cover hid.
+		["in /run, where the fence covers folders", "/run/tideline-lender"],
 		["among the devices", "/dev/store.git"],
 		["in /proc", "/proc/1/cwd"],
 		["in the shared temporary folder", "/tmp/store.git"],
@@ -387,6 +391,26 @@ describe("a folder kept whole that isn't there", () => {
 		writeFileSync(join(views, "current"), "a view\n");
 		madeFirst({ ...NO_KEEPS, folders: [views] });
 		expect(readFileSync(join(views, "current"), "utf8")).toBe("a view\n");
+	});
+
+	// Whoever lays a fence reads its keeps through here, so none is laid
+	// before the folder stands.
+	it("is made as the keeps are read for a place, before any fence", () => {
+		const views = join(base, "views");
+		const kept = keepsFor({ home: "/home/worker" }, () => ({
+			...NO_KEEPS,
+			folders: [views],
+		}));
+		expect(kept.folders).toEqual([views]);
+		expect(lstatSync(views).isDirectory(), "a folder stands").toBe(true);
+	});
+
+	// A link above it may lead anywhere, so nothing is made through one.
+	it("makes none where the folder that holds it is a link", () => {
+		mkdirSync(join(base, "real"));
+		symlinkSync(join(base, "real"), join(base, "led"));
+		madeFirst({ ...NO_KEEPS, folders: [join(base, "led", "views")] });
+		expect(readdirSync(join(base, "real")), "where it leads").toEqual([]);
 	});
 
 	// Only the folder named: one above it is the machine's to make.

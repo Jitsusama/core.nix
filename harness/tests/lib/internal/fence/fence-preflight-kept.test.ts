@@ -92,6 +92,33 @@ describe("the check of what a machine keeps", () => {
 		expect(verdict.said).not.toContain("/srv/store.git");
 	});
 
+	// A folder that isn't there is bound nothing over, so a touch that
+	// fails there shows no refusal: it is said apart, never as refused.
+	it("says apart a kept folder that isn't there, as bound nothing over", async () => {
+		const verdict = await keptVerdict(
+			["/srv/store.git"],
+			["/srv/tideline/views", "/srv/absent/later"],
+			async (probe) =>
+				probe.startsWith("/srv/absent/later/") ? undefined : REFUSED,
+		);
+		expect(verdict.outcome).toBe("passed");
+		expect(verdict.said).toBe(
+			"a new file refused in each of 2 kept: /srv/store.git/hooks, /srv/tideline/views; 1 kept isn't there, which the fence binds nothing over: /srv/absent/later",
+		);
+	});
+
+	it("says only what isn't there where nothing kept is", async () => {
+		const verdict = await keptVerdict(
+			[],
+			["/srv/absent/later"],
+			async () => undefined,
+		);
+		expect(verdict.outcome).toBe("passed");
+		expect(verdict.said).toBe(
+			"1 kept isn't there, which the fence binds nothing over: /srv/absent/later",
+		);
+	});
+
 	it("passes, saying so, on a machine that keeps neither", async () => {
 		const verdict = await keptVerdict([], [], async () => WRITTEN);
 		expect(verdict.outcome).toBe("passed");

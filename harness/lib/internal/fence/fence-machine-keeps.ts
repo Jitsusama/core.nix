@@ -40,10 +40,11 @@
  * An entry is held to the bar of a grant to read (`entryRefusal`):
  * absolute, in its plainest form, through no link, in no home and in
  * nothing the system or the fence needs whole. Nor may it lie among the
- * devices or in a runtime folder, which the fence lays itself, where a
- * bind would bring back what it emptied. A git folder must be a folder
- * and a file a plain file where they are there, and a folder kept
- * whole a folder. One that isn't on this machine's disk is taken, and
+ * devices or anywhere in `/run`, where the fence lays or covers folders
+ * itself (a runtime folder, a lender's folder) after its grants, and a
+ * bind laid last would bring back what it emptied. A git folder must
+ * be a folder and a file a plain file where they are there, and a
+ * folder kept whole a folder. One that isn't on this machine's disk is taken, and
  * a git folder or a file then binds nothing. A git folder one of whose
  * code names is a link is kept in the others, and the link said:
  * bubblewrap can't bind over a link, and leaving the folder out for it
@@ -65,13 +66,20 @@
  * profile is Landlock's, which only grants, so a folder it writes that
  * holds a kept path is written only beside the way to it
  * (`../sandbox/strict-rules.ts`): a strict command makes no new entry
- * in a folder on that way, and nothing at all in a folder kept whole.
- * pi's own file tools are refused the same paths and all a kept folder
- * holds, there yet or not.
+ * in a folder on that way, and nothing at all in a folder kept whole,
+ * which it reads and runs. pi's own file tools are refused the same
+ * paths and all a kept folder holds, there yet or not.
  *
- * On Linux only: the seatbelt profile a Mac is laid
- * (`fence-seatbelt.ts`) takes none of this, so a keeps file there
- * closes its paths to pi's file tools alone.
+ * The machine changes a kept folder in place. One swapped whole for
+ * another, as by a rename over it, loses its bind in every fence laid
+ * before, whose commands then meet the new folder through the pin above
+ * it, written where that is. And a harness older than a key reads a
+ * file that names it as of another shape, keeps nothing and says so:
+ * name `folders` only once every pi on the machine reads it.
+ *
+ * Tried on Linux only. A Mac's profile is read from the same mounts
+ * (`fence-seatbelt.ts`), so a keeps file read there closes the same
+ * paths to its commands, which no test here runs.
  *
  * A place that hands no keeps of its own is read the machine's, so no
  * caller laying a fence can forget them.
@@ -134,6 +142,14 @@ const DEVICES = "/dev";
 
 /** The folder every account's runtime folder lies in. */
 const RUNTIME_FOLDERS = "/run/user";
+
+/**
+ * The folder the system's running state lies in, only root's to make
+ * names in. The fence covers folders there after its grants, as each
+ * lender's (`fence-builders.ts`), so a keep, bound later still, would
+ * lay the machine's own copy back over the cover.
+ */
+const RUNNING = "/run";
 
 /** Whether `path` is `folder`, holds it or lies in it. */
 function meets(path: string, folder: string): boolean {
@@ -216,8 +232,8 @@ function isList(listed: unknown): listed is string[] {
 /**
  * Why the fence can't keep `entry` where it lies, for the session at
  * `place`, or none where it can: among the devices or in a runtime
- * folder, both of which the fence lays itself, or anywhere a grant to
- * read is refused.
+ * folder, both of which the fence lays itself, elsewhere in `/run`,
+ * where it covers folders, or anywhere a grant to read is refused.
  */
 function placeRefusal(
 	entry: string,
@@ -233,6 +249,9 @@ function placeRefusal(
 		(runtime !== undefined && meets(entry, runtime))
 	) {
 		return "is, holds or lies in a runtime folder, which the fence empties";
+	}
+	if (meets(entry, RUNNING)) {
+		return `is or lies in ${RUNNING}, where the fence covers folders a keep would bring back`;
 	}
 	return entryRefusal(entry, "read", place, [], disk);
 }

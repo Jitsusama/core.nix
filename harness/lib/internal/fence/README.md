@@ -297,7 +297,8 @@ would miss what another binds over it.
 - **`fence-preflight-kept.ts`**: the checks that what makes git run
   code stays read-only: a main checkout's hooks and settings, and the
   hooks of each store and each folder kept whole that the machine's
-  file names, a new file tried in each.
+  file names, a new file tried in each, and one that isn't there said
+  apart as bound nothing over.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -416,9 +417,17 @@ would miss what another binds over it.
   keep that; the folder above it is the machine's to make, so until
   that stands such a folder binds nothing. A folder that holds the
   folder a session works in keeps that too, and its commands then
-  write nothing there. Not held: a session with no fence laid; the
-  same folder by another name the machine's mount table gives its
-  disk; and a Mac, whose seatbelt profile takes none of the keeps.
+  write nothing there, at strict reading and running it still. No
+  entry may lie in `/run`, where the fence covers folders after its
+  grants and a keep would bring them back. Not held: a session with
+  no fence laid; the same folder by another name the machine's mount
+  table gives its disk; and a kept folder the machine swaps whole for
+  another, which loses its bind in every fence laid before, so the
+  machine changes one in place. A harness older than the key reads a
+  file that names it as of another shape and keeps nothing, saying
+  so: name `folders` only once every pi on the machine reads it. A
+  Mac's profile is read from the same mounts, which no test here
+  runs with a keep.
 - **`fence-git-code.ts`**: a git folder's entries by what they are to
   the fence: those that make git run code, kept read-only, and those a
   commit writes, bound back writable in a repository kept whole.

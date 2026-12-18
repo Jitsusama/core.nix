@@ -154,6 +154,11 @@ describe("what a machine keeps, under the strict profile", () => {
 		for (const never of [views, current]) {
 			expect(written, never.slice(top.length)).not.toContain(never);
 		}
+		// Kept is read and not written: a command there still reads the
+		// folder it stands in, and runs what it holds.
+		expect(given(granted, "--rox"), "read and run instead").toEqual(
+			expect.arrayContaining([views, current]),
+		);
 	});
 
 	it("splits the folder a command stands in where that holds a kept path", () => {
