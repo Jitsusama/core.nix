@@ -14,7 +14,7 @@ function classesAtSteps(command: string, inherited?: string) {
 	return valuesAtSteps(markedStepsOf(command), "WORLD_PUSH_CLASS", inherited);
 }
 
-describe("the class a walk of Wharf's objects gives World's push gate", () => {
+describe("the class a walk of Wharf's objects gives Wharf's push gate", () => {
 	const home = "/home/j";
 	const inWharf = {
 		...PLACE_TOLD,

@@ -1,8 +1,8 @@
 /**
- * Every git hook of a shell whose push of World waits its turn in the
+ * Every git hook of a shell whose push of a heavy checkout waits its turn in the
  * machine's queue (pushes.ts), run as `core.hooksPath`.
  *
- * World's pre-push runs each hook in `pre-push.d`, and the first, its
+ * A heavy checkout's pre-push runs each hook in `pre-push.d`, and the first, its
  * LFS hook, asks `git lfs ls-files OLD NEW` whether the push holds an
  * LFS pointer. That walks every tree `OLD` reaches to leave them out, a
  * whole heavy tree, and under the machine's load it took over 90
@@ -18,15 +18,15 @@
  *
  * A push that replaces a branch, its old tip no ancestor of its new, and
  * can't leave out the scan runs git-lfs's own pre-push in place of those
- * hooks. World's LFS hook would ask `git lfs ls-files OLD NEW`, whose
+ * hooks. A heavy checkout's LFS hook would ask `git lfs ls-files OLD NEW`, whose
  * range is every commit of main the branch was rebased past: on 11
  * November one such push walked 11,760 commits for 4.5 minutes and held
- * 4.6 GB (2AF2DH), since World pushes to one remote and fetches main from
+ * 4.6 GB (2AF2DH), since a heavy checkout pushes to one remote and fetches main from
  * another. git-lfs's own pre-push leaves out what the remote has, took
- * 3.6 s over a range of 2,702, and is what World's hook hands every case
+ * 3.6 s over a range of 2,702, and is what a heavy checkout's hook hands every case
  * it isn't sure of.
  *
- * World's stale-cutoff hook measures a branch against main, so it
+ * A heavy checkout's stale-cutoff hook measures a branch against main, so it
  * refuses a branch stacked on a parent feature branch, and says itself
  * to push past it with `--no-verify`, which skips the LFS and ancestry
  * hooks too. A push that sets {@link SKIP_STALE_VARIABLE} to 1 leaves out
@@ -61,7 +61,7 @@ export const PRIOR_VARIABLE = "PI_PUSH_HOOKS_PRIOR";
 
 /**
  * The variable a push sets, as `PI_PUSH_SKIPS_STALE_CUTOFF=1 git push`,
- * to leave out World's stale-cutoff hook and no other.
+ * to leave out a heavy checkout's stale-cutoff hook and no other.
  */
 export const SKIP_STALE_VARIABLE = "PI_PUSH_SKIPS_STALE_CUTOFF";
 
@@ -371,7 +371,7 @@ function replacesBranch(lines, env) {
 
 /**
  * Whether `file` is a file this user may run, following a link as
- * World's pre-push does.
+ * a heavy checkout's pre-push does.
  *
  * @param {string} file
  */
@@ -386,7 +386,7 @@ function runnable(file) {
 }
 
 /**
- * The hooks a folder of them runs, in the order World's pre-push runs
+ * The hooks a folder of them runs, in the order a heavy checkout's pre-push runs
  * them: every runnable file in it, sorted by name.
  *
  * @param {string} folder
@@ -409,12 +409,12 @@ const SCRIPT_OPENING = Buffer.from("#!");
  * A line of a script that runs git-lfs's pre-push: the words open it,
  * after its indent and an `exec` or `command`, and end at a space or
  * the line's end. The hook git-lfs installs has such a line, and so
- * has World's, in the function its undecided pushes go to.
+ * has a heavy checkout's, in the function its undecided pushes go to.
  */
 const RUNS_LFS = /^[ \t]*(?:(?:exec|command)[ \t]+)?git lfs pre-push(?![^ \t])/;
 
 /**
- * Whether a hook hands the push to git-lfs, as World's LFS hook and the
+ * Whether a hook hands the push to git-lfs, as a heavy checkout's LFS hook and the
  * one git-lfs installs do: a script with a line that runs `git lfs
  * pre-push`. Only such a script counts: a plain file after its links,
  * opening with `#!`, no NUL in what is read of it, read to a bound. A
@@ -461,7 +461,7 @@ export function runsLfs(hook) {
 }
 
 /**
- * Whether a hook is World's stale-cutoff check, by its name, as
+ * Whether a hook is a heavy checkout's stale-cutoff check, by its name, as
  * `012-dev-world-hook-stale-cutoff` is.
  *
  * @param {string} hook
@@ -499,7 +499,7 @@ function run(hook, args, env, input) {
  *
  * Here a push the queue booked light, as one that leaves out its scan
  * (turn.ts's `lightPush`), may turn out heavy: each `whole()` below runs
- * World's LFS scan over the whole tree. It runs uncounted as a walk, as
+ * a heavy checkout's LFS scan over the whole tree. It runs uncounted as a walk, as
  * job.ts's `isQuick` says, since the queue can't know it before it
  * runs, and this hook can't tell it once it does. Not before: which
  * refs and range a push sends exist only once git hands them to this
