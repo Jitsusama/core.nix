@@ -138,8 +138,8 @@ in
             # What of core runs, as update-to-main last followed it, and the
             # bare clone cadence fetches each tick, whose history says what
             # that core merged and where it pins mycelium: a landing of core's
-            # or mycelium's waits for the switch that brings it before To Try
-            # holds it. Where either isn't there, as with no cadence, nothing
+            # or mycelium's waits for the switch that brings it before For
+            # You holds it as a thing to try. Where either isn't there, as with no cadence, nothing
             # waits.
             "--switched"
             "/run/update-to-main/last.json"
@@ -150,7 +150,7 @@ in
             # installed: one of core's whose merge moved files under harness/
             # too, which the install's commit is looked up in core's clone
             # for. Where the install can't be read, such a landing is held
-            # off To Try and counted in the journal, not let through.
+            # off For You and counted in the journal, not let through.
             "--harness"
             config.jitsusama.pi-packages.harness.install
             # The integration's record of switches, a line each saying when

@@ -9,7 +9,7 @@
   Repository begin in a folder of their own, asked no place, their window opened holding the
   keys and the journal saying that end once, and one whose launcher he shut first is a notice
   that opens with its address, no window opened under him, kept in For You's History, its cell
-  held To Look At under Might Interest You until Return on it there opens it holding the keys,
+  held in Might Interest You until Return on it there opens it holding the keys,
   and a start whose shell restarted before it ended is told once by the shell started again and
   held by For You until Return on its row, Start Again, asks it anew with the words he gave,
   its row gone and the foot saying the start begun, and one whose shell and daemon both went

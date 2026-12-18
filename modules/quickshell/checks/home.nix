@@ -136,7 +136,7 @@ in
     '';
 
   # For You weighs what needs Joel, heaviest first and ties as they came,
-  # bands what needs him now apart from To Look At and To Try, the
+  # bands what needs him now apart from what might interest him, the
   # heaviest first and ties the oldest first in each, says each row's
   # strongest reason, reads the looks' texts into what waits and what's
   # history, a look three days old gone quiet into History, says a
@@ -220,10 +220,9 @@ in
       touch $out
     '';
 
-  # For You stands what needs Joel now under the cell behind each, the cells
-  # by their heaviest and what a cell asks leading it, heads each in Agents'
-  # words for it, finds a session's own notices by the cell they name, and
-  # sets Agents above every heading, as
+  # For You stands what needs Joel now with the cell behind each, the cells
+  # by their heaviest and what a cell asks leading it, names each in Agents'
+  # words for it, and finds a session's own notices by the cell they name, as
   # modules/quickshell/tests/for-you-cells.qml holds ForYouCells.js to it in
   # Qt's own engine.
   for-you-stands-each-under-its-cell =

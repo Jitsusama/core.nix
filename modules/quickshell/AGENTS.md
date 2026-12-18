@@ -138,8 +138,8 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   and `lands`, running nothing; a key no row read whole in the watch
   now running has opens Code with its foot saying so, and judged by rows
   held from an earlier watch it lands on the row as it comes. `look` and
-  a look's id opens For You on its row, selected, walked through To Look
-  At, To Read or History as Now's `lookPlace` finds it; a look For You
+  a look's id opens For You on its row, selected, walked through the
+  menu that holds it, Later or History as Now's `lookPlace` finds it; a look For You
   doesn't hold opens For You with its foot saying so. A link
   while the launcher is
   open, opening or under the talk line opens nothing.

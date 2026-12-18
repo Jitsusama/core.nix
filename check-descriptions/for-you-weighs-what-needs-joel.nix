@@ -3,7 +3,7 @@
   and how long it has waited, the heaviest first and ties as they came, lifts a look or a
   thing to try among what needs him only where it blocks a session, keeps one whose due alone
   presses apart from both, never lifting one only to read, holds what's left to look at, to
-  try and to read as one run beside each apart, says each row's
+  try and to read as one run, those that weigh alike the oldest first, says each row's
   strongest reason at its side, counts by menu for a row's side, as 3 need you, 2 important
   and 14 of interest, one alone as 1 needs you, a menu of none left out and the first figure
   never giving way, reads the looks folder's files into what waits and what's
@@ -32,7 +32,13 @@
   u after links leaving no record that keeps nothing, and one that is a
   single thing back whole, one of Lately's rows by its
   critical notices the same way, each
-  named by its id, when it came and when it was last raised, never its words, Sessions
+  named by its id, when it came and when it was last raised, never its words, keeps the
+  looks of sessions he read out under one key, each once and last whatever stamp it was
+  kept with, the newest two hundred, one said anew out no longer, and carries what an older
+  record kept of rows For You holds no more, the names a kind's row kept into those saved
+  for later but for the looks he read, which stay out under their key, and the critical
+  notices one of Lately's rows kept as each one's own entry cleared, the record without
+  those rows and the same record where it holds none, Sessions
   to Reopen by its sessions, each named by its id and the offer it came in, and left out as
   the one item it is, and has
   Later's drawer say

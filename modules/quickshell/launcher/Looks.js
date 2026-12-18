@@ -424,7 +424,7 @@ function asksNothing(one) {
 }
 
 // The looks folder's files, each { file, text }, as { waiting, reading, history }: those
-// waiting that ask something, then those that ask nothing (To Read, VKCF3Z, 2026-11-12), each
+// waiting that ask something, then those that ask nothing (to be read, VKCF3Z, 2026-11-12), each
 // in the order they came, the oldest first, the rest newest first by when each was resolved,
 // expired or went quiet, as at `now`. One still being written, `*.writing`, or unreadable is
 // left out. A file whose text is as `kept.by` holds it isn't parsed again: an act changes one of

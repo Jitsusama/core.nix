@@ -1627,8 +1627,8 @@ Scope {
                     // A row that only regroups what the row above it listed in
                     // one run, as For You's menus do (Now.qml's madeMenuRow),
                     // counts no step of its own, so a walk reaches what it
-                    // reached before them: a session's answers under Agents,
-                    // a look's acts under To Look At.
+                    // reached before them: a session's answers under its ask,
+                    // a look's acts under the look.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
                             row, path, names.concat([row.name]),
@@ -2391,7 +2391,7 @@ Scope {
     // from a live site asks: the page draws the look whole and hands it here, so Joel's press
     // on the row's own choices is the answer, never the page's (1HE06W, 2026-11-25
     // [b410e73c]). Only the first word said names one. Walked as showNetwork walks, since a
-    // look stands in For You, in To Look At, in To Read or in History as it goes (Now.qml's
+    // look stands in one of For You's menus, in Later or in History as it goes (Now.qml's
     // lookPlace). A look For You doesn't hold, settled since or never left on this machine,
     // opens For You with its foot saying so, as showMachine does, so his click never goes
     // nowhere unsaid; the words are For You's own, never the id, so a page can't put words
@@ -2444,7 +2444,7 @@ Scope {
     // Walks to the look `id` For You holds, `found` where it stood before
     // opening, and lands on its row, giving the place it walked: worked out
     // again once open, since opening splits the looks again and one may
-    // have moved from To Look At to For You itself.
+    // have moved from one menu to another.
     function walkToLook(now, id, found) {
         let place = found;
         cataloguing = true;

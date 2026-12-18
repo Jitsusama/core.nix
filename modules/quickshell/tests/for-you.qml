@@ -1617,7 +1617,7 @@ QtObject {
             row: {}, done: { how: "", at: "2026-11-08T13:00:00Z" } }] }]).done[0].done.at,
         now - hour);
         expect("no sources give nothing", ForYou.given(undefined), { waiting: [], done: [] });
-        // A thing to try waits in To Try a day from when it landed, then
+        // A thing to try waits a day from when it landed, then
         // goes to History as not tried (VKCF3Z, 2026-11-12: 265 waited,
         // every one a day or older, stepped into 3 times in a week).
         const tries = [{ forYou: [
@@ -1626,7 +1626,7 @@ QtObject {
             { row: { name: "to do" }, thing: { kind: "todo", since: now - 25 * hour } }
         ] }];
         const tried = ForYou.given(tries, now, "not tried");
-        expect("a try past a day leaves To Try, a to-do stays", tried.waiting.map(one =>
+        expect("a try past a day waits no more, a to-do stays", tried.waiting.map(one =>
             one.row.name), ["fresh", "to do"]);
         expect("and is in History as not tried, a day after it landed", tried.done.map(one =>
             [one.row.name, one.done.how, one.done.at]), [["stale", "not tried", now - hour]]);
@@ -2082,6 +2082,29 @@ QtObject {
                 Object.keys(Gone.carried({ "on:waitingOnYou:kind:look": "not names" })?.gone
                     ?? { kept: true })],
             [[], []]);
+        // A look he read that waits only on its session left his list at
+        // that press, kept under the row that held it: it stays out under
+        // the looks' own key and is never Later's, since he read it and
+        // saved nothing. A record keeping those alone is left as it is.
+        const readLooks = ["look:want:AAAAAA:question:1", "look:stood:s-1:9 ~0123456789ab"];
+        const withRead = Gone.carried({
+            "on:waitingOnYou:kind:read": JSON.stringify([readLooks[1], "look:z"]),
+            "on:waitingOnYou:kind:look": JSON.stringify(["look:x", readLooks[0]]) });
+        expect("the looks he read stay out under their own key, and the rest is Later's",
+            [withRead.later, Object.keys(withRead.gone),
+                Gone.heldThen(withRead.gone, Gone.looksReadKey()),
+                Gone.readOut(withRead.gone,
+                    ["look:x", readLooks[0], "look:stood:s-1:9 ~ffffffffffff"])],
+            [["look:z", "look:x"], [Gone.looksReadKey()], [readLooks[1], readLooks[0]],
+                [readLooks[0]]]);
+        const onlyRead = { [Gone.looksReadKey()]: JSON.stringify(readLooks) };
+        expect("a record keeping only looks he read is the same record",
+            Gone.carried(onlyRead).gone === onlyRead, true);
+        expect("a look read is kept last and once, whichever stamp it was kept with",
+            Gone.heldThen(Gone.lookRead(onlyRead, "look:stood:s-1:9 ~ffffffffffff"),
+                Gone.looksReadKey()),
+            [readLooks[0], "look:stood:s-1:9 ~ffffffffffff"]);
+        expect("none read, none is out", Gone.readOut({}, ["look:x"]), []);
         stampsHold(expect);
         standsHold(expect);
         laterHolds(expect);

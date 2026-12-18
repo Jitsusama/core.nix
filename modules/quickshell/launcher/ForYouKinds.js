@@ -32,8 +32,14 @@ const LOOKED_AT = ["look", "read", "try"];
 // of his that reached nobody (`unreached`), which he only reads. All else
 // is his to do and then say done: a to-do, the sessions to reopen, a
 // session that stands not presenting, and what a source gives For You as
-// one.
+// one. A source that knows its row's kind better than how it is listed
+// says so (`entry`, one of the four), and that wins: Sound's offer to
+// choose by ear is listed as a thing to try, so it waits in Might
+// Interest You, and is his to do (O3RDTN, 2026-12-18).
 function of(item) {
+    if (KINDS.includes(item?.entry)) {
+        return item.entry;
+    }
     const listed = String(item?.kind ?? "");
     if (listed === "agent") {
         return "ask";
