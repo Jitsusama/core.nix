@@ -773,7 +773,8 @@ name.
   for work since the carry; a done file is one a fenced command
   can write, so one may hold a finished workspace for fourteen
   days, or longer by a file dated ahead, or let one go; a tree's
-  path is looked at on whatever mount it names;
+  path is looked at on whatever mount it names, and a tree on a
+  disk not mounted then reads as gone;
   a machine given a new name reads the marks of its earlier carries
   as another machine's once its node has started under it, so what
   those hyphae left goes by age, and a survey that couldn't tell the
