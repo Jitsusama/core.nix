@@ -307,6 +307,7 @@ impl<Out: Write> Window<Out> {
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Say(words) => self.says_his_line(&words),
+                Does::Screen => self.gives_it_pi_s_screen(),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),

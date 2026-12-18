@@ -343,6 +343,9 @@ pub enum Pointed {
     /// A line of his said to a session from the window
     /// (node/line.rs): no answer to anything it asked.
     Typed(Lowered),
+    /// A session with no screen of pi's asked to take one
+    /// (node/moved.rs): no answer to anything it asked either.
+    Moved(crate::node::moved::Moved),
 }
 
 /// Starts the thread that tells each session sent it that he saw
