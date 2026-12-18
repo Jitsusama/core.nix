@@ -9,5 +9,6 @@
   counting such rows with no main and none of over six hours ago; with --sweep removes only
   the carries a newer one of the same file replaced, leaving one under two minutes old, a
   folder that holds more than the rows and a fuller carry that one cut short would replace,
-  and without it removes nothing; and ends 64 with no folder or one that doesn't stand
+  and without it removes nothing; neither reads nor sweeps a carry whose folder's name holds a
+  tab; and ends 64 with no folder or one that doesn't stand
 ''

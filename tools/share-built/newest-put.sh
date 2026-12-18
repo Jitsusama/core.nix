@@ -14,8 +14,9 @@
 # It asks no machine. FOLDER is where the carries of the rows land, each
 # in a folder of its own: FOLDER/CARRY/ANY/puts-MACHINE.tsv, where a
 # later carry of one machine's file lies in a folder whose name sorts
-# after an earlier one's. A carry holds every row its machine keeps, its
-# newest 400, so of each machine's file the newest carry alone is read.
+# after an earlier one's, byte by byte, and holds no tab. A carry holds
+# every row its machine keeps, its newest 400, so of each machine's file
+# the newest carry alone is read.
 #
 # follow-main.sh, beside this, says what a row holds. A row with no
 # second is written again with one when what it handed on stands, so of
@@ -34,7 +35,9 @@
 # a machine had built itself stood. Of the last six hours the line ends
 # «wide rebuild put» with the newest such second and what stood, or,
 # where the newest such main merged after it, that its rebuild is not put
-# yet.
+# yet. What stood is whichever kernel or Qt a machine handed on last, of
+# that merge or an older head's: no row ties one to a main, so the names
+# in the line are what says which.
 #
 # With --sweep it removes the carries a newer one of the same machine's
 # file has replaced, where the carry's folder holds that one file and
@@ -95,9 +98,13 @@ replaced_by=()
 last=''
 top=''
 found=$(find "$folder" -mindepth 3 -maxdepth 3 -type f -name 'puts-*.tsv' |
-  awk -F / '{ print $NF "\t" $(NF - 2) "\t" $0 }' | sort -t $'\t' -k 1,1 -k 2,2r | cut -f 3)
+  awk -F / '{ print $NF "\t" $(NF - 2) "\t" $0 }' | LC_ALL=C sort -t $'\t' -k 1,1 -k 2,2r |
+  cut -f 3)
 while IFS= read -r file; do
-  if [ -z "$file" ]; then continue; fi
+  # A name that holds a tab or a line's end comes out cut, as a path
+  # that is no file under the folder: read, or swept, it would be
+  # another's.
+  if [[ $file != "$folder"/* ]] || [ ! -f "$file" ]; then continue; fi
   if [ "${file##*/}" = "$last" ]; then
     older+=("$file")
     replaced_by+=("$top")

@@ -9,7 +9,8 @@
 # cut short would replace, and without it removes nothing; and says a
 # wide rebuild put with its second and what stood, or not put yet where a
 # main whose merge made one merged after, counting such rows with no
-# main and none of over six hours ago.
+# main and none of over six hours ago. A carry whose folder's name holds
+# a tab is neither read nor swept.
 #
 #   bash newest-put-test.sh NEWEST-PUT
 set -euo pipefail
@@ -72,6 +73,9 @@ long_ago=$(main_of 1)
 one=$(carry north 20261218T100000Z)
 two=$(carry south 20261218T100000Z)
 {
+  # a's had row twice, as a main handed on for again has: the last one
+  # speaks, whatever second the one before it says.
+  row "$a" $((now - 3000)) 0 0 $((now - 1600)) 12 north had x x
   row "$a" $((now - 3000)) 0 0 $((now - 2300)) 12 north had x x
   row "$a" $((now - 3000)) 0 0 $((now - 1900)) 3 north built x x
   row "$b" $((now - 1500)) 0 0 0 40 north had x x
@@ -95,7 +99,13 @@ row "$e" $((now - 100)) 0 0 $((now - 50)) 1 north had x x > "$stale"
 other=$(carry south 20261218T094000Z)
 : > "$other"
 : > "${other%/rows/*}/another-file"
-aged 7200 "$one" "$two" "$stale" "$other"
+# A folder's name that holds a tab would be cut at it, and name another
+# folder: such a carry is none.
+odd=$work/carries/$'north\t20261218T110000Z-77'/rows/puts-north.tsv
+mkdir -p "${odd%/*}"
+nine=$(main_of 9)
+row "$nine" $((now - 100)) 0 0 $((now - 50)) 1 north had x x > "$odd"
+aged 7200 "$one" "$two" "$stale" "$other" "$odd"
 
 run
 put="newest-put: newest main put aaaaaaaaaaaa, merged 09:43:20Z, its outputs stood 10:01:40Z"
@@ -108,6 +118,7 @@ hour="of 4 mains merged in the last hour that a row names, 2 put, 1 inside twent
 [[ $said == *"$hour, the middle lag 1100 s" ]] ||
   fail "the hour doesn't count the mains of each machine's newest carry"
 [[ $said != *eeeeeeeeeeee* ]] || fail "a carry a newer one replaced was read"
+[[ $said != *999999999999* ]] || fail "a carry whose folder's name holds a tab was read"
 if [ ! -e "$stale" ] || [ ! -e "$other" ]; then fail "without --sweep a carry was removed"; fi
 
 # The first machine carries again: b's row once more, with its second.
@@ -184,6 +195,8 @@ row "$c" $((now - 30000)) 0 0 $((now - 25000)) 1 south wide - \
   "wide rebuild: handed on 1 outputs this store built: qtbase-6.12.0" > "$four"
 run
 [[ $said != *"wide rebuild"* ]] || fail "a wide rebuild of over six hours ago was said"
+
+[ -e "$odd" ] || fail "--sweep took a carry whose folder's name holds a tab"
 
 # Asked wrongly it ends 64.
 status=0

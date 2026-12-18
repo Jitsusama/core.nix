@@ -38,8 +38,13 @@
 #    it. Where not all stand at the first look the row is written at once
 #    with no second, so a restart finds it to wait for again, and written
 #    once more, the same but for that second, when they do, four hours at
-#    the most. A call whose push share-built cut short, or that failed,
-#    gives one row with no second and no wait.
+#    the most. A call whose push share-built cut short, that failed, or
+#    that found this store's hand-on lock held at every try gives one
+#    row with no second and no wait. Where the store doesn't say what a
+#    main's derivations make, its row waits for every path handed on in
+#    those four hours, and where it doesn't say what the store lacks, the
+#    row «built» says so with no second: a store that wasn't heard is
+#    never read as a main that stands.
 # 4. A merge that moves the kernel's package or a patch of it, a Qt patch
 #    of the shell's or flake.lock makes every machine compile a kernel or
 #    Qt until one build of it can be fetched. A machine that runs gates
@@ -52,9 +57,11 @@
 #    that very derivation takes it. The names take in more than compiles:
 #    a kernel's modules output is one, and an output of the same name of a
 #    few MiB is a join of a module tree that each machine makes for itself
-#    in seconds, which goes too and spares nobody a build. One row «wide»
-#    for each such hand-on, and one with no second at each main whose
-#    merge moved such a file.
+#    in seconds, which goes too and spares nobody a build. They go to
+#    PUSH as many at once as share-built's own go, each part kept as it
+#    goes, so one that PUSH can't carry holds back only the few beside
+#    it. One row «wide» for each such hand-on, and one with no second at
+#    each main whose merge moved such a file.
 #
 # A row is ten fields between tabs, in puts.tsv: the main, the second it
 # merged, the second its record was met here, the second handed on, the
@@ -71,7 +78,8 @@
 #                         2026-12-18T11:44:03Z; it must be given
 #   FOLLOW_MAIN_FOLDER   where this keeps its rows, logs and clone; under
 #                         share-built's own state folder where unsaid
-#   FOLLOW_MAIN_NAME     this machine in its rows; its hostname where unsaid
+#   FOLLOW_MAIN_NAME     this machine in its rows; the name bash knows it
+#                         by where unsaid
 #   FOLLOW_MAIN_OF       how many machines share the mains' builds, and
 #   FOLLOW_MAIN_TURN     which of them this is, from 0: a main's build
 #                         falls to one of them by its name, so they never
@@ -83,7 +91,8 @@
 #                         build only where its cores fit has
 #   FOLLOW_MAIN_CARRY    a program run with the file of the newest 400
 #                         rows as its one word, five minutes apart at the
-#                         least, to take them where newest-put.sh reads
+#                         least and only where they differ from the last
+#                         it took, to take them where newest-put.sh reads
 #   FOLLOW_MAIN_SIGNED_BY  the name of the key this store signs with:
 #                         step 4 then hands on only what bears it
 #   FOLLOW_MAIN_WAITS    how long a row waits for its paths to stand, in
@@ -95,6 +104,21 @@
 # a second for hours: a listing that fails is said in follow.log, once for
 # each run of failures. It ends nothing and removes nothing but its own
 # logs past two days; stopping it changes nothing else.
+#
+# Its rows' waits, its builds and step 4 run beside it, and it ends none
+# of them when it ends: whatever keeps it running ends its whole group,
+# as a unit does, or the one begun next runs beside what the last left.
+# A restart takes up a main whose hand-on was begun and a row «had» or
+# «built» left waiting. It takes up no build that was in hand, whose
+# main then has no row «built», and no row «wide» left waiting: what
+# either would have handed on goes with a later main's call or pass.
+# Whether this store signs is read from nix.conf alone, so a key named
+# only in a file it includes reads as none.
+#
+# Long because its four steps are one loop over one folder's files, each
+# writing its rows through the same wait for the listing, and a seventh
+# of it is this comment: a step in a file of its own would be read by
+# this file alone, with every name here passed to it.
 #
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
@@ -145,13 +169,13 @@ listing=${FOLLOW_MAIN_LISTING:-}
 folder=${FOLLOW_MAIN_FOLDER:-${XDG_STATE_HOME:-$home/.local/state}/share-built/follow-main}
 [[ $folder == /* ]] || usage "takes a folder named from / as FOLLOW_MAIN_FOLDER, not $folder"
 name=${FOLLOW_MAIN_NAME:-}
-if [ -z "$name" ]; then name=$(hostname); fi
+if [ -z "$name" ]; then name=${HOSTNAME:-}; fi
 [[ $name =~ ^[A-Za-z0-9._-]+$ ]] ||
   usage "takes letters, digits, dots and dashes as FOLLOW_MAIN_NAME, not $name"
 of=${FOLLOW_MAIN_OF:-1}
 turn=${FOLLOW_MAIN_TURN:-0}
 [[ $of =~ ^[1-9][0-9]{0,3}$ ]] || usage "takes a count above 0 as FOLLOW_MAIN_OF, not $of"
-if [ "$turn" != none ] && { [[ ! $turn =~ ^[0-9]{1,4}$ ]] || [ "$turn" -ge "$of" ]; }; then
+if [ "$turn" != none ] && { [[ ! $turn =~ ^(0|[1-9][0-9]{0,3})$ ]] || [ "$turn" -ge "$of" ]; }; then
   usage "takes none or a turn below FOLLOW_MAIN_OF as FOLLOW_MAIN_TURN, not $turn of $of"
 fi
 through=()
@@ -181,6 +205,8 @@ at_once=${SHARE_BUILT_AT_ONCE:-16}
 largest=${SHARE_BUILT_LARGEST:-1024}
 [[ $largest =~ ^[1-9][0-9]{0,8}$ ]] ||
   usage "takes whole MiB above 0, nine digits at most, as SHARE_BUILT_LARGEST, not $largest"
+[[ $at_once =~ ^[1-9][0-9]{0,3}$ ]] ||
+  usage "takes a count above 0 as SHARE_BUILT_AT_ONCE, not $at_once"
 
 # A row waits by looks half a minute apart. A kernel or Qt goes each
 # five minutes. A main merged over an hour before its record was met is
@@ -192,11 +218,18 @@ looks=$((waits / look_each))
 wide_each=300
 builds_since=3600
 left_since=10800
-# What share-built's line says of a call whose push was cut short or
-# that failed, and of one that found this store's hand-on lock held.
-cut_short='dropped until a later run|a step of its own ended'
-failed='a step of its own ended'
+# What share-built's line says of a call whose push was cut short, of
+# one that failed, which under load is a step of its own ending or the
+# store not saying what closures hold, and of one that found this
+# store's hand-on lock held. The dot stands for the mark a kept line
+# has lost.
+cut_short='dropped until a later run'
+failed='a step of its own ended|the store didn.t say what the closures'
 held='another share-built hands on or bounds'
+# A record met this long before a fetch of main began names a commit
+# that fetch would hold were it a main, with room for a clock that
+# differs from the one its record was made by.
+resolved_after=60
 # A kernel's or a Qt module's derivation, an output of one by its name in
 # the store, and the files whose move makes every machine build one.
 kernel_or_qt='/[0-9a-z]{32}-(linux-[0-9][0-9.]*|qt[a-z0-9]*-[0-9][0-9.]*)\.drv$'
@@ -288,18 +321,21 @@ asked() {
 list() {
   (
     flock 7
+    # The age is the last ask's, whether or not it could be read: a
+    # listing that fails is asked again once in that time, not by every
+    # row that waits, each behind the last.
     now=$(date +%s)
-    written=$(stat -c %Y listed 2> /dev/null || echo 0)
+    written=$(stat -c %Y listed.said 2> /dev/null || echo 0)
     if [ $((now - written)) -lt "$list_age" ]; then exit 0; fi
     ended=0
     timeout 120 "$listing" < /dev/null > listed.said 2> listing.err || ended=$?
     awk 'NF == 2 && $1 ~ /^[0-9a-z]+\.narinfo$/' listed.said > listed.lines
     seconds=''
     if [ "$ended" = 0 ] && [ -s listed.lines ]; then
-      seconds=$(cut -d ' ' -f 2 listed.lines | date -f - +%s 2>> listing.err) || seconds=''
+      seconds=$(awk '{ print $2 }' listed.lines | date -f - +%s 2>> listing.err) || seconds=''
     fi
     if [ -n "$seconds" ]; then
-      narinfos=$(cut -d ' ' -f 1 listed.lines)
+      narinfos=$(awk '{ print $1 }' listed.lines)
       paste -d ' ' <(printf '%s\n' "$narinfos") <(printf '%s\n' "$seconds") |
         sort -u > listed.next
       mv listed.next listed
@@ -343,16 +379,21 @@ stood_by() {
 # among this follower's own, and made again where another's run holds
 # this store's hand-on lock, as a gate's does for its base, five minutes
 # at the most. It leaves share-built's line in $2.line, what the call
-# handed on in $2.handed and what its row waits for in $2.all.
+# handed on in $2.handed, what its row waits for in $2.all and, in
+# $2.ended, whether it handed on, was cut short, failed or found the
+# lock held to the last: read from the line as share-built said it,
+# since the line kept is cut to fit a row and may have lost the words.
 share() {
-  local main=$1 log=$2 line
+  local main=$1 log=$2 line ended=handed
   (
     flock 8
     mkdir -p "$state"
     touch "$handed"
-    before=$(wc -l < "$handed")
     again=0
     while :; do
+      # Counted anew at each try: what the run that held the lock handed
+      # on meanwhile is its own, not this call's.
+      before=$(wc -l < "$handed")
       SHARE_BUILT_WITHIN=$within SHARE_BUILT_AT_ONCE=$at_once SHARE_BUILT_LARGEST=$largest \
         bash "$share_built" "$main" -- "${push[@]}" < /dev/null > "$log.out" 2>> "$log.err" ||
         true
@@ -372,27 +413,51 @@ share() {
       # A log the loop removes meanwhile, past its two days, fails no call.
       { find logs -name '*.handed' -mmin "-$((waits / 60))" -exec cat {} + || true; } |
         sort -u > "$log.recent"
-      makes=$(asked nix-store --query --outputs < "logs/$main.beneath")
-      grep -xFf <(printf '%s\n' "$makes") "$log.recent" | sort -u > "$log.all" || true
+      makes=$(sed '/^$/d' "logs/$main.beneath" | "${ask[@]}" nix-store --query --outputs) ||
+        makes=''
+      if [ -n "$makes" ]; then
+        grep -xFf <(printf '%s\n' "$makes") "$log.recent" | sort -u > "$log.all" || true
+      else
+        # An ask that failed names nothing, and a row that waited for
+        # nothing would say its main stood, unlooked for.
+        cp "$log.recent" "$log.all"
+        say "main ${main:0:12}: the store didn't say what its derivations make, so its" \
+          "row waits for every path handed on of late"
+      fi
     else
       cp "$log.handed" "$log.all"
     fi
   ) 8>> share.lock
   line=$(grep -a '^share-built: ' "$log.out" | tail -n 1 || true)
+  if grep -qE "$failed" <<< "$line"; then
+    ended=failed
+  elif grep -q "$held" <<< "$line"; then
+    ended=held
+  elif grep -q "$cut_short" <<< "$line"; then
+    ended=short
+  fi
+  echo "$ended" > "$log.ended"
   plain <<< "$line" > "$log.line"
 }
 
-# Hands CARRY the newest 400 rows, where one is given and the last carry
-# is far enough behind; a row written between two goes with the next.
+# Hands CARRY the newest 400 rows, where one is given, the last carry is
+# far enough behind and they aren't the rows it took last. A row written
+# between two goes at a later turn of the loop, which asks this too: a
+# main's second is mostly written inside five minutes of its first row,
+# and hours may pass before another row is.
 carry_rows() {
-  if [ -z "$carry" ]; then return 0; fi
+  if [ -z "$carry" ] || [ ! -s puts.tsv ]; then return 0; fi
   (
     flock 6
     now=$(date +%s)
     last=$(stat -c %Y carry.last 2> /dev/null || echo 0)
     if [ $((now - last)) -lt "$carry_each" ]; then exit 0; fi
+    touch carry.took
     tail -n 400 puts.tsv > "rows/puts-$name.tsv"
-    if ! timeout 60 "$carry" "$folder/rows/puts-$name.tsv" < /dev/null > carry.last 2>&1; then
+    if [ "$(< "rows/puts-$name.tsv")" = "$(< carry.took)" ]; then exit 0; fi
+    if timeout 60 "$carry" "$folder/rows/puts-$name.tsv" < /dev/null > carry.last 2>&1; then
+      cp "rows/puts-$name.tsv" carry.took
+    else
       why=$(tail -n 1 carry.last | plain)
       say "the carry of the rows failed: $why"
     fi
@@ -422,10 +487,12 @@ put_row() {
 # was nothing left to hand on.
 row() {
   local main=$1 merged=$2 met=$3 kind=$4 holds=$5 log=$6 handed_at paths line='' short=''
+  local ended=handed
   handed_at=$(date +%s)
   paths=$(grep -c . "$log.handed" 2> /dev/null || true)
   if [ -r "$log.line" ]; then line=$(< "$log.line"); fi
-  if grep -qE "$cut_short" <<< "$line"; then short=yes; fi
+  if [ -r "$log.ended" ]; then ended=$(< "$log.ended"); fi
+  if [ "$ended" != handed ]; then short=yes; fi
   # One look first, so the row stands at once and a restart loses none.
   stood=0
   if [ -z "$short" ]; then stood_by "$log.all" 1; fi
@@ -466,7 +533,7 @@ graph() {
 build() {
   local main=$1 merged=$2 met=$3 share_of=$4 log=logs/$1.2
   local built_on wanted invalid lacked derivation base makes output made chosen installable
-  local limit ended line
+  local limit ended line unheard=''
   : > "building/$main"
   built_on=$({
     grep -xFf "logs/$main.named" "logs/$main.beneath" || true
@@ -482,7 +549,11 @@ build() {
       base=${derivation##*/}
       base=${base%.drv}
       base=${base#*-}
-      makes=$(timeout 60 nix-store --query --outputs "$derivation" 2> /dev/null || true)
+      # One the store doesn't answer for is kept with no output named.
+      if ! makes=$(timeout 60 nix-store --query --outputs "$derivation" 2> /dev/null); then
+        printf '%s\t\t\n' "$derivation"
+        continue
+      fi
       while IFS= read -r output; do
         if [ -z "$output" ]; then continue; fi
         made=${output##*/}
@@ -498,16 +569,26 @@ build() {
       done <<< "$makes"
     done <<< "$built_on"
   )
-  invalid=$(cut -f 3 <<< "$wanted" | sort -u |
-    asked nix-store --check-validity --print-invalid --)
+  if grep -q $'\t\t$' <<< "$wanted"; then unheard=yes; fi
+  invalid=$(cut -f 3 <<< "$wanted" | sed '/^$/d' | sort -u |
+    "${ask[@]}" nix-store --check-validity --print-invalid --) || unheard=yes
   lacked=$(grep -c . <<< "$invalid" || true)
-  if [ -z "$built_on" ] || [ "$lacked" = 0 ]; then
+  if [ -n "$unheard" ]; then
+    # A store that wasn't heard lacks nothing it named, which would read
+    # as a main with nothing to build.
+    printf 'no build: the store did not say which outputs of the %s derivations %s\n' \
+      "$(grep -c . <<< "$built_on" || true)" "other checks build on it lacks" > "$log.line"
+    : > "$log.handed"
+    : > "$log.all"
+    echo unheard > "$log.ended"
+  elif [ -z "$built_on" ] || [ "$lacked" = 0 ]; then
     printf 'nothing to build: the store holds every output of the %s derivations %s\n' \
       "$(grep -c . <<< "$built_on" || true)" \
       "other checks build on, $(grep -cE "$kernel_or_qt" <<< "$built_on" || true) a kernel or Qt" \
       > "$log.line"
     : > "$log.handed"
     : > "$log.all"
+    echo handed > "$log.ended"
     if [ -r "logs/$main.1.all" ]; then cp "logs/$main.1.all" "$log.all"; fi
   else
     # Each derivation with an output lacking, once, in the record's
@@ -540,6 +621,13 @@ build() {
   fi
   rm -f "building/$main"
   row "$main" "$merged" "$met" built "$share_of" "$log"
+}
+
+# The names of the outputs given, each once, with how many bear it where
+# more than one does.
+names_of() {
+  printf '%s\n' "$@" | sed 's|.*/[0-9a-z]\{32\}-||' | sort | uniq -c |
+    awk '{ print ($1 > 1 ? $1 " " : "") $2 }' | paste -s -d ' '
 }
 
 # Step 4's hand-on, one pass at a time and five minutes apart, beside the
@@ -584,18 +672,32 @@ wide() {
     if [ "${#want[@]}" = 0 ]; then exit 0; fi
     newest=$(git --git-dir=core.git log -1 --format='%H %ct' main 2> /dev/null || true)
     if [[ ! $newest =~ ^[0-9a-f]{40}\ [0-9]+$ ]]; then exit 0; fi
-    names=$(printf '%s\n' "${want[@]}" | sed 's|.*/[0-9a-z]\{32\}-||' | sort | uniq -c |
-      awk '{ print ($1 > 1 ? $1 " " : "") $2 }' | paste -s -d ' ')
-    if timeout --kill-after=10 1500 "${push[@]}" "${want[@]}" < /dev/null > "$log.out" 2>&1; then
-      printf '%s\n' "${want[@]}" | tee -a wide.handed > "$log.handed"
-      cp "$log.handed" "$log.all"
-      plain > "$log.line" <<< \
-        "wide rebuild: handed on ${#want[@]} outputs this store built: $names"
-      printf '%s %s\n' "$newest" "$log" > "$did"
-    else
-      why=$(tail -n 1 "$log.out" | plain)
-      say "wide rebuild: the push of ${#want[@]} outputs ($names) failed: $why"
-    fi
+    # In parts, twenty-five minutes for them all, each kept as it goes:
+    # one PUSH can't carry is offered again at the next pass, and holds
+    # back only what was handed on beside it.
+    went=()
+    ends=$((SECONDS + 1500))
+    for ((at = 0; at < ${#want[@]}; at += at_once)); do
+      part=("${want[@]:at:at_once}")
+      left=$((ends - SECONDS))
+      if [ "$left" -le 0 ]; then break; fi
+      if timeout --kill-after=10 "$left" "${push[@]}" "${part[@]}" < /dev/null \
+        >> "$log.out" 2>&1; then
+        printf '%s\n' "${part[@]}" >> wide.handed
+        went+=("${part[@]}")
+      else
+        why=$(tail -n 1 "$log.out" | plain)
+        names=$(names_of "${part[@]}")
+        say "wide rebuild: the push of ${#part[@]} outputs ($names) failed: $why"
+      fi
+    done
+    if [ "${#went[@]}" = 0 ]; then exit 0; fi
+    printf '%s\n' "${went[@]}" > "$log.handed"
+    cp "$log.handed" "$log.all"
+    names=$(names_of "${went[@]}")
+    plain > "$log.line" <<< \
+      "wide rebuild: handed on ${#went[@]} outputs this store built: $names"
+    printf '%s %s\n' "$newest" "$log" > "$did"
   ) 5>> wide.lock
   if [ ! -s "$did" ]; then return 0; fi
   read -r main merged log < "$did"
@@ -622,10 +724,10 @@ moved() {
 # Rows left waiting when the follower last stopped are waited for again,
 # so a restart loses no main's second: the last row of a main and kind
 # that says no second, was handed on within the time a row waits and
-# whose call was neither cut short nor failed.
+# whose call handed on, by what its log keeps and by its line.
 if [ -s puts.tsv ]; then
   now=$(date +%s)
-  waiting=$(awk -F '\t' -v since="$((now - waits))" -v short="$cut_short" '
+  waiting=$(awk -F '\t' -v since="$((now - waits))" -v short="$cut_short|$failed|$held" '
     $8 == "had" || $8 == "built" { last[$1 "\t" $8] = $0 }
     END {
       for (key in last) {
@@ -638,6 +740,7 @@ if [ -s puts.tsv ]; then
     log=logs/$main.2
     if [ "$kind" = had ]; then log=logs/$main.1; fi
     if [ ! -s "$log.all" ]; then continue; fi
+    if [ -r "$log.ended" ] && [ "$(< "$log.ended")" != handed ]; then continue; fi
     (
       stood_by "$log.all" "$looks"
       if [ "$stood" = 0 ]; then exit 0; fi
@@ -648,23 +751,43 @@ if [ -s puts.tsv ]; then
   done <<< "$waiting"
 fi
 
+# The second the last fetch of main that succeeded began, in this run.
+fetched_at=0
 while :; do
+  carry_rows
   wide 9>&- &
-  # The sixty newest records kept here, of mains not handed on for yet.
+  # The sixty newest records kept here, of mains not handed on for yet,
+  # newest first, and the second each was met.
   kept=$(find "$records" -maxdepth 1 -name "*-$system.json" -printf '%T@ %f\n' 2> /dev/null |
-    sort -rn | sed -n '1,60s/^[^ ]* //p' || true)
+    sort -rn | sed -n '1,60p' || true)
   todo=()
-  while IFS= read -r record; do
+  mets=()
+  while read -r met record; do
     main=${record%"-$system.json"}
-    if [[ $main =~ ^[0-9a-f]{40}$ ]] && [ ! -e "done/$main" ]; then todo+=("$main"); fi
+    if [[ $main =~ ^[0-9a-f]{40}$ ]] && [ ! -e "done/$main" ]; then
+      todo+=("$main")
+      mets+=("${met%.*}")
+    fi
   done <<< "$kept"
   if [ "${#todo[@]}" = 0 ]; then
     sleep 15
     continue
   fi
-  timeout 120 git --git-dir=core.git fetch --quiet --filter=tree:0 origin \
-    '+refs/heads/main:refs/heads/main' < /dev/null >> follow.log 2>&1 ||
-    say "the fetch of main failed; main is read as it stood"
+  # Main is fetched only while a record is newer than the last fetch
+  # can answer for: a machine that runs gates keeps a record of every
+  # head's commit too, and each would else have main fetched four times
+  # a minute. A fetch that fails is said once for each run of failures.
+  if [ "${mets[0]}" -ge $((fetched_at - resolved_after)) ]; then
+    began=$(date +%s)
+    if timeout 120 git --git-dir=core.git fetch --quiet --filter=tree:0 origin \
+      '+refs/heads/main:refs/heads/main' < /dev/null >> follow.log 2>&1; then
+      fetched_at=$began
+      rm -f fetch.failed
+    elif [ ! -e fetch.failed ]; then
+      touch fetch.failed
+      say "the fetch of main failed; main is read as it stood until one succeeds"
+    fi
+  fi
   mains=$(git --git-dir=core.git log --first-parent -n 800 --format='%H %ct' main \
     2> /dev/null || true)
   main=''
@@ -681,12 +804,15 @@ while :; do
   now=$(date +%s)
   if [ -z "$main" ]; then
     # None of them is among main's newest 800 first parents as fetched: a
-    # gate's base that is no main, or a main this clone hasn't fetched
-    # yet. One that is still none ten minutes after its record came is
-    # left.
-    for one in "${todo[@]}"; do
-      met=$(stat -c %Y "$records/$one-$system.json" 2> /dev/null || echo 0)
-      if [ $((now - met)) -gt 600 ]; then echo "no main of the first parents" > "done/$one"; fi
+    # head's commit or a gate's base that is no main, or a main this
+    # clone hasn't fetched yet. A main is merged before its record is
+    # made, so one whose record a fetch that succeeded came after is no
+    # main and is left; one no fetch has answered for is kept, since a
+    # fetch that failed once left real mains for good.
+    for at in "${!todo[@]}"; do
+      if [ "${mets[at]}" -lt $((fetched_at - resolved_after)) ]; then
+        echo "no main of the first parents" > "done/${todo[at]}"
+      fi
     done
     sleep 15
     continue
@@ -703,12 +829,13 @@ while :; do
   share "$main" "$log"
   line=''
   if [ -r "$log.line" ]; then line=$(< "$log.line"); fi
+  ended=$(< "$log.ended")
   # A call that failed, as one did on 18 December where an ask of the
   # store ended 123 on a machine at load 92, is made again, the main's
   # third such call being its last: the main is left undone and the loop
   # comes back to it.
   failures=$(grep -c . "logs/$main.failed" 2> /dev/null || true)
-  if grep -q "$failed" <<< "$line" && [ "${failures:-0}" -lt 2 ]; then
+  if [ "$ended" = failed ] && [ "${failures:-0}" -lt 2 ]; then
     echo "$now" >> "logs/$main.failed"
     say "main ${main:0:12}: $line; it is handed on for again"
     rm -f "done/$main"
@@ -716,6 +843,10 @@ while :; do
     continue
   fi
   echo "handed on for at $now" > "done/$main"
+  if [ "$ended" = held ]; then
+    say "main ${main:0:12}: another run held this store's hand-on lock at every try, so" \
+      "nothing of it was handed on: what it names goes with a later main's call"
+  fi
   moved "$main" "$merged" "$met"
   row "$main" "$merged" "$met" had "$holds" "$log" 9>&- &
   in_hand=$(find building -type f | wc -l || true)
