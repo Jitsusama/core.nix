@@ -28,15 +28,17 @@
 # Each lane is a run of gate_here's own, so each has a checkout and a
 # temporary folder of its own, and under that folder a home and a
 # runtime folder of its own (GATE_LANE_OWN): no lane reads or writes
-# what another keeps under the account's. The lanes' workers together
-# are held to the room's cores (gate_lanes_allot), so the gate asks no
-# more of a room at once than it has: test:host takes the files it ran
-# at once in turn, the rest four, and the unit tests what is left, a
-# file for each two cores at most, where the head's vitest.config.ts
-# reads the count a gate names (PI_UNIT_WORKERS), and four where it
-# doesn't, as every run of them had until then: on 17 December one
-# gate's unit tests ran 1,300 s on four workers while twelve of the
-# room's sixteen cores stood idle. A room of fewer than
+# what another keeps under the account's. What the lanes ask together
+# is held to the cores the gate has (gate_lanes_allot), a file of the
+# unit tests or of the rest weighed at one core and a file of
+# test:host at two, so the gate asks no more of its cores at once
+# than there are: the unit tests and the rest take four files each,
+# test:host what that leaves, and the unit tests what is left after
+# it, a file for each two cores at most, where the head's
+# vitest.config.ts reads the count a gate names (PI_UNIT_WORKERS),
+# and four where it doesn't, as every run of them had until then: on
+# 17 December one gate's unit tests ran 1,300 s on four workers while
+# twelve of the room's sixteen cores stood idle. A room of fewer than
 # GATE_LANES_FEWEST_CORES runs them in turn, as before, and so does a
 # head whose lent-check-run.sh names no lane, as one cut before this
 # is: its check would run whole in each.
@@ -89,8 +91,9 @@ declare -a gate_tools
 GATE_LANES=beside
 
 # The fewest cores a room runs the lanes beside each other on: the
-# unit lane's four workers, the rest's four and the eight files of
-# test:host a room of that size runs at once in turn.
+# unit lane's four workers, the rest's four and four files of
+# test:host at two cores each, half of what a room of that size runs
+# at once in turn.
 GATE_LANES_FEWEST_CORES=16
 
 # How many files the unit lane runs at once where no gate names a
@@ -101,14 +104,26 @@ GATE_LANES_FEWEST_CORES=16
 GATE_LANE_UNIT_WORKERS=4
 GATE_LANE_REST_WORKERS=4
 
+# The cores a file of test:host is weighed at where the lanes' asks
+# are summed: such a file starts hosts of its own, which is why
+# host-gate.sh runs one for each two cores in turn. A file of the
+# other two lanes is weighed at one. On 18 December 2026, in gates
+# held to 32 cores, sixteen files of test:host kept 32 to 36 threads
+# ready to run, twelve unit files twelve and the rest's four five.
+GATE_LANE_HOST_FILE_CORES=2
+
 # The one word that puts the unit lane's count back to four: `wider`
 # has the gate name it more where the room has the cores and the
 # head's config reads the count, and any other word never does. It
 # stands at four since 18 December 2026: within the hour that twelve
 # at once reached main, one host case timed out in test:host on four
-# heads' gates, on rooms whose load ran past what one gate makes, and
-# each paid a whole gate again. It goes back to `wider` once a gate
-# takes its width from the room as it starts.
+# heads' gates, and each paid a whole gate again. The lanes then
+# counted every file as one core, so twelve, four and sixteen filled
+# a hold of 32 that test:host's sixteen filled alone, and the kernel
+# stalled the run in seven of each ten tenths of a second. The sum
+# (gate_lanes_allot) now leaves the unit lane only cores no other
+# lane was given, under either word; the word goes back to `wider`
+# when the lanes' owner says so.
 GATE_UNIT_WORKERS=four
 
 # The one word that has the rest lane run test:host's files again
@@ -133,16 +148,19 @@ gate_lane_says=${HARNESS_GATE_LANE:-}
 gate_hosted=${HARNESS_GATE_HOSTED:-}
 unset HARNESS_GATE_LANE HARNESS_GATE_HOSTED
 
-# The cores a gate that came through a room's door asked it for
-# (gate-there-run.sh): the door lets other runs in by what it was
-# asked, so that is all of the room such a gate's lanes may take,
-# whatever the room has. No other gate is told a count.
+# The cores a gate was given of its room's, by whoever started it. A
+# gate that came through a room's door is told what it asked the door
+# for (gate-there-run.sh): the door lets other runs in by that, so it
+# is all of the room such a gate's lanes may take, whatever the room
+# has. A gate that a run starts beside other work in one hold is told
+# its share of the hold (head-lands/laid-run.sh, which evaluates the
+# checks a change moved beside it). No other gate is told a count.
 gate_cores_asked=${HARNESS_GATE_CORES:-}
 unset HARNESS_GATE_CORES
 
-# Sets gate_lanes_cores, the cores the lanes' workers together are
-# held to on a room of CORES: the room's, or what its door was asked
-# for where that is fewer.
+# Sets gate_lanes_cores, the cores the lanes' asks together are held
+# to on a room of CORES: the room's, or what the gate was given of
+# them where that is fewer.
 gate_lanes_hold() {
   gate_lanes_cores=$1
   if [[ $gate_cores_asked =~ ^[1-9][0-9]*$ ]] && ((gate_cores_asked < gate_lanes_cores)); then
@@ -195,20 +213,30 @@ gate_lane_starts() {
 }
 
 # Sets gate_lane_unit, gate_lane_rest and gate_lane_host, the files
-# each lane runs at once on a room of CORES, which together never
-# pass CORES. The rest's is as named above. test:host's is what it
-# runs in turn, so the lane is no slower beside the others for running
-# fewer: a file for each two of CORES (host-gate.sh), at most what
+# each lane runs at once on CORES, so that what they ask together,
+# a file of test:host weighed at GATE_LANE_HOST_FILE_CORES and any
+# other at one, never passes CORES. CORES are a hold: where a room
+# gives a run a share of its machine, the kernel stalls every process
+# of the run for the rest of each tenth of a second in which they
+# took more than the share, whatever stands idle on the machine. On
+# 18 December the files were summed as one core each, so a gate
+# given 32 of a machine's 96 ran twelve, four and sixteen, test:host
+# alone asked the 32, the run was stalled in 7,270 of its 10,522
+# tenths of a second, and a host that opens in 35 s took past the
+# 90 s its test gives it, on gate after gate.
+#
+# The rest's is as named above, and the unit lane's four. test:host's
+# is what those leave, a file for each two cores, at most what
 # vitest.config.ts lets the machine run (MOST_PROCESS_WORKERS: sixteen
 # from 64 cores, eight below). That config counts the machine's cores,
 # and CORES are a run's share of them where the room gives it one, so
 # the most is read from the machine's: a run given 32 of a machine's
 # 96 ran sixteen files in turn, in 595 s where eight took 850 s on 18
-# December. A count
-# the gate's shell names (PI_HOST_WORKERS) holds the process files of
-# both those lanes to it. The unit lane's is four, and where the gate
-# names it a count (gate_lane_widens), what the cores then leave: a
-# file for each two cores at most, and never past GATE_LANE_UNIT_MOST.
+# December. A count the gate's shell names (PI_HOST_WORKERS) holds
+# the process files of both those lanes to it. Where the gate names
+# the unit lane a count (gate_lane_widens), that is what the others
+# then leave: a file for each two cores at most, and never past
+# GATE_LANE_UNIT_MOST.
 gate_lanes_allot() {
   local cores=$1 most=8 named=${PI_HOST_WORKERS:-} left machine
   machine=$(nproc --all 2> /dev/null) || machine=$cores
@@ -216,16 +244,14 @@ gate_lanes_allot() {
   if ((machine >= 64)); then most=16; fi
   gate_lane_unit=$GATE_LANE_UNIT_WORKERS
   gate_lane_rest=$GATE_LANE_REST_WORKERS
-  gate_lane_host=$((cores - gate_lane_unit - gate_lane_rest))
-  if ((gate_lane_host > cores / 2)); then gate_lane_host=$((cores / 2)); fi
+  [[ $named =~ ^[1-9][0-9]*$ ]] || named=$most
+  if ((gate_lane_rest > named)); then gate_lane_rest=$named; fi
+  gate_lane_host=$(((cores - gate_lane_unit - gate_lane_rest) / GATE_LANE_HOST_FILE_CORES))
   if ((gate_lane_host > most)); then gate_lane_host=$most; fi
-  if [[ $named =~ ^[1-9][0-9]*$ ]]; then
-    if ((gate_lane_host > named)); then gate_lane_host=$named; fi
-    if ((gate_lane_rest > named)); then gate_lane_rest=$named; fi
-  fi
+  if ((gate_lane_host > named)); then gate_lane_host=$named; fi
   gate_lane_widens
   if [[ -n $gate_lane_wider ]]; then
-    left=$((cores - gate_lane_host - gate_lane_rest))
+    left=$((cores - gate_lane_host * GATE_LANE_HOST_FILE_CORES - gate_lane_rest))
     if ((left > cores / 2)); then left=$((cores / 2)); fi
     if ((left > GATE_LANE_UNIT_MOST)); then left=$GATE_LANE_UNIT_MOST; fi
     if ((left > gate_lane_unit)); then gate_lane_unit=$left; fi
@@ -270,9 +296,9 @@ gate_lanes_fit() {
   if [[ $GATE_LANES != beside ]]; then
     gate_lanes_why="the gate's word for its lanes is $GATE_LANES (GATE_LANES in gate-lanes.sh)"
   elif ((cores < room && cores < GATE_LANES_FEWEST_CORES)); then
-    gate_lanes_why="this room's door was asked for $cores cores, and the lanes' workers together take $GATE_LANES_FEWEST_CORES"
+    gate_lanes_why="the gate was given $cores of this room's $room cores, and the lanes beside each other take $GATE_LANES_FEWEST_CORES"
   elif ((cores < GATE_LANES_FEWEST_CORES)); then
-    gate_lanes_why="this room has $cores cores, and the lanes' workers together take $GATE_LANES_FEWEST_CORES"
+    gate_lanes_why="this room has $cores cores, and the lanes beside each other take $GATE_LANES_FEWEST_CORES"
   elif [[ ! -r /proc/$$/task/$$/children ]]; then
     gate_lanes_why="this machine's /proc names no process's children, which a lane is stopped by"
   else
@@ -406,7 +432,7 @@ gate_lanes() {
   gate_lanes_hold "$room"
   cores=$gate_lanes_cores
   if ((cores < room)); then
-    echo "lent-check-gate: this room has $room cores, and its door was asked for $cores, which the lanes' workers together are held to"
+    echo "lent-check-gate: this room has $room cores, and the gate was given $cores of them, which what its lanes ask together is held to"
   fi
   gate_lanes_allot "$cores"
   at_once=([unit]=$gate_lane_unit [rest]=$gate_lane_rest [host]=$gate_lane_host)
