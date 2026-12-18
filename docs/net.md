@@ -641,8 +641,14 @@ file there holds, is in a line main added under `mycelium/` since, and where one
 is, the name or the string, the file it left and main's first line with
 it; (4) clippy over every target in `mycelium/` of the merge's tree,
 as main's check asks it, which `ready` runs itself
-where a run is named, main moved a file of the head's since and the
-three before it passed.
+where the ask's environment holds `MERGED_TREE_LINTS_HERE`, main moved
+a file of the head's since and the three before it passed, a run named
+or not. `ready` can't tell a machine lent for builds from one that
+isn't, and the lint is minutes of every core, so that word is what says
+this machine lints a merged tree: the run road lays a ready with it, an
+ask made on a machine lent for builds sets it, and an ask without it is
+told the fourth term isn't run here, why, and that it is its writer's
+to run.
 Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
@@ -669,9 +675,9 @@ at that commit, whatever it comes to ask. Clippy stands where
 `cargo check --all-targets --locked` did until 17 December 2026, when
 main's check stood red for forty minutes on a future that passed
 clippy's bound at its head and not joined with main; a tree clippy
-passes compiles, so nothing is run beside it. It is run only for a head
-that names a run, so a join of two heads that share no file, or of one
-that names none, is still linted first on main. The seconds below are
+passes compiles, so nothing is run beside it. It is run only where main
+moved a file of the head's, so a join of two heads that share no file
+is still linted first on main. The seconds below are
 the compile's, clippy's own being said by its first runs.
 The merge's `mycelium/` is laid afresh each ask under the net's state,
 as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
@@ -1701,11 +1707,27 @@ for it begins at the base of the round it first belonged to. A round cut
 short, as by a restart, begins again with all it was handed. A test that
 stalled twice isn't handed on, nor one main keeps out.
 
+A round where nothing failed and no builder took some test ends as the
+others do: its head is the next base, it isn't green, and the next round
+runs the test at its own head. Until 18 December such a round was looked at
+again at its own head, minute after minute, while main moved on. On a main
+that doesn't move, the test waits for the next merge.
+
 Until 18 December a round that failed with a folder's gate unpassed kept
 its base, and each round after it ran everything main had moved since: on
 17 December one ran some 470 checks across 104 merges for two hours. A
 state a build of then left has no `handed.json`, so its first round under
-a later build compares from the base it kept.
+a later build compares from the base it kept. What such a state keeps as
+broken in `green.json` no round was handed, so the first round to find no
+`handed.json`, or one that doesn't say this was done, runs each test kept
+there as failed twice or unheard beside what main moved, once, and hands on
+what fails. It is the one time a round acts on `green.json`.
+
+A `handed.json` that doesn't read hands nothing of its own. Its round is
+handed what `green.json` keeps as broken, which holds the tests, and no
+name left unpassed of a folder's gate, which nothing else keeps: such a name
+is owed again by the first main that moves its folder. The net says so and
+writes a finding of kind `handed-unread` at the round's head.
 
 ## What Holds Nothing
 
@@ -2068,8 +2090,8 @@ passes there. Only the newest eight heads are waited on: a head let go with
 a test still unheard takes with it each head after it up to the first that
 ran the test, which is said, and where no head since has the test's result
 it is kept as broken until it passes or runs in a round that does, as is a
-test no builder took in a round that failed, until the next round has run
-it. A file a build from before 18 December left may hold a head whose
+test no builder took in its round, until the next round has run it. A file
+a build from before 18 December left may hold a head whose
 round failed with a folder's gate unpassed and kept its base: what passed
 at such a head mends no break and frees no later head. Only a
 pass mends: a test that fails twice where main's list keeps it out leaves a

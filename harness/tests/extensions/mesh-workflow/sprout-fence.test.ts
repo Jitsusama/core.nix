@@ -7,6 +7,12 @@
  * the fence the node declared, and a start asked strict that the node
  * declared anything else for, or nothing, is said to be one no
  * stranger's text goes to.
+ *
+ * A node's word of the agent fence names the launcher a start ran in
+ * and the doors that launcher opens. On 18 December 2026 eight of
+ * eight sessions so declared ran their own commands in no sandbox, as
+ * their machines' launchers start them, so the answer says the word
+ * tells nothing of a sandbox, on any machine: only strict does.
  */
 
 import { describe, expect, it } from "vitest";
@@ -102,12 +108,21 @@ describe("what mesh_sprout says of the fence its node declared", () => {
 		expect(answer.details).toMatchObject({ sprouted: { fence: "strict" } });
 	});
 
-	it("says a lane nobody asked a fence for runs in the agent fence its node declared", async () => {
+	it("says the agent fence its node declared names a launcher and its doors, and no sandbox round its commands", async () => {
 		const { answer } = await asked({ words: "tea" }, sprouted("fence"));
 
 		expect(said(answer)).toMatch(
-			/Its node declared the agent fence for its start, not the strict one/u,
+			/Its node declared the agent fence for its start, not the strict one\. That word names the launcher its start ran in and the doors that launcher opens, and says nothing of whether its session's own commands run in a sandbox: only the strict fence says that\. Give it no stranger's text to read, build or run\.$/u,
 		);
+	});
+
+	it("says no fence its node declared plainly, with no launcher's word", async () => {
+		const { answer } = await asked({ words: "tea" }, sprouted("none"));
+
+		expect(said(answer)).toMatch(
+			/Its node declared no fence for its start, not the strict one: give it no stranger's text to read, build or run\.$/u,
+		);
+		expect(said(answer)).not.toMatch(/launcher/u);
 	});
 
 	it.each([

@@ -1,5 +1,5 @@
-//! The tests of a room's stops folder: the records of the stops the
-//! person said, kept and dropped by the room's node at the word of
+//! The tests of an agents' machine's stops folder: the records of the stops
+//! the person said, kept and dropped by the machine's node at the word of
 //! the machine that made it and of nobody else.
 //!
 //! A lead's line, 10 December 2026: a stop the person said where they

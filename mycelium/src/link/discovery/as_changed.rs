@@ -31,7 +31,7 @@ fn written(dir: &Path, said: &str) {
 fn followed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
     Filed {
         listed: Vec::new(),
-        file: Some(dir.join("vias")),
+        file: vec![dir.join("vias")],
         ssh_file: None,
         every: AN_HOUR,
     }
@@ -162,5 +162,62 @@ async fn a_read_a_change_wakes_dials_no_last_line_without_its_newline() {
          two reads a change woke found the last line the same with no newline, and a \
          dial of it for them would come ahead of heron's, where only two reads by the \
          clock settle it"
+    );
+}
+
+/// Writes `said` aside and moves it in whole as the file `named`
+/// in `dir`.
+fn laid(dir: &Path, named: &str, said: &str) {
+    let aside = dir.join(format!("{named}.new"));
+    std::fs::write(&aside, said).expect("written");
+    std::fs::rename(&aside, dir.join(named)).expect("moved in");
+}
+
+// Two files of programs are followed as one: a line both come to
+// name is dialled once, for the file that named it first, and its
+// link goes on for as long as either names it, ending once neither
+// does. So a file a node writes itself may name a machine ahead of
+// the file another writer keeps, and that writer's line, come
+// later, lays no second link to it.
+#[tokio::test]
+async fn a_line_two_files_of_programs_name_is_dialled_once_and_ends_with_the_last() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    laid(dir.path(), "vias", "moorage-link:tern\n");
+    laid(dir.path(), "started", "moorage-link:osprey\n");
+    let files = vec![dir.path().join("vias"), dir.path().join("started")];
+    let (sender, mut found) = mpsc::unbounded_channel();
+    let (reading, every) = (super::Reading::Programs, Duration::from_millis(10));
+    super::follow(files, reading, every, super::Dialled::default(), sender);
+    let (first, _) = next(&mut found, "tern, the first file's line").await;
+    let (second, osprey) = next(&mut found, "osprey, the second file's line").await;
+
+    laid(
+        dir.path(),
+        "vias",
+        "moorage-link:tern\nmoorage-link:osprey\nmoorage-link:gull\n",
+    );
+    let (third, _) = next(&mut found, "gull, added beside a line named already").await;
+    assert_eq!(
+        (first.as_str(), second.as_str(), third.as_str()),
+        (
+            "moorage-link tern",
+            "moorage-link osprey",
+            "moorage-link gull"
+        ),
+        "osprey, which both files name now, is dialled once"
+    );
+
+    laid(dir.path(), "started", "");
+    let ended = tokio::time::timeout(Duration::from_millis(500), osprey.unnamed()).await;
+    assert!(
+        ended.is_err(),
+        "the file that dialled osprey names it no longer and the other does: its link goes on"
+    );
+
+    laid(dir.path(), "vias", "moorage-link:tern\nmoorage-link:gull\n");
+    let ended = tokio::time::timeout(PATIENCE, osprey.unnamed()).await;
+    assert!(
+        ended.is_ok(),
+        "neither file names osprey, and its link didn't end in {PATIENCE:?}"
     );
 }

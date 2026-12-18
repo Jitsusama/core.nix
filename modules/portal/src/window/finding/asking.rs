@@ -84,11 +84,13 @@ pub(in crate::window) struct Answers(Vec<Kept>);
 
 impl Answers {
     /// Keeps `asked` as answered at `now`, where it is a session's
-    /// own question: a look's pick is answered among the looks,
-    /// and nothing asks of one here. Those kept their time are let
-    /// go first, so none takes a place it has no use of.
+    /// own question or a to-do he said is done, which is listed
+    /// no more while it is kept (levels.rs): a look's pick is
+    /// answered among the looks, and nothing asks of one here.
+    /// Those kept their time are let go first, so none takes a
+    /// place it has no use of.
     pub(super) fn keeps(&mut self, asked: &Look, now: i64) {
-        if asked.kind != Kind::Asked {
+        if !matches!(asked.kind, Kind::Asked | Kind::ToDo) {
             return;
         }
         self.0.retain(|kept| kept.stands(now));
@@ -104,7 +106,7 @@ impl Answers {
 
     /// Whether `asked` is a question he answered, as he read it,
     /// and is kept so still at `now`.
-    fn holds(&self, asked: &Look, now: i64) -> bool {
+    pub(super) fn holds(&self, asked: &Look, now: i64) -> bool {
         let read = answer::read(asked);
         let same = |kept: &&Kept| kept.read == read;
         self.0.iter().filter(same).any(|kept| kept.stands(now))

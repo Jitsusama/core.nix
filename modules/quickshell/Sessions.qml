@@ -8157,10 +8157,11 @@ Singleton {
     // `session` stands again for, if it does for one not weighed yet
     // (WantTurns.js's letGo and letRow): true where one was, whose bell
     // is then all the bell that thing has at this look. Once for each
-    // answer let go, kept in the file, and one bell for its row, which
-    // an answer turned back on that row has had already. A bell that
-    // ask had by itself is no bell of this: it rang before he answered,
-    // and what he is told of here came after.
+    // answer let go, kept in the file: a newer answer to the same row,
+    // let go in its turn, rings too, whatever that row rang for before,
+    // and one no newer than one weighed there rings for nothing. A bell
+    // that ask had by itself is no bell of this: it rang before he
+    // answered, and what he is told of here came after.
     function letWeighed(session, thing, shows) {
         const name = WantTurns.letRow(session.address, thing);
         if (name === "" || turnRows[name] !== undefined)
@@ -8175,7 +8176,7 @@ Singleton {
             : { met: false, pairs: turnsPaired };
         turnsPaired = pair.pairs;
         const what = pair.met ? "paired"
-            : WantTurns.weighed(turnRows[row] ?? 0, null, false, shows);
+            : WantTurns.letCame(WantTurns.letNewer(turnRows, row, gone.at), shows);
         turnsKeep(WantTurns.weighedAt(
             pair.met ? turnRows : WantTurns.again(turnRows, row, 1), [name]));
         turnCounts = WantTurns.letTallied(turnCounts, what, gone.by);
@@ -8435,6 +8436,40 @@ Singleton {
         }
         return by;
     }
+    // How many asks have gone by the bell that had not before: `told`
+    // is written in place, so what reads it is asked again by this.
+    property int wentBy: 0
+    // The sessions, by address in capitals, an ask of whose he has had
+    // while it stands: one that went by the bell since this shell
+    // began, rung or held from ringing as one shown before him, come
+    // up from beneath one that rang or said again by a start is, or
+    // one he put off. For You asks it of a session whose end hold it
+    // holds back: that to-do rises with no notice of its own only
+    // where its session's ask was the hold's one notice
+    // (WaitingOnYou.qml's hush; VV0WMB, 2026-12-17: "where the
+    // session's `Needs you:` ask rang for it, that was the bell").
+    // An ask that stood before the shell began rang for nothing here
+    // and nothing kept says it rang in a shell before, so its session
+    // is none of these: where it can't be told whether the ask rang,
+    // the hold's own notice rings.
+    readonly property string wantsNoticed: {
+        void wentBy;
+        return Object.keys(wants).filter(address => WantsLeft.everyAsked(wants[address])
+            .some(one => wantHad(address, one))).sort().join(" ");
+    }
+    function wantHad(address, one) {
+        if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one, wants[address]))
+            return true;
+        // Gone by the bell as the bell itself asks it (onStoppedChanged),
+        // and not as one that stood before the shell with nothing
+        // raised over it since.
+        const raising = WantRaisings.wantTold(address, one);
+        const went = told[String(one.known ?? "")] === true
+            || (raising !== "" && told[raising] === true)
+            || WantRaisings.wantWent(raisings, address, one);
+        return went && (!(Date.parse(one.since ?? "") < began)
+            || WantRaisings.wantOver(raisings, address, one));
+    }
     onWantsChanged: {
         let heard = raisings;
         let standing = [];
@@ -8561,6 +8596,10 @@ Singleton {
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;
+                // Counted here, before an answer turned back is weighed:
+                // that one too has gone by the bell from now.
+                if (!was)
+                    wentBy += 1;
                 // An answer of his to it that its session turned back is
                 // weighed first: it is the ask he answered, said again
                 // or raised anew, and has the one bell (answerTurned).
@@ -8616,7 +8655,15 @@ Singleton {
                     continue;
                 }
                 rung = WantRaisings.wantKeptBy(session.address, thing);
-                root.sounds(session, thing);
+                // One that sounds, its sum gone by the bell under another
+                // want before, is a pain of the bell's own, said in fixed
+                // words for the machine's count (WantMoves.js's pain).
+                root.sounds(session, thing, bell => {
+                    const pain = bell === "rung"
+                        ? WantMoves.pain(before, session.address, under) : "";
+                    if (pain !== "")
+                        console.info(WantMoves.painSaid(pain));
+                });
             }
         }
         rungStood = rung !== "" && stopped.some(session => key(session) === rung);
@@ -8641,6 +8688,9 @@ Singleton {
         const said = bell => {
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // Kept beside its want, so a later bell for the same act
+            // under another want is told as the pain it is.
+            raisings = WantMoves.sounded(raisings, session.address, thing, bell);
             if (heard)
                 heard(bell);
         };

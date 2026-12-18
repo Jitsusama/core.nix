@@ -1,4 +1,4 @@
-//! The room a carry goes to, asked before the seat is told anything.
+//! The machine a carry goes to, asked before the session is told anything.
 //!
 //! On 10 December 2026 a seat was carried from one room to a room
 //! beside it whose launcher took no arrival: the seat ended where it

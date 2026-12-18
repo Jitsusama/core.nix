@@ -149,7 +149,8 @@ impl Starters {
     /// same of every such hold: a cell that isn't the starter is told
     /// nothing of who claims this one.
     /// `by_book` says no session shows the hold there, so where it is
-    /// said to be is where the book says it was started.
+    /// said to be is where the book says it was started, and the cell
+    /// is sent to no session of it: there is none it could tell.
     #[must_use]
     pub fn names_another(
         &self,
@@ -162,14 +163,14 @@ impl Starters {
             None => "names no starter of it".to_owned(),
         };
         let stands = if by_book {
-            format!("This node's book says {held} was started on {machine}, and {named}")
+            format!("This node's book says {held} was started on {machine}, and {named}: ")
         } else {
-            format!("{held} is held on {machine}, and this node's book {named}")
+            format!(
+                "{held} is held on {machine}, and this node's book {named}: tell its session \
+                 to end its own, or "
+            )
         };
-        format!(
-            "{stands}: tell its session to end its own, or end the hypha, whose end ends its \
-             holds; the person ends it too"
-        )
+        format!("{stands}end the hypha, whose end ends its holds; the person ends it too")
     }
 }
 

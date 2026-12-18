@@ -34,8 +34,9 @@
  * It needs of the fence an act runs in: `git` and `gh` on its path
  * with this machine's sign-in to the host, the host's API and its
  * git address in reach; a temporary folder, where the bundle is
- * unpacked and which is removed; and the review state folder, to
- * write, where every pass and refusal is a line.
+ * unpacked and which is removed; and the folder `for-machines` in
+ * the review state folder, to write, where every pass and refusal is
+ * a line. It writes nothing else there.
  *
  * It ends 0 with its answer; 3 where its words, the page, the line or
  * the bundle are in no shape it reads; 4 where the host holds another

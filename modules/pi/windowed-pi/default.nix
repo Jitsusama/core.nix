@@ -23,9 +23,16 @@ let
     ../host-patches/pi-host-extension-cache-keyed-shared.patch
     ../host-patches/pi-host-extension-modules-keyed-shared.patch
   ];
+  # The host's patch of how pi takes a provider's handoff to another model
+  # after output began, which a windowed session's replies ended in an
+  # error for as a host's did. It stays the host's file for the reason the
+  # loader's do: one answer to a handoff, whichever build a turn runs on.
+  handoffPatches = [
+    ../host-patches/pi-host-takes-a-mid-output-handoff.patch
+  ];
 in
 pkgs.pi-coding-agent.overrideAttrs (old: {
-  patches = (old.patches or [ ]) ++ windowedPatches ++ loaderPatches;
+  patches = (old.patches or [ ]) ++ windowedPatches ++ loaderPatches ++ handoffPatches;
   patchFlags = [
     "-p1"
     "--fuzz=0"

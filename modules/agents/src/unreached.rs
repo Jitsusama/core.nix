@@ -28,6 +28,16 @@
 //! was refused is counted from the daemon and not from a shell's
 //! reports. One the node never answered says that it may have gone,
 //! since the keep takes it as gone and hands it no more ([`gave`]).
+//!
+//! Not so an answer to a session this machine only hears of
+//! (wants/relayed.rs). Its pick goes by the node's interface, where
+//! a pick handed nowhere is `unreached` whatever stood in its way,
+//! and `refused` is the sentence of the node that was to pass it on,
+//! saying where he answers instead. So only `unreached` keeps such a
+//! pick ([`why_from_afar`]), and `refused` is said to him as it
+//! came, at the press and where a pick kept is handed again
+//! ([`gave_afar`]): told «kept» of a pick another machine's node had
+//! turned back, he waited on an answer that was going nowhere.
 
 use std::sync::mpsc;
 
@@ -38,6 +48,7 @@ use crate::by_page;
 use crate::sources::Heard;
 use crate::wants::Wants;
 use crate::wants::kept::{Gave, quoted, said_why};
+use crate::wants::relayed;
 
 /// The code a steer the node understood and wouldn't hand on is
 /// refused under, by the node's interface and by the daemon speaking
@@ -57,6 +68,28 @@ pub fn why(answered: &Value) -> Option<&str> {
     let error = answered.get("error")?;
     let code = &error["code"];
     (code == REFUSED || code == UNREACHED).then(|| error["message"].as_str().unwrap_or(""))
+}
+
+/// [`why`] of an answer to a session this machine only hears of:
+/// only where the node handed it nowhere, under the interface's code
+/// for that. Its `refused` is another node's sentence, and final.
+#[must_use]
+pub fn why_from_afar(answered: &Value) -> Option<&str> {
+    let error = answered.get("error")?;
+    (error["code"] == UNREACHED).then(|| error["message"].as_str().unwrap_or(""))
+}
+
+/// [`gave`] of an answer kept for a session this machine only hears
+/// of: refused under the interface's code for a refusal, it is let
+/// go at that first one, in the node's sentence, since under that
+/// code nothing of reach is in doubt.
+#[must_use]
+pub fn gave_afar(answered: &Value) -> Gave {
+    let error = &answered["error"];
+    if error["code"] == REFUSED {
+        return Gave::Refused(error["message"].as_str().unwrap_or("").to_owned());
+    }
+    gave(answered)
 }
 
 /// How handing the node an answer kept went, as the node `answered`
@@ -130,6 +163,11 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// then says of that talk marks the want (wants/kept/turned.rs).
 /// Only the node's taking tells it, never a send alone: one the
 /// node never answered may have gone, which is no word that it did.
+///
+/// An answer to a session this machine only hears of is kept only
+/// where the node handed it nowhere ([`why_from_afar`]), and the
+/// journal says which of the node's answers its press met
+/// (wants/relayed.rs's `met`).
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -138,9 +176,19 @@ pub fn kept(
     (now, surface): (u128, Option<&str>),
     told: &mpsc::Sender<Heard>,
 ) -> Value {
-    let held =
-        why(&answered).and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
+    let afar = wants.relayed_from(asked);
+    let for_reach = match &afar {
+        Some(_) => why_from_afar(&answered),
+        None => why(&answered),
+    };
+    let held = for_reach.and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
+    let met = |answered: &Value| {
+        if let (Some(on), Ok(to)) = (&afar, asked_by("answer", &asked["address"])) {
+            eprintln!("{}", relayed::met(&to, on, answered));
+        }
+    };
     let Some((why, (address, mut answer))) = held else {
+        met(&answered);
         let took = answered.get("error").is_none();
         let told_of = took.then(|| wants.answer_told(asked, now)).flatten();
         if let Some((address, answer)) = told_of
@@ -158,7 +206,9 @@ pub fn kept(
     let at = i64::try_from(now).unwrap_or(0);
     let answer = by_page::kept_as(answer, surface);
     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
-    json!({"kept": address})
+    let kept = json!({"kept": address});
+    met(&kept);
+    kept
 }
 
 #[cfg(test)]
@@ -199,6 +249,45 @@ mod tests {
             why(&json!({"steered": {"machine": "skiff"}})),
             None,
             "an answer the node took was read as refused"
+        );
+    }
+
+    /// Of a pick for a session this machine only hears of, only the
+    /// node's word that it handed the pick nowhere says reach: its
+    /// `refused` is the sentence of the node that was to pass the
+    /// pick on, which is final. So that one keeps no pick at the
+    /// press, and ends the keep of one handed again at once, where a
+    /// session linked from here is given a run of refusals first.
+    #[test]
+    fn only_a_pick_handed_nowhere_is_kept_for_a_session_only_heard_of() {
+        let back = "SKIFF asks an approval, and osprey passes a yes on from no other machine: \
+                    approve on kestrel";
+        let out = "kestrel is out of reach, so SKIFF can't be told now";
+        assert_eq!(
+            (
+                why_from_afar(&refused("refused", back)),
+                why_from_afar(&refused("unreached", out)),
+                why_from_afar(&json!({"steered": {"machine": "kestrel"}})),
+            ),
+            (None, Some(out), None),
+            "what keeps a pick for a session only heard of, as (another node's refusal, \
+             one handed nowhere, one taken)"
+        );
+        assert_eq!(
+            [
+                gave_afar(&refused("refused", back)),
+                gave_afar(&refused("unreached", out)),
+                gave_afar(&json!({"steered": {"machine": "kestrel"}})),
+                gave_afar(&refused("unanswered", out)),
+            ],
+            [
+                Gave::Refused(back.to_owned()),
+                Gave::Missed(out.to_owned()),
+                Gave::Took,
+                Gave::Took,
+            ],
+            "how a pick kept for a session only heard of went as it was handed again, as \
+             (refused by another node, handed nowhere, taken, never answered)"
         );
     }
 

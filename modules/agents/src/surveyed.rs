@@ -24,7 +24,7 @@ use crate::ready::Made;
 use crate::realm::Realm;
 use crate::rent::{self, Rent};
 use crate::session::Session;
-use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, NO_USAGE, SpendSeen, Survey};
 use crate::{
     causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
     node_cost, signs, spend_spans,
@@ -163,6 +163,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
             machine: cell.session.machine(),
             standing: cell.stands,
             trees: (cell.session.presence()).map_or(NO_TREES, |presence| &presence["trees"]),
+            usage: (cell.session.presence()).map_or(NO_USAGE, |presence| &presence["usage"]),
         })
         .collect();
     let held = realm.cells().iter();
@@ -1637,6 +1638,9 @@ mod tests {
         });
         let by_key = json!({"hold": true, "findings": [], "sessionsOver": {}});
         let unread = json!([{"said": "\u{2026}"}]);
+        // The network's TIDE01 says what its own calls cost today, which
+        // stands as a floor wherever the watch says nothing of it.
+        let floor = json!([{"said": "about $6.42+ today"}]);
         // A hold that doesn't say it rents nothing says nothing of which
         // machines are rented, so his own isn't ruled out: its rent is
         // the figure unread there, a word of rent's own.
@@ -1681,13 +1685,14 @@ mod tests {
             inputs.spend = Some(spend.clone());
             assert_eq!(
                 sides(&inputs),
-                [unread.clone(), (*machines).clone()],
-                "a watch on hold read no day, so none would be a figure made up"
+                [floor.clone(), (*machines).clone()],
+                "a watch on hold read no day, so none would be a figure made up: the \
+                 network says what its one cell's harness does, as a floor"
             );
         }
         for (spend, why) in &unseen {
             inputs.spend.clone_from(spend);
-            assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
+            assert_eq!(sides(&inputs), [floor.clone(), unread.clone()], "{why}");
         }
         let held = held.into_iter().map(|(spend, _)| (Some(spend), ""));
         let unseen: Vec<_> = held.chain(unseen).collect();
@@ -2206,10 +2211,10 @@ mod tests {
         // Shared, rent that is no reading of now is no word either: its
         // unread fact and spend-watch's notes would say what is rented.
         // Unshared with no rent, AI Spend's own amounts still stand;
-        // a hold read no day, so it has none to say.
+        // a hold read no day, so only a cell's own floor is said.
         let cases = [
             ("absent", &absent, true),
-            ("on hold and renting nothing", &held_bare, false),
+            ("on hold and renting nothing", &held_bare, true),
             ("shared", &shared, false),
             ("shared and stale", &shared_stale, false),
             ("shared and on hold", &shared_on_hold, false),

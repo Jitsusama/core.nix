@@ -238,7 +238,7 @@ mod starts_of;
 mod stopping;
 use stopping::Stops;
 mod stops;
-mod stops_starts;
+pub mod stops_starts;
 mod stuck;
 mod team;
 mod teams_made;
@@ -3675,14 +3675,13 @@ impl Hurried {
     /// A way to a machine that never came up is dialled once at a
     /// hurry, and after it waits what it had, or [`REDIAL_MOST`]
     /// where that is longer, doubling again from there. Most such
-    /// are gone for good, a room whose login ran out or that was
-    /// taken down, and waits started over would dial each nine
-    /// times in the quarter of an hour after every move. But a
-    /// node started off the network has every way so, its waits
-    /// grown to ten minutes, and must not leave its machines that
-    /// long once its network comes. So under a flap that goes on,
-    /// one whose waits have grown to ten minutes is dialled six
-    /// times in the ten minutes from its first hurry where the
+    /// are gone for good, an agents' machine whose login ran out or that
+    /// was taken down, and waits started over would dial each nine times in
+    /// the quarter of an hour after every move. But a node started off the
+    /// network has every way so, its waits grown to ten minutes, and must
+    /// not leave its machines that long once its network comes. So under a
+    /// flap that goes on, one whose waits have grown to ten minutes is
+    /// dialled six times in the ten minutes from its first hurry where the
     /// moves come seconds apart, and nine where they come some
     /// two hundred seconds apart and each hurry has its waits of
     /// a minute and two in full, where its waits alone dial it
@@ -3943,22 +3942,20 @@ async fn rested(
 /// an end in a process of its own serves here, or a way of this
 /// node's that never keeps its machine's name; and where the way
 /// that looks keeps no name itself, any other way of this node's to
-/// the room, since such a way gave way to none. Whichever, a link
-/// here carries the room, and a dial would only take it over. The
-/// claim is
+/// the machine, since such a way gave way to none. Whichever, a link here
+/// carries the machine, and a dial would only take it over. The claim is
 /// looked at by taking it, and let go at once where it was free.
 ///
-/// Whether the room is one beside ([`beside`]) is read the once,
-/// before the first look: it measures this machine and reads each
-/// machine's record, which a look each second for as long as a pair
-/// stands would do on the node's one thread, and one read that failed
-/// would end a rest over a link nothing was wrong with. A way that
-/// knows no machine yet rests on none, as each does when its node
-/// starts, so its first dial may take the other's link over the once,
-/// as that room's does this one's when it comes again; a claim that
-/// can't be looked at rests nothing, said where it ends a rest; and
-/// only a room beside is rested on, never its room or the maker this
-/// machine keeps.
+/// Whether the machine is one beside ([`beside`]) is read the once, before
+/// the first look: it measures this machine and reads each machine's
+/// record, which a look each second for as long as a pair stands would do
+/// on the node's one thread, and one read that failed would end a rest over
+/// a link nothing was wrong with. A way that knows no machine yet rests on
+/// none, as each does when its node starts, so its first dial may take the
+/// other's link over the once, as that machine's does this one's when it
+/// comes again; a claim that can't be looked at rests nothing, said where
+/// it ends a rest; and only a machine beside is rested on, never its
+/// machine or the maker this machine keeps.
 ///
 /// The room is the one the way keeps the name of
 /// ([`Dial::machine`]) or, of a way that keeps none, as the node's
@@ -4014,14 +4011,14 @@ async fn resting_on_its_dial(
     resting
 }
 
-/// Whether `name` is a room beside this machine, as far as this node
-/// holds: one it was given and didn't make, no worker of its own by
-/// its way in, that said it declares itself a worker as this machine
-/// does, and that the record of which machine made this one, which
-/// must be read, doesn't name. So a maker's dial of its room and a
-/// room's of the maker it keeps are never this, nor is a machine yet
-/// to say what it declares, or any where that record can't be read
-/// or this node keeps no folder it would stand in.
+/// Whether `name` is a machine beside this one, as far as this node holds:
+/// one it was given and didn't make, no worker of its own by its way in,
+/// that said it declares itself a worker as this machine does, and that the
+/// record of which machine made this one, which must be read, doesn't name.
+/// So a maker's dial of its machine and an agents' machine's of the maker
+/// it keeps are never this, nor is a machine yet to say what it declares,
+/// or any where that record can't be read or this node keeps no folder it
+/// would stand in.
 ///
 /// The record needn't have been laid as this machine was made, nor
 /// name any machine. It had to once, and the rooms of a pool whose
@@ -8718,13 +8715,12 @@ fn needs_its_folder(
 /// Every start naming a folder its machine hasn't is to be refused so,
 /// whatever machine it is. Two callers still lean on home, and each is
 /// left it until it names none: a start begun under its asker's own
-/// home, as a harness's spawn to a machine that is no room, and the
-/// person's own in no fence, as their launcher's start of a session on
-/// a machine. And a session brought back is held to none it didn't
-/// name itself, for good: a resume that isn't strict carries the
-/// folder a node pinned as where it ran ([`Shared::reopen_there`],
-/// [`read_as_asked`]), and a rescue that is refused leaves its seat
-/// closed.
+/// home, as a harness's spawn to a machine that is no agents' machine, and
+/// the person's own in no fence, as their launcher's start of a session on
+/// a machine. And a session brought back is held to none it didn't name
+/// itself, for good: a resume that isn't strict carries the folder a node
+/// pinned as where it ran ([`Shared::reopen_there`], [`read_as_asked`]),
+/// and a rescue that is refused leaves its session closed.
 fn needs_here(needs: start::Needs, (cuts, held): (bool, bool), command: &[String]) -> start::Needs {
     match needs {
         start::Needs::ItsFolder if cuts => start::Needs::Nothing,
@@ -9286,7 +9282,7 @@ fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
         more => format!(" and {more} more"),
     };
     let (count, named) = (ids.len(), named.join(", "));
-    format!("{count} sessions there claim it ({named}{more})")
+    format!("{count} sessions claim it ({named}{more})")
 }
 
 /// `session`, which names a hold, named as `line`, what this node's
@@ -10338,25 +10334,24 @@ impl<S: Store> Shared<S> {
         self.returns_read(true);
         let waiting = self.waiting_here(now);
         // A lane here ends from here; one elsewhere only where this book
-        // started it there, as its machine's own book then takes the end
-        // ([`Self::end_start`]). The hold one elsewhere is held as is
+        // names a starter of it there and one session claims it, as an
+        // end asked here is judged ([`Self::end_on`]), since its machine's
+        // own book then takes the end ([`Self::end_start`]), whatever
+        // starter that machine names. The hold one elsewhere is held as is
         // its machine's word: where something of a hold here bears it,
         // or what is held here can't be looked at, this node can't tell
         // it from a hold of its own, which an end by it would end where
         // one lives ([`Self::end`]). What such an end passes by is
         // counted all the same, as it is of a start answered so
         // ([`Self::held_there`]), so the id goes unsaid.
+        let booked = self.starts.starters().but_shared(claims(&sessions));
         let door = |lane: &Session| {
             if lane.machine == self.machine {
                 return idle::Door::ByItsHold;
             }
             let held = lane.held.as_deref().unwrap_or_default();
             match hold::lies(&self.held, held) {
-                Ok(false)
-                    if self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str()) =>
-                {
-                    idle::Door::ByItsHold
-                }
+                Ok(false) if booked.of(&lane.machine, held).is_some() => idle::Door::ByItsHold,
                 Ok(false) => idle::Door::Itself,
                 Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
             }
@@ -13824,6 +13819,8 @@ impl<S: Store> Shared<S> {
 
     /// What [`Self::answer`] says of a lend, which is answered elsewhere.
     const LEND_BY: &str = "a lend is answered by `lend`";
+    /// What it says of a session's entries asked over a link, as that is.
+    const ASKED_BY: &str = "a session's entries asked over a link are answered by `entries::Asked`";
 
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
@@ -13860,9 +13857,7 @@ impl<S: Store> Shared<S> {
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
-                "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
-            ),
+            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(Self::ASKED_BY.into()),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
@@ -14390,10 +14385,10 @@ impl<S: Store> Shared<S> {
     /// is held as one where it declares itself one, and where what it
     /// declares stands and can't be read, which may be a worker's;
     /// only a declaration that isn't there holds nothing. Any other
-    /// machine such a node reaches may be a room beside it, which
-    /// takes a build of mycelium this one's node asks it
-    /// ([`crate::take::passed`]). A room that hears a take's word
-    /// `passed` tells the node's own passing from a take a process
+    /// machine such a node reaches may be a machine beside it, which takes
+    /// a build of mycelium this one's node asks it
+    /// ([`crate::take::passed`]). An agents' machine that hears a take's
+    /// word `passed` tells the node's own passing from a take a process
     /// asked at its socket, and refuses the second; one on a build
     /// older than the word can't, so this holds beside the word. It
     /// goes by
@@ -15307,36 +15302,35 @@ impl<S: Store> Shared<S> {
     /// gives: a room that refuses leaves the seat running where it
     /// was (the steward's bar of 9 December 2026).
     ///
-    /// A room is a machine that keeps a record of the one that made
-    /// it ([`Places::maker`]). A room beside it is one that machine
-    /// named so ([`Places::sibling_named`]), and neither this machine
-    /// nor its maker: a carry home is told and carried as it was. The
-    /// seat is carried in the quest the quests' record holds it in,
-    /// its quest's own trees with it; where no record holds it in
-    /// one, as on a room, whose node serves none, in the quest it
-    /// says it runs, with its own work alone: the carry that tells it
-    /// found it by that same word. A quest with another session
-    /// standing here is left to the carry that tells them, since only
-    /// that carry knows which it told. A seat told again is carried
-    /// on again, as one an orchestrator orders twice is: each carry
-    /// holds the seat's done file while it goes on with it, and a
-    /// tell that counted on an earlier carry would leave the seat
-    /// ended in the handover where that one had failed and run it
-    /// here again. Where it isn't carried on for a room beside, the
-    /// log says why, once in a while for a seat and a cause
+    /// An agents' machine is a machine that keeps a record of the one that
+    /// made it ([`Places::maker`]). A machine beside it is one that machine
+    /// named so ([`Places::sibling_named`]), and neither this machine nor
+    /// its maker: a carry home is told and carried as it was. The session
+    /// is carried in the quest the quests' record holds it in, its quest's
+    /// own trees with it; where no record holds it in one, as on an agents'
+    /// machine, whose node serves none, in the quest it says it runs, with
+    /// its own work alone: the carry that tells it found it by that same
+    /// word. A quest with another session standing here is left to the
+    /// carry that tells them, since only that carry knows which it told. A
+    /// session told again is carried on again, as one an orchestrator
+    /// orders twice is: each carry holds the session's done file while it
+    /// goes on with it, and a tell that counted on an earlier carry would
+    /// leave the session ended in the handover where that one had failed
+    /// and run it here again. Where it isn't carried on for a machine
+    /// beside, the log says why, once in a while for a session and a cause
     /// ([`Self::beside_left_said`]), and its steps run where it was
     /// asked, as before.
     ///
     /// # Errors
     ///
-    /// Where whether it goes to a room beside this one can't be read
-    /// ([`Self::is_a_machine_beside`]), saying what couldn't be: its
-    /// steps ran where it was asked then, held to nothing the room
-    /// declares, so the seat is told nothing. And where it goes to
-    /// a room beside that doesn't declare that its launcher makes
-    /// an arrival a session ([`Self::arrives_beside`]), whether
-    /// this node would carry it on or leave it to its steps: either
-    /// way the seat would end here and start nowhere.
+    /// Where whether it goes to a machine beside this one can't be read
+    /// ([`Self::is_a_machine_beside`]), saying what couldn't be: its steps
+    /// ran where it was asked then, held to nothing the machine declares,
+    /// so the session is told nothing. And where it goes to a machine
+    /// beside that doesn't declare that its launcher makes an arrival a
+    /// session ([`Self::arrives_beside`]), whether this node would carry it
+    /// on or leave it to its steps: either way the session would end here
+    /// and start nowhere.
     async fn carries_beside(
         &self,
         steer: &Steer,
@@ -15529,13 +15523,9 @@ impl<S: Store> Shared<S> {
                     ender = format!("{address}, whose start it is");
                 }
             }
-            let id = held.to_owned();
-            // Who asked is kept beside how the hold ends.
-            let ends = move || end_asked(&folder, &id, &asker, own);
-            let ending = tokio::task::spawn_blocking(ends)
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| format!("{held} didn't end: {error}"))?;
+            // Who asked is kept beside how the hold ends, and its
+            // starter's end asks its session for its own words first.
+            let ending = self.ended_asked(folder, held, asker, own).await?;
             said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),
@@ -30632,13 +30622,14 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let carried = standing_as(
+        let mut carried = standing_as(
             "s-kestrel",
             "STAND1",
             P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
+        carried["addresses"] = json!(["STAND1", "KESTRL"]);
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 

@@ -168,8 +168,8 @@ describe("a checkout's repository key", () => {
 			],
 			["git@github.com:Jitsusama/core.nix.git", "github:Jitsusama/core.nix"],
 			[
-				"https://delta.example.io/quay/world.git",
-				"delta.example.io:quay/world",
+				"https://delta.example.io/quay/wharf.git",
+				"delta.example.io:quay/wharf",
 			],
 			[
 				"https://x-access-token:secret@github.com/Jitsusama/mycelium.git",
