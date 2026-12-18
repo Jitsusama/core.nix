@@ -7781,6 +7781,14 @@ onLinux {
         opening: roads:
         lib.any (check: !check.assertion && lib.hasPrefix opening check.message)
           (named { readers.runs.roads = roads; }).assertions;
+      opensUnnamed =
+        settings:
+        lib.any (
+          check:
+          !check.assertion
+          && lib.hasInfix "and jitsusama.mycelium.readers.runs.roads names no road by that word" check.message
+        ) (named settings).assertions;
+      unread = home: lib.any (lib.hasInfix "which this machine doesn't run") home.warnings;
       refusesWord =
         word:
         refuses "jitsusama.mycelium.readers.runs.roads names a word no table takes" {
@@ -7848,6 +7856,23 @@ onLinux {
         "a reader of a source no folder's moving starts has a path unit" =
           !((refsReading.systemd.user.paths or { }) ? sense-reader-refs)
           && !((typedReading.systemd.user.paths or { }) ? sense-reader-typed);
+        "the rounds a folder's moving starts are held to systemd's count of starts, which stops the path unit at the sixth in ten seconds, or a reader's that no folder starts aren't" =
+          (round.Unit.StartLimitIntervalSec or null) == 0
+          && !(refsReading.systemd.user.services.sense-reader-refs.Unit ? StartLimitIntervalSec)
+          && !(typedReading.systemd.user.services.sense-reader-typed.Unit ? StartLimitIntervalSec);
+        "one that opens a run to a fenced cell alone, or to one in no fence alone, has no reader" =
+          hasReader (named (road // { senses.fenced = [ "runs/hand" ]; }))
+          && hasReader (named (road // { senses.unfenced = [ "runs/hand/a-run" ]; }));
+        "a row of a word no road is named by isn't refused, or one of a source the machine says itself is" =
+          opensUnnamed (road // { senses.open = [ "runs/laid" ]; })
+          && opensUnnamed { senses.unfenced = [ "runs/hand" ]; }
+          && !opensUnnamed (road // { senses.open = [ "runs/hand" ]; })
+          && !opensUnnamed {
+            senses.open = [ "runs/hand" ];
+            senses.sources.runs = said [ "hand" ];
+          };
+        "a Mac that opens a run isn't warned that nothing reads it, or a machine with a reader is" =
+          unread onMac && !unread runsReading && !unread (mac (both // road));
         "a sound machine is refused or warned" =
           lib.all (check: check.assertion) runsReading.assertions
           && lib.all (check: check.assertion) two.assertions
