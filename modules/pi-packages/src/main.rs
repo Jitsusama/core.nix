@@ -21,6 +21,7 @@ use pi_packages::crossing::{self, Crossing};
 use pi_packages::environment;
 use pi_packages::follows::{self, Names};
 use pi_packages::hold::{self, Hold};
+use pi_packages::moves::{self, Move};
 use pi_packages::run::{self, Done, Outcome, Pace};
 use pi_packages::version::Place;
 
@@ -195,6 +196,13 @@ fn last_crossing(name: &str, last: &Crossing) -> (String, Value) {
     (crossing::told(name, &last.cut(SHORT), &at), fact)
 }
 
+/// What status says of the last thing that became of a package's swaps,
+/// and the same as facts.
+fn last_move(name: &str, last: &Move) -> (String, Value) {
+    let at = terminal_kit::time::rfc3339(i64::try_from(last.at).unwrap_or(i64::MAX));
+    (last.told(name, &at, short), last.fact(&at))
+}
+
 /// How long a hold lasts, as a person reads it.
 fn how_long(now: SystemTime, hold: &Hold) -> String {
     hold.until.map_or_else(
@@ -321,7 +329,50 @@ fn outcome_lines(
             "{name}: {} not swapped in, current left as it was: {why}",
             short(commit)
         ),
+        Done::Waits {
+            commit,
+            why,
+            restarts,
+        } => format!(
+            "{name}: {} is built and waits, {}: {why}",
+            short(commit),
+            if *restarts {
+                "since its swap restarts what its person meets"
+            } else {
+                "though its swap restarts nothing"
+            }
+        ),
+        Done::TurnedBack { commit, to, why } => format!(
+            "{name}: moved to {} and turned back to {}, which no update takes again \
+             until one names it: {why}",
+            short(commit),
+            short(to)
+        ),
+        Done::KeptFrom {
+            commit,
+            turned,
+            why,
+        } => format!(
+            "{name}: stays at {}, since {} was turned back: {why}; \
+             `pi-packages update --now --at {name}={turned}` takes it again",
+            short(commit),
+            short(turned)
+        ),
+        Done::Unread { from, to, why } => format!(
+            "{name}: moved from {} to {}, and how it went wasn't read: {why}",
+            short(from),
+            short(to)
+        ),
     }];
+    lines.extend(beside_lines(package, outcome));
+    lines
+}
+
+/// What an update says of one package after what it did: that it
+/// crossed, and what it couldn't fetch, warm or keep, and what it removed.
+fn beside_lines(package: &Package, outcome: &Outcome) -> Vec<String> {
+    let name = name(package);
+    let mut lines = Vec::new();
     if let (
         true,
         Done::Moved {
@@ -341,6 +392,11 @@ fn outcome_lines(
             "{name}: a pi's cache was not warmed before the swap: {why}"
         ));
     }
+    if let Some(why) = &outcome.unkept {
+        lines.push(format!(
+            "{name}: what became of its swap couldn't be kept for status to say: {why}"
+        ));
+    }
     if outcome.removed > 0 {
         lines.push(format!(
             "{name}: removed {} old versions nothing uses",
@@ -357,6 +413,11 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
         _ => None,
     };
     let apart = names.map(|names| matches!(names, Names::Apart(_)));
+    let (restarts, turned) = match &outcome.done {
+        Done::Waits { restarts, .. } => (Some(*restarts), None),
+        Done::KeptFrom { turned, .. } => (None, Some(turned)),
+        _ => (None, None),
+    };
     let (done, commit, from, why, waits_until, hold) = match &outcome.done {
         Done::Current { commit } => ("current", Some(commit), None, None, None, None),
         Done::Stays { commit, .. } => ("stays", Some(commit), None, None, None, None),
@@ -386,6 +447,16 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
             Some(hold_fact(hold)),
         ),
         Done::Failed { commit, why } => ("failed", Some(commit), None, Some(why), None, None),
+        Done::Waits { commit, why, .. } => ("waits", Some(commit), None, Some(why), None, None),
+        // `commit` is where `current` is now, and `from` the commit it
+        // moved to and back from.
+        Done::TurnedBack { commit, to, why } => {
+            ("turned_back", Some(to), Some(commit), Some(why), None, None)
+        }
+        Done::KeptFrom { commit, why, .. } => {
+            ("kept_from", Some(commit), None, Some(why), None, None)
+        }
+        Done::Unread { from, to, why } => ("unread", Some(to), Some(from), Some(why), None, None),
     };
     json!({
         "package": name(package),
@@ -397,6 +468,9 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
         "crossed": outcome.crossed,
         "from": from,
         "why": why,
+        "restarts": restarts,
+        "turned_back": turned,
+        "unkept": outcome.unkept,
         "waits_until": waits_until,
         "hold": hold,
         "unfetched": outcome.unfetched,
@@ -432,7 +506,12 @@ fn update(
             }
             Ok(outcome) => {
                 text.extend(outcome_lines(&package, &outcome, now, at.is_some()));
-                if matches!(outcome.done, Done::Failed { .. }) {
+                // A swap turned back or left unread fails the run, so
+                // whatever started it says so as it says any failure.
+                if matches!(
+                    outcome.done,
+                    Done::Failed { .. } | Done::TurnedBack { .. } | Done::Unread { .. }
+                ) {
                     failed.push(name.clone());
                 }
                 outcome_fact(&package, &outcome)
@@ -570,6 +649,18 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
             text.push(line);
             fact
         });
+        // What became of its last swap: a move, a wait or a turn back.
+        let moved = match moves::last(&place) {
+            Ok(last) => last.as_ref().map(|last| last_move(&name, last)),
+            Err(why) => Some((
+                format!("{name}: what became of its swaps couldn't be read: {why}"),
+                json!({ "unread": why }),
+            )),
+        };
+        let moved = moved.map(|(line, fact)| {
+            text.push(line);
+            fact
+        });
         lines.push((
             "package",
             json!({
@@ -578,6 +669,7 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
                 "follows": package.follows,
                 "names": names,
                 "last_crossing": crossed,
+                "last_move": moved,
             }),
         ));
     }
@@ -614,6 +706,7 @@ mod tests {
             key: "example.com/harness".into(),
             folder: None,
             follows: None,
+            guard: None,
         };
         let outcome = Outcome {
             done: Done::Moved {
@@ -624,6 +717,7 @@ mod tests {
             removed: 0,
             unfetched: None,
             unwarmed: Vec::new(),
+            unkept: None,
         };
         (package, outcome)
     }

@@ -76,6 +76,14 @@
 //! tries again. One update or sweep runs at a time for each package, under
 //! a lock beside its versions.
 //!
+//! A package may name a guard: commands a swap of it waits on, one that
+//! says whether the swap restarts something its person meets, and one
+//! that reads how the swap went and turns it back (guard.rs). They are
+//! asked once the version is built, so a swap that waits keeps it, and
+//! stand however an update runs, as a hold does. What became of each
+//! swap is kept beside the versions, and a commit turned back is taken
+//! by no update again until one names it (moves.rs).
+//!
 //! Versions were first kept in `releases/`, a word that names giving a
 //! tree back here. That folder is still read, so each version in it goes
 //! like any other once nothing uses it, and the folder with the last.
@@ -86,10 +94,12 @@ pub mod config;
 pub mod crossing;
 pub mod environment;
 pub mod follows;
+pub mod guard;
 pub mod hold;
 pub mod inuse;
 pub mod jiti;
 pub mod loaded;
+pub mod moves;
 pub mod run;
 pub mod version;
 pub mod warm;

@@ -9,7 +9,9 @@ use crate::config::{Config, Package};
 use crate::crossing::{self, Crossing};
 use crate::environment;
 use crate::follows::{self, Followed, Names};
+use crate::guard::{self, Asked, Guard, Read, Swap};
 use crate::hold::{self, Hold};
+use crate::moves::{self, Move, What};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
 
@@ -40,6 +42,22 @@ pub enum Wait {
     Spacing(SystemTime),
     /// Somebody holds swaps.
     Hold(Hold),
+}
+
+impl Wait {
+    /// What an update did for a package whose `commit` waits so.
+    fn of(&self, commit: String) -> Done {
+        match self {
+            Self::Spacing(until) => Done::Held {
+                commit,
+                until: *until,
+            },
+            Self::Hold(hold) => Done::OnHold {
+                commit,
+                hold: hold.clone(),
+            },
+        }
+    }
 }
 
 /// What an update did for one package.
@@ -78,6 +96,37 @@ pub enum Done {
     OnHold { commit: String, hold: Hold },
     /// The new commit's build failed, so `current` was left where it was.
     Failed { commit: String, why: String },
+    /// The new commit was built, and the package's guard says its swap
+    /// waits, so `current` stays and the version is kept for the run
+    /// that finds nothing waiting (guard.rs).
+    Waits {
+        commit: String,
+        why: String,
+        /// Whether the swap restarts something its person meets.
+        restarts: bool,
+    },
+    /// `current` moved to `commit`, and what read how the swap went
+    /// turned it back to `to`, the commit it had left. The commit is
+    /// kept as turned back (moves.rs).
+    TurnedBack {
+        commit: String,
+        to: String,
+        why: String,
+    },
+    /// `current` stays at `commit`, since `turned`, the commit an update
+    /// would take, was turned back before, and nothing named it since.
+    KeptFrom {
+        commit: String,
+        turned: String,
+        why: String,
+    },
+    /// `current` moved from `from` to `to`, and what read how the swap
+    /// went couldn't tell, so it stands, unread.
+    Unread {
+        from: String,
+        to: String,
+        why: String,
+    },
 }
 
 /// What an update did for one package, with what it removed and what it
@@ -97,6 +146,9 @@ pub struct Outcome {
     /// Why each pi whose cache could not be warmed before the swap
     /// wasn't (warm.rs); the swap went ahead.
     pub unwarmed: Vec<String>,
+    /// Why what became of the swap couldn't be kept among the package's
+    /// lines (moves.rs), when it couldn't; the swap went as it says.
+    pub unkept: Option<String>,
 }
 
 /// Update each package in turn; one failing never stops the next.
@@ -334,6 +386,7 @@ fn update_to(
             removed: 0,
             unfetched: None,
             unwarmed: Vec::new(),
+            unkept: None,
         });
     };
     // A crossing a run before this noted and didn't keep, as one stopped
@@ -341,6 +394,7 @@ fn update_to(
     crossing::settle(&place)
         .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
     let env = environment::build_env(config);
+    let by_hand = named.is_some();
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
     // A refusal says the fetch that failed beside it: what was refused
     // may be there and unfetched, as a ref that names nothing may.
@@ -359,7 +413,15 @@ fn update_to(
     };
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
+    let mut unkept = None;
     let installed = from.as_deref() == Some(commit.as_str());
+    // A commit turned back is taken again only where an update names
+    // it, which is somebody's word that it may be (moves.rs).
+    let turned_back = match &from {
+        Some(_) if by_hand => moves::take_again(&place, &commit).map(|_| None)?,
+        Some(_) if !installed => moves::turned_back(&place, &commit),
+        _ => None,
+    };
     // A version that stays is made again, for its links or as its
     // settings turned it, only where its commit can be laid so: one of
     // a repository the package left stays as it is until the ref names
@@ -374,7 +436,13 @@ fn update_to(
         place.versions().join(&commit)
     };
     let turned = relays && version::laid_otherwise(package, &named);
-    let done = if installed && !stale && !turned {
+    let done = if let (Some(why), Some(stays)) = (turned_back, &from) {
+        Done::KeptFrom {
+            commit: stays.clone(),
+            turned: commit,
+            why,
+        }
+    } else if installed && !stale && !turned {
         match stays {
             Some(told) => Done::Stays {
                 commit,
@@ -383,16 +451,7 @@ fn update_to(
             None => Done::Current { commit },
         }
     } else if let (Some(_), Some(wait)) = (&from, wait) {
-        match wait {
-            Wait::Spacing(until) => Done::Held {
-                commit,
-                until: *until,
-            },
-            Wait::Hold(hold) => Done::OnHold {
-                commit,
-                hold: hold.clone(),
-            },
-        }
+        wait.of(commit)
     } else {
         let built = if stale || turned {
             version::rebuild(config, package, &place, &commit, now, &env)
@@ -401,26 +460,20 @@ fn update_to(
                 .map(|built| (built, commit.clone()))
         };
         match built {
-            Ok((built, folder)) => {
-                unwarmed = warm::warm(config, package, &built, &warm::pis(config), &env);
-                // A hold put while the warm ran stands too; a package with
-                // no version is installed whatever holds, as before.
-                if let Some(hold) = hold::standing(config, now).filter(|_| from.is_some()) {
-                    Done::OnHold { commit, hold }
-                } else {
-                    let crossing = from
-                        .as_deref()
-                        .filter(|_| crosses && !installed)
-                        .map(|from| (from, commit.as_str()));
-                    swap_in(config, package, &place, &folder, now, crossing)?;
-                    if stale {
-                        Done::Rebuilt { commit }
-                    } else if installed {
-                        Done::Relaid { commit }
-                    } else {
-                        Done::Moved { from, to: commit }
-                    }
-                }
+            Ok((path, folder)) => {
+                let again = Again::of(stale, installed);
+                let built = Built {
+                    commit: &commit,
+                    folder: &folder,
+                    path: &path,
+                    from: from.as_deref(),
+                    crosses,
+                    again,
+                };
+                let swapped = swap_built(config, package, &place, &built, now, &env)?;
+                unwarmed = swapped.unwarmed;
+                unkept = swapped.unkept;
+                swapped.done
             }
             Err(why) => Done::Failed { commit, why },
         }
@@ -432,6 +485,285 @@ fn update_to(
         removed,
         unfetched,
         unwarmed,
+        unkept,
+    })
+}
+
+/// What `current` holds again, where a build is of the commit it names.
+#[derive(Clone, Copy)]
+enum Again {
+    /// Its dependencies resolved outside the root.
+    Rebuilt,
+    /// It was made as the settings no longer say.
+    Relaid,
+}
+
+impl Again {
+    /// What a build is of: a version whose links are `stale`, one
+    /// `installed` and made otherwise, or a commit `current` doesn't
+    /// name, which is nothing again.
+    fn of(stale: bool, installed: bool) -> Option<Self> {
+        match (stale, installed) {
+            (true, _) => Some(Self::Rebuilt),
+            (false, true) => Some(Self::Relaid),
+            (false, false) => None,
+        }
+    }
+}
+
+/// A version built, and what `current` names as it is about to move.
+struct Built<'a> {
+    commit: &'a str,
+    /// The name its folder goes by among the versions.
+    folder: &'a str,
+    path: &'a Path,
+    /// The commit `current` names, where it names one.
+    from: Option<&'a str>,
+    /// Whether the branch doesn't hold what `current` names.
+    crosses: bool,
+    again: Option<Again>,
+}
+
+/// What swapping a built version in came to.
+struct Swapped {
+    done: Done,
+    unwarmed: Vec<String>,
+    unkept: Option<String>,
+}
+
+/// What a guard said as its swap came up: that it goes, with whether it
+/// restarts and the file its reading before was kept in, or what the
+/// update did in its place, with why that couldn't be kept.
+enum Gate {
+    Goes {
+        restarts: bool,
+        before: Option<PathBuf>,
+    },
+    Waits(Done, Option<String>),
+}
+
+/// A swap between two versions of a package that names a guard.
+struct Guarded<'a> {
+    guard: &'a Guard,
+    place: &'a Place,
+    key: &'a Path,
+    /// The folder `current` leads to, and its name among the versions.
+    from: PathBuf,
+    from_folder: String,
+    from_commit: &'a str,
+    built: &'a Built<'a>,
+    mirror: PathBuf,
+    scratch: PathBuf,
+}
+
+impl<'a> Guarded<'a> {
+    /// The guarded swap `built` makes, where the package names a guard
+    /// and `current` names another commit: a first install is guarded by
+    /// nothing, since pi can't load the package until it is made, and a
+    /// version made again holds the code `current` already names.
+    fn of(package: &'a Package, place: &'a Place, built: &'a Built<'a>) -> Option<Self> {
+        let guard = package.guard.as_ref()?;
+        let from_commit = built.from.filter(|_| built.again.is_none())?;
+        let from_folder = place.current_folder()?;
+        Some(Self {
+            guard,
+            place,
+            key: &package.key,
+            from: fs::canonicalize(place.current()).ok()?,
+            from_folder,
+            from_commit,
+            built,
+            mirror: place.mirror(),
+            scratch: place.dir.join(".guard"),
+        })
+    }
+
+    fn swap(&self) -> Swap<'_> {
+        Swap {
+            key: self.key,
+            from: &self.from,
+            to: self.built.path,
+            from_commit: self.from_commit,
+            to_commit: self.built.commit,
+            mirror: &self.mirror,
+            scratch: &self.scratch,
+        }
+    }
+
+    /// A line of what became of the swap at `now`.
+    fn line(&self, now: SystemTime, what: What, restarts: bool) -> Move {
+        Move::of(now, what, Some(self.from_commit), self.built.commit).restarting(Some(restarts))
+    }
+
+    /// The swap waiting for `why`, kept among the package's lines.
+    fn waits(&self, now: SystemTime, restarts: bool, why: String) -> Gate {
+        let line = self.line(now, What::Waits, restarts).because(&why);
+        let unkept = moves::keep(self.place, &line).err();
+        let done = Done::Waits {
+            commit: self.built.commit.to_owned(),
+            why,
+            restarts,
+        };
+        Gate::Waits(done, unkept)
+    }
+
+    /// Ask the guard whether the swap goes.
+    fn asked(&self, now: SystemTime) -> Gate {
+        match guard::asked(self.guard, &self.swap()) {
+            Asked::Goes { restarts } => Gate::Goes {
+                restarts,
+                before: None,
+            },
+            Asked::Waits { restarts, why } => self.waits(now, restarts, why),
+        }
+    }
+
+    /// Ask the guard again, as the last thing before the swap, and make
+    /// its reading before: the warm between the first asking and here
+    /// takes minutes, and what the swap waited on may have come back.
+    fn ready(&self, now: SystemTime) -> Gate {
+        let restarts = match self.asked(now) {
+            Gate::Goes { restarts, .. } => restarts,
+            waits @ Gate::Waits(..) => return waits,
+        };
+        let before = match &self.guard.after {
+            None => None,
+            Some(after) => match guard::before(after, &self.swap(), restarts) {
+                Ok(file) => Some(file),
+                Err(why) => {
+                    let why = format!("its reading before the swap couldn't be made: {why}");
+                    return self.waits(now, restarts, why);
+                }
+            },
+        };
+        Gate::Goes { restarts, before }
+    }
+
+    /// Read how the swap went, now that `current` has moved, and turn
+    /// it back where the reading says to.
+    fn read(
+        &self,
+        now: SystemTime,
+        restarts: bool,
+        before: Option<&Path>,
+    ) -> Result<(Done, Option<String>), String> {
+        let from = self.from_commit.to_owned();
+        let to = self.built.commit.to_owned();
+        let read = match (&self.guard.after, before) {
+            (Some(after), Some(before)) => guard::after(after, &self.swap(), restarts, before),
+            _ => Read::Kept,
+        };
+        let kept = |what, why: Option<&str>| {
+            let line = self.line(now, what, restarts);
+            let line = why.map_or(line.clone(), |why| line.because(why));
+            moves::keep(self.place, &line).err()
+        };
+        match read {
+            Read::Kept => Ok((
+                Done::Moved {
+                    from: Some(from),
+                    to,
+                },
+                kept(What::Moved, None),
+            )),
+            Read::Unread(why) => {
+                let unkept = kept(What::Unread, Some(&why));
+                Ok((Done::Unread { from, to, why }, unkept))
+            }
+            Read::TurnBack(why) => {
+                // Kept as turned back first: a run stopped between the
+                // two takes the commit no second time.
+                moves::turn_back(self.place, &to, &why, now).map_err(|error| {
+                    format!(
+                        "it was to be turned back to {from} ({why}), and that couldn't be \
+                         kept, so it stays: {error}"
+                    )
+                })?;
+                version::swap(self.place, &self.from_folder, now).map_err(|error| {
+                    format!("it was to be turned back to {from} ({why}), and couldn't be: {error}")
+                })?;
+                let unkept = kept(What::TurnedBack, Some(&why));
+                Ok((
+                    Done::TurnedBack {
+                        commit: to,
+                        to: from,
+                        why,
+                    },
+                    unkept,
+                ))
+            }
+        }
+    }
+}
+
+/// Swap a built version in: ask its guard where it has one, warm each
+/// pi's cache, and move `current` unless the guard or a hold says it
+/// waits; then read how it went and turn it back where that says to.
+fn swap_built(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    built: &Built,
+    now: SystemTime,
+    env: &[(String, String)],
+) -> Result<Swapped, String> {
+    let commit = built.commit.to_owned();
+    let guarded = Guarded::of(package, place, built);
+    // Asked before the warm, so a swap that waits costs each run that
+    // finds it waiting a few reads and no pi.
+    if let Some(Gate::Waits(done, unkept)) = guarded.as_ref().map(|guarded| guarded.asked(now)) {
+        return Ok(Swapped {
+            done,
+            unwarmed: Vec::new(),
+            unkept,
+        });
+    }
+    let unwarmed = warm::warm(config, package, built.path, &warm::pis(config), env);
+    // A hold put while the warm ran stands too; a package with no
+    // version is installed whatever holds, as before.
+    if let Some(hold) = hold::standing(config, now).filter(|_| built.from.is_some()) {
+        return Ok(Swapped {
+            done: Done::OnHold { commit, hold },
+            unwarmed,
+            unkept: None,
+        });
+    }
+    let gate = guarded
+        .as_ref()
+        .map(|guarded| (guarded, guarded.ready(now)));
+    let read = match gate {
+        Some((_, Gate::Waits(done, unkept))) => {
+            return Ok(Swapped {
+                done,
+                unwarmed,
+                unkept,
+            });
+        }
+        Some((guarded, Gate::Goes { restarts, before })) => Some((guarded, restarts, before)),
+        None => None,
+    };
+    let crossing = built
+        .from
+        .filter(|_| built.crosses && built.again.is_none())
+        .map(|from| (from, built.commit));
+    swap_in(config, package, place, built.folder, now, crossing)?;
+    let (done, unkept) = match (read, built.again) {
+        (Some((guarded, restarts, before)), _) => guarded.read(now, restarts, before.as_deref())?,
+        (None, Some(Again::Rebuilt)) => (Done::Rebuilt { commit }, None),
+        (None, Some(Again::Relaid)) => (Done::Relaid { commit }, None),
+        (None, None) => {
+            let line = Move::of(now, What::Moved, built.from, built.commit);
+            let done = Done::Moved {
+                from: built.from.map(str::to_owned),
+                to: commit,
+            };
+            (done, moves::keep(place, &line).err())
+        }
+    };
+    Ok(Swapped {
+        done,
+        unwarmed,
+        unkept,
     })
 }
 
