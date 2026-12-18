@@ -296,7 +296,8 @@ in
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, WantRaisings.js to which raising of
   # its want an ask is, WantMoves.js to what a start moved of one, and
-  # WantTurns.js to the one bell of an ask whose answer was turned back.
+  # WantTurns.js to the one bell of an ask whose answer was turned back
+  # and to the line of a refused watch of the asks he answered.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;

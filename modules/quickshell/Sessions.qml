@@ -217,7 +217,7 @@ Singleton {
         watching: ({ place: "agents" })
         answersWhole: true
         onTold: answer => {
-            const line = SessionLines.answersHeldUnwatched(answer, root.wordsShown);
+            const line = WantTurns.answersHeldUnwatched(answer, root.wordsShown);
             if (line !== "")
                 console.info(line);
         }

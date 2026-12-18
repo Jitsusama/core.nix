@@ -66,23 +66,6 @@ function leftOff(addresses, shown) {
 function noLongerLeftOff(addresses, shown) {
     return addressLines("sessions: no longer left off what waits on Joel: ", addresses, shown);
 }
-// The watch that tells which asks the agents daemon holds an answer of the person's to
-// (Sessions.qml's answersHeld) refused, as a daemon from before that record refuses it:
-// from then no ask is left out for being answered, and nothing else would say why one
-// stood again as its machine came back. `answer` is what that watch was told, and the
-// line is "" for any telling but a refusal; the daemon's own words are said quoted, its
-// code where it gives none. The watch is sent once a connection, so it is said once.
-// Its opening, to the first comma, is kept whole on one line here, so that what reads
-// the journal for it can be given those words as they stand.
-function answersHeldUnwatched(answer, shown) {
-    const error = answer?.id === "all" ? answer.error : undefined;
-    if (error === undefined || error === null)
-        return "";
-    return "sessions: the agents daemon refused the watch of the asks it holds an answer to"
-        + ", so until a daemon that serves it starts, an ask the person answered may wait "
-        + "on them again while its session has yet to take the answer: "
-        + Viewers.wordsSaid(String(error.message || error.code || ""), shown);
-}
 // A want that keeps its place while its machine's link is made again (Sessions.qml's
 // notReached), said as it begins to and as it no longer does, back in reach or left off.
 function keptThrough(addresses, shown) {
