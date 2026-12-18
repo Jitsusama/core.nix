@@ -13,7 +13,8 @@ import {
 } from "../../../../lib/internal/priority/asks-carry.ts";
 import { onlyWaits } from "../../../../lib/internal/priority/only-waits.ts";
 
-const ASK = `mycelium carry QEST-20261218-KM50BQ --to v2s-gcp-provider-pur3w9-1796442102 --itself --why "leaving a machine that seats no session"`;
+// A machine's name is stood in for throughout, in the shape the real ones have.
+const ASK = `mycelium carry QEST-20261218-KM50BQ --to room-gcp-pur3w9-1796442102 --itself --why "leaving a machine that seats no session"`;
 
 describe("a command that only waits and asks its session's own carry", () => {
 	it.each([
@@ -21,7 +22,7 @@ describe("a command that only waits and asks its session's own carry", () => {
 		["the asking alone", ASK],
 		[
 			"the command a session was refused for at 16:19Z on 18 December",
-			`sleep 75; mycelium --realm work carry QEST-20261218-9EA925 --to v2s-gcp-provider-pur3w9-1796621674 --itself --why "off a record-keeper machine" 2>&1 | tail -30`,
+			`sleep 75; mycelium --realm work carry QEST-20261218-9EA925 --to room-gcp-pur3w9-1796621674 --itself --why "off a record-keeper machine" 2>&1 | tail -30`,
 		],
 		[
 			"an asking whose answer a name is given",
@@ -29,7 +30,7 @@ describe("a command that only waits and asks its session's own carry", () => {
 		],
 		[
 			"the asking with its realm said first, as a work machine's sessions type it",
-			`sleep 75; mycelium --realm work carry QEST-20261218-9EA925 --to v2s-gcp-provider-pur3w9-1796621674 --itself --why "off a record-keeper machine, to lay a home gate where the run road is"`,
+			`sleep 75; mycelium --realm work carry QEST-20261218-9EA925 --to room-gcp-pur3w9-1796621674 --itself --why "off a record-keeper machine, to lay a home gate where the run road is"`,
 		],
 		[
 			"the asking with its realm and its socket said first",
@@ -157,7 +158,7 @@ describe("a command that is not read as such an asking", () => {
 		],
 		[
 			"a loop that reads its answer with a case, which no wait is read past",
-			`for i in 1 2 3 4 5 6; do out=$(mycelium --realm work carry QEST-20261218-L0UBDO --to v2s-gcp-provider-pur3w9-1796621674 --itself --why "off a record-keeper machine" 2>&1 | cut -c1-300); echo "try $i: $out"; case "$out" in *Carrying*) sleep 240; break;; esac; sleep 70; done`,
+			`for i in 1 2 3 4 5 6; do out=$(mycelium --realm work carry QEST-20261218-L0UBDO --to room-gcp-pur3w9-1796621674 --itself --why "off a record-keeper machine" 2>&1 | cut -c1-300); echo "try $i: $out"; case "$out" in *Carrying*) sleep 240; break;; esac; sleep 70; done`,
 		],
 		["a quote that pairs with none", `sleep 5; ${ASK} "`],
 		["nothing", ""],
