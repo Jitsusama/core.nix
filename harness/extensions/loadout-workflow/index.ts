@@ -40,10 +40,12 @@ import {
 	loadPackageConfig,
 } from "../../lib/internal/config/loader.ts";
 import { idleTools } from "./idle.ts";
+import { serversKnownHere } from "./known.ts";
 import { loadable, loadableIndex, namedIn } from "./loadable.ts";
 import { changes, narrowed, narrowedSaid } from "./narrowed.ts";
 import {
 	serversRegistered,
+	serversThatCanReturn,
 	serversTheSessionHad,
 	untilServersReturn,
 } from "./servers.ts";
@@ -129,7 +131,7 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event, ctx) => {
 		if (!waited) {
 			waited = true;
-			await serversBack(ctx?.sessionManager?.getBranch?.() ?? []);
+			await serversBack(ctx?.sessionManager?.getBranch?.() ?? [], ctx?.cwd);
 		}
 		// pi offers every tool's snippet and rules here, declared or not.
 		// A tool placed elsewhere is left out of the index, though
@@ -158,12 +160,19 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 	});
 
 	/**
-	 * Wait for the MCP servers the branch had before this runtime. This
+	 * Wait for the MCP servers the branch had before this runtime, those
+	 * of them this pi has been given: one it hasn't can't come back, as
+	 * a server of the machine a carried session left can't. This
 	 * handler runs before pi's own MCP extension writes its section,
 	 * since pi loads its built-in extensions after the packages.
 	 */
-	async function serversBack(branch: readonly unknown[]): Promise<void> {
-		const wanted = serversTheSessionHad(branch);
+	async function serversBack(
+		branch: readonly unknown[],
+		cwd: string | undefined,
+	): Promise<void> {
+		const had = serversTheSessionHad(branch);
+		if (had.length === 0) return;
+		const wanted = serversThatCanReturn(had, serversKnownHere(pi, cwd));
 		if (wanted.length === 0) return;
 		await untilServersReturn(wanted, () => serversRegistered(pi.getAllTools()));
 	}

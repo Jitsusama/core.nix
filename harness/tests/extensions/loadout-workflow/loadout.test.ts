@@ -45,7 +45,10 @@ const TOOLS: LoadableTool[] = [
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-function activate(active: string[]) {
+function activate(
+	active: string[],
+	its: { servers?: () => { name: string }[] } = {},
+) {
 	const handlers = new Map<string, Handler>();
 	let declared = [...active];
 	const told: Array<{ message: unknown; options: unknown }> = [];
@@ -55,14 +58,15 @@ function activate(active: string[]) {
 		},
 		on: (name: string, handler: Handler) => handlers.set(name, handler),
 		getAllTools: () => TOOLS,
+		...(its.servers ? { getMcpServers: its.servers } : {}),
 		getActiveTools: () => [...declared],
 		setActiveTools: (names: string[]) => {
 			declared = [...new Set(names)];
 		},
 	};
 	loadoutWorkflow(pi as unknown as ExtensionAPI);
-	const fire = (name: string, event: unknown) =>
-		handlers.get(name)?.(event, {});
+	const fire = (name: string, event: unknown, ctx: unknown = {}) =>
+		handlers.get(name)?.(event, ctx);
 	// What pi's own tool_search does: declares what it found.
 	const search = async (names: string[]) => {
 		declared = [...new Set([...declared, ...names])];
@@ -189,6 +193,128 @@ describe("the index of tools that load on demand", () => {
 		expect(carried.section).toBe(first.section);
 		expect(first.returned).toBeUndefined();
 		expect(carried.returned).toBeUndefined();
+	});
+});
+
+describe("the first run's wait for the servers a session had", () => {
+	const folders: string[] = [];
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		for (const folder of folders.splice(0)) {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	});
+
+	/** A session whose record lists `server`, in a folder with no server of its own. */
+	const had = (server: string) => {
+		const home = mkdtempSync(join(tmpdir(), "loadout-servers-"));
+		folders.push(home);
+		vi.stubEnv("PI_CODING_AGENT_DIR", join(home, "agent"));
+		const branch = [
+			{
+				type: "message",
+				message: {
+					role: "system",
+					content: "",
+					sections: { mcp_servers: `- ${server} (codemode)` },
+				},
+			},
+		];
+		return { cwd: home, sessionManager: { getBranch: () => branch } };
+	};
+	const run = { messageType: "user", systemPromptOptions: { sections: {} } };
+
+	it("holds no run for a server this pi knows nothing of, as a session carried from a machine that ran it has", async () => {
+		const { fire } = activate(["bash"], { servers: () => [] });
+		const began = performance.now();
+
+		await fire("before_agent_start", run, had("mcp__tool_gateway"));
+
+		expect(
+			performance.now() - began,
+			"the run began at once: waited for, the server would have held it ten seconds",
+		).toBeLessThan(1_000);
+	});
+
+	it("still waits for one an extension registered here", async () => {
+		vi.useFakeTimers();
+		try {
+			const { fire } = activate(["bash"], {
+				servers: () => [{ name: "tool-gateway" }],
+			});
+			let began = false;
+
+			const waits = Promise.resolve(
+				fire("before_agent_start", run, had("mcp__tool_gateway")),
+			).then(() => {
+				began = true;
+			});
+			await vi.advanceTimersByTimeAsync(5_000);
+			const midway = began;
+			await vi.advanceTimersByTimeAsync(6_000);
+			await waits;
+
+			expect(midway, "held while the server may still come").toBe(false);
+			expect(began).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("still waits for one a file of servers in pi's own folder names", async () => {
+		const ctx = had("mcp__docs");
+		mkdirSync(join(ctx.cwd, "agent"), { recursive: true });
+		writeFileSync(
+			join(ctx.cwd, "agent", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		vi.useFakeTimers();
+		try {
+			const { fire } = activate(["bash"], { servers: () => [] });
+			let began = false;
+
+			const waits = Promise.resolve(fire("before_agent_start", run, ctx)).then(
+				() => {
+					began = true;
+				},
+			);
+			await vi.advanceTimersByTimeAsync(5_000);
+			const midway = began;
+			await vi.advanceTimersByTimeAsync(6_000);
+			await waits;
+
+			expect(midway, "held while the server may still come").toBe(false);
+			expect(began).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("waits as it did where pi can't say what it has registered", async () => {
+		vi.useFakeTimers();
+		try {
+			const { fire } = activate(["bash"], {
+				servers: () => {
+					throw new Error("not bound");
+				},
+			});
+			let began = false;
+
+			const waits = Promise.resolve(
+				fire("before_agent_start", run, had("mcp__tool_gateway")),
+			).then(() => {
+				began = true;
+			});
+			await vi.advanceTimersByTimeAsync(5_000);
+			const midway = began;
+			await vi.advanceTimersByTimeAsync(6_000);
+			await waits;
+
+			expect(midway).toBe(false);
+			expect(began).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
