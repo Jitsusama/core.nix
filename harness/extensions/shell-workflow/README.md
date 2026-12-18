@@ -339,7 +339,10 @@ with `PI_SANDBOX=strict` and each command runs under Landlock through
   each run's supervisor reads its instructions there. On a Mac the
   profile sandbox-exec lays around each strict command grants the same
   folders, read alone, after it hides pi's state.
-- **The network** stays open.
+- **The network** stays open, unless the machine's grants close it.
+  Each command then has a network namespace of its own, holding a
+  loopback and nothing else: it may serve and dial `127.0.0.1`, and
+  reaches nothing outside, name lookups through nscd included.
 
 The strict profile costs 20 to 35 ms a command. The queue still reads the command as
 given, and the lines that wait for its turn run outside the sandbox. A
