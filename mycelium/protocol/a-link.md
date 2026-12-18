@@ -5802,8 +5802,9 @@ Three seams shape a link:
   `--vias-file` line names is dialled again at the first read that
   finds the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line, or it reads stopped until the node starts again
-  or a take names it.
+  rewrites its line or says the start at the node's own socket (a
+  maker's word, The Socket), or it reads stopped until the node
+  starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5824,7 +5825,9 @@ Three seams shape a link:
   standing aside: once each is, no dial is on its way. A take the
   node passes on by itself is no such take, and dials none. While
   its way in goes on saying stopped, such a machine is dialled by no
-  ask but a take of it, and by no clock but the one wait after a
+  ask but a take of it, by no word but a start its provider's
+  program says of it at the node's own socket (a maker's word, The
+  Socket), and by no clock but the one wait after a
   node's start, below, which a way waits again where a rest of its
   machine's link ends with the way's word of it kept; a way whose
   word was not kept, as one given by `--via`, is dialled at once as
