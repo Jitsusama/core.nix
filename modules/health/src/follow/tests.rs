@@ -180,7 +180,9 @@ const OVERSLEPT: Duration = Duration::from_secs(1);
 /// the machine sleeps so long, which only the wall clock sees, from the
 /// next look at the clock, as `run` looks at it before the lid in a tick.
 /// Once the clock has been looked at or waited on `stops` times, if any,
-/// the run is stopped, as by a signal.
+/// the run is stopped, as by a signal, and where its followers are
+/// `heard_out`, as a journal's held asleep between beats are, what they
+/// said by then is all sent.
 #[derive(Default)]
 struct Ran {
     before: i64,
@@ -196,6 +198,7 @@ struct Ran {
     flaps: &'static [usize],
     slept: Option<(usize, Duration)>,
     stops: usize,
+    heard_out: bool,
 }
 
 /// What a `Ran` came to: what `run` returned, what it left unread, how
@@ -307,9 +310,8 @@ impl Ran {
             }
             Looked::default()
         };
-        let said = RefCell::new(Vec::new());
+        let (said, noticed) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
         let say = |words: &str| said.borrow_mut().push(words.to_owned());
-        let noticed = RefCell::new(Vec::new());
         let notice = |words: &str| noticed.borrow_mut().push(words.to_owned());
         let stopped = || self.stops > 0 && times.get() >= self.stops;
         let result = run(
@@ -319,6 +321,7 @@ impl Ran {
             wait,
             look,
             stopped,
+            || self.heard_out,
             &say,
             &notice,
         );

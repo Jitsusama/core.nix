@@ -7,7 +7,9 @@
 //! dropped or reset, a PCI Express link's corrected errors). It tallies
 //! them by kind (programs, services, devices, security), by the thing that
 //! said them and by what was said, its numbers taken out so a line said a
-//! thousand times is one signature counted a thousand times. It times each
+//! thousand times is one signature counted a thousand times. Its
+//! journalctl followers sleep between half-minute beats, since each woke
+//! at every line any program wrote. It times each
 //! boot from the power button to a ready launcher, Joel's password's wait
 //! left out, and each shutdown from the ask to the journal's last line.
 //! Each half minute it looks at the lid, and counts as a device's fault a
