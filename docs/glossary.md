@@ -180,6 +180,7 @@ session's `seat`: prose and what is shown say machine and session.
 | ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
 | anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
 | leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| under | where a hypha sits beneath one other, as the daily measure counts it: the hypha leading it, else the hypha of the cell that asked for it, else the one its work split from, a tie making none; what is under a hypha is every hypha beneath it at every depth, its own work left out, said on a cell's page as Under It beside what its own hypha Delivered | child quests, descendants, subtree | `parent` and `under` in the measure's daily file, `agents:under-it` |
 | plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
 | research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
