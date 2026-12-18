@@ -65,13 +65,13 @@ to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session this node holds only as a relayed stub (`Presence`, see
 The Store) is listed too once its stub says `wants` or `looks`,
-and never before. No node as built lists one yet: the listing,
-the word a watch is given of such a row, and the passing on of a
-pick for one are switched off together, until a desk that gives a
-row's choices back is on main beside them. It is listed as a
-session of the machine its `relayedFrom` names, never `here`,
-under the first name it lists that is an address or, where none
-is, its id. Its row says its
+and never before. Known wrong: no node as built lists one. The
+listing, the word a watch is given of such a row, and the passing
+on of a pick for one are switched off together, and stand so until
+a desk gives a row's choices back. It is listed as a session of
+the machine its `relayedFrom` names, never `here`, under the first
+name it lists that is an address or, where none is, its id. Its
+row says its
 `title`; its `state`, which is `unreachable` once the stub is
 marked out of reach, `ended` where it lives no more or says it
 parked, `busy` where it says so and `idle` otherwise; its
