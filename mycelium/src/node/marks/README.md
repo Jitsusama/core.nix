@@ -37,6 +37,8 @@ apart from itself:
   keys went to a cell (`keyed.rs`). It is kept in memory alone, one
   time an address, on the clock that never runs back and the time
   of day, the longer age the line's, and bounded as the marks are.
+  One look answers a line's age and the time of day it was seen at,
+  which the record of a run it let keeps.
   Beside each time it keeps how many runs the node began for that
   line of each act whose row counts them (`most_a_line`), gone
   with the line. Its cases are in `../tests/acted/typed_within.rs`

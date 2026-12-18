@@ -14009,7 +14009,14 @@ asker. The session is found by its address and, together, the
 machine the ask came from or the worker it says it was asked on, so
 a session of the same address on another machine lets nothing. The
 person asking at the node's own socket is no session and is held to
-no line: an act they ask runs. An asker the node judged strictly
+no line: an act they ask runs. A run a line let says when that
+line was seen: the machine that declares the act keeps `"typed_at"`
+beside `"at"` in its record of that run, when its node saw the
+line, read on that node's own clock in the look that judged the
+line's age and written as `"at"` is. A run that rested on no line,
+as the person's own or one of a row that names no seconds, keeps no
+`"typed_at"`, and no other machine the act crosses keeps one.
+An asker the node judged strictly
 fenced itself, or one a machine it didn't dial says is, is refused
 whatever line the node holds, as `<machine> runs <name> only for a
 session the person sent a line to, and no strictly fenced session is

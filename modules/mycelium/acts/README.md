@@ -171,8 +171,10 @@ alone, so those are no more than the desktop takes to call the person
 idle. A line lets its session ask every act held so for those seconds,
 not the one thing the line was about, so name few; and the proof holds
 against habit and mistake, not against a process of the person's own
-account that no fence holds. A node from before the word leaves the
-whole act out and runs it for no one.
+account that no fence holds. The record the machine keeps of a run a
+line let says when its node saw that line (`typed_at`), so the run can
+be laid beside what the person wrote. A node from before the word
+leaves the whole act out and runs it for no one.
 
 Such an act names the most runs one of the person's lines lets its
 session too (`mostALine`), which the declaration hands the node as

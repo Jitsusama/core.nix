@@ -130,18 +130,22 @@ impl Marks {
 
     /// How long ago this node saw the person write to the session
     /// listed as `address`, in any case, on one of `machines`, a
-    /// sleep of this machine's counted: none where it holds no such
-    /// line, as after it started again.
+    /// sleep of this machine's counted, and the time of day it saw
+    /// that line at, both of one line by one look: none where it
+    /// holds no such line, as after it started again. The time is
+    /// the one kept as the line was laid and not this moment less
+    /// the age, so it names the line whatever a sleep or a clock
+    /// set back made of its age.
     pub(in crate::node) fn wrote_to_ago(
         &self,
         address: &str,
         machines: &[&str],
-    ) -> Option<Duration> {
+    ) -> Option<(Duration, Timestamp)> {
         let kept = self.1.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let line = kept.iter().find(|one| {
             one.address.eq_ignore_ascii_case(address) && machines.contains(&one.machine.as_str())
         })?;
-        Some(line.ago(Timestamp::now()))
+        Some((line.ago(Timestamp::now()), line.at))
     }
 
     /// Since when this node has kept the lines it saw: its start.
@@ -279,7 +283,7 @@ mod tests {
         marks.wrote_to("4UHC5Q", "skiff");
         moved(&marks, SignedDuration::from_hours(-1));
 
-        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+        let (ago, _) = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
 
         assert!(
             ago >= Duration::from_secs(3600),
@@ -296,7 +300,7 @@ mod tests {
         marks.wrote_to("4UHC5Q", "skiff");
         moved(&marks, SignedDuration::from_hours(1));
 
-        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+        let (ago, _) = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
 
         assert!(
             ago < Duration::from_secs(60),
