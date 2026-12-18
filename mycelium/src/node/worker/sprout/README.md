@@ -18,9 +18,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   answered the address its session is present as once one is, no
   later than a hundred seconds after its ask, and as it began where
   none is by then; refused where its hold ended first and how reads.
-- `beside.rs`: where a sprout begins, here in a folder of its asker's
-  tree or with no repository, or on a machine beside this one, and
-  the fence it declares there.
+- `beside.rs`, `beside/`: where a sprout begins, here in a folder of
+  its asker's tree or with no repository, or on a machine beside
+  this one, and the fence it declares there.
 - `cut_here.rs`: a lane sprouted in a tree its asker's own machine
   cuts for a zone, which it names with that machine or with none:
   begun as one in a tree a machine beside cuts is, by the start's
