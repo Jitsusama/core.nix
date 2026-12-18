@@ -208,6 +208,7 @@ tests/held.rs ROOMY of a folder's path: short enough for a socket's
 tests/joined.rs ROOMY of a folder's path: short enough for a socket's
 tests/led.rs ROOMY of a folder's path: short enough for a socket's
 tests/names_refused.rs ROOMY of a folder's path: short enough for a socket's
+tests/placements_kept.rs room how much more a machine can take
 tests/realm/mod.rs room how much more a machine can take
 tests/taken.rs room how much more a machine can take
 tests/viewed.rs ROOMY of a folder's path: short enough for a socket's

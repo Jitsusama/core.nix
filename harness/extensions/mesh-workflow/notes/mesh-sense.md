@@ -17,8 +17,10 @@ thread or one person's mentions, with the fields `latest`,
 tells no message's text, author or channel's name). They name a
 calendar too, as core's reader says it (its
 `modules/google/senses.json`): the calendar whole
-(`calendar/WORD/events`, with `events`, `underway`, `soon` and
-`moved`) and one meeting (`calendar/WORD/events/ID`, with `starts`,
+(`calendar/WORD/events`, with `events`, `underway`, `soon`,
+`waiting`, `moved` and `change`, the last so a cell that works on
+new meetings is told of no move that makes none) and one meeting
+(`calendar/WORD/events/ID`, with `starts`,
 `ends`, `state`, `guests` and `answer`), in times, counts and fixed
 words, never a meeting's title, a person or its place. Beside it
 they name `calendar/WORD-near`, with `near` and `since`: whether a
@@ -48,9 +50,11 @@ are all a session knows of the unit, and no cell stands by to say
 it. And they name
 the calls a machine writes down, as core's reader says them (its
 `modules/call-transcripts/senses.json`): the calls whole
-(`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)
-and one call (`calls/WORD/calls/STAMP`, with `starts`, `ends` and
-`state`), never a word of a transcript, which the cell told reads on
+(`calls/WORD/calls`, with `underway`, `latest`, `ended`, `summed`
+and `sort`) and one call (`calls/WORD/calls/STAMP`, with `starts`,
+`ends`, `state` and `sort`), `sort` saying a Tuple call from one
+held at a meeting of the calendar, which is not proof of a Google
+Meet, never a word of a transcript, which the cell told reads on
 the machine that holds it. Joel asked on 6 December for receptors to
 be "the one avenue to get live updates on delta prs, github prs,
 slack messages, calendar events, transcription transcripts, call

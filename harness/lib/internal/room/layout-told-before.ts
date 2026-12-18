@@ -4,8 +4,9 @@
  *
  * Until December 2026 this package held one place's layout in its own
  * code: the root its cloud machines keep everything under, the name of
- * the bare repository there, that repository's own two folders and the
- * opening one provider gives each cloud machine's name. They
+ * the bare repository there, that repository's own two folders, the
+ * opening one provider gives each cloud machine's name and the path
+ * under a home by which the trees are reached. They
  * are a place's to tell now (`../workplace/room.ts`), and the config
  * that tells them reaches a machine apart from this package: a cloud
  * machine keeps the config it was made with and takes a newer harness
@@ -31,4 +32,5 @@ export const ROOM_BEFORE: RoomTold = {
 		["home", "world", "trees"],
 	],
 	machines: "v2s-gcp-provider-",
+	link: ["world", "trees"],
 };

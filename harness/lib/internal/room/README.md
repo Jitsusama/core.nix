@@ -6,8 +6,9 @@ under one root: a bare repository whose objects its trees borrow,
 each repository's checkout under `src` and the trees its sessions cut
 under `trees`. Those two folders are this package's own to name; the
 root, the bare repository's name, any further folders whose
-repositories pi's git accepts there and the opening each cloud
-machine's name has are a place's, told in its machines' config.
+repositories pi's git accepts there, the opening each cloud
+machine's name has and the path under a home by which the trees are
+reached are a place's, told in its machines' config.
 
 - **`layout.ts`**: the layout this machine reads, once for each home
   folder: what the home folder's own config tells in the `room` key of
@@ -31,6 +32,10 @@ machine's name has are a place's, told in its machines' config.
   folder every fence on a room keeps read-only, and the folders every
   session there shares, each by the layout handed in, the machine's
   own unless a caller tells another.
+- **`repository-homes.ts`**: the folders this machine's settings
+  name as homes of repositories, a cloud machine's checkouts first,
+  where a checkout of a repository named by its key alone is looked
+  for.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.

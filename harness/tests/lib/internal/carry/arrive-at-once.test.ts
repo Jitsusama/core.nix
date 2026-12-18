@@ -52,7 +52,7 @@ function names(count: number): string[] {
 
 /** Where the tree called `name` lies in the shared trees under `home`. */
 const inShared = (home: string, name: string) =>
-	join(home, "world", "trees", name, "src");
+	join(home, "wharf", "trees", name, "src");
 
 /**
  * A tree of `origin` for each name of `called`, under one leaving
@@ -172,7 +172,7 @@ describe("a session's trees arriving in a worker machine's shared trees", () => 
 			),
 		).toEqual(
 			names(4).map(
-				(name) => `cloned ${join(room.home, "world", "trees", name, "src")}`,
+				(name) => `cloned ${join(room.home, "wharf", "trees", name, "src")}`,
 			),
 		);
 	}, 60_000);
@@ -276,7 +276,7 @@ describe("whether a tree arrives as a repository of its own", () => {
 	it("is so for one placed in a worker machine's shared trees, and for no other", async () => {
 		const room = await roomOf(made, await bareOrigin(made));
 		const here = { home: room.home, trees: join(room.home, TREES), room };
-		const shared = { path: join(room.home, "world", "trees", "app", "src") };
+		const shared = { path: join(room.home, "wharf", "trees", "app", "src") };
 		const cut = { path: join(room.home, TREES, "app") };
 
 		expect(
@@ -292,7 +292,7 @@ describe("whether a tree arrives as a repository of its own", () => {
 	it("is so in a folder marked as its hypha's only for a carry of that hypha", async () => {
 		const room = await roomOf(made, await bareOrigin(made));
 		const here = { home: room.home, trees: join(room.home, TREES), room };
-		const shared = { path: join(room.home, "world", "trees", "app", "src") };
+		const shared = { path: join(room.home, "wharf", "trees", "app", "src") };
 		plantMark(join(room.trees, "app"), `${QUEST.toLowerCase()}\n`);
 		const scratch = folder(made, "scratch");
 

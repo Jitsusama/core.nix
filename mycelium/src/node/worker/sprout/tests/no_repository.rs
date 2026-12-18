@@ -62,7 +62,7 @@ async fn a_lane_sprouted_with_no_repository_begins_in_a_folder_of_its_own() {
     assert_ne!(began[0], began[1], "each in a folder no other lane has");
     let ran = fs::read_to_string(&given).expect("the holder was started");
     assert!(
-        ran.contains("plan the trip") && ran.contains("asked for with no repository"),
+        ran.contains("plan the trip") && ran.contains("This work has no repository"),
         "told its words, and after them that it has no repository: {ran}"
     );
     assert!(
@@ -267,7 +267,7 @@ async fn beside_a_zone_whose_path_only_ends_in_the_word_is_a_zone_still() {
         (None, Some(Path::new("areas/none"))),
         "in a tree tern cuts for the zone, and no folder: {start:?}"
     );
-    let told = |word: &String| word.contains("asked for with no repository");
+    let told = |word: &String| word.contains("This work has no repository");
     assert!(
         !start.command.iter().any(told),
         "its session told nothing of having no repository: {start:?}"
@@ -306,7 +306,7 @@ async fn beside_the_word_as_a_zone_asks_a_folder_of_the_lanes_own_and_no_tree() 
             "{machine} is named a folder of the lane's own, by a sprout's id: {start:?}"
         );
         let told = |word: &String| {
-            word.contains("plan the trip") && word.contains("asked for with no repository")
+            word.contains("plan the trip") && word.contains("This work has no repository")
         };
         assert!(
             start.command.iter().any(told),

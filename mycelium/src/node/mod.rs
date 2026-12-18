@@ -231,7 +231,7 @@ mod start_behind;
 mod start_unread;
 mod starter_ends;
 mod steer_surface;
-use start_unread::start_taken;
+use start_unread::{start_taken, started_at};
 mod start_refused;
 use start_refused::{
     paced_for_an_agent, refused_as_admitted, stopped_for_an_agent, unbegun_as_admitted,
@@ -2246,15 +2246,6 @@ fn placed(by: By, connected: Option<(i32, u64)>, processes: &Processes, home: &P
         By::Agent(_) => Err(format!(
             "an agent's places are those on the disk as it sees it, and {unseen}"
         )),
-    }
-}
-
-/// When the process `pid` started, in clock ticks since boot, where the
-/// machine's processes can be read; none otherwise, as on a Mac.
-fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
-    match (pid, processes.kernel()) {
-        (Some(pid), Processes::Folder(procs)) => asker::started(procs, pid),
-        _ => None,
     }
 }
 
@@ -13841,14 +13832,14 @@ impl<S: Store> Shared<S> {
                 quests: Vec::new(),
             }),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::MachineSenses {
+            Request::MachineSenses(crate::wire::MachineSenses {
                 machine: name,
                 source,
                 units,
                 after,
                 fences,
                 ..
-            } => self.machine_senses((&name, &source), &units, after, &fences),
+            }) => self.machine_senses((&name, &source), &units, after, &fences),
             other => elsewhere::said(&other),
         }
     }
@@ -14021,9 +14012,9 @@ impl<S: Store> Shared<S> {
     /// judged it, so an agent's process on such a connection is
     /// refused as an agent's: the cause may be the node's own
     /// failed read, which its log says, and only a new connection
-    /// is read afresh. Where
-    /// the node reads no start, as on a Mac, the number is taken at
-    /// its word. And where a listing tells a machine's processes,
+    /// is read afresh. Where the kernel tells neither a start nor,
+    /// as a Mac's does, its own number for a process, the number is
+    /// taken at its word. And where a listing tells a machine's processes,
     /// as on a Mac, no fence's mark is read, so a process an agent
     /// left behind, below no pi and claimed by no session, is
     /// answered as the person there, as its carry is. A listing
@@ -14090,7 +14081,7 @@ impl<S: Store> Shared<S> {
     /// asks couldn't be told.
     async fn held_to_its_asker(&self, pid: i32) -> Result<(), String> {
         let (began, processes) = (self.client_started, self.processes.clone());
-        if began.is_none() && worker::reads_starts(&processes) {
+        if began.is_none() && start_unread::tells_apart(&processes) {
             return Err(START_UNREAD.to_owned());
         }
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
@@ -15138,7 +15129,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                self.keep_told(&steer, &machine, unopened, person);
+                self.steer_told(&steer, &machine, unopened, (person, asked.is_some()));
             }
             return steered.map_err(Unsteered::from);
         }
@@ -15154,7 +15145,7 @@ impl<S: Store> Shared<S> {
         self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
-        self.keep_told(&steer, &machine, None, person);
+        self.steer_told(&steer, &machine, None, (person, surface.is_some()));
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
             self.carry_beside_on(beside, began);
@@ -22684,27 +22675,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
-        if let Ok(Request::SensedWithin {
-            cell,
-            after,
-            within,
-        }) = request
-        {
+        if let Ok(Request::SensedWithin(asked)) = request {
             // A cell that waits says nothing more; anything it does
             // send, or its hanging up, ends its wait.
             tokio::select! {
-                sensed = shared.sensed_within(cell, after, within) => {
+                sensed = shared.sensed_within(asked.cell, asked.after, asked.within) => {
                     let _ = write(&mut writing, &sensed).await;
                 }
                 _ = lines.next_line() => {}
             }
             return;
         }
-        if let Ok(asked @ Request::MachineSenses { .. }) = request {
+        if let Ok(Request::MachineSenses(asked)) = request {
             return hold_machine_senses(&shared, asked, lines, writing).await;
         }
-        if let Ok(Request::DialTurn { machine, within }) = request {
-            return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
+        if let Ok(Request::DialTurn(of)) = request {
+            return tell_dial_turn(&shared, (&of.machine, of.within), lines, writing).await;
         }
         let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
         if let Some((machine, said)) = carry {
@@ -22723,8 +22709,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Lend(lend)) = request {
             return hand_on_lend(&shared, lend, lines, writing).await;
         }
-        if let Ok(Request::LendBeside { from, lend }) = request {
-            lend_beside(&shared, (from, lend), lines, writing).await;
+        if let Ok(Request::LendBeside(of)) = request {
+            lend_beside(&shared, (of.from, of.lend), lines, writing).await;
             return;
         }
         if let Ok(Request::Watch(asks)) = request {
@@ -22815,11 +22801,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell).await.into()
         }
-        Ok(Request::EndOrphan {
-            held,
-            from,
-            orphaned,
-        }) => shared.end_orphan(&held, &from, &orphaned).into(),
+        Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
             shared.of_a_surface(of).await.into()
@@ -22828,11 +22810,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
-        Ok(Request::Spawned {
-            pid,
-            started,
-            session,
-        }) => shared.spawned((pid, started), session).await.into(),
+        Ok(Request::Spawned(of)) => shared
+            .spawned((of.pid, of.started), of.session)
+            .await
+            .into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
@@ -24035,21 +24016,18 @@ async fn tell_dial_turn<S: Store>(
 /// or its hanging up, ends the hold.
 async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
-    asked: Request,
+    asked: crate::wire::MachineSenses,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let Request::MachineSenses {
+    let crate::wire::MachineSenses {
         machine: name,
         source,
         units,
         after,
         fences,
         ..
-    } = asked
-    else {
-        return;
-    };
+    } = asked;
     tokio::select! {
         told = shared.machine_senses_held((&name, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
@@ -50734,11 +50712,11 @@ esac
         asks_below_spawner(&socket, P7102, P7101);
         let forged = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s-two".to_owned(),
-            },
+            }),
         )
         .await;
         assert!(
@@ -50747,11 +50725,11 @@ esac
         );
         let overlong = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s".repeat(257),
-            },
+            }),
         )
         .await;
         assert!(

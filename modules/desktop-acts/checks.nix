@@ -2,7 +2,9 @@
 # other folder's; its opening comment says what each kind of check proves.
 {
   account,
+  exampleLaptop,
   graphical,
+  holds,
   lib,
   onLinux,
   pkgs,
@@ -13,26 +15,31 @@ let
   # A check that runs a case of tests/ on the account's real niri, nested
   # in the sandbox (tests/lib/nested-niri.sh), with these programs beside
   # niri on its PATH and these words after the case's own name.
-  onNiri =
-    name: beside: words:
+  onNiri = onNiriWith { };
+  # The same, with these set beside niri's own, for what niri starts there.
+  onNiriWith =
+    set: name: beside: words:
     let
       files = lib.filterAttrs (file: _: lib.hasPrefix "niri/" file) (account graphical).xdg.configFile;
       inherit (pkgs) mesa;
     in
     pkgs.runCommandLocal name
-      {
-        nativeBuildInputs = [
-          niri
-          pkgs.dbus
-          pkgs.sway-unwrapped
-        ]
-        ++ beside;
-        # niri draws in software, as the desktop's machine does.
-        __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-        LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
-        GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
-        LIBGL_ALWAYS_SOFTWARE = 1;
-      }
+      (
+        set
+        // {
+          nativeBuildInputs = [
+            niri
+            pkgs.dbus
+            pkgs.sway-unwrapped
+          ]
+          ++ beside;
+          # niri draws in software, as the desktop's machine does.
+          __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+          LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
+          GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
+          LIBGL_ALWAYS_SOFTWARE = 1;
+        }
+      )
       ''
         export HOME=$PWD XDG_CONFIG_HOME=$PWD OPENED=$PWD/opened
         ${lib.concatLines (
@@ -44,11 +51,86 @@ let
       '';
 in
 onLinux {
+  # A machine with a desktop and a node, as the example laptop is with an
+  # account named for its node, declares open-page once it names
+  # the hosts whose pages may be asked for, and not before: an act its
+  # account does itself, on those hosts and in the shapes of path it
+  # names alone, for a session the person wrote to within the
+  # half hour unless the machine says other seconds, behind no fence,
+  # which would hide the session's niri, run by this folder's program
+  # with the machine's own niri, said to the node with both, and refused
+  # by none of the acts' own rules. A desktop with no node takes what
+  # is named and declares nothing.
+  a-desktop-declares-the-acts-it-names-pages-for =
+    let
+      hosts = [ "pages.example" ];
+      shapes = [
+        "/notes/[0-9]+"
+        "/(pull|issues)/[^/]+"
+      ];
+      every = {
+        open-page = {
+          https = hosts;
+          paths = shapes;
+        };
+      };
+      desk =
+        limits:
+        (exampleLaptop.extendModules {
+          modules = [
+            {
+              jitsusama.mycelium.account = "someone";
+              jitsusama.desktop-acts = limits;
+            }
+          ];
+        }).config;
+      naming = desk every;
+      inherit (naming.jitsusama.mycelium) acts actsDeclared;
+      declared = limits: (desk limits).jitsusama.mycelium.acts;
+      own = naming.programs.niri.package;
+      runs = file: [ (lib.getExe (pkgs.callPackage file { niri = own; })) ];
+      unfenced =
+        act:
+        act.as == "account"
+        && act.typedWithin == 1800
+        && !act.reads
+        && act.reaches == [ ]
+        && act.sees == [ ];
+      alone = graphical.extendModules { modules = [ { jitsusama.desktop-acts = every; } ]; };
+    in
+    holds "a-desktop-declares-the-acts-it-names-pages-for"
+      "A desktop naming hosts and paths didn't declare open-page as its account's act on them alone."
+      (
+        unfenced acts.open-page
+        && acts.open-page.takes.https == hosts
+        &&
+          acts.open-page.command == runs ./open-page.nix
+          ++ [
+            "--path"
+            "/notes/[0-9]+"
+            "--path"
+            "/(pull|issues)/[^/]+"
+          ]
+        && (declared { open-page.https = hosts; }).open-page.command == runs ./open-page.nix
+        # What the node is told holds the word's hosts and the line's
+        # seconds together, the two keys it judges an ask by.
+        && actsDeclared.open-page.takes == { https = hosts; }
+        && actsDeclared.open-page.typed_within_s == 1800
+        && lib.all (
+          refusal: refusal.assertion || !lib.hasInfix "jitsusama.mycelium.acts" refusal.message
+        ) naming.assertions
+        && (declared (every // { typedWithin = 600; })).open-page.typedWithin == 600
+        && !(declared { } ? open-page)
+        && !(alone.options.jitsusama ? mycelium)
+        && alone.config.jitsusama.desktop-acts.open-page.https == hosts
+      );
+
   # copy-text puts the text on its standard input on the session's
   # clipboard byte for byte, as plain text, running nothing in it and
-  # keeping it in no file; it refuses a word or no text; and asked with no
+  # keeping it in no file; it refuses a word or no text; asked with no
   # environment, as an act asks, it copies nothing through a niri no
-  # session started (tests/copies-text-on-niri.sh).
+  # session started; and it takes away a file an earlier ask left behind
+  # (tests/copies-text-on-niri.sh).
   an-act-copies-text-to-the-desktop =
     let
       copy = pkgs.callPackage ./copy-text.nix { inherit niri; };
@@ -56,6 +138,34 @@ onLinux {
     onNiri "an-act-copies-text-to-the-desktop" [
       pkgs.wl-clipboard
     ] "${./tests/copies-text-on-niri.sh} ${lib.getExe copy}";
+
+  # open-file has niri start a kitty window holding Neovim on the file its
+  # one path leads to, only where that is a file under a folder its act
+  # names, and open-sent one on the bytes it is fed, as the kind its act
+  # names; the real Neovim obeys nothing the file or its folder brings,
+  # runs no command a key asks for, changes nothing and keeps no file of
+  # what was sent; and asked with no
+  # environment, as an act asks, neither opens anything through a niri no
+  # session started (tests/opens-a-file-on-niri.sh). kitty draws in a
+  # font of the sandbox's own, which has none.
+  an-act-opens-a-file-on-the-desktop =
+    let
+      open = pkgs.callPackage ./open-file.nix { inherit niri; };
+      sent = pkgs.callPackage ./open-sent.nix { inherit niri; };
+    in
+    onNiriWith
+      {
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+        # The shell a session's niri hands what it starts, which a key
+        # typed into Neovim would run a command in.
+        SHELL = lib.getExe pkgs.bash;
+      }
+      "an-act-opens-a-file-on-the-desktop"
+      [
+        pkgs.jq
+        pkgs.kitty
+      ]
+      "${./tests/opens-a-file-on-niri.sh} ${lib.getExe open} ${lib.getExe sent}";
 
   # open-page has niri start xdg-open on its one address, whole and unread
   # by any shell; asked with no environment, as an act asks, it finds only

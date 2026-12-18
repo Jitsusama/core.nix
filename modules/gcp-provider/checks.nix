@@ -184,6 +184,28 @@ let
       "answer_within=${toString seconds}\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with the seconds a make gives a clone cut to
+  # six, and an ask a second after the last, so the case of a clone
+  # the cloud never ends sees the make give it up in seconds, and the
+  # case of a zone come back to sees it wait those seconds out, which
+  # fewer wouldn't tell from the make's own. Refused when either is no
+  # longer written as it is here.
+  hastyClone =
+    script:
+    let
+      text = builtins.readFile script;
+      written = [
+        "clone_within=25\n"
+        "ask_every=5\n"
+      ];
+    in
+    assert lib.assertMsg (lib.all (
+      wait: writtenIn wait text
+    ) written) "provider.sh no longer holds each wait the check hurries: clone_within and ask_every";
+    lib.replaceStrings written [
+      "clone_within=6\n"
+      "ask_every=1\n"
+    ] text;
   # The check's commands for the provider's let-read, read and unread,
   # given its script.
   reads = script: ''
@@ -202,6 +224,30 @@ let
     ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
       ${lib.getExe (provider script)}
+  '';
+  # The check's commands for a make's reads by Compute Engine's API,
+  # given the provider's script: a provider built with the stand-in
+  # token program and told to clone its data disks, `spot`'s own, one
+  # with the token program that isn't told to clone, and one told to
+  # that gives a clone two seconds.
+  makes = script: ''
+    ${lib.getExe pkgs.bash} ${./a-make-reads-the-cloud-by-its-api.sh} \
+      ${
+        lib.getExe (
+          providerOn false {
+            apiToken = standInApiToken;
+            dataClones = true;
+          } script
+        )
+      } \
+      ${lib.getExe (provider script)} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
+      ${lib.getExe (
+        providerOn false {
+          apiToken = standInApiToken;
+          dataClones = true;
+        } (hastyClone script)
+      )}
   '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
@@ -326,6 +372,7 @@ let
     diskType = "pd-ssd";
     dataDisk = "kept";
     dataType = "pd-ssd";
+    dataClones = true;
     tunnelGcloud = standInGcloud;
     apiToken = standInApiToken;
   };
@@ -544,6 +591,8 @@ onLinux {
       namePrefix = "a-name-as-long-as-one-may-be-";
       dataDisk = "sixteenletters16";
     }) "package.nix took names that put a disk's copy past Compute Engine's 63 characters";
+    assert lib.assertMsg (refusesDisk { dataClones = true; })
+      "package.nix took a provider told to clone its data disks with no token program to ask a clone by";
     pkgs.runCommandLocal "a-made-machine-is-spot-and-holds-no-account" inputs ''
       ${spot ./provider.sh}
       ${onDisk ./provider.sh}
@@ -580,12 +629,31 @@ onLinux {
   # an error is never asked of gcloud, and the token is in no file. At
   # the most a start counts by a list asked of the API beside its
   # reads, or by one kept within ten minutes, and refuses nothing on a
-  # kept one alone; a make counts by gcloud's fresh list always
+  # kept one alone; a make counts by a fresh list always
   # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
   a-start-reaches-the-cloud-by-its-api =
     pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs
       ''
         ${starts ./provider.sh}
+        touch $out
+      '';
+
+  # A provider built with that token program reads what a make asks of
+  # the cloud around its create by the API: the image, the data
+  # snapshot and, at the most, the list it counts by in one curl before
+  # the create, and the disks it made in one after, gcloud asked for
+  # the create alone; each guard holds on what the API said, what the
+  # API doesn't answer for is gcloud's with a line in `stops` saying
+  # why, and how long the make took is written there. Told to clone,
+  # it gives the machine its data disk by a clone of the one disk its
+  # zone keeps filled of the snapshot, made before the create and
+  # attached by it, and fills as it always did where there is none
+  # ready or the clone isn't had, asking the zone to keep one
+  # (modules/gcp-provider/a-make-reads-the-cloud-by-its-api.sh).
+  a-make-reads-the-cloud-by-its-api =
+    pkgs.runCommandLocal "a-make-reads-the-cloud-by-its-api" inputs
+      ''
+        ${makes ./provider.sh}
         touch $out
       '';
 

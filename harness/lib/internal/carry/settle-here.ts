@@ -104,7 +104,7 @@ function doneUnder(handover: string, session: string, but: string): string[] {
  * it, and one lies under another name, which is this machine's or
  * another's that carried the session here.
  */
-function handoverHere(
+export function handoverHere(
 	workspaces: string,
 	hypha: string,
 	session: string,

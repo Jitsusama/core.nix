@@ -200,7 +200,7 @@ describe("a machine's grants to the strict profile", () => {
 	});
 
 	it.each([
-		["a relative path", "write", "world", "isn't an absolute path"],
+		["a relative path", "write", "wharf", "isn't an absolute path"],
 		["a path not in its plainest form", "write", "/wharf/../x", "plainest"],
 		["the root folder", "write", "/", "other than /"],
 		["a path with a trailing slash", "read", "/wharf/", "plainest"],
@@ -573,8 +573,8 @@ describe("a machine's grants over what the fence covers after them", () => {
 	);
 });
 
-describe("a World cloud node's grants, as its file is laid", () => {
-	/** The grants file a World cloud node lays, its tokens' folders only read. */
+describe("a Wharf cloud node's grants, as its file is laid", () => {
+	/** The grants file a Wharf cloud node lays, its tokens' folders only read. */
 	const NODE_FILE = {
 		read: [
 			"/run/worker-signing",

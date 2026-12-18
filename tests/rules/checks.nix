@@ -517,7 +517,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "niri-off-cpu-as-root" ../../modules/niri-off-cpu/off-cpu-as-root.sh
             { };
         niri-off-cpu-begun = script "niri-off-cpu-begun" ../../modules/niri-off-cpu/off-cpu-begun.sh { };
+        open-file = script "open-file" ../../modules/desktop-acts/open-file.sh { };
         open-page = script "open-page" ../../modules/desktop-acts/open-page.sh { };
+        open-sent = script "open-sent" ../../modules/desktop-acts/open-sent.sh { };
         option-rom-check = script "option-rom-check" ../../modules/lanzaboote/option-rom-check.sh { };
         own-subvolumes = script "own-subvolumes" ../../modules/subvolumes/own-subvolumes.sh { };
         pi-agent-proxy-os-login =
@@ -549,6 +551,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };
         shots-changed = script "shots-changed" ../../tools/shots-changed/shots-changed.sh { };
+        show-file = script "show-file" ../../modules/desktop-acts/show-file.sh { };
         sign = script "sign" ../../modules/signing/sign.sh { before = "export name=sign"; };
         ssh-askpass = script "ssh-askpass" ../../modules/quickshell/askpass.sh { };
         # Its help is its own, so it runs neither of what it's given.

@@ -335,6 +335,12 @@ pub(super) struct Starting {
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,
+    /// How many machines root's file lets stand started for what
+    /// the placers' lists lack, as the last look read it.
+    pub(super) lists: Option<usize>,
+    /// Whether the last look's reading asked at once for what the
+    /// placers' lists lack: that look starts none itself.
+    pub(super) at_once: bool,
 }
 
 impl Starting {
@@ -430,7 +436,10 @@ pub(super) async fn stopped_now(folder: &Path, machine: &str) {
 
 impl<S: Store> Shared<S> {
     /// The start a look of an armed node begins, by its `line`, of
-    /// a machine it `may`: where its watch would start one and no
+    /// a machine it `may`: where its watch would start one, its
+    /// reading asks at once for nothing the placers' lists lack
+    /// (the readings between looks start for those, each counted
+    /// against what root's file lets stand) and no
     /// start ended well inside [`SETTLES_WITHIN`], the last machine
     /// it stopped that the arming file names still and that doesn't
     /// say itself now is asked started, or, where none of those may
@@ -449,7 +458,7 @@ impl<S: Store> Shared<S> {
     ) {
         self.dials_none_stopped(may, folder).await;
         let wants = |would: &crate::balance::Would| would.act == Act::Start;
-        if !line.acts || !line.would.as_ref().is_some_and(wants) {
+        if !line.acts || !line.would.as_ref().is_some_and(wants) || starting.at_once {
             return;
         }
         let now = Instant::now();

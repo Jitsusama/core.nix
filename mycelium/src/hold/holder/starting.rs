@@ -11,6 +11,15 @@ use super::super::{GONE_SAID, PARKED_SAID, REACHED_SAID, turn};
 use super::{Files, Holding, WINDOW_VARIABLES, Woke, agents, agents_proxy, began};
 use crate::hold;
 
+/// Why `folder` can't be entered, where that is why a program that was
+/// to start in it didn't, as the system's `error` of that start has it:
+/// only a failure of the kind the folder itself gives is laid to it.
+pub(super) fn entering(folder: &Path, error: &io::Error) -> Option<io::Error> {
+    // A folder is entered where what it holds can be looked up in it.
+    let entering = fs::metadata(folder.join(".")).err()?;
+    (entering.kind() == error.kind()).then_some(entering)
+}
+
 /// Why a program that was to start in `folder` didn't, by the system's
 /// `error`: where it is the folder that can't be entered, as a worker
 /// login's home can't by the account its node holds as, said as that,
@@ -18,16 +27,12 @@ use crate::hold;
 /// own words name neither. The folder is its asker's word, so it is
 /// said escaped and within quotes, in one line that ends in these
 /// words, and whoever reads it may stand on another machine or be
-/// starting a parked program again. Only a failure of the kind the
-/// folder itself gives is laid to it; any other is said as it was.
+/// starting a parked program again. Only a failure the folder gives
+/// is laid to it ([`entering`]); any other is said as it was.
 pub(super) fn not_started(folder: &Path, error: io::Error) -> io::Error {
-    // A folder is entered where what it holds can be looked up in it.
-    let Err(entering) = fs::metadata(folder.join(".")) else {
+    let Some(entering) = entering(folder, &error) else {
         return error;
     };
-    if entering.kind() != error.kind() {
-        return error;
-    }
     let folder = folder.display().to_string();
     io::Error::new(
         entering.kind(),

@@ -289,7 +289,8 @@ pub struct Inputs {
     /// The talks waiting in each session's inbox, not yet taken, by its
     /// address in capitals (inboxes.rs).
     pub unsent: HashMap<String, Vec<Talk>>,
-    /// The wants Joel put off, each for an hour (wants.rs).
+    /// The wants Joel put off, each for an hour or, saved for later,
+    /// until he brings it back (wants.rs).
     pub put_off: wants::PutOff,
     /// What each session asks him, kept so it stands while its session
     /// is unheard, with his answers to those (wants/kept.rs).

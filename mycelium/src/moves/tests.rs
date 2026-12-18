@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 use super::{End, Held, Landed, Move, read, said};
 use crate::timings::{Carry, Took};
 
+mod told;
+
 /// The quest moved.
 const QUEST: &str = "QEST-20261128-HARBOR";
 
@@ -81,13 +83,14 @@ fn quest(dir: &Path) -> PathBuf {
 
 /// The moves of [`hour`] the machine `machine` reads with `own` in
 /// its timings and `dir` its quests' scratch folders, its book naming
-/// no machine it made.
+/// no machine it made and no machine having told it of a carry.
 fn moves(own: &[Carry], dir: &Path, machine: &str) -> Vec<Move> {
     let held = Held {
         own,
         scratch: dir,
         machine,
         made: &BTreeSet::new(),
+        told: &dir.join("told-of-none"),
     };
     read(&held, hour())
 }
@@ -124,7 +127,7 @@ fn a_move_this_machine_carried_says_each_step_that_filled_it() {
     );
     assert_eq!(
         (one.at.as_str(), one.ms),
-        (ASKED, 40_750),
+        (ASKED, Some(40_750)),
         "it took as long as its carry"
     );
     assert_eq!(
@@ -495,6 +498,7 @@ fn the_hours_line_names_where_a_far_move_went_only_where_it_is_known() {
             scratch: dir.path(),
             machine,
             made: &made,
+            told: &dir.path().join("told-of-none"),
         };
         said(&read(&held, hour()), 1).expect("the hour's line")
     };

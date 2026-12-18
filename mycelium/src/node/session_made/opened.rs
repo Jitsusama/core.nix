@@ -2,7 +2,9 @@
 //! row is of: a session held on a machine no link of this node's
 //! reaches, so nothing here joins it, where the node that told the
 //! stub does reach it and opens it for a plain login of its own
-//! (`mycelium attach --on MACHINE ID --through-here`).
+//! (`mycelium attach --on MACHINE ID --through-here`), or for a
+//! link key pinned there, which reads the same ask without that
+//! last word and no other.
 //!
 //! A stub told whole says what joins its session
 //! ([`crate::link::stubs`]): `joins`, an object that says `held`,
@@ -17,6 +19,14 @@
 //! there, to join that hold by what its own node says reaches the
 //! machine. They join again here each time the way drops, as the
 //! words of any session elsewhere do.
+//!
+//! A dial over SSH is let in there by a pinned key, so its ask is
+//! the one such a key reads; a provider's program runs a plain
+//! command, which says `--through-here`. Which it is is read off
+//! the program the dial's words run, as `attach --through` reads
+//! it.
+
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -56,20 +66,26 @@ pub(super) fn words(
     if !ssh::shaped_as_a_machine(machine) {
         return None;
     }
-    let asks = [
+    let keyed = [
         "mycelium", "--realm", realm, "attach", "--on", machine, held,
     ];
-    let asks: Vec<String> = asks
-        .into_iter()
-        .chain(["--through-here"])
-        .map(str::to_owned)
-        .collect();
+    let keyed: Vec<String> = keyed.into_iter().map(str::to_owned).collect();
     // A way that says it dropped wraps what it is given in a join
     // again of the teller's own, which this ask is none of: the wrap
     // is taken off, and the ask is wrapped as a join of the hold.
-    let said = there(teller, &asks);
-    let wrap = rejoin::served(teller, &asks, Vec::new());
-    let way = said.strip_prefix(wrap.as_slice()).unwrap_or(&said).to_vec();
+    let asked = |asks: &[String]| {
+        let said = there(teller, asks);
+        let wrap = rejoin::served(teller, asks, Vec::new());
+        said.strip_prefix(wrap.as_slice()).unwrap_or(&said).to_vec()
+    };
+    let way = asked(&keyed);
+    let program = way.first().map(Path::new).and_then(Path::file_name);
+    let way = if program.is_some_and(|program| program == "ssh") {
+        way
+    } else {
+        let plainly = keyed.into_iter().chain(["--through-here".to_owned()]);
+        asked(&plainly.collect::<Vec<_>>())
+    };
     Some(rejoin::served(
         machine,
         &start::attach_here(realm, held),

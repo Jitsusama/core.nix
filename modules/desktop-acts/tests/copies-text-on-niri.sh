@@ -8,7 +8,8 @@
 # and the clipboard keeps what it held. Asked as an act asks, with no
 # environment but the runtime folder, it copies nothing while the only niri
 # there is one no session started, and nothing where a niri is gone; no ask
-# leaves the text behind in a file.
+# leaves the text behind in a file, and an ask takes away a file an earlier
+# one left, though never one new enough to be an ask under way.
 # usage: copies-text-on-niri.sh <copy-text>
 set -euo pipefail
 
@@ -94,3 +95,15 @@ said=$(NIRI_SOCKET=$runtime/gone.sock "$copy" < text 2>&1) || status=$?
   fail "with its niri gone it said: $said"
 keeps_no_file "an ask of a niri that is gone left a file"
 holds picture
+
+# Text an earlier ask left, where niri took the ask and what it started
+# never ran, goes at the next ask; a file new enough to be another ask
+# under way stays.
+touch -d '10 minutes ago' "$runtime/copy-text.leftover"
+touch "$runtime/copy-text.underway"
+"$copy" < text > /dev/null || fail "copy-text failed beside files of other asks"
+holds text
+[ ! -e "$runtime/copy-text.leftover" ] || fail "text an earlier ask left was kept"
+[ -e "$runtime/copy-text.underway" ] || fail "the file of an ask under way was taken away"
+rm "$runtime/copy-text.underway"
+keeps_no_file "an ask beside other asks' files left a file"

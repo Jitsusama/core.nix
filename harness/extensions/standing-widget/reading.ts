@@ -202,7 +202,7 @@ export function carryReadingHome(
  * (looks/trunk-held.ts). Nothing waits on it: the reading that set it
  * going says what was kept before, and the next one what this found.
  */
-function askWhatBuildsHold(
+export function askWhatBuildsHold(
 	places: LandingPlaces,
 	built: readonly BuiltFrom[],
 	quest: string,

@@ -63,7 +63,7 @@ import {
 	type ScratchUnlisted,
 	scratchIn,
 } from "./stays-scratch.ts";
-import { packedInOrder, packsTogether } from "./trees-packed.ts";
+import { packedAtOnce, packedInOrder, packsTogether } from "./trees-packed.ts";
 
 /**
  * How many trees on no branch are named; the rest are counted. On 23
@@ -320,6 +320,7 @@ export async function whatStaysUnsaid(
 		(tree) => tree !== fenced && packsTogether(leaving.room),
 		read,
 		() => false,
+		packedAtOnce(leaving.trees),
 	);
 	return saidOfWhatStays({
 		to: leaving.to,

@@ -68,10 +68,14 @@ describe("the launcher's question, put to a real program off the thread", () => 
 		// Its process is the same one through the exec, so the id holds.
 		programThat(`trap '' TERM INT HUP\necho $$ > '${pid}'\nexec sleep 30`);
 
-		const ran = await byNameOff("pi-carry", [], 200);
+		// Long enough for a shell on a busy machine to have written its id.
+		const ran = await byNameOff("pi-carry", [], 1_000);
 
 		expect(ran).toEqual({ status: null, stdout: "", failed: "ETIMEDOUT" });
 		const its = Number(readFileSync(pid, "utf8"));
+		expect(its, "the program wrote its own id before its time").toBeGreaterThan(
+			0,
+		);
 		await until("it is gone", () => {
 			try {
 				process.kill(its, 0);
@@ -80,6 +84,26 @@ describe("the launcher's question, put to a real program off the thread", () => 
 				// No such process: killed, and reaped.
 				return true;
 			}
+		});
+	});
+
+	it("takes the answer of one that ended in time though the thread was held past it", async () => {
+		programThat("echo /trees/a-tree");
+		// Begun from an immediate, so the thread is held after node has
+		// read what ended this turn and its timers come next: the ask's
+		// own, due by then, fires before the program's end is read. Begun
+		// from a timer the end is read first, and the case would pass with
+		// no timer fired.
+		await new Promise((go) => setImmediate(go));
+
+		const asked = byNameOff("pi-carry", [], 300);
+		// The thread is held, as a long turn of pi's holds it, until well
+		// after the program has ended and its time has passed.
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_200);
+
+		expect(await asked).toMatchObject({
+			status: 0,
+			stdout: "/trees/a-tree\n",
 		});
 	});
 

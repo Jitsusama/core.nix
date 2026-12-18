@@ -97,7 +97,9 @@ as its `attach` the words that open the session from a terminal
 here: `mycelium --realm REALM attach --on MACHINE ID --`, then the
 words this node's link says run a command on the machine whose
 node told the stub, asking it `mycelium --realm REALM attach --on
-MACHINE ID --through-here` ([A Held
+MACHINE ID`, as a link key pinned there reads it, where those
+words run SSH, and with `--through-here` after it where they run a
+provider's program ([A Held
 Session](../a-held-session.md#a-held-session)). It says no `attach`
 while no link of this node's reaches that machine, or where
 MACHINE is shaped as no machine's name, and neither where `joins`
@@ -2085,8 +2087,13 @@ again: the process had gone, or the node's own read failed, which
 its log says with the error as the connection is taken up, once an
 hour for each socket and error with how many more went unsaid; a
 node still short of files reads the next no better. A process's
-name fails no such read, whatever bytes it holds. Where the node
-reads no start, as on a Mac, the number is taken at its word. Where
+name fails no such read, whatever bytes it holds. A Mac's kernel
+tells no start of a process. There the node reads the number the
+kernel gave that process alone, as it takes the connection up and
+again once the asker is judged, and holds the asker to it as to a
+start. The process keeps that number through each program it takes
+up, and no other bears it while the machine runs. Where a kernel
+tells neither, the process's number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed
 by no session, is answered there as the person is, as its `carry`
@@ -2169,8 +2176,10 @@ connection up, as the person's own `recall`'s must, and one that
 can't be is refused before any reader is run: in that recall's words
 for it, or, where no person works and it couldn't be as the asker
 was judged, in the one line above, since such a one speaks for no
-link there. Where the node reads no start, as on a Mac, and a person
-works, the number is taken at its word, as for that recall.
+link there. On a Mac the kernel's own number for the process stands
+in a start's place, as for that recall; where the node reads
+neither and a person works, the process's number is taken at its
+word.
 It is answered
 `{"Recalled": {"recalled", "unread", "unread_why"}}` by this machine's
 reader alone, in the shape and
