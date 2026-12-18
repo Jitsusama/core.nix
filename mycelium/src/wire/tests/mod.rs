@@ -22,6 +22,7 @@ mod reads_as;
 mod recall;
 mod regrow;
 mod relayed_ended;
+mod rests;
 mod returns;
 mod runs;
 mod secret;

@@ -83,8 +83,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as a sprout says it and its start's seed holds it, and how that
   word is read or refused; a module of `sprout.rs`.
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
-  that lays one, the word that asks of one laid before, and the one
-  line each is answered.
+  that lays one, the key a stranger's laying rides under in its
+  place, the word that asks of one laid before, and the one line
+  each is answered.
 - `lend_beside.rs`: what a link's end asks to lend a model call to
   the machine beside that dialled it.
 - `lower.rs`: a session's fence to lower, as a socket is asked for
@@ -147,7 +148,7 @@ What `../wire.rs` keeps apart from itself for its length:
   every reply a client of the socket may read.
 - `rests.rs`: which machines a node would let its link with rest,
   and what keeps each link, as a socket answers an ask for its
-  rests.
+  rests, with how many looks its link with each made.
 - `returned.rs`: what a session's own machine's node says of its
   return after a boot and of the holds it stood in before, read so
   that a word this build can't read costs that word alone and is

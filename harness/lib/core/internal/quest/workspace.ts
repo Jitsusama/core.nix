@@ -175,6 +175,37 @@ export type WorkspaceRemoval =
  */
 export type WorkspaceUsers = (dir: string) => readonly (number | string)[];
 
+/** What a removal of a quest's workspace finds before it takes anything. */
+export interface WorkspaceStands {
+	/** Its folders that stand, in the order they go: the temporary one apart first. */
+	readonly folders: readonly string[];
+	/** Whether something still works in one of them, which keeps them all. */
+	readonly inUse: boolean;
+}
+
+/**
+ * What {@link removeQuestWorkspace} would find of a quest's workspace,
+ * taking nothing: the read it makes itself, so a preview of a removal
+ * and the removal judge by one rule.
+ */
+export function workspaceStands(
+	root: string,
+	questId: string,
+	users: WorkspaceUsers = workingIn,
+	temps?: string,
+): WorkspaceStands {
+	const { dir } = questWorkspace(root, questId);
+	const apart = temps ? questWorkspace(root, questId, temps).tmp : undefined;
+	const folders = [
+		...(apart && lstatSync(apart, { throwIfNoEntry: false }) ? [apart] : []),
+		...(existsSync(dir) ? [dir] : []),
+	];
+	return {
+		folders,
+		inUse: folders.some((folder) => users(folder).length > 0),
+	};
+}
+
 /**
  * Remove a quest's whole workspace, unless something still works in it:
  * a process whose folder or open file is inside, or a hosted
@@ -194,16 +225,9 @@ export async function removeQuestWorkspace(
 	users: WorkspaceUsers = workingIn,
 	temps?: string,
 ): Promise<WorkspaceRemoval> {
-	const { dir } = questWorkspace(root, questId);
-	const apart = temps ? questWorkspace(root, questId, temps).tmp : undefined;
-	const folders = [
-		...(apart && lstatSync(apart, { throwIfNoEntry: false }) ? [apart] : []),
-		...(existsSync(dir) ? [dir] : []),
-	];
+	const { folders, inUse } = workspaceStands(root, questId, users, temps);
 	if (folders.length === 0) return { removed: false, why: "none" };
-	if (folders.some((folder) => users(folder).length > 0)) {
-		return { removed: false, why: "in use" };
-	}
+	if (inUse) return { removed: false, why: "in use" };
 	// The system's `rm`, off the thread: a walk on pi's own thread held a
 	// host for 7 s on 19 Nov, and one by path follows a link a fenced
 	// command swaps in mid-walk (remove-tree.ts). A workspace is scratch,

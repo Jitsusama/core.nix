@@ -84,6 +84,20 @@ export function userContent(
 	return "(input)";
 }
 
+/**
+ * Whether durable can be given `messages` as a run's input, as words for
+ * the model to answer: none an answer or a result, which only a run of
+ * durable's own commits, and one at least that is not a system message.
+ */
+export function givableAsInput(messages: readonly AgentMessage[]): boolean {
+	return (
+		messages.every(
+			(message) =>
+				message.role !== "assistant" && message.role !== "toolResult",
+		) && messages.some((message) => message.role !== "system")
+	);
+}
+
 export function lastOfRole(
 	messages: readonly AgentMessage[],
 	role: string,

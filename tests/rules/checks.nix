@@ -741,6 +741,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         sound = pkgs.callPackage ../../modules/sound/package.nix { };
         spend-watch = pkgs.callPackage ../../modules/spend-watch/package.nix { };
         spotify-recent = pkgs.callPackage ../../modules/spotify/spotify-recent/package.nix { };
+        store-key-line-signs = import ../../modules/gcp-node/store/line-signer.nix { inherit pkgs; };
         surface-clock =
           pkgs.callPackage ../../hardware/microsoft-surface-laptop-4-1958/clock/package.nix
             { };

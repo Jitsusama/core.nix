@@ -79,13 +79,35 @@ Scope {
     // The sessions' rows as they stand, `lives` giving the machine the session at an
     // address lives on where this machine only hears of it, else "": each address words
     // are kept for that reads far is named so, written with them, and is never aged out
-    // (Drafts.js's livesFar). Nothing is written where none moved.
-    function livesFar(lives) {
-        const marked = Drafts.livesFar(state, lives);
+    // (Drafts.js's livesFar), and keeps the title its row gives, as `titled` says it.
+    // Nothing is written where none moved.
+    function livesFar(lives, titled) {
+        const marked = Drafts.livesFar(state, lives, titled);
         if (marked !== state) {
             state = marked;
             write();
         }
+    }
+
+    // The sessions' rows as they stand once heard, `listed` saying whether a row holds
+    // the session at an address: the words kept for an address named far that no row
+    // holds stand with no row, written so, until one holds it again (Drafts.js's
+    // rowsGone). Gives the addresses that came to stand so by this, each to be said
+    // once; nothing is written where none moved.
+    function rowsGone(listed) {
+        const judged = Drafts.rowsGone(state, listed);
+        if (judged === state)
+            return [];
+        const came = Drafts.cameGone(state, judged);
+        state = judged;
+        write();
+        return came;
+    }
+
+    // The words that stand with no row, by the address each was kept for (Drafts.js's
+    // standing).
+    function standing() {
+        return Drafts.standing(state);
     }
 
     // Return on the line (TalkLine.qml) sent `text` to `to`: the line empties for the next thing

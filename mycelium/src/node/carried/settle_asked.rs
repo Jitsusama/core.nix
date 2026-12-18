@@ -127,7 +127,7 @@ impl<S: Store> Shared<S> {
     /// It reads the whole record, however long ago the carry was
     /// ordered: an ask says which session it means, so nothing is
     /// settled that a look further back than the day's would stir.
-    async fn newest_from_here(&self, session: &str) -> Result<kept::Kept, String> {
+    pub(super) async fn newest_from_here(&self, session: &str) -> Result<kept::Kept, String> {
         let here = &self.machine;
         let carries = self.carries.clone();
         let read = move || kept::read(&carries, jiff::Timestamp::MIN);

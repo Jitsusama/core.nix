@@ -32,6 +32,7 @@ import {
 	onCores as judged,
 	LANED_CHECK,
 	lanedRoom,
+	scriptsNamingUnit,
 } from "./support/lane-rooms.ts";
 import {
 	change,
@@ -46,6 +47,19 @@ import {
 const SCRIPTS = scriptsAtTop();
 const LENT_GATE = join(SCRIPTS, "lent-check-gate.sh");
 const HOST_GATE = join(SCRIPTS, "host-gate.sh");
+/**
+ * The gate whose word lets it name the unit lane a count of its own,
+ * and the gate whose word keeps that lane at four: one of them is the
+ * scripts as they stand, whichever way the word is.
+ */
+const WIDER_GATE = join(
+	scriptsNamingUnit("wider", SCRIPTS),
+	"lent-check-gate.sh",
+);
+const FOUR_GATE = join(
+	scriptsNamingUnit("four", SCRIPTS),
+	"lent-check-gate.sh",
+);
 /** A file a host runs, so a change that holds it owes test:host. */
 const HOSTED = "host/engine/engine.ts";
 
@@ -82,6 +96,14 @@ function left(on: Machine): string[] {
 	);
 }
 
+/**
+ * The cores the lanes ask together, running so many files at once: a
+ * file of test:host starts hosts of its own and is weighed at two, a
+ * file of either other lane at one.
+ */
+const asked = (unit: number, rest: number, host: number): number =>
+	unit + rest + 2 * host;
+
 /** What a lane said it was given under `name`, in what a run kept as `said`. */
 function given(said: string, opens: string, name: string): string {
 	const line = said.split("\n").find((each) => each.startsWith(opens));
@@ -101,7 +123,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(
-			"lent-check-gate: its lanes run beside each other on 16 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 8 where it is owed",
+			"lent-check-gate: its lanes run beside each other on 16 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 4 where it is owed",
 		);
 		expect(lanes(on), "each lane ran once").toEqual(["host", "rest", "unit"]);
 		expect(answered.said).toContain(
@@ -134,14 +156,16 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		const answered = await judged(on, LENT_GATE, sha);
 
 		expect(answered.code, answered.said).toBe(0);
-		for (const [lane, count] of [
-			["unit", 4],
-			["rest", 4],
-			["host", 8],
+		// The rest's line says too what it left to a test:host that
+		// started beside it (gate-lanes-left.test.ts).
+		for (const [lane, count, more] of [
+			["unit", 4, ""],
+			["rest", 4, ", \\d+ files left to test:host: .+"],
+			["host", 4, ""],
 		])
 			expect(answered.said).toMatch(
 				new RegExp(
-					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load \\S+$`,
+					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load [^\\s,]+${more}$`,
 					"m",
 				),
 			);
@@ -210,16 +234,18 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		);
 	});
 
+	// A file of test:host starts hosts of its own, so it is weighed
+	// at two cores where the lanes' asks are summed.
 	it.each([
-		[16, undefined, [4, 4, 8]],
-		[20, undefined, [4, 4, 8]],
+		[16, undefined, [4, 4, 4]],
+		[20, undefined, [4, 4, 6]],
 		[48, undefined, [4, 4, 8]],
 		[64, undefined, [4, 4, 16]],
 		[192, undefined, [4, 4, 16]],
 		[32, "3", [4, 3, 3]],
 		[32, "many", [4, 4, 8]],
 	])(
-		"holds the lanes' workers together to the room's cores: on %i, its shell naming %s",
+		"holds what the lanes ask together to the room's cores: on %i, its shell naming %s",
 		async (cores, named, [unit = 0, rest = 0, host = 0]) => {
 			const on = await machine();
 			const sha = await laned(on, HOSTED);
@@ -232,7 +258,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 			expect(answered.said).toContain(
 				`on ${cores} cores: the unit tests it reaches ${unit} files at once, the rest of the check ${rest}, and test:host ${host} where it is owed`,
 			);
-			expect(unit + rest + host).toBeLessThanOrEqual(cores);
+			expect(asked(unit, rest, host)).toBeLessThanOrEqual(cores);
 			expect(
 				given(kept(on, sha, "lent-check"), "lane rest at", "PI_HOST_WORKERS"),
 			).toBe(String(rest));
@@ -241,20 +267,20 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 	);
 
 	it.each([
-		[16, undefined, [4, 4, 8]],
-		[24, undefined, [12, 4, 8]],
-		[32, undefined, [16, 4, 8]],
+		[16, undefined, [4, 4, 4]],
+		[24, undefined, [4, 4, 8]],
+		[32, undefined, [12, 4, 8]],
 		[48, undefined, [24, 4, 8]],
-		[64, undefined, [32, 4, 16]],
+		[64, undefined, [28, 4, 16]],
 		[192, undefined, [32, 4, 16]],
 		[32, "3", [16, 3, 3]],
 	])(
-		"names the unit lane what the others leave, where the head's config reads it: on %i, its shell naming %s",
+		"names the unit lane what the others leave, where its word is wider and the head's config reads it: on %i, its shell naming %s",
 		async (cores, named, [unit = 0, rest = 0, host = 0]) => {
 			const on = await machine();
 			const sha = await laned(on, HOSTED, CONFIG);
 
-			const answered = await judged(on, LENT_GATE, sha, cores, {
+			const answered = await judged(on, WIDER_GATE, sha, cores, {
 				PI_UNIT_WORKERS: "64",
 				...(named === undefined ? {} : { PI_HOST_WORKERS: named }),
 			});
@@ -263,7 +289,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 			expect(answered.said).toContain(
 				`on ${cores} cores: the unit tests it reaches ${unit} files at once, the rest of the check ${rest}, and test:host ${host} where it is owed`,
 			);
-			expect(unit + rest + host).toBeLessThanOrEqual(cores);
+			expect(asked(unit, rest, host)).toBeLessThanOrEqual(cores);
 			expect(answered.said).toMatch(
 				new RegExp(
 					`^lent-check-gate: lane unit, ${unit} at once: ended 0 `,
@@ -281,19 +307,50 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		},
 	);
 
+	// One line of gate-lanes.sh puts the lane back: twelve at once
+	// reached main on 18 December 2026, and within the hour one host
+	// case had timed out in test:host on four heads' gates.
+	it("keeps the unit lane at four where its word isn't wider, whatever the room and the head's config", async () => {
+		const on = await machine();
+		const sha = await laned(on, HOSTED, CONFIG);
+
+		const answered = await judged(on, FOUR_GATE, sha, 32, {
+			FAKE_MACHINE_CORES: "96",
+			PI_UNIT_WORKERS: "64",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"on 32 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 12 where it is owed",
+		);
+		expect(
+			given(kept(on, sha, "lent-check"), "lane unit at", "PI_UNIT_WORKERS"),
+			"the unit lane was named a count",
+		).toBe("unset");
+	});
+
 	// vitest.config.ts counts the machine's cores, so a run given a
 	// share of a large machine ran sixteen files of test:host in turn.
+	// A room holds such a run to its share: on 18 December 2026 a gate
+	// given 32 ran twelve, four and sixteen, which sixteen of test:host
+	// ask alone, and was stalled in seven tenths of its time while one
+	// host case timed out on gate after gate. The shares are a run's
+	// 32, 48 and 64, and what the gate is given of each beside the
+	// checks its run evaluates: 24, 36 and 48.
 	it.each([
-		[16, [4, 4, 8]],
-		[32, [12, 4, 16]],
-		[48, [24, 4, 16]],
+		[16, [4, 4, 4]],
+		[24, [4, 4, 8]],
+		[32, [4, 4, 12]],
+		[36, [4, 4, 14]],
+		[48, [12, 4, 16]],
+		[64, [28, 4, 16]],
 	])(
-		"runs test:host as wide as it ran in turn, given %i of a machine's 96 cores",
+		"asks no more than its share at the widest its word allows, given %i of a machine's 96 cores",
 		async (cores, [unit = 0, rest = 0, host = 0]) => {
 			const on = await machine();
 			const sha = await laned(on, HOSTED, CONFIG);
 
-			const answered = await judged(on, LENT_GATE, sha, cores, {
+			const answered = await judged(on, WIDER_GATE, sha, cores, {
 				FAKE_MACHINE_CORES: "96",
 			});
 
@@ -301,14 +358,15 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 			expect(answered.said).toContain(
 				`on ${cores} cores: the unit tests it reaches ${unit} files at once, the rest of the check ${rest}, and test:host ${host} where it is owed`,
 			);
-			expect(unit + rest + host).toBeLessThanOrEqual(cores);
+			expect(asked(unit, rest, host)).toBeLessThanOrEqual(cores);
 			expect(kept(on, sha, "test-host")).toContain(`, ${host} at once,`);
 		},
 	);
 
 	// A door lets other runs in by what a gate asked it for, whatever
-	// the room has.
-	it("holds the lanes to the cores its door was asked for, on a room of more", async () => {
+	// the room has, and a run that starts other work beside its gate
+	// gives the gate a share of its own cores.
+	it("holds the lanes to the cores the gate was given, on a room of more", async () => {
 		const on = await machine();
 		const sha = await laned(on, HOSTED, CONFIG);
 
@@ -318,14 +376,14 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(
-			"lent-check-gate: this room has 96 cores, and its door was asked for 16, which the lanes' workers together are held to",
+			"lent-check-gate: this room has 96 cores, and the gate was given 16 of them, which what its lanes ask together is held to",
 		);
 		expect(answered.said).toContain(
-			"on 16 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 8 where it is owed",
+			"on 16 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 4 where it is owed",
 		);
 	});
 
-	it("runs them in turn where its door was asked for fewer cores than they take", async () => {
+	it("runs them in turn where the gate was given fewer cores than they take", async () => {
 		const on = await machine();
 		const sha = await laned(on, HOSTED);
 
@@ -335,7 +393,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(
-			"lent-check-gate: its lanes run in turn: this room's door was asked for 12 cores, and the lanes' workers together take 16",
+			"lent-check-gate: its lanes run in turn: the gate was given 12 of this room's 96 cores, and the lanes beside each other take 16",
 		);
 		expect(lanes(on)).toEqual(["host", "whole"]);
 	});
@@ -383,7 +441,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(
-			"lent-check-gate: its lanes run in turn: this room has 12 cores, and the lanes' workers together take 16",
+			"lent-check-gate: its lanes run in turn: this room has 12 cores, and the lanes beside each other take 16",
 		);
 		expect(lanes(on)).toEqual(["host", "whole"]);
 		expect(answered.said).toContain(
@@ -430,13 +488,13 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		).toBeLessThan(40_000);
 		expect(answered.said).toContain("tsc: lib/broken-rest.ts is wrong");
 		expect(answered.said).toMatch(
-			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load \S+$/m,
+			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load [^\s,]+, \d+ files left to test:host: .+$/m,
 		);
 		expect(answered.said).toMatch(
 			/^lent-check-gate: lane unit, 4 at once: stopped after \d+ s, since lane rest had failed$/m,
 		);
 		expect(answered.said).toMatch(
-			/^lent-check-gate: lane host, 8 at once: stopped after \d+ s, since lane rest had failed$/m,
+			/^lent-check-gate: lane host, 4 at once: stopped after \d+ s, since lane rest had failed$/m,
 		);
 		expect(answered.said).toContain(
 			`lent-check-gate: the check's rest, past its unit tests, run here at ${sha} against ${base} ended 3, so it doesn't merge.`,

@@ -35,13 +35,54 @@ let
       }
     ];
   # One naming a list of keys and no folder that drops one, one
-  # naming a list and no mark, and one naming a mark and no list.
+  # naming a list and its drops and no folder of signatures, one
+  # naming a list and neither a mark nor a signer's key, and one
+  # naming a mark and no list.
   undropped = keyed { trusted = "/run/made-list/keys"; };
+  unsigned = keyed {
+    trusted = "/run/made-list/keys";
+    dropped = "/run/made-list/dropped";
+  };
   listed =
     (keyed {
       trusted = "/run/made-list/keys";
       dropped = "/run/made-list/dropped";
+      signed = "/run/made-list/signed";
     }).config;
+  # The units as a repository's own machines take them, given a list
+  # and its drops and these words more. Its reader, as text, is what
+  # a word the reader would misread must fail to make.
+  taken =
+    words:
+    (import ./own-key.nix (
+      {
+        inherit pkgs;
+        nix = "nix";
+        systemctl = "systemctl";
+        trusted = "/run/made-list/keys";
+        dropped = "/run/made-list/dropped";
+      }
+      // words
+    )).trusts.service.serviceConfig.ExecStart.text;
+  refused = words: !(builtins.tryEval (taken words)).success;
+  one = "made-signer-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG=";
+  # A signer's line that is no key's, which the reader would pass
+  # over; two signers of one name, of which it would weigh by the
+  # last alone; and no folder of signatures.
+  misnamed = {
+    signed = "/run/made-list/signed";
+    signers = [ "made-signer-1:short=" ];
+  };
+  twice = {
+    signed = "/run/made-list/signed";
+    signers = [
+      one
+      "made-signer-1:ABCDEFG0123456789abcdefghijklmnopqrstuvwxyz="
+    ];
+  };
+  # The signer of a list's lines as a repository is given it, which
+  # the tests below sign with.
+  lineSigner = lib.getExe (self.lib.storeKeyLineSigner pkgs);
   marked = (keyed { mark = "/run/made-mark/signs"; }).config;
   daemons = [
     "nix-daemon.socket"
@@ -99,27 +140,32 @@ onLinux {
       '';
 
   # Root's reader of the keys a machine trusts takes each file of the
-  # list that is the one public line of the key it is named for,
-  # leaves out for good a key the dropped folder names, starts the
-  # daemon again only when its line changed, and changes nothing at a
-  # list it can't read (a-machine-trusts-the-store-keys-its-list-names.sh).
+  # list that is the one public line of the key it is named for and
+  # is signed beside it by a key the machine is given, as the signer
+  # of a list's lines signs one, leaves out for good a key the
+  # dropped folder names, starts the daemon again only when its line
+  # changed, and changes nothing at a list it can't read
+  # (a-machine-trusts-the-store-keys-its-list-names.sh).
   a-machine-trusts-the-store-keys-its-list-names =
     pkgs.runCommandLocal "a-machine-trusts-the-store-keys-its-list-names" { }
       ''
         ${lib.getExe pkgs.bash} ${./a-machine-trusts-the-store-keys-its-list-names.sh} \
-          ${./store-keys-trusted.sh}
+          ${./store-keys-trusted.sh} ${lineSigner} ${lib.getExe pkgs.openssl}
         touch $out
       '';
 
-  # The real Nix makes a key the maker and the reader take, and reads
-  # a nix.conf including the files they write as adding the machine's
-  # key to those it signs with and the list's to those it trusts
-  # (nix-reads-a-machines-own-key-and-list.sh).
+  # The real Nix makes a key the maker, the signer of a list's lines
+  # and the reader take, and reads a nix.conf including the files
+  # they write as adding the machine's key to those it signs with and
+  # the list's to those it trusts; and its daemon, reading what the
+  # reader wrote, refuses a path signed by a key whose line lies in
+  # the list unsigned (nix-reads-a-machines-own-key-and-list.sh).
   nix-reads-a-machines-own-key-and-list =
     pkgs.runCommandLocal "nix-reads-a-machines-own-key-and-list" { }
       ''
         ${lib.getExe pkgs.bash} ${./nix-reads-a-machines-own-key-and-list.sh} \
-          ${./own-store-key.sh} ${./store-keys-trusted.sh} ${lib.getExe config.nix.package}
+          ${./own-store-key.sh} ${./store-keys-trusted.sh} ${lib.getExe config.nix.package} \
+          ${lineSigner} ${lib.getExe pkgs.openssl}
         touch $out
       '';
 
@@ -128,12 +174,16 @@ onLinux {
   # is laid, the very script its test runs, given the metadata server
   # it asks its name of and says its key to, the folder of root's and
   # the dropped keys it numbers its own past; and trusts other
-  # machines' keys only where its repository names their list and its
-  # drops, read each five minutes. Each is told to Nix by a file
+  # machines' keys only where its repository names their list, its
+  # drops and its lines' signatures, read each five minutes and
+  # weighed by the signers' keys it names, each a key's public line.
+  # The signer of a line is the script its test runs. Each is told to
+  # Nix by a file
   # nix.conf includes, never by a line of nix.conf itself, so a switch
   # keeps both. A machine naming neither has no such unit and no such
   # line, one naming only a mark or only a list has that one's alone,
-  # and one naming a list with no drops doesn't evaluate.
+  # and one naming a list with no drops or no signatures doesn't
+  # evaluate.
   a-made-machine-signs-by-its-own-key-where-marked =
     let
       made = plain makes.serviceConfig.ExecStart.text;
@@ -141,7 +191,7 @@ onLinux {
       bare = least.config;
     in
     holds "a-made-machine-signs-by-its-own-key-where-marked"
-      "A machine given gcp-node that names a mark no longer makes its own store key by root's unit at boot and when the mark is laid, or one that names a list no longer reads the keys it trusts from it each five minutes and when the mark it is believed by changes, or either is told to Nix other than by a file nix.conf includes, or a machine naming neither now holds one of them, so a run machine would sign nothing, trust no other's builds, or a machine never marked would make a key."
+      "A machine given gcp-node that names a mark no longer makes its own store key by root's unit at boot and when the mark is laid, or one that names a list no longer reads the keys it trusts from it each five minutes and when the mark it is believed by changes, weighing each line's signature by the signers' keys it names, or either is told to Nix other than by a file nix.conf includes, or a machine naming neither now holds one of them, so a run machine would sign nothing, trust no other's builds, take a line of the list nobody signed, or a machine never marked would make a key."
       (
         lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" config.nix.extraOptions
         && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" config.nix.extraOptions
@@ -168,8 +218,13 @@ onLinux {
         && lib.hasInfix "\n${builtins.readFile ./store-keys-trusted.sh}" read
         && shared.watched "own-store-key" "/run/made-mark/signs"
         && trusts.serviceConfig.Type == "oneshot"
+        && trusts.serviceConfig.TimeoutStartSec == 240
         && lib.hasInfix "\nfrom=/run/made-list/keys\n" read
         && lib.hasInfix "\ndropped=/run/made-list/dropped\n" read
+        && lib.hasInfix "\nsigned=/run/made-list/signed\n" read
+        && lib.hasInfix "\nsigners='${lib.concatStringsSep " " shared.signers}'\n" read
+        && lib.length shared.signers == 2
+        && lib.hasInfix "\nopenssl=${plain (lib.getExe pkgs.openssl)}\n" read
         && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" read
         && lib.hasInfix "\nmost=500\n" read
         && lib.hasInfix "\nonly=/run/made-mark/believes\n" read
@@ -193,6 +248,21 @@ onLinux {
         && lib.hasInfix "\nonly=''\n" (
           plain listed.systemd.services.store-keys-trusted.serviceConfig.ExecStart.text
         )
+        && lib.hasInfix "\nsigners=''\n" (
+          plain listed.systemd.services.store-keys-trusted.serviceConfig.ExecStart.text
+        )
+        && lib.hasInfix "\nsigners='${one}'\n" (
+          plain (taken {
+            signed = "/run/made-list/signed";
+            signers = [ one ];
+          })
+        )
+        && refused misnamed
+        && refused twice
+        && refused { }
+        && lib.hasInfix "\n${builtins.readFile ./store-key-line-signs.sh}" (
+          plain (self.lib.storeKeyLineSigner pkgs).text
+        )
         && !(listed.systemd.paths ? store-keys-trusted)
         && !(listed.systemd.services ? own-store-key)
         && !(listed.systemd.paths ? own-store-key)
@@ -204,9 +274,18 @@ onLinux {
         && marked.systemd.services ? own-store-key
         && !(marked.systemd.services ? store-keys-trusted)
         && !(marked.systemd.timers ? store-keys-trusted)
-        && lib.any (
-          held: !held.assertion && lib.hasInfix "trusted and dropped" held.message
-        ) undropped.config.assertions
+        &&
+          lib.all
+            (
+              made:
+              lib.any (
+                held: !held.assertion && lib.hasInfix "trusted, dropped and" held.message
+              ) made.config.assertions
+            )
+            [
+              undropped
+              unsigned
+            ]
       );
 
   # The machine signs the store it was laid with before either Nix

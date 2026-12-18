@@ -1,0 +1,7 @@
+{
+	"name": "STAGED_APART_RUNS_MS",
+	"where": "lib/internal/carry/stage.ts",
+	"number": 1800000,
+	"unit": "ms",
+	"why": "How long a carry's staging folder counts as its carry still running, by when the folder, its record or a file staged in it was last written, where the record names a pid namespace other than the asker's: each pi on a cloud room and each fenced command counts its processes apart, so the pid in the record can't be asked after. A carry writes its record only as it begins and as it places, so the files it stages between are read too. Longer than a carry goes without writing to the file it is staging, so a live carry is never finished under itself; a folder older than this is one its carry left, and the next carry finishes it."
+}

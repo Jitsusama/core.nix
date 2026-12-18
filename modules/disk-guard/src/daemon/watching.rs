@@ -175,6 +175,8 @@ impl Guard {
                 Watched {
                     path: at,
                     band: Band::Healthy,
+                    judged: Band::Healthy,
+                    offered: None,
                     fill: Fill::default(),
                     space: None,
                     rest,

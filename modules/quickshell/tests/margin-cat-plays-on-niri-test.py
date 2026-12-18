@@ -287,7 +287,7 @@ def leaves_then_asks(shell: Shell, play: str) -> int:
     level = f"qs -p {shell.folder} ipc call cat level"
     deadline = time.monotonic() + HEARS.total_seconds()
     while True:
-        shell.send_key("F24")
+        shell.press_as_him("F24")
         now = shell.as_account(level).strip()
         if now == "typing":
             break
@@ -648,7 +648,7 @@ def quiet(shell: Shell) -> int:
     began = time.monotonic()
     while time.monotonic() - began < TYPED:
         shell.as_account(f"qs -p {shell.folder} ipc call frames start")
-        shell.send_key("F24")
+        shell.press_as_him("F24")
         time.sleep(TYPING)
         found, since = reports(shell, since)
         if not found and not cat_frames(shell):
@@ -671,7 +671,7 @@ def test_while_he_types_it_makes_one_small_move_in_place(shell: Shell) -> None:
     while time.monotonic() - began < TYPED and not sat:
         if not posed:
             shell.as_account(f"qs -p {shell.folder} ipc call frames start")
-        shell.send_key("F24")
+        shell.press_as_him("F24")
         time.sleep(TYPING)
         found, since = reports(shell, since)
         for at in found:
@@ -691,7 +691,7 @@ def test_while_he_types_it_makes_one_small_move_in_place(shell: Shell) -> None:
 def test_paused_it_plays_a_little_in_place(shell: Shell) -> None:
     """Once the keys stop, a play comes: the sitting cat's own moves, briefly, in place."""
     sitting_over(shell, "a column paused over")
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     since = shell.mark()
     shell.reported(SITS, lambda said: (placed(said) or {}).get("pose") in IN_PLACE, since)
     # How briefly is a promise for a measure, not this gate (tests/README.md).
@@ -758,7 +758,7 @@ def test_away_it_wanders_and_walks_back_though_a_key_comes(shell: Shell) -> None
         STROLLS,
     )
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     # How soon is a promise for a measure, not this gate (tests/README.md).
     shell.reported(SITS, lambda said: not (placed(said) or {}).get("strolling"), since, HOME)
     shell.reported(
@@ -907,7 +907,7 @@ def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
     # not one still behind the room's edge, where the puppy is drawn nowhere either way.
     asked = visited_in_sight(shell)
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     # How soon is a promise for a measure, not this gate (tests/README.md).
     shell.reported(SITS, lambda said: not visiting(said), since)
     # `walk` says no puppy once the cat sits, so only the report's own `puppy` shows it gone.

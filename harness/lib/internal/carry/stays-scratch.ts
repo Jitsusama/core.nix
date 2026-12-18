@@ -38,6 +38,7 @@ import {
 	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
+import { CARRY_STAGING } from "../sandbox/quest-folders.ts";
 import { scratchHiddenNamesSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import { type AlsoGoes, BOUNDS, WHY } from "./scratch-goes.ts";
@@ -219,7 +220,8 @@ interface Held {
 
 /**
  * How many entries the temporary folder at `tmp` holds, less the
- * cache jiti compiles into, and the first {@link NAMED} by name, a
+ * cache jiti compiles into and what a pack in the hypha's fence
+ * stages there (stage.ts), and the first {@link NAMED} by name, a
  * folder's ending `/`; none where no folder is there, and undefined
  * where it can't be listed.
  */
@@ -229,7 +231,7 @@ function heldIn(tmp: string): Held | undefined {
 			return { held: 0, named: [] };
 		}
 		const entries = readdirSync(tmp, { withFileTypes: true })
-			.filter((entry) => entry.name !== JITI)
+			.filter((entry) => entry.name !== JITI && entry.name !== CARRY_STAGING)
 			.map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name));
 		return { held: entries.length, named: firstOf(entries).names };
 	} catch {

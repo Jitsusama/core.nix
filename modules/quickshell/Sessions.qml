@@ -766,15 +766,16 @@ Singleton {
     // a Joel who moves the focus himself meanwhile stops it anyway. Cases
     // shorten it to see one too late.
     property int goToPatience: 30000
-    // How many times a surface of the shell's own that he types in, the
-    // launcher's card or the talk line, has taken the keys since the
-    // shell began, and those up now, each by its name with which take
-    // was its: told by the surface as it takes them and as it gives
-    // them back. A count and a level can't say which take is up still,
-    // so a launcher come and gone while the talk line stayed up read as
-    // one taken since. niri says the same of a layer with the keys and
-    // of an empty workspace, so a guard on his focus reads these beside
-    // what niri says.
+    // How many times a surface of the shell's own that takes his keys,
+    // the launcher's card, the talk line, a question of polkit's or the
+    // askpass's, or the region picker, has taken them since the shell
+    // began, and those up now, each by its name with which take was
+    // its, the newest last: told by the surface as it takes them and as
+    // it gives them back. A count and a level can't say which take is
+    // up still, so a launcher come and gone while the talk line stayed
+    // up read as one taken since. niri says the same of a layer with
+    // the keys and of an empty workspace, so a guard on his focus reads
+    // these beside what niri says.
     property int layersTaken: 0
     property var layersUp: []
     function layerTook(whose) {
@@ -785,6 +786,17 @@ Singleton {
     function layerLeft(whose) {
         layersUp = layersUp.filter(one => one.whose !== whose);
     }
+    // The layer of the shell's own that holds his keys now, by the name
+    // it took them under, the newest where one took them over another,
+    // or "" while none is up. While one is, no window shows a session
+    // to him (focusShows). A layer of another program's is not known
+    // here: niri says of one only that no window has the keys, as it
+    // says of its own overview, and names none.
+    readonly property string keysLayer: layersUp.length > 0
+        ? layersUp[layersUp.length - 1].whose : ""
+    // The last layer giving his keys back puts the window beneath in
+    // front of him again, which is a look at what rang there.
+    onKeysLayerChanged: broughtTo()
     // An end of a Go To, said to a test that waits on it (Report) and told
     // to the journal whatever the reports option: on a person's own machine
     // the reports are off, and a press that raised an ostiole, opened one
@@ -6774,7 +6786,8 @@ Singleton {
     }
     // Whether his keys went elsewhere since `from`: to another window,
     // or into a layer taken since that is up still, as the launcher or
-    // the talk line he types in, which the shell's own takes say
+    // the talk line he types in, or a question that came up over him,
+    // which the shell's own takes say
     // wherever he was and niri says of any other over a window. A layer
     // that had them and gave them back, one up since before the press,
     // or one of the shell's that came and went since, took them nowhere,
@@ -6848,7 +6861,28 @@ Singleton {
         attaching = still;
     }
 
-    // Whether the window with the keys shows `session`: its own window,
+    // Whether `session` is in front of him: the window with his keys
+    // shows it (windowShows), and nothing of the shell's stands over
+    // that window. While a layer of the shell's holds his keys
+    // (keysLayer), or his screen is locked, no window shows a session
+    // to him, whichever is beneath: he is in the layer, or away, and
+    // not reading the cell. niri goes on naming the window beneath as
+    // the one his keys were in, so asked of that window alone a
+    // session with a window of its own was spared the bell under the
+    // open launcher, where a portal's cell rang, its portal taking its
+    // file away as kitty lost the keys (his laptop, 2026-12-18, read
+    // from the journal: the bell's line said window 184 had the keys
+    // while the portal's own said it had none for twenty seconds); and
+    // behind the lock such a session's ask left no notice for his
+    // return, where a cell's did (DM2UB0's rulings, 2026-12-18: a look
+    // silences a bell only for what is in front of him). What rings,
+    // what an answer of his come back rings for and what notice is let
+    // go all ask this.
+    function focusShows(session, cell) {
+        return !behindTheLock && keysLayer === "" && windowShows(session, cell);
+    }
+    // Whether the window with the keys, or the one they were in as a
+    // layer took them, shows `session`: its own window,
     // or a portal showing its cell, `cell` being what focusCell read for
     // this pass. Asked with none, for one session alone, it reads the
     // cell itself, two files on the shell's own thread: a pass over the
@@ -6860,8 +6894,10 @@ Singleton {
     // so what asks «is he looking at it» answered no for every room's
     // session and yes for a session of this machine in the same state
     // (Joel, 2026-12-10: "cloud machines and non cloud machines need to
-    // be treated the same").
-    function focusShows(session, cell) {
+    // be treated the same"). Asked by itself only for where he has
+    // been, which a layer over the window doesn't undo (StartsLeft's
+    // seen); whether he is shown a session now is focusShows'.
+    function windowShows(session, cell) {
         if (session.window && String(session.window.id) === String(Niri.current))
             return true;
         const address = PiSource.capitals(String(session.address ?? ""));
@@ -6879,8 +6915,12 @@ Singleton {
     // is known by the address in its name (portalNamed), in the capitals
     // every address is minted in, as the portal was given it. Any other
     // is known by the pid of the kitty drawing it, where he typed `portal`
-    // in a terminal of his own, as every join of his on 2026-12-10 began;
-    // never the sessions' kitty's, whose one pid draws every window the
+    // in a terminal of his own, as every join of his on 2026-12-10 began.
+    // The shell knows no program by a pid, so that name is given for any
+    // window whose pid niri says, a browser's among them, where it reads
+    // nothing: held to the app id kitty opens under, a kitty he starts
+    // under a class of his own would ring for the cell it shows. Never
+    // the sessions' kitty's, whose one pid draws every window the
     // launcher opens, each portal among them writing over that name, nor
     // a window opened under a session's class while that kitty's pid
     // isn't known, nor one whose pid niri doesn't say. While that pid
@@ -6927,10 +6967,17 @@ Singleton {
     // its own (SessionWindows' keysSaid): on 2026-12-11 a room's want rang
     // with his portal on its cell, every part of this road reading right
     // after, and nothing kept said which window had the keys or what its
-    // file read then. Its fields are written over, never the object, so
-    // an ask inside a pass makes nothing again.
-    readonly property var focusSaw: ({ focused: "", window: null, name: "", unread: "",
-        said: false, cell: "", doubt: "" })
+    // file read then. The app id that window opened under is kept beside
+    // its number (`app`), so the line names a window that isn't kitty's
+    // for what it is and never says the file read for it is its portal's.
+    // Whether his screen was locked then (`locked`) and which layer of
+    // the shell's held his keys (`layer`) are kept too, so the line
+    // says the lock had the screen, or the layer the keys, over that
+    // window, in place of saying the window had them.
+    // Its fields are written over, never the object, so an ask inside a
+    // pass makes nothing again.
+    readonly property var focusSaw: ({ focused: "", window: null, app: "", name: "", unread: "",
+        said: false, cell: "", doubt: "", locked: false, layer: "" })
     function focusCell() {
         const window = focusedWindow();
         const kitty = sessionsKittyPid !== "" || window === undefined
@@ -6939,9 +6986,9 @@ Singleton {
         const named = String(window?.opened ?? "");
         Object.assign(focusSaw, { focused: Number.isInteger(Niri.current)
             ? String(Niri.current) : "", window: window === undefined ? null : Number(window.id),
-            name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
+            app: named, name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
                 named.startsWith("pi-"), String(window?.pid ?? ""), kitty),
-            said: false, cell: "", doubt: "" });
+            said: false, cell: "", doubt: "", locked: behindTheLock, layer: keysLayer });
         if (name === "") {
             if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
                 portalUnread(window);
@@ -9032,6 +9079,8 @@ Singleton {
                 // non cloud machines need to be treated the same"). Asked
                 // of the window alone, a room's want rang while its words
                 // stood before him, where a session's of this machine did not.
+                // Under a layer of the shell's that holds his keys, or
+                // behind the lock, he looks at neither (focusShows).
                 cell = cell ?? focusCell();
                 // The bell is asked for this raising from here, shown or
                 // sounded: an answer turned back to it asks no second.
@@ -9081,6 +9130,12 @@ Singleton {
         const said = bell => {
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // One that came behind the lock says so under its line,
+            // whatever became of its sound, which the lock held unless
+            // his mark or held notices did first: each is an ask no
+            // window showed him, whose notice stands for his return.
+            if (bell !== "" && focusSaw.locked)
+                console.info(SessionWindows.keysSaid(focusSaw));
             // Kept beside its want, so a later bell for the same act
             // under another want is told as the pain it is.
             raisings = WantMoves.sounded(raisings, session.address, thing, bell);
@@ -9101,7 +9156,7 @@ Singleton {
             said(bell);
             // What had the keys as it sounded, so a ring for a cell on his
             // screen can be told from one for a cell that wasn't.
-            if (bell === "rung")
+            if (bell === "rung" && !focusSaw.locked)
                 console.info(SessionWindows.keysSaid(focusSaw));
         });
     }
@@ -9187,13 +9242,22 @@ Singleton {
         void PiSource.markKind?.revision;
         return SessionLines.markedSince(Object.values(PiSource.markKind?.held ?? {}), machine);
     }
-    // Once Joel is in the window of what rang, he's been brought to it.
+    // Once Joel is in the window of what rang, he's been brought to it:
+    // as his keys come to it, or as the last layer of the shell's over
+    // it gives them back (onKeysLayerChanged). Not while a layer holds
+    // them or his screen is locked, when the window beneath is not in
+    // front of him; and his unlocking asks nothing, so a notice of what
+    // came behind the lock stands at his return.
+    function broughtTo() {
+        const window = root.ringing?.window;
+        if (window && !behindTheLock && keysLayer === ""
+            && String(window.id) === String(Niri.current))
+            root.rung = "";
+    }
     Connections {
         target: Niri
         function onCurrentChanged() {
-            const window = root.ringing?.window;
-            if (window && String(window.id) === String(Niri.current))
-                root.rung = "";
+            root.broughtTo();
         }
     }
 

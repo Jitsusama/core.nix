@@ -188,11 +188,16 @@ that stands finished.
 
 Only some replies are read again:
 
+- one in a session pi runs in a terminal of its own. A hosted
+  conversation's replies are left as they are: its host's agent
+  does not go on to the second reply. On 18 December two asks in
+  one got none; each draft was shown after all, but the run
+  settled as one that said nothing, which kept on its person's
+  list an ask their line had answered;
 - one in a run that a line the person typed started or joined,
   since a run a peer or a finished job woke writes to nobody
-  waiting. A line typed in the session's terminal counts, and one
-  a client sends a hosted conversation, but not the first words a
-  host starts a conversation with. A typed line that starts no
+  waiting. A line typed in the session's terminal counts, but
+  not words a program wrote. A typed line that starts no
   run, as a command's, marks no later run: a run is the person's
   when it starts within ten seconds of their line;
 - one of 60 words or more, about four lines, since on a short
@@ -226,14 +231,19 @@ said and its second reply left out can still be read. The log
 and the model keep both replies: nothing a request has sent is
 taken back.
 
-Until the second reply is written no tool runs: each call is
-refused with a line saying the turn is for writing the reply
-again. An ask nobody wrote may change words and nothing else,
+Until the second reply is written the session calls no tool:
+each call it makes is refused with a line saying the turn is for
+writing the reply again. A call another tool made is never
+refused: a script or a background job the session started
+earlier is no part of that turn, and on 18 December one's calls
+were refused and its job died. An ask nobody wrote may change words and nothing else,
 and on 18 December one session, asked to write its reply again,
 went back to work, nine tool calls and a session started among
 them, before any reply. A line of the person's or a peer's
 message that reaches the session meanwhile makes the run theirs
-to answer, and its tools run again.
+to answer, and its tools run again. The reply that follows
+answers them, so it takes no draft's place: the draft is shown
+before it.
 
 A second reply takes its draft's place when it has at least half
 the draft's words; on the replays none had under nine tenths. A

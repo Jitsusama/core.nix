@@ -126,6 +126,10 @@ BYTE, RGB, RGBA = 8, 2, 6
 # top one begins (MarginCatLetters.js's FAN).
 FIRST, SEAT, LAIN, SQUARE = 14, 74, 78, 32
 FAN = 5
+# The nearest her middle, in those pixels, the puppy's drawing may begin as it follows her walk
+# along a top: where it halts once she has sat, and two more (MarginCatMail.js's OVER; the
+# rule plans it no nearer than 60, MarginCatFollows.js's lacks).
+HEEL = 46
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
@@ -188,7 +192,7 @@ def wake(shell: Shell) -> None:
     timer, so the moves themselves don't keep the cat awake.
     """
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     if dozing(shell):
         heard(shell, lambda said: not asleep(said), since)
 
@@ -1098,7 +1102,7 @@ def test_the_cat_dozes_off_with_no_keys_drawing_nothing_more(shell: Shell) -> No
     # Its last frame over the new column lands a moment after it says it sits there.
     time.sleep(LANDS)
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     shell.as_account(f"{counting(shell)} start")
     time.sleep(IDLE)
     still, drawn = cat_frames(shell)
@@ -1112,7 +1116,7 @@ def test_the_cat_dozes_off_with_no_keys_drawing_nothing_more(shell: Shell) -> No
     dozed, drawn = cat_frames(shell)
     assert dozed <= POSED, f"the cat drew {dozed} frames dozing off: {drawn}"
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     heard(shell, lambda said: not asleep(said), since)
 
 
@@ -2144,7 +2148,7 @@ def test_a_pointer_resting_on_the_cat_leans_it_in(shell: Shell) -> None:
     time.sleep(PETTED_FROM)
     middle = at["y"] + at["size"] / 2
     for across, way in ((1, -1), (at["size"] - 2, 1)):
-        shell.send_key("F24")
+        shell.press_as_him("F24")
         since = shell.mark()
         point(shell, at["x"] + across, middle)
         heard(shell, leaning_to(way), since)
@@ -2243,7 +2247,7 @@ def test_a_click_on_the_cat_drops_its_yarn_in_and_one_on_the_yarn_sends_it_on(
     since = shell.mark()
     played = shell.opened("a column the cat plays with its yarn on")
     at = seat(shell, played, since)
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     since = shell.mark()
     click(shell, at["x"] + at["size"] / 2, at["y"] + at["size"] / 2)
     heard(shell, lambda said: lying(said) is not None, since)
@@ -2287,7 +2291,7 @@ def test_the_cat_never_leans_on_a_pointer_it_came_to_under(shell: Shell) -> None
     leant = [report for report in said if report.startswith(SITS) and leaning(report[len(SITS) :])]
     felt = [report for report in said if report.startswith("feels cat ")]
     assert not leant, f"the cat leaned on a pointer it came to under: {leant[:2]}, felt: {felt}"
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     since = shell.mark()
     shell.as_account(f"{os.environ['WLRCTL']} pointer move 1 0")
     heard(shell, lambda said: leaning(said) != 0, since)
@@ -2387,6 +2391,31 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
         and not (before.get("move") or after.get("move"))
         and in_sight(before)
     ]
+
+
+def at_her_heel(shell: Shell, since: int) -> list[str]:
+    """Give each report since then where the puppy, following her walk, was too near her.
+
+    It runs after her along the tops and never catches her up: while her report tells a walk
+    and its own gesture is the following, its drawing begins no nearer her middle than HEEL,
+    on either side of her. Nearer is the puppy at her side or under her before she has sat
+    (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen"; brought to her
+    heel on 2026-12-18, it follows 125 to 138 behind her on a real niri). For a walk both
+    make along tops at one level: on a way round by the floor it runs under her.
+    """
+    said, _ = shell.said_since(since)
+    near = []
+    for report in said:
+        at = placed(report[len(SITS) :]) if report.startswith(SITS) else None
+        if at is None or not at.get("walk") or at["ledge"]["beat"] != "follows":
+            continue
+        puppy = at["ledge"]["puppy"]
+        if puppy is None:
+            continue
+        out = abs(puppy["x"] - at["x"]) * SQUARE / at["size"] - SQUARE / 2
+        if out < HEEL:
+            near.append(f"{out:.0f} out from her: {report}")
+    return near
 
 
 def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: int) -> None:
@@ -2718,7 +2747,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     goes round by the screen's edge for and never hops (rounds_a_stack), and a move
     down a workspace and back, each ending with the pile where it begins and the puppy at
     rest at its seat. A second letter comes while she walks between the two tops, the pile
-    packed and the puppy on its way after her, and both lie at every seat from there on. A
+    packed and the puppy on its way after her, never nearer her than its halt till she has
+    sat (at_her_heel), and both lie at every seat from there on. A
     TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
     journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
     part on any such line. And from the first letter lying to the end, a change of window
@@ -2748,6 +2778,10 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
         shell.as_account("notify-send --urgency=critical 'Sam' 'are you there?'")
     heard(shell, asked_as_she_walks(2), since)
     laid_beside(shell, first, since, letters=2)
+    near = at_her_heel(shell, since)
+    assert not near, "the puppy following her walk came nearer her than its halt:\n" + "\n".join(
+        near
+    )
     # A row put under that top: her seat on it is a ride down with her window, so her own
     # climb is up to the row left above, and down again.
     since = shell.mark()

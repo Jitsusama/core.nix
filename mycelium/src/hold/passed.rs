@@ -21,6 +21,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use super::holder::claimed::CLAIMED;
 use super::{Held, RECORD_MOST};
 use crate::store::folders::{boot_began, boot_id};
 
@@ -58,7 +59,8 @@ pub(super) fn longer(path: &Path) {
 }
 
 /// What a holder writes as its record: what it holds, what its
-/// viewers say, and the boot it holds it in.
+/// viewers say, the marks it goes by, the claim it answers and the
+/// boot it holds it in.
 #[derive(Serialize)]
 struct Written<'a> {
     #[serde(flatten)]
@@ -68,18 +70,34 @@ struct Written<'a> {
     /// joining tells a holder that reads such names from one that
     /// stops reading a terminal that says them.
     viewers_say: &'a [String],
+    /// The marks its holder goes by. Always written: the key itself
+    /// is how a node tells a holder that starts nothing under a
+    /// claim's mark from one that never looks for it.
+    honours: [&'static str; 1],
+    /// The run whose claim its holder answers, while its program is
+    /// parked under that run's mark.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    claimed: Option<&'a str>,
     /// This boot's id, where the system names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     boot: Option<String>,
 }
 
 /// The record a holder writes of `held`: what [`Held`] says, after
-/// it what its viewers say as `viewers_say`, and then the boot the
-/// holder runs in as `boot`, left out where the system names none.
-pub(super) fn record(held: &Held, viewers_say: &[String]) -> serde_json::Result<Vec<u8>> {
+/// it what its viewers say as `viewers_say`, the marks it goes by as
+/// `honours`, the run whose claim it answers as `claimed`, left out
+/// where it answers none, and then the boot the holder runs in as
+/// `boot`, left out where the system names none.
+pub(super) fn record(
+    held: &Held,
+    viewers_say: &[String],
+    claimed: Option<&str>,
+) -> serde_json::Result<Vec<u8>> {
     serde_json::to_vec(&Written {
         held,
         viewers_say,
+        honours: [CLAIMED],
+        claimed,
         boot: boot_id(),
     })
 }

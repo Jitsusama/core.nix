@@ -13,11 +13,14 @@
 //! look takes the names and looks at those files alone, with each
 //! file the look before left unread. A staged name is no record and
 //! names nothing; its rename names the file. A file gone lets go
-//! what was kept of it. A write of the store's that its watch tells
-//! of after costs one look more, never one fewer. The names say what
-//! moved, not who wrote it: the end of a link another machine
-//! dialled is a process apart with a store of its own, and a
-//! session's holder writes there every few seconds.
+//! what was kept of it. A file the watch hears given new times, and
+//! finds standing as it was read, names nothing and is opened by no
+//! look for it ([`vouched`](super::vouched)). A write of the
+//! store's that its watch tells of after costs one look more, never
+//! one fewer. The names say what moved, not who wrote it: the end
+//! of a link another machine dialled is a process apart with a
+//! store of its own, and a session's holder writes there every few
+//! seconds.
 //!
 //! A folder other accounts may write in is closed, and read from the
 //! copies this account keeps of what it writes there. Only a store
@@ -68,14 +71,15 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use notify::EventKind;
+use notify::{EventHandler, EventKind, EventKindMask, RecommendedWatcher};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::folder::{Folder, Stamp, stamp_at};
 use super::super::reading::Shared;
 use super::{
-    Facts, Folders, Kept, Records, TRIED_EACH, Tried, Unread, is_record, read_of, record_names,
+    Facts, Folders, Kept, Records, TRIED_EACH, Tried, Unread, alters, is_record, read_of,
+    record_names,
 };
 
 /// How long a watched folder goes between two whole listings at the
@@ -220,11 +224,19 @@ fn stamp_told(presence: &Path, copies: Option<&Path>, name: &str) -> Option<Stam
 /// outright and has the folder read whole ([`Shared::missed`]). A
 /// stamp given new permissions moves it too, as a record the store
 /// can't read reads as none.
+///
+/// A record given new times, which the system says by a word of its
+/// own and of no write, moves nothing where `stands` says what is
+/// kept of it at the stamp found holds for it still
+/// ([`Folders::vouches`]); a word that may be of what a record
+/// holds ([`alters`]) ends that, whatever stamp it finds
+/// ([`Shared::altered`]).
 fn moved_in(
     reading: &Shared,
     folders: &[&Path],
     event: &notify::Result<notify::Event>,
     told: impl Fn(&str, &Path) -> Option<Stamp>,
+    stands: impl Fn(&str, Stamp) -> bool,
 ) {
     match event {
         Err(_) => reading.missed(),
@@ -243,7 +255,12 @@ fn moved_in(
                     continue;
                 }
                 if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
-                    reading.saw(name, told(name, path));
+                    let stamp = told(name, path);
+                    if alters(event.kind) {
+                        reading.altered(name, stamp);
+                    } else if !stamp.is_some_and(|now| stands(name, now)) {
+                        reading.saw(name, stamp);
+                    }
                 }
             }
         }
@@ -252,27 +269,51 @@ fn moved_in(
 
 /// Moves `reading`'s generation where `event` may have changed a
 /// record in `presence`, the folder it reads, presence or the leases,
-/// each told at its own stamp ([`moved_in`]).
+/// each told at its own stamp ([`moved_in`]). A lease is kept by no
+/// time given its file, so none stands on a word of its times.
 pub(super) fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
-    let own = |_: &str, path: &Path| stamp_at(path).ok().flatten();
-    moved_in(reading, &[presence], event, own);
+    moved_in(reading, &[presence], event, own_stamp, |_, _| false);
 }
 
-/// Moves `reading`'s generation where `event` may have changed a
-/// presence: a record in `presence` or, where a watch hears them,
-/// among its `copies`, each told at the stamp a look reads it by
-/// ([`stamp_told`]).
+/// A watcher of a store's folders, telling `handler` what changes
+/// them and, on a Linux, of a file given new times or permissions:
+/// it says that by a word of its own and of no write (`IN_ATTRIB`),
+/// which tells a time given from a write
+/// ([`vouched`](super::vouched)). A watch that asks for changes
+/// alone is told nothing of a file given both its times.
+pub(super) fn watcher<F: EventHandler>(handler: F) -> notify::Result<RecommendedWatcher> {
+    let times = if cfg!(target_os = "linux") {
+        EventKindMask::MODIFY_META
+    } else {
+        EventKindMask::empty()
+    };
+    crate::watching::hearing(crate::watching::CHANGES.union(times), handler)
+}
+
+/// The stamp of the record `path` itself, as a watch that hears no
+/// copies tells it.
+fn own_stamp(_: &str, path: &Path) -> Option<Stamp> {
+    stamp_at(path).ok().flatten()
+}
+
+/// Moves the generation of `store`'s reading where `event` may have
+/// changed a presence: a record in `presence` or, where a watch
+/// hears them, among its `copies`, each told at the stamp a look
+/// reads it by ([`stamp_told`]). One given new times that stands as
+/// the store keeps it moves nothing ([`Folders::vouches`]).
 pub(super) fn hears(
-    reading: &Shared,
+    store: &Folders,
     presence: &Path,
     copies: &Path,
     event: &notify::Result<notify::Event>,
 ) {
+    let reading = &store.reading;
+    let stands = |name: &str, now: Stamp| store.vouches(name, now);
     if reading.copies_watched() {
         let read_by = |name: &str, _: &Path| stamp_told(presence, Some(copies), name);
-        moved_in(reading, &[presence, copies], event, read_by);
+        moved_in(reading, &[presence, copies], event, read_by, stands);
     } else {
-        moves(reading, presence, event);
+        moved_in(reading, &[presence], event, own_stamp, stands);
     }
 }
 
@@ -534,7 +575,7 @@ impl Folders {
                     continue;
                 }
             };
-            if let Some(same) = self.kept_same(kept, &name, stamp) {
+            if let Some(same) = self.kept_same(kept, &name, self.read_at(kept, &name, stamp)) {
                 looked.read.insert(name, same);
                 continue;
             }

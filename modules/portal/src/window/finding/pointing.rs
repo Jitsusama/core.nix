@@ -63,6 +63,7 @@ use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
 use super::asking::Answers;
+use super::picks::Picks;
 use super::taken::{self, Followed};
 use super::turned::Turned;
 use super::untaken::Untaken;
@@ -108,6 +109,9 @@ pub(in crate::window) struct Beheld {
     /// The address of the cell he asked the answers of
     /// (asking.rs), until the node says what its session asks.
     pub(super) asks: Option<String>,
+    /// What the row under the line is to name, or named, of the
+    /// answers to what a cell asks (picks.rs).
+    pub(super) picks: Picks,
     /// The look he last came to each cell for, its session told he
     /// saw it, kept for `g x` in that cell to open what it points
     /// at, whatever other cells he has been to since.
@@ -224,7 +228,9 @@ impl<Out: Write> Window<Out> {
     /// which no list is open to read.
     pub(super) fn comes_for_its_look(&mut self) {
         // A thread that has gone opens nothing: its ask stays said.
-        if self.gathers.send(Asked::Lines).is_ok() {
+        // What the row asked for its answers says this too, once.
+        let asked = self.beheld.picks.waits_on(&self.cell.address);
+        if asked || self.gathers.send(Asked::Lines).is_ok() {
             self.beheld.came = Some(self.cell.address.clone());
         }
     }
@@ -422,7 +428,26 @@ impl<Out: Write> Window<Out> {
     /// and he stands in the cell he told.
     pub(super) fn answers_with(&mut self, drawn: &Look, nth: usize) {
         let stands = self.stands_now(drawn);
-        let stands = stands.as_ref();
+        let said = self.tells_its_pick(drawn, stands.as_ref(), nth);
+        if self.finding.outer.is_empty() {
+            self.forgets();
+            self.modes.stand(&[]);
+        } else {
+            self.out();
+        }
+        self.modes.note = Some(vec![said]);
+    }
+
+    /// Tells the session that asks `drawn` he picked its `nth`
+    /// choice, where `stands` is that look as it stands now, and
+    /// gives what the line says of it: that it is being told, or
+    /// why nothing was sent.
+    pub(super) fn tells_its_pick(
+        &mut self,
+        drawn: &Look,
+        stands: Option<&Look>,
+        nth: usize,
+    ) -> String {
         let label = drawn.offers.choices.get(nth);
         let label = cut(label.map_or("", |choice| &choice.label), PICKED);
         let by = &drawn.by;
@@ -431,7 +456,7 @@ impl<Out: Write> Window<Out> {
             by: by.clone(),
         });
         // A thread that has gone tells nobody: the look stays.
-        let said = match tell.map(|tell| self.lowers.send(tell)) {
+        match tell.map(|tell| self.lowers.send(tell)) {
             Ok(Ok(())) => {
                 let now = (self.clock)();
                 self.beheld.answers.keeps(drawn, now);
@@ -449,14 +474,7 @@ impl<Out: Write> Window<Out> {
             Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),
             Err(Unsent::Unnamed) => format!("nothing here can tell {by} you picked \"{label}\""),
             Err(Unsent::Long) => format!("\"{label}\" is too long to send from here"),
-        };
-        if self.finding.outer.is_empty() {
-            self.forgets();
-            self.modes.stand(&[]);
-        } else {
-            self.out();
         }
-        self.modes.note = Some(vec![said]);
     }
 
     /// Has the page or the file here a look points at opened, and

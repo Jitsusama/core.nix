@@ -13,10 +13,12 @@ pragma ComponentBehavior: Bound
 // workspace too; a layer that had them at the press and gave them back,
 // as the talk line does, one that has them still, or one of the shell's
 // that came and went since, whatever other of the shell's stays up, moved
-// nothing, so its window comes forward. The talk line is read as text for
-// where it tells the sessions of it, as the pacing case reads the
-// launcher's card. It exits 0 once that holds, and otherwise 1, saying
-// what didn't.
+// nothing, so its window comes forward. A question that came up over him
+// since the press and is up still is such a layer, by the same telling.
+// The talk line, polkit's question, the askpass's and the region picker
+// are read as text for where each tells the sessions of it, as the pacing
+// case reads the launcher's card. It exits 0 once that holds, and
+// otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -124,7 +126,13 @@ ShellRoot {
                 Sessions.layerTook("the talk line");
                 Sessions.layerLeft("the talk line");
             },
-            clears: () => Sessions.layerLeft("the launcher") }
+            clears: () => Sessions.layerLeft("the launcher") },
+        { address: "ASKED", window: 75, forward: false,
+            path: "a window after a question of polkit's came up over him, up still",
+            said: "Go To's window 75 left where it opened: the focus moved",
+            sets: () => GoToCases.keys(Niri, 90, 90),
+            before: () => Sessions.layerTook("polkit's question"),
+            clears: () => Sessions.layerLeft("polkit's question") }
     ]
     property int step: 0
     property bool listed: false
@@ -163,7 +171,8 @@ ShellRoot {
             GoToCases.away(here, "s-kept", "KEPT"),
             GoToCases.hosted(here, "s-line", "LINE"),
             GoToCases.away(here, "s-stayed", "STAYED"),
-            GoToCases.hosted(here, "s-both", "BOTH")];
+            GoToCases.hosted(here, "s-both", "BOTH"),
+            GoToCases.away(here, "s-asked", "ASKED")];
     }
 
     // The window niri was last told to open for a spawn, by app id.
@@ -258,6 +267,23 @@ ShellRoot {
             + " else Sessions.layerLeft(\"the talk line\"); }";
         Expect.expect("the talk line tells the sessions by its name as it takes the keys and "
             + "as it gives them back", line.includes(told), told);
+        // Each other layer of the shell's that takes his keys tells them
+        // the same way, by what says it is up: a question of polkit's, one
+        // of the askpass's while it holds the keys, which a touch doesn't,
+        // and the region picker.
+        const tells = (up, whose) => `{ if (${up}) Sessions.layerTook("${whose}");`
+            + ` else Sessions.layerLeft("${whose}"); }`;
+        const others = [
+            ["polkit-view.txt", "readonly property bool up: agent.isActive onUpChanged: "
+                + tells("up", "polkit's question")],
+            ["askpass-view.txt", "onHoldsChanged: " + tells("holds", "the askpass's question")],
+            ["picker-view.txt", "readonly property bool up: asked !== null onUpChanged: "
+                + tells("up", "the region picker")]];
+        const untold = others.filter(([view, wired]) =>
+            !Beside.viewed(Qt.resolvedUrl(view)).includes(wired)).map(([view]) => view);
+        Expect.expect("polkit's question, the askpass's and the region picker each tell the "
+            + "sessions by its name as it takes the keys and as it gives them back",
+            untold.length === 0, untold.join(" "));
         console.log("go to brings a windowless session forward");
         Qt.exit(0);
     }

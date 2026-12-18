@@ -217,10 +217,13 @@ export function settleBegun(
  * default, was taken a sense on a change of a repository its table
  * opens to every cell. The two tools' declarations are held to a
  * count of characters, which these words fill: a longer list here
- * takes its room from the rest.
+ * takes its room from the rest. Home devices are refused only where
+ * the machine's owner lays no door for their daemon
+ * (`fence-machine-through.ts`): until 18 December 2026 no machine
+ * could, and the words said them refused everywhere.
  */
 export const FENCED_AT_HOME =
-	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on Slack and mail.";
+	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices where no door is laid, secret asks, senses on Slack and mail.";
 
 /**
  * What a node refuses a fenced session, by example, as a refusal's way

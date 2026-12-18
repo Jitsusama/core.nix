@@ -5,6 +5,8 @@
 
 use std::io;
 
+use mycelium::share::reached::Reached;
+
 use super::{Here, open, print_line};
 
 /// How long past its bound a share told to wait may take to say what it
@@ -40,6 +42,18 @@ pub(super) fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
     print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
 }
 
+/// Says on stderr what a share that found the machine holding its
+/// hypha says of the READMEs above that the machine holds another
+/// copy of ([`Reached::above_behind_said`]). Whatever asks a share
+/// before a session leaves keeps what it says there in its log, so
+/// no session leaves to read an older copy of its lead's README
+/// with nothing said of it.
+pub(super) fn above_behind_told(reached: &Reached) {
+    if let Some(said) = reached.above_behind_said() {
+        mycelium::lines::tell(&format!("mycelium: {said}"));
+    }
+}
+
 /// A hypha to share, and the machine to wait for, if any.
 #[derive(clap::Args)]
 pub(super) struct Sharing {
@@ -59,7 +73,10 @@ pub(super) struct Sharing {
     pub(super) to: Option<String>,
     /// Waits until `--to` holds what it is sent of the hypha's record
     /// and named scratch, and each README above it that it is served,
-    /// at this machine's versions, failing past `--within`.
+    /// at this machine's versions, failing past `--within`. For a
+    /// worker given a session it counts a README above as held where
+    /// the worker holds any copy, and the answer names as
+    /// `above_behind` each one whose copy is not this machine's.
     #[arg(long, requires = "to")]
     pub(super) wait: bool,
     /// How many seconds to wait at most. Told none, the wait

@@ -33,7 +33,7 @@ import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { bearingNamed, handedOnJoining } from "./bearing.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { reach } from "./reach.ts";
-import { lastedText, wantingOf } from "./said.ts";
+import { answered, lastedText, wantSaid } from "./said.ts";
 import { stopsText } from "./stop.ts";
 
 export async function join(
@@ -545,17 +545,23 @@ export function tiesText(
 
 /**
  * The peers waiting on their person, so none is waited on as though it
- * were free to answer (see want.ts).
+ * were free to answer (see want.ts), and under a heading of their own
+ * those whose person has answered: each ask reads as answered from
+ * their line until its session's reply settles it.
  */
 function wantsText(present: readonly Presence[]): string {
-	const lines = present.flatMap((one) =>
-		one.wants && one.addresses[0]
-			? [
-					`${one.addresses[0]}: ${wantingOf(one.wants)} since ${clock({ at: one.wants.since })}: ${one.wants.said}`,
-				]
-			: [],
+	const said = (title: string, done: boolean): string => {
+		const lines = present.flatMap((one) =>
+			one.wants && one.addresses[0] && answered(one.wants) === done
+				? [
+						`${one.addresses[0]}: ${wantSaid(one.wants, (at) => clock({ at }))}: ${one.wants.said}`,
+					]
+				: [],
+		);
+		return lines.length > 0 ? `\n${title}:\n${lines.join("\n")}` : "";
+	};
+	return (
+		said("Waiting on their person", false) +
+		said("Answered by their person", true)
 	);
-	return lines.length > 0
-		? `\nWaiting on their person:\n${lines.join("\n")}`
-		: "";
 }

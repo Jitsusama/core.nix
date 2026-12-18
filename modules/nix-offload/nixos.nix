@@ -49,6 +49,18 @@
 # only public work, so this door doesn't name them, root's copier keeps
 # them and those beside out of the list it names, and only this door
 # passes the credentials a private fetch needs.
+#
+# What `nix-offload there` built on a lent builder, as the lender's
+# account, comes back through a third door of root's,
+# /run/nix-offload-bring.sock: root copies it over its own link to the
+# builder, the one its build hook takes outputs back on, whatever signs
+# it. So Nix here trusts neither the account nor a key the builders sign
+# with, which whatever reads a builder's secrets could sign anything
+# with. The asker names a lender, the host key its store pins and store
+# paths; the builder's store, its user and root's key are the settings'
+# own, and root copies only from a builder its lent file vouches for
+# now (offload/src/bring.rs). A machine that names `builderKeys` trusts
+# those keys instead, and the account's own Nix copies back, checked.
 {
   config,
   pkgs,
@@ -104,6 +116,9 @@ let
   # `max-jobs = 0` has anything no lent builder takes refused, and one
   # without, as the pi hosts' conversations come for now, builds it here.
   agentsDoor = "/run/nix-offload-agents.sock";
+  # Root's door for what `there` built on a lent builder, where
+  # offload/src/bring.rs asks.
+  bringDoor = "/run/nix-offload-bring.sock";
   impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
   agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/${forAnyWork}" ];
   # A door's unit, one a connection, running `command`, passing the
@@ -224,10 +239,15 @@ in
     example = [ "builders-1:AAAA...=" ];
     description = ''
       The public keys the lent builders sign what they build with. Nix
-      here trusts them, and `nix-offload there` brings what a lent builder
-      built back into this store only when it's signed, rather than taking
-      it unchecked as an account Nix trusts may. With none, it's taken
-      unchecked.
+      here trusts them, so whoever holds one's private half can sign
+      anything into this store: name only a key nothing but the builders
+      can read. With any named, the account's own Nix copies what
+      `nix-offload there` built on a lent builder back into this store,
+      and only when it's signed. With none, Nix here trusts no builder's
+      key: where `lines` is set, root brings it back over its own link to
+      the builder, whatever signs it, as its build hook takes what it
+      sends there; where `lines` is unset, the account's Nix takes it
+      unchecked, as an account Nix trusts may.
     '';
   };
 
@@ -412,9 +432,20 @@ in
       "f /run/nix-offload/lending 0644 ${config.jitsusama.nix-offload.account} - -"
     ]
     # The keys the lent builders sign with, root's, where `there` reads
-    # whether to check what it brings back: the account's tools can't read
-    # the daemon's settings.
-    ++ lib.optional (keys != [ ]) "f+ ${keysFile} 0644 root root - ${toString keys}"
+    # whether its own Nix copies back what they built, checked: the
+    # account's tools can't read the daemon's settings. Empty, `there`
+    # asks root's door to bring it where one stands. Written anew at
+    # every switch, empty too: /run outlives a switch, so a machine that
+    # stopped naming keys would otherwise keep the file, and `there`
+    # would go on copying, checked for keys Nix no longer trusts.
+    ++ [
+      (
+        if keys == [ ] then
+          "f+ ${keysFile} 0644 root root -"
+        else
+          "f+ ${keysFile} 0644 root root - ${toString keys}"
+      )
+    ]
     ++ [
       # The folder of a second lender, for VM tests alone, whose files only
       # the account's `there` reads: Nix is never given its builder.
@@ -639,6 +670,71 @@ in
     systemd.services."nix-offload-agents@" = lib.mkIf (lines != null) (
       doorService "The Nix daemon, for one agent's link to lent builders" agentsDoorCommand true
     );
+
+    # Root's door for what `nix-offload there` built on a lent builder. A
+    # unit for each asking, root's, since only a trusted caller's copy is
+    # taken unsigned, and only root reads the key of its link to the
+    # builders. Only the lender's account may open it, in a folder only
+    # root writes. It holds the asker to a builder root vouches for and
+    # to store paths (offload/src/bring.rs); what it doesn't hold is what
+    # such a builder's store holds, which is as sound as root's trust in
+    # the builder, here as for every build root's hook sends.
+    systemd.sockets.nix-offload-bring = lib.mkIf (lines != null) {
+      description = "The account's door for what its lent builders built, which root brings back";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = bringDoor;
+        Accept = true;
+        SocketUser = config.jitsusama.nix-offload.account;
+        SocketMode = "0600";
+      };
+    };
+
+    systemd.services."nix-offload-bring@" = lib.mkIf (lines != null) {
+      description = "Brings back, as root, what a lent builder built, for one asking";
+      after = [ "nix-daemon.socket" ];
+      # One unit an asking, gone once it ends, and left running by a
+      # switch, which would end a copy part way, as the doors' are.
+      unitConfig.CollectMode = "inactive-or-failed";
+      restartIfChanged = false;
+      # Nix, and the ssh it reaches the builder with.
+      path = [
+        config.nix.package
+        pkgs.openssh
+      ];
+      environment = {
+        # Through the daemon, which takes root's copy unsigned, said rather
+        # than left to Nix finding the store unwritable.
+        NIX_REMOTE = "daemon";
+        # A home of its own, since root's is hidden.
+        HOME = "/var/cache/nix-offload-bring";
+        XDG_CACHE_HOME = "/var/cache/nix-offload-bring";
+        # As long for a builder's first line as root's hook waits.
+        inherit (config.systemd.services.nix-daemon.environment) NIX_SSHOPTS;
+      };
+      serviceConfig = {
+        ExecStart = "${lib.getExe offload} bring --config /etc/nix-offload/lines.json";
+        # The asking is read from the connection and answered on it, and
+        # what else the unit says is the journal's.
+        StandardInput = "socket";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        CacheDirectory = "nix-offload-bring";
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        # The builder is behind a port of this machine's, so it keeps the
+        # network, and takes no more than a socket and a connection there.
+        RestrictAddressFamilies = "AF_UNIX AF_INET AF_INET6";
+        NoNewPrivileges = true;
+        # It needs only the daemon's socket and root's key, and stays root
+        # so the daemon takes what it copies.
+        CapabilityBoundingSet = "";
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        SystemCallFilter = "@system-service";
+      };
+    };
 
     # After /etc, which /etc/nix belongs to.
     system.activationScripts.nix-offload-key = {

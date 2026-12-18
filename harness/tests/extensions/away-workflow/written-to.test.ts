@@ -1,13 +1,18 @@
 /**
  * A line the person writes to a session that asks closes no ask of
- * its own: the question stands, marked as written to, and the reply
- * to that line settles it.
+ * its own: the question stands, marked as written to, which reads as
+ * answered from that second, and only the reply to that line settles
+ * it: over, or asked again once as a new want.
  *
  * On 16 December 2026 a question with two choices had stood on Joel's
  * list for an hour and three quarters when he opened its session and
  * typed «where are we at…». His line ended the ask: the row left his
  * list, the choice was still his to make, and nothing said so. Its
  * session asked again twenty-two minutes on, as a new ask, and rang.
+ *
+ * On 18 December 2026 an ask he had answered went back to waiting on
+ * him in place, with no bell, as a compaction cut the run his answer
+ * began; a reply that ended on the same ask did the same.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -15,41 +20,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	freshCarryOn,
-	takeBackOnNothingLeft,
-} from "../../../extensions/away-workflow/carry-on.ts";
-import { hereWants } from "../../../extensions/away-workflow/here.ts";
-import {
-	type AskedAgain,
-	keptWants,
-} from "../../../extensions/away-workflow/kept-wants.ts";
 import { writtenToText } from "../../../extensions/away-workflow/written-to.ts";
 import {
 	carriedWants,
+	KEPT_FOR_MS,
 	readKept,
-	readTaken,
 	writeKept,
 } from "../../../lib/internal/session/kept-wants.ts";
 import {
-	createOwnWants,
 	createWants,
 	forgetWants,
 	onWants,
 	type WantEvent,
 } from "../../../lib/internal/session/wants.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-
-const T0 = Date.parse("2026-12-16T14:03:47.000Z");
-const MINUTE = 60_000;
-
-const ASK = "Needs you: enforce the switch now, or not yet?";
-const LINE = "enforce the switch now, or not yet?";
-const WHOLE = [
+import {
 	ASK,
-	"Led to it: the dry run passed on both machines.",
-	"Holds up: the next update.",
-].join("\n");
+	LINE,
+	MINUTE,
+	type Standing,
+	T0,
+	WHOLE,
+	writtenSession,
+} from "./support/written.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -62,92 +55,8 @@ afterEach(() => {
 	forgetWants();
 });
 
-/** A want as it stands, among the events heard. */
-type Standing = Extract<WantEvent, { since: string }>;
-
-/** A session whose wants are said on a bus, each event listed, and kept in `dir`. */
-function session() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	const logged: AskedAgain[] = [];
-	const told: string[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const all = createWants(0);
-	all.bind(bus);
-	// One owner's wants for as long as its process lives, reloads and all.
-	let own = createOwnWants(all);
-	const make = () => {
-		const wants = keptWants(own, {
-			session: () => "sess-1",
-			load: (one) => readKept(one, dir) ?? [],
-			taken: (one) => readTaken(one, dir),
-			save: (one, kept, taken) => writeKept(one, kept, dir, taken),
-			askedAgain: (one) => logged.push(one),
-			written: (ask) => told.push(ask),
-		});
-		return {
-			wants,
-			here: hereWants(wants, (kind) => all.stands?.(kind) ?? false),
-		};
-	};
-	const ctx = { sessionManager: { getSessionId: () => "sess-1" } };
-	let { here, wants } = make();
-	/** The question as last said, which must stand. */
-	const question = (): Standing => {
-		const last = heard.filter((one) => one.kind === "question").at(-1);
-		if (!last || last.said === null) throw new Error("no question stands");
-		return last;
-	};
-	return {
-		heard,
-		logged,
-		/** Each ask the session was told a line of theirs came for. */
-		told,
-		question,
-		/** Whether the question was ever said ended. */
-		ended: () =>
-			heard.some((one) => one.kind === "question" && one.said === null),
-		/** `minutes` go by. */
-		later: (minutes: number) => vi.advanceTimersByTime(minutes * MINUTE),
-		/** A run ends on `text`. */
-		ends: (text: string) => here.settled(ctx as never, text),
-		/** Their line arrives, written now or `minutes` ago. */
-		writes: (minutes = 0) => here.wrote(Date.now() - minutes * MINUTE),
-		/** The line `text` asks on, where that is an ask said for the first time. */
-		anew: (text: string) => here.asksAnew(text),
-		/** A run ends that is not judged here: one stopped. */
-		stops: () => here.passed(),
-		/** A run their absence judges ends on `text`. */
-		awayEnds: (text: string) =>
-			here.passed(undefined, { aborted: false, lastText: text }),
-		/** A run ends on `text` in a session nobody reads. */
-		unreadEnds: (text: string) =>
-			here.unjudged({ aborted: false, lastText: text }),
-		/** A run ends on `text`, which says nothing is left for them. */
-		endsDone: (text: string) => {
-			takeBackOnNothingLeft(text, wants, freshCarryOn());
-			here.settled(ctx as never, text);
-		},
-		/** A run their absence judges rests blocked on `text`. */
-		rests: (text: string) => here.restedBlocked(text, true),
-		/** What the session's file holds. */
-		onDisk: () => readKept("sess-1", dir),
-		wants: () => wants,
-		/** The session starts again in a new process, its wants read from its file. */
-		starts: () => {
-			all.end("question");
-			heard.length = 0;
-			own = createOwnWants(all);
-			({ here, wants } = make());
-			here.restore();
-		},
-		/** The session's extensions load again in place: its wants stand. */
-		reloads: () => {
-			({ here, wants } = make());
-			wants.restore((kind) => all.stands?.(kind) ?? false);
-		},
-	};
-}
+/** A session that asks, its wants kept in this case's folder. */
+const session = () => writtenSession(dir);
 
 describe("what a session is told with a line of theirs", () => {
 	it("is the ask that stands, each time a line of theirs comes for it", () => {
@@ -173,11 +82,12 @@ describe("what a session is told with a line of theirs", () => {
 		expect(told, "a `Blocked:` is no ask to be told of").toEqual([]);
 	});
 
-	// KP0L6A's words of 16 December 2026, held letter for letter: what
-	// keeps the ask, what ends it, and what another ask does.
-	it("says the ask's line and how the reply keeps it, ends it or asks anew", () => {
+	// Held letter for letter: what asks the ask again, what ends it, and
+	// what another ask does. KP0L6A's words of 16 December 2026, but
+	// for what ending on the same line now does.
+	it("says the ask's line and how the reply asks it again, ends it or asks anew", () => {
 		expect(writtenToText(LINE)).toBe(
-			`Harness note: this line of the user's came while your ask to them stands: "${LINE}". If their line does not answer it, end your reply on that same \`Needs you:\` line, word for word, with the lines under it: the ask stays on their list as it was and rings nothing. If their line answers it, end without that line, and the ask is read as answered. A different \`Needs you:\` line is a new ask, which ends this one and rings.`,
+			`Harness note: this line of the user's came while your ask to them stands: "${LINE}". From now their list says it answered, and your reply settles that. If their line does not answer it, end your reply on that same \`Needs you:\` line, word for word, with the lines under it: it is put to them once more, saying it asks again, and rings once. If their line answers it, end without that line, and the ask is over. A different \`Needs you:\` line is a new ask, which ends this one and rings.`,
 		);
 	});
 });
@@ -203,6 +113,38 @@ describe("a line of theirs to a session that asks", () => {
 		expect(onDisk()?.[0]?.writtenTo, "kept, so a reload knows it").toBe(
 			new Date(T0 + 102 * MINUTE).toISOString(),
 		);
+	});
+
+	// What their machine showed from that second is counted against this.
+	it("writes the mark to its log once, with the ask, its start and when their line came", () => {
+		const { stamps, later, ends, writes } = session();
+		ends(WHOLE);
+		later(5);
+		writes();
+		later(1);
+
+		writes();
+
+		expect(stamps, "a second line marks nothing anew").toEqual([
+			{
+				kind: "question",
+				asked: LINE,
+				since: new Date(T0).toISOString(),
+				at: new Date(T0 + 5 * MINUTE).toISOString(),
+			},
+		]);
+	});
+
+	it("writes the mark of a `Blocked:` to its log too", () => {
+		const { stamps, later, ends, writes } = session();
+		ends("Blocked: on the key only you hold.");
+		later(3);
+
+		writes();
+
+		expect(stamps.map((one) => [one.kind, one.at])).toEqual([
+			["blocked", new Date(T0 + 3 * MINUTE).toISOString()],
+		]);
 	});
 
 	it("keeps the time of their first line through a second, and says nothing more", () => {
@@ -253,8 +195,8 @@ describe("a line of theirs to a session that asks", () => {
 			"an answer asks only to be read",
 		).toBe(false);
 		expect(
-			read.wants().unwritten("no words"),
-			"and has no mark to take off",
+			read.wants().unreplied("no words"),
+			"and has no mark a reply is owed for",
 		).toBe(false);
 
 		const looked = session();
@@ -269,8 +211,12 @@ describe("a line of theirs to a session that asks", () => {
 });
 
 describe("the reply to a line written to an ask", () => {
-	it("keeps the same want where it ends on that ask, with the mark off", () => {
-		const { heard, question, ended, later, ends, writes, onDisk } = session();
+	// The fault of 18 December 2026: said in place with the mark off,
+	// the ask he had answered was counted as waiting again with no
+	// bell. Their machine knows a want by its kind and start, so the
+	// ask asked again is a want begun as the reply ended.
+	it("ends the want as of their line and raises the ask anew, once, where it ends on that ask", () => {
+		const { heard, question, later, ends, writes, onDisk } = session();
 		ends(WHOLE);
 		const before = question();
 		later(102);
@@ -279,29 +225,58 @@ describe("the reply to a line written to an ask", () => {
 
 		ends(`Here is where we are.\n\n${WHOLE}`);
 
-		expect(ended(), "never off their list").toBe(false);
-		expect(heard, "the mark's coming and its going").toHaveLength(3);
-		// Its start, its raising and the words that first laid it out:
-		// nothing a launcher keys a bell or a put-off by has moved.
-		expect(question(), "the want it was before their line").toEqual(before);
+		const again = new Date(T0 + 104 * MINUTE).toISOString();
+		expect(
+			heard.map((one) =>
+				one.said === null ? "ended" : [one.since, one.writtenTo],
+			),
+			"raised, marked, ended, raised anew",
+		).toEqual([
+			[before.since, undefined],
+			[before.since, new Date(T0 + 102 * MINUTE).toISOString()],
+			"ended",
+			[again, undefined],
+		]);
+		const after = question();
+		expect(after.firstSince, "it says it asks again").toBe(before.since);
+		expect(after.ask?.raised, "so it rings, once").not.toBe(before.ask?.raised);
+		expect(onDisk()?.[0]).toMatchObject({
+			since: again,
+			firstSince: before.since,
+		});
 		expect(onDisk()?.[0]?.writtenTo).toBeUndefined();
-		expect(onDisk()?.[0]?.since).toBe(before.since);
 	});
 
-	it("keeps the parts that first laid it out where the reply says none under its mark", () => {
+	it("says nothing more where later runs end on that ask with no line of theirs between", () => {
+		const { heard, later, ends, writes } = session();
+		ends(WHOLE);
+		later(1);
+		writes();
+		ends(`Here is where we are.\n\n${WHOLE}`);
+		const said = heard.length;
+		later(3);
+
+		ends(`A peer wrote.\n\n${WHOLE}`);
+		ends(WHOLE);
+
+		expect(heard, "asked again once").toHaveLength(said);
+	});
+
+	it("says it asks again however long the reply to their line took", () => {
 		const { question, later, ends, writes } = session();
 		ends(WHOLE);
 		const before = question();
 		later(1);
 		writes();
+		later(26 * 60);
 
-		ends(`Here is where we are.\n\n${ASK}`);
+		ends(WHOLE);
 
-		expect(question()).toEqual(before);
+		expect(question().firstSince).toBe(before.since);
 	});
 
-	it("says the parts as the reply says them now, the line being the ask's name", () => {
-		const { question, ended, later, ends, writes } = session();
+	it("says the ask as the reply lays it out now, the line being the ask's name", () => {
+		const { question, later, ends, writes } = session();
 		ends(WHOLE);
 		const before = question();
 		later(1);
@@ -309,9 +284,9 @@ describe("the reply to a line written to an ask", () => {
 
 		ends(`${ASK}\nHolds up: the next update and the release notes.`);
 
-		expect(ended(), "other parts are no other ask").toBe(false);
-		expect(question()).toEqual({
-			...before,
+		expect(question()).toMatchObject({
+			said: before.said,
+			firstSince: before.since,
 			parts: { holdsUp: "the next update and the release notes." },
 		});
 	});
@@ -340,7 +315,7 @@ describe("the reply to a line written to an ask", () => {
 		expect(after.ask?.raised).not.toBe(before.ask?.raised);
 	});
 
-	it("writes one line to its log each time an ask is kept so: its start, their line and the reply's end", () => {
+	it("writes to its log each time a reply asks the ask again: its start, their line and the reply's end", () => {
 		const { logged, later, ends, writes } = session();
 		ends(WHOLE);
 		later(102);
@@ -349,18 +324,20 @@ describe("the reply to a line written to an ask", () => {
 
 		ends(WHOLE);
 
-		expect(logged).toEqual([
+		const taken = {
+			said: LINE,
+			since: new Date(T0).toISOString(),
+			at: new Date(T0 + 102 * MINUTE).toISOString(),
+			by: "word",
+		};
+		expect(logged, "how the reply left it, then the ask raised anew").toEqual([
 			{
 				asked: LINE,
-				taken: {
-					said: LINE,
-					since: new Date(T0).toISOString(),
-					at: new Date(T0 + 102 * MINUTE).toISOString(),
-					by: "word",
-				},
+				taken,
 				kept: new Date(T0 + 104 * MINUTE).toISOString(),
 				cause: "reply",
 			},
+			{ asked: LINE, taken },
 		]);
 	});
 
@@ -517,6 +494,26 @@ describe("the reply to a line written to an ask", () => {
 		expect(onDisk()?.[0]?.writtenTo).toBeUndefined();
 	});
 
+	// Only an end takes the mark: nothing that says the ask again in
+	// place, with no end between, gives it back as waiting on them.
+	it.each(["question", "blocked"] as const)(
+		"keeps the mark on a %s said again in place, whatever says it",
+		(kind) => {
+			const { heard, later, ends, writes, wants, onDisk } = session();
+			const reply = kind === "question" ? WHOLE : `Blocked: ${LINE}`;
+			ends(reply);
+			later(1);
+			writes();
+			const at = new Date(T0 + MINUTE).toISOString();
+
+			wants().say(kind, LINE, new Date(), `Said again.\n\n${reply}`);
+
+			const last = heard.filter((one) => one.kind === kind).at(-1);
+			expect(last).toMatchObject({ said: LINE, writtenTo: at });
+			expect(onDisk()?.[0]?.writtenTo).toBe(at);
+		},
+	);
+
 	it("says nothing anew for a run that ends on the ask with no line of theirs since, as before", () => {
 		const { heard, ends } = session();
 		ends(WHOLE);
@@ -524,192 +521,6 @@ describe("the reply to a line written to an ask", () => {
 		ends(WHOLE);
 
 		expect(heard).toHaveLength(1);
-	});
-});
-
-describe("a line written to an ask whose run no reply ends", () => {
-	it("leaves the ask as it was, the mark off, where the run was stopped", () => {
-		const { heard, question, ended, later, ends, writes, stops, onDisk } =
-			session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-
-		stops();
-
-		expect(ended(), "a stopped run ends no ask").toBe(false);
-		expect(heard).toHaveLength(3);
-		expect(question(), "the want it was, so it rings nothing").toEqual(before);
-		expect(onDisk()?.[0]?.writtenTo).toBeUndefined();
-	});
-
-	it("leaves it so where the run ended with no words", () => {
-		const { question, ended, later, ends, writes } = session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-
-		ends("");
-
-		expect(ended(), "a run with no words ends no ask").toBe(false);
-		expect(question(), "the want it was, so it rings nothing").toEqual(before);
-	});
-
-	// Counted beside the asks a reply kept, each with what left it
-	// standing, so how long such an ask then stood can be read.
-	it("writes each to its log as an ask kept, with what left it standing", () => {
-		const { logged, later, ends, writes, stops, starts } = session();
-		ends(WHOLE);
-		later(1);
-		writes();
-		later(1);
-		stops();
-		later(1);
-		writes();
-		later(1);
-		ends("");
-		later(1);
-		writes();
-		later(1);
-		starts();
-
-		const at = (minutes: number) =>
-			new Date(T0 + minutes * MINUTE).toISOString();
-		expect(
-			logged.map((one) => [one.taken.at, one.kept, one.cause]),
-			"their line, the run's end and how it ended",
-		).toEqual([
-			[at(1), at(2), "stopped"],
-			[at(3), at(4), "no words"],
-			[at(5), at(6), "start"],
-		]);
-		expect(
-			logged.every((one) => one.asked === LINE && one.taken.since === at(0)),
-			"each names the ask and its start",
-		).toBe(true);
-	});
-
-	it("leaves it so where a run their absence judges was stopped", () => {
-		const { question, later, ends, writes, wants } = session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-
-		hereWants(wants(), () => true).passed(undefined, {
-			aborted: true,
-			lastText: "Enforcing on the fir",
-		});
-
-		expect(question()).toEqual(before);
-	});
-});
-
-// While they are away a reply is judged by their absence, and where
-// nobody reads a session by nothing: their words from the launcher
-// still reach it, and its reply settles the ask by the same rule.
-describe("the reply to a line written to an ask, in a run not judged with them here", () => {
-	it("keeps the ask where it ends on it, and says so in its log", () => {
-		const { logged, question, ended, later, ends, writes, awayEnds } =
-			session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-
-		awayEnds(`Here is where we are.\n\n${WHOLE}`);
-
-		expect(ended(), "kept by the reply").toBe(false);
-		expect(question()).toEqual(before);
-		expect(logged.map((one) => one.cause)).toEqual(["reply"]);
-	});
-
-	it("ends the ask where it ends on none, and writes no line of an ask kept", () => {
-		const { logged, heard, later, ends, writes, awayEnds } = session();
-		ends(WHOLE);
-		later(1);
-		writes();
-
-		awayEnds("Enforced on both machines, as you said.");
-
-		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
-		expect(logged.map((one) => [one.kept, one.cause])).toEqual([
-			[undefined, "unmarked"],
-		]);
-	});
-
-	it("ends the ask where it rests blocked, which is then said", () => {
-		const { logged, heard, later, ends, writes, awayEnds, rests } = session();
-		ends(WHOLE);
-		later(1);
-		writes();
-
-		awayEnds("Blocked: on the key only you hold.");
-		rests("Blocked: on the key only you hold.");
-
-		expect(heard).toContainEqual({ kind: "question", said: null });
-		expect(heard.at(-1)).toMatchObject({ kind: "blocked" });
-		expect(logged.map((one) => [one.kept, one.cause])).toEqual([
-			[undefined, "blocked"],
-		]);
-	});
-
-	it("leaves an ask nobody wrote to standing, whatever such a run ends on", () => {
-		const { ended, ends, awayEnds, rests } = session();
-		ends(WHOLE);
-
-		awayEnds("Blocked: on the key only you hold.");
-		rests("Blocked: on the key only you hold.");
-		awayEnds("Carried on with the plan.");
-
-		expect(ended(), "nobody wrote to it").toBe(false);
-	});
-
-	it("settles it so in a session nobody reads", () => {
-		const { heard, later, ends, writes, unreadEnds } = session();
-		ends(WHOLE);
-		later(1);
-		writes();
-
-		unreadEnds("Enforced on both machines, as you said.");
-
-		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
-	});
-});
-
-describe("a line written to an ask whose session starts again", () => {
-	it("takes the mark off as the session starts again, in its file and as it is said", () => {
-		const { heard, question, later, ends, writes, starts, onDisk } = session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-
-		starts();
-
-		expect(heard).toHaveLength(1);
-		// A new process raises it anew, so only its raising differs.
-		expect(question()).toEqual({ ...before, ask: question().ask });
-		expect(onDisk()?.[0]?.writtenTo).toBeUndefined();
-	});
-
-	it("keeps the mark through a reload in place, for the run under way to settle", () => {
-		const { heard, question, ended, later, ends, writes, reloads } = session();
-		ends(WHOLE);
-		const before = question();
-		later(1);
-		writes();
-		const marked = question();
-
-		reloads();
-		expect(question(), "as it was said before the reload").toEqual(marked);
-		ends(WHOLE);
-
-		expect(ended(), "kept by the reply, as with no reload").toBe(false);
-		expect(heard).toHaveLength(3);
-		expect(question()).toEqual(before);
 	});
 });
 
@@ -774,13 +585,48 @@ describe("the mark as it is kept and carried", () => {
 		]);
 	});
 
-	it("is left behind by a carry: the run their line started stays where it ran", () => {
-		const carried = carriedWants(
-			[{ kind: "question", said: LINE, since, writtenTo: at }],
-			T0 + 2 * MINUTE,
-		);
+	// A carry starts the session again on another machine: the run their
+	// line began is cut as any start cuts it, and its reply there settles
+	// the mark. Left behind, the ask they had answered landed waiting on
+	// them, with no bell.
+	it("crosses a carry with its want, a question's and a block's, with when the ask first stood", () => {
+		const first = new Date(T0 - 5 * MINUTE).toISOString();
+		const wants = [
+			{ kind: "question", said: LINE, since, firstSince: first, writtenTo: at },
+			{ kind: "blocked", said: "on a key", since, writtenTo: at },
+		];
 
-		expect(carried).toEqual([{ kind: "question", said: LINE, since }]);
+		expect(carriedWants(wants, T0 + 2 * MINUTE)).toEqual(wants);
+	});
+
+	it("crosses a carry only as times that could be, spelled afresh", () => {
+		const now = T0 + 2 * MINUTE;
+		const carried = (writtenTo: unknown, firstSince?: unknown) =>
+			carriedWants(
+				[{ kind: "question", said: LINE, since, writtenTo, firstSince }],
+				now,
+			)[0];
+		const wordy = `Dec 16 2026 14:04:47 GMT+0000 (${"y".repeat(1000)})`;
+
+		expect(carried(wordy)?.writtenTo, "a time and no more").toBe(at);
+		expect(
+			carried("2999-01-01T00:00:00Z")?.writtenTo,
+			"no later than its arrival",
+		).toBe(new Date(now).toISOString());
+		expect(
+			carried("0001-01-01T00:00:00Z")?.writtenTo,
+			"no earlier than the ask stood",
+		).toBe(since);
+		expect(carried("soon"), "none that is no time").not.toHaveProperty(
+			"writtenTo",
+		);
+		expect(
+			carried(at, "0001-01-01T00:00:00Z")?.firstSince,
+			"a first start no older than a kept file lies",
+		).toBe(new Date(now - KEPT_FOR_MS).toISOString());
+		expect(carried(at, at), "nor one after its start").not.toHaveProperty(
+			"firstSince",
+		);
 	});
 
 	it("crosses in a session's presence as a time, and as nothing where it reads as none", () => {

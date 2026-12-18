@@ -173,7 +173,7 @@ describe("an act on another's change, held for the person's word", () => {
 
 		const seated = await over([60], WINDOW, false);
 		const refused = await seated.offer(60, "close");
-		expect(refused).toContain("a plain yes typed there");
+		expect(refused).toContain("A plain yes typed in this session's window");
 		expect(refused).not.toContain(ON_A_ROW);
 	});
 

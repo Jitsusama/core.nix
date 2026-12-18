@@ -148,6 +148,8 @@ const SCENARIOS = {
 	branch: "answers on the branch the session went back to",
 	"job-result":
 		"settles each run pi starts once, a job's result said after it as its own turn",
+	"settle-continue":
+		"answers again on the word an extension asked the run to go on with as it settled",
 } as const;
 
 /** The ends of pi's runs and the settles its extensions heard, in order. */
@@ -211,6 +213,10 @@ const SHOWN: Partial<
 	branch: {
 		what: (observed) => said(observed, "user"),
 		is: ["first", "third"],
+	},
+	"settle-continue": {
+		what: (observed) => said(observed, "assistant"),
+		is: ["hello", "read again"],
 	},
 	"job-result": {
 		what: (observed) => ({
@@ -320,6 +326,38 @@ describe("the hosted agent continued once durable's session closed", {
 			).toEqual([false, true]);
 		},
 	);
+});
+
+describe("the hosted agent continued on what durable can't answer", {
+	timeout: SESSION_PAIR_MS,
+}, () => {
+	it("ends the run on an error saying so, and reports it to the host, rather than ending quiet", async () => {
+		const folder = mkdtempSync(join(tmpdir(), "hosted-unheard-"));
+		try {
+			const { observed, reported } = await reopenedWithReports(
+				folder,
+				"continue-unheard-answer",
+			);
+			const ends = observed.events.flatMap((event) =>
+				event.type === "message_end" ? [Reflect.get(event, "message")] : [],
+			);
+			const last = ends.at(-1);
+			expect(isRecord(last) && last.stopReason, "the run's end").toBe("error");
+			expect(
+				isRecord(last) && String(last.errorMessage),
+				"what the conversation shows",
+			).toContain("nothing to answer");
+			expect(reported, "what the host's journal is told").toContain(
+				"nothing to answer",
+			);
+			expect(
+				said(observed, "assistant"),
+				"no answer the model was never asked for",
+			).not.toContain("never asked for");
+		} finally {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	});
 });
 
 describe("the hosted agent parked before a slow first token", {
