@@ -1774,6 +1774,7 @@ mod tests {
     mod sensed_by;
     mod sensing_node;
     mod shut_said;
+    mod started_again;
     mod table_again;
     mod waited;
     mod waits;
