@@ -18,6 +18,15 @@ const kept = (more: Record<string, unknown> = {}) => ({
 	...more,
 });
 
+/** A park that kept a will: when it wakes, who signs it and when it last heard. */
+const willed = (more: Record<string, unknown> = {}) =>
+	kept({
+		wakesAt: "2026-12-18T18:00:00.000Z",
+		willCell: "HU14ZQ",
+		willSince: Date.parse("2026-12-18T13:59:00.000Z"),
+		...more,
+	});
+
 /** A done file as an arrival reads one, saying `more` of landing parked. */
 const doneSaying = (more: Record<string, unknown>) => ({
 	session: SESSION,
@@ -65,6 +74,27 @@ describe("a done file's word that its session left at rest", () => {
 				flags: ["--model", "opus", "--thinking", "high"],
 			},
 		});
+	});
+
+	// The will's three words are said together or not at all; a pack
+	// from before the two newer ones says the time alone.
+	it("lands parked with the will its timed wake was kept with, or with the time alone", () => {
+		const wakesAt = "2026-12-18T18:00:00.000Z";
+		const read = (said: unknown) => {
+			const lands = parkedSaidIn(done(said));
+			return lands.lands === "parked"
+				? { wakesAt: lands.parked.wakesAt, will: lands.parked.will }
+				: lands;
+		};
+
+		expect(read(willed())).toEqual({
+			wakesAt,
+			will: {
+				cell: "HU14ZQ",
+				since: Date.parse("2026-12-18T13:59:00.000Z"),
+			},
+		});
+		expect(read(kept({ wakesAt }))).toEqual({ wakesAt, will: undefined });
 	});
 
 	it("lands parked on the least a park keeps, with no flags to give again", () => {
@@ -158,6 +188,29 @@ describe("a done file's word that its session left at rest", () => {
 		["an afterMs that is text", kept({ afterMs: "1800000" }), "afterMs"],
 		["a goesOn that isn't true", kept({ goesOn: false }), "goesOn"],
 		["a wakesAt that is no time", kept({ wakesAt: "soon" }), "wakesAt"],
+		[
+			"a will with no time it wakes at",
+			kept({ willCell: "HU14ZQ", willSince: 1 }),
+			"will",
+		],
+		["a will signed by no address", willed({ willCell: undefined }), "will"],
+		["a will signed by a number", willed({ willCell: 7 }), "will"],
+		["a will signed by a line's end", willed({ willCell: "A\nB" }), "will"],
+		[
+			"a will that says nothing of when it last heard",
+			willed({ willSince: undefined }),
+			"will",
+		],
+		[
+			"a will that last heard at a text",
+			willed({ willSince: "1797600000000" }),
+			"will",
+		],
+		[
+			"a will that last heard before any time",
+			willed({ willSince: -1 }),
+			"will",
+		],
 		["a wakesAt that is a number", kept({ wakesAt: 1797600000000 }), "wakesAt"],
 		["a warm with a folder in it", kept({ warm: "../x.json.gz" }), "warm"],
 		["a warm that is a whole path", kept({ warm: "/etc/passwd" }), "warm"],

@@ -17,6 +17,7 @@ import {
 } from "../../../../lib/internal/carry/parked-lands.ts";
 import type { WarmLaid } from "../../../../lib/internal/carry/parked-warm.ts";
 import type { Parked } from "../../../../lib/internal/session/park-marker.ts";
+import type { Will } from "../../../../lib/mesh/own-wake.ts";
 
 const SESSION = "01a19111-pi-lands";
 const QUEST = "QEST-20261218-LANDED";
@@ -77,6 +78,8 @@ interface Goes {
 	noNode?: boolean;
 	mark?: () => void;
 	unmark?: () => void;
+	/** Whether its will is kept where one travelled; it is unless said. */
+	willKept?: boolean;
 	/** Runs as the node is asked to mark the hold parked; what it throws ends the ask. */
 	asParked?: () => void;
 }
@@ -89,6 +92,7 @@ function landing(goes: Goes = {}) {
 	const parkedUntil: (string | undefined)[] = [];
 	const said: unknown[] = [];
 	const alikes: boolean[] = [];
+	const wills: Will[] = [];
 	let at = NOW;
 	const warms = [...(goes.warm ?? [])];
 	const given: ParkedLanding = {
@@ -157,6 +161,14 @@ function landing(goes: Goes = {}) {
 			did.push("unmark");
 			goes.unmark?.();
 		},
+		keepWill: (will) => {
+			did.push("will");
+			wills.push(will);
+			return goes.willKept ?? true;
+		},
+		dropWill: () => {
+			did.push("unwill");
+		},
 		wake: "",
 		pid: 4242,
 		clock: {
@@ -167,7 +179,7 @@ function landing(goes: Goes = {}) {
 			},
 		},
 	};
-	return { given, did, markers, named, parkedUntil, said, alikes };
+	return { given, did, markers, named, parkedUntil, said, alikes, wills };
 }
 
 /** The step a landing was refused at and why, or that it parked. */
@@ -259,6 +271,99 @@ describe("a session that left at rest, landing parked", () => {
 			one.parkedUntil,
 			"the same instant, not a wait counted anew",
 		).toEqual([wakesAt]);
+	});
+
+	// A session its node wakes at its time learns that it was so woken
+	// from its own will (lib/mesh/own-wake.ts's `takeWoken`), so the
+	// will travels and is kept here as its park kept it.
+	it("keeps the will a timed wake travelled with, after its marker and before its hold is parked", async () => {
+		const wakesAt = "2026-12-18T18:00:00.000Z";
+		const since = Date.parse("2026-12-18T13:59:00.000Z");
+		const one = landing({
+			parked: { wakesAt, willCell: "PARKD1", willSince: since },
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(landed).toMatchObject({ parked: true, until: wakesAt });
+		expect(one.wills).toEqual([
+			{ session: SESSION, cell: "PARKD1", since, wakes_at: wakesAt },
+		]);
+		expect(one.did.slice(-3)).toEqual(["marker", "will", "park"]);
+	});
+
+	it("keeps no will where none travelled, with a timed wake or with none", async () => {
+		const timed = landing({ parked: { wakesAt: "2026-12-18T18:00:00.000Z" } });
+		const untimed = landing();
+
+		await landParked(timed.given);
+		await landParked(untimed.given);
+
+		expect([timed.wills, untimed.wills]).toEqual([[], []]);
+	});
+
+	// A done file is text a fenced command could have written: a will
+	// signed as another session's would be kept in the record as that
+	// session's wake.
+	it("lands awake where the will that travelled is signed by an address its presence doesn't name, asking its node for nothing more", async () => {
+		const one = landing({
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "HU14ZQ",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "presence",
+			why: expect.stringContaining("signed by an address"),
+		});
+		expect(one.did).toEqual(["held", "warm", "read presence in its log"]);
+	});
+
+	it("lands awake where its will can't be kept, taking back what it laid", async () => {
+		const one = landing({
+			willKept: false,
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "PARKD1",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "marker",
+			why: expect.stringContaining("will"),
+		});
+		expect(
+			one.did.slice(-6),
+			"its hold is never parked on a wake nothing here would explain",
+		).toEqual(["marker", "will", "unwill", "unmark", "unname", "absent"]);
+	});
+
+	it("lets the will it kept go where its node won't park its hold", async () => {
+		const one = landing({
+			park: no("the hold has a line waiting"),
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "PARKD1",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		await landParked(one.given);
+
+		expect(one.did.slice(-5)).toEqual([
+			"park",
+			"unwill",
+			"unmark",
+			"unname",
+			"absent",
+		]);
 	});
 
 	it("names its wake with the flags an awake pack was started with", async () => {

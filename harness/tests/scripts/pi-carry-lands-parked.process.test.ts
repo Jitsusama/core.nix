@@ -35,6 +35,7 @@ import { landedRecordOf } from "../../lib/internal/carry/parked-here.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { PARKED_EXIT, readParked } from "../../lib/internal/session/park.ts";
 import { markParked } from "../../lib/internal/session/park-marker.ts";
+import { keepWill, type Will, willOf } from "../../lib/mesh/own-wake.ts";
 import { PRESENCE_KEPT } from "../../lib/mesh/worker-presences.ts";
 import {
 	bareOrigin,
@@ -71,6 +72,9 @@ const stateOf = (home: string): string =>
 
 const parkOf = (home: string): string => join(stateOf(home), "park-workflow");
 
+/** Where a machine keeps the wills of its parked sessions (lib/mesh/own-flow.ts). */
+const fallowOf = (home: string): string => join(stateOf(home), "fallow");
+
 const warmingOf = (home: string): string =>
 	join(stateOf(home), "compaction-workflow", "warming");
 
@@ -106,14 +110,15 @@ const CARRY: WarmingCarry = {
 /**
  * A session packed where it lay parked on the machine it leaves, its
  * log keeping the presence it last said there and its cache carry
- * beside it, drawing on `drawsOn`; and the machine it arrives on,
+ * beside it, drawing on `drawsOn`, with `will` kept where it is to
+ * wake at a time; and the machine it arrives on,
  * where a live session draws on the budget of that name, or on that
  * machine's default, and looks, with a stand-in `pi` first
  * on its path that writes the words it was started with, the folder
  * it was started in, what `PI_SANDBOX` it was given and the hypha it
  * was told to load, and ends {@link PI_ENDED}.
  */
-async function packedParked(drawsOn: string | null = BUDGET) {
+async function packedParked(drawsOn: string | null = BUDGET, will?: Will) {
 	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
 	const tree = join(from.home, "src", "app");
 	const log = join(from.home, ".pi", "agent", "sessions", "--src-app--", LOG);
@@ -153,6 +158,7 @@ async function packedParked(drawsOn: string | null = BUDGET) {
 		parkOf(from.home),
 	);
 	writeWarmingCarry(warmingOf(from.home), { ...CARRY, drawsOn });
+	if (will !== undefined) keepWill(fallowOf(from.home), will);
 	const packed = await piCarry(
 		from.env,
 		QUEST,
@@ -407,6 +413,33 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			warm: "none here draws on it",
 		});
 		expect(readWarmingCarry(warmingOf(one.home), SESSION)).toBeNull();
+	});
+
+	// Woken by its node at its time, it learns it was so woken from
+	// its own will, which is kept here as its park kept it there.
+	it("keeps the will a timed wake travelled with, and parks its hold until that time", {
+		timeout: 60_000,
+	}, async () => {
+		const will: Will = {
+			session: SESSION,
+			cell: "PARKD1",
+			since: Date.parse("2026-12-18T13:59:00.000Z"),
+			wakes_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+		};
+		const one = await packedParked(BUDGET, will);
+		const heard = await node(nodeTaking());
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
+		expect(ran.lines.at(-1)).toMatchObject({
+			parked: true,
+			until: will.wakes_at,
+		});
+		expect(willOf(fallowOf(one.home), SESSION)).toEqual(will);
+		expect(heard.connections.at(-1)?.said).toEqual([
+			{ ParkOwn: { wakes_at: will.wakes_at } },
+		]);
 	});
 
 	// Two machines' defaults are one budget only between two worker
