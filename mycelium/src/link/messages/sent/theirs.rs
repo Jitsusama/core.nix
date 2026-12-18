@@ -264,4 +264,57 @@ mod tests {
              session tern said since"
         );
     }
+
+    // Pins who holds a name as one reading of presence has it, which
+    // a node asks of a line a client says: only a living session of
+    // another machine, a session here whoever else lists the name, or
+    // nobody, where no presence answers to it or the one that does
+    // lives no more on another machine; and that a reading that came
+    // up short, or left a file out, says nothing of any name.
+    #[test]
+    fn who_holds_a_name_is_here_elsewhere_or_nobody_and_unsaid_by_a_reading_short() {
+        let listing = |session: &str, machine: Option<&str>| Presence {
+            body: Arc::new(json!({ "session": session, "addresses": ["ab12cd"] })),
+            ..presence(session, machine)
+        };
+        let presences = || {
+            vec![
+                presence("k1", Some("kestrel")),
+                presence("s1", None),
+                listing("k2", Some("kestrel")),
+                listing("s2", None),
+                Presence {
+                    lives: false,
+                    ..presence("g1", Some("tern"))
+                },
+            ]
+        };
+
+        let whole = Reading::new(presences());
+        let held = ["K1", "s1", "AB12CD", "g1", "n1"].map(|name| holder(&whole, name));
+
+        assert_eq!(
+            held,
+            [
+                Some(Holder::Elsewhere),
+                Some(Holder::Here),
+                Some(Holder::Here),
+                Some(Holder::Nobody),
+                Some(Holder::Nobody)
+            ],
+            "a name is held elsewhere by a living session of another machine alone, here \
+             by a session of this one whoever else lists it, and by nobody else"
+        );
+
+        let short = Reading::short(presences());
+        let left_out = Reading {
+            left_out: true,
+            ..Reading::new(presences())
+        };
+        assert_eq!(
+            [holder(&short, "k1"), holder(&left_out, "k1")],
+            [None, None],
+            "a reading that came up short, or left a file out, says who holds no name"
+        );
+    }
 }
