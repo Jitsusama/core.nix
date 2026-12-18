@@ -1,9 +1,11 @@
 /**
  * A machine's turns to make a tree, shared by every arrival on it.
  *
- * An arrival makes up to eight of its session's trees together, and
- * each arrival is a process of its own: a machine that four sessions
- * land on at once makes thirty-two, and nothing bounded the sum. What
+ * An arrival makes eight of its session's trees together, or as
+ * many as it cuts from a checkout beside one another where that is
+ * more, and each arrival is a process of its own: a machine that
+ * four sessions land on at once makes thirty-two, and nothing
+ * bounded the sum. What
  * paces carries does so where they leave, and for one pair of
  * machines at a time; several machines emptying onto one each count
  * for themselves. So the bound is kept here, where the trees are
@@ -58,14 +60,19 @@ import { CATCHING_UP } from "./catching-up.ts";
 import { messageOf } from "./message.ts";
 
 /**
- * How many of a session's trees are made together, in a worker
- * machine's shared trees or as worktrees of one checkout
- * (cut-beside.ts). In the shared trees each is one git checkout,
- * which keeps about one core busy: twelve made together on a machine
- * of 48 cores each took the 19 seconds one takes alone, and eight
- * leave the machine's other sessions theirs. Those cut from a
- * checkout share half the machine's cores between them
- * (settle-tree.ts's `manyHands`).
+ * How many of a session's trees are made together in a worker
+ * machine's shared trees. Each is one git checkout, which keeps
+ * about one core busy: twelve made together on a machine of 48 cores
+ * each took the 19 seconds one takes alone, and eight leave the
+ * machine's other sessions theirs. Those cut as worktrees of one
+ * checkout go as many as half the machine's cores, where that is
+ * more, and share those cores between them (cut-beside.ts,
+ * settle-tree.ts's `manyHands`): an arrival that cuts more than
+ * eight so makes as many trees together as it cuts, its shared
+ * trees still eight of them at the most, and the machine's turns
+ * still bound the sum. Such an arrival holds every turn the machine
+ * has for the seconds its trees take, and another's trees wait
+ * theirs out as they would behind three arrivals of eight.
  */
 export const TREES_AT_ONCE = 8;
 

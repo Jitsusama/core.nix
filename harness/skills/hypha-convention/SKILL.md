@@ -423,6 +423,14 @@ changes anything:
 - `inoculate` starts a session on a hypha no live session
   extends, in a terminal
   in the person's default layout; `layout` names another.
+  `host` set to `attended` or `background` starts it in
+  this machine's shared pi host instead, a `background`
+  one with no window on the person's screen. A host runs
+  sessions on its own machine alone: `machine` beside
+  `host` may name this machine, and the call then goes as
+  `host` alone, while one naming another machine is
+  refused. To start on another machine, name it and leave
+  `host` out.
   Pass `dryRun` to see where it would open first.
 
 To resume a prior session, run `recent` and copy the

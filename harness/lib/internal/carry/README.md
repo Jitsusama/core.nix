@@ -131,6 +131,13 @@ a session may have left with its node not seeing it go, by one look
 at every hypha's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
 carry, which whoever would stop the machine asks,
+`left-record.ts` for the one record a machine keeps of a session
+that left it, beside its done file (`<session>.left.json`): where it
+went, what its landing says it holds, what stayed here that is
+needed, and each thing that keeps it from being whole elsewhere, by
+name, which `pi-carry left` says of a session gone,
+`left-own-handover.ts` for what lies under a scratch's own
+`handover` that no carry takes, which that record names,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -232,7 +239,9 @@ for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
-is another),
+is another, `settle-recorded.ts` for that settle with the record of
+how its session left written as it ends, and the one line said of
+it),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),

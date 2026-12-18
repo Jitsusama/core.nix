@@ -2653,7 +2653,11 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. When a done file was written is the time it
+    wrote a refusal since. A machine another made says `timed` too of
+    a carry its node carried on that has ended: what the carry took,
+    as that node's timings keep it, in at most 768 bytes (Carrying a
+    Quest, How Long Each Act Took).
+    When a done file was written is the time it
     says, its `at`, where it names the session it is filed as and that
     time is no more than two seconds ahead of this machine's clock;
     one saying no such time, as an older harness writes it, was

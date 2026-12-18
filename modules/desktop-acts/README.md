@@ -17,6 +17,14 @@ itself.
 | `copy-text.nix`       | those two programs, with the niri they ask          |
 | `raise-window.sh`     | brings a session's own window to the front          |
 | `raise-window.nix`    | that program, with the niri and mycelium it asks    |
+| `open-file.sh`        | opens one file of this machine, to be read          |
+| `open-file.nix`       | that program, by what it opens                      |
+| `open-sent.sh`        | shows the bytes it is fed, to be read               |
+| `open-sent.nix`       | that program, by what it opens                      |
+| `asks-to-show.nix`    | how both are built, with the niri they ask          |
+| `show-file.sh`        | what niri starts to show either: kitty and Neovim   |
+| `view.lua`            | how that Neovim shows a file and runs nothing of it |
+| `show-file.nix`       | that program, with the kitty and Neovim it starts   |
 | `desktop-session.sh`  | names the niri of the desktop signed in here        |
 | `desktop-session.nix` | that program                                        |
 | `checks.nix`          | what the programs do on a real niri, nested         |
@@ -54,6 +62,39 @@ does, since niri brings a window forward no other way. Keys typed as it
 comes land in the session's line, so the act is declared only for an ask
 the machine can prove its person made moments before, of the session whose
 window it is, and held apart from its last run.
+
+A file is shown in the account's editor, Neovim in a kitty window of its
+own, but never by the account's own Neovim: its plugins start language
+servers, ask git and read a folder's settings, each of which runs
+something a file's folder may bring. `show-file` starts the bare program
+on `view.lua` alone, at the root folder, with the file read-only and
+unchangeable. It reads no settings line in the file and no `.nvim.lua`,
+`.nvimrc`, `.exrc` or `.editorconfig` beside it, starts no plugin and
+keeps no swap, undo or history; a kind of file brings its colours and
+nothing else. It wears the account's colour scheme. The window takes the
+keys as it opens, so keys meant for another window may land in it: its
+shell is a program that runs nothing, so none of them runs a command.
+
+A path is followed through every link and opened only where it ends at a
+file under a folder the act's own words name (`--under`), each followed
+the same way. Whoever asks adds one word, so names no folder. They hear
+that the desktop was asked, or one refusal: a path that isn't there, one
+that is no plain file and one that leads out from under those folders are
+refused alike, and the place a link leads is never said. So an asker
+learns whether a file to read stands at a path under those folders, and
+nothing more of the machine. The root folder names no file. Anything of
+the account that may write under those folders can still turn a path
+between its being followed and its being read; whoever asks can't. The
+colour scheme is the account's own Lua, read from its Neovim's folder in
+each window as its own Neovim reads it at each start, so whatever of the
+account writes there runs here too.
+
+What a session sent is held in a file of the account's runtime folder
+under a name made here, its ending told by the act's own word (text, a
+diff or markdown), never by whoever asks. Neovim takes the file away as
+it reads it, so the window holds what was sent and no file does, and
+`show-file` takes it away once the window closes where Neovim never
+read it.
 
 A program here only starts something on the desktop, or moves what is on
 it. None reads the desktop back to whoever asked: what a screen, a

@@ -4,7 +4,7 @@
  * its handover, and the arrival that takes it up.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, vi } from "vitest";
 import type { Exec } from "../../../../../lib/core/exec/index.ts";
@@ -48,6 +48,17 @@ export function fakeClock(at: (now: number) => void = () => {}): Clock {
 			at(now);
 		},
 	};
+}
+
+/**
+ * Holds `names` back from the handover at `from`, as a slow share
+ * holds a file still crossing; answers what lands one beside its
+ * done file.
+ */
+export function heldBack(from: string, names: readonly string[]) {
+	const away = (name: string) => join(from, "..", name);
+	for (const name of names) renameSync(join(from, name), away(name));
+	return (name: string) => renameSync(away(name), join(from, name));
 }
 
 /**

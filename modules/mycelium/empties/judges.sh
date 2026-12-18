@@ -268,10 +268,10 @@ judged() {
 		# those still there to carry being `$kin`; nothing where nothing
 		# of its own does.
 		def alone($kin):
-			if .quest == null then "it has no quest, and a carry names a quest"
+			if .quest == null then "it has no hypha, and a carry names a hypha"
 			elif (there | not) then "it ended and waits for no start, so a carry would find none of it"
 			elif any($kin[]; apart)
-			then "its quest has a session on a second machine"
+			then "its hypha has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif .window != null then "a terminal is joined to it"
@@ -295,10 +295,10 @@ judged() {
 		| (if (named | not) then ["pass", "not named"]
 			elif $own != "" then ["pass", $own]
 			elif $unnamed != null
-			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
+			then ["pass", "its hypha goes whole, and \($unnamed.address) of it on this "
 				+ "machine isn'"'"'t named: name it too"]
 			elif $barred != null
-			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
+			then ["pass", "its hypha goes whole, and \($barred.address) of it is passed "
 				+ "over: \($barred.why)"]
 			else ["ask", ""] end) as $judged
 		| [$judged[0], .id, .address, (.quest // "-"),
