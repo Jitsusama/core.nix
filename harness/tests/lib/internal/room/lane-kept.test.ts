@@ -140,7 +140,7 @@ describe("a lane's capture kept in its hypha's record", () => {
 
 		const kept = keepInRecord(CAPTURE, raw, into, 9);
 
-		expect(kept).toMatchObject({ ok: false });
+		expect(kept).toMatchObject({ ok: false, over: true });
 		expect(kept).toHaveProperty(
 			"why",
 			expect.stringContaining("more than 9 bytes"),
@@ -153,7 +153,10 @@ describe("a lane's capture kept in its hypha's record", () => {
 		mkdirSync(into, { recursive: true });
 		writeFileSync(join(into, "theirs.md"), "kept before\n");
 
-		expect(keepInRecord(CAPTURE, raw, into, 1024)).toMatchObject({ ok: false });
+		const kept = keepInRecord(CAPTURE, raw, into, 1024);
+
+		expect(kept).toMatchObject({ ok: false });
+		expect(kept).not.toHaveProperty("over");
 		expect(readdirSync(into)).toEqual(["theirs.md"]);
 	});
 });

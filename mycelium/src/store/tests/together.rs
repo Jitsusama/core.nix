@@ -25,7 +25,7 @@ use super::held::{MINUTE, kept, kept_sent, now};
 use crate::link::tally::Tally;
 use crate::store::Store;
 use crate::store::folders::Folders;
-use crate::store::folders::together::{holds_here, unwritten_for_here};
+use crate::store::folders::together::{holds_here, older_here, unwritten_for_here};
 
 /// A store that writes what moves in its claims together, over
 /// folders of its own, and its claims folder.
@@ -161,26 +161,28 @@ fn a_store_apart_reads_late_until_what_moved_is_written_out() {
 
 // The write is armed by a move alone: a store with nothing
 // unwritten writes nothing, however long it stands. The time a word
-// waits is this thread's own here: an hour, and then none.
+// waits is the store's own here, and this thread reads the word as
+// older than the clock says: half a minute, and then a minute.
 #[test]
-fn what_moved_is_written_out_once_it_has_waited_its_time_and_nothing_after() {
-    unwritten_for_here(Duration::from_secs(3_600));
+fn what_moved_is_written_out_once_the_oldest_of_it_is_a_minute_old_and_nothing_after() {
     let (_dir, store, claims) = together();
     let _link = linked(&store, "tern");
     marked_twice(&store, &claims);
+    older_here(Duration::from_secs(30));
+    assert_eq!(store.linked_until("tern"), Some(2_000), "read from memory");
     assert_eq!(
         written(&claims),
         None,
-        "what moved is held unwritten until it has waited its time"
+        "what moved half a minute ago is held unwritten"
     );
-    unwritten_for_here(Duration::ZERO);
-    assert_eq!(store.linked_until("tern"), Some(2_000), "read from memory");
+    older_here(Duration::from_secs(60));
+    assert_eq!(store.linked_until("tern"), Some(2_000), "read again");
     let first = written(&claims);
     assert!(
         first.is_some(),
-        "the store's next call wrote what moved out"
+        "the store's next call once it is a minute old wrote it out"
     );
-    assert_eq!(store.linked_until("tern"), Some(2_000), "read again");
+    assert_eq!(store.linked_until("tern"), Some(2_000), "and again");
     assert_eq!(
         written(&claims),
         first,
@@ -500,7 +502,7 @@ fn what_moved_past_its_bound_has_the_held_back_record_written_whole() {
     assert_eq!(held(&apart(&dir)), ids[..700], "which a store apart reads");
 }
 
-// What a link does again over records half a minute old: a message
+// What a link does again over records a minute old: a message
 // let go in the time lost is held back again, so its link judges it
 // again and may send it twice, and the mark is the one written out,
 // so its link takes the catch-up to have stood no longer than that.

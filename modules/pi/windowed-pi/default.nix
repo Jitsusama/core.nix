@@ -8,6 +8,7 @@ let
   windowedPatches = [
     ./pi-windowed-forks-nothing-unattended.patch
     ./pi-windowed-reads-left-out-entries-light.patch
+    ./pi-windowed-lets-go-of-sessions-it-left.patch
   ];
   # The host's patches of pi's extension loader, which a windowed pi takes
   # as they stand rather than keeping a copy of its own: a package that
@@ -30,9 +31,18 @@ let
   handoffPatches = [
     ../host-patches/pi-host-takes-a-mid-output-handoff.patch
   ];
+  # The windowed patches written over the loader's, so laid after them: a
+  # start held at a gate loads ahead the factories the loader shares across
+  # folders, which only that loader keeps. They sit in a folder of their
+  # own since no form of them is kept for pi 1.10, whose build takes none
+  # of the loader's patches (on-1-10/).
+  overTheLoader = [
+    ./over-the-loader/pi-windowed-starts-at-a-go.patch
+  ];
 in
 pkgs.pi-coding-agent.overrideAttrs (old: {
-  patches = (old.patches or [ ]) ++ windowedPatches ++ loaderPatches ++ handoffPatches;
+  patches =
+    (old.patches or [ ]) ++ windowedPatches ++ loaderPatches ++ handoffPatches ++ overTheLoader;
   patchFlags = [
     "-p1"
     "--fuzz=0"

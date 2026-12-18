@@ -42,7 +42,7 @@ mod id;
 mod said;
 mod whole;
 
-pub use drawn::{READ_ELSEWHERE, for_a_terminal, listed, more, read_from, rows, shown};
+pub use drawn::{READ_ELSEWHERE, copies, for_a_terminal, listed, more, read_from, rows, shown};
 pub use id::begins_id;
 pub use said::said;
 
@@ -100,7 +100,8 @@ pub enum Through<'a> {
 /// quest `after`: `{"records", "more"}`, each record as the node holds
 /// it, and `more` how many it holds past the page; a worker's first
 /// page says with them `elsewhere` where its node read any, each
-/// quest it read from another machine as `{"from", "record"}`. A machine's node
+/// quest it read from another machine as `{"from", "record"}`, and
+/// `copies` where it counted any view read from a copy. A machine's node
 /// lists every record it holds in one answer, so its page is whole,
 /// `more` is nought, and those after `after` are picked out of it
 /// here, by the rule a worker's node picks them: from after a quest's
@@ -392,6 +393,36 @@ mod tests {
         let own = json!({"record": of("QEST-A", "active")});
         let shown = shown(&own, None).expect("a hypha shown");
         assert_eq!(shown, "QEST-A  Dives\nstatus active\n", "and says none");
+    }
+
+    // What a worker's node counted of the views it read from a copy
+    // is a line of its list, so a session reads it with no trial:
+    // how many, from which machines, and how many it refused for
+    // want of one and why, a why this build has no words for said
+    // as the node gave it.
+    #[test]
+    fn a_list_says_how_many_views_its_node_read_from_a_copy_and_refused_for_want_of_one() {
+        let refused = json!({"askAgain": 2, "askedLately": 1, "noneAsked": 1, "noneHeld": 3});
+        let copies = json!({"read": {"skiff": 3, "tern": 12}, "refused": refused});
+        let page = json!({"records": [], "more": 0, "copies": copies});
+        assert_eq!(
+            listed(&page, None),
+            "The node lists no hypha.\n\
+             Open views since the node began: 15 read from a copy (skiff 3, tern 12), 7 \
+             refused for want of one (told to ask again 2, none asked again so soon 1, none \
+             to ask 1, none asked held it 3)\n",
+            "under what it lists, each count with what it is made of"
+        );
+        let of = |id: &str| json!({"id": id, "status": "active", "title": "Dives"});
+        let newer = json!({"read": {}, "refused": {"some\u{1b}Why": 1}});
+        let page = json!({"records": [of("QEST-A")], "more": 0, "copies": newer});
+        assert_eq!(
+            listed(&page, None),
+            "QEST-A  active  -  Dives\n\
+             Open views since the node began: 0 read from a copy, 1 refused for want of one \
+             (some\\u{1b}Why 1)\n",
+            "none read, and a why this build knows no words for, escaped"
+        );
     }
 
     // Our council 000069: the rows read elsewhere and the node's own

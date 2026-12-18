@@ -2,7 +2,9 @@
  * A session's trees cut ahead of its carry in a home it will arrive
  * in, through real git, for the tests of the cut
  * (trees-ahead-cut.test.ts) and of an arrival that finds them
- * (trees-ahead-arrive.test.ts).
+ * (trees-ahead-arrive.test.ts), and the home they are named in, for
+ * the tests of their naming (trees-ahead-named.test.ts) and of the
+ * road a pass calls (trees-ahead-road.test.ts).
  */
 
 import { join } from "node:path";
@@ -15,7 +17,7 @@ import {
 } from "../../../../../lib/internal/carry/trees-ahead-cut.ts";
 import { git } from "../../../../support/git-fixture.ts";
 import { SESSION } from "./arriving.ts";
-import { exec, folder } from "./machines.ts";
+import { bareOrigin, cloneAt, exec, folder, worktreesOf } from "./machines.ts";
 import { TREES } from "./room.ts";
 
 /** What a done file's `trees` say ahead of their carry: each less its head, bundle and patch. */
@@ -34,6 +36,22 @@ export const namedAhead = (trees: readonly HandedTree[]): AheadTree[] =>
  * 63 hundredths every tree is left.
  */
 export const roomy = async () => ({ used: 1, free: 2 ** 50 });
+
+/**
+ * A home a session runs in, with a checkout of an origin and
+ * `count` worktrees of it where the work tool cuts trees, each on a
+ * branch with a commit no remote has and a change: the trees, the
+ * folder they lie under and the commit origin's main stands at.
+ */
+export async function heldToName(made: string[], count: number) {
+	const origin = await bareOrigin(made);
+	const home = folder(made, "leaving");
+	const checkout = await cloneAt(origin, join(home, "src", "origin"));
+	const under = join(home, TREES);
+	const { trees } = await worktreesOf(checkout, under, count);
+	const main = await git(checkout, "rev-parse", "origin/main");
+	return { origin, home, checkout, under, trees, main };
+}
 
 /** Cuts of a session's trees ahead in one home, written down in one record; `made` keeps its folder. */
 export function cuttingAhead(made: string[], home: string, from: string) {

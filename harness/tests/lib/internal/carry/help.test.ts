@@ -4,6 +4,7 @@ import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
+	carryWords,
 	LAYS_AWAITS,
 	NO_BEGINNING,
 } from "../../../../lib/internal/carry/help.ts";
@@ -25,12 +26,12 @@ describe("pi-carry's help", () => {
 			"      [--by ADDRESS --why REASON] [--say where,fence]\n",
 			"where QUEST --from MACHINE --session ID\n",
 			"fence QUEST --from MACHINE --session ID\n",
-			"settle QUEST --session ID [--tree PATH]\n",
+			"settle QUEST --session ID [--tree PATH | --landed]\n",
 			"lands HYPHA --session ID\n",
 			"shed HYPHA\n",
 			"begins --session ID\n",
 			"takes\n",
-			"trees-ahead HYPHA --session ID --from MACHINE\n",
+			"trees-ahead HYPHA --session ID --from MACHINE [--dropped]\n",
 			"left [--session ID]\n",
 			"lays --session ID\n",
 			"ahead HYPHA --session ID --to MACHINE\n",
@@ -117,5 +118,53 @@ describe("pi-carry's help", () => {
 	it("isn't asked for past --", () => {
 		const past = asksForHelp(["--", "--help"]);
 		expect(past, "--help past -- is a word").toBe(false);
+	});
+});
+
+describe("pi-carry's words", () => {
+	const QUEST = "QEST-20261107-CARRY3";
+
+	it("reads --landed bare for a settle, wherever it stands", () => {
+		const after = carryWords(["settle", QUEST, "--session", "s1", "--landed"]);
+		expect(after.values.landed, "said last").toBe(true);
+		expect(after.positionals).toEqual(["settle", QUEST]);
+		// Read with a value it would take the form's own word as its pass.
+		const before = carryWords(["--landed", "settle", QUEST, "--session", "s1"]);
+		expect(before.values.landed, "said first").toBe(true);
+		expect(before.positionals).toEqual(["settle", QUEST]);
+		expect(before.values.session).toBe("s1");
+	});
+
+	it("reads --landed with its pass for a pass ahead", () => {
+		const words = ["ahead", QUEST, "--session", "s1", "--to", "far"];
+		const asked = carryWords([...words, "--landed", "3"]);
+		expect(asked.values.landed).toBe("3");
+		expect(asked.positionals).toEqual(["ahead", QUEST]);
+		const first = carryWords(["--landed", "3", ...words]);
+		expect(first.values.landed).toBe("3");
+		expect(first.positionals).toEqual(["ahead", QUEST]);
+	});
+
+	it("leaves a settle's stray pass among its words, to be refused there", () => {
+		const asked = carryWords(["settle", QUEST, "--landed", "3"]);
+		expect(asked.values.landed, "bare, the pass a word").toBe(true);
+		expect(asked.positionals).toEqual(["settle", QUEST, "3"]);
+	});
+
+	it("refuses --landed bare for every form but a settle", () => {
+		const ahead = ["ahead", QUEST, "--session", "s1", "--to", "far"];
+		expect(() => carryWords([...ahead, "--landed"])).toThrow(/--landed/);
+		expect(() => carryWords(["left", "--landed"])).toThrow(/--landed/);
+		expect(() => carryWords([QUEST, "--to", "far", "--landed"])).toThrow(
+			/--landed/,
+		);
+	});
+
+	it("refuses a flag no form takes, and reads each say", () => {
+		expect(() => carryWords(["left", "--never"])).toThrow(/--never/);
+		const arrive = ["arrive", QUEST, "--from", "far", "--session", "s1"];
+		const asked = carryWords([...arrive, "--say", "where", "--say", "fence"]);
+		expect(asked.values.say).toEqual(["where", "fence"]);
+		expect(asked.values.landed).toBeUndefined();
 	});
 });

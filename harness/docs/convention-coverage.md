@@ -416,6 +416,11 @@ is followed by judgment, not by a regex.
   half these names are ordinary English that appears in prose
   about something else.
 
+  A second `work-guide` rule is gated: 🟢 the history guard
+  refuses explicit shallow options in shell commands that
+  fetch history (`lib/core/internal/guardian/history-gate.ts`).
+  It leaves `--unshallow` available for repair.
+
   A second `review-guide` rule is gated: 🟢 a change goes to
   people (proposed for review, marked ready, put to reviewers)
   only once our own council has read one of its own commits, in

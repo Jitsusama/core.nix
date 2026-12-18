@@ -4515,7 +4515,9 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # of the node (once.ts), the moment kept and drawn (playing.ts), 4.2 KB in the modules that place,
 # key and say it, the scale's three elements and a row in the list of keys. All of it is sent with
 # the page though he may never leave now: the scale answers the first press with no file to wait
-# for.
+# for. An earlier moment's marks lent clear ground, so a busy day's reads as calmly as now, took it
+# from 102 files and 745.8 KB to 103 files, 751.6 KB and 275 elements: the ground lent and what
+# stood on it when (lent.ts, 5.5 KB), and when each cell ended since stood, passed to the placing.
 BUDGET = Budget(files=106, kilobytes=753, elements=291)
 
 

@@ -31,9 +31,33 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { displayPath } from "../../ui/path.ts";
 import { type Exec, run } from "../exec/index.ts";
+import { busyAmong } from "./busy-among.ts";
 import { detachedAt, onlyDeleted, quietGit } from "./history.ts";
+import { resolvedPath } from "./in-use.ts";
 import { dropMergedBranch } from "./merged-branch.ts";
 import { KEPT_MAIN_CHECKOUT, type Reclaimable } from "./tidy.ts";
+
+/** Why a clean tree stays even when no record claims it. */
+export const IN_USE =
+	"a process or session is using it, so ask again once it has finished";
+export const USE_UNKNOWN =
+	"this machine can't say whether something works in it, so ask from a session that can see the machine's processes";
+
+/**
+ * Ask about folders, not just records: a launcher may cut a tree the
+ * broker has never seen. A failed session read is no more evidence of
+ * an idle tree than a partial view of the machine's processes.
+ */
+export async function treeUse(
+	paths: readonly string[],
+): Promise<ReadonlySet<string> | undefined> {
+	if (paths.length === 0) return new Set();
+	try {
+		return await busyAmong(paths.map(resolvedPath));
+	} catch {
+		return undefined;
+	}
+}
 
 /** What became of one tree. */
 export type ReclaimedTree =
@@ -139,6 +163,7 @@ export async function reclaimTrees(
 	offered: readonly Reclaimable[],
 ): Promise<ReclaimOutcome> {
 	const trees: ReclaimedTree[] = [];
+	let unread = false;
 	for (const tree of offered) {
 		// Ahead of everything asked of git about it.
 		if (mainCheckout(tree.path)) {
@@ -146,6 +171,22 @@ export async function reclaimTrees(
 			continue;
 		}
 		try {
+			// Every earlier removal may have taken long enough for another
+			// session to start in this tree. Never spend a previous reading.
+			const busy: ReadonlySet<string> | undefined = unread
+				? undefined
+				: await treeUse([tree.path]);
+			if (busy === undefined || busy.size > 0) {
+				unread = busy === undefined;
+				trees.push({
+					kind: "refused",
+					path: tree.path,
+					why: unread ? USE_UNKNOWN : IN_USE,
+				});
+				continue;
+			}
+			// A forced removal must still read the snapshot last, after the
+			// potentially slow walk of the machine's processes.
 			const force = (await onlyDeletedStill(deps.exec, tree))
 				? ["--force"]
 				: [];

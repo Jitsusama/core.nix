@@ -155,8 +155,8 @@ fn a_node_from_before_a_sprouts_screen_is_asked_once_and_the_command_ends_on_wha
             let (ran, answer) = answered_as_json(home.path(), &rows, None, &named);
             assert_eq!(
                 (ran, answer),
-                (true, json!({"Err": BEFORE_SCREEN})),
-                "with -o json, as a socket answers a failure"
+                (false, json!({"Err": BEFORE_SCREEN})),
+                "with -o json it fails too, as a socket answers a failure"
             );
         } else {
             let (ran, said) = worker_sprouts(home.path(), &rows, None, &named);

@@ -34,9 +34,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carry.rs`: what a link says to its node as it connects to carry
   that node's asks: the machine it reaches and each kind of ask it
   carries, a word a kind, read and written by one table.
-- `carry_asked.rs`: a carry of a machine's one session that a
-  program on the machine that made that one asks, and who asks it:
-  the unit the program runs in, why, and how long its order stands.
+- `carry_asked.rs`: a carry of a machine's sessions that a program
+  on the machine that made that one asks, or the cell that started
+  them, and who asks it: the unit it runs in, why, how long its
+  order stands, and of a starter its cell and the lane's hold.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
@@ -69,9 +70,12 @@ What `../wire.rs` keeps apart from itself for its length:
   asks for them: each with the worker that began it, when it was
   taken up, when its ledger last moved and the sessions that name
   it.
+- `join_back.rs`: a window's ask to be joined back, as a node is
+  asked it at its own socket by a window and by the end of a link
+  it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
-- `keeps.rs`: the folders a node was started with, as it answers
-  an ask for them.
+- `keeps.rs`: what a link that comes in reads of its node, the
+  folders it was started with and whether it relays among them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.

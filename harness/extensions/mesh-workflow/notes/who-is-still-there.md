@@ -24,7 +24,9 @@ a session restored by then is back in its groups.
 A session on a linked machine that has gone leaves no presence,
 ended or not: the node removes its stub and keeps its last body
 for seven days in its claims folder, one `<machine>.gone` file a
-linked machine, in the shape mycelium's PROTOCOL.md pins. An
+linked machine, in the shape mycelium's PROTOCOL.md pins. A
+file whose last write was cut short still says each session
+whole before its tear. An
 answer to an asker no presence holds is refused to its sender
 when such a file names that address, the node let it go after
 the asker asked and has kept it gone two minutes, and the

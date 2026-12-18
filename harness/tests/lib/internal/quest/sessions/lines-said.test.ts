@@ -74,6 +74,25 @@ const AT = {
 	late: "2026-12-18T09:29:10.000Z",
 } as const;
 
+/**
+ * The session's first process answers early, as osprey says it, and
+ * its second leaves a line unanswered late, as skiff says it.
+ */
+function answersThenLeavesUnanswered(): void {
+	says("osprey", {
+		id: "far",
+		instance: "p1",
+		word: "answered",
+		since: AT.early,
+	});
+	says("skiff", {
+		id: "far",
+		instance: "p2",
+		word: "unanswered",
+		since: AT.late,
+	});
+}
+
 describe("saidElsewhere", () => {
 	it("believes the one machine that lists the session, for the process it lists", () => {
 		seat("osprey", listing("osprey", "p1", "active"));
@@ -128,18 +147,7 @@ describe("saidElsewhere", () => {
 	it("believes the latest process where the session moved between machines", () => {
 		seat("osprey", listing("osprey", "p1"));
 		seat("skiff", listing("skiff", "p2", "active"));
-		says("osprey", {
-			id: "far",
-			instance: "p1",
-			word: "answered",
-			since: AT.early,
-		});
-		says("skiff", {
-			id: "far",
-			instance: "p2",
-			word: "unanswered",
-			since: AT.late,
-		});
+		answersThenLeavesUnanswered();
 
 		expect(saidElsewhere(quest, "far", [], "kestrel")).toEqual({
 			word: "unanswered",
@@ -252,18 +260,7 @@ describe("saidElsewhere", () => {
 
 	it("lets a word from a machine that lists nothing outrank an older one", () => {
 		seat("osprey", listing("osprey", "p1"));
-		says("osprey", {
-			id: "far",
-			instance: "p1",
-			word: "answered",
-			since: AT.early,
-		});
-		says("skiff", {
-			id: "far",
-			instance: "p2",
-			word: "unanswered",
-			since: AT.late,
-		});
+		answersThenLeavesUnanswered();
 
 		expect(saidElsewhere(quest, "far", [], "kestrel")).toEqual({
 			word: "unanswered",

@@ -1,5 +1,5 @@
 //! Where a lane a cell sprouted stands once a carry moved its
-//! session, for the end its starter asks.
+//! session, for the end and the carry its starter asks.
 //!
 //! A cell ends a lane by the id its sprout was answered, and this
 //! node's book says which machine that hold began on. The lane's
@@ -36,7 +36,8 @@ use crate::store::Store;
 /// carry moved it ([`self`]); none where the sessions the start's
 /// line keeps are heard in no hold or in more than one, and where
 /// the one is on the machine the lane began on or on this one.
-/// The log says where the end is asked in place of where it began.
+/// The log says where its starter's ask goes in place of where it
+/// began.
 pub(super) fn stands_now<S: Store>(
     shared: &Shared<S>,
     sessions: &[Session],
@@ -56,8 +57,8 @@ pub(super) fn stands_now<S: Store>(
         return None;
     }
     said!(
-        "the lane begun on {on} as {held} is heard on {machine:?} as {there}, so its \
-         starter's end is asked of that machine"
+        "the lane begun on {on} as {held} is heard on {machine:?} as {there}, so what its \
+         starter asks of it is asked of that machine"
     );
     Some(((*machine).to_owned(), (*there).to_owned()))
 }

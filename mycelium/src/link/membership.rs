@@ -85,6 +85,12 @@ pub struct Hello {
     /// link that asked.
     #[serde(default)]
     pub carries: bool,
+    /// Whether its node takes the carry a lane's starter asks of the
+    /// machine the lane stands on, judging it by its own book; an end
+    /// older than this drops who asks and would carry it as its
+    /// maker's program's, so none is asked of it.
+    #[serde(default)]
+    pub carries_starts: bool,
     /// Whether it tells of the carries its machine's node ordered, and
     /// keeps those the other end tells of so the person sees them from
     /// here; an end older than this does neither, and would end a link
@@ -318,6 +324,12 @@ pub struct Hello {
     /// ([`super::asks::older::cannot_carry`]).
     #[serde(default)]
     pub unattended: bool,
+    /// Whether it reads the word that a hypha it shares was renamed
+    /// ([`Say::Renamed`](crate::share::exchange::Say::Renamed)). An
+    /// end older than this can't read what the share then says, so
+    /// it is said none, nor either id of a hypha renamed.
+    #[serde(default)]
+    pub renames: bool,
     /// Whether it takes the sessions a worker's viewers show
     /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
     /// with its `footer` while it is named; an end older than this
@@ -407,6 +419,13 @@ pub struct Hello {
     /// from before the ask skips the frame, so none is asked of it.
     #[serde(default)]
     pub settles: bool,
+    /// Whether, where it dialled this link, it hands its node an ask
+    /// to join back a window that waits on the other end's machine
+    /// ([`Frame::JoinBack`](super::Frame::JoinBack)), or refuses it
+    /// saying why; an end from before the ask skips the frame, so
+    /// none is asked of it.
+    #[serde(default)]
+    pub joins_back: bool,
 }
 
 /// Which machines a node links with.
@@ -572,6 +591,7 @@ impl Membership for Realm {
             updates: true,
             runs: true,
             carries: true,
+            carries_starts: true,
             shows: true,
             ends: true,
             ends_starts: true,
@@ -606,6 +626,7 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
+            renames: true,
             watched: true,
             watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
@@ -621,6 +642,7 @@ impl Membership for Realm {
             got: true,
             swears: true,
             settles: true,
+            joins_back: true,
         }
     }
 

@@ -73,6 +73,14 @@ Provider {
     // home: the rest of what's on each has a place of its own to be found
     // in, which is why the collection adds no row to a search.
     things: [waiting, location]
+    // Found by those words from home, For You is the first step the
+    // launcher holds, its row saying no source for it, so no step is Now's
+    // own. It's asked what it holds there as it is held under Now's own
+    // rows (Provider.qml's leadsBy): with For You's key no key held of
+    // Now's, nothing Now heard in such a For You was listed again or said
+    // to the launcher, and what he read moved only as the launcher showed
+    // again after an act of his (SJG6VB's run on niri, 2026-12-18).
+    leadsBy: "on:waitingOnYou"
 
     // What the thing is where the launcher has a row of its own for it, by
     // its mark, so one found in both is listed once (Rank.identity).
@@ -6030,8 +6038,9 @@ Provider {
     }
     // Where Joel stands, for Lately's rows: the sources of the rows he's
     // inside, and whether he's under Now's own rows but not in For You,
-    // which is the step after Now's own (Provider.qml's heldKeys), or Now's
-    // own step itself when he found For You by name from home (round 6,
+    // which is the step after Now's own (Provider.qml's heldKeys). Found
+    // by name from home, For You is the first step and none is Now's own
+    // (leadsBy), so he stands under none of Now's rows there (round 6,
     // F75).
     function latelySteps() {
         const steps = launcher?.held ?? [];
@@ -6039,7 +6048,7 @@ Provider {
         const forYou = step => String(step?.row?.key ?? "").startsWith("on:waitingOnYou");
         return {
             inside: steps.map(step => step.row?.forYou?.source),
-            underNow: nowAt >= 0 && !forYou(steps[nowAt]) && !forYou(steps[nowAt + 1])
+            underNow: nowAt >= 0 && !forYou(steps[nowAt + 1])
         };
     }
 
@@ -6126,7 +6135,8 @@ Provider {
         "on:waiting:screen"]
 
     // The notices moved, as `why` says. While one of Now's rows is held, and
-    // nothing below it, it's asked with For You's own, after the change
+    // nothing below it, For You found by its name among them (leadsBy), it's
+    // asked with For You's own, after the change
     // (forYouMoved): said outright there, a session's notice updated as its
     // work turned just after Return into For You was drawn as Return's act,
     // though no row For You showed had moved (seen on niri, 2026-11-18:
@@ -6491,20 +6501,14 @@ Provider {
     // Timed from the earliest line whose change it tells (Hearing.js).
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
 
+    // Asked with For You held however he came to it, under Now's own rows
+    // or as the first step, found by its name from home (leadsBy): the
+    // asking lists For You again, which is what tells each kind's row
+    // what it holds now (kindHolds), and says it changed only where what
+    // it holds reads otherwise.
     function forYouMoved() {
-        if (forYouLeads())
-            waitingRows();
         if (heldKeys().length > 0)
             changedTo(all);
-    }
-    // Whether For You is the step the launcher holds as Now's own, as when
-    // he found it by name from home (latelySteps): no row of Now's stands
-    // above it to be asked what it holds (changedTo asks only a row held
-    // below Now's own), so For You is listed again here, which is what
-    // tells each kind's row what it holds now (kindHolds).
-    function forYouLeads() {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
-        return steps.find(step => step.row?.from === provider)?.row?.key === "on:waitingOnYou";
     }
 
     // The words a filter's kinds and sources are said in, for its head.

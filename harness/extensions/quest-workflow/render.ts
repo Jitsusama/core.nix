@@ -12,7 +12,9 @@
  *   its mission is stated, the focused document's
  *   activity (stage verb, kind noun, doc title), the step
  *   count and the prose of the next unchecked checkbox,
- *   with the quest id right-aligned and dimmed.
+ *   with the quest id right-aligned and dimmed. In a
+ *   window too narrow for the line to say what the cell
+ *   is for, that takes a row of its own under it.
  *
  * Nothing goes on the shared footer. It used to carry the
  * two glyphs and the full quest id, which put the quest in
@@ -239,9 +241,11 @@ const MIN_PURPOSE_COLS = 24;
 const PIECE_SEP = " \u00b7 ";
 
 /**
- * Widget line. Returns empty when no quest is loaded.
+ * The widget's rows: the quest's line, and under it a row for what
+ * its cell is for where the line has no room to say it. Returns
+ * empty when no quest is loaded.
  *
- * It reads, left to right: the quest's kind and status glyphs, the
+ * The line reads, left to right: the quest's kind and status glyphs, the
  * quest title, what its cell is for where its mission is stated, the
  * focused document (`{Stage-Verb} {Kind-Noun}: {Doc Title}`, or the
  * title alone once it is concluded or retired), the step count, and
@@ -255,12 +259,20 @@ const PIECE_SEP = " \u00b7 ";
  *
  * When the line is short of room it gives way in this order: the
  * next item goes first, then the document, then the purpose is cut
- * at a whole word and goes once too little of it would be left, then
- * the quest title shortens and finally goes. The marks, the step
- * count and the id stay, so the line always says which quest and how
- * far along. The purpose outlasts the document because it is what a
- * person at the window can read nowhere else on it, and the strip's
- * Now line already says what the cell does.
+ * at a whole word. Once too little of it would be left, the purpose
+ * leaves the line for a row of its own under it, starting under the
+ * title and cut at a whole word to the window, and the line reads as
+ * a quest's with no mission does: the document and the next item
+ * where they fit, then the quest title shortens and finally goes.
+ * The marks, the step count and the id stay, so the line always says
+ * which quest and how far along. The purpose outlasts the document
+ * because it is what a person at the window can read nowhere else on
+ * it, and the strip's Now line already says what the cell does. It
+ * takes a row rather than going because his windows of the three
+ * days to 18 December were 156, 136 and 73 columns wide, and at 73
+ * the line held none of 123 stated purposes: a window half as wide
+ * is as tall, so a row costs it less than its columns do. A window
+ * too narrow for a row to hold enough of it draws none.
  */
 export function renderWidget(
 	input: WidgetInput,
@@ -280,26 +292,11 @@ export function renderWidget(
 	// The marks, the gap and the id never give way, so the activity
 	// shares whatever they leave.
 	const room = budget - visibleWidth(marks) - ID_GAP_COLS - visibleWidth(id);
-	const layouts = [
-		activity([title, purpose, document], step, next),
-		activity([title, purpose, document], step, ""),
-		activity([title, purpose], step, ""),
-		activity(
-			[title, purposeCut(purpose, room - spent([title], step))],
-			step,
-			"",
-		),
-		activity([title], step, ""),
-	];
-	let text = layouts.find((candidate) => visibleWidth(candidate) <= room);
-	if (text === undefined) {
-		const stepCols = step ? visibleWidth(PIECE_SEP) + visibleWidth(step) : 0;
-		const titleRoom = room - stepCols;
-		text =
-			titleRoom >= MIN_TITLE_COLS
-				? activity([shortenTo(title, titleRoom)], step, "")
-				: activity([], step, "");
-	}
+	const saying = sayingPurpose(title, purpose, document, step, next, room);
+	const text = saying ?? withoutPurpose(title, document, step, next, room);
+	const indent = visibleWidth(marks);
+	const under =
+		saying === undefined ? purposeCut(purpose, budget - indent) : undefined;
 
 	const left = `${marks}${theme.fg("muted", text)}`;
 	const pad = Math.max(
@@ -311,7 +308,58 @@ export function renderWidget(
 	// the designed one: a wrapped widget pushes the editor down.
 	return [
 		truncateToWidth(`${left}${" ".repeat(pad)}${theme.fg("dim", id)}`, budget),
+		...(under === undefined
+			? []
+			: [`${" ".repeat(indent)}${theme.fg("muted", under)}`]),
 	];
+}
+
+/**
+ * The activity that says the purpose after the title in `room`
+ * columns, the fullest that fits, or nothing where the quest states
+ * none or the line can't hold enough of it.
+ */
+function sayingPurpose(
+	title: string,
+	purpose: string | undefined,
+	document: string | undefined,
+	step: string,
+	next: string,
+	room: number,
+): string | undefined {
+	if (purpose === undefined) return undefined;
+	const cut = purposeCut(purpose, room - spent([title], step));
+	return [
+		activity([title, purpose, document], step, next),
+		activity([title, purpose, document], step, ""),
+		activity([title, purpose], step, ""),
+		...(cut === undefined ? [] : [activity([title, cut], step, "")]),
+	].find((candidate) => visibleWidth(candidate) <= room);
+}
+
+/**
+ * The activity of a line that says no purpose, in `room` columns:
+ * the fullest that fits, down to a shortened title and then the step
+ * alone.
+ */
+function withoutPurpose(
+	title: string,
+	document: string | undefined,
+	step: string,
+	next: string,
+	room: number,
+): string {
+	const whole = [
+		activity([title, document], step, next),
+		activity([title, document], step, ""),
+		activity([title], step, ""),
+	].find((candidate) => visibleWidth(candidate) <= room);
+	if (whole !== undefined) return whole;
+	const stepCols = step ? visibleWidth(PIECE_SEP) + visibleWidth(step) : 0;
+	const titleRoom = room - stepCols;
+	return titleRoom >= MIN_TITLE_COLS
+		? activity([shortenTo(title, titleRoom)], step, "")
+		: activity([], step, "");
 }
 
 /**
@@ -334,8 +382,9 @@ function spent(pieces: readonly string[], step: string): number {
 }
 
 /**
- * A purpose cut to `cols` columns at a whole word, ending in one
- * ellipsis, or nothing where there is none or fewer than
+ * A purpose in `cols` columns: whole where it fits, else cut at a
+ * whole word and ending in one ellipsis, or nothing where there is
+ * none or fewer than
  * {@link MIN_PURPOSE_COLS} of it would be left: a sentence cut
  * mid-word reads as a fault, and its first words alone as a title.
  */
@@ -344,6 +393,7 @@ function purposeCut(
 	cols: number,
 ): string | undefined {
 	if (purpose === undefined || cols < MIN_PURPOSE_COLS) return undefined;
+	if (visibleWidth(purpose) <= cols) return purpose;
 	let kept = "";
 	for (const word of purpose.split(" ")) {
 		const longer = kept === "" ? word : `${kept} ${word}`;

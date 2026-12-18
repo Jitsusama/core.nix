@@ -27,7 +27,8 @@ pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
 
 /// How long after a failed freeze the writer it left in its scope is tried
 /// again, in seconds: a freeze that keeps failing costs a journal line and
-/// a call to systemd a minute, rather than one at every five-second look.
+/// a call to systemd a minute, rather than one at every look, five
+/// seconds apart on a disk in a band.
 pub(super) const REFREEZE_AFTER: f64 = 60.0;
 
 /// Journals what a freeze or a thaw did, or tells of a line refused and

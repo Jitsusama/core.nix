@@ -98,6 +98,17 @@ let
   };
 in
 {
+  # Told mycelium, each refresh says GitHub's receptors by running it,
+  # which writes their records in the nodes' state folder, so that
+  # folder's move is told of the refresh: the service, which its timer
+  # starts, never the timer.
+  imports = [
+    (import ../mycelium/state-subvolume/writers.nix {
+      when = receptor != [ ];
+      writers = [ "repos-refresh.service" ];
+    })
+  ];
+
   options.jitsusama.repos.roots = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ "${config.home.homeDirectory}/src" ];

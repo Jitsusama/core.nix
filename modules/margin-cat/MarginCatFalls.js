@@ -212,20 +212,21 @@ function rides(way, cols, at) {
             return;
         }
         const row = column.rows.find(one => id !== undefined && one.id === id);
-        // Its window taken into a column or put out of one (niri's place for its row
-        // changed), it keeps its share across its window, not how far it is from the left
-        // edge: sat at the window's middle it's at its middle all the way, as niri slides
-        // and sizes a window on one spring, and so at its seat on a top narrower or wider
-        // (Joel, 2026-12-16 06:19Z: "instead of staying fixed on the window it is perched
-        // on"; E6N55C, 2026-12-18: it walked to its seat after, and the puppy packed and
-        // followed). A window only made narrower, in its own place, leaves from under it.
-        const moved = row && (row.row !== stood.row || row.column !== stood.column);
+        // Its window moved or made wider or narrower under it (taken into a column, put
+        // out of one, or resized where it is), it keeps its share across its window, not
+        // how far it is from the left edge: sat at the window's middle it's at its middle
+        // all the way, as niri slides and sizes a window on one spring, and so at its seat
+        // on a top narrower or wider (Joel, 2026-12-16 06:19Z: "instead of staying fixed on
+        // the window it is perched on"; E6N55C, 2026-12-18: it walked to its seat after
+        // each width he pressed, and the puppy packed, followed and laid his row again; a
+        // window made narrower left from under it, and it fell). Its window's sides where
+        // they were, a window over it only grown or shrunk, it rides straight up or down.
+        const shifted = column.left !== was.left || column.right !== was.right;
         const share = (way.x + at.wide / 2 - was.left) / (was.right - was.left);
-        const middle = moved ? column.left + share * (column.right - column.left)
-            : way.x + column.left - was.left + at.wide / 2;
+        const middle = column.left + share * (column.right - column.left);
         if (row && middle >= column.left && middle <= column.right) {
             to = seated({ x: middle - at.wide / 2, y: Routes.stands(row.top, at) },
-                moved ? at.seat : null, at);
+                shifted ? at.seat : null, at);
             room = column.rows.indexOf(row) > 0 || (row.row ?? 1) > 1 ? 0 : room;
         }
     }

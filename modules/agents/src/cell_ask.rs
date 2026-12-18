@@ -4,8 +4,9 @@
 //! A session puts a question to its person as a line, and its harness
 //! says three things beside it in its want. `firstSince`: when it first
 //! asked, where his own line ended a question and it asked the same
-//! again; a row aged from the asking again read minutes old on a
-//! question he had left for hours. `parts`: what led to the question,
+//! again, or its harness began again inside a call and it raised that
+//! call's approval again; a row aged from the asking again read minutes
+//! old on an ask he had left for hours. `parts`: what led to the question,
 //! the options, the one it would choose and what it holds up, each one
 //! line; the cell's drawer said its line and none of them, so he opened
 //! the session to read what he was choosing between. `writtenTo`: when
@@ -228,14 +229,23 @@ mod tests {
             ages(&asking(|wants| wants["firstSince"] = json!("this morning"))),
             ages(&asking(|wants| {
                 wants["firstSince"] = json!(first);
-                wants["kind"] = json!("approval");
+                wants["kind"] = json!("blocked");
             })),
         ];
         assert_eq!(
             plain,
             [(Some(ms(began)), Some(ms(began))); 4],
             "none said, one later than this asking, words that are no time, and one on a \
-             want that is no question each age from this asking"
+             want that is no question or approval each age from this asking"
+        );
+        let approval = ages(&asking(|wants| {
+            wants["firstSince"] = json!(first);
+            wants["kind"] = json!("approval");
+        }));
+        assert_eq!(
+            approval,
+            (Some(ms(first)), Some(ms(first))),
+            "an approval said again, as (its page's Standing row, its row beside another cell)"
         );
     }
 

@@ -1,9 +1,12 @@
 /**
- * `pi-carry trees-ahead <hypha> --session <id> --from <machine>`:
- * cuts the trees a session's ahead file names on the machine it
- * will land on, before any carry of it is ordered
+ * `pi-carry trees-ahead <hypha> --session <id> --from <machine>
+ * [--dropped]`: cuts the trees a session's ahead file names on the
+ * machine it will land on, before any carry of it is ordered
  * (trees-ahead-cut.ts), and takes away those cut for it that the
- * file names no more.
+ * file names no more. With `--dropped` the landing is not taken,
+ * so the file isn't read and every tree cut for the session from
+ * that machine is taken away: the launcher runs this form before
+ * the pass that drops the landing, while its file still stands.
  *
  * It is a form of its own, apart from the pass that lays a
  * session's scratch ahead, because the two run under different
@@ -23,9 +26,13 @@
  * for the session from that machine is taken away: a pass that was
  * dropped leaves no file. A file that stands and can't be read, or
  * is no JSON, as one cut short at the bound is, says neither: the
- * ask is answered as failed and what stands cut ahead stays. On a
- * person's own machine, where a pass is laid unfenced, the pass
- * calls {@link treesCutFor} itself.
+ * ask is answered as failed and what stands cut ahead stays.
+ *
+ * The pass calls {@link treesCutBeside} itself once it is laid
+ * (scratch-ahead-asked.ts). On a person's own machine, where a
+ * pass is laid unfenced, that cuts the trees; in a fence it cuts
+ * none, and says those the launcher's run cut before it as
+ * standing.
  *
  * It says one JSON line and exits 0 whatever came of each tree,
  * since a tree left is made by its arrival as it always was; it
@@ -71,7 +78,13 @@ const PLAIN = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 /** How to ask it, said where it was asked wrongly. */
 const ASK_HOW =
-	"Say whose trees are cut ahead: pi-carry trees-ahead <hypha> --session <id> --from <machine>.";
+	"Say whose trees are cut ahead: pi-carry trees-ahead <hypha> --session <id> --from <machine> [--dropped].";
+
+/** The words of an ask that are set or not: `--dropped`, and `--whole`, which it never takes. */
+interface TreesAheadMarks {
+	readonly whole?: boolean | undefined;
+	readonly dropped?: boolean | undefined;
+}
 
 /** Where an ask is answered: this machine's folders, its name and its clock. */
 export interface TreesAheadAt {
@@ -230,14 +243,17 @@ function namedInFile(of: TreesAheadOf, at: TreesAheadAt): unknown {
 }
 
 /**
- * What `pi-carry trees-ahead`, asked `positionals` and `values`,
- * says through `say` and exits with.
+ * What `pi-carry trees-ahead`, asked `positionals`, `values` and
+ * `marks`, says through `say` and exits with. Asked `--dropped`,
+ * it reads no ahead file and takes away every tree cut for the
+ * session, which its line says with `dropped`.
  */
 export async function treesAheadAnswered(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
 	at: TreesAheadAt,
 	say: (line: object) => void,
+	marks: TreesAheadMarks = {},
 ): Promise<number> {
 	const [, quest, ...more] = positionals;
 	const { session, from, ...others } = values;
@@ -245,6 +261,7 @@ export async function treesAheadAnswered(
 		more.length > 0 || Object.values(others).some((word) => word !== undefined);
 	if (
 		extra ||
+		marks.whole === true ||
 		quest === undefined ||
 		!PLAIN.test(quest) ||
 		session === undefined ||
@@ -262,9 +279,19 @@ export async function treesAheadAnswered(
 		return ASKED_WRONGLY;
 	}
 	const of = { quest, session, from };
+	const dropped = marks.dropped === true;
 	try {
-		const trees = await treesCutFor({ ...of, trees: namedInFile(of, at) }, at);
-		say({ kind: "trees-ahead", session, from, ...trees });
+		const trees = await treesCutFor(
+			dropped ? of : { ...of, trees: namedInFile(of, at) },
+			at,
+		);
+		say({
+			kind: "trees-ahead",
+			session,
+			from,
+			...(dropped ? { dropped } : {}),
+			...trees,
+		});
 		return 0;
 	} catch (error) {
 		say({
@@ -295,24 +322,53 @@ const here = (): TreesAheadAt => ({
 const ASK_WITHIN_MS = 120_000;
 
 /**
+ * Cuts the trees `of` names on this machine for the pass that was
+ * just laid here, or takes away those cut for its session where
+ * `of` names none, as {@link treesCutFor} does, its gits stopped
+ * {@link ASK_WITHIN_MS} in. Throws where `of`'s session runs on
+ * this machine, whose trees stand already.
+ */
+export async function treesCutBeside(
+	of: TreesAheadOf,
+	at: TreesAheadAt = here(),
+): Promise<TreesAheadSaid> {
+	if (of.from === at.machine) {
+		throw new Error(
+			`${of.session} runs on ${of.from}, this machine, where its trees stand already`,
+		);
+	}
+	return withCallSignal(AbortSignal.timeout(ASK_WITHIN_MS), () =>
+		treesCutFor(of, at),
+	);
+}
+
+/**
  * Answers `trees-ahead` and exits, where `positionals` ask it; else
  * nothing. Its gits are stopped {@link ASK_WITHIN_MS} in, and each
- * tree not cut by then is said left to its arrival.
+ * tree not cut by then is said left to its arrival. `marks` are the
+ * ask's `--whole` and `--dropped`.
  */
 export async function treesAheadAsked(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
+	marks: TreesAheadMarks = {},
 ): Promise<void> {
 	if (positionals[0] !== "trees-ahead") return;
 	// What is printed and not yet taken is lost at an exit.
 	const taken: Promise<void>[] = [];
 	const code = await withCallSignal(AbortSignal.timeout(ASK_WITHIN_MS), () =>
-		treesAheadAnswered(positionals, values, here(), (line) => {
-			const text = `${JSON.stringify(line)}\n`;
-			taken.push(
-				new Promise((resolve) => process.stdout.write(text, () => resolve())),
-			);
-		}),
+		treesAheadAnswered(
+			positionals,
+			values,
+			here(),
+			(line) => {
+				const text = `${JSON.stringify(line)}\n`;
+				taken.push(
+					new Promise((resolve) => process.stdout.write(text, () => resolve())),
+				);
+			},
+			marks,
+		),
 	);
 	await Promise.all(taken);
 	process.exit(code);

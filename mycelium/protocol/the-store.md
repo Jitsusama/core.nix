@@ -1007,7 +1007,7 @@ the machine's record, `MACHINE.machine`; and what it holds back,
 node's own writes each whole at each keep. A node's own store holds
 what each now says in memory and writes all that moved out together,
 in one file of the claims folder, `moved.together`: at its next call
-once the oldest word it holds unwritten is 30 seconds old, and as
+once the oldest word it holds unwritten is 60 seconds old, and as
 each link's claim is let go. Where nothing moved it writes nothing,
 and where no record has moved since its whole the file is not there.
 The file names each record by its file's name and says the record it
@@ -1016,7 +1016,7 @@ stand, and the text read after them; of what is held back it says
 which messages came to be named and which are named no more. The node
 reads its own memory and is never behind. Any other process reads
 each record with what the file says of it laid over, where the file
-follows that record, and so reads these five late by up to 30 seconds
+follows that record, and so reads these five late by up to 60 seconds
 and the wait for the node's next call of its store.
 
 What is said of a machine's records is said only while the node holds

@@ -13,12 +13,17 @@
  * own, though: none of 248 scratches did on 16 December 2026. Left
  * without a word, its work would be lost with a machine turned down
  * on a count it isn't part of, so a `bulk` holding anything but
- * parts where parts lie is named as staying, and needed.
+ * parts where parts lie is named as staying, and needed. A folder
+ * named as one passes are laid in is the harness's only where this
+ * machine's state keeps which pass of that session stands in it
+ * (scratch-ahead-laid.ts): any other of that name is a session's
+ * own, and is named as the rest are.
  */
 
-import { opendir } from "node:fs/promises";
+import { lstat, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import { BULK } from "./scratch-goes.ts";
+import { LAID_KEPT, recordOf } from "./scratch-parts-record.ts";
 
 /** Why a `bulk` folder that holds more than parts is named. */
 export const WHY_OTHERS =
@@ -28,8 +33,26 @@ export const WHY_OTHERS =
 const PART =
 	/^[^/]+\.(scratch|ahead\.[1-9][0-9]*)\.[1-9][0-9]*\.tar(\.partial)?$/;
 
-/** The name of the folder a session's passes are laid in. */
-const LAID_AHEAD = /^[^/]+\.ahead$/;
+/** The name of the folder a session's passes are laid in, and the session. */
+const LAID_AHEAD = /^([^/]+)\.ahead$/;
+
+/**
+ * Whether the folder `name` under `bulk/<machine>/` in `scratch` is
+ * one this machine laid a session's passes in, by its state.
+ */
+async function laidAhead(
+	scratch: string,
+	machine: string,
+	name: string,
+): Promise<boolean> {
+	const [, session] = LAID_AHEAD.exec(name) ?? [];
+	if (session === undefined) return false;
+	const kept = recordOf(scratch, machine, session, LAID_KEPT);
+	return lstat(kept).then(
+		() => true,
+		() => false,
+	);
+}
 
 /** The most entries looked at; a folder of more is said to hold others. */
 const LOOKED_MOST = 16_384;
@@ -38,7 +61,7 @@ const LOOKED_MOST = 16_384;
  * Whether the entry `name` right in `scratch` is the parts' folder
  * and holds anything but parts: a folder to each machine left, and
  * in each only plain files named as parts are, and the folders
- * passes are laid in. One that can't be
+ * this machine laid passes in. One that can't be
  * read, or holds more entries than are looked at, is said to.
  */
 export async function holdsOthers(
@@ -54,7 +77,10 @@ export async function holdsOthers(
 			for await (const part of parts) {
 				looked += 1;
 				if (looked > LOOKED_MOST) return true;
-				if (part.isDirectory() && LAID_AHEAD.test(part.name)) continue;
+				if (part.isDirectory()) {
+					if (await laidAhead(scratch, machine.name, part.name)) continue;
+					return true;
+				}
 				if (!part.isFile() || !PART.test(part.name)) return true;
 			}
 		}

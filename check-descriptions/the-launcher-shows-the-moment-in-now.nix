@@ -22,9 +22,13 @@
   listing made while the launcher is shut, each saying the word
   its keys are alike by, and its History those read, stepping in again after one is read making
   only that one's row again; and Now, stepped into For You since it last said what it shows,
-  says it changed only where For You's rows differ from those the launcher shows; and the
-  notices moving, by their rows or their history, each heard outright with nothing held, aren't
-  said outright as they move with For You or one of its first three menus held, in that turn, though whether one is said in the
+  says it changed only where For You's rows differ from those the launcher shows, under its
+  own rows and in a For You found by its name from home, the first step held, its row naming
+  no source, where a kind's row held as many left as came lists those that came with nothing
+  said changed, and its last look gone has Now say once that what For You holds changed; and
+  the notices moving, by their rows or their history, each heard outright with nothing held,
+  aren't said outright as they move with For You, under Now's rows or found by its name, or
+  one of its first three menus held, in that turn, though whether one is said in the
   next turn is left unproven, while with Desktop, Slack's notices or what's on screen held right
   under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
   notices a session raised are gathered under it with its addresses read once for the list,

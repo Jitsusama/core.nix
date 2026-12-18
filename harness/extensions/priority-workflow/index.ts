@@ -154,7 +154,7 @@ export function refuseSkippedPushHooks(
 		return refusalUnder(
 			GUARDS.worldPushHooks.name,
 			reason ? { block: true, reason } : undefined,
-			"World push without its hooks",
+			"A heavy checkout's push without its hooks",
 		);
 	});
 }

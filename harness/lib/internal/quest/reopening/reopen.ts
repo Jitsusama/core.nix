@@ -276,7 +276,7 @@ function checkoutOnDisk(dir: string): string | undefined {
 		if (statSync(dotGit).isDirectory()) return dir;
 		pointer = readFileSync(dotGit, "utf8");
 	} catch {
-		// No `.git` at all: a folder such as a World root, which is its own repo.
+		// No `.git` at all: a folder such as a heavy checkout's root, which is its own repo.
 		return dir;
 	}
 	const gitdir = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1]?.trim();

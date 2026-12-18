@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Landing } from "../landed.ts";
-import { cellsAt, type Day, pastOf, wholeDayOf } from "../past.ts";
+import { cellsAt, type Day, endedOf, pastOf, wholeDayOf } from "../past.ts";
 import { spansOf } from "../talked.ts";
 import { webOf } from "../web.ts";
 import { reading } from "./reading.ts";
@@ -154,6 +154,8 @@ it("reads the ties, the waits, the caps and who made whom as they stood then", (
 it("makes a web of a past reading as of any: a bud on a cell just made, a wait, no need", () => {
   const web = webOf(pastOf(NOW, DAY, at(55)));
   assert.ok(web);
+  assert.equal(web.past, true, "a past web doesn't say it is of then, where nothing is acted on");
+  assert.equal(webOf(NOW)?.past, false, "the web of now says it is of then");
   assert.equal(web.marks.get("SKUA02")?.budded, true, "made five minutes before");
   assert.equal(web.marks.get("TERN01")?.budded, undefined);
   assert.equal(web.marks.get("TERN01")?.cell?.standing, "moving", "at work, not needing him");
@@ -180,5 +182,13 @@ it("holds every cell the day may draw in one reading, for places to be settled o
     whole.ties?.map((tie) => tie.ends.join("~")).sort((one, other) => one.localeCompare(other)),
     ["ENDED4~TERN01", "GULL03~TERN01", "node~TERN01", "SKUA02~TERN01"],
     "with every tie of the day, so each is settled near what it talked with",
+  );
+});
+
+it("says when each cell that has ended since stood, and of none that lives", () => {
+  assert.deepEqual(
+    [...endedOf(NOW, SPANS)],
+    [["ENDED4", { from: at(0), to: at(20) }]],
+    "from its first talk to its last: no living cell, and nothing that is no session",
   );
 });

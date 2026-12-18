@@ -42,7 +42,7 @@ pub use carried::{
 mod carry;
 pub use carry::{Carry, Newer};
 mod carry_asked;
-pub use carry_asked::{ByAProgram, CarryAsked};
+pub use carry_asked::{ByAProgram, CarryAsked, CarryStart, Starter};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
@@ -153,6 +153,8 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+pub mod join_back;
+pub use join_back::JoinBack;
 pub mod uses;
 pub use uses::UsesOn;
 mod watch;
@@ -223,6 +225,9 @@ pub enum Request {
     /// What each session named uses on the machine named, asked of
     /// it as [`Request::StandsOn`] is, at a node's own socket alone.
     UsesOn(UsesOn),
+    /// Have a window that waits here joined back to a session on
+    /// another machine ([`JoinBack`]), at a node's own socket alone.
+    JoinBack(JoinBack),
     /// The sessions of the machine named, as its own node says them
     /// to another machine's, asked of it by this node over the link
     /// that reaches it now, once ([`SessionsOn`]). A node takes it
@@ -284,7 +289,8 @@ pub enum Request {
     /// The folders this node was started with, for a process that runs
     /// apart from it, as the end of a link another machine dialled does,
     /// to read and write where its node does whatever its own login's
-    /// environment says: answered with [`Response::Keeps`].
+    /// environment says, and with them what else such an end reads of
+    /// its node alone: answered with [`Response::Keeps`].
     Keeps {},
     /// The networks this node guards, for a process that judges apart
     /// from it ([`crate::guarded`]): answered with
@@ -418,16 +424,12 @@ pub enum Request {
     /// of its own and no field on [`Self::Starts`]: a node too old to know
     /// a field would stop its own starts for an ask that named another's.
     StartsOf(crate::starts_of::Asked),
-    /// Carry the one session of a quest that stands on this machine to a
-    /// machine beside it, as a program on the machine that made this one
-    /// asks ([`CarryAsked`]). A machine takes this only from the machine
-    /// that made it, over a link its key proved: the end of that link hands
-    /// it to the machine's node, saying which machine asked as `from`, and
-    /// the node believes that word as it believes a mark asked laid or
-    /// lifted ([`Self::Stays`]). The node tells the session, keeps the
-    /// carry as ordered by its own name and carries it on, or refuses it
-    /// with the session told nothing.
+    /// The carry a program on the machine that made this one asks
+    /// ([`CarryAsked`]).
     CarryAsked(CarryAsked),
+    /// The carry the starter of a lane here asks ([`CarryStart`]), in a
+    /// request of its own, which a node from before it answers as no ask.
+    CarryStart(CarryStart),
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:

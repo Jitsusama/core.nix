@@ -11,7 +11,7 @@ use crate::link::tally::Counted;
 use crate::link::{Arrivals, End, Frame, Here, asked_said, membership, refusal, send, starts};
 use crate::share::exchange::Places;
 use crate::store::Store;
-use crate::wire::Start;
+use crate::wire::{Request, Start};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io;
@@ -599,6 +599,9 @@ impl<S: Store> End<S> {
         asked: Option<crate::wire::ByAProgram>,
     ) {
         if let Some(asked) = asked {
+            if asked.starter.is_some() {
+                return self.starters_carry(ask, (quest, to), checked, asked);
+            }
             return self.carry_asked(ask, (quest, to), checked, asked);
         }
         let answering = self.answering.clone();
@@ -673,7 +676,8 @@ impl<S: Store> End<S> {
     /// node both saw the person ask and asks for a program, so one
     /// that says both is refused whole, not carried as either. Any
     /// other worker is refused the frame before this. Each refusal
-    /// is answered before the node is asked anything.
+    /// is answered before the node is asked anything. One that names
+    /// the starter of a lane never comes here ([`Self::starters_carry`]).
     fn carry_asked(
         &self,
         ask: u64,
@@ -733,7 +737,7 @@ impl<S: Store> End<S> {
             asked,
         };
         tokio::spawn(async move {
-            let reply = starts::carry_asked(node, carry).await;
+            let reply = starts::carry_asked(node, Request::CarryAsked(carry)).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

@@ -3,6 +3,7 @@
 # asked for it and whichever machine made it:
 #
 #   gcp-provider list
+#   gcp-provider list --mark WORD                 (MYCELIUM_ASKER said)
 #
 # A machine made here keeps its place's folder on the machine that made
 # it, so no one machine's folders say what is rented: rooms make rooms,
@@ -52,7 +53,22 @@
 #
 # It says no cost: what a machine costs is its offer's to say. It
 # changes nothing and reads no place's folder, so any asker may ask it
-# of any machine holding the provider. A read that fails, runs out of
+# of any machine holding the provider.
+#
+# Asked `--mark WORD`, it says only the places that bear the mark, a
+# VM whose label `mycelium-mark` reads WORD, by the same one read and
+# each as above, so whoever starts machines by a mark reads which are
+# stopped and counts those that aren't. A mark says who labelled a VM,
+# never who made it, and whoever may label one in the project may lay
+# it. So each VM that bears it is held to a place made here for the
+# asker said: its folder stands here unreleased, keeps the id and the
+# zone Compute Engine lists and the asker that asks. One that isn't
+# fails the list whole, naming it, rather than being passed over: a
+# start by the mark would be refused it, and a machine marked by a
+# hand that this provider can't start is to show. WORD is 1 to 32 of
+# a to z, 0 to 9 and -, which any label's value takes.
+#
+# A read that fails, runs out of
 # time, comes with a warning or an error beside it, as one short of a
 # zone does, or doesn't read as a list of machines with a name, a
 # status, a zone and disks says no machine at all and fails, saying
@@ -63,11 +79,34 @@
 # What provider.sh, which holds this, sets above it, each asked for
 # here, so shellcheck takes any other name left unset for a mistake.
 : "${project:?provider.sh sets it}" "${prefix:?provider.sh sets it}" \
-  "${shapes[0]:?provider.sh sets it}" "${gib:?provider.sh sets it}"
+  "${shapes[0]:?provider.sh sets it}" "${gib:?provider.sh sets it}" \
+  "${places:?provider.sh sets it}" "${released:?provider.sh sets it}"
+
+# Fails unless the VM $1 in zone $2, which Compute Engine lists as
+# instance $3 bearing the mark $4, is a place made here for the asker
+# $5: every file read by the shell itself, a process each being
+# seconds of a list a start waits on.
+marked_here() {
+  local name=$1 zone=$2 id=$3 mark=$4 asker=$5 dir=${places}/$1 kept stands made_for
+  { kept=$(<"${dir}/id"); } 2>/dev/null || kept=
+  { stands=$(<"${dir}/zone"); } 2>/dev/null || stands=
+  [[ "${name}" =~ ^${prefix}[a-z0-9]+-[0-9]+$ && ! -e "${released}/${name}" && -n "${id}" &&
+    "${id}" = "${kept}" && "${zone}" = "${stands}" ]] ||
+    fail "${name} bears the mark ${mark} and is no place made here, so no place is said"
+  { made_for=$(<"${dir}/asker"); } 2>/dev/null || made_for=
+  [[ "${made_for}" = "${asker}" ]] ||
+    fail "${name} bears the mark ${mark} and was made for another asker than ${asker}, so no place is said"
+}
 
 list_machines() {
-  local said answer ended=0 why="" line as=() table lines
-  (($# == 0)) || fail "list takes no words: it says every machine rented here"
+  local said answer ended=0 why="" line as=() table lines mark="" asker="" name zone id bearing
+  if (($# > 0)); then
+    [[ $# = 2 && "$1" = --mark ]] ||
+      fail "list takes no word but --mark and the mark: it says every machine rented here, or the places that bear a mark"
+    mark=$2
+    [[ "${mark}" =~ ^[a-z0-9-]{1,32}$ ]] || fail "a mark is 1 to 32 of a to z, 0 to 9 and -"
+    asker=$(asker_said)
+  fi
   [[ -z "${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT:-}" ]] ||
     as=("--impersonate-service-account=${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT}")
   said=$(mktemp)
@@ -80,7 +119,7 @@ list_machines() {
   answer=$(timeout -k 5 20 gcloud "${as[@]}" compute instances list --project="${project}" \
     --verbosity=warning \
     --filter="name~^${prefix}" \
-    --format='json(name,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)' \
+    --format='json(name,id,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)' \
     2>"${said}") || ended=$?
   # What gcloud warns of beside a list that ended 0: a zone that didn't
   # answer leaves its machines out of a list that still reads whole. A
@@ -121,7 +160,8 @@ list_machines() {
   table=$(printf '%s\n' "${shapes[@]}" | jq -Rn '
     [inputs | split(" ")
      | {shape: .[0], type: .[1], cores: (.[2] | tonumber), memory: (.[3] | tonumber)}]')
-  lines=$(jq -c --argjson shapes "${table}" --argjson gib "${gib}" --arg prefix "${prefix}" '
+  lines=$(jq -c --argjson shapes "${table}" --argjson gib "${gib}" --arg prefix "${prefix}" \
+    --arg mark "${mark}" '
     sort_by(.name, .zone)[]
     | if (.name | type) != "string" then error("one of them has no name") else . end
     | if (.status | type) != "string" then error("\(.name) has no status") else . end
@@ -129,6 +169,7 @@ list_machines() {
     | if (.disks | type) == "array" then .
       elif .disks == null and .status == "TERMINATED" then .disks = []
       else error("\(.name) has no disks") end
+    | select($mark == "" or (.labels // {})["mycelium-mark"] == $mark)
     | ((.machineType // "") | split("/") | last // "") as $type
     | (.labels["mycelium-machine"] // "") as $kept
     | [$shapes[] | select(.type == $type)] as $of
@@ -158,5 +199,15 @@ list_machines() {
     fail "Compute Engine listed a machine rented here that didn't read as one, so none is said: ${why}"
   }
   rm -f "${said}"
+  # Each VM that bears the mark asked is held to a place made here for
+  # the asker before any is said: the list read whole above, each has a
+  # name and a zone.
+  if [[ -n "${mark}" ]]; then
+    bearing=$(jq -r --arg mark "${mark}" '.[] | select((.labels // {})["mycelium-mark"] == $mark)
+      | [.name, (.zone | split("/") | last), (.id // "" | tostring)] | @tsv' <<<"${answer}")
+    while IFS=$'\t' read -r name zone id; do
+      [[ -z "${name}" ]] || marked_here "${name}" "${zone}" "${id}" "${mark}" "${asker}"
+    done <<<"${bearing}"
+  fi
   [[ -z "${lines}" ]] || printf '%s\n' "${lines}"
 }

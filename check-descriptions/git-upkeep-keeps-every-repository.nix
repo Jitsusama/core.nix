@@ -25,7 +25,12 @@
   mark's name aside whole and fails, so the next run rests, clears no probe or new file of a run's
   but a day-old one named as a run names its own, and no folder or link, goes on past a repository
   git fails in and fails, marks what git says as git's so none of it reads as the job's own line,
-  folds a large store's small packs in place of git's gc, removes nothing where lsof can't see or
+  folds a large store's small packs in place of git's gc, has git only pack a shallow repository,
+  by its loose-objects and incremental-repack tasks alone, a large one and one on the small step
+  too, so that all 105 objects a cut to 5 commits hid are still in it afterwards, where git's own
+  clean-up leaves none, counts as shallow one git doesn't say is whole, or not in its time, and
+  one with a shallow file git can't read, says how many were shallow in its line, with --look
+  too, removes nothing where lsof can't see or
   doesn't end in its time, asks each program it is given with --unless before git starts in a
   repository and no look, starts git there and in the rest only where each ends 1, and otherwise,
   or where one doesn't answer in its time, says which barred it and ends 75 with no mark laid or

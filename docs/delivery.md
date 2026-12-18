@@ -269,8 +269,19 @@ filled them was runs that told nobody anything new.
   while the machine holds them, whether or not it builds for itself. The
   file binds a session that goes by it, and is no fence against one that
   doesn't: the config folder is the account's own to name. What it asks
-  of `there --run`, and of `nix-offload there` to build, still runs on
-  it, and six things there are not as elsewhere:
+  of `there --run` still runs on it. A build that would run on it,
+  asked `--here` or given it by a machine that builds for itself, runs
+  only while the machine's load over the last minute is under half the
+  processors it has online, read as the build would start: at or over
+  half, or where the load can't be read, nothing is built and it ends
+  75, told the machine, its load and, last, what `says`. A build begun
+  is never ended for the load, `--here-when-idle` reads the machine's
+  pressure as before, and a build sent to a builder is asked nothing.
+  The load is no fence either: `NIX_OFFLOAD_LOADAVG` and
+  `NIX_OFFLOAD_PROCESSORS_ONLINE` name the two files it is read from
+  in the kernel's place, for the tests, and a caller that sets them is
+  refused nothing.
+  Six things there are not as elsewhere:
   `merge-net needs` can't compare, so until a pass for the head is laid
   there it names every VM test the change's areas name, where `merge-net
   needs --touched` evaluates nothing; the run `merge-net ready` starts
@@ -303,7 +314,9 @@ filled them was runs that told nobody anything new.
   the program the machine names, which runs the commit's cargo on a
   machine elsewhere; with neither, or with the tree uncommitted or its
   commit unpushed, it's refused with 77, saying why, what puts it right
-  and where the machine says to go. So commit and push first. `nix-offload
+  and where the machine says to go. So commit and push first. A run the
+  program handed over whose end never came home ends 69, said as one
+  that may still be going and never as one to ask again. `nix-offload
   there --here-when-idle` builds nothing on such a machine either. What
   must touch that machine's hardware is typed so and says so:
   `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.
