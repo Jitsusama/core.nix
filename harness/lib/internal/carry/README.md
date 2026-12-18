@@ -32,7 +32,10 @@ log is rolled, asked only for a machine that says it lays a parent,
 `scratch-gzipped.ts` for that archive gzipped to cross, a member for
 each megabyte so a landing unzips it in the room one takes, which
 goes only to a machine whose word says its arrival unzips one
-(`scratchGzipped` in `arrival-takes.ts`),
+(`scratchGzipped` in `arrival-takes.ts`), `scratch-unzipped.ts` for
+the plain copy a landing unzips of one to lay it and to hold it
+against its scratch, in a folder of its own beside the scratch that
+no fenced command writes, taken away once it is read,
 `scratch-folders.ts` for the folders its walk reads, each through
 no link, and the trees a carry left there, `scratch-going.ts` for
 the entries that go, the order they go in (a hidden name below the

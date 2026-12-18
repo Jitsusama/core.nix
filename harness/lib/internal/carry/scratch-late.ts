@@ -112,7 +112,6 @@ import { PI_CARRY } from "./ordered.ts";
 import {
 	ARCHIVE_ABSENT,
 	archiveNamedIn,
-	layScratch,
 	type ScratchLaid,
 	withPacked,
 } from "./scratch-laid.ts";
@@ -129,6 +128,7 @@ import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
+import { layCrossed } from "./scratch-unzipped.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
 export const LAID_LATE_TOLD = "carry-scratch-laid-late";
@@ -245,7 +245,8 @@ function awaitedBy(
 		const bytes = partsBytes(parts);
 		return { scratch, from, archive, bytes, handover, record, parts };
 	}
-	if (archiveNamedIn(handover) !== name) return undefined;
+	const crossed = archiveNamedIn(handover);
+	if (crossed === undefined) return undefined;
 	// A record that named the archive absent was written by the arrival
 	// that read this done file. One that says nothing is tied to it by
 	// time alone: a done file written after it came is a later carry's.
@@ -253,11 +254,11 @@ function awaitedBy(
 		const left = Date.parse(String(handover.at));
 		if (left > newest.at + CLOCKS_DIFFER_MS) return undefined;
 	}
-	const bytes = sizeIn(handover, name);
+	const bytes = sizeIn(handover, crossed);
 	return {
 		scratch,
 		from,
-		archive: join(dir, name),
+		archive: join(dir, crossed),
 		...(bytes === undefined ? {} : { bytes }),
 		handover,
 		record,
@@ -374,7 +375,7 @@ export function layLanded(
 	const { parts } = awaited;
 	const laid = withPacked(
 		parts === undefined
-			? layScratch({
+			? layCrossed({
 					archive: awaited.archive,
 					scratch: awaited.scratch,
 					now: at.now,
@@ -750,7 +751,7 @@ export function lateArchives(at: {
 				watch.tells = isRecord(record)
 					? [
 							laidLateSaid(session, watch.from, watch.scratch, record),
-							keptSaid(session, record),
+							keptSaid(session, record, watch.scratch),
 						].filter((said) => said !== undefined)
 					: [];
 			}

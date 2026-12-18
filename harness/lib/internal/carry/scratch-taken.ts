@@ -102,9 +102,16 @@ import {
 	scratchSaid,
 } from "./arrival-record.ts";
 import type { Handover } from "./handover.ts";
-import { doneFileOf, handoverOf, readHandover, sizeIn } from "./handover.ts";
+import {
+	doneFileOf,
+	HANDOVER,
+	handoverOf,
+	readHandover,
+	sizeIn,
+} from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, type Bounds, WHY } from "./scratch-goes.ts";
+import { gzippedNameOf } from "./scratch-gzipped.ts";
 import {
 	type ArchiveSaid,
 	type Flush,
@@ -172,27 +179,28 @@ function laidWhole(scratch: unknown): boolean {
 
 /**
  * What the done file in `dir` says of the archive beside it, the
- * bytes it gives it where it gives any, or nothing: where it doesn't
+ * name it crossed under (scratch-gzipped.ts) and the bytes it gives
+ * it where it gives any, or nothing: where it doesn't
  * name that archive for the session and the hypha `asked`, or says
  * no time it left that is no later than the arrival came.
  */
 function namedIn(
 	dir: string,
 	asked: Asked,
-): { readonly bytes?: number } | undefined {
+): { readonly name: string; readonly bytes?: number } | undefined {
 	const { session, under, came } = asked;
 	const handover = readHandover(doneFileOf(dir, session));
 	if (handover?.session !== session || handover.quest !== under) {
 		return undefined;
 	}
-	const name = scratchArchiveOf(session);
-	if (archiveNamedIn(handover) !== name) return undefined;
+	const name = archiveNamedIn(handover);
+	if (name === undefined) return undefined;
 	// A done file written after the arrival came is a later carry's, and
 	// one that says no time can't be told from one.
 	const left = Date.parse(String(handover.at));
 	if (!(left <= came + CLOCKS_DIFFER_MS)) return undefined;
 	const bytes = sizeIn(handover, name);
-	return bytes === undefined ? {} : { bytes };
+	return bytes === undefined ? { name } : { name, bytes };
 }
 
 /**
@@ -219,17 +227,18 @@ export function standsLaid(
 	if (!laidWhole(record.scratch)) return undefined;
 	const dir = handoverOf(workspaces, under, from);
 	const asked = { session, under, came: newest.at };
-	const archive = join(dir, scratchArchiveOf(session));
 	try {
 		unlinked(dir);
-		if (namedIn(dir, asked) === undefined) return undefined;
+		const named = namedIn(dir, asked);
+		if (named === undefined) return undefined;
+		const archive = join(dir, named.name);
 		if (!lstatSync(archive).isFile()) return undefined;
+		return { scratch: join(workspaces, under), archive, record, asked };
 	} catch {
 		// A link on the way, not there, or not to be looked at: nothing
 		// stands to take.
 		return undefined;
 	}
-	return { scratch: join(workspaces, under), archive, record, asked };
 }
 
 /** A folder held open, and the path what lies in it is reached by. */
@@ -326,13 +335,14 @@ export function takeLaid(
 	if (folder === undefined) return undefined;
 	try {
 		const named = namedIn(folder.at, standing.asked);
-		if (named === undefined) return undefined;
-		const lies = join(folder.at, basename(standing.archive));
+		// Named under another form since it was found is a later carry's.
+		if (named?.name !== basename(standing.archive)) return undefined;
+		const lies = join(folder.at, named.name);
 		const proof = held({
 			archive: lies,
 			scratch: standing.scratch,
 			bounds: at.bounds ?? BOUNDS,
-			...named,
+			...(named.bytes === undefined ? {} : { bytes: named.bytes }),
 			...(at.flush === undefined ? {} : { flush: at.flush }),
 		});
 		if (proof === undefined) return undefined;
@@ -397,19 +407,33 @@ export function takesLaid(at: {
  * names no time: that time said as a kept archive's, so a late
  * reading written in the same instant isn't taken for it. It says
  * where the archive lies, since one kept for a file its session
- * removed is never taken by asking again.
+ * removed is never taken by asking again: under the name it crossed
+ * gzipped by where such a file stands in the hypha's scratch
+ * `scratch`, and under its own where none does or no scratch is
+ * named.
  */
 export function keptSaid(
 	session: string,
 	record: Readonly<Record<string, unknown>>,
+	scratch?: string,
 ): { readonly said: string; readonly at: string } | undefined {
 	const kept = record[KEPT];
 	if (!isRecord(kept) || typeof kept.why !== "string") return undefined;
 	const at = typeof kept.at === "string" ? Date.parse(kept.at) : Number.NaN;
 	if (!Number.isFinite(at)) return undefined;
-	const lies = isMachineName(record.from)
-		? `handover/${record.from}/${scratchArchiveOf(session)} in that scratch`
-		: "beside its done file";
+	const plain = scratchArchiveOf(session);
+	const gzipped = gzippedNameOf(plain);
+	const from = isMachineName(record.from) ? record.from : undefined;
+	const crossed =
+		scratch !== undefined &&
+		from !== undefined &&
+		existsSync(join(scratch, HANDOVER, from, gzipped))
+			? gzipped
+			: plain;
+	const lies =
+		from === undefined
+			? "beside its done file"
+			: `${HANDOVER}/${from}/${crossed} in that scratch`;
 	const said = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive that scratch came in stays where it landed, ${lies}, though the scratch was laid from it, because ${quoted(kept.why)}. Nothing was taken from the scratch. That record is a file a command could have written. \`pi-carry lays --session ${session}\` holds the archive against the scratch again, and takes it away once each file it holds stands there as it came or newer. Where this session removed or moved those files itself, the archive holds nothing its scratch needs, and removing that one file frees the space it takes.`;
 	return { said, at: `kept ${new Date(at).toISOString()}` };
 }

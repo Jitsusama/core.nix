@@ -50,6 +50,7 @@ import {
 	readHeader,
 	type TarEntry,
 } from "./scratch-tar.ts";
+import { readPlain } from "./scratch-unzipped.ts";
 
 /**
  * The most files standing newer that a record names; an archive
@@ -370,10 +371,16 @@ export function held(
 			};
 		}
 		const sha256 = sumOf(fd, stood.size);
-		const against = heldAgainst(fd, stood.size, holding);
+		const file = basename(holding.archive);
+		// Summed and looked at as it crossed, and held against the
+		// scratch as the plain archive it is (scratch-unzipped.ts).
+		const against = readPlain(
+			{ fd, size: stood.size },
+			{ name: file, scratch: holding.scratch, most: bounds.archiveBytes },
+			(plain) => heldAgainst(plain.fd, plain.size, holding),
+		);
 		if ("why" in against) return against;
 		if (!sameFile(stood, fstatSync(fd))) return { why: NOT_AS_READ };
-		const file = basename(holding.archive);
 		return {
 			archive: { file, bytes: stood.size, sha256 },
 			newer: against.newer,

@@ -49,10 +49,15 @@ import {
 } from "node:fs";
 import { open } from "node:fs/promises";
 import { promisify } from "node:util";
-import { crc32, deflateRaw, inflateRawSync } from "node:zlib";
+import {
+	crc32,
+	deflateRaw,
+	inflateRawSync,
+	constants as zlib,
+} from "node:zlib";
 import { errnoOf } from "../files/errno.ts";
 import { messageOf } from "./message.ts";
-import { READ_AS_FILE } from "./scratch-laid.ts";
+import { READ_AS_FILE } from "./scratch-packed.ts";
 
 /** What follows an archive's name where it crossed gzipped. */
 export const GZIPPED = ".gz";
@@ -160,7 +165,7 @@ export async function gzipFile(from: string, to: string): Promise<number> {
 				if (held === 0) return wrote;
 				const holds = piece.subarray(0, held);
 				const packed = await deflated(holds, {
-					level: constants.Z_BEST_SPEED,
+					level: zlib.Z_BEST_SPEED,
 				});
 				const tail = Buffer.alloc(TAIL);
 				tail.writeUInt32LE(crc32(holds), 0);
@@ -240,6 +245,23 @@ export function unzipFile(
 	} catch (error) {
 		return `it couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
+	try {
+		return unzipHeld(source, to, most);
+	} finally {
+		closeSync(source);
+	}
+}
+
+/**
+ * Unzips the file held open as `source`, as {@link unzipFile} does
+ * one it opens: for a caller that holds the file it looked at, so
+ * what it unzips is that file whatever its name is swapped for.
+ */
+export function unzipHeld(
+	source: number,
+	to: string,
+	most: number,
+): string | undefined {
 	let target: number | undefined;
 	let why: string | undefined;
 	try {
@@ -271,7 +293,6 @@ export function unzipFile(
 		why = `it couldn't be unzipped (${messageOf(error)})`;
 		return why;
 	} finally {
-		closeSync(source);
 		if (target !== undefined) {
 			closeSync(target);
 			if (why !== undefined) rmSync(to, { force: true });
