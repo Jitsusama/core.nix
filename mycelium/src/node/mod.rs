@@ -224,6 +224,7 @@ mod spares;
 mod spawned;
 mod sprouted;
 mod taken_up;
+mod tells;
 mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
@@ -10283,37 +10284,6 @@ impl<S: Store> Shared<S> {
                 address.escape_debug()
             );
         }
-    }
-
-    /// Sends `asked` to the session at `address` as a question from
-    /// this node, which starts its turn where a finding starts none. An
-    /// answer to it goes to this node's name, which reads none.
-    fn tell_asked(&self, address: &str, asked: String) -> Result<(), String> {
-        let draft = Draft {
-            from: self.speaker(),
-            groups: vec![peer(address)?],
-            intent: Some(Intent::Question),
-            text: asked,
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        self.say(&draft).map(drop)
-    }
-
-    /// Sends `told` to the session at `address` as a finding from this
-    /// node.
-    fn tell_found(&self, address: &str, told: String) -> Result<(), String> {
-        let draft = Draft {
-            from: self.speaker(),
-            groups: vec![peer(address)?],
-            intent: Some(Intent::Finding),
-            text: told,
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        self.say(&draft).map(drop)
     }
 
     /// Tells each cell running here of the lanes it started or owns that
