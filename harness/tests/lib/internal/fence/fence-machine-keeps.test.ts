@@ -6,11 +6,11 @@
  */
 
 import {
+	lstatSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -267,7 +267,7 @@ describe("a kept git folder's missing code", () => {
 	it("is made empty before the fence, so no command makes it", () => {
 		madeFirst({ gitFolders: [store], files: [] });
 		const folders = ["hooks", "info"].filter((name) =>
-			statSync(join(store, name)).isDirectory(),
+			lstatSync(join(store, name)).isDirectory(),
 		);
 		expect(folders).toEqual(["hooks", "info"]);
 		expect(readFileSync(join(store, "config.worktree"), "utf8")).toBe("");
