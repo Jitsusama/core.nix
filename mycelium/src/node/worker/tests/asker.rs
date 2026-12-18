@@ -4,7 +4,8 @@
 //! can't tell from another, as a presence and the socket's reads do.
 //! A line it says from a hold is said as the session a living
 //! connection presents in that hold, and judged as that session's own
-//! message is.
+//! message is. And the hold a process runs in is found by one
+//! reading of its forebears, however many holds are kept.
 
 use std::fs;
 use std::sync::Arc;
@@ -515,6 +516,44 @@ async fn a_process_in_no_hold_says_no_line_as_a_session() {
         "below no hold: {refused}"
     );
     assert!(machine.store.message(&id).is_none(), "and none is kept");
+}
+
+// Which hold a process runs in is asked as each connection of a
+// worker's session opens, on the node's one thread, and the
+// process's forebears are what tell it. Read anew for each hold
+// kept, they are read as often as the machine holds sessions for
+// one ask; read once, they tell of every hold. A `ps` that stands
+// in for the machine's notes each time it is asked.
+#[test]
+fn the_hold_a_process_runs_in_is_found_by_one_reading_of_its_forebears() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = super::worker_within(dir.path(), None).held;
+    let root = dir.path().join("root");
+    fs::create_dir_all(root.join("bin")).expect("its tools' folder");
+    let noted = root.join("noted");
+    let asker = crate::stand_in::pid(70);
+    let program = super::P4343;
+    crate::stand_in::program(
+        &root.join("bin/ps"),
+        &format!(
+            "#!/bin/sh\necho asked >> '{}'\necho '{asker} {program} pi'\n\
+             echo '{program} 1 holder'\n",
+            noted.display()
+        ),
+    );
+
+    let found = super::super::own::hold_of(&held, asker, &Processes::Listed(root));
+
+    assert_eq!(
+        found.as_deref(),
+        Ok("b0b0d1ce"),
+        "the process runs below the program of the second hold of two, and in no other"
+    );
+    let readings = fs::read_to_string(&noted).map_or(0, |noted| noted.lines().count());
+    assert_eq!(
+        readings, 1,
+        "its forebears were read {readings} times to tell which of two holds it runs in"
+    );
 }
 
 // A hold whose session isn't present has nobody to say as: the

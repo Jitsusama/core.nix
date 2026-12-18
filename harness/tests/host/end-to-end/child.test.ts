@@ -31,6 +31,8 @@ import {
 	collectedFalls,
 	HEAP_FALL_MB,
 	PSS_FALL_MB,
+	pssFallJudges,
+	pssSaid,
 } from "./support/collected-falls.ts";
 import { onHostPi } from "./support/hosted-case.ts";
 import { type Seal, seal } from "./support/seal.ts";
@@ -361,7 +363,7 @@ it(
 				const falls = collectedFalls(child.errors());
 				const beside = child.errors().includes(COLLECTED_BESIDE);
 				process.stdout.write(
-					`a child on pi's engine listened in ${child.listenedMs} ms, opened its conversation in ${openedMs} ms, and holds ${atOpen.toFixed(0)} MB with it open, then ${held.toFixed(0)} MB once collected, its heap ${falls.words}, its Pss ${falls.pss === undefined ? "unread" : `${falls.pss} MB less`}, its build ${beside ? "collected beside" : "left alone"}\n`,
+					`a child on pi's engine listened in ${child.listenedMs} ms, opened its conversation in ${openedMs} ms, and holds ${atOpen.toFixed(0)} MB with it open, then ${held.toFixed(0)} MB once collected, its heap ${falls.words}, its Pss ${pssSaid(falls, CHILD_RSS_MB)}, its build ${beside ? "collected beside" : "left alone"}\n`,
 				);
 				// F6 on #2104: the collection itself freed the open's load, from a
 				// heap of 208 MB or more to 121 MB or less, or shrank a heap an
@@ -379,7 +381,10 @@ it(
 				// shown to. It is judged only where the child read its Pss: a
 				// machine with no /proc/self/smaps_rollup says it went unread,
 				// and the heap's fall above still judges the collection there.
-				if (falls.pss !== undefined)
+				// Nor is it judged where the child held under its bound before
+				// the collection, which then has no such fall to give: the line
+				// above says so, and the bound below judges what it holds.
+				if (pssFallJudges(falls, CHILD_RSS_MB))
 					expect(
 						falls.pss,
 						"MB the collection took off the child's Pss",

@@ -375,6 +375,7 @@
         ../Marks.js
         ../../margin-cat/MarginCatComes.js
         ../../margin-cat/MarginCatFollows.js
+        ../../margin-cat/MarginCatGrounds.js
         ../../margin-cat/MarginCatHops.js
         ../../margin-cat/MarginCatLeaps.js
         ../../margin-cat/MarginCatLedge.qml

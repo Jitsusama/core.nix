@@ -1134,7 +1134,7 @@ describe("scopes", () => {
 
 		const text = answer?.content[0]?.text ?? "";
 		expect(text).toContain("is one of this peer's scopes");
-		expect(text).toContain("is in #quest/5gv2ah/7m6jkg by its work");
+		expect(text).toContain("is in #hypha/5gv2ah/7m6jkg by its work");
 	});
 });
 

@@ -48,7 +48,12 @@ const DRAFT_PARAMETERS = Type.Object({
 	),
 	repo: Type.Optional(Type.String({ description: "Checkout path." })),
 	base: Type.Optional(Type.String({ description: "Base of a range." })),
-	head: Type.Optional(Type.String({ description: "Head of a range." })),
+	head: Type.Optional(
+		Type.String({
+			description:
+				"Head of a range. For publish of a change whose host refuses this machine: the whole name of the commit the review read.",
+		}),
+	),
 	refs: Type.Optional(
 		Type.Array(Type.String(), { description: "Refs of a local stack." }),
 	),

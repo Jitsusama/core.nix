@@ -526,6 +526,9 @@ the person is shown before ending it carries its words bare.
 - [A Need Passes By a Cell at Rest](notes/need-passes-by.md): a
   parked cell that sent nothing in the last day, or one on a sealed
   hypha, takes no need and is not woken for one.
+- [A Need Takes No Cell by One Common Word](notes/need-one-word.md):
+  a need wakes no cell that works on one word of it alone where six
+  cells or more work on that word.
 - [A Cell's Own Overload](notes/strain-need.md): a session put
   more by address in an hour than a cell can take puts one need
   about its own work, past itself, with no turn of its model.

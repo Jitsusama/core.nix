@@ -26,6 +26,7 @@ import "../Kept.js" as Kept
 import "../Marks.js" as Marks
 import "../When.js" as When
 import "Ago.js" as Ago
+import "AnswersUngiven.js" as AnswersUngiven
 import "AskChanged.js" as AskChanged
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
@@ -4580,6 +4581,145 @@ Provider {
         };
     }
 
+    // An answer of his that was let go with no ask left to bear it, as the agents
+    // daemon serves it beside the wants (Agents.qml's answersUngiven): until this
+    // nothing showed him one, and what he had answered was gone with no word of
+    // it (VV0WMB's ruling, 2026-12-17). Each is a row to read under To Read: whose
+    // it was, what he was asked, and at its side what he answered, or when where
+    // the daemon holds his answer no more, and that it reached nobody; its drawer
+    // says the ask whole, his answer, when, why and when it was let go. It asks
+    // nothing of him, so it is in no count, lies as no letter and rings no bell
+    // (ForYou.js's NEVER_LIFTED; forYouItems), and it leaves by his clearing
+    // alone: Return on it asks the daemon to clear it, which only his own Return
+    // does, a walk from outside being told why not. Cleared, the row goes at once
+    // and the daemon serves it no more; where the daemon read fewer than it was
+    // sent, refused or wasn't there, the row stays and the foot says so. Inside
+    // are Clear It and, while its session still runs with a window or is parked,
+    // Go To. His own words stand on the row and in its drawer and nowhere else: no
+    // foot, refusal or journal line says them. Kept while it reads the same.
+    readonly property var ungivenSaid: Words.of("on:waiting:ungiven").said ?? {}
+    // Those he cleared here, by key, which the daemon's watch may still hold for a
+    // moment: left out at once, so a row cleared isn't drawn until the watch says.
+    property var ungivenCleared: ({})
+    readonly property var ungiven: (provider.source("agents")?.answersUngiven ?? [])
+        .filter(one => provider.ungivenCleared[one.key] !== true)
+    readonly property var ungivenKept: keeper()
+    // The shell's own count of them since it began (AnswersUngiven.js's counting),
+    // journalled as either moves. A plain object never reassigned, so counting a
+    // row as it's made notifies nothing.
+    readonly property var ungivenCount: ({ now: AnswersUngiven.counting() })
+    function ungivenCounted(next) {
+        if (next === ungivenCount.now)
+            return;
+        ungivenCount.now = next;
+        console.info("launcher: answers of his that reached nobody, shown as a row:"
+            + ` ${next.shown}; cleared by him: ${next.cleared}`);
+    }
+    function ungivenRow(record, now) {
+        const one = AnswersUngiven.told(record);
+        const side = AnswersUngiven.sideOf(one, ungivenSaid, forYouSaid(now).clock);
+        ungivenCounted(AnswersUngiven.shownTo(ungivenCount.now, [one.key]));
+        return keptAlike(ungivenKept, one.key, [JSON.stringify(record), side],
+            () => madeUngivenRow(one, side));
+    }
+    // Its session as it stands now, where Go To can open its window: running
+    // with one, or parked and woken into one, as a look's Go To is offered
+    // (cellActs); null for one gone, or with nothing to open.
+    function ungivenCell(address) {
+        const agents = provider.source("agents");
+        const cell = Sessions.running.concat(Sessions.parked)
+            .find(session => String(session.address ?? "").toUpperCase() === address) ?? null;
+        return cell !== null && agents
+            && (agents.windowedOf(cell) || !!Sessions.parkedAs(cell.address)) ? cell : null;
+    }
+    function madeUngivenRow(one, side) {
+        const key = `on:ungiven:${one.key}`;
+        const clears = "verb:on:waiting:ungiven:clear";
+        const clear = {
+            verb: Words.verb(clears),
+            stays: true,
+            // It refuses a walk in its own words (Reached.js's hisAlone).
+            refusesWalks: true,
+            run: () => provider.clearUngiven(one)
+        };
+        const go = cell => thing({
+            // Under Go To's own word, so the : line names it as a want's is.
+            key: `verb:on:waiting:go:${key}`,
+            verb: Words.verb("verb:on:waiting:go"),
+            name: Words.name("verb:on:waiting:go"),
+            glyph: Words.glyph("verb:on:waiting:go"),
+            hue: "action",
+            side: cell.title,
+            later: true,
+            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
+        });
+        // Read as it's stepped into, so Go To is there only while its session is.
+        const inside = () => [thing(Object.assign({
+            key: `${clears}:${key}`,
+            name: Words.name(clears),
+            glyph: Words.glyph(clears),
+            hue: "action"
+        }, clear))].concat([provider.ungivenCell(one.address)]
+            .filter(cell => cell !== null).map(go));
+        return member(Object.assign({
+            thing: true,
+            key: key,
+            // Only to read, a session's, as :filter reads it.
+            forYou: { kind: "read", source: "sessions" },
+            name: one.name,
+            glyph: Words.glyph("on:waiting:ungiven"),
+            hue: "muted",
+            side: side,
+            note: one.asked,
+            drawer: () => provider.ungivenDrawer(one),
+            verbs: inside,
+            targets: inside
+        }, clear));
+    }
+    function ungivenDrawer(one) {
+        const facts = AnswersUngiven.factsOf(one, ungivenSaid, forYouSaid(Date.now()).clock);
+        return {
+            eyebrow: waitingSaid("from", { from: one.name,
+                kind: AnswersUngiven.kindOf(one, ungivenSaid) }),
+            eyebrowNames: true,
+            title: one.asked || one.name,
+            facts: facts.map(each => fact(each.id, each.value)),
+            body: one.whole === one.asked ? "" : one.whole
+        };
+    }
+    // His Return on one: the daemon is asked to clear it, and what came of that is
+    // said (AnswersUngiven.js's came and footOf). Only his own Return asks: a walk
+    // from outside is told why not, in words a session reads, and nothing is asked.
+    function clearUngiven(one) {
+        const launcher = provider.launcher ?? null;
+        if (!Sprouting.fromJoel(launcher)) {
+            launcher?.walkRefused?.(String(ungivenSaid.outside ?? ""));
+            console.info("launcher: an answer that reached nobody wasn't cleared: it was"
+                + " asked from outside, and only the person's own Return on its row clears one");
+            return;
+        }
+        const heard = reply => {
+            const result = AnswersUngiven.came(reply, 1);
+            if (result.read > 0)
+                ungivenCleared = Object.assign({}, ungivenCleared, { [one.key]: true });
+            ungivenCounted(AnswersUngiven.clearedBy(ungivenCount.now, result.read));
+            const foot = AnswersUngiven.footOf(result, ungivenSaid);
+            if (foot === "")
+                return;
+            launcher?.say([[foot, ""]], true);
+            console.info("launcher: an answer that reached nobody wasn't cleared: "
+                + (result.how === "refused" ? Presented.quoted(result.why)
+                    : result.how === "unasked" ? "the agents daemon wasn't there to ask"
+                    : `the agents daemon read ${result.read} of ${result.sent}`));
+        };
+        const agents = provider.source("agents");
+        if (!agents?.clearUngiven) {
+            heard(null);
+            return;
+        }
+        agents.clearUngiven([one.key], heard);
+    }
+
     // Everything For You weighs, each as ForYou.js bands it, { kind, thing,
     // make }, `make(now)` giving its row as it's stepped into, and `is`
     // naming it among what a row holds (heldIn): the sessions
@@ -4697,6 +4837,15 @@ Provider {
             cell: () => provider.lookCell(one),
             answered: null,
             make: now => provider.keptLook(one, now)
+        })), ungiven.map(record => ({
+            // An answer of his that reached nobody, only to read: never lifted,
+            // in no count, and behind no cell's heading, as a look is none.
+            kind: "read",
+            is: record.key,
+            thing: { kind: "look", since: record.letGoAt ?? null },
+            cell: () => null,
+            answered: null,
+            make: now => provider.ungivenRow(record, now)
         })), given.waiting.map(one => ({
             kind: one.row.forYou?.kind ?? "do",
             is: `given:${one.row.key}`,
