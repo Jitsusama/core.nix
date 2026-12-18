@@ -362,12 +362,7 @@ impl AtRest {
     #[must_use]
     pub fn may_bring(&self, machine: &str) -> bool {
         let aside = self.0.aside.standing(machine);
-        let kept = || self.of().ways.values().cloned().collect::<Vec<Reaches>>();
-        let reaches = |way: &&Reaches| {
-            let named = (way.0)().or_else(|| way.1.clone());
-            named.as_deref() == Some(machine)
-        };
-        aside == 0 || kept().iter().filter(reaches).count() > aside
+        aside == 0 || self.ways_to(machine) > aside
     }
 
     /// Counts a way as kept, until what this gives is dropped:
