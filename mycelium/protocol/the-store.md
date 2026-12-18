@@ -726,7 +726,10 @@ either, each far word is written whole and none is behind its file.
 A session held
 only as the stub a home node relays of another machine's session,
 which says `relayedFrom`, says no `at` as a link keeps it, and
-with none it is read as no session at all. One kept with an `at` that
+with none it is read as no session at all. Where such a stub says
+`wants` or `looks` the node lists a row of it for its readers all
+the same (see The Daemon Interface), and it is a session to
+nothing else. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
 is read, where the rest of its body reads, as a session of the
 machine that relayed it, under the first name it lists that is

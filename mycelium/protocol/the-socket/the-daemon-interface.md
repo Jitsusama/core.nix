@@ -63,6 +63,45 @@ once the hold it parked in has ended and its session has written
 nothing since, so a link that stands tells such a park as `parked`
 to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
+A session this node holds only as a relayed stub (`Presence`, see
+The Store) is listed too where its stub says `wants` or `looks`,
+and only then. No node as built lists one yet: the listing, the
+word a watch is given of such a row, and the passing on of a pick
+for one are switched off together, until a desk that gives a row's
+choices back and the keeping of a row past its ask are on main
+beside them. It is listed as a session of the machine its
+`relayedFrom` names, never `here`, under the first name it lists
+that is an address or, where none is, its id. Its row says its
+`title`; its `state`, which is `unreachable` once the stub is
+marked out of reach, `ended` where it lives no more or says it
+parked, `busy` where it says so and `idle` otherwise; its
+`standing`, as a session heard of this boot says it, whenever that
+time was; its `wants`, read as any presence's are, where its
+`ask` offers a choice to pick, and unsaid where it offers none,
+since only an answer picked is passed on from here; and the stub
+whole as its `presence`, where its `looks` are read. Where the
+stub says `joins`, an object that says `held`, an id a holder
+gives, and no other word, the row says that id as its `held`, and
+as its `attach` the words that open the session from a terminal
+here: `mycelium --realm REALM attach --on MACHINE ID --`, then the
+words this node's link says run a command on the machine whose
+node told the stub, asking it `mycelium --realm REALM attach --on
+MACHINE ID --through-here` ([A Held
+Session](../a-held-session.md#a-held-session)). It says no `attach`
+while no link of this node's reaches that machine, or where
+MACHINE is shaped as no machine's name, and neither where `joins`
+is anything else. It says no
+other field a session says. Its `at` is its want's own `since`,
+when the session began to ask, or, where its row says no want, the
+newest `at` a look of it says, and never when the stub came, so an
+ask keeps its time however often its stub is told again; one that
+says neither as an instant is not listed. Nor is one that names
+this machine, or one that lists no address under an id that reads
+as a source's name. Only the `session` kind,
+and the `cell` and `network` kinds made of what it lists, hold such
+a row, and nothing that judges, holds, joins, carries or ends a
+session reads one: a steer to its address is refused as one to no
+session. A node from before this lists none.
 A session's record says `stuck` where the node's look each minute
 found it so, or where the session says so of itself, and no such
 key where neither does: `why`, a word a reader draws by name;
@@ -1793,6 +1832,29 @@ of them.
 So a caller takes `not-a-steer` as final, `unreached` as nothing
 written and to be sent again, and `refused` as not known to be
 either.
+A steer for a session this node lists only by a stub's row, which
+lives on a machine no link of this node's reaches, goes to no inbox
+here. Only a pick goes on: an answer that gives a choice an ask or
+a look showed, as the person's, which this node saw the person's
+own login make. The node hands it to the node that told the stub,
+to pass on to the machine the stub names (The Person's Marks,
+`SteerPassed`), and answers as that node does, the answer's
+`machine` the one the session lives on. Anything else said to such
+a row is `refused` and goes nowhere: `A lives on M, which this
+machine reaches through another's node alone, and only the shown
+choices can be picked from here: say this on M`. So is a pick the
+node didn't see the person's own login make, its log saying which
+process asked and never what it picked: `this machine's node didn't
+see the person's own login make this pick for A, so it is passed on
+to nobody: make it again here, or on M`, or the words any steer an
+agent says as the person's is refused in. A pick that can go
+nowhere now is `unreached`, as nothing of it was written anywhere:
+where the stub says its session's machine is out of reach, where no
+link reaches the node that told it, where that node is from before
+`steers_on`, where the end of that node's link
+didn't reach its own node, and where that node says the machine is
+out of its own reach. Whatever else that node refuses is `refused`
+in its own words, which say where the person answers instead.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.

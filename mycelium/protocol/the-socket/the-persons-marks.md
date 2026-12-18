@@ -173,6 +173,68 @@ stands for no file until the bounds below drop it. One function
 makes the sum both writers say (`steer::sum`), so they can't come
 to differ.
 
+A pick passed on lays no mark here, and is vouched as one is. The
+person picks, on one machine, an answer for a session that machine
+knows only by a stub this node told it, living on a third machine.
+The end of this node's link with the machine the pick was made on
+writes none of it, and hands it to this node with
+`{"SteerPassed": {"from", "address", "steer", "on", "checked",
+"dialled", "surface"}}`: `from` is the machine the pick was made
+on, `steer` the pick as `Steer` says a steer's words, `on` the
+machine its session lives on, `checked` whether the node of `from`
+said it saw the person's own login make it, `dialled` whether this
+node dialled `from` itself by a line of its SSH file that names it,
+and `surface` which of the person's surfaces that node proved made
+it, left out or `null` where none is said. `checked` and `dialled`
+read as `false` wherever they aren't said `true`, left out or said
+as any other word, so the node refuses such a pick as it does one
+that says them `false`. `from` and `on` are each a machine's name
+of at most 255 bytes, `address` at most 255 letters and digits, and
+`steer` an object written in at most 16384 bytes that nests no
+deeper than 64; one past its bound is refused whole. The node sends
+the pick on to `on` as a steer the person asked here for that
+machine alone, and answers as that steer is answered, `{"Steered":
+{"machine"}}` with `machine` alone said, only where all of this
+holds:
+
+- who asks is the end of this node's own link with `from`: a
+  process no session's claim marks, unfenced and under no agent's
+  unit, that holds this node's claim on `from`. No word of the ask
+  proves it;
+- `dialled` is `true`. A machine that dialled here, one reached by
+  a bare word of the node's start, and one a line reaches that its
+  file names nothing for are each held to no key told beside their
+  name, and a pick made there is not taken;
+- `checked` is `true` and the pick says it is the person's;
+- the pick says an `act` of `answer`, a `want` or a `look`, a
+  `value`, and beside them only `raised`, `from`, `at` and `id`.
+  What the person types stays on the machine they typed it on;
+- a session going by `address` is held here as living on `on`;
+- that session's presence shows, now, what the pick answers: its
+  `wants` by that `id`, with an ask whose `raised` is the pick's
+  and one of whose choices gives the pick's `value`; or a look by
+  that `id` whose `raised` is the pick's, the `value` being `seen`;
+- the want is no `approval` and no call held for the person. A yes
+  is given on the machine that asks it.
+
+Any other pick is refused in one of the lines below, sent nowhere,
+and the end says the line back to the machine the pick was made on.
+A pick for a session whose machine is out of this node's reach is
+no refusal of the person's answer, since nothing of it was written
+anywhere: its answer opens `passed nowhere:`, then a space and why,
+as a steer handed nowhere is said why (The Daemon Interface,
+`unreached`), and no other refusal opens so. The steer sent on
+bears no surface, since the surface that made the pick is another
+machine's and a mark has no word for whose: the mark its session's
+node lays of it (`SteerCrossed`) says `surface: null`. This node's
+log says each pick it vouched, in one line that opens `relayed pick
+vouched:` and names the machine it was made on, the surface said,
+the address and the machine it went to, and each it turned back or
+passed nowhere, with why; none says what was picked. That the
+person made the pick is proved by the node of `from`, as a surface
+is: this node proves which machine and which link said so, and that
+the pick gives only what its session offered.
+
 The node keeps 4096 marks at most, of every kind together, and 256
 at most of one share: the typed lines of one session at its own
 socket, those of one hold at a worker socket, the steers of one
@@ -191,7 +253,9 @@ at its own socket, and `not an ask of the worker socket` at a
 worker's. A word of the wrong shape is refused in these words too,
 never in a parser's, and a word one byte past its bound is refused
 whole. A session or an address is said back cut at 64 characters,
-its control characters escaped.
+its control characters escaped. In the rows of `SteerPassed`, HERE
+is this node's machine, MACHINE the one the pick was made on and
+THERE the one its session lives on, each cut the same way.
 
 | Asked | Where | Refused as |
 | --- | --- | --- |
@@ -221,6 +285,17 @@ its control characters escaped.
 | `SteerCrossed` | own | `` `from` is the machine a steer crossed from, by its name, and this is no machine's name: say the machine at the link's other end `` |
 | `SteerCrossed` | own | `` HERE takes no such `surface`: it is which of the person's surfaces asked a steer, in 1 to 32 lowercase letters. Say the word its node proved, or leave it out `` |
 | `SteerCrossed` | own | `HERE marks a steer that crossed only for the end of its link with the machine that made it, and this asker isn't proved that end: deliver it unmarked` |
+| `SteerPassed` | own | `` `SteerPassed` names where a pick was made, the address and the machine it is for, and the pick, and this doesn't: say all four `` |
+| `SteerPassed` | own | `` `steer` is the pick as it was said, an object written in at most 16384 bytes, and this isn't one: say the pick the link's other end said `` |
+| `SteerPassed` | own | `` `on` is the machine a passed pick is for, by its name, and this is no machine's name: say the machine the session's stub names `` |
+| `SteerPassed` | own | `HERE passes a pick on only for the end of its own link with the machine it was made on, and this asker isn't proved that end: answer on THERE` |
+| `SteerPassed` | own | `HERE takes no pick from MACHINE, which it didn't dial itself by a line of its SSH file: answer on THERE` |
+| `SteerPassed` | own | `MACHINE's node didn't say it saw the person's own login make this pick, so HERE passes it on to nobody: answer on THERE` |
+| `SteerPassed` | own | `only the shown choices can be picked from here, and this is no pick of one: say it on THERE` |
+| `SteerPassed` | own | `this changed since you saw it, and HERE holds no session going by ADDRESS on THERE: look at what your desk shows now` |
+| `SteerPassed` | own | `this changed since you saw it, and ADDRESS no longer asks what this pick answers: pick again from what it shows now` |
+| `SteerPassed` | own | `only the shown choices can be picked from here, and ADDRESS shows no such choice: pick one it shows, or answer on THERE` |
+| `SteerPassed` | own | `ADDRESS asks an approval, and HERE passes a yes on from no other machine: approve on THERE` |
 
 What a mark does not say. A node that restarted holds none of the
 marks said before, so a line typed before it, and a steer delivered

@@ -344,6 +344,10 @@ id, and with no words after `--`, no `--host` and no
 WORKER of a build from before the word, which runs nothing. It is a
 worker machine's word and no person's, so `attach --help` doesn't list
 it, and under a pinned key it is refused as no ask a key makes.
+The words a node says open a session it lists of a relayed stub
+say `--through-here` too, to the machine whose node told the stub,
+over whatever way the node's link says runs a command there ([The Daemon
+Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
 
 WORKER opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
