@@ -738,7 +738,7 @@ impl<S: Store> Shared<S> {
             let sessions = self.lock().state.sessions();
             let past = may
                 .as_ref()
-                .map(|may| passes::of(&self.machine, &machines, may));
+                .map(|may| passes::of(&self.machine, &machines, may, now));
             let past = past.unwrap_or_default();
             let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);

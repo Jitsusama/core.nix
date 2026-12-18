@@ -315,11 +315,10 @@ impl<'a> Page<'_, 'a> {
         if cost < 0.005 {
             return String::new();
         }
-        let about = maybe_about(dollars(cost), true);
         if floor {
-            cell_spend::floored(&about)
+            cell_spend::own_floor(cost)
         } else {
-            about
+            maybe_about(dollars(cost), true)
         }
     }
 
@@ -827,7 +826,7 @@ impl<'a> Page<'_, 'a> {
         };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
-        let quiet = cell_spend::quiet(self.realm).contains(id);
+        let quiet = self.realm.quiet(id);
         // A span the cell's id began inside, after an earlier id held
         // its address, is a floor: the book says that id's alone.
         // Where the book by quest names the cell's own quest, the span
@@ -1201,12 +1200,15 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     let words = &inputs.words;
     let needs = |quest: &str| inputs.needs(quest);
     let today = clock::date_of(realm.now_ms);
+    let quiet = |id: &str| realm.quiet(id);
     let known = drawer::Known {
         needs: &needs,
         spend: inputs.spend.as_ref(),
         budgets: inputs.budgets.as_ref(),
         sharing: inputs.sharing,
         today: &today,
+        now_ms: realm.now_ms,
+        quiet: &quiet,
     };
     let mut whole = drawer::drawer(cell.session, false, words, &known);
     // What he asked and its answer lead, as today's rows have them,

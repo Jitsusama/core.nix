@@ -23,9 +23,9 @@ how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
-`trees-packed.ts` for a leaving carry's trees packed several at a
-time in a room's shared trees, and held back together once one of a
-hypha's own is refused,
+`trees-packed.ts` for the trees of a carry leaving a room packed
+several at a time, and held back together once one of a hypha's own
+is refused,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the
@@ -130,7 +130,11 @@ for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`, `arrive-branches.ts` for those other
 branches made where none of their name stands, `fenced-git.ts` for a
 tree's git run inside the arriving session's fence,
-`arrival-*.ts`, `cut.ts`, `twin.ts`, `twin-objects.ts` for the tree
+`arrival-*.ts`, `cut.ts`, `cut-beside.ts` for the trees cut from one
+checkout that are given their commits and files beside one another,
+`catching-up.ts` for how long a tree has to reach origin and the
+commits its bundle left out,
+`twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
 twice gives a folder, `origin-view.ts`, `room-tree.ts`,

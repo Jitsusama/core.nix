@@ -2082,7 +2082,15 @@ carried() {
   # PROTOCOL.md, a provider's link).
   unset MYCELIUM_FROM_A_WAY
   dir=$(made "${name}")
-  said_of_vm "${name}" "${dir}"
+  # A master that answers for the link's account rides a path to the
+  # place that stands, so the VM runs and Compute Engine isn't asked:
+  # its describe was a gcloud of its own, about 1.7 of a link's 2.5 CPU
+  # seconds at home, where a node starts a hundred links an hour (GEC99M
+  # 7b46bfcd). A VM stopped or gone leaves no master that answers past
+  # the fifteen seconds in which a master knows a dead path, and a dial
+  # in them fails at its word through the master (mastered); the next
+  # finds none and asks.
+  link_rides "${name}" || said_of_vm "${name}" "${dir}"
   host_key "${name}" "${dir}"
   # The far end's key is pinned to `mycelium --realm REALM ssh --from
   # FROM`, which runs nothing but its end of the link. What it says on
@@ -2095,6 +2103,14 @@ carried() {
   # being passed on after ssh ended.
   reach "${name}" "${dir}" mycelium "${dir}/key" -T yes mycelium "${word}" --realm "${realm}" \
     2> >(far_said || true)
+}
+
+# Whether a master answers for the link's account at the place $1,
+# within three seconds, as master_start asks of a socket it would take.
+link_rides() {
+  shared "$1" mycelium
+  ((${#sharing[@]} > 0)) || return 1
+  timeout -k 1 3 ssh -F /dev/null -o "${sharing[-1]}" -O check "mycelium@$1" </dev/null >/dev/null 2>&1
 }
 
 # Says, before any tunnel, whether the VM at place $1, in folder $2, is

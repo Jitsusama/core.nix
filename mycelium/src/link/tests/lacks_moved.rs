@@ -296,7 +296,7 @@ fn node_at(socket: &std::path::Path, sources: facts::Sources) -> Node {
                         let machine = facts::measure("kestrel", &sources);
                         Ok(Response::Machine(Box::new(machine)))
                     }
-                    Ok(crate::wire::Request::Carry { .. }) => {
+                    Ok(crate::wire::Request::Carry(_)) => {
                         let said = serde_json::from_str(&line).expect("a line of JSON");
                         let _ = carried.send(said);
                         Ok(Response::Carrying)

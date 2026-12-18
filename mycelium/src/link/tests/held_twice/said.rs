@@ -41,7 +41,7 @@ fn node_hearing(socket: &std::path::Path) -> Heard {
                 };
                 let carries = matches!(
                     serde_json::from_str(&line),
-                    Ok(crate::wire::Request::Carry { .. })
+                    Ok(crate::wire::Request::Carry(_))
                 );
                 let reply: Reply = if carries {
                     Ok(Response::Carrying)

@@ -28,7 +28,9 @@
 //! nobody has read what the two make together: a head behind that
 //! main lands a join of both, and one that took main in and kept its
 //! own side drops main's change. Such a read stands no more, and the
-//! head that holds main's move is read.
+//! head is read as git joins it with main, its reader ending the id
+//! with the main read (`his_side/joined.rs`): the head's own yes
+//! then covers main as far as the main it names.
 //!
 //! Nothing is asked of a head that moves no listed file, nor of one
 //! whose every commit over main undoes a merge main holds by exactly
@@ -69,6 +71,8 @@ use crate::state::short;
 
 pub mod carry;
 pub use carry::write as carried;
+
+mod joined;
 
 /// The list of the person's side, as origin's main has it.
 const LIST: &str = "tools/merge-net/his-side.txt";
@@ -127,13 +131,17 @@ enum Read {
     /// head has more commits a yes could stand on than [`ASKED`], none
     /// of the newest of which bears a status: the rest went unasked.
     Unreached { files: Vec<String> },
-    /// A reader's yes on the commit `at` was written before origin's
-    /// main moved `since`, listed files the head moves too, so it
-    /// covers nothing of what the two make together.
+    /// A reader's yes on the commit `at` covers origin's main no
+    /// further than the read saw it, and main has since moved
+    /// `since`, listed files the head moves too, so it covers
+    /// nothing of what the two make together. `past` is how far the
+    /// read saw main, the newest commit of main's that moved one of
+    /// those files where git named it, and origin's main as it is.
     Outrun {
         files: Vec<String>,
         at: String,
         since: Vec<String>,
+        past: (String, Option<String>, String),
     },
     /// The list the head would land names no path with `lines`, each
     /// one the head adds or takes the file of away.
@@ -312,11 +320,58 @@ fn spent(repo: &Path, head: &str, main: &str) -> Option<String> {
 /// of.
 fn outrun(repo: &Path, commit: &str, main: &str, files: &[String]) -> Result<Vec<String>, String> {
     let left = crate::git_at(repo, &["merge-base", main, commit])?;
-    let since = crate::touched_in(repo, &left, main)?;
+    moved_since(repo, &left, main, files)
+}
+
+/// The files of `files` origin's `main` has moved since its commit
+/// `left`, in the repository at `repo`.
+fn moved_since(
+    repo: &Path,
+    left: &str,
+    main: &str,
+    files: &[String],
+) -> Result<Vec<String>, String> {
+    let since = crate::touched_in(repo, left, main)?;
     Ok(since
         .into_iter()
         .filter(|file| files.contains(file))
         .collect())
+}
+
+/// What a yes on `commit`, whose status `said` who wrote it and with
+/// which id, comes to for `head` and the listed `files` it moves,
+/// against origin's `main` in the repository at `repo`: it stands,
+/// or main has outrun it. Only the head's own yes covers a main it
+/// names (`his_side/joined.rs`).
+fn stood(
+    repo: &Path,
+    (head, commit, main): (&str, &str, &str),
+    files: Vec<String>,
+    said: String,
+) -> Result<Read, String> {
+    let seen = if commit == head {
+        joined::seen(repo, head, main, &said)?
+    } else {
+        crate::git_at(repo, &["merge-base", main, commit])?
+    };
+    let since = moved_since(repo, &seen, main, &files)?;
+    let at = commit.to_owned();
+    if since.is_empty() {
+        return Ok(Read::Stands {
+            files,
+            at,
+            by: said,
+        });
+    }
+    let last = joined::mover(repo, &seen, main, &since);
+    let whole = format!("{main}^{{commit}}");
+    let now = crate::git_at(repo, &["rev-parse", "--verify", &whole])?;
+    Ok(Read::Outrun {
+        files,
+        at,
+        since,
+        past: (seen, last, now),
+    })
 }
 
 /// Whether `commit` undoes a merge origin's `main` holds, by exactly
@@ -403,13 +458,7 @@ fn judged(
             .map_err(|why| unread(head, "whether a his-side reader has read it", &why))?;
         match state {
             Some((state, by)) if state == "success" => {
-                let at = commit.clone();
-                let since = outrun(repo, commit, main, &files).map_err(git)?;
-                return Ok(if since.is_empty() {
-                    Read::Stands { files, at, by }
-                } else {
-                    Read::Outrun { files, at, since }
-                });
+                return stood(repo, (head, commit, main), files, by).map_err(git);
             }
             Some((state, _)) => {
                 let said = Some((commit.clone(), state));
@@ -572,18 +621,27 @@ fn refusal(head: &str, read: &Read) -> Option<String> {
             files,
             at: under,
             since,
-        } => Some(format!(
-            "merge-net says no yes of {at} until a his-side reader has read what it and \
-             origin's main make together: {}, and the read on {} was written before \
-             origin's main moved {} too, so it covers neither main's change nor the two \
-             joined; take origin's main in where this head is behind it and push, then \
-             ask a his-side reader to read the head that stands, who writes the yes with \
-             merge-net his-side-read SHA ID, SHA being that head's whole name and ID the \
-             id of the message that says so; {READER}",
-            moves(files),
-            short(under),
-            among(since)
-        )),
+            past: (seen, last, main),
+        } => {
+            let last = last
+                .as_ref()
+                .map_or_else(String::new, |last| format!(", last in {last}"));
+            Some(format!(
+                "merge-net says no yes of {at} until a his-side reader has read what it and \
+                 origin's main make together: {}, and the read on {} covers origin's main \
+                 as far as {}, since when main moved {} too{last}, so it covers neither \
+                 main's change nor the two joined; ask a his-side reader to read {head} \
+                 as git joins it with origin's main {main} (git merge-tree --write-tree \
+                 {main} {head}), who then writes the yes with merge-net his-side-read \
+                 {head} \"ID, joined with {main}\", ID being the id of the message that \
+                 says so; where git joins the two only with a clash, take origin's main \
+                 in and push, and the head that stands is read; {READER}",
+                moves(files),
+                short(under),
+                short(seen),
+                among(since)
+            ))
+        }
         Read::Unheld { lines } => Some(format!(
             "merge-net says no yes of {at} while it would leave {LIST} naming what isn't \
              there: {} of it would name no path in the head ({}), each one this head adds \
