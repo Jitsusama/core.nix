@@ -2752,6 +2752,61 @@ onLinux {
         ]
       );
 
+  # An account that names hyphae by their ids is written the list of
+  # them (harness/hyphae-named.nix) for each realm it is in, on Linux and on a
+  # Mac: a line an id, a tab and where the source names it, which is
+  # what a rename reads before it gives a hypha its newer id. One that
+  # names none is written no list. A name that is no hypha's id is
+  # refused as the switch asserts, and a place holding a tab or the end
+  # of a line, or none, as the option is read. It proves what is
+  # written, not what a rename makes of it.
+  mycelium-lists-the-hyphae-its-configuration-names =
+    holds "mycelium-lists-the-hyphae-its-configuration-names"
+      "An account that names hyphae by their ids isn't written the list of them for each realm it is in, a line an id, a tab and where it is named; or one that names none is written a list; or a name that is no hypha's id, or a place holding a tab or a line's end, is taken."
+      (
+        let
+          place = "the session the desk starts";
+          named = {
+            "QEST-20261112-HARBOR" = place;
+            "HYPH-20261112-HARBOR" = place;
+          };
+          list = "HYPH-20261112-HARBOR\t${place}\nQEST-20261112-HARBOR\t${place}\n";
+          listed = home: realm: home.xdg.configFile."mycelium/hyphae-named-${realm}".text or null;
+          naming = linux (both // { hyphaeNamed = named; });
+          refusedOf =
+            home:
+            lib.filter (check: !check.assertion && lib.hasInfix "hyphaeNamed" check.message) home.assertions;
+          # Whether a machine naming `id` is refused as it switches.
+          unshaped = id: refusedOf (linux (both // { hyphaeNamed.${id} = place; })) != [ ];
+          # Whether a machine saying an id is named at `said` is refused
+          # as its list is read.
+          untaken =
+            said:
+            let
+              home = linux (both // { hyphaeNamed."QEST-20261112-HARBOR" = said; });
+            in
+            !(builtins.tryEval (builtins.deepSeq (listed home "home") true)).success;
+        in
+        listed naming "home" == list
+        && listed naming "other" == list
+        && listed (mac (links // { hyphaeNamed = named; })) "personal" == list
+        && listed bothOn "home" == null
+        && listed (mac links) "personal" == null
+        && refusedOf naming == [ ]
+        && lib.all unshaped [
+          "QEST-1"
+          "quest-20261112-HARBOR"
+          "QEST-20261112-harbor"
+          "PLAN-20261112-HARBOR"
+          "QEST-20261112-HARBOR-2"
+        ]
+        && lib.all untaken [
+          "a\tplace"
+          "a\nplace"
+          ""
+        ]
+      );
+
   # A machine whose account declares the desktop's shell tells each of
   # its nodes to begin no session again after a boot (home.nix's
   # `bootBeginsNone`), since that shell brings its person's sessions back
