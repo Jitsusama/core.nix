@@ -10,6 +10,9 @@ What `../through.rs` keeps apart from itself for its length:
 - `for_a_program.rs`: the carry a program asks of its machine's node
   with a reason, and its taking back of the order that carry left,
   each one ask of the daemon interface.
+- `lands_parked.rs`: whether a session's done file, read again as
+  the carry read it, says its session lands parked where it goes:
+  the harness's plain yes under `landsParked`, and nothing less.
 - `looks.rs`: how long the hands sleep between two looks at what a
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace; and the watch on

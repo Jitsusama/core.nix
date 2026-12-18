@@ -602,6 +602,22 @@ in order and says each step:
    Socket), and is sent no such start where it doesn't, nor where
    the end of its link didn't say `lands_parked` in its hello (A
    Link): its session's arrival wakes, as above.
+
+   A carry chooses between the two for each session it starts. It
+   asks the parked arrival only where all of these hold: a cell or
+   a node ordered the carry, the person's own asking of none; the
+   done file is a session's, never the hypha's own; the carry's
+   hands are a node's, and that node says the machine carried to
+   lands a session parked; the session's done file says
+   `"landsParked": true` at its top, a plain yes and no other word,
+   read again from the handover and hashing as it did when the
+   carry last read the handover, so one written anew since says
+   nothing; and the nine words can say the order, as above. Short
+   of any one, the session starts by the arrival that wakes it,
+   which every machine takes. A done file says `landsParked` only
+   where the harness that packed its session wrote it, of a session
+   at rest with nothing to run where it lands until it is woken,
+   and a done file from an older harness says nothing of it.
 5. `close`: the sessions here are seen to end.
 6. `answer`: each session started is seen to run on the machine, its
    own record there reading `busy` or `idle`, since a start that landed
