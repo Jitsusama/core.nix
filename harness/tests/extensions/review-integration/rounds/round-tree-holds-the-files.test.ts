@@ -1,9 +1,9 @@
 /**
  * A round's tree holds the files the change writes.
  *
- * World's provider cuts a snapshot sparse: World's top-level files and
+ * Wharf's provider cuts a snapshot sparse: Wharf's top-level files and
  * the zones it is asked for. A round asked it for no files, so two
- * World councils on 25 November read a tree with no areas/ folder and
+ * Wharf councils on 25 November read a tree with no areas/ folder and
  * none of the change in it (2MWIBZ). The round now asks for the head's
  * files, and when a provider refuses them it asks for the commit alone
  * and says what the tree lacks, rather than refusing the round.
@@ -76,7 +76,7 @@ async function checkoutAt(): Promise<{ path: string; head: string }> {
 
 /**
  * A working layer that records every snapshot asked of it, and refuses
- * any asked to hold a file under `refused`, as World's provider refuses
+ * any asked to hold a file under `refused`, as Wharf's provider refuses
  * a file in no zone.
  */
 function announceLayer(refused?: string, refusing?: Error): TreeRequest[] {
@@ -101,7 +101,7 @@ function announceLayer(refused?: string, refusing?: Error): TreeRequest[] {
 				return {
 					identity,
 					path: `/trees/${identity.key}`,
-					providerId: "world",
+					providerId: "wharf",
 				};
 			},
 			release() {
