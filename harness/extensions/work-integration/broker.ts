@@ -94,7 +94,7 @@ export function treeDir(): string {
  * over pi's interface and waits for keys that never reach it. A call
  * that can be stopped gets git carrying its signal, so Escape ends git
  * itself rather than only the promise waiting on it. Heavy work, as a
- * push or fetch of World, waits its turn in the machine's queue as the
+ * push or fetch of a heavy checkout, waits its turn in the machine's queue as the
  * bash tool's does, on a clock that counts the wait.
  */
 export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
