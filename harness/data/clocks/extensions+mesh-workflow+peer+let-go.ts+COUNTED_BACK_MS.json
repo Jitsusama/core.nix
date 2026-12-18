@@ -1,0 +1,7 @@
+{
+	"name": "COUNTED_BACK_MS",
+	"where": "extensions/mesh-workflow/peer/let-go.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How far back a session counts the messages put to an address it lets go, where no peer was ever handed one under that address: as far as a start catches up, so the count its log keeps is of the lines a start would have handed it."
+}

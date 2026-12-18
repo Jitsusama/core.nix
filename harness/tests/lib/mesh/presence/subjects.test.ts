@@ -139,7 +139,7 @@ describe("the subjects this session's peer says", () => {
 		mkdirSync(join(root, "quests", older), { recursive: true });
 		writeFileSync(
 			join(root, "quests", older, "README.md"),
-			`---\nid: ${older}\n---\n# ${older}\n\n- ${session}\n`,
+			`---\nid: ${older}\nsessions:\n  - id: ${session}\n---\n# ${older}\n`,
 		);
 		const peer = localPeer({
 			...surroundingsAt(root),

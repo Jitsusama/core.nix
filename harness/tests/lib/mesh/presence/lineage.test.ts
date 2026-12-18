@@ -71,7 +71,7 @@ const listedIn = (id: string) => {
 	mkdirSync(join(root, "quests", id), { recursive: true });
 	writeFileSync(
 		join(root, "quests", id, "README.md"),
-		`---\nid: ${id}\nstatus: active\n---\n# ${id}\n\n- ${session}\n`,
+		`---\nid: ${id}\nstatus: active\nsessions:\n  - id: ${session}\n---\n# ${id}\n`,
 	);
 };
 
@@ -242,7 +242,7 @@ describe("the cell this session's peer says its work split from", () => {
 		const oldReadme = (names: string) =>
 			writeFileSync(
 				join(root, "quests", old, "README.md"),
-				`---\nid: ${old}\nstatus: active\n---\n# ${old}\n\n- ${names}\n`,
+				`---\nid: ${old}\nstatus: active\nsessions:\n  - id: ${names}\n---\n# ${old}\n`,
 			);
 		mkdirSync(join(root, "quests", old), { recursive: true });
 		oldReadme("someone-else");

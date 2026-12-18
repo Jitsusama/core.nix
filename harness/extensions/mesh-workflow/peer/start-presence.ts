@@ -61,6 +61,7 @@ import { identifyCurrentTerminal } from "../../../lib/terminal/resolve.ts";
 import type { TerminalSessionHandle } from "../../../lib/terminal/types.ts";
 import type { Entry } from "../glances.ts";
 import { hostedPresence } from "../in-place.ts";
+import { logLetGo } from "./let-go.ts";
 import type { MeshState } from "./mesh.ts";
 
 /** What a session is told of the senses its log kept, and whether it took them up. */
@@ -293,6 +294,9 @@ export function presenceAtStart(
 				},
 				{ deliverAs: "steer" },
 			),
+		// An address its last presence held that no record bears out is
+		// let go before anything is read under it, and its log says so.
+		onLetGo: (addresses) => logLetGo(m, addresses),
 	});
 	m.peer = peer;
 	// A leaf moved in its tree leaves behind every entry written after

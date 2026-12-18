@@ -72,6 +72,9 @@ add a level every import then names.
 - `start.ts`: a session starting as a peer: what every start
   resets, then each piece of a start in its order.
 - `start-presence.ts`: the presence a session starts with.
+- `let-go.ts`: the log's word that the session let go an address
+  its last presence held and no record bears out, with the count
+  of the lines left lying there.
 - `start-kept.ts`: what a start picks up again of what the
   session noted and kept before it.
 - `start-hearing.ts`: a start hearing afresh, its watch on the

@@ -1,0 +1,7 @@
+{
+	"name": "ASKED_AGAIN_MS",
+	"where": "lib/mesh/older-kept.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long after a peer asked the hyphae's records about an older address its last presence held, and found no record at hand, before it asks them again: the minute between two looks. A peer is refreshed at each message too, and without the wait each of those would list the hyphae's folder for an address whose record may never come to this machine."
+}

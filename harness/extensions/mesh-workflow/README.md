@@ -14,8 +14,10 @@ Pieces, so a change to one piece touches that piece's note.
 
 - **Peer:** a session, addressed by the last six letters of
   the hypha it has loaded (`P9R1KI`), so its address survives
-  reloads. It also answers to older hyphae that list it and to
-  the last eight characters of its session id.
+  reloads. It also answers to older hyphae whose record lists it
+  among their sessions (see
+  [Who Is Still There](notes/who-is-still-there.md)) and to the
+  last eight characters of its session id.
 - **Yield:** a peer leaving its hypha's address to another live
   peer that already signs with it, and signing with its session
   id's eight characters until that peer ends (see Who Is Still

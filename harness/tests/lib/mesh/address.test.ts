@@ -160,9 +160,14 @@ const records = () => ({
 	quests: join(root, "quests"),
 });
 
+/** A quest whose README's front matter lists `lists`, a line of its sessions. */
 function quest(id: string, lists: string) {
 	mkdirSync(join(root, "quests", id), { recursive: true });
-	writeFileSync(join(root, "quests", id, "README.md"), lists, "utf8");
+	writeFileSync(
+		join(root, "quests", id, "README.md"),
+		`---\nsessions:\n  ${lists}\n---\n`,
+		"utf8",
+	);
 }
 
 function loaded(questId: string) {

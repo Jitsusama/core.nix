@@ -749,6 +749,18 @@ export function sessionsFromPlain(raw: unknown): QuestSession[] {
 	return parseSessions(raw);
 }
 
+/**
+ * The sessions a README's front matter lists, for a reader that asks
+ * only who a quest's sessions are: nothing where `text` opens with no
+ * front matter or with one that can't be read, which lists nobody and
+ * is not a record that says so. The required fields are not asked
+ * for, so a README the strict parser refuses still says its sessions.
+ */
+export function listedSessions(text: string): QuestSession[] | undefined {
+	const raw = parseFrontMatterBlock(text);
+	return raw === undefined ? undefined : parseSessions(raw.sessions);
+}
+
 function sessionToPlain(session: QuestSession): Record<string, unknown> {
 	const out: Record<string, unknown> = { id: session.id };
 	if (session.name !== undefined) out.name = session.name;

@@ -572,7 +572,7 @@ describe("this session's peer", () => {
 		mkdirSync(join(root, "quests", listing), { recursive: true });
 		writeFileSync(
 			join(root, "quests", listing, "README.md"),
-			`---\nid: ${listing}\n---\n# Listed\n\n## 🎭 Cast\n\n- session ${session}\n`,
+			`---\nid: ${listing}\nsessions:\n  - id: ${session}\n---\n# Listed\n`,
 		);
 
 		const peer = localPeer(surroundings());

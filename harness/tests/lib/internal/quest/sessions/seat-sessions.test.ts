@@ -23,7 +23,7 @@ import {
 	keepSeatSessions,
 	readSeatSessions,
 	seatKeepsSessions,
-	seatNames,
+	seatSays,
 	seatSessionsFor,
 	seatSessionsIfRead,
 	seatSessionsPath,
@@ -191,15 +191,33 @@ describe("a seat's file", () => {
 		execFileSync("mkfifo", [path]);
 
 		expect(readSeatSessions(questDir, "room-7")).toBeUndefined();
-		expect(seatNames(questDir, "room-7", "seat"), "named").toBe(false);
+		expect(seatSays(questDir, "room-7", "seat"), "said").toBeUndefined();
 	});
 
-	it("says whether the file names a session, by its text alone", () => {
-		keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "room-7");
+	it("says what the file holds of a session: among its sessions, taken out, or nothing", () => {
+		keepSeatSessions(questDir, { sessions: [SEAT], gone: ["old"] }, "room-7");
 
-		expect(seatNames(questDir, "room-7", "seat"), "its own").toBe(true);
-		expect(seatNames(questDir, "room-7", "home"), "another").toBe(false);
-		expect(seatNames(questDir, "room-8", "seat"), "another's file").toBe(false);
+		expect(seatSays(questDir, "room-7", "seat"), "its own").toBe("holds");
+		expect(seatSays(questDir, "room-7", "old"), "one it took out").toBe(
+			"took-out",
+		);
+		expect(seatSays(questDir, "room-7", "home"), "another").toBeUndefined();
+		expect(
+			seatSays(questDir, "room-8", "seat"),
+			"another's file",
+		).toBeUndefined();
+	});
+
+	// Until 18 December 2026 the file's text alone was asked, so an id
+	// standing anywhere in it read as a session the machine held.
+	it("says nothing of an id that stands only in another session's words", () => {
+		keepSeatSessions(
+			questDir,
+			{ sessions: [{ id: "seat", name: "woken for home" }], gone: [] },
+			"room-7",
+		);
+
+		expect(seatSays(questDir, "room-7", "home")).toBeUndefined();
 	});
 
 	// Root opens whatever a file's mode says, so the refusal these need
@@ -220,7 +238,7 @@ describe("a seat's file", () => {
 		it("reads as none kept for one that only looks", () => {
 			shut();
 			expect(seatSessionsIfRead(questDir, "room-7")).toBeUndefined();
-			expect(seatNames(questDir, "room-7", "seat"), "named").toBe(false);
+			expect(seatSays(questDir, "room-7", "seat"), "said").toBeUndefined();
 		});
 
 		it("leaves a reader of the quest's sessions the README's list", () => {

@@ -59,6 +59,40 @@ Should the old log start again in the same process, it joins
 nothing: no presence, no catch-up and no turns, since on
 2026-11-03 one took 13 messages the fresh session never got.
 
+A session answers to an older hypha's address only where that
+hypha's record lists it: among the sessions of its README's
+front matter, unless a machine's file beside the README says it
+took that one out, or among those a room's file beside it holds
+(`lib/mesh/address.ts`). Its id standing anywhere else in the
+record lists nobody. Until 18 December 2026 a README whose text
+held a session's id was read as listing it, so any words that
+named a session (a cell's seed, a summary, a line written by
+hand) gave that session the hypha's address wherever no live peer signed
+with it. That day a hypha's summary named a parked session, the
+hypha's own cell ended, and the parked session woke answering
+to its address and was handed a question and two notes put to
+the ended cell alone.
+
+What a session's last presence answered to is remembered across
+a reload, a park and a rollover, and is asked of the records
+before the peer first answers to any of it
+(`lib/mesh/older-kept.ts`). An address whose hypha's record is
+on this machine and lists neither the session nor the one its
+log rolled from is let go: the session answers to it no more,
+reads nothing put to it, and says so once in its log
+(`mesh-let-go`, `peer/let-go.ts`) with the count of the messages
+and steers that lay there, never their words. Those stay where
+they are, unread and unclaimed, kept or let go as the mesh keeps
+what was put to a cell that ended (see [Retention](retention.md)
+and [`mesh_send`](mesh-send.md)). An address whose record is not
+at hand, as for a hypha not yet shared to this machine or a
+README a share has yet to lay whole, is kept and asked after
+again a minute later, and one any machine's file beside the
+README lists is kept, since a session carried from a room is
+listed in that room's file. A log knows only the one session it
+rolled from, so a session rolled over twice keeps an older
+hypha only where the record lists it or the one before it.
+
 Two sessions can have one hypha loaded at once, which happens
 often, as when a second session is opened on it.
 Both signing with its address, each took the other's messages

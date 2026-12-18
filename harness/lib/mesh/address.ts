@@ -5,8 +5,14 @@
  * the quest id (P9R1KI), so that is a peer's address, and it survives
  * reloads and restores. A peer can have been on several quests, so the
  * one it has loaded comes first and is what it signs with; any other
- * quest whose README lists the session is an older address, so what was
- * sent to it there still arrives. The last eight characters of the
+ * quest whose record lists the session is an older address, so what was
+ * sent to it there still arrives. A record lists a session among the
+ * sessions of its README's front matter, or of the file a room keeps
+ * beside it, and nowhere else: until 18 December 2026 a README whose
+ * words held a session's id listed it, so a quest whose summary named
+ * a parked session gave that session its address once its own cell
+ * had ended, and the session woke to a question and two notes put to
+ * that cell alone (older-kept.ts). The last eight characters of the
  * session id are always an address too, which is all a peer on no quest
  * has: the last rather than the first, because a pi session id begins
  * with its start time, and sessions started in the same minute shared a
@@ -57,9 +63,12 @@ import { join } from "node:path";
 import { type Owner, sameProcess } from "../core/process/process.ts";
 import { regularFileText } from "../internal/carry/beside-record.ts";
 import { thisMachine } from "../internal/machine/machine.ts";
+import { listedSessions } from "../internal/quest/documents/frontmatter.ts";
 import {
+	type SeatSays,
 	seatKeepsSessions,
-	seatNames,
+	seatSays,
+	seatSaysIn,
 	seatSessionsPath,
 } from "../internal/quest/sessions/seat-sessions.ts";
 import { isParked } from "../internal/session/park.ts";
@@ -438,7 +447,27 @@ function ownedBy(said: Owner | undefined, owner: Owner | undefined): boolean {
 }
 
 /**
- * The addresses of every quest whose README lists this session, which
+ * Whether a README's `text` lists `session` among its front matter's
+ * sessions: its id standing anywhere else in the text, as in a summary
+ * that names it, lists nobody.
+ */
+function readmeLists(text: string, session: string): boolean {
+	// Most READMEs name the session nowhere, and are not parsed to learn it.
+	if (!text.includes(session)) return false;
+	return listedSessions(text)?.some((one) => one.id === session) === true;
+}
+
+/**
+ * Whether a quest's record lists a session, by its README and what its
+ * room's own file says of it: a session the room holds is listed, and
+ * one the README lists is, unless the room took it out.
+ */
+function listedBy(readme: boolean, seat: SeatSays): boolean {
+	return seat === "holds" || (readme && seat !== "took-out");
+}
+
+/**
+ * The addresses of every quest whose record lists this session, which
  * means reading every README: hundreds of them on a long-used machine.
  */
 export function olderAddresses(
@@ -560,15 +589,16 @@ export async function olderAddressesOff(
 	const listing: string[] = [];
 	// A room keeps its own sessions beside each README (seat-sessions.ts).
 	const machine = seatKeepsSessions() ? thisMachine() : undefined;
-	const beside = (id: string): Promise<boolean> =>
+	const beside = (id: string): Promise<SeatSays> =>
 		machine === undefined
-			? Promise.resolve(false)
+			? Promise.resolve(undefined)
 			: regularFileText(
 					seatSessionsPath(join(records.quests, id), machine),
 				).then(
-					(read) => "text" in read && read.text.includes(sessionId),
+					(read) =>
+						"text" in read ? seatSaysIn(read.text, sessionId) : undefined,
 					// None kept there, or none readable.
-					() => false,
+					() => undefined,
 				);
 	for (let at = 0; at < ids.length && !stopped(); at += READMES_AT_ONCE) {
 		const batch = ids.slice(at, at + READMES_AT_ONCE);
@@ -576,11 +606,11 @@ export async function olderAddressesOff(
 			batch.map((id) =>
 				readFile(join(records.quests, id, "README.md"), "utf8")
 					.then(
-						(text) => text.includes(sessionId),
+						(text) => readmeLists(text, sessionId),
 						// No README there, or none readable: it names nobody.
 						() => false,
 					)
-					.then((listed) => listed || beside(id)),
+					.then(async (listed) => listedBy(listed, await beside(id))),
 			),
 		);
 		listing.push(...batch.filter((_, index) => lists[index]));
@@ -588,7 +618,7 @@ export async function olderAddressesOff(
 	return listing.map(questAddress);
 }
 
-/** Every quest whose README lists this session. */
+/** Every quest whose record lists this session. */
 function questsListing(sessionId: string, quests: string): string[] {
 	let ids: string[] = [];
 	try {
@@ -600,17 +630,20 @@ function questsListing(sessionId: string, quests: string): string[] {
 	const machine = seatKeepsSessions() ? thisMachine() : undefined;
 	const readme = (id: string): boolean => {
 		try {
-			return readFileSync(join(quests, id, "README.md"), "utf8").includes(
+			return readmeLists(
+				readFileSync(join(quests, id, "README.md"), "utf8"),
 				sessionId,
 			);
 		} catch {
 			return false;
 		}
 	};
-	return ids.filter(
-		(id) =>
-			readme(id) ||
-			(machine !== undefined &&
-				seatNames(join(quests, id), machine, sessionId)),
+	return ids.filter((id) =>
+		listedBy(
+			readme(id),
+			machine === undefined
+				? undefined
+				: seatSays(join(quests, id), machine, sessionId),
+		),
 	);
 }
