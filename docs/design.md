@@ -2825,7 +2825,15 @@ works the same way everywhere.
   nothing) hears no single strike either, unless it names one. A session
   he's looking at as it stops has nothing to ring for and raises no
   notice: the window with the keys is its own, or a portal showing its
-  cell, a session on another machine as one of this machine's. A want's
+  cell, a session on another machine as one of this machine's. No
+  window is one he's looking at while something of the shell's stands
+  over it: a layer that holds his keys, as the launcher, the talk line,
+  a question or the region picker, or the lock. An ask that comes under
+  a layer rings, whichever window is beneath, and its notice goes as
+  the last layer gives his keys back onto its window; one that comes
+  behind the lock is held as every sound is there, and its notice
+  stands for his return (DM2UB0's rulings, 2026-12-18: a look silences
+  a bell only for what is in front of him). A want's
   notice
   says its session and what it asks, its first act going to its window,
   so Super+N and Return take him there, and goes once he's there or the
