@@ -196,3 +196,125 @@ fn a_readme_from_a_landed_worker_given_the_quest_to_read_is_never_taken() {
         "osprey keeps its README, and takes nothing of tern's, neither over it nor beside it"
     );
 }
+
+/// The README of the quest put off under a section of notes.
+fn noted() -> String {
+    readme_with("active", "someday", "\n## Notes\n\nPut off.\n")
+}
+
+// A session carried to tern closes its quest there before osprey
+// hears of the carry. Were osprey to lay that README beside its
+// own as one written apart, the quest would read live on osprey
+// and on the machine the session left, and count as live under
+// the quest above it, with nothing on either ending what the
+// session left behind.
+#[test]
+fn a_quest_closed_where_its_session_was_carried_reads_ended_at_its_maker_and_where_it_left() {
+    let mut all = begun_and_carried();
+    written_before_the_gift(&mut all, &closed());
+    for _ in 0..4 {
+        all.each_link_talks();
+    }
+    assert_eq!(
+        (all.osprey.read("README.md"), beside_as_terns(&all.osprey)),
+        (Some(closed()), None),
+        "osprey takes the README tern's session closed, written on the copy that came \
+         with the session, and lays none beside its own"
+    );
+    assert!(
+        all.osprey.places.ended(QUEST),
+        "so the quest reads ended on osprey"
+    );
+    assert_eq!(
+        all.skiff.read("README.md"),
+        Some(closed()),
+        "and on skiff, which the session left"
+    );
+    assert_eq!(
+        all.tern.read("README.md"),
+        Some(closed()),
+        "and tern's README stands as its session closed it"
+    );
+}
+
+// A change that ends nothing is the session's writing as its end
+// is: a README put off where the session landed and laid beside
+// would stand on osprey, and every machine after it, as it was
+// before the session touched it.
+#[test]
+fn a_readme_a_session_changed_where_it_landed_is_taken_by_the_machine_that_made_both() {
+    let mut all = begun_and_carried();
+    written_before_the_gift(&mut all, &noted());
+    for _ in 0..3 {
+        all.each_link_talks();
+    }
+    assert_eq!(
+        (all.osprey.read("README.md"), beside_as_terns(&all.osprey)),
+        (Some(noted()), None),
+        "osprey takes the README tern's session put off and added a section to"
+    );
+    assert_eq!(
+        (all.tern.read("README.md"), all.skiff.read("README.md")),
+        (Some(noted()), Some(noted())),
+        "which stands on tern, and reaches skiff"
+    );
+}
+
+// Once osprey took tern's copy it holds tern as holding that copy,
+// so what tern writes next is judged as any worker's writing is,
+// by the copy it last held.
+#[test]
+fn what_a_landed_session_writes_after_its_first_copy_is_taken_is_judged_by_that_copy() {
+    let mut all = begun_and_carried();
+    written_before_the_gift(&mut all, &put_off());
+    for _ in 0..3 {
+        all.each_link_talks();
+    }
+    let ledger = all.osprey.places.ledgers().read(QUEST);
+    let ledger = ledger.expect("its ledger read");
+    assert_eq!(
+        (tern_held(&all.osprey), ledger.by_workers.get(README)),
+        (Some(content(put_off().as_bytes()).hash), Some(&2)),
+        "osprey keeps tern as holding the README it took of it, and the README as \
+         workers' writing alone at osprey's second count"
+    );
+    all.tern.write("README.md", &closed());
+    for _ in 0..4 {
+        all.each_link_talks();
+    }
+    assert_eq!(
+        (all.osprey.read("README.md"), beside_as_terns(&all.osprey)),
+        (Some(closed()), None),
+        "and takes what tern's session writes on that copy next"
+    );
+}
+
+// The plan came to tern with the session as the README did, so
+// osprey heard tern hold no copy of it either.
+#[test]
+fn a_plan_a_session_rewrote_where_it_landed_is_taken_by_the_machine_that_made_both() {
+    const REWRITTEN: &str = "what the session wrote in its place\n";
+    let mut all = begun_and_carried();
+    assert_eq!(
+        all.osprey.read(PLAN).as_deref(),
+        Some(DRAFT),
+        "the control: osprey holds the plan skiff's session wrote"
+    );
+    all.tern.write(PLAN, REWRITTEN);
+    all.tern_hears_its_maker();
+    given_where_it_landed(&all);
+    for _ in 0..3 {
+        all.each_link_talks();
+    }
+    let beside = format!("{PLAN}.from-tern");
+    assert_eq!(
+        (all.osprey.read(PLAN).as_deref(), all.osprey.read(&beside)),
+        (Some(REWRITTEN), None),
+        "osprey takes the plan tern's session rewrote, and lays none beside its own"
+    );
+    assert_eq!(
+        all.tern.read(PLAN).as_deref(),
+        Some(REWRITTEN),
+        "which stands on tern"
+    );
+}
