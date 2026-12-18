@@ -27,7 +27,7 @@ use crate::follows::Followed;
 use crate::git;
 use crate::hosted;
 use crate::line::Line;
-use crate::tell::{Telling, Told};
+use crate::tell::{Given, Telling, Told};
 use crate::update::NEEDS_HOLD;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -179,8 +179,8 @@ pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
 
 /// Where a follower keeps the pause it told for the next one, and what
 /// that file holds, so it's written only when what was told changes.
-#[derive(Debug)]
-pub struct ToldFile {
+#[derive(Debug, Default)]
+struct ToldFile {
     file: Option<PathBuf>,
     holds: Option<Told>,
     /// Whether the last write failed, so a file that can't be written is
@@ -192,8 +192,10 @@ impl ToldFile {
     /// The file beside the one for what the machine runs (`runs_file`),
     /// read: none told when it kept none or can't be read, which costs
     /// one notice told again. With no such file nothing is kept.
-    pub fn beside(runs_file: Option<&Path>) -> Self {
+    fn beside(runs_file: Option<&Path>) -> Self {
         let file = runs_file.map(|runs| runs.with_file_name("follower-told.json"));
+        // A file never written holds no pause told, and one that can't
+        // be read is taken so too, which tells a pause again at worst.
         let read = |file: &Path| serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
         let holds = file.as_deref().and_then(read);
         Self {
@@ -204,7 +206,7 @@ impl ToldFile {
     }
 
     /// The pause the file holds as told.
-    pub fn told(&self) -> Option<Told> {
+    fn told(&self) -> Option<Told> {
         self.holds.clone()
     }
 
@@ -213,7 +215,7 @@ impl ToldFile {
     /// tried again at each call until it's kept, since a pause the file
     /// holds as told after it ended would hold off the notice of an
     /// unreadable held file, which comes back as the same pause.
-    pub fn keep(&mut self, told: Option<Told>) -> Option<String> {
+    fn keep(&mut self, told: Option<Told>) -> Option<String> {
         let file = self.file.as_deref()?;
         if self.holds == told {
             return None;
@@ -302,6 +304,8 @@ pub struct Follower {
     nobody_since: Option<Instant>,
     /// What the person is told of the machine not updating.
     telling: Telling,
+    /// Where the pause told is kept for the follower after this one.
+    told_file: ToldFile,
     /// The heads whose system built elsewhere was last had ahead, while a
     /// switch spaced the next ask, so it's had once and not at each look.
     built_ahead: Option<Followed>,
@@ -323,6 +327,15 @@ impl Follower {
             current: runs,
             ..Self::default()
         }
+    }
+
+    /// The same follower keeping the pause it tells beside `runs_file`,
+    /// and knowing the one the follower before it kept there.
+    #[must_use]
+    pub fn keeping_told(mut self, runs_file: Option<&Path>) -> Self {
+        self.told_file = ToldFile::beside(runs_file);
+        let told = self.told_file.told();
+        self.having_told(told)
     }
 
     /// The same follower knowing the pause the last one told, as it kept
@@ -649,9 +662,9 @@ impl Follower {
         self.telling.not_told(why, wall);
     }
 
-    /// Counts what `to_tell` gave as told.
+    /// Counts what `to_tell` gave as told by a command.
     pub fn told(&mut self) {
-        self.telling.told();
+        self.telling.told(true);
     }
 
     /// Why the machine can't update, once each time it stops being able
@@ -661,16 +674,19 @@ impl Follower {
     }
 
     /// Gives anything there is to tell at `wall` to `told`, which says
-    /// whether its notice could be given, and counts it so: the follower's
-    /// loop calls this each look, so a notice that failed is tried again
-    /// though nothing asks.
-    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> bool) {
+    /// how its notice was given, and counts it so: the follower's loop
+    /// calls this each look, so a notice that failed is tried again
+    /// though nothing asks. The pause told is then kept for the follower
+    /// after this one, which a switch may start at any look.
+    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> Given) {
         if let Some(why) = self.to_tell(wall) {
-            if told(&why) {
-                self.told();
-            } else {
-                self.not_told(&why, wall);
+            match told(&why) {
+                Given::Not => self.not_told(&why, wall),
+                given => self.telling.told(given == Given::ByCommand),
             }
+        }
+        if let Some(why) = self.told_file.keep(self.told_kept()) {
+            eprintln!("update-to-main: couldn't keep the pause it told: {why}");
         }
     }
 

@@ -46,8 +46,10 @@
 //! took, is kept as told by nobody, so the next follower owes it; so is
 //! every pause where there is no home to keep it in. A pause told is
 //! forgotten once an ask is refused for another pause, which shows it
-//! ended, and an unreadable held file's once an ask ends for anything
-//! else, since it comes back as the same pause and would be held off.
+//! ended, and an unreadable held file's once one is refused for a hold
+//! or for the system itself too, which the daemon judges only past a
+//! pause: it comes back as the same pause and would be held off, and
+//! after those the follower may ask nothing that goes through.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale, or, for a
@@ -74,7 +76,7 @@
 use crate::elsewhere::NIX_SAID;
 use crate::follows::Followed;
 use crate::held::{self, By};
-use crate::update::{NOT_TAKEN, THEN_DOES};
+use crate::update::{NEEDS_HOLD, NOT_TAKEN, THEN_DOES};
 use serde::{Deserialize, Serialize};
 
 /// What a daemon's `why` says is so, for a notice: its words up to where
@@ -93,7 +95,12 @@ fn so(why: &str) -> Option<String> {
         return None;
     }
     let said: String = pieces.into_iter().step_by(2).collect();
-    Some(said.replace("  ", " ").trim().to_owned())
+    // The space a command left behind it, or before what followed it.
+    let closed = [("  ", " "), (" :", ":"), (" ,", ","), (" ;", ";")];
+    let said = closed
+        .iter()
+        .fold(said, |said, (gap, shut)| said.replace(gap, shut));
+    Some(said.trim().to_owned())
 }
 
 /// How long a machine takes no system built elsewhere, refused each for
@@ -135,6 +142,16 @@ pub struct Told {
     pub at: u64,
 }
 
+/// How a notice went: given by the module's command; kept in the log
+/// alone, where there's no command, which gives nobody a pause's; or not
+/// given, since the command failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Given {
+    ByCommand,
+    ToLog,
+    Not,
+}
+
 /// A notice that couldn't be given, kept to try again.
 #[derive(Debug)]
 struct Retell {
@@ -174,6 +191,9 @@ pub struct Telling {
     /// since 1970, as its system profile said: a pause isn't told inside
     /// a day of it.
     switched: Option<u64>,
+    /// Whether the pause last told went to the log alone, with no
+    /// command to give its notice, so it isn't kept as told.
+    logged: bool,
 }
 
 /// A run of systems built elsewhere the daemon refused for themselves.
@@ -197,12 +217,13 @@ impl Telling {
     }
 
     /// The pause told, to keep for the next follower: none while its
-    /// notice is still to give, which the next follower then owes.
+    /// notice is still to give, or where only the log took it, which the
+    /// next follower then owes.
     pub fn kept(&self) -> Option<Told> {
         let a_pause = |from: &str| held::paused_by(from).is_some();
         let untold = self.untold.as_ref().map(|(_, from)| from);
         let retell = self.retell.as_ref().map(|retell| &retell.from);
-        if untold.into_iter().chain(retell).any(|from| a_pause(from)) {
+        if self.logged || untold.into_iter().chain(retell).any(|from| a_pause(from)) {
             return None;
         }
         let (pause, at) = self.pause_told.clone()?;
@@ -266,14 +287,16 @@ impl Telling {
     /// counted as never told, so the pause's next refusal raises it again.
     /// A pause told is forgotten where `why` names another, which shows
     /// it ended; an unreadable held file's, which comes back as the same
-    /// pause, where `why` names none, though an ask that joined a
-    /// person's update can end so while the file still doesn't read: one
-    /// notice too many, where one too few is of holds lost again.
+    /// pause, where `why` is a refusal for a hold or of a system built
+    /// elsewhere too, which the daemon gives only past a pause. An ask
+    /// nobody answered, or one refused for being busy, says nothing of
+    /// the file, so it forgets nothing.
     pub fn ended(&mut self, why: &str) {
         let now = held::paused_by(why);
+        let past_a_pause = why.starts_with(NOT_TAKEN) || why.starts_with(NEEDS_HOLD);
         if self.pause_told.as_ref().is_some_and(|(told, _)| {
             now.as_ref()
-                .map_or(*told == held::UNPARSED, |now| now != told)
+                .map_or(*told == held::UNPARSED && past_a_pause, |now| now != told)
         }) {
             self.pause_told = None;
         }
@@ -449,8 +472,13 @@ impl Telling {
         Some(retell.why.clone())
     }
 
-    /// Counts what `take` gave as told.
-    pub fn told(&mut self) {
+    /// Counts what `take` gave as told, by a `command` or, with none, by
+    /// the log alone, which gives nobody a pause's notice.
+    pub fn told(&mut self, command: bool) {
+        let a_pause = |from: &String| held::paused_by(from).is_some();
+        if self.taken.as_ref().is_some_and(a_pause) {
+            self.logged = !command;
+        }
         self.retell = None;
     }
 
@@ -475,7 +503,7 @@ impl Telling {
 #[cfg(test)]
 mod tests {
     use super::{
-        NOT_TAKEN_OPENING, NOT_TAKEN_TOLD_AFTER, PAUSE_OPENINGS, PAUSE_TOLD_AFTER,
+        Given, NOT_TAKEN_OPENING, NOT_TAKEN_TOLD_AFTER, PAUSE_OPENINGS, PAUSE_TOLD_AFTER,
         PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST, Told,
     };
     use crate::elsewhere::NIX_SAID;
@@ -627,6 +655,18 @@ mod tests {
                  went: {told}"
             );
         }
+        // A check that couldn't start names it before a colon.
+        let mut f = Follower::default();
+        let broke = failed(
+            "the health check `/nix/store/x/bin/whole`: No such file or directory (os error 2)",
+            "",
+        );
+        f.asked(at("a"), &broke, "", None, Instant::now());
+        assert_eq!(
+            f.to_tell(0).as_deref(),
+            Some("the health check: No such file or directory (os error 2)"),
+            "a check that couldn't start was told with its command or the gap it left"
+        );
         // One that opens with a command is left to the log.
         let mut f = Follower::default();
         let broke = failed("`systemctl is-system-running` ended 1", "degraded");
@@ -644,11 +684,13 @@ mod tests {
         let day = PAUSE_TOLD_AFTER;
         let paused = paused_at(1_000);
         let first = 1_000 + day;
-        let mut f = Follower::default();
+        let dir = tempfile::tempdir().unwrap();
+        let runs = dir.path().join("follower-runs.json");
+        let mut f = Follower::default().keeping_told(Some(&runs));
         f.answered(at("a"), &paused, "", None, Instant::now(), first);
-        f.tell(first, |_| true);
+        f.tell(first, |_| Given::ByCommand);
         // A switch someone asked for starts the follower again.
-        let mut f = Follower::default().having_told(f.told_kept());
+        let mut f = Follower::default().keeping_told(Some(&runs));
         f.saw_switched_at(first + day);
         assert_eq!(
             answered(&mut f, &paused, first + day * 2),
@@ -669,42 +711,24 @@ mod tests {
             None,
             "a pause was kept as told before its notice was tried"
         );
-        f.tell(5_000, |_| true);
+        f.tell(5_000, |_| Given::ByCommand);
         let mut f = Follower::default().having_told(f.told_kept());
         assert_eq!(
             answered(&mut f, &unparsed, 5_060),
             None,
             "an unreadable held file was told again by a follower started again"
         );
-        // It comes back as the same pause, so it's forgotten once an ask
-        // is refused for another pause or ends for anything else: its
-        // holds are gone again, which is told at once.
-        for between in [paused.clone(), refused("a call is on")] {
-            let mut f = Follower::default().having_told(f.told_kept());
-            assert_eq!(
-                answered(&mut f, &between, 5_120),
-                None,
-                "an ask ending otherwise raised a notice"
-            );
-            assert_eq!(
-                f.told_kept(),
-                None,
-                "an unreadable held file stayed kept as told once an ask ended otherwise"
-            );
-            assert!(
-                answered(&mut f, &unparsed, 5_180).is_some(),
-                "a held file unreadable again went untold inside the week the last was told in"
-            );
-        }
-        // A pause someone asked for stays told through an ask that ends
-        // for something else, which an ask joining a person's update can.
-        let mut f = Follower::default();
+        // One the log alone took, with no command to give it, is owed by
+        // the next follower, though a command is set by then.
+        let logged = dir.path().join("logged/follower-runs.json");
+        let mut f = Follower::default().keeping_told(Some(&logged));
         f.answered(at("a"), &paused, "", None, Instant::now(), first);
-        f.tell(first, |_| true);
-        answered(&mut f, &refused("a call is on"), first + 60);
+        f.tell(first, |_| Given::ToLog);
+        f.tell(first + 60, |_| Given::ByCommand);
+        let mut f = Follower::default().keeping_told(Some(&logged));
         assert!(
-            f.told_kept().is_some(),
-            "a pause someone asked for was forgotten at an ask that ended for something else"
+            answered(&mut f, &paused, first + 120).is_some(),
+            "a pause only the log took was kept as told"
         );
         // One kept as told in time the clock says is yet to come holds nothing off.
         let ahead = Told {
@@ -722,7 +746,7 @@ mod tests {
         // A notice that couldn't be given is still owed by the next one.
         let mut f = Follower::default();
         f.answered(at("a"), &paused, "", None, Instant::now(), first);
-        f.tell(first, |_| false);
+        f.tell(first, |_| Given::Not);
         assert_eq!(
             f.told_kept(),
             None,
@@ -731,7 +755,7 @@ mod tests {
         // And a pause since ended isn't kept as told.
         let mut f = Follower::default();
         f.answered(at("a"), &unparsed, "", None, Instant::now(), 5_000);
-        f.tell(5_000, |_| true);
+        f.tell(5_000, |_| Given::ByCommand);
         let through = Line::Unchanged {
             commit: "c".to_owned(),
             followed: Followed::new(),
@@ -742,6 +766,65 @@ mod tests {
             f.told_kept(),
             None,
             "a pause was kept as told after an update the follower asked for went through"
+        );
+    }
+
+    #[test]
+    fn a_pause_told_is_forgotten_once_an_ask_shows_it_ended() {
+        let paused = paused_at(1_000);
+        let first = 1_000 + PAUSE_TOLD_AFTER;
+        let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
+        let told = || {
+            let mut f = Follower::default();
+            f.answered(at("a"), &unparsed, "", None, Instant::now(), 5_000);
+            f.tell(5_000, |_| Given::ByCommand);
+            f
+        };
+        // An unreadable held file comes back as the same pause, so it's
+        // forgotten once an ask is refused for another pause, for a hold
+        // or for the system itself, which the daemon judges past a pause:
+        // its holds are gone again, which is told at once.
+        for between in [paused.clone(), refused(&waits_for_a_hold()), not_taken("a")] {
+            let mut f = told();
+            f.answered(at("a"), &between, "", None, Instant::now(), 5_120);
+            assert_eq!(
+                f.told_kept(),
+                None,
+                "an unreadable held file stayed kept as told past {between:?}"
+            );
+            f.tell(5_120, |_| Given::ByCommand);
+            assert!(
+                answered(&mut f, &unparsed, 5_180).is_some(),
+                "a held file unreadable again went untold past {between:?}"
+            );
+        }
+        // An ask nobody answered, or one refused for being busy, says
+        // nothing of the file, so it's told no sooner.
+        for between in [
+            refused("/run/update-to-main: connection refused"),
+            refused("a call is on"),
+        ] {
+            let mut f = told();
+            assert_eq!(
+                answered(&mut f, &between, 5_120),
+                None,
+                "an ask that judged nothing raised a notice"
+            );
+            assert_eq!(
+                answered(&mut f, &unparsed, 5_180),
+                None,
+                "an unreadable held file was told again past {between:?}"
+            );
+        }
+        // A pause someone asked for stays told through all but another
+        // pause's refusal.
+        let mut f = Follower::default();
+        f.answered(at("a"), &paused, "", None, Instant::now(), first);
+        f.tell(first, |_| Given::ByCommand);
+        answered(&mut f, &not_taken("a"), first + 60);
+        assert!(
+            f.told_kept().is_some(),
+            "a pause someone asked for was forgotten at an ask that named no other"
         );
     }
 
@@ -1386,15 +1469,15 @@ mod tests {
         let mut given = Vec::new();
         f.tell(1_000, |told| {
             given.push(told.to_owned());
-            false
+            Given::Not
         });
         f.tell(1_000 + RETELL_FIRST, |told| {
             given.push(told.to_owned());
-            true
+            Given::ByCommand
         });
         f.tell(1_000 + RETELL_AT_MOST * 9, |told| {
             given.push(told.to_owned());
-            true
+            Given::ByCommand
         });
         assert!(
             given.len() == 2 && given[0] == given[1],
@@ -1414,6 +1497,14 @@ mod tests {
         assert!(
             mac.contains(&format!("\"{NOT_TAKEN_OPENING}\"*")),
             "tells-on-a-mac.sh doesn't match notices of systems not taken"
+        );
+        // The log's refusal of an unreadable held file names only how to
+        // resume, the step to do last, so its notice sends nobody there.
+        let unreadable = mac.split(PAUSE_OPENINGS[1]).nth(1).unwrap_or_default();
+        let unreadable = unreadable.split(";;").next().unwrap_or_default();
+        assert!(
+            unreadable.contains("body=") && !unreadable.contains(".log"),
+            "a Mac's notice of an unreadable held file points at the log: {unreadable}"
         );
         let mut f = Follower::default();
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));

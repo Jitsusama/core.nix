@@ -419,8 +419,8 @@ fn switch_built(
     };
     let (Some(system), Some(own)) = (at.get(SYSTEM), at.get(OWN)) else {
         return not_taken(format!(
-            "the ask names a {SYSTEM} alone{}so that it names main's own commit it was built \
-             at too, as {OWN}",
+            "the ask names a {SYSTEM} without main's own commit it was built at{}naming \
+             that too, as {OWN}",
             THEN_DOES[1]
         ));
     };

@@ -48,10 +48,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
-use update_to_main::follow::{self, Answer, Follower, Look, ToldFile};
+use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::{ask, busy, paused, serve, session};
+use update_to_main::{ask, busy, paused, serve, session, tell::Given};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
 /// needn't be told.
@@ -352,8 +352,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
         );
     }
     let mut kept = runs_file.as_deref().and_then(follow::kept_runs);
-    let mut told_file = ToldFile::beside(runs_file.as_deref());
-    let mut follower = Follower::knowing(kept.clone()).having_told(told_file.told());
+    let mut follower = Follower::knowing(kept.clone()).keeping_told(runs_file.as_deref());
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
@@ -457,7 +456,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
         // Each look, whether or not main's heads could be read or
         // anything asked, since a notice that couldn't be given is tried
         // again though nothing asks, and giving it needs no network.
-        tell_any(&config, &mut follower, &mut told_file);
+        tell_any(&config, &mut follower);
         thread::sleep(follow::LOOK_EVERY);
     }
 }
@@ -713,29 +712,20 @@ fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<L
 }
 
 /// Tells the person anything the follower has to tell, counting whether
-/// it could be, and keeps the pause told for the follower after this one,
-/// which a switch may start at any look.
-fn tell_any(config: &Config, follower: &mut Follower, told_file: &mut ToldFile) {
+/// it could be.
+fn tell_any(config: &Config, follower: &mut Follower) {
     follower.tell(follow::wall(), |why| told(config, why));
-    // With no command a pause went to the log alone, which gave nobody
-    // its notice, so it isn't kept as told.
-    let given = follower
-        .told_kept()
-        .filter(|_| config.follower_tells.is_some());
-    if let Some(why) = told_file.keep(given) {
-        eprintln!("update-to-main: couldn't keep the pause it told: {why}");
-    }
 }
 
 /// Tells the person why the machine can't update, with the command the
-/// module gives, and says in the log when that couldn't be done. False
-/// when the command failed, so it's tried again (`tell::Telling`); with
-/// no command, the log is all there is, so it counts as told.
-fn told(config: &Config, why: &str) -> bool {
+/// module gives, and says in the log when that couldn't be done. Not
+/// given when the command failed, so it's tried again (`tell::Telling`);
+/// with no command, the log is all there is, and it says so.
+fn told(config: &Config, why: &str) -> Given {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
         // Kept in the log, since there's nobody to tell it to.
         println!("{}", update_to_main::stamped(&format!("untold: {why}")));
-        return true;
+        return Given::ToLog;
     };
     match Command::new(program)
         .args(args)
@@ -745,17 +735,17 @@ fn told(config: &Config, why: &str) -> bool {
     {
         Ok(status) if status.success() => {
             println!("told: {why}");
-            true
+            Given::ByCommand
         }
         Ok(status) => {
             eprintln!(
                 "update-to-main: telling that it can't update ended {status}, so untold: {why}"
             );
-            false
+            Given::Not
         }
         Err(e) => {
             eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}");
-            false
+            Given::Not
         }
     }
 }

@@ -5147,7 +5147,12 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
         said.starts_with(update::NOT_TAKEN),
         "a refusal of the system itself doesn't open as one: {said}"
     );
-    tells_no_step(&not_taken_told(&said), &said);
+    let told = not_taken_told(&said);
+    tells_no_step(&told, &said);
+    assert!(
+        told.contains(why),
+        "the notice of {said:?} lost why it was refused, {why:?}: {told}"
+    );
 }
 
 /// `refuses_the_built` for a refusal that isn't of the system itself, as
@@ -5197,7 +5202,7 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         panic!("a system named with no commit of main was let through")
     };
     assert!(
-        why.contains("names main's own commit") && why.starts_with(update::NOT_TAKEN),
+        why.contains("without main's own commit") && why.starts_with(update::NOT_TAKEN),
         "refused for another reason, or not as the system itself: {why}"
     );
     tells_no_step(&not_taken_told(&why), &why);
@@ -6100,7 +6105,12 @@ fn an_ask_waiting_for_a_hold_is_kept_by_the_next_update_and_switched_when_grante
         panic!("an ask restarting a held daemon didn't wait for a hold")
     };
     assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
-    tells_no_step(&wait_told(&why), &why);
+    let told = wait_told(&why);
+    tells_no_step(&told, &why);
+    assert!(
+        told.starts_with(update::NEEDS_HOLD) && told.contains("held"),
+        "the notice of {why:?} lost what switching would change or what it waits for: {told}"
+    );
     let two = world.signed("two");
     daemon_unit(&world.system(&two), "old");
     let waits = world.system(&format!("{two}+{wanted}"));
