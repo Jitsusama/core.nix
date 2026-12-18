@@ -44,11 +44,10 @@ fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
     );
 }
 
-// A link's end hands its node a take with whether a room beside
-// the machine said its node proved the build and passes it on. A
-// take that says nothing of it, as an older end hands one and a
-// client asks one, reads as one that wasn't, and is written
-// without the word, so an older node reads it.
+// A link's end hands its node a take with whether a machine beside its own
+// said its node proved the build and passes it on. A take that says nothing
+// of it, as an older end hands one and a client asks one, reads as one that
+// wasn't, and is written without the word, so an older node reads it.
 #[test]
 fn a_take_says_it_was_passed_on_only_where_it_was() {
     let passed = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern","passed":true}}"#;

@@ -38,10 +38,13 @@ git fetch -q origin main &&
 
 Neither program names a machine. A machine with a run road says where
 it lies, and what a run on its run machines begins with, in one file
-of its own, `~/.config/head-lands/machine.sh`: bash that `lay.sh`
-writes into each run ahead of the program, with a `# road FOLDER`
-line and a `# carried FOLDER` line among its comments. On a machine
-with no such file `lay.sh` ends 69 and lays nothing. The head of each
+of its own, `head-lands/machine.sh`: bash that `lay.sh` writes into
+each run ahead of the program, with a `# road FOLDER` line and a
+`# carried FOLDER` line among its comments. The machine's setup lays
+it for every account under `/etc/xdg`, and an account may lay its own
+under `~/.config`, which is read first. On a machine with neither
+`lay.sh` ends 69 and lays nothing; a writer whose machine has a run
+road and no file yet writes the account's own. The head of each
 program says its other settings: how long to wait, how many cores to
 ask for, and the repository.
 

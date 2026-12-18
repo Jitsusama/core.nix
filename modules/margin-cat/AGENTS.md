@@ -1564,8 +1564,8 @@ bottom of the screen where it disappears. the yarn ball itself looks too much li
 ball."
 
 At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
-back, bigger than a letter. At 16:33Z: "he holds a letter smaller than the ones that
-are put down which looks like shit". It's drawn over him now, whole.
+back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
+like shit". It's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1603,7 +1603,9 @@ in so many ways, timing, sizing, animation quality. Even his bag changes sizes w
 or off him."
 
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
-- Owed since 2026-12-17: timing, his holds on her beat; sizing, one sit as big as he reads
-  stood; animation quality, his set-off, his halt, and his bag carried down in sight.
+- Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
+- Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
+- Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off,
+  his halt, his bag carried in sight.
 
 [design]: ../../docs/design.md

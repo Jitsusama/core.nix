@@ -1602,9 +1602,18 @@ in
   # square on, at the cat's size and in her shades: a round crown, a blaze
   # down the middle of its brow, a pale muzzle and a dark nose, its ears
   # hanging down to the muzzle either side where the cat's stand in
-  # points, and its tail up beside it. It's stockier than the cat, so its
-  # poses are held to its own sitting. Its glyph is the dog glyph, its
+  # points. It's stockier than the cat, so its poses are held to its own
+  # sit, three quarters round (checks.nix). Its glyph is the dog glyph, its
   # poses sharing it as the cat's share the paw.
+  # Sat, it's on its haunches (Joel, 2026-12-17 23:10Z: "the puppy currently has
+  # way less care and attention than the kitty in so many ways, timing, sizing,
+  # animation quality"): they're out either side of its chest, 21 columns where its
+  # stand square on is 15, its hind paws beside its fore paws and its tail a knob up
+  # on its far haunch. Every sit of its has that body and its top on row 9, facing
+  # or three quarters round, so sat it's as lit as stood and no sit is another
+  # size; it sat on its stand's body, a head on a post, at 81 to 90% of its stand,
+  # its tops on rows 9, 11 and 12. Facing, its head is a row taller in the crown
+  # and a row of chest shows under its chin.
   puppySitting = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1825,7 +1834,7 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyCrouchingC;
   };
-  # Alive while it sits and waits: its tail out to the side (Wag), and its ears
+  # Alive while it sits and waits: its tail swung in and up (Wag), and its ears
   # lifted a row with it (Perked), each puppyWaiting but for that.
   puppyWaitingWag = {
     glyph = nerd "f0a43";
@@ -1853,7 +1862,11 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyNosingB;
   };
-  # Between its trot and its sit: its seat down, its head still along the ledge.
+  # Sat with nothing in its jaws, three quarters round: puppyOffering with its jaws
+  # shut, on its top's row, and so each of its own (Breath, Flicked, Lidded, Shut,
+  # Wag). It was a half-sit three rows lower, its head still along the ledge, and
+  # the puppy by her was held in it as its sit, a smaller dog than the one that
+  # offers a letter.
   puppySettling = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2075,7 +2088,8 @@ in
   # Sat up offering a letter to Joel, for what waits on him (Joel, 2026-12-15 19:39Z:
   # "he just starees at me"): his three-quarter sit, never square on, his head up as he
   # carries, a row down and two columns in over his chest, his jaws a row apart for
-  # the letter. Wag is the same but for his tail, up beside him.
+  # the letter, on the haunches puppySitting has. Wag is the same but for his tail,
+  # swung in and up.
   puppyOffering = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2205,8 +2219,9 @@ in
   };
   # Things of his own to do while he waits (Joel, 2026-12-15 19:39Z: "i want more
   # attention on the dog"), each side on or three quarters round: looking up at her
-  # on the window above, his nose over his eyes; lying with his chin on his forepaws;
-  # and scratching his ear, eyes shut, a hind paw up to it, a row lower in B.
+  # on the window above, his nose over his eyes, his crown a row under his sit's as
+  # his head tips back; lying with his chin on his forepaws; and scratching his ear,
+  # eyes shut, his near haunch down and his far hind paw up to it, a row lower in B.
   puppyLookingUp = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2373,6 +2388,9 @@ in
   # disappearing at a window edge instead of a screen edge"): fallen in from over
   # the screen's top with his legs out and his ear flown up, his legs down for
   # the ground, squashed onto it, and sprung up off it with his fore legs tucked.
+  # Falling he's one size (Joel, 2026-12-17 23:10Z: "sizing, animation quality"):
+  # legs out he was 359 lit and legs down 428, a fifth bigger and his head four
+  # rows higher between two drawings of one fall; they're 385 and 412, a row apart.
   puppyDroppingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2429,7 +2447,7 @@ in
     pixels = animals.puppySpringing;
   };
   # The same four with his pack on, and with his pack and a letter, its top edge ending
-  # at column 10 and at row 21, 17, 21 and 15 in turn; and after each four his gather
+  # at column 10 and at row 19, 18, 21 and 15 in turn; and after each four his gather
   # before the spring, his rump down under his pack as puppySquatting's is, the letter
   # where he stands with it.
   puppyPostingDroppingA = {
@@ -2574,12 +2592,13 @@ in
   };
   # Him sat with his bag, waiting in sight while she climbs where he can't follow yet (a
   # dog that waits sits), and a sit is a dog made taller, not longer: he's puppyOffering
-  # with his jaws shut, its head rows, chest, fore legs and haunch, four columns nearer
+  # with his jaws shut, its head rows, chest, fore legs and haunches, four columns nearer
   # his front so his nose is on column 0. His back is upright, so his bag has come down
-  # off it to stand on the ledge behind him against his back, the same 20 by 12, twelve of
-  # its columns in sight with its flap and clasp, and his tail runs under it, its knob on
-  # the bag's lower far corner. Sitting down is half way: his head a row lower and a
-  # column less far over, the bag half way down. The wag lifts the knob two rows.
+  # off it to stand on the ledge behind him against his back, the same 20 by 12, nine of
+  # its columns in sight past his haunch with its flap's far end, and his tail runs under
+  # it, its knob on the bag's lower far corner. Sitting down is half way: his head a row
+  # lower and a column less far over, the bag half way down. The wag lifts the knob two
+  # rows.
   puppyPostingSittingDown = {
     glyph = nerd "f0a43";
     console = "d";

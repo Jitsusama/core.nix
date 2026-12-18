@@ -505,6 +505,46 @@ carries, and no other checkout's push hears of it. A sentence
 belongs to the entry it was written in, so a folder spelled twice
 says only what the entry that is its road holds.
 
+## A Push the Host Refuses This Machine
+
+A host can refuse a machine by its address, as an owner that lists
+the addresses its repositories answer does a cloud machine. Git's
+push is then refused with the right sign-in, and until 17 December
+the person's steward pushed such a branch by hand from another
+machine.
+
+Where git's own push ends with that refusal
+(`lib/core/exec/machine-refused.ts`), `work push` asks the session's
+node for the act `branch-push` on the machine that made this one
+(`lib/core/review/posting/home/push.ts`). No sign-in crosses. The
+act's one word is the branch's page on its host, and its standard
+input is one line (the head this tree last saw the remote hold, the
+commit pushed, whether it replaces) and then a thin git bundle of
+what the remote lacks, of at most 16,777,216 bytes.
+
+That machine judges the push from what the host says
+(`push-at-home.ts`, run by `scripts/pi-branch-push-at-home.ts`). It
+pushes only to the head branch of the one open pull the account
+signed in there wrote from that same repository: never to a default
+branch, a branch with no open pull, another's pull or a fork's
+branch. A pull the host says is set to merge itself, or stands in a
+merge queue, is refused too: commits pushed to it could reach the
+default branch with nobody reading them. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the push to
+them. A replace goes only where the host's head is the one the
+push named, and git's own lease holds it again at the push. The
+bundle is unpacked in a folder of its own, beside the commits it
+leans on, and no checkout of the person's is touched. Each pass and
+refusal is a line of that machine's `written-for-machines.jsonl`.
+
+The answer says the push went from the person's own machine, and
+the upstream and tracking ref are written as after a push of git's.
+A refusal says the machine, the cause and a way on. A strict
+session asks no act and is told whom to tell. A push asked twice is
+safe: the host holds the commit, and that machine says so. A
+configured road is tried first, as before, and a refusal of any
+other kind stays git's.
+
 ## A Call That Names No Tree
 
 Every action past `tree`, `snapshot`, `trees`, `tidy` and `reclaim`

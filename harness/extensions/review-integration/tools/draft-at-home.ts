@@ -47,7 +47,7 @@ export interface BoundHome {
 }
 
 /** The page of the pull `bound` is, where its host is one this road knows. */
-function pageOf(bound: BoundTarget): string | undefined {
+export function pageOf(bound: BoundTarget): string | undefined {
 	const change = hostedChange(bound);
 	if (change === undefined || change.provider !== GITHUB_PROVIDER_ID) {
 		return undefined;

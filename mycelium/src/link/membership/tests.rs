@@ -276,9 +276,9 @@ fn an_older_hello_takes_no_build() {
 
 #[test]
 fn an_older_hello_answers_no_senses() {
-    // Proves a hello from a build before a room's senses were asked
-    // over a link, which names no `senses`, reads as answering
-    // none, so none is asked of an end that would skip the ask.
+    // Proves a hello from a build before a machine's senses were asked over
+    // a link, which names no `senses`, reads as answering none, so none is
+    // asked of an end that would skip the ask.
     let mut older =
         serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
     let said = older

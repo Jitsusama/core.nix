@@ -183,13 +183,13 @@ impl Piece for Lent {
 impl<S: Store> End<S> {
     /// Answers `asked`, which the other end is too old to carry,
     /// with `why` and what its asker does next ([`older::refusal`]),
-    /// save an ask of what a room senses after the first
-    /// over this link to be told so. That first is answered why,
-    /// which the log says; each after it is held unanswered until the
-    /// link ends or its asker gives up. So this machine's node is
-    /// told once a link, and asks again of the link that opens after,
-    /// the only one that can bring an end that says the word. An ask
-    /// whose asker had gone tells nobody, and so isn't that first.
+    /// save an ask of what a machine senses after the first over this link
+    /// to be told so. That first is answered why, which the log says; each
+    /// after it is held unanswered until the link ends or its asker gives
+    /// up. So this machine's node is told once a link, and asks again of
+    /// the link that opens after, the only one that can bring an end that
+    /// says the word. An ask whose asker had gone tells nobody, and so
+    /// isn't that first.
     ///
     /// Over a link the other machine dialled the asker this end sees
     /// is the link's own ([`carried`]), which waits for as long as its
@@ -298,8 +298,8 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         if let Some(why) = self.asks_no_build_because(&ask.asked) {
-            // Answered as a room that refused it would answer, so a
-            // passing goes on to the next room at once.
+            // Answered as a machine that refused it would answer, so a
+            // passing goes on to the next machine at once.
             let _ = ask.answer.send(Err(why));
             return Ok(());
         }

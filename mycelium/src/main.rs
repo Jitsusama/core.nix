@@ -2499,8 +2499,8 @@ struct Holds {
     /// For `add`: prints its id and leaves it running, unjoined.
     #[arg(long)]
     detached: bool,
-    /// For `end`: how the tree it worked in stands, which its starter's
-    /// orchestrator must say to end it once its starter has ended.
+    /// For `end`: how the tree it worked in stands, which the node reads
+    /// and judges nothing by.
     #[arg(long, value_name = "HOW")]
     tree: Option<Worked>,
     #[command(flatten)]
@@ -2518,10 +2518,9 @@ enum HoldAct {
     /// Names the program its next start runs.
     Again,
     /// Ends it for good, here or on the machine holding it: its program
-    /// is told to end, given ten seconds, then killed. Only the person
-    /// may, or the session's orchestrator on the machine where both run,
-    /// or, once the cell that started it has ended, that cell's
-    /// orchestrator, saying how its tree stands with `--tree`.
+    /// is told to end, given ten seconds, then killed. Only the person,
+    /// the session that runs in it and the cell its node's book names as
+    /// its starter may.
     End,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
@@ -10607,14 +10606,14 @@ fn end_own(socket: &Path) -> io::Result<()> {
 /// Ends the lane held as `id` that this session's cell sprouted on a
 /// machine beside its own, by asking the worker socket its node named to
 /// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is for the hold an
-/// ended starter left, which only a node's own socket judges, so it is
-/// refused here and nothing is asked.
+/// start's starter. What `tree` says of the tree is a word of a node's
+/// own socket alone, which the worker socket's ask has no place for,
+/// so it is refused here and nothing is asked.
 fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
     if tree.is_some() {
         return Err(asked_wrongly_by(
-            "--tree is said of a hold its ended starter left, and a room's session ends \
-             only the lane its own cell sprouted beside: holds ID end, with no --tree",
+            "--tree is a word of a node's own socket alone, and a session on a worker machine \
+             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
         ));
     }
     let ask = serde_json::json!({"EndStarted": {"held": id}});

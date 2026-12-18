@@ -19,6 +19,12 @@ use super::{NO_REALM, asked_by_its_account, says};
 /// The process a case's client is said to be.
 const PID: i32 = 4242;
 
+/// How long a case waits on the node's next line before it fails
+/// rather than hangs: each wait ends the moment the line comes, so
+/// this only bounds a hang, by as long as a machine under load gives
+/// the node's other cases.
+const PATIENCE: Duration = Duration::from_secs(30);
+
 /// What a session that asks as a program is told.
 const NO_SESSION: &str = "skiff says and watches nothing as a program for the account its \
                           sessions run as, so no session says as one: say it under the \
@@ -74,7 +80,7 @@ impl End {
     /// The next line the node says.
     async fn next(&mut self) -> Value {
         let mut line = String::new();
-        let read = tokio::time::timeout(Duration::from_secs(10), self.0.read_line(&mut line));
+        let read = tokio::time::timeout(PATIENCE, self.0.read_line(&mut line));
         read.await
             .expect("the node says a line in time")
             .expect("the node answers, or hangs up");
@@ -191,9 +197,9 @@ async fn a_declared_account_is_refused_any_label_not_its_own_and_any_other_ask()
         "skiff says and watches nothing as backup for account {hub}: its declaration gives \
          that account other labels, run-placer among them; ask under one of those"
     );
-    let wider = "skiff says a declared account's line to peers and groups as an fyi, a finding \
-                 or a question, and this one is a hold, a pivot or for the whole machine: say \
-                 it as one of those three, to a peer or a group";
+    let wider = "skiff says a declared account's line to a peer as an fyi, a finding or a \
+                 question and to a group as an fyi or a finding, and this one is a hold, a \
+                 pivot or for the whole machine: say it as one of those";
     let two = format!(
         "skiff's worker socket answers account {hub} two asks alone, a line under a label its \
          declaration gives it and a watch of what answers one: ask one of those"
@@ -244,6 +250,51 @@ async fn a_declared_account_is_refused_any_label_not_its_own_and_any_other_ask()
         answered["Ok"]["Sent"]["program"], "run-placer",
         "{answered}"
     );
+}
+
+// A question asks an answer of each session that hears it, and one
+// said to a group asks it of every session in that group at once,
+// which no session is let do. A program says under a node's name,
+// so it is held to the same: its question goes to peers by address,
+// and what it says to a group is an fyi or a finding.
+#[tokio::test]
+async fn a_declared_accounts_question_goes_to_peers_by_address_and_to_no_group() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let rows = json!([{"account": hub(), "labels": ["run-placer"]}]);
+    let skiff = declaring(dir.path(), &store, Some(&rows));
+    let before = store.messages_put();
+    let mut placer = End::of_the_hub(&skiff);
+    let to_a_group = "skiff says a declared account's question to peers by address alone, and \
+                      this one names the group #quest/4uhc5q: put it to each peer by address, \
+                      or say it to the group as an fyi or a finding";
+
+    for groups in [
+        json!(["quest.4uhc5q"]),
+        json!(["peer.tern01", "quest.4uhc5q"]),
+    ] {
+        let asked = line(
+            "run-placer",
+            &json!({"intent": "question", "groups": groups}),
+        );
+        let answered = placer.ask(&asked).await;
+        assert_eq!(answered, json!({ "Err": to_a_group }), "asked {asked}");
+    }
+    assert_eq!(store.messages_put(), before, "nothing of either is kept");
+
+    let said = [
+        json!({"intent": "finding", "groups": ["quest.4uhc5q"]}),
+        json!({"intent": "fyi", "groups": ["quest.4uhc5q"]}),
+        json!({"groups": ["quest.4uhc5q"]}),
+        json!({"intent": "question", "groups": ["peer.tern01", "peer.oar001"]}),
+    ];
+    for beside in said {
+        let answered = placer.ask(&line("run-placer", &beside)).await;
+        assert_eq!(
+            answered["Ok"]["Sent"]["program"], "run-placer",
+            "said {beside}: {answered}"
+        );
+    }
 }
 
 // A session's line is said under its own name, which its presence

@@ -27,6 +27,8 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         shaded(expect);
+        sits(expect);
+        drops(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -75,6 +77,39 @@ QtObject {
         expect("his bag is the laid bag's own pixels wherever he has it",
             [bagged.length > 60, bagged.filter(name => !itsOwn(canvas(Drawings.poses[name])))],
             [true, []]);
+    }
+
+    // The puppy sat is one dog (Joel, 2026-12-17 23:10Z: "the puppy currently has way less
+    // care and attention than the kitty in so many ways, timing, sizing, animation
+    // quality"): facing or three quarters round, a letter in his jaws or none, his bag
+    // behind him or laid by, each sit he holds and its blink, wag and ear has its top on
+    // the one row and as much of him lit as when he stands, his bag none of him. He sat
+    // at 81 to 96% of his stand, his tops on three rows.
+    function sits(expect) {
+        const held = /^puppy(Sitting|Waiting|Settling|Offering|(Posting|Bearing)Sat)/;
+        const eased = /(Lidded|Shut|Wag|Cocked|Perked|Flicked)?$/;
+        const sat = Object.keys(Drawings.poses)
+            .filter(name => new RegExp(held.source + eased.source).test(name));
+        const his = name => Drawings.poses[name].map(row => row.replace(/[%&~;:]/g, "."));
+        const top = name => his(name).findIndex(row => /[^.]/.test(row));
+        const lit = name => his(name).join("").replace(/\./g, "").length;
+        const stood = lit("puppyStanding");
+        expect("sat, his every sit is one height and no smaller than he stands",
+            [sat.length, sat.filter(name => top(name) !== 9 || lit(name) < 0.95 * stood
+                || lit(name) > 1.08 * stood)], [25, []]);
+    }
+
+    // Falling he's one dog too (the same words of Joel's): legs out and then legs down for
+    // the ground, with his bag or a letter or neither, he's lit within a twelfth and his
+    // top is a row apart. Legs down he was a fifth bigger, his head four rows higher.
+    function drops(expect) {
+        const his = name => Drawings.poses[name].map(row => row.replace(/[%&~;:]/g, "."));
+        const top = name => his(name).findIndex(row => /[^.]/.test(row));
+        const lit = name => his(name).join("").replace(/\./g, "").length;
+        const falls = ["puppy", "puppyPosting", "puppyBearing"].map(worn => `${worn}Dropping`);
+        expect("falling, he is one size legs out and legs down",
+            falls.filter(fall => Math.abs(top(`${fall}A`) - top(`${fall}B`)) > 1
+                || Math.abs(lit(`${fall}A`) - lit(`${fall}B`)) * 12 > lit(`${fall}A`)), []);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,

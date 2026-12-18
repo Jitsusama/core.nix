@@ -54,6 +54,8 @@ function lay(
 			PATH: process.env.PATH ?? "",
 			HOME: on.state,
 			XDG_STATE_HOME: on.state,
+			// None of this machine's own word of a road.
+			XDG_CONFIG_DIRS: join(on.state, "etc"),
 			GIT_CONFIG_GLOBAL: "/dev/null",
 			HEAD_LANDS_ROAD: on.road,
 			HEAD_LANDS_CARRIED: on.carried,
@@ -131,6 +133,27 @@ describe("a writer's lay of its own head", SLOW, () => {
 		});
 		expect(again.out).toContain("GREEN: ready's yes is written");
 		expect(again.code).toBe(0);
+	});
+
+	it("takes the file a machine's setup laid for every account, and the account's own ahead of it", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const env = { HEAD_LANDS_ROAD: "", HEAD_LANDS_CARRIED: "" };
+		const said = (folder: string, keeps: string): void => {
+			mkdirSync(join(on.state, folder, "head-lands"), { recursive: true });
+			writeFileSync(
+				join(on.state, folder, "head-lands", "machine.sh"),
+				`# road ${on.road}\nexport MACHINE_KEEPS=${keeps}\n`,
+			);
+		};
+		said("etc", "setup");
+		expect((await lay(on, head, { env })).code).toBe(3);
+		expect(runLaid(on, head)).toContain("export MACHINE_KEEPS=setup\n");
+		said(".config", "account");
+		expect((await lay(on, head, { env, again: "2" })).code).toBe(3);
+		expect(
+			readFileSync(join(on.road, "inbox", tagOf(head, "2"), "run.sh"), "utf8"),
+		).toContain("export MACHINE_KEEPS=account\n");
 	});
 
 	it("reads where a run's out came back from the road's word of its end, where no setting says", async () => {

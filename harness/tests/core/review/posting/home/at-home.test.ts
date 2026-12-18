@@ -260,6 +260,36 @@ describe("posting a review another machine sent", () => {
 		expect(posted).toHaveLength(1);
 	});
 
+	it("posts nothing where its record can't be written, since one review a head is read from it", async () => {
+		const { deps, posted, record } = machine();
+		writeFileSync(record, "");
+
+		const ended = await postAtHome(
+			{ ...deps, record: join(record, "under-a-file.jsonl") },
+			[...HOSTS, PAGE],
+			draftWritten(DRAFT),
+		);
+
+		expect(ended).toMatchObject({ code: 1 });
+		expect("why" in ended ? ended.why : "").toContain(
+			"this machine's record of what it posts could not be written, so nothing was posted",
+		);
+		expect(posted).toEqual([]);
+	});
+
+	it("takes its line back where the host took no review, so that head can be asked again", async () => {
+		const { run, record } = machine({ refuses: "gh: Validation Failed" });
+
+		await run();
+
+		const lines = readFileSync(record, "utf8").trim().split("\n");
+		expect(lines.map((line) => JSON.parse(line))).toMatchObject([
+			{ pull: PAGE, head: HEAD, verdict: "approve", on: { by: "list" } },
+			{ pull: PAGE, head: HEAD, undone: true },
+		]);
+		expect(keptIn(record)).toEqual([]);
+	});
+
 	it("reads the person as asked from the host, whatever case it names them in", async () => {
 		const listed = [{ author: "robin", whenAsked: true as const }];
 
