@@ -1663,12 +1663,12 @@ struct Node {
     ways: Option<PathBuf>,
     /// How many seconds a link whose way in turned this machine away
     /// waits before it is dialled once more, and again after each such
-    /// try is refused. Unnamed, as on a person's machine, a refusal
-    /// stands until its record is removed, since each try is a failed
-    /// login someone may see. A machine linking only to machines like
-    /// it, whose keys are let in as each is made, as made machines do
-    /// each other, names it, so a key not let in yet when it first dials
-    /// isn't kept out for good.
+    /// try is refused. Unnamed, as on a person's machine, it is 3600,
+    /// since each try is a failed login someone may see; removing the
+    /// refusal's record dials it sooner. A machine linking only to
+    /// machines like it, whose keys are let in as each is made, as made
+    /// machines do each other, names fewer, so a key not let in when
+    /// it first dials is tried again sooner.
     #[arg(long, value_name = "SECS")]
     refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
