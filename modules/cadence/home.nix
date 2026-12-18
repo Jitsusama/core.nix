@@ -61,7 +61,12 @@
 # (the orchestrator, 29 November, under Joel's word at 19:27: "have them
 # all drinking from a fire hose prevents them from having focus").
 # Each finding stays in findings.jsonl until its owner has said what fixed
-# it, with `cadence owe --done`, and its figure is back two days. It goes
+# it and its figure is back two days. Its owner says so with a reply on
+# the mesh to the line that told it, which the next day's read takes, so
+# a session on another machine can close its own, or with `cadence owe
+# --done` here. One that was no finding is taken back here by cadence's
+# keeper with `cadence owe --withdraw`, which closes it at once as no
+# fix; the day's note says it once. It goes
 # once to the owner `owners` names for it, again once its figure is back
 # with no fix said, and once it's open with its owner not on it, to each holder
 # of its subject's hub in turn, kept as a need, then to the orchestrator

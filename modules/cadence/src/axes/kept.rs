@@ -57,7 +57,9 @@ const COUNTED_AS: [(&str, &str); 5] = [
 /// the four weeks; musts and holes close by their owners' word, not by a
 /// figure, so they aren't fixes here. Nor is a repository's figure,
 /// which the day no longer files and so could never see come back:
-/// code-health's hour judges those (health.rs). A fix that came back is one the day
+/// code-health's hour judges those (health.rs). Nor is a finding closed
+/// with nothing said to have fixed it, one its keeper withdrew or one
+/// filed for a run the day now leaves out. A fix that came back is one the day
 /// reopened, its line counting how often; one written before the day
 /// reopened lines came back when a later line carries its key.
 #[must_use]
@@ -72,6 +74,7 @@ pub fn came_back(ledger: &str, dated: &Dated, often: &Often, now: i64) -> Readin
         .filter(|(_, e)| {
             (!e.open || e.reopened > 0)
                 && e.kind.is_none()
+                && !e.closed_unfixed()
                 && !health::left_to_its_hour(&e.key)
                 && e.last_to > now - WATCHED
         })
@@ -224,6 +227,33 @@ mod tests {
                  to frame, 66 ms then, 39 ms now"
             ),
             "a repository's figure, which the day can't see come back, was counted as a fix"
+        );
+    }
+
+    #[test]
+    fn a_finding_closed_with_no_fix_said_is_no_fix() {
+        let mut withdrawn: serde_json::Value =
+            serde_json::from_str(&entry("withdrawn", NOW - DAY, false, None)).expect("an entry");
+        withdrawn["withdrawn"] = serde_json::json!({"why": "a thin day", "at": NOW - DAY});
+        let mut left: serde_json::Value =
+            serde_json::from_str(&entry("failed:a-run.service", NOW - DAY, false, None))
+                .expect("an entry");
+        left["fixed"] = crate::findings::one_off::LEFT.into();
+        let ledger = [
+            entry(DRAWER, NOW - 3 * DAY, false, None),
+            withdrawn.to_string(),
+            left.to_string(),
+        ]
+        .join("\n");
+        let reading = came_back(&ledger, &dated(), &Often::new(), NOW);
+        assert_eq!(
+            reading.detail.as_deref(),
+            Some(
+                "kept down 1 of 1 · held: a row's details' median time in the launcher, key \
+                 to frame, 66 ms then, 39 ms now"
+            ),
+            "a finding its keeper withdrew, or one filed for a run the day now leaves out, \
+             was counted as a fix"
         );
     }
 

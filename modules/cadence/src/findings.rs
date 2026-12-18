@@ -11,7 +11,10 @@
 //! once each time its owner leaves it, so nothing a day found is lost. A
 //! must a
 //! quest owes, filed with `cadence owe` (owe.rs), is kept here too, and
-//! stays open until its owner says it's done.
+//! stays open until its owner says it's done. An owner says what fixed a
+//! finding with a reply to the line that told it (replied.rs) or with
+//! `cadence owe --done`, and one that was no finding is withdrawn
+//! (withdrawn.rs).
 //!
 //! Long because over half of it is its cases, each a way the ledger is
 //! read, kept, filed, closed, reopened or told, beside the rules they hold.
@@ -25,15 +28,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::day::{self, Day};
 use crate::judge::Finding;
+use crate::mesh::Message;
 use crate::{DAY, holders, write_whole};
 
 pub mod gone;
 pub mod hubs;
 pub mod one_off;
 pub mod order;
+pub mod replied;
 pub mod seats;
 pub mod shown;
 pub mod standing;
+pub mod withdrawn;
 
 /// The ledger's file in cadence's folder. Named here alone, so each
 /// reader takes its name from the module that keeps it.
@@ -146,6 +152,30 @@ pub struct Entry {
     /// other ask, and for one filed before the hour kept it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub most_told: Option<f64>,
+    /// Why and when cadence's keeper withdrew it as no finding, with
+    /// `cadence owe --withdraw`; none for any other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawn: Option<withdrawn::Withdrawn>,
+}
+
+impl Entry {
+    /// Whether `from` may say what fixed it in a reply to `ask`, a
+    /// message of cadence's that asked it: its owner, each it was put
+    /// to, and each the ask went to.
+    #[must_use]
+    pub fn answered_by(&self, from: &str, ask: &Message) -> bool {
+        self.owner.as_deref() == Some(from)
+            || self.put_to.iter().any(|to| to == from)
+            || ask.went_to().any(|to| to == from)
+    }
+
+    /// Whether it closed with nothing said to have fixed it: withdrawn
+    /// as no finding, or filed for a run the day now leaves out. Found
+    /// again, it is no fix that came back.
+    #[must_use]
+    pub fn closed_unfixed(&self) -> bool {
+        self.withdrawn.is_some() || self.fixed.as_deref() == Some(one_off::LEFT)
+    }
 }
 
 /// Whether a count is nought, so a line never reopened stays as it was.
@@ -405,8 +435,11 @@ pub fn lined(key: &str, owners: &BTreeMap<String, String>) -> Option<String> {
 /// with its owner and due a day on, and an open one not found for two
 /// days closes if its owner said what fixed it since it was last found,
 /// and otherwise is marked back and told again, once, to ask for that
-/// word; one found again forgets a fix said before. `known` are the
-/// sessions the mesh knows, whose addresses a unit's name may carry.
+/// word; one found again forgets a fix said before. One withdrawn stays
+/// closed while each day goes on finding it, and opens again, uncounted,
+/// once a day finds it after a day that didn't (withdrawn.rs). `known`
+/// are the sessions the mesh knows, whose addresses a unit's name may
+/// carry.
 pub fn update(
     ledger: &mut Vec<Entry>,
     day: &Day,
@@ -426,9 +459,17 @@ pub fn update(
             .rev()
             .find(|e| e.key == finding.key && e.kind.is_none());
         if let Some(entry) = newest {
+            if withdrawn::holds(entry, day.to) {
+                entry.last.clone_from(&day.date);
+                entry.last_to = day.to;
+                entry.words.clone_from(&finding.words);
+                continue;
+            }
             if !entry.open {
                 entry.open = true;
-                entry.reopened += 1;
+                // Only a fix that didn't hold is counted: one withdrawn,
+                // or closed for a run the day left out, claimed none.
+                entry.reopened += u32::from(!entry.closed_unfixed());
                 entry.due = day.to + DAY;
                 entry.told = None;
                 entry.late = false;
@@ -441,6 +482,7 @@ pub fn update(
             if entry.fixed.take().is_some() {
                 entry.told = None;
             }
+            entry.withdrawn = None;
             entry.back = None;
             entry.last.clone_from(&day.date);
             entry.last_to = day.to;
@@ -476,6 +518,7 @@ pub fn update(
                 said_past: None,
                 shown: shown::Shown::default(),
                 most_told: None,
+                withdrawn: None,
             });
         }
     }
@@ -544,7 +587,10 @@ pub fn fixed(ledger: &mut [Entry], key: &str, says: &str) -> Option<bool> {
 /// What each owner is told today: one message for each, of its open
 /// findings it hasn't been told of, each marked told, so one a typed run
 /// opened is told with the next run that tells. A finding
-/// with no owner goes to `watcher`, when one is given.
+/// with no owner goes to `watcher`, when one is given. Its last sentence
+/// says the reply that closes one before the command, since an owner on
+/// another machine can send the one and can't run the other
+/// (replied.rs).
 pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(String, String)> {
     let answer = watcher.map_or_else(|| "Please say".to_owned(), |w| format!("Please tell {w}"));
     let mut by_owner: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -587,8 +633,10 @@ pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(Str
                  why, taking it in his order of importance, never by a date. Each stays with \
                  its owner while their session takes turns; half a day with none, or no owner, \
                  hands it to its subject's hub. Each closes only once you've said what fixed \
-                 it, with `cadence owe --done <its key> <the change, or why it's expected>` \
-                 on the machine that found it, and its figure is back two days.",
+                 it and its figure is back two days: answer this line on the mesh, re set to \
+                 its id, with the change or why it's expected, naming each key before its \
+                 answer where this line holds more than one; or run `cadence owe --done <its \
+                 key> <the change, or why it's expected>` on the machine that found it.",
                 if words.len() == 1 {
                     "one thing".to_owned()
                 } else {

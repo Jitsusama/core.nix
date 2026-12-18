@@ -3,7 +3,8 @@
 //! them, and writes the note to `day/<date>.txt`, sending it whole into no
 //! session: the orchestrator is sent only the lines its own to act on.
 //! Each finding goes into the ledger (findings.rs), and each owner is
-//! told of its new ones.
+//! told of its new ones; what an owner answered a line of the days
+//! before is taken as its word of the fix (findings/replied.rs).
 //! A program does it, not a session, so the loop costs no model turns.
 //! Long because the day's run and the rerun's hours since, which decide
 //! together what the ledger takes, are read and tested as one.
@@ -22,7 +23,7 @@ use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
 use crate::findings::order::{self, Rank};
-use crate::findings::{gone, hubs, seats};
+use crate::findings::{gone, hubs, replied, seats, withdrawn};
 use crate::gate;
 use crate::health;
 use crate::holders::{self, HeldBy};
@@ -84,6 +85,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     // the lock too, to close the lines filed for runs the day now leaves
     // out.
     let left = left_out(&peeked, &known, now, &held);
+    // The day's lines and the replies to them are read ahead of the lock
+    // as well, by who may answer the findings the ledger held open then;
+    // one opened since was told in no line yet.
+    let (lines, replies) = answered(&mesh, &peeked, now);
     // What the session logs hold is read ahead of the lock too: a log
     // with no work near its end is read far back, which shouldn't hold
     // back the hour. A typed run tells nobody, so it marks nobody told
@@ -103,6 +108,9 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
     close_left_out(&mut ledger, &left);
+    // Heard before the ledger takes the day, so a finding the day finds
+    // again forgets a fix said before it, as it does one said by command.
+    let unheard = hear(&mut ledger, &lines, &replies, now);
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
@@ -143,6 +151,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     } else {
         Vec::new()
     };
+    let taken_back = withdrawn::noted(&mut ledger, &today.date, sending);
     findings::keep(&kept_at, &ledger)?;
     // Kept after the ledger, so a need is never kept for a put the ledger
     // lost; one that can't be kept is said, and the day goes on, since
@@ -158,7 +167,31 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
     let beside = beside_the_findings(flags, unread, &told.order);
     said_beside(&mut note, beside.iter(), put.len());
-    let mut record = serde_json::to_value(&today)?;
+    // Said in the note alone, where cadence's keeper reads the day: a
+    // reply that closed nothing and a withdrawal are neither of them
+    // the orchestrator's to act on.
+    said_beside(&mut note, unheard.iter().chain(&taken_back), 0);
+    keep_day(&days, &today, &judged, &note)?;
+    print!("{note}");
+    let Some(orchestrator) = &told.orchestrator else {
+        return Ok(());
+    };
+    // Findings, so an owner reads them with its next turn rather than
+    // being woken for them, which costs a cold start each.
+    for (to, text) in asks {
+        mesh.send(&message(&to, "finding", text))?;
+    }
+    let beside = beside.iter().map(String::as_str);
+    match orchestrators(&today.date, &late, beside) {
+        Some(text) => mesh.send(&message(orchestrator, "finding", text)),
+        None => Ok(()),
+    }
+}
+
+/// Keeps `today` in `days` as its record, with what was `judged` of it,
+/// and as its `note`.
+fn keep_day(days: &Path, today: &Day, judged: &judge::Judged, note: &str) -> io::Result<()> {
+    let mut record = serde_json::to_value(today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
     if !judged.thin.is_empty() {
@@ -171,20 +204,49 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         &days.join(format!("{}.json", today.date)),
         &serde_json::to_string_pretty(&record)?,
     )?;
-    write_whole(&days.join(format!("{}.txt", today.date)), &note)?;
-    print!("{note}");
-    if let Some(orchestrator) = &told.orchestrator {
-        // Findings, so an owner reads them with its next turn rather than
-        // being woken for them, which costs a cold start each.
-        for (to, text) in asks {
-            mesh.send(&message(&to, "finding", text))?;
-        }
-        let beside = beside.iter().map(String::as_str);
-        if let Some(text) = orchestrators(&today.date, &late, beside) {
-            mesh.send(&message(orchestrator, "finding", text))?;
-        }
+    write_whole(&days.join(format!("{}.txt", today.date)), note)
+}
+
+/// The day's lines of the two weeks before `now`, as the mesh keeps
+/// them, and the replies to them from who may answer the findings
+/// `ledger` holds open (findings/replied.rs); none are read where it
+/// holds no finding a reply may answer.
+fn answered(
+    mesh: &Mesh,
+    ledger: &[findings::Entry],
+    now: i64,
+) -> (Vec<mesh::Message>, Vec<mesh::Message>) {
+    if !replied::any_await(ledger) {
+        return (Vec::new(), Vec::new());
     }
-    Ok(())
+    mesh.asked_and_answered(
+        replied::heard_from(now),
+        crate::FROM,
+        replied::is_line,
+        |lines| replied::senders(ledger, lines),
+    )
+}
+
+/// Takes into `ledger` what each of `replies` to the day's `lines` says
+/// fixed a finding, at the read run at `now`, says in cadence's journal
+/// which findings took a word, and gives back what the day's note says
+/// of each reply that closed nothing.
+fn hear(
+    ledger: &mut [findings::Entry],
+    lines: &[mesh::Message],
+    replies: &[mesh::Message],
+    now: i64,
+) -> Vec<String> {
+    let heard = replied::hear(ledger, lines, replies, now);
+    if !heard.taken.is_empty() {
+        eprintln!(
+            "cadence day: took {} of the ledger's lines as answered on the mesh, each by a \
+             reply to the day's line that told it: {}",
+            heard.taken.len(),
+            heard.taken.join(" ")
+        );
+    }
+    heard.left
 }
 
 /// The day's lines the orchestrator is the one to act on, the late

@@ -38,7 +38,7 @@ mod records;
 mod reviews;
 mod stuck;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -50,7 +50,7 @@ use jiff::tz::TimeZone;
 use terminal_kit::Failure;
 
 use crate::findings;
-use crate::mesh::{Mesh, Message, Presence, Rosters, running};
+use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::paused::Pause;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the open misses the hour last kept (axes/asked.rs).
@@ -880,17 +880,12 @@ fn heard(mesh: &Mesh, ledger: &mut [findings::Entry], now: i64) -> Vec<String> {
         return Vec::new();
     }
     let from = owing::shown::heard_from(ledger, now);
-    let questions: Vec<Message> = mesh
-        .sent_since_by(from, &BTreeSet::from([crate::FROM.to_owned()]))
-        .into_iter()
-        .filter(|question| asked.contains(&question.id))
-        .collect();
-    let senders = owing::shown::senders(ledger, &questions);
-    let replies: Vec<Message> = mesh
-        .sent_since_by(from, &senders)
-        .into_iter()
-        .filter(|reply| reply.re.as_ref().is_some_and(|re| asked.contains(re)))
-        .collect();
+    let (questions, replies) = mesh.asked_and_answered(
+        from,
+        crate::FROM,
+        |question| asked.contains(&question.id),
+        |questions| owing::shown::senders(ledger, questions),
+    );
     owing::shown::hear(ledger, &questions, &replies, now)
 }
 
