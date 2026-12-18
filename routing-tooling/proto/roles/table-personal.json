@@ -1,0 +1,6 @@
+{"default": "anthropic/claude-opus-5-5:high",
+ "roles": {
+  "build":  ["anthropic/claude-fable-5-2:high", "anthropic/claude-opus-5-5:high"],
+  "find":   ["nowhere/gpt-6.3-astra:high", "anthropic/claude-opus-5-5:high"],
+  "config": ["anthropic/claude-opus-5-5:medium"],
+  "list":   ["nowhere/claude-fable-9:medium"]}}
