@@ -414,12 +414,16 @@ describe("an order that stands, once refused", () => {
 	});
 
 	it("writes a reason again where another came between", async () => {
-		// A lease only a taking up meets: one that counts while a run is
-		// under way, which a look at an idle session doesn't ask of.
+		// A lease only a taking up meets: taken between each look and the
+		// taking up it leads to, which is every odd ask from the first.
 		const lease = { back: false };
 		const store = { full: true };
+		let asks = 0;
 		const one = session({
-			holds: async (ended) => (lease.back && !ended ? LEASE : one.at.holds),
+			holds: async () => {
+				asks += 1;
+				return lease.back && asks % 2 === 1 ? LEASE : one.at.holds;
+			},
 			carry: async () => {
 				if (store.full) throw new Error("the store is full.");
 			},
@@ -437,9 +441,14 @@ describe("an order that stands, once refused", () => {
 
 	it("writes again a refusal whose writing failed", async () => {
 		const writes = { fail: true };
+		let asks = 0;
 		const one = session({
-			// Met by a taking up alone, so a look takes the order up again.
-			holds: async (ended) => (ended ? undefined : LEASE),
+			// Met by a taking up alone, every odd ask from the first, so a
+			// look takes the order up again.
+			holds: async () => {
+				asks += 1;
+				return asks % 2 === 1 ? LEASE : undefined;
+			},
 			refuse: async (why) => {
 				if (writes.fail) throw new Error("the handover can't be written.");
 				one.refused.push(why);
