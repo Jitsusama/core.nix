@@ -258,7 +258,13 @@ in
       launchd.agents.git-upkeep-unkept = {
         enable = true;
         config = {
+          # Five minutes at most, for a read of seconds: a reader that
+          # hung, as on a pipe laid where the log lies, would keep
+          # launchd from starting the next morning's.
           ProgramArguments = [
+            "${pkgs.coreutils}/bin/timeout"
+            "--kill-after=30s"
+            "5m"
             (lib.getExe unkept)
             "${config.home.homeDirectory}/Library/Logs/git-upkeep.log"
             "${saysUnkept}/libexec/git-upkeep"
