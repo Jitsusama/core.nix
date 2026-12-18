@@ -50,6 +50,8 @@ pub mod takes;
 mod takes_input;
 #[cfg(test)]
 mod takes_word;
+#[cfg(test)]
+mod told_asker;
 pub mod typed_within;
 #[cfg(test)]
 mod typed_within_row;
