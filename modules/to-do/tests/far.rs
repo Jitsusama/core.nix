@@ -488,11 +488,12 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
 // His clear on a to-do a session elsewhere says is written beside the
 // book at the act, in a file of the acts' own, so a daemon started
 // after tells that row cleared from the first: a row he cleared never
-// comes back with a start.
+// comes back with a start. Its session is told through the node that
+// he cleared it, by an answer that is no done.
 #[test]
 fn one_he_cleared_is_told_cleared_still_by_a_daemon_started_after() {
     let dir = tempfile::tempdir().unwrap().keep();
-    let says = node(&dir.join("node.sock"));
+    let (says, steers) = node_steering(&dir.join("node.sock"));
     let more = json!({"done": "person", "ready": true, "said": 1});
     says.send(elsewhere(&json!([said("kept", &more)])))
         .expect("the stand-in node runs");
@@ -517,6 +518,15 @@ fn one_he_cleared_is_told_cleared_still_by_a_daemon_started_after() {
         (&kept["cleared"][0]["key"], &kept["cleared"][0]["of"]),
         (&json!("QEST-F:kept"), &json!("SKIFF1/s-skiff")),
         "and is on the disk by the time its row is told cleared: {cleared}"
+    );
+    // Past the patience the daemon gives the node for one send.
+    let steer = steers.recv_timeout(Duration::from_secs(90));
+    let steer = steer.unwrap_or_default();
+    let steer = &steer["steer"];
+    assert_eq!(
+        (&steer["want"], &steer["value"], &steer["from"]),
+        (&json!(key), &json!("cleared"), &json!("joel")),
+        "and the node is asked to steer its session with his clear, not done"
     );
     drop((client, first, says));
 

@@ -15,6 +15,7 @@ mod back;
 mod clear;
 mod drawn;
 mod owed;
+mod owner;
 mod passed;
 mod said;
 mod turned;
@@ -69,6 +70,14 @@ fn afar_as(says: Sayer) -> Afar {
 /// The same, the far one by SKIFF's first saying of it.
 fn afar() -> Afar {
     afar_as(saying(SKIFF, 1))
+}
+
+/// The same once the session that says the far one has ended.
+fn ended() -> Afar {
+    afar_as(Sayer {
+        gone: true,
+        ..saying(SKIFF, 1)
+    })
 }
 
 /// A to-do's record as it is told before it is marked, with its two
@@ -162,15 +171,16 @@ fn filed(path: &Path) -> Settled {
 /// The three to-dos' records as `acts` tells them, with his word in
 /// `file`, by key.
 fn told_with(acts: &Acts, file: &Settled) -> BTreeMap<String, Value> {
-    let afar = afar();
-    let mut told = records(
-        &both(),
-        &BTreeMap::new(),
-        &[],
-        &acts.word(file, &afar),
-        None,
-    );
-    acts.tell(&mut told, &afar);
+    told_of(acts, &both(), file, &afar())
+}
+
+/// The records of `todos` as `acts` tells them, with his word in
+/// `file` and `afar` saying which of them sessions elsewhere say, by
+/// key.
+fn told_of(acts: &Acts, todos: &[ToDo], file: &Settled, afar: &Afar) -> BTreeMap<String, Value> {
+    let word = acts.word(file, afar);
+    let mut told = records(todos, &BTreeMap::new(), &[], &word, None);
+    acts.tell(&mut told, afar);
     let keyed = |record: Value| {
         (
             record["key"].as_str().unwrap_or_default().to_owned(),

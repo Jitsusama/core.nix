@@ -57,6 +57,7 @@ use crate::owed::Done;
 use crate::sends::{self, Sends};
 use crate::settle::{CLEARED, Saying, field_of, settle};
 use crate::stream::{SAID, Settled, done_word, said};
+use crate::tells::Tells;
 
 /// What wakes the daemon's loop to tell the shell again.
 pub type Wake = Box<dyn Fn() + Send + Sync>;
@@ -145,6 +146,8 @@ pub struct Acts {
     /// What tells a far to-do's session that the launcher drew its
     /// row, where the daemon follows a node.
     lays: OnceLock<Arc<Lays>>,
+    /// What tells a to-do's owner that he cleared it (acts/owner.rs).
+    tells: OnceLock<Arc<Tells>>,
     /// Which session has each hypha loaded, as last given
     /// (acts/passed.rs): a done isn't laid to rest while one does.
     holds: Mutex<Holds>,
@@ -264,6 +267,7 @@ impl Acts {
             journal: Mutex::default(),
             sends: OnceLock::new(),
             lays: OnceLock::new(),
+            tells: OnceLock::new(),
             holds: Mutex::default(),
             turned: Mutex::default(),
             wake,
@@ -768,6 +772,7 @@ fn now_ms() -> u64 {
 
 mod back;
 mod clear;
+mod owner;
 mod passed;
 mod turned;
 pub use passed::Holds;
