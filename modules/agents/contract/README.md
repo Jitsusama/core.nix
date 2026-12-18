@@ -2184,6 +2184,13 @@ finds itself doing one of those asks for the row instead.
   wants of him, its talks, its landings and the starts that stopped.
   Now's and For You's rows are made of it, an ask is answered through
   it, and Talk, Go To and a carry read their session from it. It stays.
+  A want's record there says `unanswered: true`, on itself or on a
+  thing it says beside it (`also`), only where the want is the mark a
+  session leaves once its approval's panel went unanswered and was
+  taken back: an approval that says so and says no ask. The daemon
+  judges that record's `rings` by it, false where the asks kept show
+  the panel reached here before the mark (`wants/unanswered.rs`). The
+  shell reads the field nowhere yet.
   The older top level, `agents-top`, and its summary, `summary:agents`,
   are served no longer: Carried is a place of its own, a name a
   `mycelium:` link gives is asked by `named`, the stop on starts is
