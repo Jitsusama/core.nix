@@ -87,9 +87,7 @@ describe("a want the node refuses for now", () => {
 		const { peer, call } = cell(
 			{
 				waits: [
-					holding(
-						record({ state: "refused", told: [], why: "no such field" }),
-					),
+					holding(record({ state: "refused", told: [], why: "no such field" })),
 				],
 			},
 			{},

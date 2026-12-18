@@ -12,7 +12,10 @@ import {
 } from "../../../lib/mesh/sensed.ts";
 
 const UNIT = "mail/tern/inbox";
-const WANT = { id: "sense@2026-12-18T04:00:00.000Z", said: `${UNIT} on=latest` };
+const WANT = {
+	id: "sense@2026-12-18T04:00:00.000Z",
+	said: `${UNIT} on=latest`,
+};
 
 /** A tray record of the want as the node prints it, with `over` laid on. */
 const line = (over: Record<string, unknown>): string =>
@@ -26,7 +29,9 @@ describe("a refusal the node says can pass", () => {
 	it("is read as shut where the node says so of a refused want", () => {
 		const refused = { state: "refused", why: "not open here", told: [] };
 
-		expect(sensedFrom(line({ ...refused, shut: true }))?.shut).toBe(true);
+		expect(sensedFrom(line({ ...refused, shut: true }))).toMatchObject({
+			shut: true,
+		});
 		expect(sensedFrom(line(refused))).not.toHaveProperty("shut");
 		expect(
 			sensedFrom(line({ ...refused, shut: "yes" })),
