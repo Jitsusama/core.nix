@@ -485,7 +485,10 @@ class Unwritten extends Error {}
 /**
  * Writes what `plan` says goes as the session's parts, an earlier
  * carry's taken out first, naming in `plan.stayed` each file that
- * can't be read or isn't what the walk found.
+ * can't be read or isn't what the walk found. Parts named as no
+ * carry's are, a pass ahead's, leave a carry's where they lie: a
+ * carry ordered while a pass still packs writes its own meanwhile,
+ * which its done file names.
  */
 export async function written(
 	names: Names,
@@ -493,7 +496,7 @@ export async function written(
 	scratch: string,
 	held: Limits,
 ): Promise<Wrote> {
-	await ownTakenOut(names);
+	if (names.part === undefined) await ownTakenOut(names);
 	const root = await realpath(scratch);
 	// By the disk's own name for it, which a part is asked of as it opens.
 	const folder = join(root, BULK, names.machine);

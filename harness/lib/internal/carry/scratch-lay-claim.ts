@@ -66,6 +66,21 @@ setInterval(() => {
 }, workerData.every);
 `;
 
+/**
+ * Keeps the file at `claim` fresh every `everyMs`, on a thread of
+ * its own, until what it answers is called: for a claim here, and
+ * for the hold on a session's passes ahead (scratch-ahead-held.ts),
+ * which is told by its time as a claim is.
+ */
+export function freshened(claim: string, everyMs: number = EVERY_MS) {
+	const freshens = new Worker(FRESHENS, {
+		eval: true,
+		workerData: { claim, every: everyMs },
+	});
+	freshens.unref();
+	return () => void freshens.terminate();
+}
+
 /** Where the claim on laying `session`'s scratch lies, under `scratch`. */
 export function claimOf(scratch: string, session: string): string {
 	return join(scratch, "arrivals", `${session}.laying`);
@@ -150,13 +165,9 @@ export async function layingClaimed(
 		if (freshAt(claim, staleMs) === false) takenOver(claim, staleMs);
 		else await later(at.pauseMs ?? PAUSE_MS);
 	}
-	const freshens = new Worker(FRESHENS, {
-		eval: true,
-		workerData: { claim, every: at.everyMs ?? EVERY_MS },
-	});
-	freshens.unref();
+	const stop = freshened(claim, at.everyMs);
 	return () => {
-		void freshens.terminate();
+		stop();
 		try {
 			if (readFileSync(claim, "utf8") === mine) unlinkSync(claim);
 		} catch {

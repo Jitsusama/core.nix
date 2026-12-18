@@ -24,6 +24,11 @@
  * taken away (scratch-ahead-laid.ts's `passesDropped`), and its one
  * line says whether anything of them stood.
  *
+ * An ask refused because another process holds the session's
+ * passes (scratch-ahead-held.ts) says `held` on its failed line,
+ * on either machine: asked again once that process has ended, it is
+ * answered, where any other failure would fail the same way again.
+ *
  * A session's trees go by a road of their own, and hang on the
  * same two asks ({@link TreesAhead}): what they are named as is
  * written in the ahead file beside the pass, and they are cut from
@@ -186,6 +191,9 @@ interface Answer {
 	readonly code: number;
 }
 
+/** What a failed line says beside its why where another process held the passes. */
+const HELD = { held: true };
+
 /** A failed line saying `why`, and the exit that goes with it. */
 function failed(why: string, more: object = {}): Answer {
 	return { line: { kind: "failed", why, ...more }, code: 1 };
@@ -202,7 +210,14 @@ async function sent(
 	// A machine that lays a pass lays a hidden name below the top.
 	const passing = { scratch, quest, session, machine, to, hiddenGoes: true };
 	if (asked.landed !== undefined) {
-		if (!passLanded(passing, asked.landed)) {
+		const kept = passLanded(passing, asked.landed);
+		if (kept === "held") {
+			return failed(
+				`Pass ${asked.landed} of ${session}'s wasn't kept as landed: ${HELD_BY_ANOTHER}.`,
+				HELD,
+			);
+		}
+		if (!kept) {
 			return failed(
 				`Pass ${asked.landed} is none this machine sent ${to} of ${session}'s scratch.`,
 			);
@@ -216,8 +231,9 @@ async function sent(
 		...(trees === undefined ? {} : { trees }),
 	});
 	if ("not" in passed) {
+		const why = `No pass of ${session}'s scratch was written: ${passed.not}.`;
 		return passed.failed
-			? failed(`No pass of ${session}'s scratch was written: ${passed.not}.`)
+			? failed(why, passed.held ? HELD : {})
 			: { line: { kind: "ahead", session, not: passed.not }, code: 0 };
 	}
 	if ("stands" in passed) {
@@ -260,6 +276,7 @@ async function dropped(
 	if (letGo === undefined) {
 		return failed(
 			`Nothing of ${session}'s passes was taken away: ${HELD_BY_ANOTHER}.`,
+			HELD,
 		);
 	}
 	try {
@@ -323,7 +340,8 @@ async function laid(
 	try {
 		const pass = letGo === undefined ? UNHELD : laidHeld(laying);
 		if ("not" in pass) {
-			const next = pass.wholeNext ? { wholeNext: true } : {};
+			const whole = pass.wholeNext ? { wholeNext: true } : {};
+			const next = letGo === undefined ? HELD : whole;
 			return failed(
 				`Pass ${said.pass} of ${session}'s wasn't laid: ${pass.not}.`,
 				next,

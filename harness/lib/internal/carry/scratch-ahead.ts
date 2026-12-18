@@ -30,12 +30,28 @@
  * never landed is not built on: whoever asks a pass says which
  * stands at the landing, and what later passes sent goes again. A
  * path told gone in a pass that never landed is told again, so the
- * folder at the landing never keeps a file its scratch has lost.
+ * folder at the landing never keeps a file its scratch has lost. A
+ * file written while it was packed may lie in its part all the
+ * same, so it is kept as one the landing may hold, and told gone
+ * once the scratch has lost it.
  *
  * A pass says no sum of the whole: a session's files change under
  * it. The sum that counts is the one a carry's done file says, from
  * its last walk with the session's jobs stopped
  * (scratch-counted.ts), which the arrival counts its folder against.
+ *
+ * What it doesn't do: hold where machines run two harnesses. The
+ * last pass crosses under the name a scratch packed whole does, so
+ * an arrival from before passes lays what changed as the scratch
+ * and says it laid one; only the landing's word, read as the carry
+ * is ordered (arrival-takes.ts's `scratchAhead`), keeps one from
+ * being sent there, and a `pi-carry` put back between that word
+ * and the arrival is not seen. And a pi started before passes
+ * names `bulk/` as staying and needed once parts of a pass or a
+ * folder one was laid in lie in its scratch (scratch-bulk.ts). So
+ * a node asks passes only where every machine and every running
+ * pi holds a harness that knows them, and a harness put back
+ * leaves the folders and the state its passes wrote for a hand.
  */
 
 import type { BigIntStats } from "node:fs";
@@ -55,6 +71,9 @@ const GONE_BYTES_MOST = 1024 * 1024;
 
 /** The most bytes of a path a pass names as gone. */
 const PATH_MOST = 4096;
+
+/** The highest number a pass bears, as the word that names one holds it. */
+export const PASS_MOST = 999_999_999;
 
 /** What a pass's name in the handover ends with, after its session. */
 const AHEAD_ENDS = ".ahead.json";
@@ -189,6 +208,7 @@ export function aheadNamedIn(
 	if (!isCount(pass, 1) || !isCount(after, 0) || after >= pass) {
 		return `${file} numbers its pass as no pass is numbered`;
 	}
+	if (pass > PASS_MOST) return `${file} numbers its pass past any a pass bears`;
 	if (typeof to !== "string" || !MACHINE.test(to)) {
 		return `${file} names no machine it is for`;
 	}
@@ -201,7 +221,13 @@ export function aheadNamedIn(
 	const named = (n: number) => aheadPartOf(session, pass, n);
 	const parts = partsListed(scratch.parts, named, file) ?? [];
 	if (typeof parts === "string") return parts;
-	if (ahead.bare === undefined) return { pass, after, to, gone, parts };
+	if (ahead.bare === undefined) {
+		// One that holds the scratch whole empties the folder it is laid in.
+		if (after === 0 && parts.length === 0) {
+			return `${file} says it holds the scratch whole and names no part of it`;
+		}
+		return { pass, after, to, gone, parts };
+	}
 	const nothing = parts.length === 0 && gone.length === 0 && after === 0;
 	if (ahead.bare !== true || !nothing) {
 		return `${file} says it holds nothing of the scratch as no pass says it`;
@@ -268,6 +294,11 @@ export interface Sent {
 	readonly files: ReadonlyMap<string, SentFile>;
 	/** Each path told gone, with the pass that told it. */
 	readonly gone: ReadonlyMap<string, number>;
+	/**
+	 * Set where the last pass held nothing of the scratch and named
+	 * its session's trees alone: none a later pass builds on.
+	 */
+	readonly bare?: true;
 }
 
 /** What a pass is to send. */
@@ -339,9 +370,12 @@ export function landedAt(sent: Sent, pass: number): Sent {
  * after `sent`: each file that went as the walk found it, but for
  * those in `unsent`, which its packing left out and the next pass
  * sends; each it named gone, with this pass; and of what was kept
- * before, the files that still stand unchanged. A pass that sent
- * the scratch whole keeps nothing from before, and is the one
- * later passes build on.
+ * before, the files that still stand unchanged. A file left out
+ * is kept with no signature, whether a pass sent it before or not:
+ * its part may hold it as it was being written, so the landing may
+ * hold it, and a later pass names it gone once the walk no longer
+ * finds it. A pass that sent the scratch whole keeps nothing from
+ * before, and is the one later passes build on.
  */
 export function sentAfter(
 	sent: Sent | undefined,
@@ -362,6 +396,9 @@ export function sentAfter(
 		} else if (was !== undefined) {
 			// The landing may hold it as an earlier pass sent it.
 			files.set(path, { ...was, signature: "" });
+		} else if (found.signature !== A_FOLDER) {
+			// The landing may hold it as this pass's part does.
+			files.set(path, { ...found, signature: "", pass });
 		}
 	}
 	const gone = new Map(changed.gone.map((path) => [path, pass]));
@@ -380,7 +417,9 @@ export function sentWritten(sent: Sent): string {
 	]);
 	const { to, pass, base, landed } = sent;
 	const gone = [...sent.gone];
-	return `${JSON.stringify({ to, pass, base, landed, files, gone })}\n`;
+	const bare = sent.bare ? { bare: true } : {};
+	const kept = { to, pass, base, landed, files, gone, ...bare };
+	return `${JSON.stringify(kept)}\n`;
 }
 
 /**
@@ -425,7 +464,8 @@ export function sentRead(
 		if (typeof path !== "string" || !isCount(pass, 1)) return undefined;
 		gone.set(path, pass);
 	}
-	return { to, pass: last, base, landed, files, gone };
+	const kept = { to, pass: last, base, landed, files, gone };
+	return read.bare === true ? { ...kept, bare: true } : kept;
 }
 
 /**
