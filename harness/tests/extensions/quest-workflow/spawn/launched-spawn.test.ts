@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	decideHolder,
 	decideSpawn,
 	decideStart,
 	handToHost,
@@ -13,6 +14,7 @@ import {
 	SPAWN_HOSTED,
 	SPAWN_STAYS,
 	STAYED_VARIABLE,
+	type StartFacts,
 	settleLaunchedSpawn,
 } from "../../../../extensions/quest-workflow/starts/launched-spawn.ts";
 import {
@@ -510,6 +512,115 @@ describe("deciding the launcher's own start headless", () => {
 			"opening work-attended",
 			expect.stringContaining("too many conversations"),
 		]);
+	});
+});
+
+describe("a start on a hypha a session holds", () => {
+	const HELD = {
+		address: "ABCDEF",
+		machine: "kestrel",
+		session: "sess-there",
+		state: "parked",
+	} as const;
+
+	/** Decide the start under `setting`, the hypha held as `holder` says. */
+	async function started(
+		setting: "off" | "attended",
+		holder: StartFacts["holder"],
+	) {
+		const start = launchedStart(["--start"], envOf(), root);
+		if (!start) throw new Error("the launcher's start wasn't recognised");
+		const lines: string[] = [];
+		const code = await decideStart(
+			start,
+			{
+				setting: async () => ({ setting }),
+				agent: async () => "pi",
+				env: envOf(),
+				call: opening(randomUUID()),
+				...(holder ? { holder } : {}),
+			},
+			(line) => lines.push(line),
+			join(root, "state"),
+		);
+		return { code, lines };
+	}
+
+	it.each(["off", "attended"] as const)(
+		"says who holds it and opens nothing, with startHost %s",
+		async (setting) => {
+			const asked: string[] = [];
+
+			expect(
+				await started(setting, async (hypha) => {
+					asked.push(hypha);
+					return HELD;
+				}),
+			).toEqual({
+				code: 0,
+				lines: ["held ABCDEF kestrel sess-there parked"],
+			});
+			expect(asked).toEqual([QUEST]);
+			expect(sent, "no host is asked anything").toEqual([]);
+			expect(
+				readFileSync(join(root, "state", "launched-spawns.log"), "utf8"),
+			).toMatch(
+				new RegExp(
+					`start for ${QUEST} opened nothing: session sess-there on kestrel holds the hypha, parked \\(headless, \\d+ ms\\)`,
+				),
+			);
+		},
+	);
+
+	it("goes on as ever where no session holds it, and where who holds it can't be read", async () => {
+		const open = ["opening work-attended", expect.stringMatching(/^hosted /)];
+
+		expect(await started("attended", async () => undefined)).toEqual({
+			code: SPAWN_HOSTED,
+			lines: open,
+		});
+		expect(
+			await started("attended", () => Promise.reject(new Error("unreadable"))),
+		).toEqual({ code: SPAWN_HOSTED, lines: open });
+		expect(await started("off", async () => undefined)).toEqual({
+			code: SPAWN_STAYS,
+			lines: [],
+		});
+	});
+});
+
+describe("asking only who holds a hypha", () => {
+	/** Ask in `env`, the hypha held as `holder` says. */
+	async function asked(
+		env: Record<string, string>,
+		holder: NonNullable<StartFacts["holder"]>,
+	) {
+		const lines: string[] = [];
+		const code = await decideHolder(env, holder, (line) => lines.push(line));
+		return { code, lines };
+	}
+
+	it("says who holds it and answers 0", async () => {
+		expect(
+			await asked(envOf(), async () => ({
+				address: "-",
+				machine: "skiff",
+				session: "sess-here",
+				state: "live",
+			})),
+		).toEqual({ code: 0, lines: ["held - skiff sess-here live"] });
+	});
+
+	it("says nothing and answers stays where nobody holds it, it can't be read or no hypha is named", async () => {
+		const nothing = { code: SPAWN_STAYS, lines: [] };
+
+		expect(await asked(envOf(), async () => undefined)).toEqual(nothing);
+		expect(
+			await asked(envOf(), () => Promise.reject(new Error("unreadable"))),
+		).toEqual(nothing);
+		expect(
+			await asked({}, () => Promise.reject(new Error("asked of no hypha"))),
+		).toEqual(nothing);
 	});
 });
 

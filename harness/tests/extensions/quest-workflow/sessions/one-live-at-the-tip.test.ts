@@ -6,9 +6,9 @@
 import { hostname } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachCurrentSession } from "../../../../extensions/quest-workflow/lifecycle.ts";
+import { presentCells } from "../../../../extensions/quest-workflow/sessions/at-the-tip.ts";
 import {
 	extend,
-	presentCells,
 	secondAtTip,
 	secondStarted,
 } from "../../../../extensions/quest-workflow/sessions/one-at-the-tip.ts";

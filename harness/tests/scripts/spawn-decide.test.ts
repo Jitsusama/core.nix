@@ -7,6 +7,9 @@
  * off, and saying why when its host isn't listening.
  * Where a host takes it is handToHost's, in the extension's own tests, and
  * E14's on a real host.
+ * A start on a hypha a session holds opens nothing and says who holds
+ * it, whatever startHost says, and `--holder` says only that; with no
+ * session holding it, both go on as they did.
  */
 
 import { execFile } from "node:child_process";
@@ -19,12 +22,19 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SPAWN_STAYS } from "../../extensions/quest-workflow/starts/launched-spawn.ts";
+import { ownerNow } from "../../lib/core/process/index.ts";
 import { leaveFirstWords } from "../../lib/internal/quest/sessions/first-words.ts";
+import { currentProcessIdentity } from "../../lib/internal/quest/sessions/process-liveness.ts";
+import { createPresences, type Presence } from "../../lib/mesh/presence.ts";
 import { socketNamesEnv } from "../host/service/support/socket-names-env.ts";
+import {
+	type MarkingNode,
+	markingNode,
+} from "../lib/mesh/support/marking-node.ts";
 
 const SCRIPT = join(
 	import.meta.dirname,
@@ -81,6 +91,7 @@ function decideWith(
 					XDG_CONFIG_HOME: join(root, "config"),
 					XDG_STATE_HOME: join(root, "state"),
 					XDG_RUNTIME_DIR: runtime,
+					PI_QUESTS_ROOT: join(root, "quests"),
 					MYCELIUM_REALM: "work",
 					PI_HOME_REALM: "work",
 					...socketNamesEnv(),
@@ -190,4 +201,160 @@ it("stays, saying why, with its words still waiting, when spawnHost's host isn't
 			"utf8",
 		),
 	).toMatch(/stayed in its window: .* \(headless, \d+ ms\)/);
+});
+
+describe("a hypha a session holds", () => {
+	/** This machine, as the decider names it where no node recorded a name. */
+	const HERE = hostname().split(".")[0];
+	/** What the start says while startHost's host isn't listening. */
+	const NOBODY_LISTENS =
+		/^quest-workflow\.startHost is attended, but no work-attended host is listening[^\n]*\n$/;
+	const env = { QUEST_WORKFLOW_AUTOLOAD_ID: QUEST };
+	let node: MarkingNode | undefined;
+
+	afterEach(async () => {
+		await node?.close();
+		node = undefined;
+	});
+
+	/** Record `session` at the hypha's tip, run by the process `start` names. */
+	function recorded(session: string, startToken?: string): void {
+		const own = currentProcessIdentity();
+		if (!own) throw new Error("this process can't be probed");
+		const process = { ...own, ...(startToken ? { startToken } : {}) };
+		// A start no process has names no boot or ticks to tell it by either.
+		if (startToken) {
+			delete process.bootToken;
+			delete process.startTicks;
+		}
+		mkdirSync(join(root, "quests", QUEST), { recursive: true });
+		writeFileSync(
+			join(root, "quests", QUEST, "README.md"),
+			[
+				"---",
+				`id: ${QUEST}`,
+				"kind: quest",
+				"parent: null",
+				"status: active",
+				"priority: driving",
+				"rank: 1",
+				"started: 2026-11-12",
+				"updated: 2026-11-12",
+				"sessions:",
+				`  - id: ${session}`,
+				"    status: active",
+				"    process:",
+				`      hostId: ${process.hostId}`,
+				`      pid: ${process.pid}`,
+				`      startToken: ${process.startToken}`,
+				...(process.bootToken ? [`      bootToken: ${process.bootToken}`] : []),
+				...(process.startTicks === undefined
+					? []
+					: [`      startTicks: ${process.startTicks}`]),
+				"---",
+				"# Decide",
+				"",
+			].join("\n"),
+		);
+	}
+
+	/** Lay `session`'s presence on the hypha where the decider reads presences. */
+	function present(session: string, over: Partial<Presence>): void {
+		const presences = createPresences(
+			join(packageDir("state"), "mesh-workflow", "presence"),
+		);
+		presences.publish({
+			session,
+			addresses: ["DECIDE"],
+			groups: [],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			at: new Date().toISOString(),
+			quest: QUEST,
+			...over,
+		});
+		presences.settle();
+	}
+
+	/**
+	 * A node that holds each session in the state `held` names, answering
+	 * each ask of its daemon interface under the ask's own id.
+	 */
+	async function nodeHolding(held: Record<string, string>): Promise<void> {
+		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+		node = await markingNode(join(runtime, "mycelium", "work.sock"), (asked) =>
+			JSON.stringify({
+				id: asked.id,
+				records: Object.entries(held).map(([id, state]) => ({ id, state })),
+			}),
+		);
+	}
+
+	it("opens nothing and says the live session its record names here, whatever startHost says", async () => {
+		recorded("sess-there");
+		const held = { code: 0, out: `held - ${HERE} sess-there live\n` };
+
+		expect(await decideWith(["--start"], env), "startHost off").toEqual(held);
+		configure({ startHost: "attended" });
+		expect(await decideWith(["--start"], env), "startHost attended").toEqual(
+			held,
+		);
+		expect(await decideWith(["--holder"], env), "asked only who").toEqual(held);
+	});
+
+	it("says a session running here by the address its presence signs with", async () => {
+		present("sess-there", { owner: await ownerNow() });
+
+		expect(await decideWith(["--holder"], env)).toEqual({
+			code: 0,
+			out: `held DECIDE ${HERE} sess-there live\n`,
+		});
+	});
+
+	it("says a session on another machine by its presence, running or parked", async () => {
+		configure({ startHost: "attended" });
+		await nodeHolding({ "sess-far": "idle", "sess-rests": "ended" });
+
+		present("sess-far", { machine: "kestrel" });
+		expect(await decideWith(["--start"], env)).toEqual({
+			code: 0,
+			out: "held DECIDE kestrel sess-far live\n",
+		});
+
+		present("sess-far", { machine: "kestrel", ended: "2026-11-12T00:00:00Z" });
+		present("sess-rests", { machine: "osprey", state: "parked" });
+		expect(await decideWith(["--start"], env)).toEqual({
+			code: 0,
+			out: "held DECIDE osprey sess-rests parked\n",
+		});
+	});
+
+	it("goes on as it did where the only session ended or can't be told", async () => {
+		// A record whose process is gone, a presence that says it ended, and
+		// one on a machine no node here answers for.
+		recorded("sess-ended", "a start no process here has");
+		present("sess-ended", { ended: "2026-11-12T00:00:00Z" });
+		present("sess-far", { machine: "kestrel" });
+
+		expect(await decideWith(["--holder"], env)).toEqual({
+			code: SPAWN_STAYS,
+			out: "",
+		});
+		expect(await decideWith(["--start"], env)).toEqual({
+			code: SPAWN_STAYS,
+			out: "",
+		});
+		configure({ startHost: "attended" });
+		const { code, out } = await decideWith(["--start"], env);
+		expect(code).toBe(SPAWN_STAYS);
+		expect(out).toMatch(NOBODY_LISTENS);
+	});
+
+	it("says nothing and stays for --holder where no hypha is named or none holds it", async () => {
+		const nothing = { code: SPAWN_STAYS, out: "" };
+
+		expect(await decideWith(["--holder"], {})).toEqual(nothing);
+		expect(await decideWith(["--holder"], env)).toEqual(nothing);
+	});
 });

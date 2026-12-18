@@ -37,6 +37,11 @@
  * sessions move only by his choice: with it on, the start opens in the
  * attended host idle on its quest, told nothing, and the launcher opens
  * its viewer at once (OSPHT4 [27ca7454]).
+ *
+ * A start on a hypha a session already holds opens nothing, whatever
+ * startHost says: the decider says who holds it (held-start.ts), and the
+ * launcher goes to that session rather than start a second, which the
+ * hypha's one live session would see refused.
  */
 
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
@@ -68,6 +73,12 @@ import {
 	hostBySetting,
 	spawnInHost,
 } from "../verbs/spawn-host.ts";
+import {
+	type Holder,
+	type HolderAsked,
+	heldLine,
+	liveHolder,
+} from "./held-start.ts";
 
 /** The variable naming the quest a spawned pi loads as it starts. */
 const AUTOLOAD_VARIABLE = "QUEST_WORKFLOW_AUTOLOAD_ID";
@@ -80,6 +91,12 @@ export const STAYED_VARIABLE = "QUEST_WORKFLOW_SPAWN_STAYED";
 
 /** The decider's exit status for a spawn that went to a host: open nothing. */
 export const SPAWN_HOSTED = 0;
+
+/**
+ * The decider's exit status for a hypha a session holds: open nothing,
+ * and go to the session its `held` line names.
+ */
+const START_HELD = 0;
 
 /** The decider's exit status for a spawn that stays: open its window. */
 export const SPAWN_STAYS = 3;
@@ -384,11 +401,49 @@ export interface StartFacts extends Omit<HandFacts, "setting" | "dir"> {
 		setting?: StartHostSetting;
 		unreadable?: string;
 	}>;
+	/** The session that holds a hypha, if one does (held-start.ts). */
+	readonly holder?: HolderAsked;
+}
+
+/** The session `asked` says holds `hypha`; nobody where it can't say. */
+async function holderSaid(
+	hypha: string,
+	asked: HolderAsked | undefined,
+): Promise<Holder | undefined> {
+	try {
+		return await asked?.(hypha);
+	} catch {
+		// Who holds it can't be read: the start goes on, and its pi says.
+		return undefined;
+	}
+}
+
+/**
+ * Say, headless, only who holds the hypha `env` names to load, for a
+ * launcher about to start a session on it somewhere this machine
+ * decides nothing of, as on another machine. Says the `held` line and
+ * answers START_HELD where a session holds it; says nothing and answers
+ * SPAWN_STAYS where none does or no hypha is named. It opens nothing
+ * and asks no host.
+ */
+export async function decideHolder(
+	env: Readonly<Record<string, string | undefined>>,
+	asked: HolderAsked,
+	say: (line: string) => void,
+): Promise<number> {
+	const hypha = env[AUTOLOAD_VARIABLE]?.trim();
+	const holder = hypha ? await holderSaid(hypha, asked) : undefined;
+	if (!holder) return SPAWN_STAYS;
+	say(heldLine(holder));
+	return START_HELD;
 }
 
 /**
  * Decide, headless, where the launcher's own start goes, for it to open
- * a window only when it stays. With startHost on and its host listening,
+ * a window only when it stays. Where a session holds its hypha, says
+ * `held <address> <machine> <session> <live|parked>` and answers
+ * START_HELD, before anything is opened or any host asked, whatever
+ * startHost says. With startHost on and its host listening,
  * says `opening <host>` once the open is sent, then `hosted <host>
  * <session>` and answers SPAWN_HOSTED, the session opened idle on its
  * quest, told nothing, for the launcher to open its viewer. Otherwise
@@ -409,6 +464,15 @@ export async function decideStart(
 		}
 		return SPAWN_STAYS;
 	};
+	const holder = await holderSaid(start.questId, facts.holder);
+	if (holder) {
+		say(heldLine(holder));
+		noteLine(
+			`${what} opened nothing: session ${holder.session} on ${holder.machine} holds the hypha, ${holder.state} (headless, ${Date.now() - began} ms)`,
+			log,
+		);
+		return START_HELD;
+	}
 	const choice = await hostBySetting(
 		{
 			...(await facts.setting()),
@@ -463,5 +527,6 @@ export function liveStartFacts(
 		setting: startHostSetting,
 		agent: () => agentCommand("pi", machine),
 		env,
+		holder: liveHolder(env),
 	};
 }
