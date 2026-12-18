@@ -672,7 +672,7 @@ impl Acts {
                 );
                 error(&Value::Null, "bad-act", &nobody)
             }
-            Ok(CLEARED) => self.clear_afar(item, says, now),
+            Ok(CLEARED) => self.clear_afar(item, says, now, &told.afar),
             Ok(field) => self.kept(item, says, field, now),
             Err(refused) => error(&Value::Null, refused.code, &refused.message),
         }
