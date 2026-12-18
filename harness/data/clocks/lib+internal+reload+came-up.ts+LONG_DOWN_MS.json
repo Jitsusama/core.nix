@@ -1,0 +1,7 @@
+{
+	"name": "LONG_DOWN_MS",
+	"where": "lib/internal/reload/came-up.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "From how long after a session quit to be started again the pi that comes up keeps the time between in its mark and tells the session it was down: of 197 starts in one worker machine's logs, 193 came up within eight seconds and the other four took from 145 seconds to ten minutes, so two minutes is past every start that went well and short of every one that didn't."
+}

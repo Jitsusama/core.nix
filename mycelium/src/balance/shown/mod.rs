@@ -5,6 +5,7 @@
 //! pack.
 
 mod flags;
+mod prefers;
 
 use std::fmt::Write as _;
 
@@ -243,6 +244,7 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
         }
         Some(("cordoned", said))
     }));
+    sentences.extend(prefers::said(&reading.machines));
     // Those that refuse are named too, by the key they refuse by, or
     // their rows read as ones placement is passing over.
     sentences.extend(refusing(reading));

@@ -38,7 +38,7 @@ const EVERY: u32 = 60;
 
 /// Skiff's node in `dir`, a worker machine that reads wren for itself
 /// as the machine that made it.
-fn made_by_wren(dir: &Path) -> Shared<Memory> {
+pub(super) fn made_by_wren(dir: &Path) -> Shared<Memory> {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("its state is made");
     fs::write(state.join("made-by"), "wren").expect("its maker is kept");

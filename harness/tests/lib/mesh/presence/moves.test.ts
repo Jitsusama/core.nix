@@ -3,7 +3,7 @@
  * waiting or called off, whether a person drives it, how its commands
  * are fenced, what it leases and which failed-carry steps it believes.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import {
 	createPresences,
 	rewritePresence,
 } from "../../../../lib/mesh/presence.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { session, surroundingsAt } from "./support/presences.ts";
 
 let root: string;
@@ -247,8 +248,10 @@ describe("this session's peer", () => {
 	it("reads as steps only the short words a presence names", () => {
 		const kept = join(root, "presence");
 		mkdirSync(kept, { recursive: true });
+		// Laid whole, as a presence's writers lay one: its folder's readers
+		// share a read, which answers a file touched in place as it was.
 		const said = (carryFailedSteps: unknown) => {
-			writeFileSync(
+			lay(
 				join(kept, "s-read.json"),
 				JSON.stringify({
 					session: "s-read",

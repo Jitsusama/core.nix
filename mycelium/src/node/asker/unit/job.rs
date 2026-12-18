@@ -24,6 +24,15 @@
 //! asker is judged, so a process that took a dead asker's number is
 //! told from the one that connected.
 //!
+//! The kernel keeps one mark more that an ending starter doesn't
+//! move: the job a process runs in ([`job`]), the resource coalition
+//! launchd started that job's first process in. Each process a
+//! member starts is put in it too, whatever becomes of its starter,
+//! and only launchd puts a process in another. So the processes of
+//! a job that launchd itself started ([`begun_by_launchd`]) say
+//! whose job it is, where Linux reads a control group
+//! ([`super::agents_job`]).
+//!
 //! Under any root but a machine's own these are a stand-in's: a
 //! file by the process's number in the folder `kernel` there, a
 //! line a fact, so every case runs where no Mac is.
@@ -49,6 +58,8 @@ struct Read {
     version: u32,
     /// The pid version its first parent bore as it began.
     first: u32,
+    /// The number of the job it runs in.
+    job: Option<u64>,
     /// The program it runs, a whole path.
     program: Option<PathBuf>,
     /// The label its own memory holds as what launchd started it
@@ -117,6 +128,82 @@ pub(in crate::node) fn unique(root: &Path, pid: i32) -> Option<u64> {
     }
 }
 
+/// Whether the kernel of the machine whose tools are under `root`
+/// tells whose job a process runs in: it does while it tells the
+/// job of the process that asks here and the pid version launchd
+/// bears. A Mac's is asked once, as [`tells`] asks it and for its
+/// reason: a node that judged every asker by a job it can't read
+/// would tell none as the person's.
+pub(in crate::node::asker) fn tells_jobs(root: &Path) -> bool {
+    /// Whether this machine's kernel told them of this very process.
+    static OF_ITSELF: OnceLock<bool> = OnceLock::new();
+    let told = || {
+        let own = i32::try_from(std::process::id()).ok();
+        own.is_some_and(|own| job(root, own).is_some()) && began(root, LAUNCHD).is_some()
+    };
+    if root != Path::new("/") {
+        return told();
+    }
+    cfg!(target_os = "macos")
+        && *OF_ITSELF.get_or_init(|| {
+            let told = told();
+            if !told {
+                said!("{JOB_UNTOLD_OF_ITSELF}");
+            }
+            told
+        })
+}
+
+/// What a node's log says once where a Mac's kernel tells no job of
+/// the node's own process, or nothing of launchd.
+const JOB_UNTOLD_OF_ITSELF: &str = "this machine's kernel tells no job of this node's own \
+                                    process, or nothing of launchd, so the node tells an \
+                                    agent's process here by its forebears alone";
+
+/// The job process `pid` runs in, by the number the kernel of the
+/// machine whose tools are under `root` gave that job: none where it
+/// tells none of it, as of a process that has ended.
+pub(in crate::node::asker) fn job(root: &Path, pid: i32) -> Option<u64> {
+    if root == Path::new("/") {
+        kernels::job(pid)
+    } else {
+        laid(&root.join(KERNEL).join(pid.to_string()))?.job
+    }
+}
+
+/// Those of `pids` that run in the job process `pid` runs in and
+/// that launchd itself started, as the kernel of the machine whose
+/// tools are under `root` tells both of each: a job's first process,
+/// and whatever else launchd put in that job since. None where it
+/// tells no job of `pid`, or nothing of launchd. Neither a program
+/// nor a label is read for it: the kernel names a program by
+/// whichever of its file's names it was last found by, so what
+/// judges by these tells each by its listed name.
+pub(in crate::node::asker) fn begun_by_launchd(
+    root: &Path,
+    pid: i32,
+    pids: impl IntoIterator<Item = i32>,
+) -> Option<Vec<i32>> {
+    let its = job(root, pid)?;
+    let (launchds, _) = began(root, LAUNCHD)?;
+    let begun = |one: &i32| {
+        job(root, *one) == Some(its)
+            && began(root, *one).is_some_and(|(_, first)| first == launchds)
+    };
+    Some(pids.into_iter().filter(begun).collect())
+}
+
+/// The pid version of process `pid` and the one its first parent
+/// bore as it began, as the kernel of the machine whose tools are
+/// under `root` tells them.
+fn began(root: &Path, pid: i32) -> Option<(u32, u32)> {
+    if root == Path::new("/") {
+        kernels::began(pid)
+    } else {
+        laid(&root.join(KERNEL).join(pid.to_string())).map(|read| (read.version, read.first))
+    }
+}
+
 /// What the kernel of the machine whose tools are under `root`
 /// tells of process `pid`: none where it tells nothing of it, as of
 /// one that has ended.
@@ -156,6 +243,7 @@ fn laid(file: &Path) -> Option<Read> {
             "unique" => read.unique = value.parse().ok()?,
             "version" => read.version = value.parse().ok()?,
             "first" => read.first = value.parse().ok()?,
+            "job" => read.job = Some(value.parse().ok()?),
             "program" => read.program = Some(value.into()),
             "label" => read.label = Some(value.to_owned()),
             _ => return None,
@@ -177,6 +265,16 @@ mod kernels {
 
     /// No number, of any process.
     pub(super) const fn unique(_pid: i32) -> Option<u64> {
+        None
+    }
+
+    /// No job, of any process.
+    pub(super) const fn job(_pid: i32) -> Option<u64> {
+        None
+    }
+
+    /// No pid version, of any process.
+    pub(super) const fn began(_pid: i32) -> Option<(u32, u32)> {
         None
     }
 }
@@ -201,6 +299,15 @@ mod kernels {
     /// lays it.
     const UNIQUE_SIZE: usize = 56;
 
+    /// `PROC_PIDCOALITIONINFO`, the flavour of `proc_pidinfo` that
+    /// tells the coalitions a process runs in, of any process.
+    const COALITIONS: c_int = 20;
+
+    /// How many bytes `struct proc_pidcoalitioninfo` takes, as XNU
+    /// lays it: the number of the resource coalition, that of the
+    /// jetsam coalition and three numbers kept for later.
+    const COALITIONS_SIZE: usize = 40;
+
     /// The longest path `proc_pidpath` writes, and the most it takes
     /// a buffer of: `PROC_PIDPATHINFO_MAXSIZE`.
     const PATH_MOST: usize = 4096;
@@ -222,6 +329,7 @@ mod kernels {
             unique,
             version,
             first,
+            job: job(pid),
             program: program(pid),
             label: label(pid),
         })
@@ -230,6 +338,25 @@ mod kernels {
     /// The number the kernel gave process `pid` alone.
     pub(super) fn unique(pid: i32) -> Option<u64> {
         numbers(pid).map(|(unique, ..)| unique)
+    }
+
+    /// The pid version of process `pid` and the one its first parent
+    /// bore as it began.
+    pub(super) fn began(pid: i32) -> Option<(u32, u32)> {
+        numbers(pid).map(|(_, version, first)| (version, first))
+    }
+
+    /// The job process `pid` runs in, by the number of its resource
+    /// coalition, the one launchd makes for each job it starts: none
+    /// where the kernel writes any other count of bytes than the
+    /// struct takes, so a layout that moved is read as nothing told.
+    pub(super) fn job(pid: i32) -> Option<u64> {
+        let mut told = [0_u8; COALITIONS_SIZE];
+        if macs::told(pid, COALITIONS, &mut told)? != COALITIONS_SIZE {
+            return None;
+        }
+        let (resource, _rest) = told.split_first_chunk::<8>()?;
+        Some(u64::from_ne_bytes(*resource))
     }
 
     /// The numbers the kernel tells of process `pid`: the one it gave

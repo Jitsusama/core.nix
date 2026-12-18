@@ -1470,9 +1470,6 @@ impl Inputs {
                 let mut drawn = drawer::drawer(*one, orchestrates, &self.words, &drawn);
                 let words = &self.words;
                 let answer = answers.iter().find(|said| said.address == one.address());
-                let unread = answer
-                    .filter(|answer| !answer.read)
-                    .map(|answer| answer.talk.as_str());
                 let first = if let Some(answer) = answer {
                     answered::facts(answer, &words.names, &called)
                 } else if let Some(waits) =
@@ -1483,7 +1480,7 @@ impl Inputs {
                 } else {
                     Vec::new()
                 };
-                drawer::talked(&mut drawn, first, unread);
+                drawer::talked(&mut drawn, first);
                 drawn
             })
             .collect()
@@ -3027,14 +3024,6 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(facts(&served), [json!("still lit?"), json!("Yes.")]);
-        let reads = |served: &served::Served| {
-            served.get("drawer:agents:P").expect("P's drawer")["drawer"]["reads"].clone()
-        };
-        assert_eq!(
-            reads(&served),
-            json!("talk-1"),
-            "unread, its drawer names it for a stay to read"
-        );
         inputs.talks.took(&lines(true));
         let served = served_of(&inputs);
         assert_eq!(
@@ -3046,11 +3035,6 @@ mod tests {
             facts(&served),
             [json!("still lit?"), json!("Yes.")],
             "but its drawer keeps it"
-        );
-        assert_eq!(
-            reads(&served),
-            Value::Null,
-            "and names none: a stay there would ask the daemon for nothing"
         );
     }
 

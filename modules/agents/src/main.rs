@@ -336,7 +336,8 @@ fn own(
             let on = (now, pressed);
             return Some(unreached::kept(&wants, said, answered, on, &told));
         }
-        acts::steer_for(said, (&landings, &routes), now).map(|steer| {
+        wants::relayed::talk_refused(said, &routes).or_else(|| {
+            let steer = acts::steer_for(said, (&landings, &routes), now)?;
             let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done_by(steer, node, pressed),
@@ -345,7 +346,7 @@ fn own(
             if node_took(&answer) {
                 let _ = told.send(Heard::Asked);
             }
-            answer
+            Some(answer)
         })
     })
 }

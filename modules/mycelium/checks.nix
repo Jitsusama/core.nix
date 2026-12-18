@@ -5774,8 +5774,8 @@ onLinux {
   # in either are refused here, where its writer reads why, rather than
   # written and passed over there. A program in the store is refused too:
   # its path changes at each switch, under a node that still runs. A
-  # Mac's node proves no surface by it, and a Mac is taken and refused
-  # as Linux is.
+  # Mac's node reads the unit as launchd's label, and a Mac is taken and
+  # refused as Linux is.
   mycelium-declares-what-proves-a-surface =
     holds "mycelium-declares-what-proves-a-surface"
       "The program a machine says proves a surface of the person's isn't written with what it declares as mycelium reads it, on Linux or on a Mac, is written where the machine names none, gives a machine that declares nothing a file or fails one of its account's assertions, or is taken with a unit that opens or ends with a slash, a program that is no whole path, ends with a slash or stands in the store, a line break or nothing in either, or either word missing, on Linux or on a Mac."
@@ -5813,13 +5813,13 @@ onLinux {
   # person's keys went to a cell apart from what it declares, as it names
   # what proves a surface, and the program is held to the same: no whole
   # path, one that ends with a slash, a line break in it and one in the
-  # store are refused here, where its writer reads why. A Linux
-  # workstation names its portal by the link only root writes unless it
-  # says otherwise, and null names none; a Mac, whose node takes no such
-  # word, names none by itself and is taken and refused as Linux is.
+  # store are refused here, where its writer reads why. A workstation,
+  # Linux or a Mac, names its portal by the link only root writes unless
+  # it says otherwise, and null names none; a Mac is taken and refused
+  # as Linux is.
   mycelium-declares-what-says-where-keys-go =
     holds "mycelium-declares-what-says-where-keys-go"
-      "The program whose word a machine says its node takes that the person's keys went to a cell isn't written with what it declares as mycelium reads it, on Linux or on a Mac, isn't the portal by the root-written profile's link on a Linux workstation that names none, is written on a Mac that names none or where a machine says null, gives a machine that declares nothing a file or fails one of its account's assertions, or is taken with a program that is no whole path, ends with a slash or stands in the store, a line break or nothing in it, or no program at all, on Linux or on a Mac."
+      "The program whose word a machine says its node takes that the person's keys went to a cell isn't written with what it declares as mycelium reads it, on Linux or on a Mac, isn't the portal by the root-written profile's link on a Linux or Mac workstation that names none, is written where a machine says null, gives a machine that declares nothing a file or fails one of its account's assertions, or is taken with a program that is no whole path, ends with a slash or stands in the store, a line break or nothing in it, or no program at all, on Linux or on a Mac."
       (
         (keyedBy linux keying).proves_keys or null == keying
         && (keyedBy mac keying).proves_keys or null == keying
@@ -5827,8 +5827,12 @@ onLinux {
           (declared linux).proves_keys or null == {
             program = "/etc/profiles/per-user/someone/bin/portal";
           }
-        && !((declared mac) ? proves_keys)
+        &&
+          (declared mac).proves_keys or null == {
+            program = "/etc/profiles/per-user/someone/bin/portal";
+          }
         && !((keyedBy linux null) ? proves_keys)
+        && !((keyedBy mac null) ? proves_keys)
         && !((linux { provesKeys = keying; }).xdg.configFile ? "mycelium/declared.json")
         && evaluates (linux {
           provesKeys = keying;

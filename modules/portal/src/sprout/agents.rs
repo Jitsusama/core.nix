@@ -54,8 +54,8 @@ pub(super) const ANSWERS: Duration = Duration::from_secs(500);
 /// How long the daemon has to take the line.
 const TAKES: Duration = Duration::from_secs(5);
 
-/// The number the ask bears, which its answer says back.
-const ID: u64 = 1;
+/// The number an ask bears, which its answer says back.
+pub(crate) const ID: u64 = 1;
 
 /// The daemon's codes for an ask it didn't send its node, each of
 /// which leaves the work the command's to ask.
@@ -90,7 +90,7 @@ pub(super) enum Asked {
 
 /// Where the daemon listens, under the `runtime` folder the login
 /// names; nowhere where it names none.
-pub(super) fn listens(runtime: Option<OsString>) -> Option<PathBuf> {
+pub(crate) fn listens(runtime: Option<OsString>) -> Option<PathBuf> {
     Some(folders::named(runtime)?.join(SOCKET))
 }
 
@@ -163,43 +163,83 @@ pub(super) fn ask(
         Ok(request) => request,
         Err(why) => return Asked::Absent(why),
     };
-    let mut stream = match UnixStream::connect(socket) {
+    let stream = match sent(socket, &request) {
         Ok(stream) => stream,
-        Err(why) => return Asked::Absent(format!("agents isn't at {}: {why}", socket.display())),
+        Err(why) => return Asked::Absent(why),
     };
+    match heard(stream, within) {
+        Ok(said) => read(&said, sprout.place.as_deref()),
+        Err(unheard) => unknown(unheard.said(within)),
+    }
+}
+
+/// The daemon at `socket` sent the line `ask`, and the connection
+/// its answer comes on.
+///
+/// # Errors
+///
+/// Why it has no line of the ask: it isn't there, or took none.
+pub(crate) fn sent(socket: &Path, ask: &Value) -> Result<UnixStream, String> {
+    let absent = |why| format!("agents isn't at {}: {why}", socket.display());
+    let mut stream = UnixStream::connect(socket).map_err(absent)?;
     // A line it didn't take whole is no ask: nothing reads half of one.
     let sent = stream.set_write_timeout(Some(TAKES));
-    if let Err(why) = sent.and_then(|()| writeln!(stream, "{request}")) {
-        return Asked::Absent(format!("agents took no line: {why}"));
+    let sent = sent.and_then(|()| writeln!(stream, "{ask}"));
+    sent.map_err(|why| format!("agents took no line: {why}"))?;
+    Ok(stream)
+}
+
+/// Why what the daemon answered an ask isn't known, which isn't
+/// that it did nothing of it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Unheard {
+    /// It said nothing in the time it had.
+    Late,
+    /// It hung up first.
+    HungUp,
+    /// Its line couldn't be read, and why.
+    Unread(String),
+}
+
+impl Unheard {
+    /// What is known of the ask, the daemon having had `within`.
+    pub(crate) fn said(&self, within: Duration) -> String {
+        match self {
+            Self::Late => format!("agents hasn't answered in {} s", within.as_secs()),
+            Self::HungUp => "agents hung up before it answered".to_owned(),
+            Self::Unread(why) => format!("agents couldn't be heard: {why}"),
+        }
     }
-    answered(stream, sprout.place.as_deref(), within)
 }
 
 /// What the daemon answers the ask on `stream`, having `within` to:
 /// the first line that bears the ask's number, whatever else it
 /// says before.
-fn answered(stream: UnixStream, place: Option<&str>, within: Duration) -> Asked {
+///
+/// # Errors
+///
+/// That no such line came, and how.
+pub(crate) fn heard(stream: UnixStream, within: Duration) -> Result<Value, Unheard> {
     let until = Instant::now() + within;
-    let late = || unknown(format!("agents hasn't answered in {} s", within.as_secs()));
     let mut lines = BufReader::new(stream);
     // Kept across reads: a line may come in parts, a wait between.
     let mut line = String::new();
     loop {
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() || lines.get_ref().set_read_timeout(Some(left)).is_err() {
-            return late();
+            return Err(Unheard::Late);
         }
         match lines.read_line(&mut line) {
-            Ok(0) => return unknown("agents hung up before it answered".to_owned()),
+            Ok(0) => return Err(Unheard::HungUp),
             Ok(_) => {}
             Err(why) if matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-                return late();
+                return Err(Unheard::Late);
             }
-            Err(why) => return unknown(format!("agents couldn't be heard: {why}")),
+            Err(why) => return Err(Unheard::Unread(why.to_string())),
         }
         let said = serde_json::from_str::<Value>(&line).unwrap_or_default();
         if said["id"] == json!(ID) {
-            return read(&said, place);
+            return Ok(said);
         }
         line.clear();
     }
@@ -232,7 +272,7 @@ fn read(said: &Value, place: Option<&str>) -> Asked {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::Read;
     use std::os::unix::net::UnixListener;
     use std::thread::{self, JoinHandle};
@@ -247,7 +287,7 @@ mod tests {
     use crate::shell::tests::stand_in;
 
     /// What a stand-in for the daemon does once it has a line.
-    enum Does {
+    pub(crate) enum Does {
         /// Answers these lines, in this order, and hangs up.
         Says(Vec<Value>),
         /// Hangs up with nothing said.
@@ -258,13 +298,13 @@ mod tests {
 
     /// A stand-in for the daemon, listening in a folder of the
     /// test's own for one asker.
-    struct Door {
+    pub(crate) struct Door {
         folder: PathBuf,
-        socket: PathBuf,
+        pub(crate) socket: PathBuf,
         took: JoinHandle<Option<Value>>,
     }
 
-    fn door(test: &str, does: Does) -> Door {
+    pub(crate) fn door(test: &str, does: Does) -> Door {
         let named = format!("portal-agents-{test}-{}", std::process::id());
         let folder = std::env::temp_dir().join(named);
         let _ = std::fs::remove_dir_all(&folder);
@@ -301,7 +341,7 @@ mod tests {
     impl Door {
         /// The line it was asked, or none where nothing asked it;
         /// the door is gone after.
-        fn asked(self) -> Option<Value> {
+        pub(crate) fn asked(self) -> Option<Value> {
             // One that nothing asked is waiting for an asker still:
             // this one says nothing, and is no line.
             drop(UnixStream::connect(&self.socket));

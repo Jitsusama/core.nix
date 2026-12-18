@@ -65,13 +65,9 @@ to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session this node holds only as a relayed stub (`Presence`, see
 The Store) is listed too once its stub says `wants` or `looks`,
-and never before. Known wrong: no node as built lists one. The
-listing, the word a watch is given of such a row, and the passing
-on of a pick for one are switched off together, and stand so until
-a desk gives a row's choices back. It is listed as a session of
-the machine its `relayedFrom` names, never `here`, under the first
-name it lists that is an address or, where none is, its id. Its
-row says its
+and never before. It is listed as a session of the machine its
+`relayedFrom` names, never `here`, under the first name it lists
+that is an address or, where none is, its id. Its row says its
 `title`; its `state`, which is `unreachable` once the stub is
 marked out of reach, `ended` where it lives no more or says it
 parked, `busy` where it says so and `idle` otherwise; its
@@ -2096,8 +2092,10 @@ up, and no other bears it while the machine runs. Where a kernel
 tells neither, the process's number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed
-by no session, is answered there as the person is, as its `carry`
-is; and a listing that told nothing refuses the person's own login
+by no session, is told from the person's only by the job it runs
+in (The Socket), and is answered as the person is where the kernel
+tells no job of the node's own process, as its `carry` is; and a
+listing that told nothing refuses the person's own login
 too, as of a `carry`, the refusal saying so and that asking again
 mends it where the listing that failed is the one read for a
 session's claim. `sessions` names 1 to 64 of them, each once, as

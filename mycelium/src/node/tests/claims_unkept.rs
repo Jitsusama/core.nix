@@ -60,10 +60,10 @@ async fn an_orchestration_said_with_no_head_or_by_no_session_is_answered_too() {
         "hyphae said with no head are answered, since nothing is judged of them"
     );
     asks_as_the_person(&socket);
-    let said = Request::Orchestrates {
+    let said = Request::Orchestrates(crate::wire::OrchestratesAsked {
         heads: Some("QEST-20261007-WCJQSG".to_owned()),
         quests: vec!["QEST-20261115-HARBOR".to_owned()],
-    };
+    });
     assert_eq!(
         ask(socket.clone(), said).await,
         Ok(Response::Orchestrated),
