@@ -33,7 +33,9 @@
 //! are not its cell's screen, and nothing on the page says which
 //! session they are of. The cell under it is not the one he
 //! reads then, so nothing he sends goes to it: an Escape meant for
-//! the words before him would cancel a session he can't see.
+//! the words before him would cancel a session he can't see. The
+//! keys that begin typing over another session's record open his
+//! line to that session instead (`recording/session.rs`).
 //!
 //! The program reads the log of a session on this machine, and asks
 //! the window's own node for a session with no log here, at the
@@ -66,6 +68,7 @@ use crate::modes::{Does, Mode};
 use crate::record::Inks;
 
 mod pouring;
+mod session;
 
 use pouring::{Pouring, Reads};
 
@@ -260,7 +263,8 @@ impl<Out: Write> Window<Out> {
     /// screen asks, which is as a terminal asked for nothing is sent
     /// them. Over the record of another session they go nowhere,
     /// and the line says so and why: the cell under is one he can't
-    /// see, and the key was meant for what he reads. So it is over
+    /// see, and the key was meant for what he reads; words are told
+    /// what says them to that session. So it is over
     /// what the window told him, which is no cell's.
     /// It says nothing was cancelled only of the Escape that would
     /// have cancelled, and of anything else that nothing was sent.
@@ -268,6 +272,8 @@ impl<Out: Write> Window<Out> {
     /// What asks which cell is shown is answered here too, and of
     /// the cell whether a record is shown over it or none.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
+        // Keys just given over another's record open his line to it.
+        self.opens_his_line();
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             // Ctrl+V is sent on like any key, or taken (`pasting`).
@@ -277,6 +283,7 @@ impl<Out: Write> Window<Out> {
             let ended = self.joins_nothing();
             match does {
                 Does::Record(of) => self.records(of),
+                Does::Say(words) => self.says_his_line(&words),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),
@@ -292,13 +299,19 @@ impl<Out: Write> Window<Out> {
                     Some(shown) if shown.whose == Whose::TheCell && ended => self.says_it_ended(),
                     Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),
                     Some(shown) => {
-                        let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
+                        let cancels = cancels(&bytes);
+                        let kept = if cancels { "cancelled" } else { "sent" };
                         let why = match shown.whose {
                             Whose::TheWindow => "these are the ostiole's messages",
                             _ => "the record is another session's",
                         };
-                        let why = why.to_owned();
-                        self.modes.note = Some(vec![format!("nothing {kept}"), why]);
+                        let mut note = vec![format!("nothing {kept}"), why.to_owned()];
+                        // Words for the session he reads have a road
+                        // of their own (finding/saying.rs).
+                        if shown.whose == Whose::Another && !cancels {
+                            note.push(":Say tells it your words".to_owned());
+                        }
+                        self.modes.note = Some(note);
                     }
                     // A wait keeps it, and it goes behind what
                     // one kept (rejoined/kept.rs).
@@ -552,7 +565,9 @@ impl<Out: Write> Window<Out> {
     /// cell opened took its place, and the cell it was over is left
     /// as any cell left is. Keys given back are given to the cell,
     /// since a record takes none, so the cell is shown again at its
-    /// newest, as giving it the keys always shows it. With no record
+    /// newest, as giving it the keys always shows it; over another
+    /// session's record they open his line to it and are never the
+    /// cell's (`opens_his_line`). With no record
     /// shown, what the last one let go held is handed back once it
     /// has ended.
     pub(super) fn record_kept(&mut self) {

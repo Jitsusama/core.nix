@@ -28,7 +28,11 @@ import {
 } from "../../../../lib/guardian/report.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
-import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
+import {
+	GONE,
+	UNREAD,
+	UNVOUCHED,
+} from "../../../../lib/internal/session/took.ts";
 import {
 	WANT_AFTER_MS,
 	type WantEvent,
@@ -52,12 +56,18 @@ const { panel, shown } = vi.hoisted(() => {
 		resolve: (_: unknown) => {},
 		verdict: (): string | undefined => undefined,
 	};
-	// Comes down as the real panel does once answered from elsewhere.
-	const shown = (_ctx: unknown, _config: unknown, away?: AnsweredElsewhere) =>
+	// Comes down as the real panel does once answered from elsewhere, or
+	// closed by its asker.
+	const shown = (
+		_ctx: unknown,
+		config: { closer?: { signal: AbortSignal } },
+		away?: AnsweredElsewhere,
+	) =>
 		new Promise((resolve) => {
 			panel.resolve = resolve;
 			panel.verdict = () => away?.verdict();
 			away?.signal.addEventListener("abort", () => resolve(null));
+			config.closer?.signal.addEventListener("abort", () => resolve(null));
 		});
 	return { panel, shown };
 });
@@ -197,6 +207,69 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 	});
 });
 
+describe("a guard's gate on pi's screen that the person clears from away", () => {
+	/** A gate asked under a guard that asks, which takes a pick from away. */
+	function guarded() {
+		const name = "t-cleared-on-screen";
+		declareGuard({
+			name,
+			class: "approval",
+			description: "",
+			defaultMode: "block",
+		});
+		const risky = approvalUnder(name, "Send a message");
+		if (risky.kind !== "ask") throw new Error(`it ${risky.kind}, not ask`);
+		return risky.asked((its) => asked(gate({ closer: its })));
+	}
+
+	it("comes down, its call refused in words that say the person cleared it", async () => {
+		const came = guarded();
+		expect(standingWant(heard).ask).toMatchObject({ clears: true });
+
+		expect(answerStanding(heard, { cleared: true }), "taken").toBe(true);
+
+		expect(await came).toEqual({
+			takenBack: expect.stringContaining(
+				"cleared by the person: no yes and no no",
+			),
+		});
+		expect(panel.verdict(), "no pick is said of it").toBeUndefined();
+		expect(heard.at(-1)?.said, "its row is lowered").toBeNull();
+	});
+
+	it("gives a pick or a second clearing that lands behind a clearing, before its row is lowered, to nothing", async () => {
+		const came = guarded();
+
+		expect(answerStanding(heard, { cleared: true }), "taken").toBe(true);
+		expect(answerStanding(heard, { value: "approve" })).toBe(GONE);
+		expect(answerStanding(heard, { cleared: true })).toBe(GONE);
+
+		expect(await came).toEqual({
+			takenBack: expect.stringContaining("cleared by the person"),
+		});
+		expect(panel.verdict(), "no pick is said of it").toBeUndefined();
+	});
+
+	it("gives a clearing that lands behind a pick, before its row is lowered, to nothing: the pick stands", async () => {
+		const came = guarded();
+
+		expect(answerStanding(heard, { value: "r" }), "taken").toBe(true);
+		expect(answerStanding(heard, { cleared: true })).toBe(GONE);
+
+		expect(await came).toEqual({ answer: { type: "action", key: "r" } });
+	});
+
+	it("takes no clearing the node vouched no window for, and stands", async () => {
+		const came = guarded();
+
+		expect(answerStanding(heard, { cleared: true }, {})).toBe(UNVOUCHED);
+		expect(standingWant(heard).ask?.choices).toHaveLength(2);
+
+		panel.resolve({ type: "action", key: "r" });
+		expect(await came).toEqual({ answer: { type: "action", key: "r" } });
+	});
+});
+
 describe("a gate whose row can't show all its panel does", () => {
 	const elsewhere = expect.stringContaining(
 		"answer it in its session's window",
@@ -282,6 +355,19 @@ describe("a gate its guard keeps to its session's window", () => {
 
 		panel.resolve({ type: "action", key: "__enter__" });
 		expect(await answer).toEqual({ type: "action", key: "__enter__" });
+	});
+
+	it("says no clearing on its row and takes none, vouched or not", async () => {
+		declareGuard(GUARDS.google);
+		const mail = approvalUnder(GUARDS.google.name, "Send mail");
+		const sent =
+			mail.kind === "ask" && mail.asked((its) => asked(gate({ closer: its })));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(standingWant(heard).ask, "its row").toBeUndefined();
+		expect(answerStanding(heard, { cleared: true })).toBe(UNREAD);
+		panel.resolve(null);
+		expect(await sent, "what its asker hears").toEqual({ answer: null });
 	});
 
 	it("is the mail and calendar guard's own gate: its row offers no choice and a vouched pick is taken by nothing", async () => {

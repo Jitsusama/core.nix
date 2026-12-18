@@ -29,6 +29,14 @@ as if picked or typed here (the mesh workflow's `answer` steer).
 Several questions at once say only their words, so they are
 answered in the window.
 
+A single question can also be cleared from there, with no answer
+at all. Its want says it clears, and a clearing given at a window
+of yours, as the machine's node vouches, takes the question off
+the screen: the agent is told you cleared it, that it is no yes
+and no no, to take no recommendation and to go on by a road that
+does not need the answer. A clearing the node vouched no window
+for changes nothing, and the question stands.
+
 A session its host bound with no screen of pi's has no window of
 pi's to answer in. There a single question is said at once, its
 words whole beside its choices, for the window that reads the

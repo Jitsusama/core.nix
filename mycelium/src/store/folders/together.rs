@@ -73,8 +73,12 @@ use crate::store::held_back::since;
 pub(super) const TOGETHER: &str = "moved.together";
 
 /// How long a word may stand unwritten before the store's next call
-/// writes all that is unwritten out.
-const UNWRITTEN_FOR: Duration = Duration::from_secs(30);
+/// writes all that is unwritten out. A link keeps its machine's
+/// records each minute, so each minute holds one word of every
+/// machine linked, and the file is paid for whole at each write: a
+/// wait as long as a keep writes each minute's words once, and one
+/// half as long would write the file twice a minute for them.
+const UNWRITTEN_FOR: Duration = Duration::from_secs(60);
 
 /// The longest file read, in bytes: many times what a thousand
 /// machines' five records come to, each said within its bound.
@@ -153,6 +157,36 @@ const fn unwritten_for() -> Duration {
 #[cfg(test)]
 fn unwritten_for() -> Duration {
     UNWRITTEN_FOR_HERE.get().unwrap_or(UNWRITTEN_FOR)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How much older than the clock says a test has its own thread
+    /// read an unwritten word ([`older_here`]).
+    static OLDER_HERE: std::cell::Cell<Duration> =
+        const { std::cell::Cell::new(Duration::ZERO) };
+}
+
+/// Has the thread that calls it read each unwritten word as `by`
+/// older than the clock says, so a test of how long a word waits
+/// waits for nothing itself.
+#[cfg(test)]
+pub(crate) fn older_here(by: Duration) {
+    OLDER_HERE.set(by);
+}
+
+/// How much older than the clock says this thread reads an unwritten
+/// word: no older.
+#[cfg(not(test))]
+const fn older() -> Duration {
+    Duration::ZERO
+}
+
+/// How much older than the clock says this thread reads an unwritten
+/// word: what a test asked of its own thread.
+#[cfg(test)]
+fn older() -> Duration {
+    OLDER_HERE.get()
 }
 
 /// The name a whole of these bytes goes by in what follows it.
@@ -433,7 +467,8 @@ impl Together {
     /// may.
     pub(super) fn due(&self) -> bool {
         let held = self.held();
-        held.writes && (held.unwritten).is_some_and(|since| since.elapsed() >= unwritten_for())
+        let waited = |since: Instant| since.elapsed() + older() >= unwritten_for();
+        held.writes && held.unwritten.is_some_and(waited)
     }
 
     /// Takes what is unwritten as being written now, and answers

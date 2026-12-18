@@ -95,7 +95,20 @@ interface AskResult {
 	cancelled: boolean;
 	/** Why it parked on the look list unanswered, when it did. */
 	parked?: ParkReason;
+	/** That the person cleared it from away, giving no yes and no no. */
+	cleared?: true;
 }
+
+/** What a cleared question's record and result say, past its mark. */
+const CLEARED_VERDICT = "cleared by the person, no yes and no no";
+
+/**
+ * What the model is told of a question the person cleared from away
+ * (lib/ui/panel/panel-cleared.ts): it is no answer, so nothing is
+ * decided by it, and the session goes on by another road.
+ */
+const CLEARED_SAID =
+	"Cleared by the person: no yes and no no. The person cleared this without answering, so nothing was decided: take no recommendation and act on nothing as if answered. Go on by a road that does not need it, or ask anew only if what you ask changes.";
 
 /** What a parked question's record and result say, past its mark. */
 const PARKED_SAID = "parked on the look list, unanswered";
@@ -458,14 +471,29 @@ export default function ask(pi: ExtensionAPI) {
 			const callStopped = (): void => closing.abort();
 			if (signal?.aborted) closing.abort();
 			else signal?.addEventListener("abort", callStopped, { once: true });
+			// Cleared by the person from away, where nothing closed it first.
+			let cleared = false;
 			const closer: PromptCloser = {
 				signal: closing.signal,
 				get verdict() {
+					if (cleared) return `${OUTCOME_GLYPH.cancelled} ${CLEARED_VERDICT}`;
 					return `${OUTCOME_GLYPH.cancelled} ${signal?.aborted && !parkedFor ? STOPPED_VERDICT : PARKED_SAID}`;
+				},
+				cleared: () => {
+					if (closing.signal.aborted) return false;
+					cleared = true;
+					closing.abort();
+					return true;
 				},
 			};
 			try {
 				const answers = await answersOnScreen(ctx, questions, closer);
+				if (cleared) {
+					return {
+						content: [{ type: "text", text: CLEARED_SAID }],
+						details: { questions, answers: [], cancelled: true, cleared: true },
+					};
+				}
 				if (parkedFor) {
 					return parked(questions, session, parkedFor, parking);
 				}
@@ -505,6 +533,12 @@ export default function ask(pi: ExtensionAPI) {
 			const details = result.details as AskResult | undefined;
 			if (!details) {
 				return drawInto(context?.lastComponent, firstText(result));
+			}
+			if (details.cleared) {
+				return drawInto(
+					context?.lastComponent,
+					theme.fg("muted", `${OUTCOME_GLYPH.cancelled} ${CLEARED_VERDICT}`),
+				);
 			}
 			if (details.cancelled) {
 				return drawInto(

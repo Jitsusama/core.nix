@@ -83,6 +83,10 @@ does = "Nothing: it would stop the session, and nothing here wakes one"
 when = "while the cell has the keys"
 group = "cells"
 
+# Over the record of another session this key, and each below that
+# gives the cell the keys, opens the command line with :Say typed
+# instead: the cell under that record isn't the session he reads,
+# and his words go to the one that is (src/window/recording.rs).
 [[key]]
 chord = "i"
 does = "Give the keys to the cell"

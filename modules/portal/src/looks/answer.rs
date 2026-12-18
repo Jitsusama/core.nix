@@ -340,6 +340,9 @@ pub enum Pointed {
     /// that to-do's row.
     Done(Lowered, String),
     Unopened(Steered),
+    /// A line of his said to a session from the window
+    /// (node/line.rs): no answer to anything it asked.
+    Typed(Lowered),
 }
 
 /// Starts the thread that tells each session sent it that he saw
