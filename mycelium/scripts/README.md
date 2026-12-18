@@ -881,9 +881,9 @@ Programs run beside the repository rather than built into the command:
   their own that stays and says its lines whole: a test hung by each
   way it is told, and by cargo's word of it where the second turns or
   that word lands within a look of the watch, the watch asked of
-  words that have no file, a build and a slow test that are none, a signal that ends the check, and a
-  test that dies by a signal, sourced by that suite once it can keep
-  a run's end
+  words that have no file, a build and a slow test that are none, a
+  signal that ends the check, and a test that dies by a signal,
+  sourced by that suite once it can keep a run's end
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
