@@ -80,6 +80,23 @@ pub struct Carried {
     /// When the arrival that brought each merge happened, in ms, by its
     /// repository's name and its number, where that's told.
     since: HashMap<&'static str, HashMap<u64, i64>>,
+    /// Whether the system's core is known at all: a machine that says
+    /// none follows no switch, and nothing of core's waits there.
+    follows: bool,
+    /// Core's merges the harness installed holds, where that harness is
+    /// cut from core's history, as it is since the harness became a
+    /// folder of core's.
+    installed: Option<HashSet<u64>>,
+    /// What each of core's merges moved, by its number, where read.
+    moved: HashMap<u64, Moved>,
+}
+
+/// What one of core's merges moved past its first parent: files under
+/// the harness's folder, and files anywhere else.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Moved {
+    harness: bool,
+    rest: bool,
 }
 
 /// Where what runs is said: update-to-main's last answer, the core the
@@ -148,6 +165,9 @@ impl Carried {
             harness,
             mycelium,
             since,
+            follows: false,
+            installed: None,
+            moved: HashMap::new(),
         }
     }
 
@@ -183,11 +203,43 @@ impl Carried {
         }
     }
 
-    /// One carrying exactly `merged` of core's, for a test.
+    /// Whether landing `one` is held back only because what would say
+    /// it is carried can't be read.
+    pub fn untold(&self, _one: &Value) -> bool {
+        false
+    }
+
+    /// One whose system and harness both carry exactly `merged` of
+    /// core's, for a test.
     #[cfg(test)]
     pub fn of(merged: &[u64]) -> Self {
         Self {
             core: Some(merged.iter().copied().collect()),
+            installed: Some(merged.iter().copied().collect()),
+            follows: true,
+            ..Self::default()
+        }
+    }
+
+    /// One whose system carries exactly `merged` of core's, those among
+    /// `harness` having moved the harness alone, and which tells no
+    /// harness installed, for a test.
+    #[cfg(test)]
+    pub fn uninstalled(merged: &[u64], harness: &[u64]) -> Self {
+        let moved = |number: &u64| {
+            let harness = harness.contains(number);
+            (
+                *number,
+                Moved {
+                    harness,
+                    rest: !harness,
+                },
+            )
+        };
+        Self {
+            core: Some(merged.iter().copied().collect()),
+            follows: true,
+            moved: merged.iter().map(moved).collect(),
             ..Self::default()
         }
     }
@@ -198,6 +250,8 @@ impl Carried {
     pub fn arrived(number: u64, at: i64) -> Self {
         Self {
             core: Some(HashSet::from([number])),
+            installed: Some(HashSet::from([number])),
+            follows: true,
             since: HashMap::from([("core.nix", HashMap::from([(number, at)]))]),
             ..Self::default()
         }
@@ -1037,6 +1091,165 @@ mod tests {
             rolled_back.since(&landing("Jitsusama/core.nix", 10)),
             None,
             "nor is any date told while the record's last switch isn't what runs"
+        );
+    }
+
+    /// A repository begun in `folder`, with one commit saying `subject`:
+    /// the commit.
+    fn begun(folder: &Path, subject: &str) -> String {
+        fs::create_dir_all(folder).expect("a repository's folder");
+        git_here(folder, &["init", "-q", "-b", "main"]);
+        git_here(folder, &["commit", "-q", "--allow-empty", "-m", subject]);
+        git_here(folder, &["rev-parse", "HEAD"])
+    }
+
+    /// A change merged in `repo` as main merges one, a branch's commit
+    /// and a merge of it, whose files are those it moved past its first
+    /// parent: the merge.
+    fn merged_here(repo: &Path, number: u64, files: &[&str]) -> String {
+        let branch = format!("b{number}");
+        git_here(repo, &["checkout", "-q", "-b", &branch]);
+        for file in files {
+            let file = repo.join(file);
+            fs::create_dir_all(file.parent().expect("a folder")).expect("its folder");
+            fs::write(file, number.to_string()).expect("a file");
+        }
+        git_here(repo, &["add", "-A"]);
+        git_here(repo, &["commit", "-q", "-m", "work"]);
+        git_here(repo, &["checkout", "-q", "main"]);
+        let subject = format!("Merge pull request #{number} from x/{branch}");
+        git_here(repo, &["merge", "-q", "--no-ff", "-m", &subject, &branch]);
+        git_here(repo, &["rev-parse", "HEAD"])
+    }
+
+    /// Which of core's #9 to #14 `machine` carries, and which it holds
+    /// back only for what it couldn't read.
+    fn of_nine_to_fourteen(machine: &Carried) -> (Vec<u64>, Vec<u64>) {
+        let of = |holds: &dyn Fn(&Value) -> bool| -> Vec<u64> {
+            (9..=14).filter(|number| holds(&cores(*number))).collect()
+        };
+        (
+            of(&|one| machine.carries(one)),
+            of(&|one| machine.untold(one)),
+        )
+    }
+
+    /// A landing of core's merge `number`.
+    fn cores(number: u64) -> Value {
+        json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{number}")})
+    }
+
+    // At 01:53Z on 18 December 2026 a switch brought core 2b6abd50ab03,
+    // and #14532 "Type /needs …" and #14520 "Type /guards …", each of
+    // which moved files under harness/ alone, rose into To Try, though
+    // the harness the laptop's sessions ran was cut from 366ccb2f, before
+    // either: he was told to type two commands no session there had.
+    #[test]
+    fn a_landing_of_cores_waits_for_whichever_of_the_system_and_the_harness_its_merge_moved() {
+        let folder = std::env::temp_dir().join(format!("agents-moved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let repo = folder.join("core");
+        begun(&repo, "init");
+        let nine = merged_here(&repo, 9, &["modules/nine"]);
+        let ten = merged_here(&repo, 10, &["harness/ten", "harness/lib/ten"]);
+        merged_here(&repo, 11, &["modules/eleven"]);
+        merged_here(&repo, 12, &["harness/twelve", "modules/twelve"]);
+        let thirteen = merged_here(&repo, 13, &["harness/thirteen"]);
+        let fourteen = merged_here(&repo, 14, &["harnessed/fourteen"]);
+        // Another repository's commit, as a harness not of core's is cut from.
+        let apart = folder.join("apart");
+        let elsewhere = begun(&apart, "Merge pull request #13 from y/z");
+
+        let switches = folder.join("switches.jsonl");
+        let line = |at: i64, core: &str| json!({"at": at, "revs": {"core": core}}).to_string();
+        fs::write(
+            &switches,
+            format!("{}\n{}\n", line(1_000, &nine), line(2_000, &fourteen)),
+        )
+        .expect("the switches");
+        let clone = repo.join(".git");
+        let answer = folder.join("last.json");
+        // What a machine carries whose system followed `core` and whose
+        // harness is installed at `harness` out of the history at `mirror`.
+        let read = |core: &str, harness: Option<(&Path, &str)>| {
+            fs::write(
+                &answer,
+                json!({"step": "done", "followed": {"core": core}}).to_string(),
+            )
+            .expect("an answer");
+            let install = folder.join("harness");
+            let _ = fs::remove_dir_all(&install);
+            if let Some((mirror, commit)) = harness {
+                fs::create_dir_all(&install).expect("its folder");
+                std::os::unix::fs::symlink(mirror, install.join("mirror.git")).expect("a mirror");
+                std::os::unix::fs::symlink(format!("versions/{commit}"), install.join("current"))
+                    .expect("its current");
+            }
+            Carried::read(Said {
+                switched: Some(&answer),
+                kept: &folder.join("kept.json"),
+                clone: Some(&clone),
+                harness: harness.is_some().then_some(install.as_path()),
+                switches: Some(&switches),
+            })
+        };
+        let carried = of_nine_to_fourteen;
+
+        let system_ahead = read(&fourteen, Some((&clone, &ten)));
+        let harness_ahead = read(&nine, Some((&clone, &thirteen)));
+        let no_install = read(&fourteen, None);
+        let not_cores = read(&fourteen, Some((&apart.join(".git"), &elsewhere)));
+        fs::remove_file(&answer).expect("the answer gone");
+        let follows_none = Carried::read(Said {
+            switched: None,
+            kept: &folder.join("none-kept.json"),
+            clone: Some(&clone),
+            harness: None,
+            switches: None,
+        });
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+
+        assert_eq!(
+            carried(&system_ahead),
+            (vec![9, 10, 11, 14], vec![]),
+            "with the system at #14 and the harness at #10: #12, which moved both, and #13, \
+             which moved the harness alone, wait for the harness, read and not untold; #14 \
+             moved a folder only named like it"
+        );
+        assert_eq!(
+            carried(&harness_ahead),
+            (vec![9, 10, 13], vec![]),
+            "with the system at #9 and the harness at #13: what moved the harness alone is \
+             carried as the harness holds it, and #11 and #12 wait for the switch"
+        );
+        assert_eq!(
+            (
+                system_ahead.since(&cores(11)),
+                system_ahead.since(&cores(13))
+            ),
+            (Some(2_000), None),
+            "one the machine carries says since when, and one waiting for the harness says \
+             no time it has been on the machine since"
+        );
+        for (machine, why) in [
+            (&no_install, "no harness is installed here"),
+            (
+                &not_cores,
+                "the harness installed isn't cut from core's history",
+            ),
+        ] {
+            assert_eq!(
+                carried(machine),
+                (vec![9, 11, 14], vec![10, 12, 13]),
+                "{why}: what moved nothing of the harness's goes by the system's core, and \
+                 what moved any of it is held back as untold, not let through"
+            );
+        }
+        assert_eq!(
+            carried(&follows_none),
+            (vec![9, 10, 11, 12, 13, 14], vec![]),
+            "a machine that says no core it followed follows no switch: nothing waits there, \
+             as before"
         );
     }
 
