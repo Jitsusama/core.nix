@@ -422,7 +422,12 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// is, for the journal. Nothing a quest shares through mycelium, as
 /// its ledger in any of `ledgers`, a folder of them for each realm, names
 /// it, is offered beside `tmp/`, nor its whole workspace once it's over,
-/// and each is asked again just before it goes. A quest at work has its
+/// and each is asked again just before it goes. One that's over, and
+/// whose carry from this machine left trees here that still stand
+/// (`carried::leaves_trees`), is read as one at work, and its
+/// workspace is asked that again before it goes: taken whole, the
+/// carry's done file went with it, and those trees stood for good, a
+/// carry's to nothing. A quest at work has its
 /// ledgers read only once an entry beside `tmp/` is old enough to offer,
 /// as one can run to megabytes.
 pub(super) fn offer_workspaces(
@@ -441,9 +446,11 @@ pub(super) fn offer_workspaces(
     note_missing(ledgers, world);
     let places = activity::Workplaces::new(world.processes, world.me);
     let worked_in = |path: &Path| places.work_in(path);
-    let (over, working): (Vec<_>, Vec<_>) = workspaces::find(path, quests)
-        .into_iter()
-        .partition(workspaces::over);
+    let ended = |workspace: &workspaces::Workspace| {
+        workspaces::over(workspace) && !crate::carried::leaves_trees(&workspace.path, here)
+    };
+    let (over, working): (Vec<_>, Vec<_>) =
+        workspaces::find(path, quests).into_iter().partition(ended);
     let mut left = scratch::LIVE_SURVEY_BUDGET;
     for workspace in working {
         let tmp = workspace.path.join("tmp");
@@ -528,7 +535,7 @@ pub(super) fn offer_workspaces(
             None => {}
         }
     }
-    offer_over(over, path, ledgers, device, world, offers);
+    offer_over(over, path, (ledgers, here), device, world, offers);
     held
 }
 
@@ -587,11 +594,12 @@ fn offer_beside_tmp(
 
 /// Offers each workspace in `root` whose quest is `over`, whole, but for
 /// one sharing any of its scratch: the share takes that away itself once
-/// the quest has ended on every machine holding it.
+/// the quest has ended on every machine holding it. Each is asked again
+/// as it goes of the trees a carry left, in the folders `here` names.
 fn offer_over(
     over: Vec<workspaces::Workspace>,
     root: &Path,
-    ledgers: &[PathBuf],
+    (ledgers, here): (&[PathBuf], &Here),
     device: u64,
     world: &World,
     offers: &mut Vec<Offer>,
@@ -611,6 +619,7 @@ fn offer_over(
                 action: Action::Workspace {
                     root: root.to_owned(),
                     ledgers: quest_ledgers,
+                    here: here.clone(),
                 },
                 device,
             });

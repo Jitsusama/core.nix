@@ -747,6 +747,7 @@ fn a_workspace_goes_and_its_worktrees_are_pruned() {
                 folders: Vec::new(),
                 quest: String::new(),
             },
+            here: disk_guard::carried::Here::default(),
         },
     )];
     let mut scan = empty_scan(proc.path());

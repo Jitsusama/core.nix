@@ -142,6 +142,81 @@ pub fn holds_now(workspace: &Path, here: &Here) -> bool {
     holds(workspace, here) || here.anew().is_some_and(|now| holds(workspace, &now))
 }
 
+/// The most of a done file that's read, in bytes.
+const DONE: u64 = 1 << 20;
+
+/// Whether a carry that left this machine has trees standing here
+/// still, as the done file its session wrote in the quest's
+/// `workspace` names them, in a folder of handovers that is this
+/// machine's as `here` names it: what holds the workspace of a quest
+/// that's over. The node reads that file to take those trees away, a
+/// day and more after the carry arrived, so with the workspace taken
+/// whole first they stood for good, a carry's to nothing. The hold
+/// ends as the trees go, by the node or by any hand, since nothing
+/// takes a mark away. A tree inside the workspace is none: it goes
+/// with the workspace, which prunes it. A `.going` alone holds nothing
+/// of a quest that's over, as it names no tree. What
+/// can't be read holds, as for [`holds`], and so does a done file that
+/// won't read as one: over a mebibyte, no JSON object, its `trees` no
+/// list, a tree's `path` no text or relative, one under `~` where no
+/// home is known, or a tree that can't be looked at.
+#[must_use]
+pub fn leaves_trees(workspace: &Path, here: &Here) -> bool {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    leaves_trees_from(workspace, here, home.as_deref())
+}
+
+/// As [`leaves_trees`], with a tree's path under `~` read under `home`.
+#[must_use]
+pub fn leaves_trees_from(workspace: &Path, here: &Here, home: Option<&Path>) -> bool {
+    let found = marks(workspace, here);
+    let done = |mark: &Path| {
+        mark.as_os_str()
+            .as_encoded_bytes()
+            .ends_with(MARKS[1].as_bytes())
+    };
+    let left = |mark: &Path| done(mark) && stands(mark, workspace, home).unwrap_or(true);
+    !found.untold.is_empty() || found.stand.iter().any(|(mark, _)| left(mark))
+}
+
+/// As [`leaves_trees`] at a pass, by the names its survey read, `here`,
+/// or by this machine's as they read now where those differ.
+#[must_use]
+pub fn leaves_trees_now(workspace: &Path, here: &Here) -> bool {
+    leaves_trees(workspace, here) || here.anew().is_some_and(|now| leaves_trees(workspace, &now))
+}
+
+/// Whether a tree the done file `mark` names stands as a folder outside
+/// `workspace`, or none where the file won't read as a done file.
+fn stands(mark: &Path, workspace: &Path, home: Option<&Path>) -> Option<bool> {
+    let text = crate::parks::small(mark, DONE).ok()?;
+    let said: serde_json::Value = serde_json::from_slice(&text).ok()?;
+    let trees = match said.as_object()?.get("trees") {
+        None | Some(serde_json::Value::Null) => return Some(false),
+        Some(trees) => trees.as_array()?,
+    };
+    let mut any = false;
+    for tree in trees {
+        let named = tree.get("path")?.as_str()?;
+        let path = match named.strip_prefix("~/") {
+            Some(rest) => home?.join(rest),
+            None => PathBuf::from(named),
+        };
+        if !path.is_absolute() {
+            return None;
+        }
+        if path.starts_with(workspace) {
+            continue;
+        }
+        any |= match fs::symlink_metadata(&path) {
+            Ok(meta) => meta.is_dir(),
+            Err(error) if absent(&error) => false,
+            Err(_) => return None,
+        };
+    }
+    Some(any)
+}
+
 /// How old a mark is before a survey names it, in seconds: fourteen
 /// days. A mark holds however old it is, and one this old is a carry
 /// that came back or ended with nobody taking its mark away, or one

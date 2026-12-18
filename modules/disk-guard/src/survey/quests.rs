@@ -13,12 +13,34 @@ use std::collections::HashSet;
 use std::path::Path;
 
 impl Action {
-    /// Whether a carry's mark holds its quest now, for what a survey
-    /// offered beside a quest's `tmp/`, by the names of this machine
-    /// that survey read or those it goes by now; never for any other.
+    /// Whether a carry holds the quest of `path`, which it offered,
+    /// now: by its mark, for what a survey offered beside a quest's
+    /// `tmp/`, and by the trees it left here that still stand, for the
+    /// workspace of one that's over; each by the names of this machine
+    /// that survey read or those it goes by now, and never for any
+    /// other.
     #[must_use]
-    pub fn carried_now(&self) -> bool {
-        matches!(self, Action::Scratch { root, here, .. } if crate::carried::holds_now(root, here))
+    pub fn carried_now(&self, path: &Path) -> bool {
+        match self {
+            Action::Scratch { root, here, .. } => crate::carried::holds_now(root, here),
+            Action::Workspace { here, .. } => crate::carried::leaves_trees_now(path, here),
+            _ => false,
+        }
+    }
+
+    /// Whether `path`, which it offered, is shared through mycelium now,
+    /// as its quest's ledgers say just before it goes: a folder they name,
+    /// a workspace they name anything of, or either once a ledger can't be
+    /// read. Nothing else asks them.
+    #[must_use]
+    pub fn shared_now(&self, path: &Path) -> bool {
+        match self {
+            Action::Scratch { ledgers, .. } => path
+                .file_name()
+                .is_none_or(|name| ledgers.read().holds(name)),
+            Action::Workspace { ledgers, .. } => ledgers.read().any(),
+            _ => false,
+        }
     }
 }
 

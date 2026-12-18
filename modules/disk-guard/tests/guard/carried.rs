@@ -7,7 +7,7 @@
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::carried::{Held, Here, holds, marks};
+use disk_guard::carried::{Held, Here, holds, leaves_trees_from, marks};
 use disk_guard::config::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,6 +35,17 @@ impl Home {
     /// lately: a script in its `tmp/` and a lab beside it.
     fn quest(&self, id: &str) -> (PathBuf, [PathBuf; 2]) {
         going(&self.home.join("quests"), id);
+        let workspace = dir(&self.home.join("workspaces").join(id));
+        let left = left_lately(&workspace);
+        (workspace, left)
+    }
+
+    /// The workspace of the quest `id`, concluded, with what one at
+    /// work left lately.
+    fn over(&self, id: &str) -> (PathBuf, [PathBuf; 2]) {
+        let readme = self.home.join("quests").join(id).join("README.md");
+        let says = format!("---\nid: {id}\nstatus: concluded\nupdated: 2020-01-01\n---\n# Over\n");
+        file(&readme, &says);
         let workspace = dir(&self.home.join("workspaces").join(id));
         let left = left_lately(&workspace);
         (workspace, left)
@@ -430,6 +441,204 @@ fn what_a_carry_marked_since_its_survey_is_kept_at_the_pass() {
          script in that quest's tmp/ stayed; or a lab of a quest no carry marked \
          did, or one of a quest marked since in another machine's folder alone; or \
          one marked in the folder a name recorded since the survey names went"
+    );
+}
+
+// A quest that's over gives up its whole workspace, its folder of
+// handovers with it, unless a carry from this machine left trees here
+// that still stand, as the done file its session wrote in this
+// machine's folder names them. The node reads that file later to
+// take those trees away, so with the workspace taken whole first they
+// stood for good, a carry's to nothing. Held, the quest keeps what one
+// at work that's marked keeps, all it left beside its `tmp/`, until
+// the trees go: nothing takes a mark away, so held by the mark
+// alone every quest once carried kept its workspace for good. So a
+// `.going` alone holds none, nor a done file naming no tree, one whose
+// trees are gone, or one whose tree is inside the workspace, which
+// goes with it; and one in another machine's folder is a carry that
+// left that machine. A done file that won't read as one holds.
+#[test]
+fn a_quest_that_is_over_keeps_its_workspace_while_trees_its_carry_left_stand() {
+    let home = Home::new();
+    let (_, another) = folders();
+    let tree = dir(&home.home.join("trees/stands")).display().to_string();
+    let gone = home.home.join("trees/gone").display().to_string();
+    let names = |path: &str| format!(r#"{{"session":"s-1","trees":[{{"path":"{path}"}}]}}"#);
+    let over = |id: &str, mark: &str, says: &str| {
+        let (workspace, left) = home.over(id);
+        let inside = dir(&workspace.join("src")).display().to_string();
+        let says = says.replace("INSIDE", &inside);
+        if !mark.is_empty() {
+            file(&workspace.join("handover").join(mark), &says);
+        }
+        (id.to_owned(), workspace, left)
+    };
+    let quests = [
+        over("QEST-20200101-OVTREE", "home/s-1.done.json", &names(&tree)),
+        over("QEST-20200101-OVGONE", "home/s-1.done.json", &names(&gone)),
+        over("QEST-20200101-OVNONE", "home/s-1.done.json", "{}"),
+        over("QEST-20200101-OVGOIN", "home/s-1.going", &names(&tree)),
+        over(
+            "QEST-20200101-OVINSD",
+            "home/s-1.done.json",
+            &names("INSIDE"),
+        ),
+        over("QEST-20200101-OVODDS", "home/s-1.done.json", "s-1\n"),
+        over(
+            "QEST-20200101-OVOTHR",
+            &format!("{another}/s-1.done.json"),
+            &names(&tree),
+        ),
+        over("QEST-20200101-OVBARE", "", ""),
+    ];
+    let found = offers(&home.source(), &[], &|_| false);
+    let gave_up: Vec<_> = quests
+        .iter()
+        .map(|(id, workspace, [script, lab])| {
+            let offered = |path: &PathBuf| found.iter().any(|offer| offer.candidate.path == *path);
+            let parts = [
+                ("all of it", workspace),
+                ("its script", script),
+                ("its lab", lab),
+            ];
+            let gave: Vec<_> = parts
+                .into_iter()
+                .filter_map(|(what, path)| offered(path).then_some(what))
+                .collect();
+            (&id[14..], gave.join(" and "))
+        })
+        .collect();
+    let (held, whole) = ("its script".to_owned(), "all of it".to_owned());
+    // Where this machine's hostname names none, every folder is its own.
+    let anothers = if another == "any" { &held } else { &whole };
+    assert_eq!(
+        gave_up,
+        [
+            ("OVTREE", held.clone()),
+            ("OVGONE", whole.clone()),
+            ("OVNONE", whole.clone()),
+            ("OVGOIN", whole.clone()),
+            ("OVINSD", whole.clone()),
+            ("OVODDS", held.clone()),
+            ("OVOTHR", anothers.clone()),
+            ("OVBARE", whole.clone()),
+        ],
+        "a quest that's over gave up its whole workspace, or its lab beside tmp/, \
+         while a tree its carry's done file names stood, or kept the script in its \
+         tmp/, or did with a done file that reads as none; or one kept any of its \
+         workspace whose done file names a tree that's gone, no tree, or one inside \
+         the workspace, with a .going alone, with a done file in another machine's \
+         folder alone, or with no mark"
+    );
+}
+
+// A done file names each tree its carry left by its path as the machine
+// it left wrote it: under `~` within the home, and whole outside it. A
+// tree is one while it stands as a folder, by a link to one never; one
+// tree standing among several holds. What won't read as a done file
+// holds, which keeps more and never less: a path under `~` where no
+// home is known, a relative one, a `path` that's no text, `trees` that's
+// no list, a file that's no JSON object, and one past a mebibyte.
+#[test]
+fn a_done_file_names_the_trees_its_carry_left_and_holds_where_it_wont_read() {
+    let kept = tempfile::tempdir().unwrap();
+    let home = real(kept.path());
+    let stands = dir(&home.join("src/stands")).display().to_string();
+    std::os::unix::fs::symlink(&stands, home.join("src/linked")).unwrap();
+    let linked = home.join("src/linked").display().to_string();
+    let one = |path: &str| format!(r#"{{"trees":[{{"path":"{path}"}}]}}"#);
+    let long = format!(r#"{{"pad":"{}","trees":[]}}"#, "a".repeat(1 << 20));
+    let two = format!(r#"{{"trees":[{{"path":"~/src/gone"}},{{"path":"{stands}"}}]}}"#);
+    let rows = [
+        (
+            "a tree under ~ that stands",
+            one("~/src/stands"),
+            true,
+            true,
+        ),
+        ("a tree under ~ that's gone", one("~/src/gone"), true, false),
+        (
+            "a tree under ~ with no home known",
+            one("~/src/gone"),
+            false,
+            true,
+        ),
+        ("a tree by its whole path", one(&stands), false, true),
+        ("a link to a tree", one(&linked), false, false),
+        ("one standing after one gone", two, true, true),
+        ("a relative path", one("src/stands"), true, true),
+        (
+            "a path that's no text",
+            r#"{"trees":[{"path":7}]}"#.to_owned(),
+            true,
+            true,
+        ),
+        (
+            "trees that's no list",
+            r#"{"trees":"none"}"#.to_owned(),
+            true,
+            true,
+        ),
+        (
+            "trees said as nothing",
+            r#"{"trees":null}"#.to_owned(),
+            true,
+            false,
+        ),
+        ("a list at the top", "[]".to_owned(), true, true),
+        ("a file past a mebibyte", long, true, true),
+    ];
+    let here = Here::named(None, "host");
+    let held: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .map(|(row, (what, says, homed, _))| {
+            let workspace = dir(&home.join("workspaces").join(row.to_string()));
+            file(&workspace.join("handover/host/s-1.done.json"), says);
+            let home = homed.then_some(home.as_path());
+            (*what, leaves_trees_from(&workspace, &here, home))
+        })
+        .collect();
+    let wanted: Vec<_> = rows
+        .iter()
+        .map(|(what, _, _, holds)| (*what, *holds))
+        .collect();
+    assert_eq!(
+        held, wanted,
+        "whether a done file held its quest's workspace, for each it could say"
+    );
+}
+
+// A pass can come hours after its survey, and a carry's done file
+// meanwhile, as the share brings one in: the workspace of a quest that's
+// over is asked again just before it goes of the trees a carry left,
+// and one whose done file names a tree that stands stays, said kept for
+// the carry, while one with none goes whole. A pass reads who uses what
+// through a `/proc`, a stand-in here as in every test of one, so this
+// runs on Linux alone.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_workspace_of_a_quest_over_whose_carry_left_trees_since_its_survey_is_kept_at_the_pass() {
+    use disk_guard::pass::Outcome;
+    let home = Home::new();
+    let (marked, _) = home.over("QEST-20200101-OVSINC");
+    let (ended, _) = home.over("QEST-20200101-OVENDD");
+    let offers = offers(&home.source(), &[], &|_| false);
+    let tree = dir(&home.home.join("trees/stands"));
+    let says = format!(r#"{{"trees":[{{"path":"{}"}}]}}"#, tree.display());
+    file(&marked.join("handover/home/s-1.done.json"), &says);
+    let asked: [&Path; 2] = [&marked, &ended];
+    let outcomes = crate::host::outcomes(&offers, asked);
+    let why = "a carry took a session of its hypha elsewhere, or its handover can't be read";
+    assert_eq!(
+        (outcomes, asked.map(Path::exists)),
+        (
+            [Outcome::Kept(why.to_owned()), Outcome::Reclaimed],
+            [true, false]
+        ),
+        "the workspace of a quest that's over, offered before a carry's done file \
+         named a tree that stands, went at the pass or wasn't said kept for the \
+         carry; or one with no done file stayed"
     );
 }
 
