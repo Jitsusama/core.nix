@@ -13475,9 +13475,12 @@ A node keeps none of this on disk, so one started again counts
 each such act as ended at its own start, since it can't know how
 lately the node before it ran one; a run still going when its node
 stopped is unknown to the node after it. Each node keeps its own, so
-on a machine that joins two realms, which runs a node for each, an act
-is held apart, and to one at a time, by each node for what that node
-began. All of it is whole seconds of the
+two nodes of one machine that read the same acts each hold an act
+apart, and to one at a time, for what it began itself. A machine
+that joins two realms runs a node for each and tells its acts to
+its home realm's node alone: the declaration the other node reads
+holds no `acts`, so that node answers an act's name as one the
+machine doesn't declare. All of it is whole seconds of the
 machine's clock, a time kept being the first whole second not before
 it; a time kept that the clock hasn't reached, as after the clock was
 set back, is taken as the clock's own, so no act is held longer than
