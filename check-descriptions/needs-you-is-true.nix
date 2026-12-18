@@ -12,6 +12,15 @@
   let go once the to-do is raised anew or says other words and a week after it is told no
   longer, each one drawn said to the daemon once a saying by its record's own ask, and an
   end hold held back while a want of its session is served, or until the wants are heard;
+  and a to-do of this machine's folder is drawn as the to-do daemon's record of it says
+  wherever it has told one, by the node's hypha and keeper: done by his word, it shows no
+  row though the node tells it raised again, before the daemon reads that raising and
+  after; in the list and as ready as the record says, back under his word as the record
+  says it, raised anew, untold, asking otherwise or turned back; in no list once cleared
+  or owed its session; where its done stands said for History; his word on file standing
+  over a record older than it and never over one no older; the last record kept through
+  a telling that lacks it; and weighed from the files where the daemon told none or has
+  yet to answer;
   and a to-do's notice is given as its row rises on his list, once, the folder's and a far
   one's by one rule: none for one remembered as a run or its source's hearing begins,
   whichever source answers first and whatever raising it says, said again while its row

@@ -25,6 +25,7 @@ let
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
       "WaitingAsked.js" = ../WaitingAsked.js;
+      "WaitingHome.js" = ../WaitingHome.js;
       "WaitingRises.js" = ../WaitingRises.js;
       "WaitingTurned.js" = ../WaitingTurned.js;
       "WaitingWord.js" = ../WaitingWord.js;
@@ -488,6 +489,9 @@ in
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
+  # One of the folder's is drawn as the to-do daemon's record of it says,
+  # wherever it has told one, and from the files only where it hasn't, as
+  # modules/quickshell/tests/waiting-home.qml holds WaitingHome.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
   # holds WaitingWord.js and launcher/NeedsYou.js to. A to-do's notice is
@@ -508,6 +512,7 @@ in
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/waiting-afar.qml} waiting-afar.qml
+      cp ${../tests/waiting-home.qml} waiting-home.qml
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/waiting-rises.qml} waiting-rises.qml
       cp ${../tests/far-record.js} far-record.js
@@ -519,6 +524,7 @@ in
         "Rides.js"
         "Waiting.js"
         "WaitingAfar.js"
+        "WaitingHome.js"
         "WaitingRises.js"
         "WantSums.js"
         "WantsLeft.js"
@@ -530,6 +536,7 @@ in
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-home.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-rises.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
@@ -572,7 +579,15 @@ in
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
   # session renamed doesn't, whose notice the stand-in for the notices
-  # is told stands. Two runs more over one state folder hold one he
+  # is told stands. One run more, over a state folder whose
+  # settled.json (modules/quickshell/tests/waiting-afar-heard-settled.json)
+  # holds his done on the folder's own: its session says it again asking
+  # the same, the node telling that raising before the stand-in daemon,
+  # whose record says done throughout, and it shows no row and rings
+  # nothing; History is told where that done stands by the record, and
+  # said once more with nobody to be told of his done, it waits again
+  # as the daemon tells it, says so and rings once. Two runs more over
+  # one state folder hold one he
   # never answered whose ask changes: its steps changing rings once and
   # its row is told what changed, its deadline alone rings nothing, and
   # retitled while no shell ran it rings as the next begins. Every run
@@ -621,6 +636,10 @@ in
       ${ran "left" "left"}
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
+      mkdir -p $TMPDIR/stands/mission
+      cp ${../tests/waiting-afar-heard-settled.json} $TMPDIR/stands/mission/settled.json
+      chmod u+w $TMPDIR/stands/mission/settled.json
+      ${ran "stands" "stands"}
       ${ran "changed" "changed"}
       case "$failed" in
       *changed*) echo "the restarted run wasn't made: the changed, whose state it is, failed" ;;

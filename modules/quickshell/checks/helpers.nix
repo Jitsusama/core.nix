@@ -724,12 +724,23 @@ let
         // The to-dos sessions on other machines say that he said done,
         // each with where his done stands, as a case sets them.
         property var afarDone: []
+        // Where his done stands on each of the folder's the to-do daemon
+        // told a record of, by identity, as a case sets them.
+        property var homeAnswered: ({})
+        // What the index says of each hypha, which holds none here: a
+        // to-do's drawer reads how its hypha stands from it.
+        property var owners: ({})
         property var titles: ({})
         // The session behind each item, by its title, as a test sets it.
         property var sessionOf: ({})
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
+        // What one he never answered asks otherwise than when it first
+        // asked, which none here does.
+        function changedOf(each) { return null; }
         function waitsFor(each) { return null; }
+        // How an item will be known done, which none here says.
+        function doneBy(each) { return null; }
         // What the index says of a quest a look names, which holds none here.
         function ownerOf(quest) { return null; }
       '';

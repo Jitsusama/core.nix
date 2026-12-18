@@ -58,6 +58,9 @@
   "WaitingAfar.js"
   # What each to-do asked as its last notice was given, read by WaitingRises.js.
   "WaitingAsked.js"
+  # The folder's to-dos as the to-do daemon's records say them, read by
+  # WaitingOnYou.qml.
+  "WaitingHome.js"
   # When a to-do's notice is given, read by WaitingOnYou.qml.
   "WaitingRises.js"
   # The dones their sessions turned back, read by WaitingWord.js.

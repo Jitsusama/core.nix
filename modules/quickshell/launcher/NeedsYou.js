@@ -74,6 +74,9 @@ function changedWhy(changed, said) {
 // is the note's to say, last (`theirWhy`). One back for both says both,
 // what changed by name: the two ring as one bell, the turning's, so the
 // note is where he reads that its ask changed too (DM2UB0's ruling).
+// One of the folder's raised anew after a done nobody could tell its
+// session (WaitingHome.js's backOf, `untold`) says that: it is back for
+// a thing he did, and its session never knew.
 // Before 2026-12-17 such a row came back saying nothing of why, so it
 // read as the one he had answered (0AC8C136's ask).
 function backWhy(back, said) {
@@ -86,7 +89,8 @@ function backWhy(back, said) {
         return said.backTurned ?? "";
     }
     if (!turned && back.anew) {
-        return said[`backAnew${word}`] ?? "";
+        return (back.untold === true ? said[`backUntold${word}`] : undefined)
+            ?? said[`backAnew${word}`] ?? "";
     }
     if (!turned && back.changed.length === 0) {
         return said[`backUnread${word}`] ?? "";
@@ -124,8 +128,9 @@ function ownerWord(each) {
 // that ended or its session has said nothing of it, first, so it's the
 // last to give way, then
 // `side`, that he said it and when, as every done row says (DM2UB0 and
-// Y2YBTS, 2026-12-18). One whose session has said of it, and the folder's
-// own, say `side` alone.
+// Y2YBTS, 2026-12-18), the folder's own as the to-do daemon's record
+// says it too. One whose session has said of it, and one of the folder's
+// the daemon has told no record of, say `side` alone.
 function doneSide(stands, said, side) {
     const where = said[STANDS[stands]] ?? "";
     return [where, side].filter(part => part !== "").join(" \u00b7 ");

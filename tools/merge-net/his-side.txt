@@ -54,6 +54,9 @@ modules/to-do/src/acts/
 modules/to-do/src/settle.rs ?
 modules/to-do/src/laid.rs ?
 modules/to-do/src/stream.rs ?
+# Why a to-do rose, which the launcher reads for a row back untold.
+modules/to-do/src/rose.rs
+modules/to-do/src/rose/
 
 # The launcher and shell: what a row shows, what a press sends, the bell.
 modules/quickshell/launcher/Agents.qml
@@ -89,6 +92,7 @@ modules/quickshell/WantSums.js
 modules/quickshell/WantsLeft.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
+modules/quickshell/WaitingHome.js
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
 modules/quickshell/WaitingTurned.js

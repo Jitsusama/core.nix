@@ -8347,9 +8347,36 @@ ShellRoot {
         expect("a far to-do the folder holds too has the folder's done row alone",
             both.length === 1 && now.resolvedCount === 4,
             JSON.stringify([both.length, now.resolvedCount]));
+        // One of the folder's that the to-do daemon told a record of is
+        // as that record says: where his done stands leads its side, and
+        // one the record says no done of is not there, though the file
+        // holds his done on it still.
+        WaitingOnYou.afarDone = [];
+        WaitingOnYou.asked = [toDo("Kept"), toDo("Asked Again"), toDo("Untold")];
+        WaitingOnYou.settled = { done: { "Kept": at - 5 * 60000, "Asked Again": at - 6 * 60000,
+            "Untold": at - 7 * 60000 } };
+        WaitingOnYou.homeAnswered = { "Kept": { at: at - 5 * 60000, stands: "resting" },
+            "Asked Again": null };
+        same("History holds a done of the folder's as the daemon's record says it stands, none"
+            + " the record says no done of, and one it told no record of by the file alone",
+            now.historyRows().filter(row => row.key.startsWith("on:waiting:done:"))
+                .map(row => [row.name, led(row.side)]),
+            [["Kept", `kept for its hypha's next session \u00b7 ${said}`], ["Untold", said]]);
+        WaitingOnYou.homeAnswered = {};
+        // One back under a done its session turned back has left the file
+        // that kept when he gave it, so its drawer says why it is back and
+        // no time for his done; one raised anew says both.
+        const backFacts = back => now.drawerOf(Object.assign(toDo("Back"), { back: back }))
+            .facts.map(fact => fact.label).filter(label => ["Back", "You Said Done"]
+                .includes(label));
+        same("a row back under a done turned back says no time for a done the file keeps no"
+            + " longer, and one raised anew says when he gave it",
+            [backFacts({ how: "done", at: null, anew: false, changed: [],
+                turned: { at: at, why: "nothing here waits for it", times: 1 } }),
+                backFacts({ how: "done", at: at - 60000, anew: true, changed: [] })],
+            [["Back"], ["Back", "You Said Done"]]);
         WaitingOnYou.asked = [];
         WaitingOnYou.settled = {};
-        WaitingOnYou.afarDone = [];
     }
 
     // History's drawer says what its row's count is made of, a fact for

@@ -844,6 +844,9 @@ Provider {
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
             fact("back", NeedsYou.backWhy(back, say)),
+            // A done its session turned back on a to-do of the folder's
+            // has left the file that kept when he gave it: its time is
+            // none, and a moment of none says nothing (ForYou.js's moment).
             fact(back?.how === "done" ? "saidDone" : "putOff",
                 back === null ? "" : say.clock(back.at)),
             fact("changed", NeedsYou.changedWhy(changed?.names, say)),
@@ -3031,9 +3034,20 @@ Provider {
     }
 
     // The to-dos Joel said were done, while their quest's file
-    // still tells of them (ForYou.js's settledItems).
-    readonly property var doneItems: ForYou.settledItems(WaitingOnYou.asked,
-        WaitingOnYou.settled, each => WaitingOnYou.identity(each))
+    // still tells of them (ForYou.js's settledItems). One the to-do
+    // daemon told a record of is as that record says
+    // (WaitingOnYou.homeAnswered), as a far one's below: there with where
+    // his done stands while the record says a done of his, and not
+    // there, whatever settled.json holds, while it says none.
+    readonly property var doneItems: {
+        const identity = each => WaitingOnYou.identity(each);
+        const told = each => WaitingOnYou.homeAnswered[identity(each)];
+        return ForYou.settledItems(WaitingOnYou.asked.filter(each => told(each) === undefined),
+            WaitingOnYou.settled, identity)
+            .concat(WaitingOnYou.asked.filter(each => (told(each) ?? null) !== null)
+                .map(each => ({ item: each, resolved: told(each).at,
+                    stands: told(each).stands })));
+    }
     // Those a session on another machine says that he said done, as the
     // to-do daemon's records alone tell them (WaitingOnYou.afarDone), each
     // with where his done stands: his row stays away from the moment he
@@ -3051,9 +3065,10 @@ Provider {
 
     // A done item's row in History: its title, how it went and when at its
     // side, and its drawer as it had, with when it was resolved. Return
-    // goes where it was done, while that's open. One a session on another
-    // machine says leads its side with where his done stands
-    // (NeedsYou.js's doneSide), as its record says.
+    // goes where it was done, while that's open. One the to-do daemon
+    // told a record of, a session on another machine's or the folder's,
+    // leads its side with where his done stands (NeedsYou.js's doneSide),
+    // as its record says.
     // Kept while the item, its side and its note read the same, as
     // History's other done rows are (doneKept).
     function doneRow(one) {
