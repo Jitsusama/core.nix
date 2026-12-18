@@ -116,6 +116,7 @@ keyed, and costs its ask that word alone.
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why", "stands"?, "withdrawn"?}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed", "standsUntil"?}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address, and `standsUntil` the time its order stands until where `stands` said for how long; or refused with no session told (below). Said with `withdrawn`, `step` `withdrawn` once each session of `quest` running here is told the order is taken back, `sessions` each address told |
+| `{"CarryStart": {"quest", "to", "from", "unit", "why", "starter"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the cell `starter` names asks from the hold `unit` on `from` as the starter of their lane, and this node carries them on together, `handed` each address; or refused with no session told (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Settle": {"machine", "tree"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of the trees a carry left on `machine`, which the session asking was carried from, or of the one `tree`, as that machine's node said it: this node asks that machine for the session it proves asks and for no other, or an `Err` saying why none was let go ([A Session Asks the Machine It Left to Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)) |
@@ -151,7 +152,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -801,6 +802,13 @@ A link says `joins_back` as it connects too, since one from before
 it can't read a `JoinBack`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is too old to carry an ask
 to join a window back`.
+A link says `carries_starts` as it connects too, since one from
+before it would pass on the carry a lane's starter asks with its
+starter unsaid, as a program's, and to one that doesn't the node
+hands no such carry and answers its asker `this machine's link
+with <machine> is from before a lane's starter could ask its
+carry, so <machine> was asked nothing; ask again once that link is
+made afresh`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -10422,6 +10430,82 @@ with `stands` too it is refused, since
 an order stands or is taken back. A node from before this drops
 `withdrawn` and refuses the asking as a carry with a blank `why`,
 with no session told, which is why it is said with an empty `why`.
+
+A `"CarryAsked"` that says `starter` is refused whole, before
+anything is read of its asker: ``MACHINE was asked a program's
+carry that names a lane's starter, which is no program's, so
+nothing was asked: that session's node asks it over its link, as
+`CarryStart` ``. One that says it in any shape but a cell and a
+hold within their bounds, `null` among them, is read as no ask.
+
+`"CarryStart"` asks that every session of `quest` standing on this
+machine be carried together to `to`, a machine beside it, for the
+cell that started their lane: `starter` is `{"cell", "held"}`, that
+cell's address and the hold the lane stands in here, `unit` the
+hold the cell asks from, `from` its machine and `why` its reason.
+Each of the six is said, `starter` whole and within its bounds
+(A Link, `Carry` said with `starter`), and a key more refuses it,
+`stands` and `withdrawn` among them: a starter orders nothing
+that stands. This machine's own end of its link with `from` says
+it, and the node takes it as it takes a starter's end (`End`
+said as a starter's, above): of an asker that is a link's end,
+where no person works. Any other is refused ``MACHINE takes a
+starter's carry only where no person works, as from a link's
+end, and a person works here, so this asker, judged BY, isn't
+taken``. Which session asks is the asking machine's node's word,
+as it is of every start that machine relays.
+
+Whose lane it is the node reads of its own book and of nothing
+the ask says. Under the lock carries are made under, every
+session of `quest` standing here must stand in a hold the node's
+own word of its presence names, which its book kept one of two
+ways: as a start relayed from `from` whose line says that cell
+asked it, the hold claimed by one session alone; or as the
+arrival of a lane that cell began, asked from the machine this
+node hears the cell stand on, as the end of such a lane is
+judged (A Held Session). One of them must stand in the hold
+`starter` names. One session that fails refuses them all, with
+none told, in words that say the rule and nothing of which hold
+failed, so an asker learns nothing of a hold that is another
+cell's: ``MACHINE's book doesn't say the session asking on FROM
+began the hold named and every other a session of that hypha
+stands in here, so none was told: ask that session to carry
+itself``. The log says which session failed and why. A hold
+this node began the lane's session in again, after a boot or a
+regrow, is neither kind, and is carried for no starter.
+
+A starter's asking gives no machine a hypha, whichever machine
+it is asked from: one asked from the machine that made this one,
+or from the one it names as its emptier, is judged by these terms
+alone and never as a program's of that machine. The lane lands
+where the machine that made this one said the hypha was given, or
+where this machine may carry it on its own word, which the
+machine it goes to is asked of first, as of a program's carry
+(above); nothing is kept as given by it. While this machine's
+record names a node under `emptied_by`, only a cell on that
+node's machine carries its lane, refused in the words a
+program's is. What else refuses a program's carry refuses this
+one, for all its sessions before any is told: the person's stop
+of agents' starts, a session on its way, a hold whose fence
+can't be read, and a landing the machine it goes to would refuse
+or that is paced.
+
+Each session is told `{"act": "ordered-carry", ...}` as a
+program's carry tells it, with `why` saying who asked before
+the cell's own words, `asked by its starter CELL on FROM: WHY`,
+which whole must be one line of 1024 bytes at most that holds no
+control or format character, and `unit` no more than 128 bytes:
+``MACHINE takes a starter's carry only with the hold asked from,
+128 bytes at most, and a reason that with its starter and machine
+is one plain line of 1024 bytes at most, so none was told: say a
+shorter reason``. The carry's kept line says
+`"askedByStarter": {"machine", "cell"}` and no `askedBy`, so a
+reader of it never takes a starter's carry for a program's. The
+node's log says `ADDRESS is told the carry of QUEST to TO that
+CELL asks as its starter from UNIT on FROM, and this node carries
+it on`, or that the carry `isn't made:` and why. A node from before
+this answers that it knows no such request, and no session is
+told.
 
 `"Unbegun"` asks whether the arrival of `session`, which a carry of
 the machine `from` asked of this one, began no session here. The

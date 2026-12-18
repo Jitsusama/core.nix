@@ -42,7 +42,7 @@ pub use carried::{
 mod carry;
 pub use carry::{Carry, Newer};
 mod carry_asked;
-pub use carry_asked::{ByAProgram, CarryAsked};
+pub use carry_asked::{ByAProgram, CarryAsked, CarryStart, Starter};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
@@ -426,6 +426,9 @@ pub enum Request {
     /// The carry a program on the machine that made this one asks
     /// ([`CarryAsked`]).
     CarryAsked(CarryAsked),
+    /// The carry the starter of a lane here asks ([`CarryStart`]), in a
+    /// request of its own, which a node from before it answers as no ask.
+    CarryStart(CarryStart),
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:

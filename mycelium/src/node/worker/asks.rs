@@ -111,6 +111,9 @@ pub(super) enum Asked {
     Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
+    /// A carry of a lane its cell sprouted beside, to another machine
+    /// ([`sprout::carried::CarryStarted`]).
+    CarryStarted(sprout::carried::CarryStarted),
     /// A run on a worker beside this one ([`run::Running`]), kept
     /// apart since it is by far the widest of what is asked.
     Run(Box<run::Running>),
@@ -325,6 +328,10 @@ pub(super) enum Said {
     Carrying { quest: String, to: String },
     /// The lane its cell sprouted beside ended: the machine and hold asked.
     Ended(sprout::Ended),
+    /// The lane its cell sprouted beside is told to carry, and its
+    /// machine's node carries it on: the machine and hold asked, and
+    /// the machine it goes to.
+    CarriedStarted(sprout::carried::Carried),
     /// The builder it borrows is being lent, as the machine it borrows
     /// from started the lend.
     Started(Started),
