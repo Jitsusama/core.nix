@@ -193,3 +193,28 @@ async fn another_links_file_still_waits_a_moment_after_a_handovers_bytes_went_to
          ask for its second, ahead of that second: {by_then:?}"
     );
 }
+
+// A machine that is no worker is sent a quest's handover as it is
+// sent the rest of the quest, to keep, whichever machine a carry goes
+// to. Its copy is no carry's, so another link's file asks the pace
+// as it comes up and waits on those bytes only what the pace owes.
+#[tokio::test]
+async fn a_handovers_bytes_sent_a_machine_that_is_no_worker_hold_no_other_links_file_back() {
+    tokio::time::pause();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (home, pace) = (handing_over(dir.path()), a_hundred_a_second());
+    let (mut tern, mut terns) = skiff_with("tern", false, (home.clone(), Arc::clone(&pace)));
+    let (mut osprey, mut ospreys) = skiff_with("osprey", false, (home, pace));
+    says(&mut terns, &tern_opens()).await;
+    says(&mut terns, &asks_for(&HANDED)).await;
+    heard_until(&mut tern, |frame| carries_handed(frame, HANDED[0])).await;
+
+    says(&mut ospreys, &osprey_opens_and_asks()).await;
+    heard_until(&mut osprey, |frame| carries_of(frame, CHILD)).await;
+    let by_then = heard_so_far(&mut tern).await;
+    assert!(
+        !by_then.iter().any(|frame| carries_handed(frame, HANDED[2])),
+        "osprey's file goes ahead of the handover's third, which was asked of the pace \
+         after it: {by_then:?}"
+    );
+}
