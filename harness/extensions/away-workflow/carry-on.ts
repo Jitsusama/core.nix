@@ -27,7 +27,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Notice } from "../../lib/internal/away/notify.ts";
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
 import { endingOf } from "../../lib/internal/session/ending.ts";
-import { askIn, needsNothing } from "./asking.ts";
+import { askIn, needsNothing, saysAskOver } from "./asking.ts";
 import { MAX_NUDGES, type RunSummary } from "./keep-going.ts";
 import { withdrawNotices } from "./notices.ts";
 
@@ -116,15 +116,22 @@ export interface TakesBack {
  * two: it takes back no reply listed as answering him unseen, which is
  * no ask of the session's and which the model cannot know stands, and
  * what it does take back is answered with, for the session's log.
+ *
+ * Where the question is `held`, as through a run no line of their
+ * person's began while they are away (question-stands.ts), `Done:`
+ * and `Waiting:` say nothing of it: such a line takes it back only
+ * where it says `no longer asked`, which is as narrow as the mark.
  */
 export function takeBackOnNothingLeft(
 	text: string,
 	wanting: TakesBack,
 	memory: CarryOnMemory,
+	held = false,
 ): TakenBack | undefined {
 	const ending = endingOf(text);
-	const ended = ending === "done" || ending === "waiting";
-	if (!ended && !needsNothing(text)) return undefined;
+	const ended = !held && (ending === "done" || ending === "waiting");
+	const said = needsNothing(text) || (held && saysAskOver(text));
+	if (!ended && !said) return undefined;
 	const standing = wanting.standing("question");
 	if (!ended && standing?.answered === true) return undefined;
 	wanting.takeBack("question");
@@ -136,15 +143,17 @@ export function takeBackOnNothingLeft(
 
 /**
  * As {@link takeBackOnNothingLeft}, saying in the session's log what
- * a `Needs you: nothing` line took back.
+ * a `Needs you: nothing` line took back, or a line that says a
+ * `held` question is asked no longer.
  */
 export function takeBackSaid(
 	pi: Pick<ExtensionAPI, "appendEntry">,
 	text: string,
 	wanting: TakesBack,
 	memory: CarryOnMemory,
+	held = false,
 ): void {
-	const taken = takeBackOnNothingLeft(text, wanting, memory);
+	const taken = takeBackOnNothingLeft(text, wanting, memory, held);
 	if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
 }
 
