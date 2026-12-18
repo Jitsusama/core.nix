@@ -400,6 +400,8 @@ describe("the hypha tool closing a hypha its files don't hold", () => {
 	async function room() {
 		const asked: unknown[] = [];
 		const socket = join(folder.root, "worker.sock");
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
+		vi.stubEnv("XDG_STATE_HOME", join(folder.root, "state"));
 		const server = createServer((client) => {
 			client.setEncoding("utf8");
 			client.on("data", (line: string) => {
@@ -429,8 +431,6 @@ describe("the hypha tool closing a hypha its files don't hold", () => {
 		await new Promise<void>((listening) =>
 			server.listen(socketName(socket), listening),
 		);
-		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
-		vi.stubEnv("XDG_STATE_HOME", join(folder.root, "state"));
 		const state = createQuestState({
 			questsRoot: join(folder.root, "quests"),
 		});
