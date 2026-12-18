@@ -49,6 +49,14 @@ What a launcher that holds a start so still owes, since pi can't:
   further than the start's other words do.
 - The pipe alone. Nothing else may write to it, least of all a program that
   reads a file a session could have written.
+- The fence and the environment. The go carries neither, so a held pi runs
+  under exactly what it was started with: a launcher that doesn't yet know,
+  as it starts pi, the session's fence or any variable the session is started
+  under holds no start.
+- The writing end. pi begins only when the pipe ends, so the launcher holds
+  the writing end alone, closed on exec for everything else it starts, and
+  closes it after its line: a second holder keeps a pi waiting after its
+  launcher is gone.
 
 Apply after the host's loader patches, which this one is written over, and
 only to the pi a windowed session runs; a host opens its conversations
