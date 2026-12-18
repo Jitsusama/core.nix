@@ -8161,7 +8161,7 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
 ) -> None:
     """Ctrl+] into a landing in For You's To Try, its drawer out, leaves it unread.
 
-    A landing is read once its drawer leaves it, and the drawer goes in as a row is stepped
+    A landing was read once its drawer left it, and the drawer goes in as a row is stepped
     into, so the step read it: its row left To Try while Joel stood in its step, and To Try,
     then holding nothing, was left for For You, as a row there whose last row goes is, so the
     step went from under him. Its Open then walks to it in Landed, which reads it.
