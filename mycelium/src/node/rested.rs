@@ -48,8 +48,8 @@ use crate::wire::Rests;
 pub(super) type Due = BTreeMap<String, jiff::Timestamp>;
 
 /// Why a machine at rest is dialled again, where it is: `has` is what
-/// the node itself has of it, `told` how many sessions rooms beside
-/// tell of on it, `named` whether a room whose link is kept names it
+/// the node itself has of it, `told` how many sessions machines beside tell
+/// of on it, `named` whether an agents' machine whose link is kept names it
 /// still, and `long` whether it rested as long as a link rests.
 fn wanted(has: rests::Seen, told: usize, named: bool, long: bool) -> Option<&'static str> {
     let whys = [
@@ -161,9 +161,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Dials again each machine at rest that is wanted ([`wanted`]),
-    /// and, where fewer rooms than the ground kept stand linked with
-    /// nothing on them, as many more, those that rested longest
-    /// first.
+    /// and, where fewer agents' machines than the ground kept stand linked
+    /// with nothing on them, as many more, those that rested longest first.
     fn dial_wanted(
         &self,
         (claimed, linked, others, said): (

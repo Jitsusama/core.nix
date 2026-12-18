@@ -1,26 +1,26 @@
-//! The tests of a room's hand lent a room beside it: a node holding
-//! what the machine it borrows from handed it lends of that hand to a
-//! room a link proved a sibling, asked for it by that link's end and by
-//! no other process, counts each such lend in its own day and again
+//! The tests of an agents' machine's hand lent a machine beside it: a node
+//! holding what the machine it borrows from handed it lends of that hand to
+//! a machine a link proved a sibling, asked for it by that link's end and
+//! by no other process, counts each such lend in its own day and again
 //! under the sibling's name, and keeps half of its day for its own
 //! sessions.
 
 use super::apart::{call, hands, relay_answering, relay_at, said};
 use super::*;
 
-/// How the kernel tells of the asker in [`a_machine`], a link's end as a
-/// room runs one: a child of the SSH daemon's, below its login's own
-/// session.
+/// How the kernel tells of the asker in [`a_machine`], a link's end as an
+/// agents' machine runs one: a child of the SSH daemon's, below its login's
+/// own session.
 const SSHDS_CHILD: &str = "Name:\tmycelium\nPPid:\t30\n";
 
 /// How it tells of one a fence started: forked away from the pi that
 /// fenced it, and still barred from gaining privileges.
 const FENCED: &str = "Name:\tmycelium\nPPid:\t1\nNoNewPrivs:\t1\n";
 
-/// Skiff's node, a room no person works on, which borrows from osprey,
-/// which no link reaches, and holds what osprey handed it: `requests`
-/// requests a day through the relay in `dir`, where its counts and
-/// cuts are kept too. It judges its askers by a folder in `dir`, where
+/// Skiff's node, an agents' machine no person works on, which borrows from
+/// osprey, which no link reaches, and holds what osprey handed it:
+/// `requests` requests a day through the relay in `dir`, where its counts
+/// and cuts are kept too. It judges its askers by a folder in `dir`, where
 /// the process asking in these tests, this one, is as `asker` says, and
 /// runs in a login's session scope, while the node's own group is its
 /// account's service manager's unit for it.
@@ -88,7 +88,7 @@ type Answering = (
     tokio::net::unix::OwnedWriteHalf,
 );
 
-/// Asks skiff's node on its socket for `lend` for `sibling`, a room
+/// Asks skiff's node on its socket for `lend` for `sibling`, a machine
 /// beside it, as the process [`a_machine`] tells of.
 async fn asked_beside(shared: &Shared<Memory>, sibling: &str, lend: Lend) -> Answering {
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
@@ -113,7 +113,7 @@ async fn next_of(answering: &mut Answering) -> Value {
 }
 
 /// What skiff's node first answers a model call asked of it on its
-/// socket for `sibling`, a room beside it, by the process [`a_machine`]
+/// socket for `sibling`, a machine beside it, by the process [`a_machine`]
 /// tells of.
 async fn lent_beside(shared: &Shared<Memory>, sibling: &str) -> Value {
     let mut answering = asked_beside(shared, sibling, call()).await;
@@ -193,7 +193,7 @@ async fn a_machines_node_lends_a_machine_beside_it_of_its_hand_when_a_links_end_
     );
 
     // A lend its relay never took spends nobody's day: what was counted
-    // for it is given back under the room's name and the borrower's.
+    // for it is given back under the machine's name and the borrower's.
     shared
         .handed
         .hand(hands(&dir.path().join("gone"), 4))
@@ -212,8 +212,9 @@ async fn a_machines_node_lends_a_machine_beside_it_of_its_hand_when_a_links_end_
     );
 }
 
-// Only a link's end says which room it speaks for: a session in a room
-// could otherwise name any sibling and spend the hand under its name.
+// Only a link's end says which machine it speaks for: a session in an
+// agents' machine could otherwise name any sibling and spend the hand under
+// its name.
 #[tokio::test]
 async fn a_machines_node_lends_no_worker_machine_beside_it_for_an_asker_that_is_no_links_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -232,9 +233,9 @@ async fn a_machines_node_lends_no_worker_machine_beside_it_for_an_asker_that_is_
     assert_eq!(counted(dir.path()), json!({}), "nothing is counted for it");
 }
 
-// A room keeps half of its day for its own sessions: the rooms beside
-// it borrow until the hand's day, their lends and its own, is half
-// made, and its own go on to the whole.
+// An agents' machine keeps half of its day for its own sessions: the
+// machines beside it borrow until the hand's day, their lends and its own,
+// is half made, and its own go on to the whole.
 #[tokio::test]
 async fn a_machine_beside_is_lent_until_half_the_hands_day_is_made_and_the_machines_own_go_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -290,7 +291,7 @@ async fn a_machine_beside_is_lent_until_half_the_hands_day_is_made_and_the_machi
 }
 
 // The half holds of the hand's dollars as of its requests: what its
-// day has spent or holds reserved, its own lends' and every room's.
+// day has spent or holds reserved, its own lends' and every machine's.
 #[tokio::test]
 async fn a_machine_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -331,8 +332,8 @@ async fn a_machine_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_
 }
 
 // A machine cut off from this one's lend borrows nothing of its hand
-// as a room beside it either, and the lend's own line names the
-// borrower and whose hand it was.
+// as a machine beside it either, and the lend's own line names the borrower
+// and whose hand it was.
 #[tokio::test]
 async fn a_machine_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -546,7 +547,7 @@ async fn a_machine_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budg
 }
 
 // A lend file's budgets are its workers': a lender reading one, asked
-// for a room beside its machine, lends it none. No end asks a lend
+// for a machine beside its machine, lends it none. No end asks a lend
 // file's lender this, so it is pinned by the node's word, whatever
 // lender that node was given.
 #[tokio::test]

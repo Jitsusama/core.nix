@@ -2249,7 +2249,7 @@ pub(crate) mod tests {
 
     // A start could name its repository only by a link, so one given
     // a tree's own spelling of it, `<host>:<owner>/<repo>`, as a
-    // hosted seat's record says it, was refused as no folder here.
+    // hosted session's record says it, was refused as no folder here.
     #[test]
     fn a_repository_in_a_trees_spelling_begins_in_the_checkout_fetching_it() {
         let disk = Held::default()
@@ -3033,9 +3033,9 @@ pub(crate) mod tests {
         )
     }
 
-    // A room cuts a tree for the zone a start carries, so a sprout a rule
-    // moves out of a zone of its checkout carries that zone, and one at
-    // its checkout's top, or from no checkout, carries none.
+    // An agents' machine cuts a tree for the zone a start carries, so a
+    // sprout a rule moves out of a zone of its checkout carries that zone,
+    // and one at its checkout's top, or from no checkout, carries none.
     #[test]
     fn work_moved_out_of_a_zone_of_its_checkout_carries_that_zone() {
         let start = rather(
@@ -3343,7 +3343,7 @@ pub(crate) mod tests {
                 Some(machine),
             ))
         };
-        // As `--need machine=`, the way the room was named, rather than `--on`.
+        // As `--need machine=`, the way it was named, rather than `--on`.
         let needing = |machine: &str| {
             let mut asked = sprouting("tidy the rows", Some("repo/trees/trunk"), None);
             asked.needs.push(Need::Machine(machine.to_owned()));

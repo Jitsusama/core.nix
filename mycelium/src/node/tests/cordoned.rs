@@ -183,7 +183,7 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_node(dir.path());
     let person = Admits::Asker(made::PERSON.to_owned());
-    // Skiff says nothing of basin, so only the two rooms fit.
+    // Skiff says nothing of basin, so only the two machines fit.
     let basin = work(vec![Need::Reach("basin".to_owned())]);
     let decided = |work: &Work| {
         let ground = (Counts::Never, None, Screen::Ground);

@@ -347,6 +347,14 @@ export interface ReadingLine {
 	 * one not known; a rise moves nothing.
 	 */
 	readonly not_known: number | null;
+	/**
+	 * When the mission was stated, as the record holds it: a UTC ISO
+	 * time, or null where none is stated or a line kept before this
+	 * key says none. A mission stated anew starts the landings' count
+	 * again, so a measure reads a fall as one only between two lines
+	 * of one time. A saying is never compared with the one before by it.
+	 */
+	readonly mission_at: string | null;
 }
 
 /** The keys a saying is compared with the one before by. */
@@ -363,6 +371,10 @@ const COUNTED = [
 /** The latest and earliest time a date holds, in milliseconds. */
 const MOST_TIME = 8.64e15;
 
+/** Whether `at` is a time a date holds. */
+const isTime = (at: number): boolean =>
+	Number.isFinite(at) && Math.abs(at) <= MOST_TIME;
+
 /**
  * The line a `reading` said to `said.session` at `said.at` is kept as,
  * or no line where `said.at` is a time no date holds, since a line
@@ -378,10 +390,9 @@ export function readingLine(
 		readonly when: ReadingLine["when"];
 	},
 ): ReadingLine | undefined {
-	if (!Number.isFinite(said.at) || Math.abs(said.at) > MOST_TIME) {
-		return undefined;
-	}
+	if (!isTime(said.at)) return undefined;
 	const { reached, unknown, all } = landedOf(reading);
+	const stated = reading.mission?.at;
 	const delivered = all > 0 && reached === all;
 	const spent = spentOf(reading);
 	return {
@@ -402,6 +413,10 @@ export function readingLine(
 		unanswered: reading.unanswered.length,
 		spent_7d: spent === undefined ? null : Math.round(spent.all * 100) / 100,
 		not_known: unknown,
+		mission_at:
+			stated !== undefined && isTime(stated)
+				? new Date(stated).toISOString()
+				: null,
 	};
 }
 
@@ -426,6 +441,10 @@ const isCount = (value: unknown): value is number =>
 const isName = (value: unknown): value is string =>
 	typeof value === "string" && value !== "";
 
+/** A time as a line keeps one, that a date holds. */
+const isKeptTime = (value: unknown): value is string =>
+	isName(value) && KEPT_TIME.test(value) && !Number.isNaN(Date.parse(value));
+
 /**
  * The line `kept` holds, as a session's log or a day's file gave it
  * back, with its own keys and no other: nothing where any key is
@@ -433,7 +452,8 @@ const isName = (value: unknown): value is string =>
  * record is read as no reading at all. What was spent is the one key
  * a line may lack, as every line kept before it was counted does: one
  * that keeps no amount there is read as saying none. How many were
- * not known is the other, read the same way.
+ * not known and when the mission was stated are the others, read the
+ * same way.
  */
 export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	if (typeof kept !== "object" || kept === null || Array.isArray(kept)) {
@@ -447,14 +467,13 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	const mission = read("mission");
 	const spent = read("spent_7d");
 	const notKnown = read("not_known");
+	const stated = read("mission_at");
 	const [undelivered, open, landings, reached, mergedOnly, unanswered] =
 		COUNTS.map(read);
 	if (read("kind") !== "reading" || !isName(session) || !isName(cell)) {
 		return undefined;
 	}
-	if (!isName(at) || !KEPT_TIME.test(at) || Number.isNaN(Date.parse(at))) {
-		return undefined;
-	}
+	if (!isKeptTime(at)) return undefined;
 	if (when !== "landing" && when !== "idle") return undefined;
 	if (mission !== "stated" && mission !== "unstated") return undefined;
 	if (
@@ -482,6 +501,7 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 		unanswered,
 		spent_7d: typeof spent === "number" && isAmount(spent) ? spent : null,
 		not_known: isCount(notKnown) ? notKnown : null,
+		mission_at: isKeptTime(stated) ? stated : null,
 	};
 }
 

@@ -114,12 +114,11 @@ impl super::Ledgers {
     /// since. One held back before then is another act's to wait
     /// for.
     pub(in crate::share) fn due_since(&self, began: Instant) -> Option<Instant> {
-        let wait = super::unwritten_for();
         let unwritten = super::unwritten();
         let here = unwritten.iter();
         let here = here.filter(|(path, _)| path.starts_with(&self.folder));
-        let since = here.map(|(_, (since, _, _))| *since);
-        let first = since.filter(|since| *since >= began).min();
-        first.map(|since| since + wait)
+        let stood = here.map(|(_, (stood, _, _))| *stood);
+        let due = stood.filter(|stood| stood.since() >= began);
+        due.map(super::Stood::due_at).min()
     }
 }

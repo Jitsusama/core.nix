@@ -26,7 +26,9 @@ import "../Kept.js" as Kept
 import "../Marks.js" as Marks
 import "../When.js" as When
 import "Ago.js" as Ago
+import "AnswersUngiven.js" as AnswersUngiven
 import "AskChanged.js" as AskChanged
+import "AskLife.js" as AskLife
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
@@ -3669,7 +3671,8 @@ Provider {
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
-                before.wordsCut, before.sameAsk, put, before.changed.whole],
+                before.wordsCut, before.sameAsk, JSON.stringify(before.turned), put,
+                before.changed.whole],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -4054,7 +4057,7 @@ Provider {
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
                                 : one.label
                         })), before.whole === "" ? []
-                            : [fact("answeredBefore", before.whole)],
+                            : [fact("answeredBefore", before.whole)], before.turned,
                         answers.own ? typedFact(before) : [],
                         before.changed.whole === "" ? []
                             : [fact("changedAfter", before.changed.whole)],
@@ -4223,9 +4226,18 @@ Provider {
     // it is not known (`wordsCut`, null). Words beside no why, or that say nothing,
     // are none. Beside the why the daemon says its kind, one word of its own set
     // (`answerRefusedBy`), `reworded` where what it asks changed after he answered.
-    // Only a kind said, and not that one, says his words were typed to what it
-    // asks now (`sameAsk`): a daemon from before the mark says none, and an
-    // unknown is held as changed, since a yes is only ever to the same thing asked.
+    // Only a kind the daemon names as leaving what it asks as it was (keptToTheAsk)
+    // says his words were typed to what it asks now (`sameAsk`): a daemon from
+    // before the mark says none, and an unknown is held as changed, since a yes is
+    // only ever to the same thing asked, and a kind this shell doesn't know must
+    // never send for him (VV0WMB, 2026-12-17).
+    //
+    // One its session turned back (`turned`) bears a mark of it beside the why
+    // (`turnedBack`, wants/kept/turned.rs): when the first was, how many were and
+    // the session's own why of the newest. Its drawer says those after his answer
+    // (`turned`, turnedFacts), read from the mark alone, so a shell begun since the
+    // receipt says them as one that heard it does.
+    readonly property var keptToTheAsk: ["aged", "raised", "ended", "node", "turned"]
     function gaveBefore(record) {
         const said = Words.of("on:waiting").said ?? {};
         const changed = changedSaid(record);
@@ -4241,12 +4253,28 @@ Provider {
                 : filledIn(said.answerRefusedWhole ?? "", { clock, why }),
                 words: typed, wordsCut: typed === "" ? null
                     : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
-                sameAsk: typeof record.answerRefusedBy === "string"
-                    && !["", "reworded"].includes(record.answerRefusedBy.trim()), changed };
+                sameAsk: keptToTheAsk.includes(record.answerRefusedBy),
+                turned: record.answerRefusedBy === "turned"
+                    ? turnedFacts(record.turnedBack, said) : [], changed };
         }
         const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
         return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
-            words: "", wordsCut: null, sameAsk: false, changed };
+            words: "", wordsCut: null, sameAsk: false, turned: [], changed };
+    }
+    // The lines of an ask's drawer that say its session turned his answer back, from
+    // the mark the daemon serves (gaveBefore): when, or how many times and when the
+    // first was, and what its session said of it, whole and on one line, where it
+    // said anything. A mark that says no time says no when, and none that is no
+    // mark says nothing.
+    function turnedFacts(mark, said) {
+        if (typeof mark !== "object" || mark === null)
+            return [];
+        const clock = Number.isFinite(mark.at) ? forYouSaid(Date.now()).clock(mark.at) : "";
+        const when = clock === "" ? "" : Number.isInteger(mark.times) && mark.times > 1
+            ? filledIn(said.turnedTimes ?? "", { times: mark.times, clock }) : clock;
+        const why = typeof mark.why === "string" ? mark.why.replace(/\s+/g, " ").trim() : "";
+        return (when === "" ? [] : [fact("turnedBack", when)]).concat(
+            why === "" ? [] : [fact("turnedWhy", why)]);
     }
     // What a want says of being one its session raised in place of another, saying
     // something else after a word of his reached it: a line he typed there, a pick or
@@ -4377,7 +4405,8 @@ Provider {
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
                     })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
-                    answers?.own ? typedFact(before) : [], [fact("session", stands)])
+                    before.turned, answers?.own ? typedFact(before) : [],
+                    [fact("session", stands)])
             }),
             returns: null,
             verb: "more",
@@ -4553,6 +4582,145 @@ Provider {
         };
     }
 
+    // An answer of his that was let go with no ask left to bear it, as the agents
+    // daemon serves it beside the wants (Agents.qml's answersUngiven): until this
+    // nothing showed him one, and what he had answered was gone with no word of
+    // it (VV0WMB's ruling, 2026-12-17). Each is a row to read under To Read: whose
+    // it was, what he was asked, and at its side what he answered, or when where
+    // the daemon holds his answer no more, and that it reached nobody; its drawer
+    // says the ask whole, his answer, when, why and when it was let go. It asks
+    // nothing of him, so it is in no count, lies as no letter and rings no bell
+    // (ForYou.js's NEVER_LIFTED; forYouItems), and it leaves by his clearing
+    // alone: Return on it asks the daemon to clear it, which only his own Return
+    // does, a walk from outside being told why not. Cleared, the row goes at once
+    // and the daemon serves it no more; where the daemon read fewer than it was
+    // sent, refused or wasn't there, the row stays and the foot says so. Inside
+    // are Clear It and, while its session still runs with a window or is parked,
+    // Go To. His own words stand on the row and in its drawer and nowhere else: no
+    // foot, refusal or journal line says them. Kept while it reads the same.
+    readonly property var ungivenSaid: Words.of("on:waiting:ungiven").said ?? {}
+    // Those he cleared here, by key, which the daemon's watch may still hold for a
+    // moment: left out at once, so a row cleared isn't drawn until the watch says.
+    property var ungivenCleared: ({})
+    readonly property var ungiven: (provider.source("agents")?.answersUngiven ?? [])
+        .filter(one => provider.ungivenCleared[one.key] !== true)
+    readonly property var ungivenKept: keeper()
+    // The shell's own count of them since it began (AnswersUngiven.js's counting),
+    // journalled as either moves. A plain object never reassigned, so counting a
+    // row as it's made notifies nothing.
+    readonly property var ungivenCount: ({ now: AnswersUngiven.counting() })
+    function ungivenCounted(next) {
+        if (next === ungivenCount.now)
+            return;
+        ungivenCount.now = next;
+        console.info("launcher: answers of his that reached nobody, shown as a row:"
+            + ` ${next.shown}; cleared by him: ${next.cleared}`);
+    }
+    function ungivenRow(record, now) {
+        const one = AnswersUngiven.told(record);
+        const side = AnswersUngiven.sideOf(one, ungivenSaid, forYouSaid(now).clock);
+        ungivenCounted(AnswersUngiven.shownTo(ungivenCount.now, [one.key]));
+        return keptAlike(ungivenKept, one.key, [JSON.stringify(record), side],
+            () => madeUngivenRow(one, side));
+    }
+    // Its session as it stands now, where Go To can open its window: running
+    // with one, or parked and woken into one, as a look's Go To is offered
+    // (cellActs); null for one gone, or with nothing to open.
+    function ungivenCell(address) {
+        const agents = provider.source("agents");
+        const cell = Sessions.running.concat(Sessions.parked)
+            .find(session => String(session.address ?? "").toUpperCase() === address) ?? null;
+        return cell !== null && agents
+            && (agents.windowedOf(cell) || !!Sessions.parkedAs(cell.address)) ? cell : null;
+    }
+    function madeUngivenRow(one, side) {
+        const key = `on:ungiven:${one.key}`;
+        const clears = "verb:on:waiting:ungiven:clear";
+        const clear = {
+            verb: Words.verb(clears),
+            stays: true,
+            // It refuses a walk in its own words (Reached.js's hisAlone).
+            refusesWalks: true,
+            run: () => provider.clearUngiven(one)
+        };
+        const go = cell => thing({
+            // Under Go To's own word, so the : line names it as a want's is.
+            key: `verb:on:waiting:go:${key}`,
+            verb: Words.verb("verb:on:waiting:go"),
+            name: Words.name("verb:on:waiting:go"),
+            glyph: Words.glyph("verb:on:waiting:go"),
+            hue: "action",
+            side: cell.title,
+            later: true,
+            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
+        });
+        // Read as it's stepped into, so Go To is there only while its session is.
+        const inside = () => [thing(Object.assign({
+            key: `${clears}:${key}`,
+            name: Words.name(clears),
+            glyph: Words.glyph(clears),
+            hue: "action"
+        }, clear))].concat([provider.ungivenCell(one.address)]
+            .filter(cell => cell !== null).map(go));
+        return member(Object.assign({
+            thing: true,
+            key: key,
+            // Only to read, a session's, as :filter reads it.
+            forYou: { kind: "read", source: "sessions" },
+            name: one.name,
+            glyph: Words.glyph("on:waiting:ungiven"),
+            hue: "muted",
+            side: side,
+            note: one.asked,
+            drawer: () => provider.ungivenDrawer(one),
+            verbs: inside,
+            targets: inside
+        }, clear));
+    }
+    function ungivenDrawer(one) {
+        const facts = AnswersUngiven.factsOf(one, ungivenSaid, forYouSaid(Date.now()).clock);
+        return {
+            eyebrow: waitingSaid("from", { from: one.name,
+                kind: AnswersUngiven.kindOf(one, ungivenSaid) }),
+            eyebrowNames: true,
+            title: one.asked || one.name,
+            facts: facts.map(each => fact(each.id, each.value)),
+            body: one.whole === one.asked ? "" : one.whole
+        };
+    }
+    // His Return on one: the daemon is asked to clear it, and what came of that is
+    // said (AnswersUngiven.js's came and footOf). Only his own Return asks: a walk
+    // from outside is told why not, in words a session reads, and nothing is asked.
+    function clearUngiven(one) {
+        const launcher = provider.launcher ?? null;
+        if (!Sprouting.fromJoel(launcher)) {
+            launcher?.walkRefused?.(String(ungivenSaid.outside ?? ""));
+            console.info("launcher: an answer that reached nobody wasn't cleared: it was"
+                + " asked from outside, and only the person's own Return on its row clears one");
+            return;
+        }
+        const heard = reply => {
+            const result = AnswersUngiven.came(reply, 1);
+            if (result.read > 0)
+                ungivenCleared = Object.assign({}, ungivenCleared, { [one.key]: true });
+            ungivenCounted(AnswersUngiven.clearedBy(ungivenCount.now, result.read));
+            const foot = AnswersUngiven.footOf(result, ungivenSaid);
+            if (foot === "")
+                return;
+            launcher?.say([[foot, ""]], true);
+            console.info("launcher: an answer that reached nobody wasn't cleared: "
+                + (result.how === "refused" ? Presented.quoted(result.why)
+                    : result.how === "unasked" ? "the agents daemon wasn't there to ask"
+                    : `the agents daemon read ${result.read} of ${result.sent}`));
+        };
+        const agents = provider.source("agents");
+        if (!agents?.clearUngiven) {
+            heard(null);
+            return;
+        }
+        agents.clearUngiven([one.key], heard);
+    }
+
     // Everything For You weighs, each as ForYou.js bands it, { kind, thing,
     // make }, `make(now)` giving its row as it's stepped into, and `is`
     // naming it among what a row holds (heldIn): the sessions
@@ -4670,6 +4838,15 @@ Provider {
             cell: () => provider.lookCell(one),
             answered: null,
             make: now => provider.keptLook(one, now)
+        })), ungiven.map(record => ({
+            // An answer of his that reached nobody, only to read: never lifted,
+            // in no count, and behind no cell's heading, as a look is none.
+            kind: "read",
+            is: record.key,
+            thing: { kind: "look", since: record.letGoAt ?? null },
+            cell: () => null,
+            answered: null,
+            make: now => provider.ungivenRow(record, now)
         })), given.waiting.map(one => ({
             kind: one.row.forYou?.kind ?? "do",
             is: `given:${one.row.key}`,
@@ -6024,6 +6201,50 @@ Provider {
             commands: () => provider.filterCommands(null),
             run: () => provider.launcher?.enter(provider.waiting)
         });
+    }
+
+    // The shell's check of its own list (AskLife.js): each ask of his the agents daemon
+    // serves that he hasn't put off, held against the items For You gives a place before
+    // what he took out is taken off, the looks standing among his looks and those he
+    // answered. Those on none, as words, so a session's move that changes neither reaches
+    // nothing here. Asked only once the node's sessions were heard, since every ask reads
+    // as off his list until they are, and where Agents gives the sessions their rows.
+    readonly property string asksUndrawn: !Sessions.heard || !provider.source("agents") ? ""
+        : AskLife.undrawn(AskLife.served(Sessions.asksStanding, asksLive.split(" ")),
+            AskLife.drawn(forYouItems, looks.waiting.concat(looks.reading), looks.history))
+            .join("\n")
+    // The addresses of the sessions the shell holds, running or parked, as words: the
+    // sessions move every few seconds, and who is held far less often.
+    readonly property string asksLive: Sessions.running.concat(Sessions.parked)
+        .map(session => String(session.address ?? "").toUpperCase()).sort().join(" ")
+    // How long an ask may stand on no row before it is said, in milliseconds: a minute
+    // and a half. The daemon's record and its session's presence are two feeds, one a
+    // pace ahead of the other at every turn, and a machine's link being made again rides
+    // a minute; what hurt him was minutes long.
+    readonly property int asksBound: 90000
+    // Since when each has stood on none, and whether the journal was told (AskLife.js's
+    // weighed): one past its bound is said once, as the shell's own pain, which the
+    // journal's follower counts under `ask-life`. One timer is set for the next to pass,
+    // and none while his list is whole.
+    property var asksUndrawnKept: ({})
+    onAsksUndrawnChanged: asksWeighed()
+    function asksWeighed() {
+        const weighed = AskLife.weighed(asksUndrawnKept,
+            asksUndrawn === "" ? [] : asksUndrawn.split("\n"), Date.now(), asksBound);
+        asksUndrawnKept = weighed.kept;
+        for (const key of weighed.said)
+            console.info(AskLife.saidOf(key, Presented.quoted));
+        if (weighed.due === null) {
+            askLife.stop();
+            return;
+        }
+        askLife.interval = weighed.due;
+        askLife.restart();
+    }
+    Timer {
+        id: askLife
+
+        onTriggered: provider.asksWeighed()
     }
 
     // What For You lists from, so a change in any while For You or a step

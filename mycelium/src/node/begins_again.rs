@@ -107,10 +107,9 @@ pub(super) const WAITS_FIRST: i64 = 60;
 /// The most seconds such a line waits, sixteen minutes, which the
 /// wait doubles to and stays at for as long as the boot lasts: no
 /// count ends the asking, since a count would make a cause that
-/// passes late a lasting one. Sixteen, since a seat freed is then
-/// taken within a quarter of an hour, and a line refused a whole
-/// day costs ninety asks of this machine's own node and nothing
-/// far.
+/// passes late a lasting one. Sixteen, since a place freed is then taken
+/// within a quarter of an hour, and a line refused a whole day costs ninety
+/// asks of this machine's own node and nothing far.
 const WAITS_MOST: i64 = 16 * 60;
 
 /// The most characters of a refusal a line keeps and the log says.
@@ -135,7 +134,7 @@ pub(super) enum Came {
 
 /// The keys of the marks `here`, this machine, declares to keep new
 /// work off itself, which a session's return tolerates: it stood
-/// here when the boot took it, so it is no new seat. Never what its
+/// here when the boot took it, so it is no new session. Never what its
 /// machine's own record says a session would lack, declared under that
 /// key or not, since that says the session could not run now. With
 /// them, the key its work disk lays to take no new work
@@ -601,9 +600,9 @@ impl<S: Store> Shared<S> {
     /// again on `here`, this machine as it is now, and answers what
     /// came of it. The start tolerates every mark this machine
     /// declares to keep new work off itself ([`marks`]), since a
-    /// return is no new seat. The start is pi's bare resume of the session
-    /// ([`Self::reopening`]), in the folder its line says it ran in,
-    /// within the tree its line keeps where it keeps one
+    /// return is no new session. The start is pi's bare resume of the
+    /// session ([`Self::reopening`]), in the folder its line says it ran
+    /// in, within the tree its line keeps where it keeps one
     /// ([`tree_again::place`]), and declaring the fence its line says it ran in, strict where
     /// it says none. It is asked as an agent in that fence whose
     /// starts count toward the session itself, and as the person

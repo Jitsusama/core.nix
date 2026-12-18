@@ -30,6 +30,7 @@ mod pained;
 mod recorded;
 pub mod sprouted;
 mod unsaid;
+mod untold;
 pub mod waited;
 
 pub use recorded::Recorded;

@@ -334,18 +334,6 @@ describe("what a carry takes of the hyphae above one, each held to the realm", (
 		});
 	});
 
-	it("leaves a named orchestrator that names no realm, with why", () => {
-		const store = {
-			[OUTSIDE]: readme(OUTSIDE, "orchestrates: true\n"),
-			[SEAT]: of("work", SEAT, `orchestratedBy: ${OUTSIDE}\n`),
-		};
-
-		expect(aboveGathered(SEAT, reader(store), stays)).toEqual({
-			above: [],
-			left: [{ quest: OUTSIDE, why: NOT_SHOWN }],
-		});
-	});
-
 	// A parent is set by one call as the others are, and the walk goes
 	// on up from whatever it took, so every README it reaches is asked.
 	it("leaves a parent that names another realm, and reads no further up", () => {

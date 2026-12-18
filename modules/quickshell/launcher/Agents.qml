@@ -47,6 +47,7 @@ import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "AnswerIds.js" as AnswerIds
+import "AnswersUngiven.js" as AnswersUngiven
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
 import "ForYouAsks.js" as ForYouAsks
@@ -813,6 +814,43 @@ Provider {
             onHeard: () => provider.landedDayMoves += 1
         }
     }
+    // His answers that reached nobody, watched alone. A daemon refuses whole a watch
+    // naming a kind it doesn't know, its rows with it, so named among the rows' kinds
+    // this one emptied Agents before a daemon from before the record (24 of the
+    // desktop's cases, 2026-12-17), as it would after a revert of the daemon's half:
+    // apart, such a daemon refuses this watch and nothing else. Paced as the rows'
+    // watch is while the launcher is shut, since nothing shows a row then, and open
+    // by this source's own following of the launcher (`launcherOpen`), where the
+    // rows' watch still asks `opened`, which reads the launcher's own open and waits
+    // to be moved off it.
+    readonly property var ungivenKind: ungivenLink.item
+    LazyLoader {
+        id: ungivenLink
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+            kind: [AnswersUngiven.KIND]
+            watching: provider.launcherOpen ? ({ place: "agents" })
+                : ({ place: "agents", every: provider.shutPace })
+            paced: provider.launcher
+            answersWhole: true
+            onHeard: () => provider.ungivenMoves += 1
+            onTold: answer => provider.ungivenTold(answer)
+        }
+    }
+    // That watch refused is said once a hello of its connection, never at each
+    // opening that sends it again (AnswersUngiven.js's refusedOnce): until this a
+    // refused watch said no line at all.
+    property bool ungivenRefusalSaid: false
+    function ungivenTold(answer) {
+        const refused = AnswersUngiven.refusedOnce(answer, ungivenRefusalSaid);
+        ungivenRefusalSaid = refused.said;
+        if (refused.why !== null)
+            console.info("launcher: the agents daemon refused the watch of answers that reached"
+                + " nobody, so none is shown until a daemon that serves them starts: "
+                + Presented.quoted(refused.why));
+    }
 
     function tellSharing() {
         if (rowsKind?.state === "answering")
@@ -880,6 +918,30 @@ Provider {
             }
         }
         placings += 1;
+    }
+
+    // His answers that were let go with no ask left to bear them, as the daemon
+    // serves each beside the wants (kind `answer-ungiven`, a record with no `row`,
+    // so no row of Agents is made of one): what he was asked, by whom, what he
+    // answered and why it reached nobody, the longest let go first
+    // (AnswersUngiven.js). For You lists each to read (Now.qml's ungivenRow); it
+    // asks nothing of him, so the watch that holds it is its own (ungivenKind),
+    // and never the bell's (Sessions.qml).
+    property int ungivenMoves: 0
+    readonly property var answersUngiven: {
+        void ungivenMoves;
+        return AnswersUngiven.listed(ungivenKind?.held ?? {});
+    }
+    // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
+    // read them: `then` hears its answer, how many it read or why not, or null where
+    // no daemon was there to ask. A key it cleared is served no more, so its row
+    // goes as the watch tells it.
+    function clearUngiven(keys, then) {
+        if (!ungivenKind) {
+            then(null);
+            return;
+        }
+        ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
     }
 
     // The session a row is of, by its address, running or parked.

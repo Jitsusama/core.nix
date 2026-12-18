@@ -24,12 +24,16 @@
 // drawn past it, over the screen's edge or down from over its top on its
 // way in and out; and where she's gone, in fullscreen, the overview or a
 // shared screen, they're gone with her, on the surface that draws her.
+// Long because every rule file's answer meets here in the one settle(),
+// which reads her screen once a turn and keeps what the ledge knows of
+// where it lies; split, each half would read and write the other's state.
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatComes.js" as Comes
 import "MarginCatFollows.js" as Follows
+import "MarginCatGrounds.js" as Grounds
 import "MarginCatHops.js" as Hops
 import "MarginCatLeaps.js" as Leaps
 import "MarginCatLetters.js" as Letters
@@ -85,6 +89,11 @@ Item {
     property var laidAt: null
     property var drawnAt: null
     property var drawnOn: null
+    // Whether the tile it's drawn on is no longer hers, so her screen is
+    // asked for every tile (`scouts`), and the row's fall while its
+    // ground is gone (Grounds.falls), with how the ledge stood then.
+    property bool astray: false
+    property var fall: null
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
     // by, null while she's on it yet (Letters.went): the puppy comes in by
@@ -161,7 +170,7 @@ Item {
     // as it sits or lies, and never by what the tiles say, which would
     // have the two ask each other in a ring.
     property bool sought: false
-    readonly property bool scouts: sought && (scout.running || showing !== null)
+    readonly property bool scouts: astray || (sought && (scout.running || showing !== null))
     // The tile of the window her seat is counted from, with its id (her
     // screen's Tiles.of), and what the strip's last scroll under a puppy
     // afoot left (strip()): that tile as last heard, when it scrolled,
@@ -286,6 +295,56 @@ Item {
             shows(looked);
     }
 
+    // The ground under a row that's up, as she does `now` (Grounds.reads):
+    // another top under it at its level is its own; held to while she
+    // sits with no seat said; and with none under it, it goes down as one
+    // piece, nothing packed in the air and nothing gone (Grounds.falls),
+    // lands, and is settled from there. Whether this turn settles no more.
+    function grounds(now: var, held: bool): bool {
+        const rooted = up && perch === null && tailed === "" && !rode.on && lies !== null
+            && !(now.riding || now.carried || now.moving || now.sliding);
+        if (rooted && fall !== null && now.sitting && Letters.there(home, drawnAt)) {
+            stood(fall.stood);
+            [fall, drawnOn] = [null, column];
+        }
+        const read = Grounds.reads({ on: rooted ? drawnOn : null, seated: home !== null, across,
+            level: home !== null && drawnAt !== null && Math.abs(home.y - drawnAt.y) < 0.5,
+            spans: rooted ? Grounds.taken(lies, drawnAt, wide, stands.puppy) : null }, now, column);
+        if (held && !(read.falls || fall !== null))
+            return true;
+        if (read.asks && !astray)
+            scout.restart();
+        astray = read.asks;
+        if (rooted && read.on !== drawnOn)
+            drawnOn = read.on;
+        if (!(read.falls || fall !== null))
+            return read.holds || (read.waits && scout.running);
+        const to = !now.heard && fall !== null ? fall.to : Grounds.lands(now.tiles,
+            { from: drawnAt.x, to: drawnAt.x + wide }, drawnOn.top, Grounds.floor(across, height));
+        const beside = now.place && !(now.moving || now.sliding || now.held)
+            && Math.abs(now.place.x - drawnAt.x) < 0.5;
+        const was = fall?.stood ?? stands;
+        if (fall === null && showing !== null) {
+            clock.stop();
+            [showing, wantedFor] = [null, ""];
+        }
+        const next = Grounds.falls(fall, { y: drawnAt.y, to: to.top - wide, cell: pixel,
+            her: beside ? now.place.y : null, tall: wide, clock: Date.now() });
+        drawnAt = { x: drawnAt.x, y: next.y };
+        laidAt = laidAt && drawnAt;
+        fall = next.landed ? null : Object.assign(next.fall, { stood: was, to });
+        if (!next.landed) {
+            stood(Grounds.aloft(was, to.top - wide - next.y));
+            return true;
+        }
+        [drawnOn, wantedFor] = [to, ""];
+        if (was.puppy === null)
+            stood(was);
+        else
+            shows(Grounds.thuds(was, paced()));
+        return true;
+    }
+
     // Her seat to be where the puppy can run after her to it in sight,
     // as she does `now`: the one her screen says, or the one it last
     // said once she has sat there, `laid`.
@@ -386,10 +445,16 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on || (!read && (stale() || (blink.running && Letters.unsettled(home, doing)))))
+        if (rode.on)
             return;
-        const [hid, now] = [unseen(false),
-            Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt)];
+        const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
+            Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),
+            up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
+        // The row's fall waits on no blink: a window niri grows into the
+        // place is over the row at once, the ledge drawn under the windows.
+        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
+        if ((!read && grounds(now, held)) || held)
+            return;
         // Caught as she walked off, she rides the scroll that caught her,
         // the row hers no longer: what the puppy was about plays on where
         // the ledge went over with the strip, off the glass with it where
@@ -752,6 +817,14 @@ Item {
         onTriggered: ledge.later()
     }
 
+    // Its fall is drawn each frame, beside her or left to itself (grounds()).
+    Timer {
+        interval: Trots.TICK
+        repeat: true
+        running: ledge.fall !== null
+        onTriggered: ledge.later()
+    }
+
     // How long her seat may be unsettled, nothing settled (Letters.unsettled).
     Timer {
         id: blink
@@ -768,7 +841,7 @@ Item {
         interval: Rests.rests(Math.random(), Theme.motion.slowdown)
         repeat: true
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
-            && !ledge.unwatched && !ledge.rode.on
+            && !ledge.unwatched && !ledge.rode.on && ledge.fall === null
         onTriggered: {
             const idle = Posts.idles(ledge.stands, Math.random(), Object.assign(ledge.paced(),
                 { calm: ledge.calm, since: Date.now() - ledge.largeAt }));

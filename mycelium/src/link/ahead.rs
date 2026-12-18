@@ -59,9 +59,9 @@ use tokio::time::Instant;
 use crate::store::folders::sent_since;
 
 /// The most lines a link remembers as sent ahead of their sayer,
-/// those owed again among them: a busy room's seats say some
-/// hundreds in the hour a link holds back, and one past these goes
-/// as it did before, once.
+/// those owed again among them: a busy machine's sessions say some hundreds
+/// in the hour a link holds back, and one past these goes as it did before,
+/// once.
 pub(super) const MOST: usize = 4096;
 
 /// The longest sender a line is remembered by, in bytes: one longer

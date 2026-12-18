@@ -361,7 +361,7 @@ describe("what a session is told of what its log kept", () => {
 
 	it("names where it came from, the groups it is in again and the stops that aren't set", () => {
 		expect(heardSaid(carried, taken)).toBe(
-			"This session was carried here from home. It is again in 2 groups it joined there, and hears what is sent to each: #harness, #quest/abc123. 1 stop it set there is not set here, on P9R1KI: mesh_stop sets one again, and tells that peer. What was sent to those groups while it was carried didn't reach it; mesh_read shows what did. mesh_groups says what it is in.",
+			"This session was carried here from home. It is again in 2 groups it joined there, and hears what is sent to each: #harness, #hypha/abc123. 1 stop it set there is not set here, on P9R1KI: mesh_stop sets one again, and tells that peer. What was sent to those groups while it was carried didn't reach it; mesh_read shows what did. mesh_groups says what it is in.",
 		);
 	});
 

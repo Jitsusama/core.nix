@@ -1,6 +1,6 @@
 //! A quest's open view, read through the worker socket by a session
 //! in a hold, as any read of the quests is, with who works on it;
-//! asked of the machine the room hangs from where it hangs from one,
+//! asked of the machine the worker hangs from where it hangs from one,
 //! whether or not its own index holds the quest, and remembered as
 //! no quest read elsewhere. A strict hold and a process in no hold
 //! are refused it.
@@ -21,12 +21,12 @@ use crate::node::tests::P4242;
 use crate::store::Store;
 use crate::store::memory::Memory;
 
-/// The quest each session the room's node knows says it works on.
+/// The quest each session the machine's node knows says it works on.
 const HELD: &str = "QEST-20261106-KP0L6A";
 
-/// Skiff as a room that hangs from no machine, its node sharing a
-/// store that holds kestrel's quest with a plan that leaves one item
-/// open: the asking process below `program`, or in no hold.
+/// Skiff as a worker that hangs from no machine, its node sharing a store
+/// that holds kestrel's quest with a plan that leaves one item open: the
+/// asking process below `program`, or in no hold.
 fn worker_sharing(dir: &Path, said: &str, program: Option<u32>) -> Shared<Memory> {
     let store = dir.join("quests");
     let readme = "---\nstatus: active\n---\n# Teach Kestrel to Hover\n";
@@ -248,7 +248,7 @@ fn the_log_says_which_hold_read_whose_open_view() {
     });
 }
 
-// A room's own copy of a quest may be old, and its node knows only its
+// A worker's own copy of a quest may be old, and its node knows only its
 // own sessions: the machine it hangs from holds the quest whole and
 // knows who works on it.
 #[tokio::test]
@@ -377,7 +377,7 @@ fn copy_read(keeper: &str, answer: &Value) -> Value {
     read
 }
 
-/// What a view's refusal opens with on a room that hangs from osprey.
+/// What a view's refusal opens with on a worker that hangs from osprey.
 const ASKED_OF_OSPREY: &str = "a hypha's open view is asked of osprey, the machine this node \
                                hangs from, which holds the hypha whole and knows who works on it";
 
@@ -681,10 +681,10 @@ async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
     );
 }
 
-// The machine a room hangs from holds the quest whole, so whatever
-// it says of a view stands, a word to ask again among them: the
-// machine that keeps copies is asked nothing then, as no machine
-// beside was before one kept copies.
+// The machine a worker hangs from holds the quest whole, so whatever it
+// says of a view stands, a word to ask again among them: the machine that
+// keeps copies is asked nothing then, as no machine beside was before one
+// kept copies.
 #[tokio::test]
 async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_copies() {
     let dir = tempfile::tempdir().expect("a temporary folder");

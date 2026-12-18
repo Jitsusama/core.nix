@@ -66,7 +66,7 @@ impl SaidAgain {
 
     /// What the log says at `now` of those that went unsaid, where
     /// [`SAID_EVERY`] is up since the last such line and no other came
-    /// to say them with: how many, and what a room that says back what
+    /// to say them with: how many, and what a machine that says back what
     /// it is told is. Nothing where none went unsaid or that time
     /// isn't up. The next word said back is then said whole.
     pub(super) fn owed(&mut self, now: Instant) -> Option<String> {

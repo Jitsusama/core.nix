@@ -90,6 +90,7 @@ import {
 import { keepMcpServersAcrossReloads } from "./mcp.ts";
 import { followLaid, type RoomFollower, stopFollowingLaid } from "./room.ts";
 import { reloadRules, settingsNameAPackage } from "./rules.ts";
+import { sayStopped } from "./stopped-said.ts";
 import {
 	COMMAND,
 	callOff,
@@ -283,6 +284,8 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// A start its session asked for, on a tree or back on the harness
 		// laid, is answered by the pi that start made.
 		sayStartedOnto(pi, ctx, running);
+		// And what a start asked from outside stopped to go, where it did.
+		sayStopped(pi, ctx);
 		const following = await follow(pi, ctx, settings, () => running);
 		const heldIn = await asksHeldIn;
 		if (mine !== starts) return;

@@ -238,11 +238,49 @@ describe("a refusal of a command written where no step can go", () => {
 				/^History guard: nothing on this line ran\. `/,
 			);
 			expect(reason.split("\n")[0]).toContain(way);
-			expect(reason.split("\n")[0]).toMatch(
-				/ Sent again so written, the line runs, the copy kept first\.$/,
-			);
+			expect(reason.split("\n")[0]).not.toContain("the line runs");
 		},
 	);
+
+	it.each([
+		[
+			"an or, a comment and a newline",
+			"true || # only where it failed\ngit reset --hard",
+			"`git reset --hard` comes after `||`",
+		],
+		[
+			"an or and a comment that holds a semicolon",
+			"true || # one; two\ngit reset --hard",
+			"`git reset --hard` comes after `||`",
+		],
+		[
+			"the opening of a substitution set to a variable, a plain one put behind it",
+			"x=$(git reset --hard) & git reset --hard",
+			"`git reset --hard` is inside a substitution, a group or a loop",
+		],
+	])("refuses one after %s, and says so", async (_shape, command, way) => {
+		const reason = await refused(command);
+
+		expect(reason.split("\n")[0]).toContain(way);
+	});
+
+	it("reads a join written in a comment as no join of the next command", async () => {
+		const command = "echo a; # b || c\ngit reset --hard";
+
+		const made = await rewritten(command);
+
+		expect(made.replace(/bash '[^']+' .*? && /, "")).toBe(command);
+	});
+
+	it("opens as it did where a bracket of the line pairs with nothing", async () => {
+		const reason = await refused(
+			"case $x in a) git status;; esac; git reset --hard",
+		);
+
+		expect(reason.split("\n")[0]).toMatch(
+			/^History guard: this cannot be undone/,
+		);
+	});
 
 	it("names each command so written once, in the line's order", async () => {
 		const [opening] = (

@@ -271,12 +271,11 @@ async fn a_machine_tells_no_holder_none_joined_of_any_other_relay() {
     }
 }
 
-// The same terms, of the two things the room asks past the word's
-// shape: the claim, which the person's line asks itself, and what the
-// room kept of the session. An end that holds no claim on its maker
-// has its word dropped; and so has the proved end, of a session a
-// hold kept here says a terminal left, which is listed whatever
-// another machine says of it.
+// The same terms, of the two things the machine asks past the word's shape:
+// the claim, which the person's line asks itself, and what the machine kept
+// of the session. An end that holds no claim on its maker has its word
+// dropped; and so has the proved end, of a session a hold kept here says a
+// terminal left, which is listed whatever another machine says of it.
 #[tokio::test]
 async fn a_machine_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept() {
     let bare = tempfile::tempdir().expect("a temporary folder");
@@ -370,7 +369,7 @@ async fn a_machine_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     ends_link_with(&mut link, dir.path(), BESIDE);
-    // The room keeps how two holds ended: another session's, which a
+    // The machine keeps how two holds ended: another session's, which a
     // terminal left, and one of s-heron's own that none ever joined.
     // Neither says a terminal joined a session that arrives.
     link.held = dir.path().join("held");
@@ -390,7 +389,7 @@ async fn a_machine_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an
             .expect("how a hold here ended");
     }
     // An order's arrival, which comes as its maker's relay and is the
-    // person's; the person's carry's, marked, an agent's; and a room
+    // person's; the person's carry's, marked, an agent's; and a machine
     // beside's, an agent's always.
     let ordered = saying_none_joined(&arriving(&fenced, "s-heron", MAKER, Some("WCJQSG")));
     let persons = Start {
@@ -465,8 +464,8 @@ fn counted_line(session: &str, why: Option<&str>) -> String {
     }
 }
 
-/// What a room's log says of a start relayed from `from` that says
-/// none ever joined `session`: that the word is kept, or that it is
+/// What an agents' machine's log says of a start relayed from `from` that
+/// says none ever joined `session`: that the word is kept, or that it is
 /// dropped and `why`.
 fn relayed_line(from: &str, session: &str, why: Option<&str>) -> String {
     // Quoted, as an asker's own words are; "its session" is the
@@ -609,7 +608,7 @@ async fn the_log_says_of_an_arrival_out_of_its_session_or_landing_here_that_it_s
         "the word read is dropped where the arrival lands here"
     );
     // Sessions run as an account of their own, and s-kelp is in no
-    // seat this node keeps.
+    // place this node keeps.
     skiff.launches_as = Some(rustix::process::geteuid().as_raw());
     let past = crate::lines::said().len();
     let start = arrival("s-kelp", "skiff");
@@ -627,7 +626,7 @@ async fn the_log_says_of_an_arrival_out_of_its_session_or_landing_here_that_it_s
     );
 }
 
-/// Why a room drops the word of a relay that is no arrival of a
+/// Why an agents' machine drops the word of a relay that is no arrival of a
 /// session from the machine relaying it.
 const NO_ARRIVAL: &str = "it is no arrival of a session a carry takes from that machine";
 
@@ -718,8 +717,8 @@ async fn the_log_says_of_a_relay_saying_none_joined_whether_it_is_kept_or_what_d
     let began = relayed_as(&link, dir.path(), (MAKER, true, true), unsaid).await;
     assert!(began.is_ok(), "one saying nothing begins: {began:?}");
     assert_eq!(said_of_joins(past), [""; 0], "nothing is said of it");
-    // An agent's relay from a room beside, once the end that asks
-    // holds the claim on it.
+    // An agent's relay from a machine beside, once the end that asks holds
+    // the claim on it.
     ends_link_with(&mut link, dir.path(), BESIDE);
     let past = crate::lines::said().len();
     let besides = said("s-wren", BESIDE);
@@ -776,8 +775,8 @@ async fn the_log_says_which_gate_of_the_persons_relay_dropped_none_joined() {
         (holder_told(dir.path()), said_of_joins(past)),
         (false, vec![relayed_line(MAKER, "s-teal", Some(unproved))])
     );
-    // The same room's asker as a process that began at another time
-    // than the link's end did, so it speaks for no link.
+    // The same machine's asker as a process that began at another time than
+    // the link's end did, so it speaks for no link.
     let began_at = makerless.client_started.replace(311);
     let past = crate::lines::said().len();
     let began = relayed_as(&makerless, dir.path(), (MAKER, true, true), start).await;

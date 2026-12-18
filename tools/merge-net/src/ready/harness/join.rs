@@ -154,9 +154,19 @@ const PINNED: [&str; 4] = ["-c", "merge.default=text", "-c", "merge.renormalize=
 /// one is couldn't be read. Where a git asked of the join's word
 /// `failed` before this was asked, what it said follows the reason,
 /// so neither is thrown away: the repository is mended first, and
-/// the word may be at fault all the same (council 000080, H).
+/// the word may be at fault all the same (council 000080, H). Where
+/// the reason already holds a line of git's own, which follows
+/// «failed: » in what a git of the join's said, the two are one
+/// cause, as a config git can't read stops both, and it is said once:
+/// said again as failing on the join's file, it read as that file's
+/// fault (council 000081, Q).
 fn unmerged(repo: &Path, failed: Option<&str>) -> Option<Unjoined> {
-    let with = |read: String| match failed {
+    let within = |read: &str, git: &str| {
+        let own = git.split_once(" failed: ").map_or(git, |(_, said)| said);
+        let mut said = own.lines().map(str::trim).filter(|line| !line.is_empty());
+        said.any(|line| read.contains(line))
+    };
+    let with = |read: String| match failed.filter(|&git| !within(&read, git)) {
         None => read,
         Some(git) => format!(
             "{read}; git failed on the {FILE} as well, which is read again with this \
@@ -225,8 +235,10 @@ pub enum Unjoined {
     /// The word is at fault, and how: it is no join of this head's.
     Word(String),
     /// No plain merge is made in the repository, and why
-    /// (`earlier/unpinned.rs`): the word is at no fault, and what is
-    /// taken out is what the reason names.
+    /// (`earlier/unpinned.rs`): what is taken out is what the reason
+    /// names, and the word stays. Nothing is said of the word's own
+    /// fault here either, which a git that failed on it may yet show
+    /// (councils 000080, H, and 000081, P).
     Here(String),
     /// Whether a plain merge is made in the repository couldn't be
     /// read, and why: the word stays, and what the reason names
@@ -259,25 +271,51 @@ impl Unjoined {
 /// where git makes none, is told of how that comes about. The run's
 /// own clone sets no key the join pins, so the two differ by what
 /// neither pins or by the word being no run's (council 000078, C).
-/// The command named ([`READ`]) reads every config git reads, a file
+/// The command named ([`listing`]) reads every config git reads, a file
 /// one includes, a linked tree's own and the asker's environment
 /// among them, which a listing of the repository's one file leaves
 /// out (council 000079, C), and names the limits of how many renamed
 /// files git looks for with the two keys that turn the looking off
-/// (council 000080, G).
+/// (council 000080, G) and the key that says where a file added to a
+/// renamed folder goes.
 fn otherwise() -> String {
     format!(
         "where a run made the tree named, its git isn't this one or a config git reads \
-         here has it merge otherwise, as by finding no renamed file or fewer of them \
-         (merge.renames, diff.renames, merge.renameLimit, diff.renameLimit): {READ} \
-         names each place that sets one, and the join reads all of them but the \
-         account's and the machine's (global, system)"
+         here has it merge otherwise, as by finding no renamed file or fewer of them, \
+         or by placing a file added to a renamed folder otherwise (merge.renames, \
+         diff.renames, merge.renameLimit, diff.renameLimit, merge.directoryRenames): \
+         {} names each place that sets one, and the join reads all of them but the \
+         account's and the machine's (global, system)",
+        listing()
     )
 }
 
-/// The command a head whose word names what git doesn't make here is
-/// sent to, as it is said and as a case runs it.
-const READ: &str = "git config --show-scope --show-origin --get-regexp rename";
+/// The words of the command a head whose word names what git doesn't
+/// make here is sent to, before the keys it asks for ([`KEYS`]).
+const READ: [&str; 5] = [
+    "git",
+    "config",
+    "--show-scope",
+    "--show-origin",
+    "--get-regexp",
+];
+
+/// The keys by which a config has git's merge find renamed files
+/// otherwise, as git spells them when it lists them, in small
+/// letters: `merge.renames`, `merge.renameLimit`,
+/// `merge.directoryRenames`, `diff.renames` and `diff.renameLimit`,
+/// the five its merge reads beside the two the join pins (git 2.52.0,
+/// `merge_recursive_config` in its `merge-ort.c`; `diff.algorithm` is
+/// read there only for a merge made for a person, which this isn't).
+/// Anchored, so a key no merge reads isn't named as a cause: asked
+/// by `rename` alone, `status.renames` was, and the refusal's last
+/// step turns on whether anything is named (council 000081, O).
+const KEYS: &str = r"^(merge\.(directory)?|diff\.)rename";
+
+/// The command as it is said, its keys in quotes for a shell.
+fn listing() -> String {
+    format!("{} '{KEYS}'", READ.join(" "))
+}
 
 /// What is said where git couldn't hold a join's word to itself in
 /// the repository at `repo`, for `why`: a fault of the word, unless

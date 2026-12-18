@@ -110,6 +110,12 @@ left Landed naming the change before.
     the record, so a session that starts where the record holds no
     line of its last reading writes it there again, unchanged, unless
     it is more than seven days old.
+  - The line keeps when the mission was stated as `mission_at`, the
+    time the hypha's record holds, since a mission stated anew starts
+    the count of landings again: the measure reads fewer landings as
+    a loss only between two lines of one time. A line kept before the
+    key, or of a hypha that states no mission, says none, and no
+    saying is compared by it.
 - The answer to any call also ends, where a sign holds, with the
   signs that the session's work has outgrown one cell (`outgrown.ts`).
   On 16 December Joel: «i am finding too much that we are still
@@ -218,7 +224,10 @@ left Landed naming the change before.
   few fixed sentences saying how long nothing has been written to it,
   what holds it (none), which cells are live on its mission and what
   its hypha still holds open, under the header every automated turn
-  takes (`lib/mesh/own-flow.ts`). Joel, 16 December: a cell «naturally
+  takes (`lib/mesh/own-flow.ts`). Open is the seal's five kinds: a
+  change merged and on no machine of the person's is one, held
+  against the builds the realm's machines run as the node says them
+  at the telling, and left out where no node answers. Joel, 16 December: a cell «naturally
   dies when that need's no longer there», and no cell kept to clear
   others should have to tell it. So its own process looks, every five
   minutes while it is idle, and says the reading as a turn the harness

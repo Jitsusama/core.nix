@@ -28,7 +28,7 @@
  */
 
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { stateDir } from "../../../internal/paths.ts";
 import { isRecord } from "../../../internal/record.ts";
 import { sessionAddress } from "../../../mesh/address.ts";
@@ -83,6 +83,30 @@ export function postedFile(): string {
  */
 export function postedForMachinesFile(): string {
 	return join(stateDir("review"), "posted-for-machines.jsonl");
+}
+
+/**
+ * Where this machine keeps what it wrote to a host for a machine the
+ * host refuses, other than a review: a pull's branch brought up and a
+ * push to one (home/update.ts, home/push-at-home.ts), every pass and
+ * every refusal a line.
+ */
+export function writtenForMachinesFile(): string {
+	return join(stateDir("review"), "written-for-machines.jsonl");
+}
+
+/**
+ * The writer of one line of the record at `file`.
+ *
+ * @throws Where the line can't be written, so its act says so.
+ */
+export function recordedIn(
+	file: string,
+): (line: Record<string, unknown>) => void {
+	return (line) => {
+		mkdirSync(dirname(file), { recursive: true });
+		appendFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+	};
 }
 
 /**

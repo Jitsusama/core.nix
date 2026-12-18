@@ -229,7 +229,7 @@ fn taken_back(said_last: &mut Option<Said>, every: Duration, fed: bool) -> Optio
 /// nothing it can tell, as `why` says, given what was `said` last: a
 /// lend file that can't be read says nothing of this machine, so what
 /// was handed stands until it lapses, and a bad edit on the maker never
-/// stops every room's model calls at once; one that reads and refuses
+/// stops every machine's model calls at once; one that reads and refuses
 /// takes it back.
 fn unhanded(
     noted: &mut Noted,

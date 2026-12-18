@@ -397,6 +397,7 @@ def shell() -> Iterator[Shell]:
     while held_by_node() != wanted:
         assert time.monotonic() < deadline, f"the node holds {held_by_node()}, not {wanted}"
         time.sleep(0.1)
+    unreached_answers_laid()
     with (logs / "agents.log").open("w") as log:
         # The agents daemon makes Agents' rows from the node, the store's own as the check
         # names it, as the account's unit runs it, and the sessions to reopen from what
@@ -5237,6 +5238,129 @@ def walked_open_of_an_unwritten_copy_is_refused(shell: Shell, title: str) -> Non
         f"a walked Open's why waits for his next opening: {shown['toldWaiting']} words wait, "
         f"where {waited} did"
     )
+
+
+# Two answers of his that reached nobody, as the agents daemon keeps them beside what it
+# reopens (modules/agents/src/wants/kept/ungiven.rs), each by the title its ask said.
+UNREACHED = STATE / "agents/answers-ungiven.json"
+ENDED_ASK = "Ended Before It Heard"
+SENT_ASK = "Sent and Never Seen"
+
+
+def unreached_answers_laid() -> None:
+    """Lay two answers that reached nobody where the daemon reads them, before it starts.
+
+    It reads the file once, as it starts, and serves each entry as a record of kind
+    answer-ungiven. One was let go as its session ended. The other was on its way, a why
+    the daemon serves marked as one that may have arrived. Neither says what he answered:
+    the daemon keeps that in no file, so each row says when he did.
+    """
+    answered = int((datetime.now(UTC) - timedelta(minutes=9)).timestamp() * 1000)
+    whys = {
+        ENDED_ASK: "its session ended",
+        SENT_ASK: "it was on its way, and nothing says it arrived",
+    }
+    entries = [
+        {
+            "address": f"GONE{at}",
+            "ask": {
+                "address": f"GONE{at}",
+                "title": title,
+                "wants": "question",
+                "since": "2026-12-15T12:00:00.000Z",
+                "asked": f"Which door does {title.lower()} take?",
+            },
+            "answeredAt": answered + at,
+            "answerRefused": why,
+            "letGoAt": answered + 60_000 + at,
+        }
+        for at, (title, why) in enumerate(whys.items())
+    ]
+    UNREACHED.parent.mkdir(parents=True, exist_ok=True)
+    UNREACHED.write_text(json.dumps({"answers": entries}))
+
+
+def in_to_read_holding(shell: Shell, title: str) -> None:
+    """Open the launcher in To Read, under Might Interest You, once it holds the row `title`."""
+    in_interest(shell)
+    shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+    shell.down_to("To Read")
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+
+
+def rested_on_unreached(shell: Shell, title: str, ending: str, heading: str) -> Json:
+    """Rest on the unreached answer `title` in To Read and give its row as selected.
+
+    Its side ends on `ending` and its drawer says why under `heading`.
+    """
+    shell.down_to(title)
+    shell.launcher_until(
+        lambda shown: (
+            (shown["selected"] or {}).get("name") == title
+            and shown["drawer"]["shown"]
+            and heading in shown["drawer"]["facts"]
+        )
+    )
+    row = cast("Json", shell.showing()["selected"])
+    side = str(row["side"]).replace("\xa0", " ")
+    assert side.startswith("you answered "), f"{title}'s row says {side!r} at its side"
+    assert side.endswith(f" \u00b7 {ending}"), f"{title}'s row says {side!r} at its side"
+    return row
+
+
+def unreached_standing(shown: Json) -> list[str]:
+    """Give the unreached answers the launcher shows as still there, by name.
+
+    A row that leaves under his cursor stays where it was, dimmed, until he steps away, so
+    a cleared one is still among the rows, and only what each row is says it went.
+    """
+    ours = (ENDED_ASK, SENT_ASK)
+    pairs = zip(shown["rows"], shown["things"], strict=False)
+    return [name for name, one in pairs if name in ours and not one["gone"]]
+
+
+def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_return(
+    shell: Shell,
+) -> None:
+    """An answer that reached nobody is a row to read, and Return clears it at the daemon.
+
+    The agents daemon serves each such answer as a record with no row of its own, and until
+    core#14340 no shell drew one: he had answered, it reached nobody, and only the journal
+    knew. Each is a row under To Read in Might Interest You, by the title its ask said. It
+    asks nothing, so Needs You holds none. One the daemon marks as on its way says it may
+    not have arrived, on its row and over its why. Return clears the row he rests on by
+    asking the daemon, which writes its file before it answers; the other stands. The
+    cleared row dims where it is, and is gone once To Read is stepped into again.
+    """
+    since = shell.mark()
+    try:
+        in_needs(shell)
+        rows = shell.showing()["rows"]
+        assert ENDED_ASK not in rows, f"Needs You holds an answer that asks nothing: {rows}"
+        assert SENT_ASK not in rows, f"Needs You holds an answer that asks nothing: {rows}"
+        shell.close_launcher()
+        in_to_read_holding(shell, ENDED_ASK)
+        rested_on_unreached(
+            shell, SENT_ASK, "it may not have arrived", "Why It May Not Have Arrived"
+        )
+        row = rested_on_unreached(shell, ENDED_ASK, "it reached nobody", "Why It Reached Nobody")
+        assert row["verb"] == "clear", f"Return on an unreached answer says {row['verb']!r}"
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: unreached_standing(shown) == [SENT_ASK])
+        kept = [one["ask"]["title"] for one in json.loads(UNREACHED.read_text())["answers"]]
+        assert kept == [SENT_ASK], f"the daemon still keeps {kept} once one was cleared"
+        journal_says(
+            shell,
+            since,
+            "answers of his that reached nobody, shown as a row: 2; cleared by him: 1",
+        )
+        shell.close_launcher()
+        in_to_read_holding(shell, SENT_ASK)
+        rows = shell.showing()["rows"]
+        assert ENDED_ASK not in rows, f"a cleared answer is under To Read again: {rows}"
+    finally:
+        shell.close_launcher()
 
 
 def talks(inbox: Path) -> list[Path]:

@@ -1,5 +1,5 @@
-//! Whose link makes a machine a room a node answers: one the node
-//! keeps in its own process, for as long as it keeps one and whoever
+//! Whose link makes a machine an agents' machine a node answers: one the
+//! node keeps in its own process, for as long as it keeps one and whoever
 //! carries the node's asks of the machine meanwhile, and no link
 //! another process carries to the node.
 
@@ -61,8 +61,8 @@ fn opening_tern(folder: &Path) -> (Shared<Memory>, Memory) {
 
 /// Skiff's node in `folder` ([`opening_tern`]), with a link it keeps
 /// in its own process to wren, run as the node runs one it dialled,
-/// and wren told as a room: the node, and wren's end running, which
-/// stopped ends the link.
+/// and wren told as an agents' machine: the node, and wren's end running,
+/// which stopped ends the link.
 async fn keeping_wren(folder: &Path) -> (Shared<Memory>, JoinHandle<()>) {
     let (skiff, store) = opening_tern(folder);
     let wren = reaching_basin("wren", false, true);

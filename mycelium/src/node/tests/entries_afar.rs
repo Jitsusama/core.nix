@@ -43,9 +43,9 @@ pub(super) fn made_by_tern(dir: &Path) -> Shared<Memory> {
     a_machine(dir, Keeps::AsAWorker, false).0
 }
 
-/// Has the room in `dir` read this process, which the kernel names
-/// as the one at each connection's other end, as its end of a link,
-/// or as a session's process where `a_sessions`.
+/// Has the machine in `dir` read this process, which the kernel names as
+/// the one at each connection's other end, as its end of a link, or as a
+/// session's process where `a_sessions`.
 pub(super) fn asks_as(dir: &Path, a_sessions: bool) {
     let pid = std::process::id();
     let process = dir.join("proc").join(pid.to_string());
@@ -133,7 +133,7 @@ async fn rest(said: &mut Said) -> (String, Value) {
     }
 }
 
-/// The line a room named skiff says first of entries it reads.
+/// The line an agents' machine named skiff says first of entries it reads.
 fn entering() -> Value {
     json!({"Ok": {"Entering": {"machine": "skiff"}}})
 }
@@ -150,7 +150,7 @@ async fn a_worker_machine_says_the_machine_that_made_it_a_sessions_entries() {
         asks_as(dir.path(), false);
         let lines = format!("{}{}", entry("e1"), entry("e2"));
         reads(&mut link, dir.path(), "true", &lines);
-        // What the room before this one said stays on the thread.
+        // What the machine before this one said stays on the thread.
         let said_before = crate::lines::said().len();
         let asked = json!({"session": "s-a", "after": "e0"});
         let mut said = asks(&link, (MAKER, true, true), asked.clone()).await;
@@ -177,17 +177,17 @@ async fn a_worker_machine_says_the_machine_that_made_it_a_sessions_entries() {
     }
 }
 
-// The fourth of those terms: a room never says the entries of the
-// machine that made it, nor a room beside it's, and no process of a
-// session's reads another's by saying a link's words. The test
-// above is the control: the same reader answers the maker's ask on
-// the same room. A session's process asking where a person works
-// has no case here: there the node believes its own process, and
-// each case's asker is the process the node runs in, so it is
-// recall's case of it that holds the judging the two share.
+// The fourth of those terms: an agents' machine never says the entries of
+// the machine that made it, nor a machine beside it's, and no process of a
+// session's reads another's by saying a link's words. The test above is the
+// control: the same reader answers the maker's ask on the same machine. A
+// session's process asking where a person works has no case here: there the
+// node believes its own process, and each case's asker is the process the
+// node runs in, so it is recall's case of it that holds the judging the two
+// share.
 #[tokio::test]
 async fn entries_asked_over_a_link_are_refused_every_asker_but_the_maker() {
-    /// How a case asks: what the room keeps of its maker, whether a
+    /// How a case asks: what the machine keeps of its maker, whether a
     /// person works on it, whether a session's process asks in the
     /// link's end's place, and what the ask says of who asked.
     type Case = (&'static str, Keeps, bool, bool, (&'static str, bool, bool));
@@ -475,7 +475,7 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
 }
 
 // A reader that pages says so in a first line of its own, which
-// names no entry. A room reads of a line only an entry's id, so
+// names no entry. An agents' machine reads of a line only an entry's id, so
 // the machine that made it is said that line first and as it is,
 // and reads by it that a page follows.
 #[tokio::test]

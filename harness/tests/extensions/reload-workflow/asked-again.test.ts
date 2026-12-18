@@ -46,8 +46,14 @@ function seat(branch: readonly unknown[] = []) {
 		meanwhile: undefined as (() => void) | undefined,
 		busy: false,
 		out: undefined as string | undefined,
-		/** Each start made: whether a run had ended, and whether its person keeps it. */
-		went: [] as [settled: boolean, own: boolean][],
+		/** Each start made: whether its person keeps it. */
+		went: [] as boolean[],
+		/** Whom each start was made for. */
+		for: [] as (readonly string[])[],
+		/** The commands a start stops as it goes, by id. */
+		stops: [] as string[],
+		/** Whether a run had just ended, at each weighing. */
+		ended: [] as boolean[],
 		/** Whether its person at its window counted, at each weighing. */
 		weighed: [] as boolean[],
 	};
@@ -66,15 +72,25 @@ function seat(branch: readonly unknown[] = []) {
 		session: SESSION,
 		folder: () => FOLDER,
 		refuses: () => state.refuses,
-		holds: (_settled, own) => {
+		holds: (settled, own) => {
 			state.weighed.push(own);
+			state.ended.push(settled);
 			return state.holds;
 		},
-		go: async (settled, own) => {
-			state.went.push([settled, own]);
+		go: async (own, askedBy) => {
+			state.went.push(own);
+			state.for.push(askedBy);
 			state.meanwhile?.();
 			// The follower says it is leaving just before its quit.
-			if (state.stays === undefined) asks.left();
+			if (state.stays === undefined) {
+				asks.left(
+					state.stops.map((id) => ({
+						id,
+						command: "sleep 27000",
+						since: ASK.at,
+					})),
+				);
+			}
 			return state.stays;
 		},
 		busy: () => state.busy,
@@ -94,9 +110,8 @@ describe("a seat asked to begin again", () => {
 		one.asks.ask(ASK);
 		await until("it to go", () => one.state.went.length > 0);
 
-		expect(one.state.went, "as no run's end, its person kept").toEqual([
-			[false, true],
-		]);
+		expect(one.state.ended, "weighed as no run's end").toEqual([false]);
+		expect(one.state.went, "its person kept").toEqual([true]);
 		expect(one.said).toEqual([
 			[
 				"85PKB2",
@@ -155,7 +170,8 @@ describe("a seat asked to begin again", () => {
 			{ is: "waits", why: COMMAND },
 			{ is: "leaving", session: SESSION, folder: FOLDER },
 		]);
-		expect(one.state.went, "as the run ended").toEqual([[true, true]]);
+		expect(one.state.ended.at(-1), "weighed as the run ended").toBe(true);
+		expect(one.state.went).toEqual([true]);
 	});
 
 	// A run gives way to a prompt, a command, a carry: the first the
@@ -417,8 +433,38 @@ describe("whose ask it is", () => {
 		person.asks.ask(PERSON);
 		await until("the person's to go", () => person.state.went.length > 0);
 
-		expect(cell.state.went).toEqual([[false, true]]);
+		expect(cell.state.went).toEqual([true]);
 		expect(person.state.weighed, "at each weighing").toEqual([true, false]);
-		expect(person.state.went, "their own order").toEqual([[false, false]]);
+		expect(person.state.went, "their own order").toEqual([false]);
+	});
+
+	// 17 December: eighteen sessions stopped their timers and watchers
+	// by hand before such a start could go.
+	it("goes for whoever asks, each named once, and tells them which commands it stopped to go", async () => {
+		const one = seat();
+		one.state.holds = RUN_UNDER_WAY;
+		one.state.stops = ["j2", "j5"];
+		one.asks.ask(ASK);
+		one.asks.ask(PERSON);
+		one.asks.ask({ ...PERSON, by: "", at: "2026-12-16T06:00:03.000Z" });
+		await until("it to answer", () => one.said.length > 0);
+		one.state.holds = undefined;
+
+		one.asks.consider(true);
+		await until("it to go", () => one.state.went.length > 0);
+
+		expect(one.state.for).toEqual([["85PKB2", "the person"]]);
+		expect(
+			one.said
+				.filter(([, said]) => said.is === "leaving")
+				.map(([, said]) => said),
+		).toEqual(
+			Array.from({ length: 3 }, () => ({
+				is: "leaving",
+				session: SESSION,
+				folder: FOLDER,
+				stopped: ["j2", "j5"],
+			})),
+		);
 	});
 });

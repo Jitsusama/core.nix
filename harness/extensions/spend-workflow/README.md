@@ -533,10 +533,22 @@ call past thirty days or a turn past sixty (asked of each reader on
   ledger meanwhile waits five seconds and fails, and the record's
   `heldMs` says how long that was. A run ended anywhere before that
   transaction commits leaves the ledger as it was.
+- **The fold is the run's own, and it says whether it was made.** The
+  checkpoint's answer is read. A session that began a read before the
+  backup committed holds the log, and the fold is asked again, twelve
+  times at five seconds each. Held through them all, the ledger reads
+  as the new file and the run is not whole: its record says
+  `unfolded` beside `folds`, it keeps no `putIn`, and a fold made
+  later by some session's close is written outside the run's cap. The
+  next run of either kind that finds a log past 64 MiB folds it first
+  under its own cap, saying `foldedFirst`, and is refused where the
+  log is still held or the fold would pass the cap.
 - **What a killed run leaves**: the new file, `ledger.db.shed`, until
   the next run removes it, and where it was killed in the backup a
-  log as long as what the backup had put in, until a later checkpoint
-  cuts it.
+  log as long as what the backup had put in, which the next run folds
+  first. Its record then still holds `puttingIn`, written before the
+  backup's first step: what else that record says is an earlier
+  run's.
 - **Nothing puts the old rows back.** A copy of the ledger taken
   before a run is the way back. The captures that earlier sheddings
   left in `ledger-shed/` are swept by nothing now.
@@ -739,8 +751,10 @@ and `numbered.ts`):
   still be made as they were and the four large ones hold no row more.
   Otherwise the new file is removed and the ledger is as it was.
   `--agree` reads every sum on either side as well and ends 1 where
-  one came apart. It ends 3 where the ledger was not changed, and 4
-  where the run threw, with what threw and no record.
+  one came apart. It ends 3 where the ledger was not changed, 5 where
+  it was changed and its log could not be folded in, and 4 where the
+  run threw, with what threw; its record then says `failed`, and
+  whether the new file was being put in.
 - **What the check can't tell.** With the ledger held, the run sees a
   table made otherwise and a row more in a large table. It doesn't
   see a row changed where it lay (a fact filled on a turn, a mark put

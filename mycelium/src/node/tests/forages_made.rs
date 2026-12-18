@@ -211,3 +211,40 @@ async fn a_cell_follows_the_book_of_starts() {
         "once another session claims that hold the book names neither its starter"
     );
 }
+
+// A lane a worker beside relayed is counted toward no cell on the
+// machine it began on, so its forage there named no starter: the
+// lane read itself as started by nobody on the one machine besides
+// its asker's whose book keeps who asked. Its forage names the cell
+// that line keeps as asking, as the node's listing does. Nothing
+// weighs the word, so the lane holds its quest's purpose no sooner
+// for it, as one the book counted toward a starter does.
+#[tokio::test]
+async fn a_cell_follows_the_cell_its_books_line_keeps_as_asking_a_relay() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let at = jiff::Timestamp::now().as_millisecond();
+    let asked = json!({"by": {"cell": "TERN01"}, "at": at, "words": "0a".repeat(32),
+                       "asker": "01a1"});
+    let line = json!({"at": at, "by": {"Agent": "fence"}, "relayed_from": "tern",
+                      "relay_proven": true, "asked": asked});
+    let relayed: starts::Kept = serde_json::from_value(line).expect("a start");
+    let admitted = skiff.starts.admit(relayed).expect("it may start");
+    let landed = ("skiff".to_owned(), "h-2".to_owned());
+
+    skiff.starts.keep(admitted, Ok(landed), 0);
+
+    let [first, second, _] = cells(&skiff);
+    assert_eq!(
+        (
+            second.started_by.as_deref(),
+            second.started_by_book,
+            second.borrows.as_deref(),
+            first.borrows,
+        ),
+        (Some("TERN01"), true, Some("OAR001"), None),
+        "wanted the lane's forage to name the cell its line keeps as asking, from the \
+         book, and the first of its quest to hold the purpose still"
+    );
+}

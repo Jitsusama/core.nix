@@ -344,3 +344,60 @@ fn a_looks_line_is_kept_with_its_machines_and_one_that_says_none_is_as_it_was() 
     );
     assert_eq!(day, format!("{armed}\n{found}\n"), "the day's two lines");
 }
+
+/// Skiff's own record and `other`'s, a link having spoken of it,
+/// each node saying at `minute` that root armed it, and that it
+/// empties machines where `empties` says so: skiff's first, then
+/// the other's, which is on a machine skiff made.
+fn beside(other: &str, minute: u64, empties: (bool, bool)) -> Vec<Machine> {
+    let word = |empties: bool| {
+        let mut word = json!({"looked": super::at(minute), "armed": true});
+        if empties {
+            word["empties"] = json!([]);
+        }
+        Some(word)
+    };
+    let mut made = super::saying(other, word(empties.1));
+    made.heard = crate::facts::Heard::ThisRun;
+    made.made_by = Some("skiff".to_owned());
+    vec![super::saying("skiff", word(empties.0)), made]
+}
+
+// A machine the node's watch would empty, where another node is the
+// one to empty, is said to stand down to that node: the reader is
+// sent to the file of the node that moves its sessions, and is not
+// told the machine is due by a node that will not empty it.
+#[test]
+fn a_machine_another_node_is_to_empty_names_that_node() {
+    let said = at_look(&["osprey"], 29, |minute| {
+        let reading = one_fewer(minute, osprey_first(2, Some(0)));
+        (beside("wren", minute, (true, true)), reading)
+    });
+    assert_eq!(
+        said,
+        json!([{
+            "machine": "osprey", "sessions": 2, "in_hand": 0,
+            "why": "stands-down", "of": "wren"
+        }]),
+        "wanted osprey, due to be emptied, said to wait on wren, which empties"
+    );
+}
+
+// A node that stands down from stops and is the one to empty says
+// the machine it is to empty is due, and of every other machine
+// that it stands down: it stops none of them.
+#[test]
+fn a_node_that_stands_down_from_stops_says_the_machine_it_is_to_empty_is_due() {
+    let said = at_look(&["kestrel", "osprey"], 29, |minute| {
+        let reading = one_fewer(minute, osprey_first(2, Some(0)));
+        (beside("heron", minute, (true, false)), reading)
+    });
+    assert_eq!(
+        said,
+        json!([
+            {"machine": "kestrel", "sessions": 3, "why": "stands-down", "of": "heron"},
+            {"machine": "osprey", "sessions": 2, "in_hand": 0, "why": "due"},
+        ]),
+        "wanted skiff, which heron stops and starts before, to say osprey is due to it"
+    );
+}

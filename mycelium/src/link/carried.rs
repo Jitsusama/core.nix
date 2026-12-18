@@ -17,7 +17,7 @@
 //! takes one ([`feeds`]); to a link from before that word the node
 //! answers the run itself, so none of its input leaves this machine.
 //! A take is carried, one a person asked and one the node passes on
-//! alike, so that a room's build reaches the rooms that dialled it.
+//! alike, so that a machine's build reaches the machines that dialled it.
 //!
 //! A lend is carried, since a machine borrows its model calls over the
 //! link the lender dialled. Its answer comes back a line a piece, and the
@@ -189,9 +189,9 @@ enum Carried {
         units: Vec<String>,
         #[serde(default)]
         after: u64,
-        /// The fence each unit's cell runs in on the room. A link
-        /// built before the word drops it unread, so its room is
-        /// told only what the table opens to every cell.
+        /// The fence each unit's cell runs in on the machine. A link built
+        /// before the word drops it unread, so its machine is told only
+        /// what the table opens to every cell.
         #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
         fences: std::collections::BTreeMap<String, crate::declared::Kind>,
     },
@@ -448,7 +448,7 @@ enum FromLink {
 /// asker it was let go.
 ///
 /// A link that doesn't say it carries a reopening, a quest's ask, an
-/// ask of what a room senses, a run or a take (`said`) is older than
+/// ask of what a machine senses, a run or a take (`said`) is older than
 /// that ask and couldn't read one, so each is answered here instead,
 /// before a line is written, rather than handed to it.
 ///
@@ -1721,7 +1721,7 @@ mod tests {
             .expect("the link reads on")
             .expect("a take is handed on");
         // The next line it reads is that take: the one by name, which
-        // names its rooms, was written it at no time.
+        // names its machines, was written it at no time.
         let handed: Value = serde_json::from_str(&handed).expect("a line of JSON");
         let take = handed.pointer("/asked/Take").expect("a take");
         assert!(
@@ -2352,9 +2352,9 @@ mod tests {
         linking.abort();
     }
 
-    // Of two rooms only one dials, so the room that didn't dial asks
+    // Of two machines only one dials, so the machine that didn't dial asks
     // the other whether it would let an arrival through the link that
-    // room dialled: the ask crosses its node's socket, and the answer
+    // machine dialled: the ask crosses its node's socket, and the answer
     // comes back by it.
     #[tokio::test]
     async fn a_dialled_link_asks_the_other_machine_to_weigh_the_arrival_its_node_hands_it() {
@@ -2492,7 +2492,7 @@ mod tests {
         linking.abort();
     }
 
-    // A room's starts are stopped from where the person works over a
+    // A machine's starts are stopped from where the person works over a
     // link that machine dialled, so the ask crosses the node's socket
     // to the link, as each ask it carries does, and the link says as
     // it connects that it carries one.
@@ -2565,7 +2565,7 @@ mod tests {
         linking.abort();
     }
 
-    /// What a room asks to be told of a source as a node hands it to a
+    /// What a machine asks to be told of a source as a node hands it to a
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {
         let asked = json!({"source":"threads","units":["threads/harbour/channels/1"],"after":7});
@@ -2616,9 +2616,9 @@ mod tests {
         );
     }
 
-    // A room's ask handed to a dialled link with each unit's fence
-    // says the fences beside the rest; one with none says none, as
-    // the case above holds.
+    // A machine's ask handed to a dialled link with each unit's fence says
+    // the fences beside the rest; one with none says none, as the case
+    // above holds.
     #[tokio::test]
     async fn the_fence_of_each_unit_a_machines_node_asks_of_crosses_to_a_dialled_link() {
         let asks = Asks::default();
@@ -4414,9 +4414,9 @@ mod tests {
         );
     }
 
-    // An ask of a room's starts is a frame an end from before it
-    // skips unread, so its asker would wait on nothing: it is put
-    // only to an end whose hello says it hands one on.
+    // An ask of a machine's starts is a frame an end from before it skips
+    // unread, so its asker would wait on nothing: it is put only to an end
+    // whose hello says it hands one on.
     #[test]
     fn a_machines_starts_are_asked_only_of_an_end_that_says_it_hands_the_ask_on() {
         use crate::link::membership::{Membership as _, Realm, VERSION};

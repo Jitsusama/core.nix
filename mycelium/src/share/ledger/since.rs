@@ -28,8 +28,8 @@
 //! what it waits on or ended by; where a machine is first named as
 //! holding some of the quest or as having changed a file of its
 //! record or of its scratch, which such a program tells machines by
-//! ([`names_anew`]); where the lines would pass the larger of half
-//! the whole's bytes and [`LINES_AT_LEAST`]; where a line that
+//! ([`names_anew`]); where the lines would pass the larger of the
+//! whole's own bytes and [`LINES_AT_LEAST`]; where a line that
 //! follows it was passed over; where a file of lines stands beside
 //! it; and where the disk holds anything but what this process last
 //! found there. So a write is whole wherever a line is in doubt.
@@ -655,7 +655,7 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
         let bytes = laid
             .bytes
             .saturating_add(u64::try_from(line.len()).unwrap_or(u64::MAX));
-        if bytes > (whole.len() / 2).max(LINES_AT_LEAST) {
+        if bytes > whole.len().max(LINES_AT_LEAST) {
             return Ok(false);
         }
         journal::add(path, laid.lines == 0, &line)?;

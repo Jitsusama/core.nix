@@ -164,11 +164,10 @@ async fn the_log_says_a_start_was_marked_by_its_askers_hold_only_where_the_node_
 
 // Fault 31. A session that says a pi host holds it names no hold of
 // its own, so the hold it runs in is read off this node's own
-// record of seats, where the node launches its machine's sessions.
-// Where the book keeps that hold's start as one nobody attends, a
-// fork of such a session is told so, and the line of a carry its
-// seat orders of itself keeps the word: a seat is no more attended
-// for saying a host holds it.
+// record of sessions, where the node launches its machine's sessions. Where
+// the book keeps that hold's start as one nobody attends, a fork of such a
+// session is told so, and the line of a carry its session orders of itself
+// keeps the word: a session is no more attended for saying a host holds it.
 #[tokio::test]
 async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_session_is_kept_so()
  {
@@ -202,10 +201,9 @@ async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its
 }
 
 /// The line `machine`, skiff's node under `dir`, keeps of the person's
-/// carry of its seat 01b2 to tern, told to that seat by the end of
-/// the link of the machine that made the room, its book keeping the
-/// start of the hold [`HELD`] as one nobody attends where
-/// `unattended`.
+/// carry of its session 01b2 to tern, told to that session by the end of
+/// the link of the machine that made it, its book keeping the start of the
+/// hold [`HELD`] as one nobody attends where `unattended`.
 async fn sessions_carry_told_kept(dir: &Path, machine: &Shared<Memory>, unattended: bool) -> Value {
     let asked = as_its_links_end(dir, machine);
     booked_here(&asked, &asked_just_now(unattended));
@@ -220,10 +218,10 @@ async fn sessions_carry_told_kept(dir: &Path, machine: &Shared<Memory>, unattend
     starter_kept_first(dir).1
 }
 
-/// The line skiff's node keeps of the person's carry of its seat
-/// 01b2 to tern ([`sessions_carry_told_kept`]): a seat that says a
-/// host holds it, in a hold whose start the book keeps as one
-/// nobody attends where `unattended`.
+/// The line skiff's node keeps of the person's carry of its session 01b2 to
+/// tern ([`sessions_carry_told_kept`]): a session that says a host holds
+/// it, in a hold whose start the book keeps as one nobody attends where
+/// `unattended`.
 async fn persons_carry_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -234,8 +232,8 @@ async fn persons_carry_kept(unattended: bool) -> Value {
 
 // The word is the hold's start's, as the book keeps it: the line of
 // the person's carry of a session whose hold somebody attends says
-// nothing of who attends it, as a seat's own carry's line says
-// nothing there.
+// nothing of who attends it, as a session's own carry's line says nothing
+// there.
 #[tokio::test]
 async fn a_session_the_person_carries_from_a_hold_somebody_attends_keeps_no_such_word() {
     let line = Box::pin(persons_carry_kept(false)).await;
@@ -265,12 +263,11 @@ async fn a_session_the_person_carries_keeps_that_nobody_attends_it() {
     );
 }
 
-/// The line skiff's node keeps of the person's carry of its seat
-/// 01b2 to tern ([`sessions_carry_told_kept`]), but of a seat that
-/// says no host holds it: one in a hold of its own, which its node
-/// reads off the seat's own process and off no record of seats,
-/// the book keeping that hold's start as one nobody attends where
-/// `unattended`.
+/// The line skiff's node keeps of the person's carry of its session 01b2 to
+/// tern ([`sessions_carry_told_kept`]), but of a session that says no host
+/// holds it: one in a hold of its own, which its node reads off the
+/// session's own process and off no record of sessions, the book keeping
+/// that hold's start as one nobody attends where `unattended`.
 async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();

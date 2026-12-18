@@ -1,9 +1,9 @@
-//! A room's starts the machine that made it asks stopped, resumed or
+//! A machine's starts the machine that made it asks stopped, resumed or
 //! listed: the other end's ask, handed to this machine's node.
 //!
 //! The person stops agents starting sessions at the node of the
-//! machine they work at, and a room's node took that word from no
-//! one ([`crate::starts_of`]). So that machine asks over its link
+//! machine they work at, and an agents' machine's node took that word from
+//! no one ([`crate::starts_of`]). So that machine asks over its link
 //! ([`super::Frame::StartsOf`]), and this end hands the ask to its
 //! own node only where the three that hold a stop's record hold too
 //! ([`End::stops`]): the link's key proved the other end, a hand
@@ -103,12 +103,11 @@ impl<S: Store> End<S> {
     }
 
     /// Refuses the ask of this machine's starts an end weighed as a
-    /// worker made as `ask`, a room beside this one among them, as
-    /// all else such an end asks is refused, and says so in this
-    /// end's log: the node is asked nothing, so no other log holds
-    /// that a room tried to stop or resume starts here. It is
-    /// answered as every asker this machine doesn't take for its
-    /// maker is ([`Ended::NotItsMaker`]).
+    /// worker made as `ask`, a machine beside this one among them, as all
+    /// else such an end asks is refused, and says so in this end's log: the
+    /// node is asked nothing, so no other log holds that a machine tried to
+    /// stop or resume starts here. It is answered as every asker this
+    /// machine doesn't take for its maker is ([`Ended::NotItsMaker`]).
     pub(super) fn starts_of_refused(&self, ask: u64, act: StartsAct) -> Refused {
         let why = self.does_nothing("stops, resumes and lists no agents' starts for");
         let (here, other) = (&self.here, &self.other);
@@ -133,15 +132,15 @@ impl<S: Store> End<S> {
     /// node, and answers how that ended. It is handed on only where
     /// the link's key proved the other end and this machine's record
     /// names that machine as the one that made it
-    /// ([`Self::vouches_for_its_maker`]): a room beside this one, a
-    /// key proved or not, stops and resumes no starts here and is
-    /// told of none, nor is an end that only says which machine it
-    /// is, nor one whose key a way passed on to this machine pinned.
-    /// What it gives: a resume lifts the person's stop, and a list
-    /// names the folders of the sessions begun here, and only the
-    /// machine the person works at, proved, has either. The node
-    /// judges again who hands it the word. Each refusal is said in
-    /// this end's own words and answered as [`Ended::NotItsMaker`].
+    /// ([`Self::vouches_for_its_maker`]): a machine beside this one, a key
+    /// proved or not, stops and resumes no starts here and is told of none,
+    /// nor is an end that only says which machine it is, nor one whose key
+    /// a way passed on to this machine pinned. What it gives: a resume
+    /// lifts the person's stop, and a list names the folders of the
+    /// sessions begun here, and only the machine the person works at,
+    /// proved, has either. The node judges again who hands it the word.
+    /// Each refusal is said in this end's own words and answered as
+    /// [`Ended::NotItsMaker`].
     pub(super) fn starts_of(&self, ask: u64, act: StartsAct) {
         let word = asks(act);
         let (here, other) = (&self.here, &self.other);

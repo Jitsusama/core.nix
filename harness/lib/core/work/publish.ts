@@ -33,6 +33,7 @@ import {
 	type ExecResult,
 	spawnExec,
 } from "../exec/index.ts";
+import { saidMachineRefused } from "../exec/machine-refused.ts";
 import type { PushCheck } from "./push-checks.ts";
 import type { RoadOutcome, RoadPush } from "./push-road.ts";
 import { boundedTail, lastLines, TAIL_LINES } from "./said-tail.ts";
@@ -62,6 +63,8 @@ export type PushOutcome =
 			byRoad?: string;
 			/** Why its push road didn't carry it, so git's own push did. */
 			roadFailed?: string;
+			/** How the person's own machine was asked, where it pushed it. */
+			byHome?: string;
 			/** Why the branch was pushed but could not be given its upstream. */
 			untracked?: string;
 	  }
@@ -197,7 +200,15 @@ export interface PublisherDeps {
 	unrunnable?: string;
 	/** Carries a push by its checkout's road, where it names one (`push-road.ts`). */
 	road?: (push: RoadPush) => Promise<RoadOutcome | undefined>;
+	/**
+	 * Has the person's own machine push, asked where the remote's host
+	 * refused git's own push by this machine's address.
+	 */
+	home?: (push: RoadPush) => Promise<ByHome>;
 }
+
+/** How a push the person's own machine was asked for fared. */
+type ByHome = Extract<RoadOutcome, { kind: "sent" | "refused" }>;
 
 /** What git's own push is taken to have said where a road carried it. */
 const CARRIED: ExecResult = { code: 0, stdout: "", stderr: "" };
@@ -490,7 +501,7 @@ function checkFailed(
 
 /** Publish with plain git. */
 export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
-	const { exec, checks, runCheck = runInTree, unrunnable, road } = deps;
+	const { exec, checks, runCheck = runInTree, unrunnable, road, home } = deps;
 
 	return {
 		async push(treePath, options = {}) {
@@ -686,7 +697,21 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 				checked === undefined ? branch : `${checked}:refs/heads/${branch}`,
 			);
 
-			const result = byRoad ? CARRIED : await exec("git", args);
+			let result = byRoad ? CARRIED : await exec("git", args);
+			let byHome: string | undefined;
+			if (home && result.code !== 0 && saidMachineRefused(result.stderr)) {
+				const went = await home({
+					treePath,
+					remote,
+					branch,
+					pushing,
+					replace: options.replace === true,
+					lease: leased,
+				});
+				if (went.kind === "refused") return refused(went.reason);
+				byHome = went.road;
+				result = CARRIED;
+			}
 			if (result.code !== 0) {
 				const said = [result.stderr.trim(), result.stdout.trim()]
 					.filter((stream) => stream !== "")
@@ -737,7 +762,7 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 			await recordRemote(exec, treePath, remote, branch, pushing);
 			// A road sets no upstream, as a push by its commit sets none.
 			const untracked =
-				!tracked && (checked !== undefined || byRoad)
+				!tracked && (checked !== undefined || byRoad || byHome !== undefined)
 					? await setUpstream(exec, treePath, remote, branch)
 					: undefined;
 			if (carried?.kind === "held" || said.includes("Everything up-to-date")) {
@@ -768,6 +793,7 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 					: {}),
 				...(carried?.kind === "sent" ? { byRoad: carried.road } : {}),
 				...(roadFailed !== undefined ? { roadFailed } : {}),
+				...(byHome !== undefined ? { byHome } : {}),
 			};
 		},
 	};

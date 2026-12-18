@@ -117,10 +117,10 @@ fn a_make_under_that_name_whose_time_was_up_is_not_said_let_go_in_a_book_none_ca
     );
 }
 
-// A make that was a room and whose time was up as the node found it
-// is taken out of the rooms and let go in the book by the one start,
-// which says each: the book's own word of a released name leaving
-// the rooms is another line, said where the start's is not.
+// A make that was an agents' machine and whose time was up as the node
+// found it is taken out of the machines and let go in the book by the one
+// start, which says each: the book's own word of a released name leaving
+// the machines is another line, said where the start's is not.
 #[test]
 fn a_make_under_that_name_that_was_a_machine_and_past_its_time_is_neither_as_the_node_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -180,7 +180,11 @@ after it, from his pick, or from the session's own taking back:
   settled it ("why are you asking me", "figure it out").
 - **not-understood**: his line asks what is being asked.
 - **taken-back**: the session ended the ask itself before he said
-  anything, so it never needed him.
+  anything, so it never needed him. Where the line that took it
+  back says he answered elsewhere (a gate's own panel, a row), it
+  reads answered.
+- **carried**: the session took it back to ask it again on the
+  machine it was carried to, whose count holds it from there.
 - **unanswered** and **open**: it stood a day with no word of his,
   or stands less than a day old.
 

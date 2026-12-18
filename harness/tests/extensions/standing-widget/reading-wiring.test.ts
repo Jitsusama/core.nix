@@ -250,6 +250,7 @@ describe("a session's own reading, at a landing", () => {
 			unanswered: 1,
 			spent_7d: null,
 			not_known: 0,
+			mission_at: null,
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept()).toEqual([line]);

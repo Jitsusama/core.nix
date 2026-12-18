@@ -11,6 +11,7 @@ import {
 	sizeOf,
 	sizeSaid,
 } from "../../../lib/core/review/diff.ts";
+import { pushingHome } from "../../../lib/core/review/posting/home/push.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
 import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { cautionsFrom, refusalFrom } from "../../../lib/core/work/objection.ts";
@@ -20,8 +21,12 @@ import {
 	configuredPushRoad,
 	createPushRoad,
 } from "../../../lib/core/work/push-road.ts";
-import { gitRules } from "../../../lib/internal/sandbox/sandbox.ts";
+import {
+	gitRules,
+	SANDBOX_VARIABLE,
+} from "../../../lib/internal/sandbox/sandbox.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
+import { homeRoad } from "../../../lib/internal/web/home.ts";
 import { repositoryKey } from "../../../lib/mesh/scope.ts";
 import { objectionsTo } from "../broker.ts";
 import { GLYPH } from "../render.ts";
@@ -133,6 +138,13 @@ export async function publish(
 			...(fenced ? { withheld: FENCED_NO_ROAD } : {}),
 		}),
 		...(fenced ? { unrunnable: FENCED_NO_CHECK } : {}),
+		// Where the remote's host refuses this machine by its address, the
+		// person's own machine pushes, judging it from what the host says.
+		home: pushingHome({
+			exec,
+			road: homeRoad(),
+			strict: process.env[SANDBOX_VARIABLE]?.trim() === "strict",
+		}),
 	});
 	// The tip this tree keeps for the branch on each remote, read before
 	// the push moves the one it goes to, which only its outcome names.
@@ -209,7 +221,7 @@ export async function publish(
 	].filter((note) => note !== undefined);
 	return say(
 		[
-			`${GLYPH.tree} ${outcome.branch} published to ${outcome.remote}${outcome.byRoad !== undefined ? ` by its push road (${outcome.byRoad})` : ""}${outcome.checked !== undefined ? ` after its push check passed (${outcome.checked})` : ""}${notes.length > 0 ? `, ${notes.join(", ")}` : ""}.`,
+			`${GLYPH.tree} ${outcome.branch} published to ${outcome.remote}${outcome.byRoad !== undefined ? ` by its push road (${outcome.byRoad})` : ""}${outcome.byHome !== undefined ? ` from the person's own machine, since the host refuses this one (${outcome.byHome})` : ""}${outcome.checked !== undefined ? ` after its push check passed (${outcome.checked})` : ""}${notes.length > 0 ? `, ${notes.join(", ")}` : ""}.`,
 			...(outcome.roadFailed !== undefined
 				? [
 						`   ${GLYPH.dirty} Git pushed it itself, since ${outcome.roadFailed}`,
@@ -227,6 +239,7 @@ export async function publish(
 				? { unchecked: outcome.unchecked }
 				: {}),
 			...(outcome.byRoad !== undefined ? { byRoad: outcome.byRoad } : {}),
+			...(outcome.byHome !== undefined ? { byHome: outcome.byHome } : {}),
 			...(outcome.roadFailed !== undefined
 				? { roadFailed: outcome.roadFailed }
 				: {}),
