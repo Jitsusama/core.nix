@@ -4,11 +4,14 @@
 //! drawer's Spent Today and in the costliest lens: said where
 //! spend-watch says no figure of the cell, a floor and never the whole.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
 use super::spend_tests::{amounts, page};
 use crate::clock;
 use crate::contract;
+use crate::drawer;
 use crate::inputs::Inputs;
 
 /// Why a read watch says no figure of a cell, and why one that read
@@ -517,6 +520,25 @@ fn ends(inputs: &Inputs, place: &str, cell: &str) -> Value {
         .unwrap_or_default()
 }
 
+/// What Spent Today says in the drawer served beside `cell`'s row in
+/// Agents' own list, and whether the watch's spark of its hours is
+/// drawn on it; nothing where the drawer holds no such fact.
+fn served(inputs: &Inputs, cell: &str) -> Option<(String, bool)> {
+    let keys = BTreeSet::from([drawer::key(cell)]);
+    let drawn = inputs.drawers_of(&keys, clock_of(contract::now_ms()));
+    let facts = drawn.first()?["drawer"]["facts"].as_array()?.clone();
+    let fact = facts.iter().find(|fact| fact["label"] == "Spent Today")?;
+    Some((
+        fact["value"].as_str()?.to_owned(),
+        fact["figure"].is_object(),
+    ))
+}
+
+/// A reading's time as a making takes it.
+fn clock_of(now: i64) -> u128 {
+    u128::try_from(now).unwrap_or_default()
+}
+
 // A cell on a machine whose logs the watch isn't brought said a floor
 // on its page and nothing on its row, in its drawer or in the costliest
 // lens, which listed it after every cell the watch reads however much
@@ -533,6 +555,15 @@ fn a_cells_row_its_drawer_and_the_costliest_lens_say_the_floor_its_page_does() {
         // A run the watch names of a cell it says no day of is no part
         // of what its harness counts.
         realm["spend"]["helpers"]["s-skif01"] = json!([{"on": "councils", "spent": "$4.00"}]);
+        // Nor is a day's drawing the watch kept of it.
+        realm["spend"]["sessionsToday"]["s-skif01"] =
+            json!({"graph": {"shape": "spark", "values": [0, 1.0], "warn": false}});
+        // The node may hold a closed record of the session beside it,
+        // whose usage is what it had counted before it ran again.
+        let mut before = realm["session"]["s-skif01"].clone();
+        before["standing"] = json!("closed");
+        before["presence"]["usage"]["pi.cost.usd"]["today"] = json!(2.0);
+        realm["session"]["s-skif01-before"] = before;
     });
     assert_eq!(
         amounts(&running, COSTLIEST, "SKIF01"),
@@ -554,13 +585,21 @@ fn a_cells_row_its_drawer_and_the_costliest_lens_say_the_floor_its_page_does() {
         "last on its row at the lowest keep, held longer where the lens orders by it, \
          and no floor of a span weighed long before its day began"
     );
-    let known = running.knowing(u128::try_from(now).unwrap_or_default(), |known| {
-        (known.spent)("s-skif01")
-    });
+    let known = running.knowing(clock_of(now), |known| (known.spent)("s-skif01"));
     assert_eq!(
-        known,
-        Some("about $5.00+".to_owned()),
-        "and a session's row in Agents' own list is made knowing the same floor"
+        (
+            known,
+            served(&running, "SKIF01"),
+            served(&running, "TIDE01").map(|(_, spark)| spark)
+        ),
+        (
+            Some("about $5.00+".to_owned()),
+            Some(("about $5.00+".to_owned(), false)),
+            Some(true)
+        ),
+        "and a session's row in Agents' own list is made knowing the same floor, of the \
+         record that runs and not a closed one of its id, its drawer there saying it \
+         without the spark the watch draws of a day it read"
     );
     let listed = contract::made_of(&running, COSTLIEST, &[]);
     let order =
@@ -593,7 +632,16 @@ fn a_row_and_a_drawer_say_no_floor_where_the_cells_page_says_none() {
     let mut older = running.clone();
     older["day"] = json!("2026-12-13");
     older["until"] = Value::Null;
+    let under = contract::inputs_but(|realm| {
+        realm["session"]["s-skif01"]["presence"]["usage"] = running.clone();
+        realm["spend"]["sessionsOver"]["s-skif01"] =
+            json!({"today": {"dollars": 0.004, "said": ""}});
+    });
     for (why, inputs) in [
+        (
+            "a day the watch read and says under a cent of, whose page says none",
+            under,
+        ),
         ("a day that ended at now", using("s-skif01", counted(now))),
         (
             "a harness that has counted no call",
@@ -612,11 +660,18 @@ fn a_row_and_a_drawer_say_no_floor_where_the_cells_page_says_none() {
         assert_eq!(
             (
                 amounts(&inputs, COSTLIEST, "SKIF01"),
-                ends(&inputs, COSTLIEST, "SKIF01")
+                ends(&inputs, COSTLIEST, "SKIF01"),
+                inputs.knowing(clock_of(now), |known| (known.spent)("s-skif01")),
+                served(&inputs, "SKIF01"),
             ),
-            ([None, None, None], ends(&plain, COSTLIEST, "SKIF01")),
-            "{why}: no amount on its row or in its drawer, and its row ends as one of a \
-             cell that says no usage"
+            (
+                [None, None, None],
+                ends(&plain, COSTLIEST, "SKIF01"),
+                None,
+                None
+            ),
+            "{why}: no amount on its row or in its drawer, in Agents' own list either, \
+             and its row ends as one of a cell that says no usage"
         );
     }
     // The row's own rule holds of a floor as of the watch's figure: an

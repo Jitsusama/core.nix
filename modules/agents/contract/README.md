@@ -133,7 +133,12 @@ after how long it has stood. A cell the watch says nothing of is
 ordered by the floor its own harness counts of its own calls, among
 the watch's figures, and says it as its page's Today does, "about
 $6.42+": the "+" says it is a floor and "about" that it is at list
-price. One with no such floor comes after those with an amount, in the
+price. A floor is of its machine's own day, where the watch's figure is
+of the day where Joel is, so a cell on a machine that keeps another
+clock starts again from nothing at that machine's midnight and leaves
+the ordered part until its harness counts a call. A cell only the
+day's book names is ordered after a floor too, however small. One with
+no such floor comes after those with an amount, in the
 one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
 `lens/heaviest` is the same by what each cell uses of its machine: the

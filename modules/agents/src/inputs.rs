@@ -1254,12 +1254,16 @@ impl Inputs {
         // Whom spend-watch's books name a session by, by pi's id for it,
         // with whether its today is short of what its address spent
         // (`cell_spend.rs`'s `Who` and `short_today`); none where no
-        // amount is said at all. Which sessions the watch is trusted
-        // to have left out is read of them all, and only once a row
-        // has a floor of its own harness's to say. Read as a row first says what that one
+        // amount is said at all. Read as a row first says what that one
         // spent and kept for the rows after it: a search lists fifty
         // rows at the most, and read for every session before each it
-        // was a ninth of a search at 472 cells.
+        // was a ninth of a search at 472 cells. The node may hold a
+        // closed record of a session beside the one that runs again
+        // (`seen.rs`), whose usage is what it counted before, so an id
+        // is read of a record that isn't closed where one says it.
+        // Which sessions the watch is trusted to have left out is read
+        // of them all, and only once a row has a floor of its own
+        // harness's to say.
         let by_id: OnceCell<HashMap<&str, Session>> = OnceCell::new();
         let today = OnceCell::new();
         let named = RefCell::new(HashMap::new());
@@ -1270,8 +1274,14 @@ impl Inputs {
                 return None;
             }
             let sessions = by_id.get_or_init(|| {
-                let sessions = self.sessions.records().map(|(_, one)| Session(one));
-                sessions.map(|session| (session.id(), session)).collect()
+                let mut by_id = HashMap::new();
+                for session in self.sessions.records().map(|(_, one)| Session(one)) {
+                    let held = by_id.entry(session.id()).or_insert(session);
+                    if held.lives() == Lives::Closed {
+                        *held = session;
+                    }
+                }
+                by_id
             });
             let (id, session) = sessions.get_key_value(id)?;
             let (who, short) = *named.borrow_mut().entry(*id).or_insert_with(|| {

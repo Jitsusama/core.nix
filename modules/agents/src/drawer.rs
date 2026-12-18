@@ -977,14 +977,17 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
                 .fill("allOf", &[("spent", text(Some(family), "/all"))])
         },
     );
-    let spent = if spent.is_empty() && family.is_none() {
-        // The watch says nothing of its day: the floor its own harness
-        // counts, as its page's Today says it, and no run beside it,
-        // which its harness counts none of.
+    // The watch says nothing of its day: the floor its own harness
+    // counts, as its page's Today says it, and no run beside it,
+    // which its harness counts none of.
+    let floor = (spent.is_empty() && family.is_none()).then(|| {
         let own = cell_spend::Harness::of(session, known.now_ms);
         let quiet = || (known.quiet)(session.id());
-        let floor = cell_spend::own_today(known.spend, known.sharing, who, own, quiet);
-        floor.map_or_else(String::new, |(said, _)| said)
+        cell_spend::own_today(known.spend, known.sharing, who, own, quiet)
+    });
+    let floor = floor.flatten().map(|(said, _)| said);
+    let spent = if let Some(floor) = &floor {
+        floor.clone()
     } else if spent.is_empty() {
         spent
     } else {
@@ -1003,7 +1006,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     } else {
         "own"
     };
-    let hours = hours(known.spend, id);
+    // The spark is the watch's drawing of the day, so a floor, which is
+    // said where the watch read no day, wears none, as on its page.
+    let hours = hours(known.spend, id).filter(|_| floor.is_none());
     // Its quest's to-dos are words from outside as its want is, so each
     // is put on one line the same way: joined as written, a title that
     // turned text round bent the rest of the line (a council,
