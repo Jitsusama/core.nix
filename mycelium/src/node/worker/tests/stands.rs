@@ -25,6 +25,7 @@ mod by_node;
 mod came_back;
 mod carried;
 mod claim_ended;
+mod claimed;
 mod drawn;
 mod filed;
 mod held_back;
