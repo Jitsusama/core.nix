@@ -404,8 +404,8 @@ A session's scratch crosses before any carry of the session is
 ordered, so the carry itself brings only what changed since: a pass
 at a time, each the parts its harness packed of what the pass before
 left out. No done file stands before a carry is ordered, and no
-carry's mark, so a pass crosses on two files of its own in the session's handover, which
-this road reads and never writes:
+carry's mark, so a pass crosses on two files of its own in the
+session's handover, which this road reads and never writes:
 
 - **The ahead file**, `<session>.ahead.json`, which the session's
   harness writes as it packs a pass. It names its `session` as a
