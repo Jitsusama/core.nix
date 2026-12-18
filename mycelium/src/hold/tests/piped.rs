@@ -174,9 +174,14 @@ async fn a_join_through_a_pipe_is_marked_for_as_long_as_it_lasts() {
         "the pipe ends as its holder lets go: {piped:?}"
     );
     assert_eq!(marked, [true], "one mark, locked, while it is joined");
-    assert_eq!(
-        marks(dir.path(), "ab12"),
-        [false],
-        "and let go once the join is over"
-    );
+    // The lock goes as the join's file closes, and a process this
+    // one starts meanwhile holds a copy of that file until it runs
+    // its own program: so the mark is waited on, never read once.
+    let left = async {
+        while marks(dir.path(), "ab12") != [false] {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let left = tokio::time::timeout(SOON, left).await;
+    assert!(left.is_ok(), "and let go once the join is over");
 }

@@ -64,11 +64,13 @@ export function addressOf(
 	const { index } = discoverQuests(state.questsRoot);
 	const quest = index.quests.get(named);
 	if (quest) {
+		// The record's own id, which is the twin of one it was renamed from.
+		const questId = quest.doc.frontMatter.id;
 		return {
-			questId: named,
+			questId,
 			questDir: quest.dir,
 			path: join(quest.dir, "README.md"),
-			loaded: named === state.questId,
+			loaded: questId === state.questId,
 		};
 	}
 	if (subdirForDocumentId(named)) {

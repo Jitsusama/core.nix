@@ -163,7 +163,7 @@ async fn a_shared_holds_refused_end_is_said_in_the_log_with_who_claims_it() {
     skiff.claimed_by("s-lane", "LANE01").await;
     skiff.claimed_by("s-twin", "TWIN01").await;
     assert_eq!(ends_it(&skiff.socket, P7001).await, Err(SHARED.to_owned()));
-    let two = "ASKER1 asked to end 7e7e7e7e on tern, refused: 2 sessions there claim it \
+    let two = "ASKER1 asked to end 7e7e7e7e on tern, refused: 2 sessions claim it \
                (\"s-lane\", \"s-twin\"), so only the person ends it";
     let said = crate::lines::said();
     assert!(
@@ -180,7 +180,7 @@ async fn a_shared_holds_refused_end_is_said_in_the_log_with_who_claims_it() {
         skiff.claimed_by(session, address).await;
     }
     assert_eq!(ends_it(&skiff.socket, P7001).await, Err(SHARED.to_owned()));
-    let six = "ASKER1 asked to end 7e7e7e7e on tern, refused: 6 sessions there claim it \
+    let six = "ASKER1 asked to end 7e7e7e7e on tern, refused: 6 sessions claim it \
                (\"s-lane\", \"s-t3\", \"s-t4\", \"s-t5\" and 2 more), so only the person ends it";
     let said = crate::lines::said();
     assert!(
@@ -207,9 +207,7 @@ async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
     );
     let since = crate::lines::said().split_off(before);
     assert!(
-        !since
-            .iter()
-            .any(|line| line.contains("sessions there claim it")),
+        !since.iter().any(|line| line.contains("sessions claim it")),
         "nor does the log say it as a shared hold's refusal: {since:?}"
     );
     assert!(
@@ -258,7 +256,8 @@ async fn a_cell_the_book_doesnt_name_is_said_refused_in_the_log() {
 
 // No session shows the hold, so it is said by the book alone. The
 // cell is sent to no starter there either: one it is never told,
-// that may have ended, is no way it can take.
+// that may have ended, is no way it can take. Nor is it sent to the
+// hold's session, since none shows for it to tell.
 #[tokio::test]
 async fn a_cell_the_book_doesnt_name_is_sent_to_no_starter_of_a_hold_no_session_shows() {
     let skiff = Skiff::stood();
@@ -266,8 +265,7 @@ async fn a_cell_the_book_doesnt_name_is_sent_to_no_starter_of_a_hold_no_session_
         ends_it(&skiff.socket, P7002).await,
         Err(
             "This node's book says 7e7e7e7e was started on tern, and doesn't name OTHER1 its \
-             starter: tell its session to end its own, or end the hypha, whose end ends its \
-             holds; the person ends it too"
+             starter: end the hypha, whose end ends its holds; the person ends it too"
                 .to_owned()
         ),
         "of a hold the book alone says, the words end on the person as of any"

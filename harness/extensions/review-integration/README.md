@@ -817,10 +817,12 @@ approved a change, a later approval or request for changes is
 posted only where the host says the person is asked again. A
 remark whose line is not in the diff goes into the summary
 there. What is posted is a line in that machine's own record
-(`posted-for-machines.jsonl`, in the review state folder),
+(`for-machines/posted.jsonl`, in the review state folder),
 written before the post: where the line can't be written nothing
 is posted, and where the host then takes no review the line is
-taken back.
+taken back. That folder, `for-machines/`, holds only what the
+machine wrote for others, so a row that runs the program in a
+fence lets it write there and nothing else of the review state.
 
 Run in a fence, that program is given no socket of the node's to
 read the person's biddings and arrangements from. The act's row
@@ -862,7 +864,7 @@ refuses this machine, the session's node is asked for the act
 page as its one word, and the program that act runs
 (`scripts/pi-pull-update-at-home.ts`) judges the same way there.
 A strict session asks no act and is told so. Each pass and
-refusal is a line of `written-for-machines.jsonl` in the review
+refusal is a line of `for-machines/written.jsonl` in the review
 state folder of the machine that asked the host.
 
 The answer says the commit the branch stood at. Its new head is

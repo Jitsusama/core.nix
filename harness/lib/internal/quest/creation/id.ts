@@ -115,6 +115,37 @@ export function isHyphaId(text: string): boolean {
 }
 
 /**
+ * The id of the same hypha under the other prefix a hypha's id opens
+ * with: its day and tag, kept through a rename from the one to the
+ * other. None for anything that is no hypha's long id.
+ */
+export function twinOf(id: string): string | undefined {
+	const [, prefix, day, tag] = ID_REGEX.exec(id) ?? [];
+	const other = HYPHA_PREFIXES.find((one) => one !== prefix);
+	return isHyphaId(id) && other !== undefined
+		? `${other}-${day}-${tag}`
+		: undefined;
+}
+
+/** Whether two ids name one hypha: the same id, or a hypha's two. */
+export function sameHypha(one: string, other: string): boolean {
+	return one === other || twinOf(one) === other;
+}
+
+/**
+ * Whether `leading`, the hypha a record names above it, is the one
+ * `asked` for: neither names one, or both name one hypha.
+ */
+export function sameLeading(
+	leading: string | null,
+	asked: string | null,
+): boolean {
+	return leading === null || asked === null
+		? leading === asked
+		: sameHypha(leading, asked);
+}
+
+/**
  * Whether a name opens as a hypha's long id does, for a reader that
  * asks no more of it than its prefix.
  */

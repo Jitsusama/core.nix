@@ -1963,6 +1963,12 @@ in
   # lies as it's laid, seen past his rump and between his legs; in B his head comes up and
   # the bag is half way up his far side, five rows off the ledge. Setting it down is B,
   # then A.
+  # And by way of his sit, so the bag is never hidden behind him and then on his back in
+  # one drawing (Joel, 2026-12-17 23:10Z: "way less care and attention than the kitty"):
+  # sat with it on, the bag lies where it's laid (puppyPostingSat), so he sits down
+  # against it and gets up wearing it. Squatting and Settling are his squat and his
+  # half-sit with nothing on him, over the bag where it lies: his squat's own drawing,
+  # and puppyPostingSittingDown's with the bag not yet come up off the ledge.
   puppyShoulderingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1974,6 +1980,18 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyShoulderingB;
+  };
+  puppyShoulderingSettling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyShoulderingSettling;
+  };
+  puppyShoulderingSquatting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyShoulderingSquatting;
   };
   # Coming in with the letter somebody waits on already in his jaws and his pack on:
   # puppyCarrying's eight strides, head, jaws and the letter's place as there (column
@@ -2033,6 +2051,9 @@ in
   # half way, five rows off the ledge; in B it lies as it's laid, at columns 12 to 31 of
   # his square with all of him before it, so it takes its place behind him as he stands
   # and is seen whole as he steps off. Taking it up with a letter held is B, then A.
+  # By way of his sit with the letter held, Settling is puppyBearingSittingDown's with
+  # the bag lying as it's laid, the letter's top edge on row 20 ending at column 9, and
+  # Squatting is this head and these jaws on his bare squat, the letter where B has it.
   puppyUnslingingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2044,6 +2065,18 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyUnslingingB;
+  };
+  puppyUnslingingSettling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyUnslingingSettling;
+  };
+  puppyUnslingingSquatting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyUnslingingSquatting;
   };
   # Turning about with both: square to him between a stride one way and a stride the
   # other, puppyCarryingFacing's head and jaws, his top ink the veers' either side of

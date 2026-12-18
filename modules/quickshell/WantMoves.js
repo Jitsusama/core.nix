@@ -7,6 +7,11 @@
 // back at each start to be judged again, two of them ringing hours
 // after they began (his desktop, 2026-12-16), and nothing kept showed
 // whether their sums or their wants had moved.
+//
+// And the two pains of the bell that it can tell by itself, each a
+// line of fixed words the machine's count of its own pains hears
+// (pain, painSaid): until the shell said them a session watching his
+// journal found them first (Q7BIQQ's count, 2026-12-17).
 .pragma library
 .import "SessionLines.js" as SessionLines
 .import "Viewers.js" as Viewers
@@ -50,6 +55,51 @@ function wantElsewhere(heard, address, thing) {
         && Number.isFinite(heard[want]?.rang?.[sum]));
     const newest = under[under.length - 1] ?? "";
     return newest.slice(WantRaisings.addressed(address).length + 1);
+}
+
+// The raisings with what became of the bell asked for a thing kept
+// beside its want: "rung" where it sounded and "held" where his
+// absence, the lock, held notices, still keys or a call held it
+// (`bell`, as Sessions.qml's sounds is told it). As they were where
+// no sound was asked or nothing is kept of that want: a bell told of
+// after its ask left makes no want. The newest bell of a want is the
+// one kept, so one held and then rung is one he heard.
+function sounded(heard, address, thing, bell) {
+    const want = WantRaisings.wantOf(address, thing);
+    if (bell === "" || heard?.[want] === undefined) {
+        return heard ?? {};
+    }
+    const came = bell === "rung" ? "rung" : "held";
+    return Object.assign({}, heard,
+        { [want]: Object.assign({}, heard[want], { sounded: came }) });
+}
+
+// Which pain a bell that rang is, for an ask whose sum went by the
+// bell under another want of its session (`under`, wantElsewhere's):
+// "held" where that one's bell was held, so he first hears now what
+// was asked then, "moved" where it rang, so he is rung twice for one
+// act, and "" where no sound was asked for it or there is none.
+function pain(heard, address, under) {
+    const was = under === "" ? undefined
+        : heard?.[`${WantRaisings.addressed(address)} ${under}`]?.sounded;
+    if (was === "held") {
+        return "held";
+    }
+    return was === "rung" ? "moved" : "";
+}
+
+// The journal's line of each pain: an opening and a sentence that
+// never change and name no session, want or sum, since the count
+// hears a line by its words and holds them to these very lines
+// (Y2YBTS passed the sentences, 2026-12-18).
+const PAINS = {
+    held: "sessions: own pain: A held bell rang at a later raising",
+    moved: "sessions: own pain: An ask the person had heard rang again under another want",
+};
+
+// The line of the pain `what` (pain's), "" for none.
+function painSaid(what) {
+    return what === "held" || what === "moved" ? PAINS[what] : "";
 }
 
 // Whose ask a line here is of: its session, and the kind of want it

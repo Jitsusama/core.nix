@@ -430,8 +430,8 @@ async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
     answers_to(&machine, "4UHC5Q");
     let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(ended["Err"], SHARED, "{ended}");
-    let line = "4UHC5Q in 5e551011 asked to end 7e7e7e7e on tern, refused: 2 sessions there \
-                claim it (\"lane-tern-7e7e7e7e\", \"lane-twin\"), so only the person ends it";
+    let line = "4UHC5Q in 5e551011 asked to end 7e7e7e7e on tern, refused: 2 sessions claim \
+                it (\"lane-tern-7e7e7e7e\", \"lane-twin\"), so only the person ends it";
     let said = crate::lines::said();
     assert!(
         said.iter().any(|said| said.contains(line)),

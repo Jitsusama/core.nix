@@ -9282,7 +9282,7 @@ fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
         more => format!(" and {more} more"),
     };
     let (count, named) = (ids.len(), named.join(", "));
-    format!("{count} sessions there claim it ({named}{more})")
+    format!("{count} sessions claim it ({named}{more})")
 }
 
 /// `session`, which names a hold, named as `line`, what this node's
@@ -10334,25 +10334,24 @@ impl<S: Store> Shared<S> {
         self.returns_read(true);
         let waiting = self.waiting_here(now);
         // A lane here ends from here; one elsewhere only where this book
-        // started it there, as its machine's own book then takes the end
-        // ([`Self::end_start`]). The hold one elsewhere is held as is
+        // names a starter of it there and one session claims it, as an
+        // end asked here is judged ([`Self::end_on`]), since its machine's
+        // own book then takes the end ([`Self::end_start`]), whatever
+        // starter that machine names. The hold one elsewhere is held as is
         // its machine's word: where something of a hold here bears it,
         // or what is held here can't be looked at, this node can't tell
         // it from a hold of its own, which an end by it would end where
         // one lives ([`Self::end`]). What such an end passes by is
         // counted all the same, as it is of a start answered so
         // ([`Self::held_there`]), so the id goes unsaid.
+        let booked = self.starts.starters().but_shared(claims(&sessions));
         let door = |lane: &Session| {
             if lane.machine == self.machine {
                 return idle::Door::ByItsHold;
             }
             let held = lane.held.as_deref().unwrap_or_default();
             match hold::lies(&self.held, held) {
-                Ok(false)
-                    if self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str()) =>
-                {
-                    idle::Door::ByItsHold
-                }
+                Ok(false) if booked.of(&lane.machine, held).is_some() => idle::Door::ByItsHold,
                 Ok(false) => idle::Door::Itself,
                 Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
             }
@@ -30623,13 +30622,14 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let carried = standing_as(
+        let mut carried = standing_as(
             "s-kestrel",
             "STAND1",
             P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
+        carried["addresses"] = json!(["STAND1", "KESTRL"]);
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
