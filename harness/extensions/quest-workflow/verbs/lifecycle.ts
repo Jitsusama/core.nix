@@ -63,6 +63,7 @@ import {
 	prunePhantomSessionsOnLoaded,
 	reconcileSessionMembership,
 	releaseSessionOnShutdown,
+	setLeftOnPurpose,
 	setUnfocusedOnPurpose,
 	unfocusDocument,
 	unloadQuest,
@@ -514,16 +515,34 @@ export async function load(
 	});
 }
 
-export function unload(state: QuestState): QuestResult {
-	if (!state.questId) {
-		const pending = state.pendingQuest?.questId;
-		if (!pending) return refuse("This session extends no hypha.");
-		unloadQuest(state);
-		return ok(`Let go of ${saidId(pending)}, yet to be extended.`);
-	}
-	const prior = state.questId;
+/**
+ * `retract`: put down the quest this session has loaded, or still
+ * waits to load. The session holds its tip no longer, so the quest's
+ * list says it detached, where it read live for as long as its process
+ * ran, and its later starts leave the quest down, which until 18
+ * December 2026 took it up again from that list or from the folder the
+ * session stands in: a tip it let go may be another session's by then.
+ * Nothing else of the quest changes.
+ */
+export function unload(state: QuestState, ctx: ExtensionContext): QuestResult {
+	const prior = state.questId ?? state.pendingQuest?.questId;
+	if (!prior) return refuse("This session extends no hypha.");
+	const waited = !state.questId;
+	const dir = state.questDir;
+	const sid = currentSessionId(ctx, undefined);
 	unloadQuest(state);
-	return ok(`Retracted from ${saidId(prior)}. Its record stands as it was.`);
+	setLeftOnPurpose(state, prior);
+	if (waited) return ok(`Let go of ${saidId(prior)}, yet to be extended.`);
+	// A list that can't be written leaves the session read live there:
+	// the hypha is put down all the same, and the answer says which.
+	const listed = dir && sid ? detachSessionInQuestDir(dir, sid) : undefined;
+	const list =
+		listed && !listed.ok
+			? `Its list of sessions couldn't be written and still names this one: ${listed.guidance}`
+			: "Nothing else of the hypha changed.";
+	return ok(
+		`Retracted from ${saidId(prior)}: this session holds its tip no longer, so another may extend it, and its later starts leave it down until it extends the hypha again or is inoculated for it. ${list}`,
+	);
 }
 
 export async function show(

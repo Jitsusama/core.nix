@@ -1,5 +1,6 @@
 //! A program to start held, and where, as a client or a node
-//! asks it of a node, and the title a start may name.
+//! asks it of a node, the title a start may name, and a start as
+//! the node that placed it relays it to the machine it starts on.
 
 use std::path::PathBuf;
 
@@ -183,4 +184,52 @@ pub fn title_refused(title: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Start a program here that the node of the linked machine `from`
+/// was asked to start, has judged, counted and booked, and placed
+/// here, so it starts here alone, where this machine's facts as they
+/// are now still take it. Only this node's own process, or one judged
+/// the person's, as a link's end is, relays it, and neither does
+/// where no person works and it is marked `proven`. From any other
+/// asker, and so marked there, it is taken as an agent's start:
+/// counted and limited here, started here or nowhere, and never read
+/// for a carry. Where a person works, one marked as the person's
+/// carry is refused instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelayedStart {
+    /// The machine whose node was asked.
+    pub from: String,
+    /// What it was asked to start.
+    pub start: Start,
+    /// Whether the link's key proved `from` the machine asking, or
+    /// this node's own dial reached it, a sibling by a line of its SSH
+    /// file or a worker that sprouts here by its provider's program,
+    /// said by the link's end. A node where no person works takes it,
+    /// or a worker's that keeps which machine made it, of a relay its
+    /// end doesn't say that maker sent, only of an asker that speaks
+    /// for a link, where its sessions run as an account of their own,
+    /// so only its own account, as the link's end runs, opens its
+    /// socket. Left out when not, so an older node still reads the
+    /// start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether the link's end says `from` is the machine that made
+    /// this one: its link's key proved `from`, and this machine's
+    /// record of its maker names it. What that machine relays, its
+    /// node has judged, counted and booked, its person's and its
+    /// agents' alike, so by this word a node that takes no asker
+    /// for the person may tell it from any other machine's relay.
+    /// Left out when not, so an older node still reads the start.
+    /// Only a link's end says it. A worker's node that keeps which
+    /// machine made it believes it, and takes such a start as the
+    /// person's; it takes every other relay as an agent's. It
+    /// believes it only of an asker that may say it: where a
+    /// person works, the node's own process or one judged the
+    /// person's, as a link's end is; where none does, one that
+    /// speaks for a link, and only where its sessions run as an
+    /// account of their own. A node that keeps no such record, or
+    /// is no worker's, reads nothing in it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
 }

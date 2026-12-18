@@ -77,7 +77,7 @@ const KEYED: &str = "to-do:";
 pub fn named(names: &Names) -> Option<String> {
     match names {
         Names::Want(key) if key.starts_with(KEYED) => Some(key.clone()),
-        Names::Want(_) | Names::Look(_) => None,
+        Names::Want(_) | Names::Approval(_) | Names::Look(_) => None,
     }
 }
 

@@ -22,7 +22,7 @@ import type { UpstreamBase } from "./upstream-base.ts";
  * is the stable identity everything else is scoped by.
  */
 export interface RepoLocator {
-	/** Stable identity, e.g. `github:Harbour/world`. */
+	/** Stable identity, e.g. `github:Harbour/wharf`. */
 	key: string;
 	/** Remote URL, when the repo has one. */
 	remoteUrl?: string;
@@ -48,7 +48,7 @@ export interface ChangeRef {
 	id: string;
 	/**
 	 * Short human name for this change, in whatever form its
-	 * own system uses: `Harbour/world#123` for a GitHub pull
+	 * own system uses: `Harbour/wharf#123` for a GitHub pull
 	 * request, and whatever GitLab or another forge calls its own.
 	 *
 	 * Carried on the reference rather than asked of the

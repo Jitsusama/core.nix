@@ -9,6 +9,13 @@ poll really that is some sort of media from outside of the
 system". `want` says a sense, a unit and its terms in mycelium's
 grammar, as one entry of kind `sense` in the presence's `wanting`
 list, where the node's receptors read it; `drop` takes it out.
+A term may hold a count or a time to a range (`FIELD=70..`,
+`FIELD=..70`, `FIELD=50..70`), and `into=FIELD` asks for word once
+as FIELD comes into what its term names, where `on` tells each move
+while it holds: a count that moves at every reading, as how full a
+disk is, would else be a line at every reading. The tool's words
+show both, and `lib/mesh/sense.ts` refuses an `into` naming a field
+with no term of its own, as the node does.
 Which sources and fields there are is the node's to judge; the
 tool's own words name the two it was told of, a change
 (`changes/HOST/OWNER/NAME/NUMBER`) and Slack (a channel, a

@@ -65,7 +65,7 @@ const TITLE_CHARS = 80;
  * {@link TITLE_CHARS}, since it can carry words a stranger wrote and
  * the state is the harness speaking, in a terminal too.
  */
-function oneLine(title: string): string {
+export function oneLine(title: string): string {
 	const line = title.replace(/[\s\p{Cc}]+/gu, " ").trim();
 	return line.length <= TITLE_CHARS
 		? line

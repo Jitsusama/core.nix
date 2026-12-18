@@ -68,6 +68,21 @@ would miss what another binds over it.
   and waits for none of it, since that folder is disk and has held
   four hundred thousand entries; starts that come together in one
   process share one pass, and it never rejects.
+- **`temp-code-aging.ts`**: keeps the compiled code pis share in the
+  temporary folder's `jiti` bounded, which jiti only ever adds to and
+  every tree and install of the harness adds a few thousand files to.
+  The rule: a file neither read nor written for a week goes, and
+  while the files hold more than 2 GiB on the disk the least lately
+  read or written go first until they hold no more, but never one
+  read or written within the hour, so a miss costs a compile and
+  never a file a pi is writing. Only a plain file named as jiti
+  names one is taken: no link is followed or removed, no folder
+  entered, and a cache that is a link or another account's is left
+  whole. One pass runs on a machine at a time, by a hold in the
+  folder, an hour after the last began, 20,000 files or 256 MiB at
+  the most, in a process of its own that a session starts as a run
+  of its ends (`scripts/age-temp-code.ts`). node's folder there is
+  left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
   made outside and bound over the person's, so a fenced `dev up` can
@@ -201,7 +216,11 @@ would miss what another binds over it.
   by `lib/mesh/fence-lowering.ts`). A hypha's listing speaks only for the start it
   was written for, within minutes of it, and the next start there
   that says no none takes it off, so a none said once lifts no fence
-  declared later.
+  declared later. The session's own start moves its listing under
+  its id, by the hypha it was handed to load
+  (`extensions/quest-workflow/lifecycle.ts`), which a host's
+  conversation has as a hint and never in its environment; a refusal
+  reads its way back by the session's id as it is said.
 - **`fence-begun-again.ts`**: what a start that begins an ended
   session again with none does about the fence its node kept for it:
   the listings read first and put back where the node refuses to

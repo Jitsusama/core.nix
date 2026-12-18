@@ -17,8 +17,9 @@ pragma ComponentBehavior: Bound
 // host no viewer could carry open neither, and are said, and of two the
 // host answers with one session, the second is said opening, as started,
 // while the first's viewer comes; started again once its viewer is listed,
-// the first raises it. Once the config says nothing, one opens its window never
-// asked. Last, with the machine's node stood in, one whose pi the node says
+// the first raises it. Once the config says nothing, one on no quest opens
+// its window never asked, and one on a quest is asked all the same, for who
+// holds the quest, and opens its window once its decider leaves it. Last, with the machine's node stood in, one whose pi the node says
 // runs here as its decider is asked is given back and passed by, never
 // begun, its give-back spent all the same and the mark it set let go. It
 // exits 0 once that holds, and
@@ -107,8 +108,14 @@ ShellRoot {
                 starting();
             else if (stage === "unset")
                 unset();
+            else if (stage === "quiet")
+                quiet();
+            else if (stage === "named")
+                named();
             else if (stage === "byPath")
                 byPath();
+            else if (stage === "byName")
+                byName();
             else if (stage === "skipping")
                 skipping();
             else if (stage === "asking")
@@ -427,19 +434,36 @@ ShellRoot {
         stage = "unset";
     }
 
-    // Said nothing of where the harness reads it, a start opens its window
-    // at once, never asking.
+    // Said nothing of where the harness reads it, a start on no quest
+    // opens its window at once, never asking.
     function unset() {
         // Waits until the old shape is what's read, so a moment's empty
         // file as it's written can't pass for it.
         if (Sessions.startsHosted || !config.text().includes("quest-workflow"))
             return;
-        Sessions.start("QEST-QUIET", root.folder);
-        Expect.expect("said outside sections, a start opens its window at once",
-            startedOn("QEST-QUIET").length === 1, Niri.spawns.join("\n"));
+        Sessions.start("", root.folder);
+        Expect.expect("said outside sections, a start on no quest opens its window at once",
+            startedOn("").length === 1, Niri.spawns.join("\n"));
         decided.reload();
-        Expect.expect("and its decider is never asked", !decided.text().includes("QEST-QUIET"),
+        Expect.expect("and its decider is never asked", !decided.text().includes("started  in"),
             decided.text());
+        Sessions.start("QEST-QUIET", root.folder);
+        stage = "quiet";
+    }
+
+    // One on a quest is asked of its decider all the same, for who holds
+    // the quest (sessions-start-goes-to-holder.qml), and opens its window
+    // once the decider leaves it.
+    function quiet() {
+        // What its decider noted is looked for again until it's read, as
+        // the starts before it are.
+        decided.reload();
+        if (startedOn("QEST-QUIET").length === 0
+            || !decided.text().includes(`started QEST-QUIET in ${root.folder}`))
+            return;
+        Expect.expect("a start on a quest is asked of its decider though no host is named, "
+            + "and opens one window once it's left", startedOn("QEST-QUIET").length === 1,
+            Niri.spawns.join("\n"));
         // The machine's pi is named in the shell's environment, so every
         // start of a session here runs that path, quoted for the shell
         // that reads it, and none the bare name: a window's first start,
@@ -455,6 +479,13 @@ ShellRoot {
             then("");
         };
         Sessions.start("QEST-NAMED", root.folder);
+        stage = "named";
+    }
+    // The rest once the start's window is asked for, its decider having
+    // left it, so each is found where it was begun.
+    function named() {
+        if (Niri.spawns.length === root.before)
+            return;
         Sessions.tell("say hi", root.folder, undefined);
         Sessions.tell("say hi", root.folder, "");
         Sessions.reopened({ id: "s-by-path" }, root.folder);
@@ -485,7 +516,14 @@ ShellRoot {
         Sessions.tell("say hi", root.folder, "another-pi");
         Sessions.machinesPi = "";
         Sessions.start("QEST-UNNAMED", root.folder);
+        stage = "byName";
+    }
+    // Judged once the start's window is asked for, the machine's pi named
+    // none until then.
+    function byName() {
         const byName = Niri.spawns.slice(root.before + 5);
+        if (byName.length < 2)
+            return;
         Expect.expect("a start told words under a program of its own runs that, and with no "
             + "pi named a start runs pi by name",
             byName.length === 2 && byName[0].includes(" another-pi -- ")

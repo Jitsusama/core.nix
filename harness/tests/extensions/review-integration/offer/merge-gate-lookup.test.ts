@@ -131,17 +131,17 @@ describe("a repo's merge gate, looked for on a forge that reads names without ca
 });
 
 describe("a repo's merge gate, looked for on a forge whose names keep their case", () => {
-	const WORLD = "delta:quay/world";
+	const WHARF = "delta:quay/wharf";
 
 	it("is found only under the repo's key letter for letter", () => {
 		expect(
-			gateFor({ merge: { gates: { "delta:Quay/World": "x" } } }, WORLD),
+			gateFor({ merge: { gates: { "delta:Quay/Wharf": "x" } } }, WHARF),
 			"a key of another case names another repo there",
 		).toEqual({ kind: "none" });
 		expect(
 			gateFor(
-				{ merge: { gates: { "delta:Quay/World": "other", [WORLD]: "x" } } },
-				WORLD,
+				{ merge: { gates: { "delta:Quay/Wharf": "other", [WHARF]: "x" } } },
+				WHARF,
 			),
 			"two keys that differ by case are two repos there",
 		).toEqual(gate("x"));

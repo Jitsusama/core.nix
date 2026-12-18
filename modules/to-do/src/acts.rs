@@ -19,7 +19,9 @@
 //! under its key is still that one's and still shows what its row did,
 //! and is told only of that saying of that one's to-do: never of the
 //! folder's, of another session's that takes the key, nor of one the
-//! same session raises anew. A done holds while the saying's words
+//! same session raises anew, but for a done no session is known to
+//! have taken, which is borne on to a saying that asks the same
+//! (acts/borne.rs). A done holds while the saying's words
 //! stay, whether or not the to-do has turned ready since; where its
 //! session gives no address and name, only a put-off is taken. An act
 //! that names nobody is on the folder's, as the shell asks of what it
@@ -62,12 +64,18 @@ pub type Wake = Box<dyn Fn() + Send + Sync>;
 
 /// Joel's word on a to-do a session on another machine said: which
 /// saying of the to-do it was given on, and what settled.json would
-/// keep of it.
+/// keep of it; how that to-do was `known` done then, where it said;
+/// `since` when its session said it waited, where he gave this word
+/// in this run of the daemon; and whether it is a done `borne` on to
+/// a saying he never pressed (acts/borne.rs).
 struct Far {
     raised: u64,
     field: &'static str,
     said: String,
     at: u64,
+    known: Option<String>,
+    since: Option<String>,
+    borne: bool,
 }
 
 impl Far {
@@ -87,8 +95,10 @@ impl Far {
 /// beside that to-do on this machine's disk (far/kept.rs), so it holds
 /// through the daemon starting again: which saying it was given on, in
 /// what words, when, whether it is still `owed` its session and
-/// `rests`, that session having ended, and the `id` its send bore
-/// where it was handed over and awaits its session's word.
+/// `rests`, that session having ended, the `id` its send bore
+/// where it was handed over and awaits its session's word, how its
+/// to-do was `known` done, and whether it was `borne` on to that
+/// saying (acts/borne.rs).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     pub key: String,
@@ -99,6 +109,8 @@ pub struct Answered {
     pub owed: bool,
     pub rests: bool,
     pub id: Option<String>,
+    pub known: Option<String>,
+    pub borne: bool,
 }
 
 /// Owes `done` its session through `sends`, resting where that session
@@ -155,7 +167,10 @@ pub struct Acts {
 /// it gives none; whether that session is `named`: it gives both an
 /// address and a name, so his done on its to-do has somewhere to be
 /// told; whether it is `gone`, ended as the node says it, so nothing
-/// reaches it; and what the to-do says (stream.rs's `said`).
+/// reaches it; what the to-do says (stream.rs's `said`); how it is
+/// `known` done, where it says (stream.rs's `done_word`); and `since`
+/// when it waits, as its session says it (`raisedAt`), empty where
+/// it says none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
@@ -163,6 +178,8 @@ pub struct Sayer {
     pub named: bool,
     pub gone: bool,
     pub said: String,
+    pub known: Option<String>,
+    pub since: String,
 }
 
 impl Sayer {
@@ -195,6 +212,8 @@ pub fn sayer(item: &Value) -> Sayer {
         named: !address.is_empty() && !session.is_empty(),
         gone: word("state") == "ended",
         said: said(item),
+        known: done_word(item),
+        since: item["raisedAt"].as_str().unwrap_or_default().to_owned(),
     }
 }
 
@@ -312,6 +331,8 @@ impl Acts {
                 owed: rests.is_some(),
                 rests: rests.unwrap_or(false),
                 id,
+                known: word.known.clone(),
+                borne: word.borne,
             }
         });
         answered.collect()
@@ -330,6 +351,9 @@ impl Acts {
                 field: "done",
                 said: one.said.clone(),
                 at: one.at,
+                known: one.known.clone(),
+                since: None,
+                borne: one.borne,
             };
             let done = word.done(&one.key, &one.of);
             far.insert((one.key.clone(), one.of.clone()), word);
@@ -341,42 +365,6 @@ impl Acts {
                 Some(id) => sends.awaits(done, id.clone()),
                 None => {}
             }
-        }
-    }
-
-    /// Hands each done that rests for a session that has ended to the
-    /// session that says that saying of its to-do as its own in `afar`:
-    /// the same key, the same count and the same words, by a session
-    /// with a name and an address that hasn't ended. His answer was to
-    /// those words, and the session they were first said by takes
-    /// nothing any more. No other done changes hands: one handed over,
-    /// or owed a session that runs, is that session's alone.
-    pub fn inherit(&self, afar: &Afar) {
-        let Some(sends) = self.sends.get() else {
-            return;
-        };
-        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-        for (done, _) in sends.owed().into_iter().filter(|(_, rests)| *rests) {
-            let says = |says: &&Sayer| {
-                says.of != done.of && says.named && !says.gone && says.raised == done.raised
-            };
-            let Some(heir) = afar.get(&done.key).filter(says) else {
-                continue;
-            };
-            let at = (done.key.clone(), done.of.clone());
-            let same =
-                |word: &Far| word.field == "done" && steady(&word.said) == steady(&heir.said);
-            if far.get(&at).is_none_or(|word| !same(word)) {
-                continue;
-            }
-            let Some(word) = far.remove(&at) else {
-                continue;
-            };
-            sends.keep(|one| one != &done);
-            let owed = word.done(&done.key, &heir.of);
-            sends.say(&sends::inherited(&done, &owed.address));
-            far.insert((done.key.clone(), heir.of.clone()), word);
-            owe(&mut far, sends, owed, false);
         }
     }
 
@@ -406,7 +394,10 @@ impl Acts {
     /// reached its session. A done there sends it anew. One whose
     /// session has ended is never marked: his done on it is owed the
     /// session that has its hypha loaded (acts/passed.rs), which he
-    /// never pressed it for, so nothing of it comes back to him.
+    /// never pressed it for, so nothing of it comes back to him. One
+    /// borne on to a saying he never pressed (acts/borne.rs) is marked
+    /// as any is, though it stays his word and its row away: a done
+    /// that reached no session is never read as plain done.
     fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
@@ -443,7 +434,8 @@ impl Acts {
     /// while the to-do still says the words it was given on, ready or
     /// not, and not while it is owed its session and late, unless that
     /// session has ended, whose to-do stays done however long his done
-    /// is owed the session that has its hypha loaded; and a put-off as
+    /// is owed the session that has its hypha loaded, or the done was
+    /// borne on to that saying (acts/borne.rs); and a put-off as
     /// the file's is told, current while it says the same.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
         let late = self.late();
@@ -455,7 +447,7 @@ impl Acts {
             let says = afar.get(key);
             let same = |says: &&Sayer| &says.of == of && says.raised == word.raised;
             let read = |says: &Sayer| !done || steady(&says.said) == steady(&word.said);
-            let back = |says: &Sayer| done && late.contains(at) && !says.gone;
+            let back = |says: &Sayer| done && late.contains(at) && !says.gone && !word.borne;
             if (says.filter(same)).is_some_and(|says| read(says) && !back(says)) {
                 here.say(word.field, key, &word.said, word.at);
             }
@@ -666,6 +658,9 @@ impl Acts {
             field,
             said,
             at,
+            known: says.known.clone(),
+            since: Some(says.since.clone()),
+            borne: false,
         };
         let owed = (field == "done").then(|| word.done(item, &says.of));
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -750,6 +745,7 @@ fn now_ms() -> u64 {
 }
 
 mod back;
+mod borne;
 mod passed;
 mod turned;
 pub use passed::Holds;

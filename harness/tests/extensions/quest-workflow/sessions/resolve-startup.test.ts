@@ -20,6 +20,10 @@ import {
 } from "../../../../extensions/quest-workflow/sessions/records.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import {
+	begunAs,
+	sayBegun,
+} from "../../../../lib/internal/fence/fence-begun.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import {
 	parseQuestFrontMatter,
@@ -248,6 +252,42 @@ describe("resolveStartup precedence", () => {
 		expect(resolution.source).toBe("explicit");
 		expect(resolution.questId).toBe(requested);
 		expect(process.env.QUEST_WORKFLOW_AUTOLOAD_ID).toBe(other);
+	});
+
+	// Red for a host: on 18 December two starts the background host held
+	// on the desktop stayed listed under their hyphae, so the census named
+	// no none with its why. The listing was moved by a hypha read from the
+	// process's environment, and a host's conversation is handed its hypha
+	// as a hint alone.
+	it("lists how a hosted start was begun under its session's id, by the hypha it was handed", async () => {
+		const hypha = await createQuest("Hosted");
+		const session = "019a0000-0000-7000-8000-000000000001";
+		const savedState = process.env.XDG_STATE_HOME;
+		process.env.XDG_STATE_HOME = join(tmpRoot, "state");
+		try {
+			const none = { fence: "none", why: "needs the desktop", by: "TERN01" };
+			sayBegun(hypha, { fence: "none", why: none.why, by: none.by });
+			expect(
+				process.env.QUEST_WORKFLOW_AUTOLOAD_ID,
+				"its environment names no hypha",
+			).toBeUndefined();
+
+			resolveStartup(
+				buildState(),
+				fakePi(),
+				ctxWith({ cwd: tmpRoot, sessionId: session }),
+				{ questId: hypha },
+			);
+
+			expect(begunAs(session), "where the census reads it").toEqual(none);
+			expect(
+				begunAs(hypha),
+				"its hypha's listing is taken off",
+			).toBeUndefined();
+		} finally {
+			if (savedState === undefined) delete process.env.XDG_STATE_HOME;
+			else process.env.XDG_STATE_HOME = savedState;
+		}
 	});
 
 	it("falls back to persisted history when there is no explicit request", async () => {
@@ -649,22 +689,17 @@ describe("resolveStartup precedence", () => {
 		expect(other.entries.at(-1)).not.toHaveProperty("data.unfocused");
 	});
 
-	it("forgets the leaving once the session loads the quest again", async () => {
+	it("forgets the leaving once the session loads a quest again", async () => {
 		const id = await createQuest("Left Behind");
+		const next = await createQuest("Taken Up Next");
 		const session = await leftBy(join(tmpRoot, "quests", id), id);
 		const state = buildState();
 		resolveStartup(state, session.pi, session.ctx);
-		await handle(state, session.pi, session.ctx, { action: "load", id });
+		await handle(state, session.pi, session.ctx, { action: "load", id: next });
 		session.said(state);
-		// Put down, and taken off the quest's list by another session's
-		// tidy, neither of which is this session leaving the quest.
+		// Put down in its turn: the one it left is then that one, which
+		// still lists it, and no longer the one whose folder it stands in.
 		await handle(state, session.pi, session.ctx, { action: "unload" });
-		await handle(
-			buildState(),
-			fakePi(),
-			ctxWith({ cwd: tmpRoot, sessionId: "sess-tidy" }),
-			{ action: "session-detach", id, sessionId: "sess-1" },
-		);
 		session.said(state);
 
 		const resolution = resolveStartup(buildState(), session.pi, session.ctx);

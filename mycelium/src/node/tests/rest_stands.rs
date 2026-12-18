@@ -1,6 +1,7 @@
 //! A link that stands, and a rest asked of its machine while
 //! something is asked of it: the rest is taken back and the link is
-//! neither dropped nor dialled again.
+//! neither dropped nor dialled again. Nor is one whose way is named
+//! afresh while it stands.
 //! And a rest two ways wait on, where one is kept no longer.
 
 use super::rest_marks::Ways;
@@ -83,6 +84,49 @@ async fn a_link_that_stands_is_kept_and_not_dialled_again_by_a_rest_taken_back()
         "its way takes the rest",
     )
     .await;
+    keeping.abort();
+}
+
+// A machine started at need links by its line in the links file
+// while the note under that line says stopped still. Minutes on the
+// note says started, which names the line afresh under a link that
+// stands: a link cut there would cut work begun on the machine.
+#[tokio::test(start_paused = true)]
+async fn a_link_that_stands_is_kept_and_not_dialled_again_as_its_way_is_named_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let (near, far) = (Memory::default(), Memory::default());
+    let way = WayToWren::over(dir.path(), &far, ("the way", true), &dialled);
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        near.clone(),
+        membership,
+        (None, starting_in(dir.path()), Refusals::default()),
+        Whose::Given(named),
+        || false,
+    ));
+    let admitted = || near.admitted_at("wren");
+    until_it(|| admitted().is_some(), "wren's link stands").await;
+    let (minute, stood) = (Duration::from_secs(60), admitted());
+    let first = dialled_within(&mut dials, minute).await;
+
+    naming.afresh(2);
+
+    assert_eq!(
+        (first, dialled_within(&mut dials, minute).await),
+        (vec!["the way"], Vec::new()),
+        "dialled once to link, and no more as it is named afresh under a link that stands"
+    );
+    assert_eq!(
+        (near.endings("wren", 0), admitted()),
+        (0, stood),
+        "no ending is counted, and wren is admitted as it was: the link is the one that stood"
+    );
     keeping.abort();
 }
 

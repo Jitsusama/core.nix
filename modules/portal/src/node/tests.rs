@@ -104,6 +104,24 @@ fn his_own_words_are_the_steer_s_other_and_never_its_value() {
 }
 
 #[test]
+fn an_approval_s_answer_the_node_is_left_to_take_names_its_want_as_any_does() {
+    let (value, label) = ("yes-1f0c".to_owned(), "Push It".to_owned());
+    let answer = Answer {
+        address: "mirror".to_owned(),
+        names: Names::Approval("approval@2026-12-08T11:00:00.000Z".to_owned()),
+        raised: Some(4),
+        picked: Some(Box::new(crate::looks::answer::Pick::Choice {
+            value,
+            label,
+        })),
+    };
+    let steer = json!({"act": "answer", "want": "approval@2026-12-08T11:00:00.000Z",
+        "from": "joel", "at": "2026-12-08T12:00:00.000Z", "raised": 4, "value": "yes-1f0c"});
+    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    assert_eq!(seeing(&answer, 1_796_731_200), whole);
+}
+
+#[test]
 fn a_line_of_the_machine_s_own_is_a_steer_from_the_machine_to_one_address() {
     let line = "His press opened nothing of \"The plan\".";
     let steer = json!({"at": "2026-12-08T12:00:00.000Z", "from": "machine", "text": line});

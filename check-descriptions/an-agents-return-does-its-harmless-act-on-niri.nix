@@ -16,7 +16,9 @@
   on a page made before its session was heard goes to it; what he says in a Talk stands
   under the field sent, then waiting, then answered, read whole in a drawer under the
   cell's name, counted at home until he reads it, his words back in the field after the
-  shell restarts and the caret where he left it; a cell asking him is gone to on one
+  shell restarts and the caret where he left it, and words given for a cell come to live
+  on another machine sent nowhere and left whole in their field, the foot saying they're
+  kept and where it lives, its page holding no Talk after; a cell asking him is gone to on one
   Return with its question in sight, says all of a long ask in its drawer, and a Talk to
   it shows its ask and answers it from Return; Cells' Ended holds the sessions to reopen,
   one whose folder is gone saying so and forgotten unasked by the command its Return
@@ -30,7 +32,7 @@
   before the last, its rows kept from the shell's start and read again looking at no
   landing twice, and a landing to try stepped into from For You stays unread; Carried lists
   each carry newest first, carries an arrived one back in one act, and a carry under way
-  goes by its quest's title and never into For You; a folder filling the disk offers its
+  goes by its hypha's title and never into For You; a folder filling the disk offers its
   session as Agents says it; a link's talk, network, place, machine, carry and look each
   open what they name and nothing, or a foot saying why, for what the realm lacks, open
   nothing over the launcher or the line he has up, drop every key at first and take Return

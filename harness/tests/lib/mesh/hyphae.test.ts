@@ -17,6 +17,8 @@ import {
 } from "../../../lib/mesh/hyphae.ts";
 
 const QUEST = "QEST-20261122-1OGSE7";
+/** The id the same hypha goes by once it is renamed where it is kept. */
+const RENAMED = "HYPH-20261122-1OGSE7";
 const PARENT = "QEST-20261007-WCJQSG";
 
 /** A record as a node says it, with what `over` changes. */
@@ -217,6 +219,16 @@ describe("reading a node's answer for a quest", () => {
 		});
 	});
 
+	it("takes a record under the hypha's other id as the one asked for, saying that id", () => {
+		const renamed = answered({ record: record({ id: RENAMED }) });
+		const once = answered({ record: record() });
+
+		expect(hyphaFrom(renamed, QUEST)).toMatchObject({
+			record: { id: RENAMED },
+		});
+		expect(hyphaFrom(once, RENAMED)).toMatchObject({ record: { id: QUEST } });
+	});
+
 	it("takes for a tag the record of the one quest whose id ends in it, saying that id", () => {
 		const read = hyphaFrom(answered({ record: record() }), "1OGSE7");
 
@@ -347,6 +359,78 @@ describe("asking a room's node for a quest", () => {
 			{ Hyphae: { quest: QUEST, document: "README.md" } },
 		]);
 		expect(read).toMatchObject({ document: { said: "# Words\n" } });
+	});
+
+	it("asks for a hypha's other id where the node knows none by the id given", async () => {
+		const asked: unknown[] = [];
+		const socket = await serving((line) => {
+			const ask = JSON.parse(line);
+			asked.push(ask);
+			return ask.Hyphae.quest === RENAMED
+				? answered({
+						record: record({ id: RENAMED }),
+						document: { Said: "x\n" },
+					})
+				: JSON.stringify({ Err: `this node's index holds no ${QUEST}` });
+		});
+
+		const read = await askHypha(socket, QUEST, "README.md");
+
+		expect(asked).toEqual([
+			{ Hyphae: { quest: QUEST, document: "README.md" } },
+			{ Hyphae: { quest: RENAMED, document: "README.md" } },
+		]);
+		expect(read).toMatchObject({
+			record: { id: RENAMED },
+			document: { said: "x\n" },
+		});
+	});
+
+	it("says the first refusal where the node knows no hypha by either id", async () => {
+		const asked: string[] = [];
+		const socket = await serving((line) => {
+			const { quest } = JSON.parse(line).Hyphae;
+			asked.push(quest);
+			return JSON.stringify({ Err: `this node's index holds no ${quest}` });
+		});
+
+		const read = await askHypha(socket, QUEST);
+
+		expect(asked).toEqual([QUEST, RENAMED]);
+		expect(read).toEqual({ refused: `this node's index holds no ${QUEST}` });
+	});
+
+	it.each([
+		["a tag", "1OGSE7"],
+		["a document's id", "PLAN-20261204-HB87SW"],
+	])(
+		"asks once for %s the node refuses, which has no other id",
+		async (_, id) => {
+			const asked: string[] = [];
+			const socket = await serving((line) => {
+				asked.push(JSON.parse(line).Hyphae.quest);
+				return JSON.stringify({ Err: "this node's index holds no such hypha" });
+			});
+
+			const read = await askHypha(socket, id);
+
+			expect(asked).toEqual([id]);
+			expect(read).toHaveProperty("refused");
+		},
+	);
+
+	it("asks once where the node says nothing, whatever other id the hypha has", async () => {
+		const asked: string[] = [];
+		const socket = await serving((line) => {
+			asked.push(JSON.parse(line).Hyphae.quest);
+			return undefined;
+		});
+
+		// any time: long enough for the ask to be written, short for a test.
+		const read = await askHypha(socket, QUEST, undefined, 300);
+
+		expect(asked).toEqual([QUEST]);
+		expect(read).toHaveProperty("unanswered");
 	});
 
 	it("says no node answers where none listens", async () => {

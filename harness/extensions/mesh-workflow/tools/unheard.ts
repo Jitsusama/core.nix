@@ -41,6 +41,7 @@ import {
 } from "../../../lib/mesh/finding-goes-on.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import {
+	type CellAsker,
 	hyphaOfTag,
 	type KnownCell,
 	knownCellSaid,
@@ -86,14 +87,16 @@ function within<T>(
  * and the machine its session was last on: the node's word of where
  * it went, or the record's newest session's where that started since
  * or no node says; and with the node's word, the carry it says the
- * session was let go in, where that names a machine. Nothing where no
- * record knows it. The node is asked
+ * session was let go in, where that names a machine; and what that
+ * session's last presence said, an end or a link that dropped, and
+ * the cell a record names as asking for it, the sender apart. Nothing
+ * where no record knows it. The node is asked
  * the tag itself and for every row it gives, since a hypha that only
  * says the tag may be named before the one that goes by it. The
  * node is waited on for what is left of {@link NEED_WAIT_MS} once the
  * folder is read, however many things it is asked.
  */
-async function knownCell(
+export async function knownCell(
 	at: Looking,
 	address: string,
 	present: readonly Presence[],
@@ -128,6 +131,13 @@ async function knownCell(
 				});
 	if (hypha === undefined && gone === undefined) return undefined;
 	const mine = new Set(at.peer.addresses);
+	const last = went ? gone?.last : undefined;
+	const asker: CellAsker | undefined =
+		hypha !== undefined && "asker" in hypha && hypha.asker !== undefined
+			? { address: hypha.asker, by: "record" }
+			: last?.startedBy === undefined
+				? undefined
+				: { address: last.startedBy, by: "node" };
 	const on =
 		hypha === undefined
 			? []
@@ -144,6 +154,15 @@ async function knownCell(
 		...(machine === undefined ? {} : { machine, went }),
 		...(stands === undefined ? {} : { stands }),
 		...(carried === undefined ? {} : { carried }),
+		...(last?.ended === undefined ? {} : { endedAt: last.ended }),
+		...(last?.unreachableSince === undefined || last.ended !== undefined
+			? {}
+			: { quietSince: last.unreachableSince }),
+		...(asker === undefined ||
+		asker.address === address ||
+		mine.has(asker.address)
+			? {}
+			: { asker }),
 		on,
 	};
 }

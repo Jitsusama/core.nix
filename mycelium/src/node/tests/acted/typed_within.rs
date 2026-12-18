@@ -21,6 +21,10 @@ use super::dialled::{ACT, ASKER, act_from};
 use super::takes_word::asks_as_a_session_in;
 use super::*;
 
+// Kept apart for this file's length: an act held to the person's
+// line where its node is told the file that says they went away.
+mod went_away;
+
 /// The agent fence, as a machine that isn't the asker's maker says
 /// its session asks.
 const FENCE: By = By::Agent(crate::declared::Kind::Fence);
@@ -37,7 +41,7 @@ const ENDS: &str = "Tell the person's steward what it would do, or ask again onc
 /// surfaces and dialled [`WORKER`], where the session at [`ASKER`]
 /// stands, a link to it taking each steer; its record of runs and
 /// its steers' inboxes kept under `dir`.
-fn skiff_that_dialled(dir: &Path) -> Shared<Memory> {
+pub(super) fn skiff_that_dialled(dir: &Path) -> Shared<Memory> {
     let mut skiff = skiff_proving(dir, By::Person);
     skiff.runs = Arc::new(runs_of(&dir.join("node.sock")));
     skiff.steers = dir.join("steer");
@@ -49,7 +53,7 @@ fn skiff_that_dialled(dir: &Path) -> Shared<Memory> {
 
 /// Has `skiff` hold the session `id` as listening at `address` on
 /// `machine`.
-fn stands_on(skiff: &Shared<Memory>, id: &str, address: &str, machine: &str) {
+pub(super) fn stands_on(skiff: &Shared<Memory>, id: &str, address: &str, machine: &str) {
     let presence = listening(id, &[address]);
     (skiff.store.put_presence(id, machine, &presence)).expect("its presence is kept");
     skiff.read_sessions();
@@ -58,7 +62,7 @@ fn stands_on(skiff: &Shared<Memory>, id: &str, address: &str, machine: &str) {
 /// Has skiff declare [`ACT`] as words that say skiff ran, for a
 /// session the person wrote to at most `seconds` ago, beside what
 /// it declares already.
-fn declares_within(skiff: &Shared<Memory>, seconds: u32) {
+pub(super) fn declares_within(skiff: &Shared<Memory>, seconds: u32) {
     let declares = fs::read(&skiff.declared).expect("skiff declares");
     let mut declares: Value = serde_json::from_slice(&declares).expect("it is JSON");
     declares["acts"] = json!({ACT: {"runs": [stored("printf"), "skiff ran"],
@@ -102,7 +106,7 @@ async fn person_writes_to(skiff: &Shared<Memory>, address: &str) {
 
 /// [`ACT`] asked of skiff by the session at `asker` on `machine`,
 /// as that machine's node says it asks in the agent fence.
-fn act_asked_by(asker: &str, machine: &str) -> Run {
+pub(super) fn act_asked_by(asker: &str, machine: &str) -> Run {
     let mut run = act_from(machine, "skiff");
     run.by = Some(FENCE);
     if let Some(act) = run.act.as_deref_mut() {
@@ -112,7 +116,7 @@ fn act_asked_by(asker: &str, machine: &str) -> Run {
 }
 
 /// Holds `link` to running [`ACT`] for `asked`.
-async fn runs_for(link: &Shared<Memory>, asked: Run, of: &str) {
+pub(super) async fn runs_for(link: &Shared<Memory>, asked: Run, of: &str) {
     let (on, said) = (link.run(asked).await).unwrap_or_else(|why| panic!("wanted {of}: {why}"));
     let (out, ended) = heard(said).await;
     assert_eq!(
@@ -125,7 +129,7 @@ async fn runs_for(link: &Shared<Memory>, asked: Run, of: &str) {
 /// Holds `why` to the refusal of an asker skiff's node saw no line
 /// of the person's to since it started, whole but for the second it
 /// started at, which it says as a time of day.
-fn saw_none(why: &str, seconds: u32) {
+pub(super) fn saw_none(why: &str, seconds: u32) {
     let opens = format!(
         "skiff runs {ACT} only within {seconds} s of the person's line to {ASKER} from \
          there, and its node saw none since it started at "

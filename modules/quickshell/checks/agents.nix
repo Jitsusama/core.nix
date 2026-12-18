@@ -315,6 +315,39 @@ in
       touch $out
     '';
 
+  # A session this machine only hears of is offered no act that steers it and
+  # no field for words, what is typed for one all the same is said to stay where
+  # it was typed and why, never sent, and what it asks next rings once, weighed
+  # by when it reached this machine and never as come up from beneath (DM2UB0's
+  # ruling, 2026-12-18), as modules/quickshell/tests/heard-of.qml holds
+  # HeardOf.js to in Qt's own engine, over the launcher's own vocabulary, so
+  # each sentence is held beside what makes it true (Y2YBTS, 2026-12-18). Words
+  # laid back are kept as typed, which tests/drafts.qml holds launcher/Drafts.js
+  # to (a-talks-words-outlive-the-shell), and the launcher keeps them in its
+  # field on niri (an-agents-return-does-its-harmless-act-on-niri).
+  a-far-session-loses-no-words =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+      words =
+        pkgs.writeText "words.json"
+          (account graphical).xdg.configFile."quickshell/launcher/words.json".text;
+    in
+    pkgs.runCommandLocal "a-far-session-loses-no-words" { } ''
+      cp ${../tests/heard-of.qml} heard-of.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${words} words.json
+      ${copied [
+        "HeardOf.js"
+        "WantRaisings.js"
+      ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml heard-of.qml
+      touch $out
+    '';
+
   # A step of Agents goes where the place its row names says: a watch of the
   # daemon's rows under the row, a door to another thing's page, or a place of
   # the launcher's own, and every step the seam's rows serve is one of them, as

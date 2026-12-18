@@ -245,6 +245,33 @@ describe("a machine's count", () => {
 		]);
 	});
 
+	it("reads only the logs of the sessions it is told are this realm's", () => {
+		const { mesh, sessions, log } = machine();
+		const ended = JSON.stringify({ type: "message", timestamp: iso(4) });
+		written(log, 4, [standing(1, "the laptop's update"), ended]);
+		written(logOf(sessions, "osprey"), 4, [
+			standing(2, "a restart of the desktop"),
+			ended,
+		]);
+		const where = {
+			mesh,
+			sessions,
+			index: join(mesh, "no-index.jsonl"),
+			now: DAY + 6 * HOUR_MS,
+			days: 2,
+		};
+		const every = count(where);
+		const alone = count({ ...where, ours: (session) => session === "tern" });
+		expect(every).toMatchObject({ logs: 2, logsNotOurs: 0 });
+		expect(every.waits.map((wait) => wait.session).sort()).toEqual([
+			"osprey",
+			"tern",
+		]);
+		expect(alone).toMatchObject({ logs: 1, logsNotOurs: 1 });
+		expect(alone.waits.map((wait) => wait.session)).toEqual(["tern"]);
+		expect(alone.days.at(-1)).toMatchObject({ sessions: 1, onOnePlace: 1 });
+	});
+
 	const open = [standing(1, "the owner's yes"), standing(2)].slice(0, 1);
 
 	it("has the line of a session still on the mesh stand until the count", () => {

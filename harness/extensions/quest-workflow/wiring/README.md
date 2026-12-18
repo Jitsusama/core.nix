@@ -19,6 +19,8 @@ each in turn, so it reads as the extension's table of contents.
 - `session.ts`: a session's life on its hypha, from its start's
   loading, recording and hint to its shutdown's stamps and release.
 - `scoreboard.ts`: the loaded hypha's one line on screen.
+- `purpose-shown.ts`: what the hypha's cell is for, read from its
+  README for that line.
 - `on-top.ts`: what the person put on top, said to every session as a
   standing context.
 - `mission-told.ts`: what the loaded hypha's cell is for and what ends

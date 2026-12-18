@@ -9,6 +9,10 @@
 //! asker no session claims, begins in the agent fence on a worker
 //! machine whose strict fence holds no session of the agent's and
 //! whose agent fence opens no forge and no secret.
+//!
+//! And the fence a harness's held spawn begins in, relayed by a
+//! machine beside over a proved link: the one it declares, whatever
+//! it sets of the variables a held spawn gives a new pi.
 
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, booked_last, declaring_none, relayed_as};
 use super::*;
@@ -621,4 +625,56 @@ async fn a_machine_says_no_starter_of_a_start_its_makers_node_says_the_person_as
         json!({"StartedBy": {}}),
         "wanted no starter said of a start the person asked"
     );
+}
+
+// A harness's held spawn relayed over a proved link keeps the agent
+// fence it declares, since the new pi it opens is told. One that
+// said why its session stays, that its spawner's realm was chosen or
+// which listing the fence's stage names it by was read as untold,
+// and began strict. Each begins as declared, and one that sets what
+// could load code into pi begins strict as before.
+#[tokio::test]
+async fn a_held_spawn_told_why_its_session_stays_keeps_the_fence_its_relay_declares() {
+    let stays = r#"PI_SESSION_STAYS={"why":"only this machine holds the screen","by":"4UHC5Q"}"#;
+    let chosen = "PI_REALM_CHOSEN_BY=inoculate";
+    let staged = "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789ab";
+    for (what, sets, fence) in [
+        ("a held spawn as it always was", vec![], "FENCED=fence"),
+        (
+            "one that says why its session stays",
+            vec![stays],
+            "FENCED=fence",
+        ),
+        (
+            "one whose spawner's realm was chosen",
+            vec![chosen],
+            "FENCED=fence",
+        ),
+        ("one the fence's stage lists", vec![staged], "FENCED=fence"),
+        (
+            "all three, as an inoculate that says `stays` writes them",
+            vec![staged, "PI_SANDBOX=fence", chosen, stays],
+            "FENCED=fence",
+        ),
+        (
+            "one that sets where pi's code is looked for",
+            vec![stays, "NODE_OPTIONS=--require=/tmp/x.js"],
+            "FENCED=strict",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+        let mut command = vec!["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-20261107-HARBOR"];
+        command.extend(sets);
+        command.extend(["sh", "-c", "pi"]);
+        let held = Start {
+            command: command.into_iter().map(str::to_owned).collect(),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            relayed_as(&link, dir.path(), (BESIDE, true, false), held).await,
+            Ok(fence),
+            "{what}"
+        );
+    }
 }

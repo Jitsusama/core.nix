@@ -12,6 +12,10 @@
 //! came from: its `parent`, and else its `asker`, the cell that asked for
 //! it, which is that cell's quest by the tag its id ends in. Only one
 //! level is read each way, so two records naming each other end nowhere.
+//!
+//! A part that ended is listed no more, since nothing is left to follow
+//! in it, and is counted, so a row says how much of what was asked for
+//! is finished beside how much is open and how much of that is held up.
 
 use std::collections::BTreeMap;
 
@@ -26,11 +30,13 @@ pub const MOST: usize = 12;
 /// Who asked for a quest, where its record says the person did.
 const PERSON: &str = "person";
 
-/// Which quest each is a part of, and each one's open parts.
+/// Which quest each is a part of, each one's open parts, and how many
+/// of its parts ended.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Parts {
     above: BTreeMap<String, String>,
     under: BTreeMap<String, Vec<String>>,
+    ended: BTreeMap<String, usize>,
 }
 
 /// The tag a quest's id ends in, which its cell is addressed by.
@@ -58,6 +64,8 @@ impl Parts {
             if quest.open() {
                 let under = parts.under.entry(above.to_owned()).or_default();
                 under.push(quest.id().to_owned());
+            } else {
+                *parts.ended.entry(above.to_owned()).or_default() += 1;
             }
         }
         parts
@@ -74,6 +82,12 @@ impl Parts {
     pub fn under(&self, id: &str) -> &[String] {
         self.under.get(id).map_or(&[], Vec::as_slice)
     }
+
+    /// How many parts of the quest `id` ended.
+    #[must_use]
+    pub fn ended(&self, id: &str) -> usize {
+        self.ended.get(id).copied().unwrap_or(0)
+    }
 }
 
 /// One part as its quest's row lists it: which it is, and whether its
@@ -84,9 +98,10 @@ pub struct Part<'a> {
 }
 
 /// The parts a row holds: those held up first, each group in the order
-/// given, [`MOST`] at the most, and how many more there are.
+/// given, [`MOST`] at the most, how many more there are, and how many
+/// `ended`.
 #[must_use]
-pub fn held(parts: &[Part]) -> Value {
+pub fn held(parts: &[Part], ended: usize) -> Value {
     let held_up = parts.iter().filter(|part| part.held_up);
     let flowing = parts.iter().filter(|part| !part.held_up);
     let listed: Vec<&str> = held_up.chain(flowing).map(|part| part.id).collect();
@@ -94,23 +109,30 @@ pub fn held(parts: &[Part]) -> Value {
     json!({
         "parts": listed.into_iter().take(MOST).collect::<Vec<_>>(),
         "more": more,
+        "ended": ended,
     })
 }
 
 /// What a row reads of its parts, after what it reads of itself: how
-/// many, and how many of those are held up. Nothing of a quest with none.
+/// many are open, how many of those are held up, and how many `ended`,
+/// each only where there is one. Nothing of a quest that never had one.
 #[must_use]
-pub fn reads(parts: &[Part], words: &Words) -> String {
-    let count = parts.len().to_string();
+pub fn reads(parts: &[Part], ended: usize, words: &Words) -> String {
     let held = parts.iter().filter(|part| part.held_up).count();
-    match (parts.len(), held) {
-        (0, _) => String::new(),
-        (_, 0) => words.fill("reads-parts", &[("count", &count)]),
-        (_, held) => words.fill(
-            "reads-parts-held",
-            &[("count", &count), ("held", &held.to_string())],
-        ),
+    let counted = [
+        ("parts-open", parts.len()),
+        ("parts-held", held),
+        ("parts-ended", ended),
+    ];
+    let said: Vec<String> = counted
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(key, count)| words.fill(key, &[("count", &count.to_string())]))
+        .collect();
+    if said.is_empty() {
+        return String::new();
     }
+    words.fill("reads-parts", &[("words", &said.join(", "))])
 }
 
 /// Who asked for a quest, as its row holds it: the person, the quest
@@ -144,8 +166,10 @@ mod tests {
 
     fn words() -> Words {
         Words::of(&[
-            ("reads-parts", "Parts: {count}."),
-            ("reads-parts-held", "Parts: {count}, {held} held up."),
+            ("parts-open", "{count} open"),
+            ("parts-held", "{count} held up"),
+            ("parts-ended", "{count} ended"),
+            ("reads-parts", "Parts: {words}."),
         ])
     }
 
@@ -207,6 +231,12 @@ mod tests {
             [] as [&str; 0],
             "one nothing is under has no parts"
         );
+        assert_eq!(
+            parts.ended("QEST-1-ASKED0"),
+            1,
+            "the one sealed is counted as ended"
+        );
+        assert_eq!(parts.ended("QEST-3-SPROUT"), 0, "none ended under it");
     }
 
     #[test]
@@ -220,7 +250,7 @@ mod tests {
                 held_up: at == 13 || at == 5,
             })
             .collect();
-        let held = held(&parts);
+        let held = held(&parts, 3);
         let listed = held["parts"].as_array().expect("a list");
         assert_eq!(listed.len(), MOST, "no more than a row lists");
         assert_eq!(listed[0], "QEST-1-PART05", "held up, so before the rest");
@@ -233,18 +263,24 @@ mod tests {
             "then the rest as they were given"
         );
         assert_eq!(held["more"], 2, "those it leaves out are counted");
+        assert_eq!(held["ended"], 3, "and those ended beside them");
         assert_eq!(
-            reads(&parts, &words()),
-            "Parts: 14, 2 held up.",
+            reads(&parts, 3, &words()),
+            "Parts: 14 open, 2 held up, 3 ended.",
             "every part counted, listed or not"
         );
         assert_eq!(
-            reads(&parts[..3], &words()),
-            "Parts: 3.",
-            "none held up says only how many"
+            reads(&parts[..3], 0, &words()),
+            "Parts: 3 open.",
+            "none held up and none ended says only how many are open"
         );
         assert_eq!(
-            reads(&[], &words()),
+            reads(&[], 2, &words()),
+            "Parts: 2 ended.",
+            "one whose parts all ended says so"
+        );
+        assert_eq!(
+            reads(&[], 0, &words()),
             "",
             "one with no part says nothing of parts"
         );

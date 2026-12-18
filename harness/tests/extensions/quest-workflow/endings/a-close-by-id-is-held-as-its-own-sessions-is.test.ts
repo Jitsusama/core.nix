@@ -357,6 +357,6 @@ describe("a session that puts down a quest whose close it held for their word", 
 
 		const put = said(await putsDown());
 
-		expect(put).toMatch(/Its record stands as it was\.$/u);
+		expect(put).toMatch(/Nothing else of the hypha changed\.$/u);
 	});
 });

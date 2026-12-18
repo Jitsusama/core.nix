@@ -8,7 +8,8 @@
  *   when longer. No id, no kind glyph. The terminal-tab
  *   label.
  * - Widget: the quest's one line. Kind glyph and status
- *   glyph, the quest title, the focused document's
+ *   glyph, the quest title, what its cell is for where
+ *   its mission is stated, the focused document's
  *   activity (stage verb, kind noun, doc title), the step
  *   count and the prose of the next unchecked checkbox,
  *   with the quest id right-aligned and dimmed.
@@ -207,6 +208,8 @@ export interface WidgetInput {
 	questKind?: QuestKind | null;
 	questStatus?: QuestStatus | null;
 	questTitle: string | null;
+	/** What the quest's cell is for, as its mission states it. */
+	purpose?: string | undefined;
 	documentKind: DocumentKind | null;
 	documentStage: Stage;
 	documentTitle: string | null;
@@ -225,6 +228,13 @@ const ID_GAP_COLS = 3;
  */
 const MIN_TITLE_COLS = 8;
 
+/**
+ * The fewest columns a cut purpose is worth: under two dozen, what is
+ * left of a sentence says too little of what a cell is for to take
+ * the room.
+ */
+const MIN_PURPOSE_COLS = 24;
+
 /** Separates the line's activity pieces. */
 const PIECE_SEP = " \u00b7 ";
 
@@ -232,20 +242,25 @@ const PIECE_SEP = " \u00b7 ";
  * Widget line. Returns empty when no quest is loaded.
  *
  * It reads, left to right: the quest's kind and status glyphs, the
- * quest title, the focused document (`{Stage-Verb} {Kind-Noun}:
- * {Doc Title}`, or the title alone once it is concluded or retired),
- * the step count, and an arrow to the next unchecked item. The
- * quest id sits right-aligned and dimmed, since it is how the quest
- * is named everywhere else.
+ * quest title, what its cell is for where its mission is stated, the
+ * focused document (`{Stage-Verb} {Kind-Noun}: {Doc Title}`, or the
+ * title alone once it is concluded or retired), the step count, and
+ * an arrow to the next unchecked item. The quest id sits
+ * right-aligned and dimmed, since it is how the quest is named
+ * everywhere else.
  *
  * The step is the focused document's, or the quest README's when
  * nothing is focused, and it is left out only when there are no
  * checkboxes to count.
  *
  * When the line is short of room it gives way in this order: the
- * next item goes first, then the document, then the quest title
- * shortens and finally goes. The marks, the step count and the id
- * stay, so the line always says which quest and how far along.
+ * next item goes first, then the document, then the purpose is cut
+ * at a whole word and goes once too little of it would be left, then
+ * the quest title shortens and finally goes. The marks, the step
+ * count and the id stay, so the line always says which quest and how
+ * far along. The purpose outlasts the document because it is what a
+ * person at the window can read nowhere else on it, and the strip's
+ * Now line already says what the cell does.
  */
 export function renderWidget(
 	input: WidgetInput,
@@ -257,6 +272,7 @@ export function renderWidget(
 	const marks = questMarks(input.questKind, input.questStatus, theme);
 	const id = input.questId;
 	const title = input.questTitle ?? "(untitled hypha)";
+	const purpose = input.purpose?.trim() || undefined;
 	const document = documentHead(input);
 	const step = stepText(input.done, input.total);
 	const next = progressTrailer(input);
@@ -265,8 +281,14 @@ export function renderWidget(
 	// shares whatever they leave.
 	const room = budget - visibleWidth(marks) - ID_GAP_COLS - visibleWidth(id);
 	const layouts = [
-		activity([title, document], step, next),
-		activity([title, document], step, ""),
+		activity([title, purpose, document], step, next),
+		activity([title, purpose, document], step, ""),
+		activity([title, purpose], step, ""),
+		activity(
+			[title, purposeCut(purpose, room - spent([title], step))],
+			step,
+			"",
+		),
 		activity([title], step, ""),
 	];
 	let text = layouts.find((candidate) => visibleWidth(candidate) <= room);
@@ -304,6 +326,33 @@ function activity(
 	const present = pieces.filter((piece): piece is string => Boolean(piece));
 	if (step) present.push(step);
 	return `${present.join(PIECE_SEP)}${next}`;
+}
+
+/** The columns `pieces` and the step take, with the gap a next piece needs. */
+function spent(pieces: readonly string[], step: string): number {
+	return visibleWidth(activity(pieces, step, "")) + visibleWidth(PIECE_SEP);
+}
+
+/**
+ * A purpose cut to `cols` columns at a whole word, ending in one
+ * ellipsis, or nothing where there is none or fewer than
+ * {@link MIN_PURPOSE_COLS} of it would be left: a sentence cut
+ * mid-word reads as a fault, and its first words alone as a title.
+ */
+function purposeCut(
+	purpose: string | undefined,
+	cols: number,
+): string | undefined {
+	if (purpose === undefined || cols < MIN_PURPOSE_COLS) return undefined;
+	let kept = "";
+	for (const word of purpose.split(" ")) {
+		const longer = kept === "" ? word : `${kept} ${word}`;
+		if (visibleWidth(longer) > cols - 1) break;
+		kept = longer;
+	}
+	return visibleWidth(kept) + 1 < MIN_PURPOSE_COLS
+		? undefined
+		: `${kept}\u2026`;
 }
 
 /**
