@@ -498,11 +498,9 @@ struct Reaches {
     link: u64,
     asks: mpsc::UnboundedSender<Ask>,
     there: There,
-    /// Whether the link's end said, as it asked to carry, that it
-    /// was started with the word that its machine keeps copies of
-    /// the quests shared with it ([`Asks::keepers`]): this link's
-    /// word, by the key that let it in, and never its name's.
-    copies: bool,
+    /// What the link's end said of itself as it took these asks
+    /// ([`heard::Said`]): this link's word, and never its name's.
+    said: heard::Said,
 }
 
 /// What `machine` answered an ask put to its link, waited on no longer
@@ -1153,7 +1151,7 @@ impl Asks {
         let answered = {
             let links = self.lock();
             let mut keeping = (links.by_machine.iter())
-                .filter(|(machine, reaches)| reaches.copies && machine.as_str() != but);
+                .filter(|(machine, reaches)| reaches.said.copies && machine.as_str() != but);
             let asks = match (keeping.next(), keeping.next()) {
                 (Some((machine, reaches)), None) if machine == keeper => &reaches.asks,
                 _ => return Err(unsent(format!("{NO_ONE_COPY} {keeper} now"))),
@@ -1544,14 +1542,14 @@ impl Asks {
         machine: &str,
         there: There,
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching) {
-        self.reach_said(machine, there, false)
+        self.reach_said(machine, there, false.into())
     }
 
     /// Takes the starts asked of `machine` for the link reaching it,
-    /// until what this answers is dropped, with whether that link's
-    /// end said it was started with the word that `machine` keeps
-    /// copies of the quests shared with it
-    /// (`copies`). The word is that link's alone, by the key that
+    /// until what this answers is dropped, with what that link's end
+    /// `said` of itself ([`heard::Said`]). Whether it was started
+    /// with the word that `machine` keeps copies of the hyphae shared
+    /// with it is that link's alone to say, by the key that
     /// let it in, and never the name's: it is kept with the link and
     /// goes with it, and a link that takes its place says it for
     /// itself or not at all. The log says each link taken with the
@@ -1563,10 +1561,10 @@ impl Asks {
         &self,
         machine: &str,
         there: There,
-        copies: bool,
+        said: heard::Said,
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching) {
-        let (link, asked) = self.taken(machine, there, (false, copies));
-        if copies {
+        let (link, asked) = self.taken(machine, there, (false, said));
+        if said.copies {
             let others = self.keepers(machine);
             let too = if others.is_empty() {
                 String::new()
@@ -1596,14 +1594,14 @@ impl Asks {
         let keeps = links
             .by_machine
             .iter()
-            .filter(|(machine, reaches)| reaches.copies && machine.as_str() != but);
+            .filter(|(machine, reaches)| reaches.said.copies && machine.as_str() != but);
         let mut keepers: Vec<String> = keeps.map(|(machine, _)| machine.clone()).collect();
         keepers.sort_unstable();
         keepers
     }
 
-    /// Takes the asks of `machine` as [`Self::reach`] does, for a
-    /// link the node keeps to it in its own process, and counts
+    /// Takes the asks of `machine` as [`Self::reach_said`] does, for
+    /// a link the node keeps to it in its own process, and counts
     /// that link, until what this answers is dropped: both in one
     /// step, so the machine is at no moment reached and uncounted.
     /// A link another process carries to the node is never counted,
@@ -1615,9 +1613,9 @@ impl Asks {
     pub(super) fn keep(
         &self,
         machine: &str,
-        there: There,
+        (there, said): (There, heard::Said),
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching, Keeping) {
-        let (link, asked) = self.taken(machine, there, (true, false));
+        let (link, asked) = self.taken(machine, there, (true, said));
         let keeping = Keeping {
             asks: self.clone(),
             machine: machine.to_owned(),
@@ -1628,13 +1626,13 @@ impl Asks {
 
     /// Takes the asks of `machine` for a link new now, which it
     /// numbers, and where `kept` counts it as one the node keeps and
-    /// may ask for a word, with whether its end said its machine
-    /// keeps `copies`: all under one lock.
+    /// may ask for a word, with what its end `said` of itself: all
+    /// under one lock.
     fn taken(
         &self,
         machine: &str,
         there: There,
-        (kept, copies): (bool, bool),
+        (kept, said): (bool, heard::Said),
     ) -> (u64, mpsc::UnboundedReceiver<Ask>) {
         let (asks, asked) = mpsc::unbounded_channel();
         let mut links = self.lock();
@@ -1651,7 +1649,7 @@ impl Asks {
                 link,
                 asks,
                 there,
-                copies,
+                said,
             },
         );
         // Said under the lock that took it, so whoever hears it reads
@@ -3217,7 +3215,7 @@ mod tests {
         );
         let within = Duration::from_secs(5);
         let copy = || asks.hypha_of_copy(("tern", "osprey"), asked, within);
-        let (mut said, going) = asks.reach_said("tern", there.clone(), true);
+        let (mut said, going) = asks.reach_said("tern", there.clone(), true.into());
         assert_eq!(asks.keepers("osprey"), ["tern"]);
         assert!(asks.keepers("tern").is_empty(), "but the machine left out");
 
@@ -3243,7 +3241,7 @@ mod tests {
 
         // A link that says the word for itself is asked, and an ask
         // it drops is asked of no link that reaches tern by then.
-        let (mut said, going) = asks.reach_said("tern", there.clone(), true);
+        let (mut said, going) = asks.reach_said("tern", there.clone(), true.into());
         let mut copied = std::pin::pin!(copy());
         let ask = tokio::select! {
             biased;
@@ -3252,7 +3250,7 @@ mod tests {
         };
         let open = matches!(&ask.asked, Asked::Hypha { document, .. } if document.as_deref() == Some("open"));
         assert!(open, "for the hypha's open view");
-        let (mut later, _taking) = asks.reach_said("tern", there.clone(), true);
+        let (mut later, _taking) = asks.reach_said("tern", there.clone(), true.into());
         drop((ask, said, going));
         let unsent = copied.await.expect_err("the link dropped it");
         assert_eq!(unsent.why, "the link to tern dropped before it answered");
@@ -3263,7 +3261,7 @@ mod tests {
 
         // A second machine that says the word leaves none asked, but
         // where it is the machine left out.
-        let (mut wren, _reaching) = asks.reach_said("wren", there.clone(), true);
+        let (mut wren, _reaching) = asks.reach_said("wren", there.clone(), true.into());
         assert_eq!(asks.keepers("osprey"), ["tern", "wren"]);
         let unsent = copy().await.expect_err("nothing says which was meant");
         assert_eq!(unsent.why, NONE);

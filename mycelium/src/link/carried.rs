@@ -45,7 +45,7 @@ use tokio::task::JoinSet;
 pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, DROPPED, Refused, asked_again_after, refused};
 use super::hyphae::reader::QuestAsk;
-use super::starts::{Ask, Asked, Asks, Homing, Reaching};
+use super::starts::{Ask, Asked, Asks, Homing, Reaching, heard::Said};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::run::fed::Feed;
 use crate::steer::Steer;
@@ -470,7 +470,7 @@ pub async fn to_link<R, W>(
     // Reached before the link hears it is carried, so a link that waits
     // for that before saying its machine's facts never has the node read
     // the machine ready with no link to ask it through.
-    let (mut asked, reaching) = asks.reach_said(machine, asks.way(machine), said.keeps_copies());
+    let (mut asked, reaching) = asks.reach_said(machine, asks.way(machine), said.heard());
     if write(&mut writing, &Reply::Ok(Response::Carrying))
         .await
         .is_err()
@@ -816,10 +816,10 @@ impl Drop for Carrying {
 /// what this answers is held, and asked again whenever the node can't be
 /// reached, as while it restarts, until its end says it left
 /// ([`Left`]): it is asked no more from then, and nothing is said of
-/// how an asking in hand ended. `copies` is whether this end was
-/// started with the word that `machine` keeps copies of the quests
-/// shared with it, said to the node each time it is asked. The last it answers hears once the node
-/// first takes the asks, or the first asking fails: a node that can't be
+/// how an asking in hand ended. `word` is what this end heard as it
+/// connected ([`Said`]), said to the node each time it is asked. The
+/// last it answers hears once the node first takes the asks, or the
+/// first asking fails: a node that can't be
 /// reached places no start to miss them. What `machine` last `handed`
 /// this one goes to the node each time it reaches it, and again as it
 /// changes. What it answers says each time a node answers the asking
@@ -839,7 +839,7 @@ impl Drop for Carrying {
 /// one that was never there (our council 000060: F2, F9, F12).
 pub(super) fn from_node(
     node: PathBuf,
-    (machine, copies): (&str, bool),
+    (machine, word): (&str, impl Into<Said>),
     (mut handed, mut twice, woke): moved::FromEnd,
 ) -> (
     mpsc::UnboundedReceiver<Ask>,
@@ -849,7 +849,7 @@ pub(super) fn from_node(
     let (asks, asked) = mpsc::unbounded_channel();
     let (taken, first_taken) = oneshot::channel();
     let (took, taking) = watch::channel(Node::default());
-    let machine = machine.to_owned();
+    let (machine, word) = (machine.to_owned(), word.into());
     let left = Left::default();
     let leaving = left.clone();
     let task = tokio::spawn(async move {
@@ -860,7 +860,7 @@ pub(super) fn from_node(
             // Each new reason is said once, so a node that stays away for
             // long fills no log.
             let handing = (&mut handed, &mut twice);
-            let carried = carry(&node, (&machine, copies), &asks, &mut taken, handing).await;
+            let carried = carry(&node, (&machine, word), &asks, &mut taken, handing).await;
             if let Some(first) = taken.0.take() {
                 let _ = first.send(());
             }
@@ -930,7 +930,7 @@ async fn say_held(
 /// ([`moved::Taken`]).
 async fn carry(
     node: &Path,
-    (machine, copies): (&str, bool),
+    (machine, word): (&str, impl Into<Said>),
     asks: &mpsc::UnboundedSender<Ask>,
     taken: &mut moved::Taken,
     (handed, twice): (
@@ -940,7 +940,7 @@ async fn carry(
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
-    write(&mut writing, &carries(machine, copies)).await?;
+    write(&mut writing, &carries(machine, word)).await?;
     let first = tokio::time::timeout(again::ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??

@@ -15,6 +15,9 @@ What `../declared.rs` keeps apart from itself for its length:
   word only where the file is sealed, and its cases.
 - `kind.rs`: the fence an agent session runs in, by the name the
   harness gives it and the words a person reads it in.
+- `lands_parked.rs`: whether a machine's launcher lands a carried
+  session parked, read by itself as said only by `true`, and the one
+  question a node asks of the machine it would carry a session to.
 - `launchers.rs`: the words a fence's runs go through, as the file
   declares them for each kind of run, read once and held to all a
   launcher's words are; what opens the one word a launcher is told
