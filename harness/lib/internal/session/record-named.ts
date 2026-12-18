@@ -415,6 +415,9 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		ended: ask,
 		left() {
 			ends += 1;
+			// One waiting behind the ask under way was asked of the runtime
+			// that ended too.
+			again = false;
 		},
 		takenBack(session) {
 			if (pi?.session !== session) return;
