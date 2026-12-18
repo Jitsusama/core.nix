@@ -228,5 +228,10 @@
   has a window or is parked; and the journal says how many were shown as a row and how
   many he cleared, no line of the shell's holding a word of what he answered; and one the
   daemon marks as sent says it may not have arrived, on its row and in its drawer, and
-  nowhere that it reached nobody
+  nowhere that it reached nobody; and an ask its session raised again after a word of his
+  ended the one before, a question or a block whose want says when it first stood, says
+  so and when at its side, in its drawer and on its letter, counted and in the pile as
+  any ask and never answered by what was kept for the one before, one answered in its
+  window alone saying that after it, while an approval that says when it first stood,
+  one he has written to and one that changed after his word say nothing of it
 ''

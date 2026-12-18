@@ -4,6 +4,7 @@
   "ForYouHolds.qml"
   "Quiet.qml"
   "launcher/AskChanged.js"
+  "launcher/AskedAgain.js"
   "launcher/Explainer.qml"
   "launcher/Explaining.js"
   "launcher/AskLife.js"

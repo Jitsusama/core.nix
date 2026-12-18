@@ -354,6 +354,7 @@
   "launcher/LetterPile.qml" = [
     "launcher/Ago.js"
     "launcher/AskChanged.js"
+    "launcher/AskedAgain.js"
     "launcher/ForYouAsks.js"
     "launcher/Letters.js"
     "launcher/TalkAnswers.js"
@@ -432,6 +433,7 @@
     "launcher/Ago.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
+    "launcher/AskedAgain.js"
     "launcher/AskLife.js"
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
