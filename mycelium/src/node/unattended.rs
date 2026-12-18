@@ -155,7 +155,7 @@ impl<S: Store> Shared<S> {
     /// node kept of that carry, where it is the arrival of a carry
     /// this node kept, as a start's starter is read off one
     /// ([`Self::arrival_kept`]).
-    pub(super) fn arrival_left(&self, by: By, asked: &Start) -> Option<(String, kept::Kept)> {
+    fn arrival_left(&self, by: By, asked: &Start) -> Option<(String, kept::Kept)> {
         let arrives = crate::carry::arrives(&asked.command)?;
         let kept = self.arrival_kept(by, asked)?;
         Some((arrives.session.to_owned(), kept))

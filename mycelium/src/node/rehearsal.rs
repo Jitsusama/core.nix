@@ -143,19 +143,19 @@ impl<S: Store> Shared<S> {
     /// Why the start `asked` is refused before the book admits it,
     /// where anything refuses it: the session it brings back is one
     /// its holder brings back itself, `parked` or `turning`
-    /// ([`super::left_to_its_holder`]); what it names is unfit
-    /// ([`super::start_unfit`]); or it bears the word that its session
+    /// ([`crate::node::left_to_its_holder`]); what it names is unfit
+    /// ([`crate::node::start_unfit`]); or it bears the word that its session
     /// is a rehearsal and is no start kept as one
     /// ([`Self::keeps_no_rehearsal`]), asked by one judged `by` and
     /// relayed as `relayed` says.
-    pub(super) fn unfit(
+    pub(in crate::node) fn unfit(
         &self,
         (parked, turning): (Option<String>, Option<String>),
         asked: &Start,
         (by, relayed): (By, Option<(&str, bool)>),
     ) -> Option<String> {
-        super::left_to_its_holder(parked, turning)
-            .or_else(|| super::start_unfit(asked))
+        crate::node::left_to_its_holder(parked, turning)
+            .or_else(|| crate::node::start_unfit(asked))
             .or_else(|| self.keeps_no_rehearsal(asked, by, relayed))
     }
 
