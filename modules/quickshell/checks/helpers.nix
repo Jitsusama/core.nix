@@ -735,6 +735,9 @@ let
         property var sessionOf: ({})
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
+        // What one he never answered asks otherwise than when it first
+        // asked, which none here does.
+        function changedOf(each) { return null; }
         function waitsFor(each) { return null; }
         // How an item will be known done, which none here says.
         function doneBy(each) { return null; }
