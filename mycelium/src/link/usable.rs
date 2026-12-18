@@ -37,13 +37,17 @@
 //! message for a group always goes there. An address is judged over
 //! every link, since a peer known at all is known on a direct link.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::thread::LocalKey;
 
 use serde_json::Value;
 
 use self::known::Members;
 pub use self::known::{Known, known};
+use self::one::Alike;
+pub(in crate::link) use self::one::One;
 use crate::forage;
 use crate::stimuli::speaks_as_node;
 
@@ -120,7 +124,7 @@ pub(super) fn group_written(said: &str) -> String {
 }
 
 /// What a message is sent to, where it can be judged.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 enum Target {
     /// A peer, by its address, upper case.
     Address(String),
@@ -192,13 +196,27 @@ const AIM_WEIGHS: usize = 96;
 /// linked to 32 rooms made 340,000 reads a second on 5 December to
 /// send 50 messages in a minute. The store keeps a message as it
 /// first came, so what one names never moves under what is kept.
+/// A node's links to its workers hold back nearly the same
+/// messages, so what a message names is kept once for them all
+/// ([`Self::held`]), and a link keeps of its own only what it has
+/// found of the message that one answers.
 #[derive(Debug)]
 pub struct Aim {
+    /// What it names, as its message spells it.
+    named: One<Named>,
+    /// What it answers, as far as this link has found.
+    answers: Answers,
+}
+
+/// What a message names, which is the same to every link that
+/// judges it.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct Named {
     /// Each it is sent to, none for one that can't be judged; none
     /// where it lists none at all.
     to: Option<Vec<Option<Target>>>,
-    /// What it answers.
-    answers: Answers,
+    /// The id of the message it answers, where it answers one.
+    answered: Option<String>,
     /// Who sent it, upper case, kept only of one that answers a
     /// message and only where no longer than [`MOST_FROM`].
     sender: Option<String>,
@@ -207,25 +225,20 @@ pub struct Aim {
     names: (usize, usize),
 }
 
-/// The message a message answers, as far as it is known.
-#[derive(Debug)]
-enum Answers {
-    /// It answers none.
-    Nothing,
-    /// It answers the message of this id, which the store has yet to
-    /// hold, as it may come. Once it `waits`, having been looked for
-    /// and not found, or found with a sender too long to keep, it is
-    /// looked for no more until the minute says to
-    /// ([`Aim::look_again`]), so no judging between reads for it.
-    Unfound { id: String, waits: bool },
-    /// It answers one from this peer, upper case, or one that names
-    /// no sender.
-    From(Option<String>),
+thread_local! {
+    /// What the messages this thread's links hold back name.
+    static NAMED: RefCell<HashSet<Arc<Named>>> = RefCell::new(HashSet::new());
 }
 
-impl Aim {
-    /// What `body`, a message, is judged by, however much it names.
-    fn whole(body: &Value) -> Self {
+impl Alike for Named {
+    fn copies() -> &'static LocalKey<RefCell<HashSet<Arc<Self>>>> {
+        &NAMED
+    }
+}
+
+impl Named {
+    /// What `body`, a message, names, however much that is.
+    fn of(body: &Value) -> Self {
         let to = body.get("to").and_then(Value::as_array);
         let answers = body.get("re").and_then(Value::as_str);
         let named = |name: &Value| name.as_str().map_or(0, str::len);
@@ -236,12 +249,46 @@ impl Aim {
             + sender.map_or(0, str::len);
         Self {
             to: to.map(|to| to.iter().map(Target::of).collect()),
-            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound {
-                id: id.to_owned(),
-                waits: false,
-            }),
+            answered: answers.map(str::to_owned),
             sender: sender.map(str::to_ascii_uppercase),
             names: (to.map_or(0, Vec::len), bytes),
+        }
+    }
+}
+
+/// The message a message answers, as far as a link knows it.
+#[derive(Debug)]
+enum Answers {
+    /// It answers none.
+    Nothing,
+    /// It answers a message the store has yet to hold, as it may
+    /// come. Once it `waits`, having been looked for and not found,
+    /// or found with a sender too long to keep, it is looked for no
+    /// more until the minute says to ([`Aim::look_again`]), so no
+    /// judging between reads for it.
+    Unfound { waits: bool },
+    /// It answers one from this peer, upper case, or one that names
+    /// no sender.
+    From(Option<One<str>>),
+}
+
+impl Aim {
+    /// What `body`, a message, is judged by, however much it names.
+    fn whole(body: &Value) -> Self {
+        Self::of(Named::of(body))
+    }
+
+    /// What a message that names `named` is judged by, by a link
+    /// that has yet to look for the message it answers.
+    fn of(named: Named) -> Self {
+        let answers = if named.answered.is_some() {
+            Answers::Unfound { waits: false }
+        } else {
+            Answers::Nothing
+        };
+        Self {
+            named: One::alone(named),
+            answers,
         }
     }
 
@@ -251,15 +298,28 @@ impl Aim {
     /// be judged instead, so what a link keeps of each held back is
     /// bounded whatever a message lists.
     fn kept(self) -> Option<Self> {
-        let (listed, bytes) = self.names;
+        let (listed, bytes) = self.named.names;
         (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then_some(self)
+    }
+
+    /// This, as a link keeps it while it holds its message back:
+    /// what it names is the one copy every link on this thread
+    /// that holds back a message naming the same keeps
+    /// ([`One::shared`]). What it counts for is the same
+    /// ([`Self::weight`]): a link's count is of what it holds
+    /// back, whoever else holds it.
+    pub(in crate::link) fn held(self) -> Self {
+        Self {
+            named: self.named.shared(),
+            answers: self.answers,
+        }
     }
 
     /// The peers it is sent to, each by its address, upper case: for
     /// a line of the log that says whom a message set aside names
     /// ([`super::set_aside`]). A group it is sent to is none of them.
     pub fn peers(&self) -> impl Iterator<Item = &str> {
-        (self.to.iter().flatten().flatten()).filter_map(|target| match target {
+        (self.named.to.iter().flatten().flatten()).filter_map(|target| match target {
             Target::Address(address) => Some(address.as_str()),
             Target::Group(_) => None,
         })
@@ -272,7 +332,7 @@ impl Aim {
     /// what it answers. It is the same however long the aim is kept.
     #[must_use]
     pub fn weight(&self) -> usize {
-        let (listed, bytes) = self.names;
+        let (listed, bytes) = self.named.names;
         bytes + listed * NAME_WEIGHS + AIM_WEIGHS
     }
 
@@ -280,8 +340,8 @@ impl Aim {
     /// may yet go where that sender comes to live
     /// ([`Lives::following`]).
     #[must_use]
-    pub const fn may_follow(&self) -> bool {
-        self.sender.is_some()
+    pub fn may_follow(&self) -> bool {
+        self.named.sender.is_some()
     }
 
     /// Whether `body`, a line said before a link to a machine never
@@ -295,19 +355,19 @@ impl Aim {
     /// linked, and never its to hear.
     #[must_use]
     pub fn owed_from_before(body: &Value, young: bool) -> bool {
-        let aim = Self::whole(body);
+        let named = Named::of(body);
         let a_peer = |one: &Target| matches!(one, Target::Address(_)) || one.peers_own().is_some();
         let peers = |to: &Vec<Option<Target>>| {
             !to.is_empty() && to.iter().all(|one| one.as_ref().is_some_and(a_peer))
         };
-        aim.to.as_ref().is_some_and(peers) && (young || aim.may_follow())
+        named.to.as_ref().is_some_and(peers) && (young || named.sender.is_some())
     }
 
     /// Has the message this answers looked for again at its next
     /// judging, where it wasn't found: once a minute, as it may have
     /// come since.
     pub fn look_again(&mut self) {
-        if let Answers::Unfound { waits, .. } = &mut self.answers {
+        if let Answers::Unfound { waits } = &mut self.answers {
             *waits = false;
         }
     }
@@ -398,7 +458,7 @@ impl Lives {
     /// ([`Self::following`]), whoever else it is for.
     #[must_use]
     pub fn follows_its_sender(&self, body: &Value) -> bool {
-        self.followed(Aim::whole(body).sender.as_ref())
+        self.followed(Named::of(body).sender.as_ref())
     }
 
     /// Whether the far end can use `body` for nothing but that its
@@ -418,8 +478,9 @@ impl Lives {
         if !self.follows {
             return false;
         }
-        let mut aim = Aim::whole(body);
-        self.followed(aim.sender.take().as_ref()) && !self.aimed(&mut aim, earlier)
+        let mut named = Named::of(body);
+        let sender = named.sender.take();
+        self.followed(sender.as_ref()) && !self.aimed(&mut Aim::of(named), earlier)
     }
 
     /// Those whose presences the link's far end sent.
@@ -472,7 +533,7 @@ impl Lives {
     /// once the minute says to ([`Aim::look_again`]).
     #[must_use]
     pub fn aimed(&self, aim: &mut Aim, earlier: impl FnOnce(&str) -> Option<Value>) -> bool {
-        let Some(to) = &aim.to else {
+        let Some(to) = &aim.named.to else {
             return true;
         };
         if to.is_empty() {
@@ -510,13 +571,13 @@ impl Lives {
         }
         // An answer follows its sender, ahead of any read for what it
         // answers: the question went where that session lives.
-        if self.followed(aim.sender.as_ref()) {
+        if self.followed(aim.named.sender.as_ref()) {
             return true;
         }
         let found = match &mut aim.answers {
-            Answers::Unfound { id, waits } if !*waits => {
+            Answers::Unfound { waits } if !*waits => {
                 *waits = true;
-                earlier(id)
+                aim.named.answered.as_deref().and_then(earlier)
             }
             _ => None,
         };
@@ -527,7 +588,7 @@ impl Lives {
                 // Too long to keep: judged by it this once.
                 return from.is_some_and(|from| there.lists(&from) || self.node_said(&from));
             }
-            aim.answers = Answers::From(from);
+            aim.answers = Answers::From(from.map(One::of));
         }
         matches!(&aim.answers, Answers::From(Some(from))
             if there.lists(from) || self.node_said(from))

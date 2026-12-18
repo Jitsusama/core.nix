@@ -55,14 +55,31 @@ impl<T: Alike + ?Sized> One<T> {
     /// link keeps where one does, and `value` itself, kept from
     /// here on, where none does.
     pub(in crate::link) fn of<V: Borrow<T> + Into<Arc<T>>>(value: V) -> Self {
-        Self(value.into())
+        T::copies().with_borrow_mut(|copies| {
+            let like: &T = value.borrow();
+            if let Some(kept) = copies.get(like) {
+                return Self(Arc::clone(kept));
+            }
+            let kept: Arc<T> = value.into();
+            copies.insert(Arc::clone(&kept));
+            Self(kept)
+        })
     }
 
     /// This, as the copy this thread's links share of its like: the
     /// one a link keeps where one does, and this itself, kept from
     /// here on, where none does.
     pub(in crate::link) fn shared(self) -> Self {
-        self
+        let kept = T::copies().with_borrow_mut(|copies| {
+            let kept = copies.get(&*self.0).cloned();
+            if kept.is_none() {
+                copies.insert(Arc::clone(&self.0));
+            }
+            kept
+        });
+        // This is let go of here, once the copies are out of hand:
+        // letting one go takes them in hand.
+        kept.map_or(self, Self)
     }
 
     /// How many copies of this kind the thread's links share now.

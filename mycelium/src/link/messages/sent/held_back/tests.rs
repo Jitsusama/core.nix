@@ -68,7 +68,7 @@ fn no_more_words_that_wait_are_read_again_a_minute_than_the_most_and_the_rest_ar
         "as many as a minute reads again, beside the one held for another cause"
     );
     assert!(
-        !held.holds(&last) && held.aged.contains(&last) && held.aged.len() == 1,
+        !held.holds(&last) && held.aged.contains(last.as_str()) && held.aged.len() == 1,
         "and the one past them is set aside as it comes: {:?}",
         held.aged
     );
