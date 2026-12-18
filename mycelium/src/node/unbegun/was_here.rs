@@ -17,9 +17,10 @@
 //! nothing of the arrival. What it said at or after that is a
 //! session the arrival may have begun, and is a no. A reading that
 //! says no time, a time that doesn't read, or an ask that names no
-//! hold the book keeps the start of, is a no as before: only a time
-//! this node kept itself, of a start it was asked itself, lets a
-//! reading pass.
+//! hold the book keeps the start of, is a no as before. The start's
+//! time is this node's own, kept as it was asked. What a session
+//! last said is the session's own word, written on this machine by
+//! this machine's clock, so the two are read against each other.
 
 use super::super::Shared;
 use crate::store::Store;
