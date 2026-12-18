@@ -649,6 +649,8 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
+# Later that day repeated lines are held at main's own count, 36547,
+# with no room: a head that adds a repeated line takes one out.
 # For You's Later is a menu of its own, and ss saves an entry into it.
 # That a to-do saved for later stands in Later alone, that ss on it
 # there has the to-do daemon let its put-off go, that Space ? lists ss
@@ -675,7 +677,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36600;
+    duplicated-lines = 36547;
     suppressions = 715;
     vm-test-lines = 52332;
   };

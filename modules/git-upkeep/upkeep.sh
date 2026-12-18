@@ -18,13 +18,23 @@
 # So this removes a lock that is empty, over six hours old and that no
 # process holds open, saying whose it was and its day, then runs `git
 # maintenance run --auto` itself, in the foreground, so git alone
-# decides whether a repository needs anything: nothing under its own
-# bars of 6,700 loose objects or 50 packs, and past them its own gc,
-# which drops what nothing reaches once it is two weeks old and nothing
-# sooner. A part-written pack, or its index or reverse index
-# (objects/pack/tmp_pack_*, tmp_idx_* and tmp_rev_*), over a day old
-# that no process holds open goes too, since a stopped fetch or repack
-# leaves them and git drops them only when its gc next runs.
+# decides whether a repository needs anything. On git 2.56, which
+# core's pin gives it, that is git's geometric strategy: it folds
+# nothing while under about 6,700 objects lie loose and no two packs
+# would fold into one, and otherwise packs the loose objects and folds
+# the small packs, leaving a pack be while it outweighs those it would
+# be folded with. Once none does it folds every pack into one, and
+# that whole fold drops what nothing reaches once it is two weeks old,
+# by the day of the pack that held it, and nothing sooner. It never
+# runs git's prune, so a loose object nothing reaches stays however
+# old. On git 2.51 the same command is git's gc, past 6,700 loose
+# objects or 50 packs, which drops the same and prunes the old loose
+# ones too; those two figures are the bars this job names a
+# repository past, on either git. A part-written pack, or its index
+# or reverse index (objects/pack/tmp_pack_*, tmp_idx_* and tmp_rev_*),
+# over a day old that no process holds open goes too, since a stopped
+# fetch or repack leaves them and git drops them only when its prune
+# next runs, which only its gc starts.
 #
 # The repositories are found by listing the roots it is given, each to
 # its own depth and never past 5,000 folders, stopping at a repository
@@ -45,9 +55,12 @@
 # another's.
 #
 # A store over 1 GiB, half the 2G the unit may hold before it is
-# slowed, gets git's geometric fold in place of its gc: it packs the
-# loose objects and folds the small packs into one, leaving the large
-# pack be unless the small ones together outweigh it. While git runs,
+# slowed, is given that fold's task alone, which git 2.51 lacks: it
+# packs the loose objects and folds the small packs into one, leaving
+# the large pack be only while it outweighs them. Once it doesn't, the
+# task folds every pack into one, a rewrite of the whole store that
+# drops as said above. On git 2.56 a plain run folds the same way, so
+# naming the task there only leaves git's other tasks out. While git runs,
 # this reads its own cgroup's memory pressure and, once «full avg10»
 # passes 1.00, stops git in that repository, names it and gives it
 # git's incremental repack from the next run on: the machine's figure
@@ -55,6 +68,25 @@
 # way. A repack writes the new pack before it deletes the old, so none
 # starts with under 10 GiB free, or less than twice the objects of a
 # repository past git's bars.
+#
+# A shallow repository, one whose history a shallow file cuts, gets
+# neither: git only packs its loose objects and folds its small packs
+# by the index over them (its loose-objects and incremental-repack
+# tasks), which take no object away. What lies past the cut is hidden
+# from every walk git makes, so its clean-up takes it for reached by
+# nothing and drops it at two weeks, counted from the day of the pack
+# that held it. Measured on 18 December 2026 with git 2.56.0: a clone
+# of 40 commits cut to 5 by `git fetch --depth 5` hid 105 objects, and
+# with their pack 15 days old and 52 small packs beside it `git
+# maintenance run --auto` left 0 of the 105, as its gc did and its
+# geometric fold named alone; the two tasks given here left 105 of 105
+# in each of eight cases. A clone cut by mistake, as one was that day,
+# would so lose what the cut hid for good on its machine, to be had
+# again only from its remote, and one cut on purpose loses nothing by
+# the gentler fold. git is asked whether a repository is shallow in
+# the time it gets to read a config, and one it doesn't say «false»
+# of, or that holds a file named shallow git couldn't read, counts as
+# shallow.
 #
 # git runs with its hooks off, hearing no GIT_ variable of the caller's
 # but those naming the account's config files, reaching for no remote,
@@ -111,7 +143,8 @@ repository. In one under --keep it removes a stale
 maintenance lock and part-written packs a day old, then
 runs GIT's own clean-up, `git maintenance run --auto`,
 unless the repository's own config turns that off or it
-borrows another's objects. One under --name is counted
+borrows another's objects. In a shallow one git only
+packs, dropping nothing. One under --name is counted
 with its bytes and left alone. It ends on one line of
 what it found and did, kept in STATE, which opens with
 "failed run:" where it failed. With --look it changes
@@ -182,7 +215,8 @@ done
 ((${#roots[@]} > 0)) || wrongly "give it a root to look under"
 whole='^[0-9]+$'
 # The bytes free a repack waits for, the seconds git gets in one
-# repository, the bytes of objects git's gc may rewrite whole, the
+# repository, the bytes of objects past which a store is given git's
+# geometric fold alone, the
 # seconds between two reads of the memory pressure, and the lsof and
 # the find asked.
 free_at_least=${UPKEEP_FREE_AT_LEAST:-$((10 * 1024 * 1024 * 1024))}
@@ -220,7 +254,9 @@ lock_stale_after=$((6 * 60 * 60))
 pack_stale_after=$((24 * 60 * 60))
 # How long after a failure of its own a run does nothing.
 rests_after_failing=$((20 * 60 * 60))
-# git's own bars: its gc repacks past this many loose objects or packs.
+# The bars a repository is named past: git 2.51's own, where its gc
+# repacks. git 2.56 folds past as many loose objects, and wherever two
+# packs would fold into one.
 loose_bar=6700
 packs_bar=50
 # The memory pressure, in hundredths of a percent of ten seconds, past
@@ -367,7 +403,7 @@ repacked=() over=() failed=() untouched=() pressed=() locks_said=()
 small_steps=() linked_said=()
 declare -A seen=()
 folders=0 worktrees=0 linked=0 left=0 behind_a_lock=0 without_room=0 held_back=0
-quiet=0 packs_gone=0 packs_gone_bytes=0 problems=0
+quiet=0 packs_gone=0 packs_gone_bytes=0 problems=0 shallow=0
 
 # The repositories git was once stopped in under memory pressure, a
 # path a line in STATE/small-steps. Each gets git's incremental repack
@@ -700,6 +736,25 @@ borrows() {
 	[[ -s $1/objects/info/alternates || -L $1/objects/info/alternates ]]
 }
 
+# Whether a repository is shallow, its history cut where a file named
+# shallow says: is_shallow says so. git is asked, in the time it gets
+# to read a config, and a repository it doesn't say «false» of in that
+# time counts as shallow, as does one where a file so named stands
+# though git said «false», since git says that of one it can't open.
+# timeout leaves git in this program's own group, as it does lsof and
+# for the same reason. A stop ends git too, and what it then says
+# proves nothing.
+is_shallow=
+reads_its_depth() {
+	local said status=0
+	is_shallow=yes
+	said=$(in_its_time "${config_at_most}" timeout --foreground --kill-after=5 1d \
+		"${git}" -C / --git-dir="$1" rev-parse --is-shallow-repository 2>/dev/null) || status=$?
+	if ((status == 0)) && [[ ${said} == false && ! -e $1/shallow && ! -L $1/shallow ]]; then
+		is_shallow=
+	fi
+}
+
 # Whether a link lies anywhere among what an agent's fenced command
 # may write in a clone: its objects, refs, logs and the stores beside
 # them, and the folders git keeps there for its worktrees, since a
@@ -904,6 +959,7 @@ maintain() {
 # disk has no room, and what that changed.
 keep() {
 	local dir=$1 name=${1//[[:cntrl:]]/?} packs loose bytes='' past_bars='' why='' fold='' status=0 waited=0
+	local only_packs=''
 	local -a tasks=()
 	holds "${dir}"
 	packs=${held_packs}
@@ -948,10 +1004,21 @@ keep() {
 		if [[ -n ${past_bars} && -z ${bytes} ]]; then
 			no_room="du couldn't say how much its objects hold"
 		fi
+		reads_its_depth "${dir}"
+		# A stop ends git's answer too, and nothing is counted by it.
+		if [[ -n ${is_shallow} && -z ${stopping} ]]; then
+			only_packs=yes
+			shallow=$((shallow + 1))
+		fi
 		if [[ -n ${small_step[${dir}]:-} ]]; then
 			tasks=(--task=loose-objects --task=incremental-repack)
 			fold=", on the small step"
 			small_steps+=("${name}")
+		elif [[ -n ${only_packs} ]]; then
+			# The small step's tasks, which take no object away: git's
+			# gc and its geometric fold both drop what the cut hides.
+			tasks=(--task=loose-objects --task=incremental-repack)
+			fold=", only packed since it is shallow"
 		elif [[ -n ${bytes} ]] && ((bytes > whole_at_most)); then
 			tasks=(--task=geometric-repack)
 			fold=", folding its small packs only"
@@ -1033,6 +1100,7 @@ keep() {
 		why="git judged it needed none"
 	fi
 	if ((packs > packs_bar || loose > loose_bar)); then
+		[[ -n ${why} ]] || why=${only_packs:+it is shallow, so git only packed it}
 		[[ -n ${why} ]] || why="git's clean-up left it so"
 		over+=("${name} with ${packs} packs and ${loose} loose, since ${why}")
 	fi
@@ -1186,7 +1254,7 @@ lists "${pressed[@]}"
 line+="without room on the disk: ${without_room}; stopped under memory pressure: ${#pressed[@]} (${listed}); "
 line+="not started under it: ${held_back}; "
 lists "${small_steps[@]}"
-line+="on the small step: ${#small_steps[@]} (${listed}); "
+line+="on the small step: ${#small_steps[@]} (${listed}); shallow and only packed: ${shallow}; "
 lists "${failed[@]}"
 line+="failed: ${#failed[@]} (${listed}); "
 lists "${locks_said[@]}"

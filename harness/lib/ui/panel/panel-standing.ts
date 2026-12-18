@@ -158,6 +158,8 @@ export function standingBy(asked: Asked): Standing | undefined {
 			...(closer?.touched ? { touched: closer.touched } : {}),
 			...(closer?.shown ? { shown: closer.shown } : {}),
 			...(closer?.atWindow ? { atWindow: true } : {}),
+			// Its asker's to say, and its own signal that it closes by.
+			...(closer?.cleared ? { cleared: closer.cleared } : {}),
 			...(closer?.firstSince ? { firstSince: closer.firstSince } : {}),
 		},
 		stopped: () => cause === "stopped",

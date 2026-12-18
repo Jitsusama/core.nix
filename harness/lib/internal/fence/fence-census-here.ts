@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostRegistryDir } from "../../core/session/registry.ts";
 import { createPresences } from "../../mesh/presence.ts";
 import { everyRealmsDir, stateDir } from "../paths.ts";
 import { keptFolder } from "../shell/kept.ts";
@@ -126,6 +127,9 @@ export function censusHere(
 			createPresences(join(mesh, "presence")).all(),
 		),
 		stage: stageFolder(),
+		// Where each host says what its conversations' own tools hold them
+		// to, since its environment says nothing of them.
+		hosts: hostRegistryDir(),
 		// Where each start's beginning is listed, for the why of a none.
 		begun: begunFolder(),
 		ticksPerSecond: ticksPerSecond(),
