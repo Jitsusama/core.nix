@@ -298,9 +298,9 @@ QtObject {
         const turnedSaid = `${signName} waits again, the person's done turned back by its session`;
         const turning = (first, last, times) => ({ at: first, last, times,
             why: "nothing here waits for it" });
-        const turnedRows = (mark, under) => {
+        const turnedRows = (mark, under, more) => {
             const lists = Afar.weighed({ now: [], later: [] }, [], Afar.served({
-                [record({}).key]: FarRecord.record("QEST-20261215-KTT752", "sign", {},
+                [record({}).key]: FarRecord.record("QEST-20261215-KTT752", "sign", more ?? {},
                     { turnedBack: mark }) }), under);
             return lists.now.concat(lists.later).map(row);
         };
@@ -309,7 +309,7 @@ QtObject {
         const firstTurn = tended(begun.memory, turnedOnce, [], whole, at + hour);
         expect("a far one whose session turned his done back rings once, and is counted",
             [firstTurn.lines, Word.owes(firstTurn.memory, signId, turnedOnce[0].item),
-                Word.letter(turnedOnce[0].item, at + hour)],
+                firstTurn.memory.back[signId].letter],
             [[`${turnedSaid} (e), its first turning back, so it rings once`,
                 "dones turned back by their sessions: 1; owed a bell: 1; turned back again: 0"],
                 true, "e"]);
@@ -343,6 +343,44 @@ QtObject {
                 + " nothing",
                 "dones turned back by their sessions: 1; owed a bell: 0; turned back again: 0"],
                 false]);
+        // A changed ask is a new ask, owed its own bell where its time
+        // has come: the turning's bell is for his answer let go, and a
+        // turning that rings nothing, or rang already, pays none of it.
+        const asksAt = { at: "2026-12-17T04:30:00Z" };
+        const asksSaid = "asking otherwise than the person's done was given on: its time";
+        const dueRung = "(d), its time has come, so it rings once";
+        const sameMark = turning("2026-12-17T04:10:00.000Z", "2026-12-17T04:10:00.000Z", 1);
+        const askedAfter = [asksAt, { at: "2026-12-17T09:00:00Z" }].map(more =>
+            tended(turnRung, turnedRows(sameMark, words, more), [], whole, at + 2 * hour));
+        expect("one whose turning rang, asking otherwise after, rings once where its time has"
+            + " come and is silent before, and no turning more is counted",
+            askedAfter.map(one => [one.lines, one.memory.back[signId].owed]),
+            [[[`${signName} still waits, ${asksSaid} ${dueRung}`], true],
+                [[`${signName} still waits, ${asksSaid} (b), silent`], false]]);
+        const twiceAsks = tended(turnLeft.memory, turnedRows(turning("2026-12-17T04:10:00.000Z",
+            "2026-12-17T07:00:00.000Z", 2), farDoneAgain, asksAt), [], whole, at + 4 * hour);
+        const unreadAsks = tended(begun.memory, turnedRows({ last: "2026-12-17T04:10:00.000Z",
+            times: 1 }, words, asksAt), [], whole, at + hour);
+        expect("one turned back again, or with no first time read, whose ask changed and time"
+            + " has come rings once for that ask, its turning counted",
+            [twiceAsks, unreadAsks].map(one => [one.lines, one.memory.back[signId].owed]),
+            [[[`${signName} waits again, ${asksSaid} ${dueRung}`,
+                "dones turned back by their sessions: 2; owed a bell: 1; turned back again: 1"],
+                true],
+                [[`${signName} waits again, ${asksSaid} ${dueRung}`,
+                    "dones turned back by their sessions: 1; owed a bell: 0; turned back again: 0"],
+                    true]]);
+        // One back under his done for a changed ask, whose session then
+        // turns that same done back: its first turning, which rings.
+        const askedFirst = tended(begun.memory, farDue, [], whole, at + 60 * 1000);
+        const thenTurned = tended(askedFirst.memory, turnedRows(sameMark, words, asksAt), [],
+            whole, at + 2 * 60 * 1000);
+        expect("one back for a changed ask whose done is then turned back rings once for it",
+            [thenTurned.lines, thenTurned.memory.back[signId].owed],
+            [[`${signName} still waits, the person's done turned back by its session (e), its`
+                + " first turning back, so it rings once",
+                "dones turned back by their sessions: 1; owed a bell: 1; turned back again: 0"],
+                true]);
         const foundTurn = tended(null, turnedOnce, [], whole, at + hour);
         expect("one found turned back the first time ever rings nothing, and is remembered",
             [foundTurn.lines, Word.owes(foundTurn.memory, signId, turnedOnce[0].item),
@@ -351,18 +389,22 @@ QtObject {
                 "dones turned back by their sessions: 1; owed a bell: 0; turned back again: 0"],
                 false, []]);
         // One drawn back in silence before this bell was, by a shell
-        // that told its return apart without the turning: remembered
-        // as said, so the update that brings the bell rings for none
-        // that stood before it.
-        const drawnBefore = Object.assign({}, begun.memory, { back: { [signId]: {
+        // that told its return apart without the turning and kept no
+        // count of turnings: remembered as said, so the update that
+        // brings the bell rings for none that stood before it. What is
+        // kept from then on says a shell with the bell wrote it.
+        const drawnBefore = { since: begun.memory.since, same: {}, back: { [signId]: {
             token: JSON.stringify(["done", at, "2026-12-15T18:00:00.000Z", [], null]),
-            letter: "b", at: at + hour, name: signName, far: true, owed: false } } });
+            letter: "b", at: at + hour, name: signName, far: true, owed: false } } };
         const kept = tended(drawnBefore, turnedOnce, [], whole, at + 2 * hour);
         expect("one that stood turned back before the bell came rings nothing at the update",
             [kept.lines, Word.owes(kept.memory, signId, turnedOnce[0].item),
                 tended(kept.memory, turnedOnce, [], whole, at + 3 * hour).lines,
-                kept.memory.back[signId].at],
-            [[], false, [], at + hour]);
+                kept.memory.back[signId].at, kept.memory.turned, kept.memory.turns],
+            [[], false, [], at + hour, { [signId]: Date.parse("2026-12-17T04:10:00.000Z") },
+                { all: 0, owed: 0, again: 0 }]);
+        expect("and what a shell with the bell keeps says so from its first, with no turning",
+            [begun.memory.turns, begun.memory.turned], [{ all: 0, owed: 0, again: 0 }, undefined]);
         const farAgain = Afar.worded(words, raised[0], "done", at + 3 * hour);
         expect("his word on each far to-do is told as the folder's is",
             [Afar.wordNow([sign], words), Afar.wordNow(raised, words), Afar.wordNow([], words),
@@ -440,13 +482,14 @@ QtObject {
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h",
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h"
                     + " \u00b7 it costs $& more"]);
-        expect("it is back as (e), and the journal is told how often and none of the why",
+        expect("without its turning weighed it is (b), and as (e) the journal is told how often"
+            + " and none of the why",
             [Word.letter({ back: turnedBack("its own words", 1) }, at),
                 Word.backLine(cable, { back: turnedBack("its own words", 1) },
                     { which: "e", first: false, still: false, turn: "first" }),
                 Word.backLine(cable, { back: turnedBack("", 3) },
                     { which: "e", first: false, still: true, turn: "again" })],
-            ["e", `${cable} waits again, the person's done turned back by its session (e), its`
+            ["b", `${cable} waits again, the person's done turned back by its session (e), its`
                 + " first turning back, so it rings once",
                 `${cable} still waits, the person's done turned back by its session, 3 times (e),`
                     + " turned back before, so it rings nothing"]);
