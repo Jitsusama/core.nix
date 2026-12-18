@@ -14,6 +14,11 @@
  * them by when each entry was written. Nothing folds them into one
  * file: whichever machine did would be writing a file the others write.
  *
+ * A machine's day is kept in parts, a later one begun once an entry
+ * would take the last past a size, so an entry writes a part and not
+ * the whole day (`journey-parts.ts`). Every reader here reads each
+ * part as it reads a day's first file.
+ *
  * The Journey was most of every busy README (176 KB of the mission's
  * 225 KB), and every session that read a README to learn what a quest
  * is for paid for its whole history. Kept apart, the README says what
@@ -37,6 +42,11 @@ import {
 	JOURNEY_FOLDER_NAME,
 } from "../../../core/internal/quest/record.ts";
 import type { JourneyEntry } from "../../../quest/types.ts";
+import {
+	FIRST_PART,
+	journeyDayFileName,
+	newestJourneyFileFirst,
+} from "./journey-parts.ts";
 
 /** The Journey's whole file from before it was kept by machine and day. */
 export const JOURNEY_FILE = "JOURNEY.md";
@@ -113,22 +123,27 @@ export function journeyMachine(machine: string): string {
 	return label === "" ? "machine" : label;
 }
 
-/** The absolute path of one machine's Journey file for one day. */
+/**
+ * The absolute path of one machine's Journey file for one day: the
+ * day's first, or the `part` named.
+ */
 export function journeyDayFilePath(
 	questDir: string,
 	machine: string,
 	day: string,
+	part: string = FIRST_PART,
 ): string {
 	return join(
 		questDir,
 		JOURNEY_FOLDER,
-		`${day}-from-${journeyMachine(machine)}.md`,
+		journeyDayFileName(journeyMachine(machine), day, part),
 	);
 }
 
 /**
- * Every machine's Journey files of a quest, the newest day first; none
- * where the quest has no Journey folder yet.
+ * Every machine's Journey files of a quest, the newest day first and
+ * of one day and machine the last part first; none where the quest has
+ * no Journey folder yet.
  */
 export function journeyDayFiles(questDir: string): string[] {
 	const folder = join(questDir, JOURNEY_FOLDER);
@@ -142,8 +157,7 @@ export function journeyDayFiles(questDir: string): string[] {
 	}
 	return names
 		.filter((name) => JOURNEY_DAY_FILE_NAME.test(name))
-		.sort()
-		.reverse()
+		.sort(newestJourneyFileFirst)
 		.map((name) => join(folder, name));
 }
 

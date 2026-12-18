@@ -5,7 +5,8 @@
  * A quest's folder holds what its cells wrote as they worked: its
  * README with a summary and the newest of its journey, the journey's
  * older entries in JOURNEY.md, in the file it was kept in before that
- * and in a file a day and machine under attachments/journey/, and its
+ * and in the files of each day and machine under attachments/journey/
+ * (a day is kept in parts, the last of them the newest), and its
  * plans, research, briefs and reports. Each is read as blocks, a list
  * item or a paragraph with its wrapped lines joined, since a journey's
  * entry is one item and a summary's sentence runs over lines; a block
@@ -33,6 +34,7 @@ import {
 	JOURNEY_FILE,
 	JOURNEY_FOLDER,
 } from "../internal/quest/documents/journey.ts";
+import { newestJourneyFileFirst } from "../internal/quest/documents/journey-parts.ts";
 import { oneLine } from "./one-line.ts";
 import {
 	maySay,
@@ -343,7 +345,9 @@ async function recordOf(
 		...(await linesIn(folder, JOURNEY_FILE, "journey", pass)),
 		...(await linesIn(folder, FORMER_JOURNEY_FILE, "journey", pass)),
 	];
-	const days = await markdownIn(folder, JOURNEY_FOLDER);
+	const days = (await markdownIn(folder, JOURNEY_FOLDER)).sort(
+		newestJourneyFileFirst,
+	);
 	for (const name of newest(days, pass.bounds.journeyFiles, pass)) {
 		lines.push(
 			...(await linesIn(folder, `${JOURNEY_FOLDER}/${name}`, "journey", pass)),

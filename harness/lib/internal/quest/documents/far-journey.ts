@@ -30,6 +30,7 @@ import {
 	JOURNEY_FOLDER,
 	journeyLinesIn,
 } from "./journey.ts";
+import { newestJourneyFileFirst } from "./journey-parts.ts";
 
 /** A hypha's Journey as a search of its README read it. */
 export interface JourneyRead {
@@ -112,8 +113,9 @@ function ofJourney(name: string): boolean {
 
 /**
  * The Journey's files a hypha has, in the order they are read here:
- * each day's, the newest first, then the whole file beside its README
- * and the one at its former place.
+ * each day's, the newest first and a day's last part ahead of its
+ * earlier ones, then the whole file beside its README and the one at
+ * its former place.
  */
 function journeyFiles(record: HyphaRecord, { files }: Attached): string[] {
 	// The list is another machine's text: a name it says twice is one file.
@@ -122,8 +124,12 @@ function journeyFiles(record: HyphaRecord, { files }: Attached): string[] {
 	);
 	const former = listed.delete(FORMER_JOURNEY_FILE);
 	const whole = record.documents.some(({ name }) => name === JOURNEY_FILE);
+	// Every name left is a day file's, under the Journey's folder.
+	const file = (name: string) => name.slice(JOURNEY_FOLDER.length + 1);
+	const newestFirst = (one: string, other: string) =>
+		newestJourneyFileFirst(file(one), file(other));
 	return [
-		...[...listed].sort().reverse(),
+		...[...listed].sort(newestFirst),
 		...(whole ? [JOURNEY_FILE] : []),
 		...(former ? [FORMER_JOURNEY_FILE] : []),
 	];

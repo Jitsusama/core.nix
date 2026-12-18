@@ -1084,7 +1084,10 @@ while it waits its turn leaves without running.
   one, in this machine's file for the day under
   `attachments/journey/` (the README's Journey section only
   points there, and every Journey writer, core's verbs
-  included, writes that file alone),
+  included, writes that file alone; a file an entry would
+  take past 32 KiB is closed and the entry begins the day's
+  next part, `DAY.2-from-MACHINE.md` and on by number, read
+  with the day's first file as one),
   `tick` and `untick` set a checkbox item by
   its number, its text or a unique start of it, and `section` replaces
   one `##` section. Each reads and writes under the hypha
