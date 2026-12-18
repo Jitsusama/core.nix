@@ -417,13 +417,13 @@ function bides(to, told, most) {
 }
 
 // Whether its whole way round by the floor has it by her no sooner than she sits,
-// begun now or within LINGERS, 0.8 s it stands at its row and looks after her:
+// begun now or within LINGERS, 1.2 s it stands at its row and looks after her:
 // then it has no wait to spend on the floor and goes it in one run, seen running all
 // the way (E6N55C, 2026-12-18: "from the drop into his gallop along the floor, out
 // over the edge, no stand, no hail on the floor, no slow start"; on his thirds it
 // missed that by four frames and sat on the floor, by her three seconds after her;
 // a bound nearer her common plan would flip it between the two on a hitch).
-const LINGERS = 48;
+const LINGERS = 72;
 function through(to, chase) {
     return bides(to, chased(to, chase), LINGERS) <= LINGERS;
 }
