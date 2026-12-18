@@ -1263,7 +1263,10 @@ terminal says the program named, the error, that it starts as it was
 held before and where what it tried is kept; `unstarted` where that
 failed too, and it stays parked saying both. It falls back to no
 command that names no session or another, since a first command run
-again would begin its work a second time: such a hold stays parked as
+again would begin its work a second time, and to no arrival that
+lands parked (Carrying a Quest), though it names the same session,
+since that lays the session where it lands and run again would lay
+it over what its session wrote there: such a hold stays parked as
 above, its record keeping the command named, and its terminal says
 the program, the error and the file. The file stands through a
 fall-back's start, and goes when a command named for the hold next
