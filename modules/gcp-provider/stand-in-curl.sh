@@ -8,7 +8,9 @@
 # such an ask goes to ${ASKED}.cloud, not $ASKED, where only what the
 # provider itself ran is written: each URL asked here, as `curl`, its
 # method and the URL, split by tabs. How many URLs each call of it
-# asked is written to ${ASKED}.calls, a line a call.
+# asked is written to ${ASKED}.calls, a line a call, and the seconds
+# each ask was given for its answer, the last `--max-time` said as
+# curl goes by, to ${ASKED}.within, after its method and its path.
 #
 # It takes only the words the provider asks curl with, and refuses an
 # ask that leaves one of them out: no curlrc, its config on its input,
@@ -28,7 +30,34 @@
 #   empty), its labels and their fingerprint, asked for those fields
 #   alone; 404 of a VM the cloud doesn't find and 503 where it can't be
 #   asked. `GET disks/NAME` says the disk's id and when it was last
-#   attached and detached, or 404. `GET instances` says the name,
+#   attached and detached, or 404; asked for `sourceImageId,id`, as a
+#   make asks of the boot disk it made, it says those, and asked for
+#   `sourceSnapshotId,sourceDiskId`, as of a data disk, the snapshot
+#   it was filled of or, of one cloned here, the id of the disk it is
+#   a clone of, or $CLONED_ID. `GET disks` says the disks a zone keeps
+#   filled for clones, each a file of JSON in a folder beside the
+#   cloud, `filled/ZONE`, asked by the filter for their names and for
+#   their name, id, status, snapshot, size, kind, users and last
+#   attach alone; of the zone
+#   $FILLED_UNANSWERED_IN names it answers 503. `POST disks` with a
+#   `sourceDisk` and the provider's labels clones a disk filled in
+#   the zone, as a file in
+#   `clones` holding its zone and that disk's id, refusing with 400
+#   while $CLONE_REFUSED is set and ending its operation with an error
+#   while $CLONE_FAILS is, the clone made all the same, with the
+#   cloud's error for a clone asked too soon after another while
+#   $CLONE_RATED is, no clone made, and never while $CLONE_RUNS is,
+#   the clone made; while $CLONE_UNSAID is set the clone is made and
+#   the ask answered nothing, as one whose answer was lost; with a
+#   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
+#   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
+#   deletes a clone or a filled disk, or answers 404; while
+#   $CLONE_DELETE_LATER is set it refuses a clone's first delete as
+#   of a disk not ready, and takes the next, and it refuses each
+#   until the clone is $CLONE_DELETE_AFTER seconds old. `GET images/NAME` and
+#   `GET snapshots/NAME`, each asked of the project and of no zone, say
+#   the id and the size of its disk, or 404 of one the stand-in cloud
+#   refuses. `GET instances` says the name,
 #   status and id of each VM in the zone, asked for those alone, of at
 #   most 500 and by the filter for the names machines here open with;
 #   while $LIST_IN_PART is set it says a next page's token too, as of a
@@ -76,7 +105,7 @@ refuse() {
 [[ "${1:-} ${2:-} ${3:-}" = "--disable --config -" ]] ||
   refuse "asked $*, not with no curlrc and its config on its input"
 shift 3
-method=GET data='' with_data='' wrote='' urls=() outs=() into='' given=' '
+method=GET data='' with_data='' wrote='' urls=() outs=() into='' given=' ' within=''
 while (($#)); do
   case $1 in
   --output)
@@ -97,6 +126,8 @@ while (($#)); do
   --connect-timeout | --max-time)
     [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || refuse "asked with $1 ${2:-}, which bounds nothing"
     given+="$1 "
+    # The last one said is the one curl goes by.
+    [[ "$1" != --max-time ]] || within=$2
     shift 2
     ;;
   --write-out)
@@ -176,15 +207,17 @@ fingerprint_of() {
 }
 
 # Keeps an operation of the kind $1 as done, with the error $2 where
-# there is one, and answers with it as running still.
+# there is one, of the code $3 where one is said, and answers with it
+# as running still.
 operation() {
   local name at
   mkdir -p "${beside}/operations"
   name=operation-$1-$(($(find "${beside}/operations" -type f | wc -l) + 1))
   at=$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)
   jq -cn --arg name "${name}" --arg at "${at}" --arg error "${2:-}" \
+    --arg code "${3:-STAND_IN_REFUSAL}" \
     '{name: $name, status: "DONE", insertTime: $at}
-    + (if $error == "" then {} else {error: {errors: [{code: "STAND_IN_REFUSAL", message: $error}]}} end)' \
+    + (if $error == "" then {} else {error: {errors: [{code: $code, message: $error}]}} end)' \
     >"${beside}/operations/${name}"
   answer 200 "$(jq -c '.status = "RUNNING" | del(.error)' "${beside}/operations/${name}")"
 }
@@ -197,16 +230,25 @@ for nth in "${!urls[@]}"; do
   [[ "${rest}" != "${url}" ]] || refuse "asked of ${url}, which is no project's of Compute Engine's API"
   project=${rest%%/*}
   rest=${rest#*/}
-  [[ "${rest}" = zones/*/* ]] || refuse "asked of ${url}, which is in no zone"
-  rest=${rest#zones/}
-  zone=${rest%%/*}
-  rest=${rest#*/}
+  # An image and a snapshot are no zone's: asked as global/KIND/NAME,
+  # each is read on as `KIND NAME` with no zone.
+  if [[ "${rest}" = global/images/* || "${rest}" = global/snapshots/* ]]; then
+    zone=
+    rest=${rest#global/}
+    rest=${rest/\// }
+  else
+    [[ "${rest}" = zones/*/* ]] || refuse "asked of ${url}, which is in no zone"
+    rest=${rest#zones/}
+    zone=${rest%%/*}
+    rest=${rest#*/}
+  fi
   query=
   if [[ "${rest}" = *\?* ]]; then
     query=${rest#*\?}
     rest=${rest%%\?*}
   fi
   [[ "&${query}&" = *"&prettyPrint=false&"* ]] || refuse "asked of ${url} for a body on more than one line"
+  printf '%s %s %s\n' "${method}" "${rest}" "${within}" >>"${ASKED:?}.within"
   if [[ "${config}" != "header = \"Authorization: Bearer ${token}\"" ]]; then
     answer 401 "$(error 401 "Request had invalid authentication credentials.")"
     continue
@@ -281,8 +323,124 @@ for nth in "${!urls[@]}"; do
       answer 503 "$(error 503 "The service is currently unavailable.")"
     fi
     ;;
+  "GET disks")
+    for asked in maxResults=500 'filter=name%20eq%20made-gcp-machine-data-filled-.*' \
+      'fields=items(name,id,status,sourceSnapshotId,sizeGb,type,users,lastAttachTimestamp),nextPageToken'; do
+      [[ "&${query}&" = *"&${asked}&"* ]] ||
+        refuse "asked for the disks of a zone by ${query}, not as the provider lists the filled ones"
+    done
+    if [[ "${zone}" = "${FILLED_UNANSWERED_IN:-}" ]]; then
+      answer 503 "$(error 503 "The service is currently unavailable.")"
+    else
+      items=()
+      for made in "${beside}/filled/${zone}"/*; do
+        [[ ! -f "${made}" ]] || items+=("$(jq -c . "${made}")")
+      done
+      answer 200 "$(printf '%s\n' "${items[@]}" | jq -cs 'if length > 0 then {items: .} else {} end')"
+    fi
+    ;;
+  "POST disks")
+    named=$(jq -r '.name // ""' <<<"${data}" 2>/dev/null) || named=
+    [[ "${named}" = made-gcp-machine-* ]] || refuse "asked to make a disk named ${named:-nothing}"
+    if jq -e 'has("sourceDisk")' <<<"${data}" >/dev/null 2>&1; then
+      from=$(jq -r '.sourceDisk' <<<"${data}")
+      [[ "${from}" = "projects/${project}/zones/${zone}/disks/"* ]] ||
+        refuse "asked to clone ${from}, which is no disk of the zone asked"
+      jq -e --arg type "projects/${project}/zones/${zone}/diskTypes/pd-balanced" \
+        '.type == $type and (.sizeGb | test("^[1-9][0-9]*$")) and .labels == {owner: "somebody", cell: "gcp-provider"}' \
+        <<<"${data}" >/dev/null 2>&1 ||
+        refuse "asked to clone a disk as ${data}, with no size, not of the data disk's type or without the provider's labels"
+      if [[ -n "${CLONE_REFUSED:-}" ]]; then
+        answer 400 "$(error 400 "stand-in refusal of a clone")"
+      elif [[ ! -f "${beside}/filled/${zone}/${from##*/}" ]]; then
+        answer 404 "$(error 404 "The resource '${from}' was not found")"
+      elif [[ -n "${CLONE_RATED:-}" ]]; then
+        operation clone "Operation rate exceeded for resource '${from}'. Too frequent operations from the source resource." \
+          RESOURCE_OPERATION_RATE_EXCEEDED
+      else
+        mkdir -p "${beside}/clones"
+        printf '%s\n%s\n' "${zone}" "$(jq -r .id "${beside}/filled/${zone}/${from##*/}")" >"${beside}/clones/${named}"
+        if [[ -n "${CLONE_UNSAID:-}" ]]; then
+          answer 000 ''
+          printf 'curl: (28) Operation timed out\n' >&2
+          silent=yes
+        else
+          operation clone "${CLONE_FAILS:+stand-in failure of a clone}"
+        fi
+        # One that never ends is kept as running still, so each wait
+        # on it says so.
+        if [[ -n "${CLONE_RUNS:-}" ]]; then
+          for kept in "${beside}/operations"/operation-clone-*; do
+            jq -c '.status = "RUNNING"' "${kept}" >"${beside}/runs"
+            mv "${beside}/runs" "${kept}"
+          done
+        fi
+      fi
+    elif jq -e 'has("sourceSnapshot")' <<<"${data}" >/dev/null 2>&1; then
+      mkdir -p "${beside}/filled/${zone}"
+      jq -c --arg id "$(printf 'filled %s %s' "${named}" "${zone}" | cksum | cut -d ' ' -f 1)" \
+        --arg status "${FILL_RUNS:+CREATING}" --arg of "${named##*-}" \
+        '{name, id: $id, status: (if $status == "" then "READY" else $status end), sourceSnapshotId: $of, sizeGb,
+          type, asked: .}' <<<"${data}" >"${beside}/filled/${zone}/${named}"
+      operation fill
+    else
+      refuse "asked to make a disk of nothing: ${data}"
+    fi
+    ;;
+  "DELETE disks/"*)
+    name=${rest#disks/}
+    if [[ "$(sed -n 1p "${beside}/clones/${name}" 2>/dev/null)" = "${zone}" ]]; then
+      aged=$(($(date +%s) - $(stat -c %Y "${beside}/clones/${name}")))
+      if [[ -n "${CLONE_DELETE_LATER:-}" && ! -e "${beside}/delete-refused" ]] ||
+        ((aged < ${CLONE_DELETE_AFTER:-0})); then
+        : >"${beside}/delete-refused"
+        answer 400 "$(error 400 "The resource 'projects/${project}/zones/${zone}/disks/${name}' is not ready")"
+      else
+        rm -f "${beside}/clones/${name}"
+        operation delete
+      fi
+    elif [[ -f "${beside}/filled/${zone}/${name}" ]]; then
+      rm -f "${beside}/filled/${zone}/${name}"
+      operation delete
+    else
+      answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+    fi
+    ;;
+  "GET images "* | "GET snapshots "*)
+    kind=${rest%% *}
+    name=${rest#* }
+    [[ "&${query}&" = *"&fields=id,diskSizeGb&"* ]] ||
+      refuse "asked of ${kind} for ${query}, not the fields the provider reads"
+    if body=$(cloud "${kind}" describe "${name}" "--project=${project}" '--format=value(id,diskSizeGb)' 2>/dev/null); then
+      answer 200 "$(jq -Rc 'split("\t") | {id: .[0], diskSizeGb: .[1]}' <<<"${body}")"
+    else
+      answer 404 "$(error 404 "The resource 'projects/${project}/global/${kind}/${name}' was not found")"
+    fi
+    ;;
   "GET disks/"*)
     name=${rest#disks/}
+    # A make reads the disks of the VM it made: the boot disk's image
+    # and id, and the data disk's snapshot.
+    if [[ "&${query}&" = *"&fields=sourceImageId,id&"* ]]; then
+      if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceImageId,id)' 2>/dev/null); then
+        answer 200 "$(jq -Rc 'split("\t") | {id: .[1], sourceImageId: .[0]}' <<<"${body}")"
+      else
+        answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+      fi
+      rm -f "${said}"
+      continue
+    fi
+    if [[ "&${query}&" = *"&fields=sourceSnapshotId,sourceDiskId&"* ]]; then
+      if [[ "$(sed -n 1p "${beside}/clones/${name}" 2>/dev/null)" = "${zone}" ]]; then
+        answer 200 "$(jq -nc --arg id "${CLONED_ID-$(sed -n 2p "${beside}/clones/${name}")}" '{sourceDiskId: $id}')"
+      elif body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceSnapshotId)' 2>/dev/null); then
+        answer 200 "$(jq -Rc '{sourceSnapshotId: .}' <<<"${body}")"
+      else
+        answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+      fi
+      rm -f "${said}"
+      continue
+    fi
     [[ "&${query}&" = *"&fields=id,lastAttachTimestamp,lastDetachTimestamp&"* ]] ||
       refuse "asked of a disk for ${query}, not the fields the provider reads"
     if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" --format=json 2>/dev/null); then

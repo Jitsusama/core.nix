@@ -22,19 +22,19 @@ import {
 	keptWants,
 	sweepKept,
 	WANTS_CARRY,
-} from "../../../extensions/away-workflow/kept-wants.ts";
+} from "../../../../extensions/away-workflow/kept-wants.ts";
 import {
 	KEPT_FOR_MS,
 	type KeptWant,
 	readKept,
 	readTaken,
 	writeKept,
-} from "../../../lib/internal/session/kept-wants.ts";
-import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
+} from "../../../../lib/internal/session/kept-wants.ts";
+import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import type {
 	OwnWants,
 	WantKind,
-} from "../../../lib/internal/session/wants.ts";
+} from "../../../../lib/internal/session/wants.ts";
 
 const AT = new Date("2026-12-05T05:07:00.000Z");
 const since = AT.toISOString();

@@ -15,6 +15,20 @@
 # all, and a night barred at each leaves with 75 and runs nothing. A
 # wait costs nothing, so the tries may fill the night.
 #
+# The job is run and waited for, not become: one that leaves with 75,
+# as git-upkeep does where a bar met it part way through its
+# repositories, is taken up again at the next try still due, as
+# night-shift does on Linux, or a Mac that builds at night would end
+# each night at its first build with most of its repositories unseen.
+# Tries stay moments on the clock, EVERY seconds apart from DUE: a job
+# that ran past some has those behind it, and one that leaves with 75
+# past the last isn't taken up. A job resting behind a failure leaves
+# with 75 as well, and says so again at each try, which costs a line.
+# Any other end is the night's, and so is a 75 from a job this was
+# told to stop: a TERM, an INT or a HUP sent here reaches the job as
+# a TERM, since a job run this way has INT shut to it, and is never
+# followed by another try.
+#
 # DUE is the time of day its starter was told to start it. launchd
 # starts at a Mac's waking what came due in its sleep, and a Mac's
 # clock runs on through a sleep its waits don't: so a try, the first
@@ -27,7 +41,7 @@
 # is what makes a night of a start for the reader of that log.
 #
 # Usage: git-upkeep-once-free DUE TRIES EVERY BAR... --then COMMAND...
-# Becomes COMMAND once no BAR bars it, so it exits as COMMAND does;
+# Runs COMMAND once no BAR bars it and exits as COMMAND last did;
 # else 75, 64 when called wrongly and 66 when a BAR isn't a program.
 # Only its test sets UPKEEP_BAR_WAIT, the seconds a BAR is given,
 # UPKEEP_ASKS_APART, the seconds between the two asks that let it
@@ -44,15 +58,17 @@ It asks each BAR, a program that ends 1 where nothing
 bars the job, as a-call-is-on does where no call is on,
 and once more five seconds on. Where one bars it, it asks
 them all again EVERY seconds later, TRIES times in all,
-and then runs nothing. DUE is the time of day, as HH:MM,
-its first try is due: a try that comes over EVERY
-seconds late, as after a sleep, runs nothing.
+and then runs nothing. A COMMAND that leaves with 75 is
+run again at the next try still due. DUE is the time of
+day, as HH:MM, its first try is due: a try that comes
+over EVERY seconds late, as after a sleep, runs nothing.
 
 Exits:
-  N   COMMAND's own code, since it becomes COMMAND
+  N   COMMAND's own code, as it last ended
   64  it was called wrongly
   66  a BAR isn't a program
-  75  a BAR barred it at every try, or a try wasn't due
+  75  a BAR barred it at every try, a try wasn't due,
+      or COMMAND left with 75 and no try was left
 HELP
 	exit 0
 fi
@@ -116,11 +132,36 @@ asks_the_bars() {
 	done
 }
 
+# Runs the job and waits for it, leaving how it ended in ended. A
+# signal sent here ends the wait and not the job, so it is passed on,
+# noted in told, and the job waited for again until it has ended. One
+# that comes before the job has started is passed on once it has.
+job=
+told=
+ended=0
+runs() {
+	job=
+	trap 'told=TERM; [[ -z ${job} ]] || kill -s TERM "${job}" 2>/dev/null || true' TERM
+	trap 'told=INT; [[ -z ${job} ]] || kill -s TERM "${job}" 2>/dev/null || true' INT
+	trap 'told=HUP; [[ -z ${job} ]] || kill -s TERM "${job}" 2>/dev/null || true' HUP
+	"$@" &
+	job=$!
+	[[ -z ${told} ]] || kill -s TERM "${job}" 2>/dev/null || true
+	while :; do
+		ended=0
+		wait "${job}" || ended=$?
+		kill -0 "${job}" 2>/dev/null || break
+	done
+	trap - TERM INT HUP
+}
+
 due=$("${date}" -d "${due_at}" +%s)
 # The longest a try may take past the wait before it: each BAR asked
 # twice, and the seconds between the two asks.
 a_try=$((2 * wait * ${#bars[@]} + apart))
-for ((try = 1; try <= tries; try++)); do
+try=1
+more=
+while :; do
 	now=$("${date}" +%s)
 	if ((now < due)); then
 		say "was started $((due - now)) s before it was due at ${due_at}, so nothing was run"
@@ -137,11 +178,35 @@ for ((try = 1; try <= tries; try++)); do
 		sleep "${apart}"
 		asks_the_bars
 	fi
-	[[ -n ${barred} ]] || exec "$@"
+	if [[ -z ${barred} ]]; then
+		runs "$@"
+		if ((ended != 75)) || [[ -n ${told} ]]; then
+			exit "${ended}"
+		fi
+		more=" more"
+		# The next try still due: the one after this, or after every
+		# try whose moment the job ran past.
+		now=$("${date}" +%s)
+		next=$((try + 1))
+		if ((every > 0 && (now - due) / every + 2 > next)); then
+			next=$(((now - due) / every + 2))
+		fi
+		if ((next > tries)); then
+			say "the job left with 75 at try ${try} and none of ${tries} is left, so it isn't taken up again"
+			exit 75
+		fi
+		till=$((due + (next - 1) * every - now))
+		((till > 0)) || till=0
+		say "takes the job up again in ${till} s, at try ${next} of ${tries}, since it left with 75"
+		sleep "${till}"
+		try=${next}
+		continue
+	fi
 	((try < tries)) || break
 	say "waits ${every} s, since ${barred} bars it at try ${try} of ${tries}"
 	# The wait between two tries: a bar is asked, not listened for.
 	sleep "${every}"
+	try=$((try + 1))
 done
-say "${barred} still bars it at the last of ${tries} tries, so nothing was run"
+say "${barred} still bars it at the last of ${tries} tries, so nothing${more} was run"
 exit 75

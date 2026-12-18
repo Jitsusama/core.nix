@@ -454,7 +454,7 @@ in
     # and a folder it doesn't take is one whose pages wait for no ask.
     type = lib.types.listOf (lib.types.strMatching "/.*");
     default = [ "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests" ];
-    description = "The folders others write pages in, each a path from the root, as sessions write the quests': a page in one has a picture its words name on the web fetched only once asked, and then only those it names as he asks.";
+    description = "The folders others write pages in, each a path from the root, as sessions write the hyphae's: a page in one has a picture its words name on the web fetched only once asked, and then only those it names as he asks.";
   };
 
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

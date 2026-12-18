@@ -11,9 +11,16 @@
 //! Joel declined aside, `underway`, how many of those are on now (a
 //! sense's own word `on` names no field), `soon`, how many start within
 //! ten minutes, so a cell about to do what would break into a call
-//! holds off before the meeting has begun, and `moved`, when the reader
-//! last found any meeting of them added, gone or changed in its times,
-//! its people or his answer. Or it is one meeting, `calendar/WORD/events/ID`, and for
+//! holds off before the meeting has begun, `waiting`, how many of them
+//! still wait on his answer, `moved`, when the reader last found any
+//! meeting of them added, gone or changed in its times, its people or
+//! his answer, and `change`, which of those that last move was: `made`,
+//! `gone` or `changed`. So a cell that works on what is new is told of
+//! no move that makes nothing (`on=moved change=made`), and one that
+//! answers for him of none that asks nothing (`on=waiting`). A round
+//! that finds more than one sort says the first of made, gone and
+//! changed, and the first round of all, which can't tell, says none.
+//! Or it is one meeting, `calendar/WORD/events/ID`, and for
 //! one of a series `calendar/WORD/events/ID/STAMP` ([`tail`] says how
 //! Google's id is spelt as those): `starts` and `ends`, `state`, which
 //! is `coming`, `on` or `over` by the clock and `gone` once a meeting
@@ -145,6 +152,10 @@ pub struct Marks {
     /// When a meeting was last found moved, in milliseconds.
     #[serde(default)]
     pub moved: Option<i64>,
+    /// Which sort of change that move was, or none where it was the
+    /// first round's, which had nothing to tell one against.
+    #[serde(default)]
+    pub change: Option<Change>,
     /// Each meeting's unit a cell wants that was said as held, by its
     /// path after `events`, with when it ends, so one gone since is
     /// told from one that was never there.
@@ -155,6 +166,42 @@ pub struct Marks {
     /// that can't read.
     #[serde(default)]
     pub heard: Option<i64>,
+}
+
+/// Which sort of change a round found in the calendar: a meeting that
+/// wasn't held before, one held no longer though its end hadn't come,
+/// or one held still that reads otherwise. Ordered as a round that
+/// finds several says one: what is made first, since that is what a
+/// cell most often works on, then what is gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Change {
+    Made,
+    Gone,
+    Changed,
+}
+
+impl Change {
+    /// The word a field says it as.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Made => "made",
+            Self::Gone => "gone",
+            Self::Changed => "changed",
+        }
+    }
+}
+
+/// What a round found moved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Moved {
+    /// Nothing but time passing.
+    Nothing,
+    /// The first round of all, with no round before to tell a change
+    /// against.
+    First,
+    /// A change, of the sort said first where there were several.
+    By(Change),
 }
 
 /// What a wanted unit names.
@@ -278,22 +325,25 @@ fn answer(answer: Option<Answer>) -> &'static str {
     }
 }
 
-/// Whether what is held now differs from what the round before held,
-/// by anything but time passing.
-fn moved(was: &Marks, held: &BTreeMap<String, Kept>, now: i64) -> bool {
+/// How what is held now differs from what the round before held, by
+/// anything but time passing.
+fn moved(was: &Marks, held: &BTreeMap<String, Kept>, now: i64) -> Moved {
     let Some(at) = was.at else {
-        return true;
+        return Moved::First;
     };
     // What the round before could have seen: anything starting later
     // has only come into view.
     let seen = at + WEEK;
-    held.iter().any(|(id, kept)| match was.held.get(id) {
-        Some(before) => before != kept,
-        None => kept.start < seen,
-    }) || was
+    let here = held.iter().filter_map(|(id, kept)| match was.held.get(id) {
+        Some(before) => (before != kept).then_some(Change::Changed),
+        None => (kept.start < seen).then_some(Change::Made),
+    });
+    let left = was
         .held
         .iter()
-        .any(|(id, before)| !held.contains_key(id) && before.end > now)
+        .filter(|(id, before)| !held.contains_key(*id) && before.end > now)
+        .map(|_| Change::Gone);
+    here.chain(left).min().map_or(Moved::Nothing, Moved::By)
 }
 
 /// The line of each wanted unit this reads, for the reader to hand the
@@ -324,8 +374,15 @@ pub fn lines(
         .filter(|event| event.start < now + WEEK)
         .map(|event| (event.id.clone(), Kept::of(event)))
         .collect();
-    if marked && moved(marks, &held, now) {
-        marks.moved = Some(heard);
+    if marked {
+        match moved(marks, &held, now) {
+            Moved::Nothing => {}
+            Moved::First => marks.moved = Some(heard),
+            Moved::By(change) => {
+                marks.moved = Some(heard);
+                marks.change = Some(change);
+            }
+        }
     }
     let by_tail: BTreeMap<String, &Event> = events
         .iter()
@@ -340,7 +397,7 @@ pub fn lines(
         let fields = match wanted(unit, word) {
             Some(Wanted::Calendar) => {
                 if !counted {
-                    let fields = calendar(events, now, marks.moved);
+                    let fields = calendar(events, now, marks.moved, marks.change);
                     lines.push(json!({"unit": whole, "fields": fields}));
                 }
                 counted = true;
@@ -379,7 +436,7 @@ pub fn lines(
 /// The calendar's own fields: the meetings of the seven days to come
 /// that are on or still to come, all-day ones and those Joel declined
 /// aside, as the receptor counts a day's.
-fn calendar(events: &[Event], now: i64, moved: Option<i64>) -> Value {
+fn calendar(events: &[Event], now: i64, moved: Option<i64>, change: Option<Change>) -> Value {
     let counted: Vec<&Event> = events
         .iter()
         .filter(|event| !event.all_day && event.answer != Some(Answer::No))
@@ -390,9 +447,18 @@ fn calendar(events: &[Event], now: i64, moved: Option<i64>) -> Value {
         .iter()
         .filter(|event| event.start > now && event.start <= now + SOON)
         .count();
-    let mut fields = json!({"events": counted.len(), "underway": underway, "soon": soon});
+    let waiting = counted
+        .iter()
+        .filter(|event| event.answer == Some(Answer::Waiting))
+        .count();
+    let mut fields = json!({
+        "events": counted.len(), "underway": underway, "soon": soon, "waiting": waiting,
+    });
     if let Some(moved) = moved.and_then(time) {
         fields["moved"] = json!(moved);
+    }
+    if let Some(change) = change {
+        fields["change"] = json!(change.word());
     }
     fields
 }

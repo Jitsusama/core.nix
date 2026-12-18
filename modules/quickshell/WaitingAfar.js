@@ -94,16 +94,19 @@ function askOf(record, act) {
 }
 
 // That its session turned his done back, as the daemon's `record` says
-// it: when it last did, in milliseconds, that session's own why and how
-// often; null where the record says none, or says when in no time that
-// can be read.
+// it: when it first (`at`, null where that can't be read) and last did,
+// in milliseconds, that session's own why and how often; null where the
+// record says none, or says when it last did in no time that can be
+// read.
 function turnedOf(record) {
     const mark = record.turnedBack;
     const last = Date.parse(mark?.last ?? "");
     if (Number.isNaN(last)) {
         return null;
     }
-    return { last, why: typeof mark.why === "string" ? mark.why : "",
+    const at = Date.parse(mark.at ?? "");
+    return { at: Number.isNaN(at) ? null : at, last,
+        why: typeof mark.why === "string" ? mark.why : "",
         times: typeof mark.times === "number" ? mark.times : 1 };
 }
 
@@ -188,8 +191,9 @@ function stands(word, item) {
 // What a row back under his `word` says of it, as WaitingWord.js's
 // wordOn says the folder's: { how, at, anew, changed }, which word and when he
 // gave it, whether its session raised it anew since, and else what of its
-// ask changed; and, for a done its session turned back, `turned`: that
-// session's why and how often.
+// ask changed; and, for a done its session turned back, `turned`: when
+// it first did, which its one bell goes by, that session's why and how
+// often.
 function backOf(word, item) {
     const anew = word.raised !== saying(item).raised;
     const back = { how: word.how, at: word.at, anew,
@@ -197,8 +201,8 @@ function backOf(word, item) {
     if (anew || !turnedBack(word, item)) {
         return back;
     }
-    const { why, times } = item.far.turned;
-    return Object.assign(back, { turned: { why, times } });
+    const { at, why, times } = item.far.turned;
+    return Object.assign(back, { turned: { at, why, times } });
 }
 
 // His word `how`, "done", "notNow" or that he took his put-off back

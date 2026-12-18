@@ -42,8 +42,8 @@ sandbox its hour-long tokens.
   where the grants close it.
 - **`machine-grants.ts`**: what a machine's owner adds to the strict
   profile, from `/etc/pi-sandbox/strict-grants.json`, honoured only
-  where nothing but root could have written it: how a World cloud
-  node lets its lanes reach World's disk, tokens, signing key and KVM.
+  where nothing but root could have written it: how a cloud
+  machine lets its lanes reach its disk, tokens, signing key and KVM.
   A session's launcher may name another of the machine's files in
   `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
   names `/etc/pi-sandbox/strict-stranger-grants.json` for a session

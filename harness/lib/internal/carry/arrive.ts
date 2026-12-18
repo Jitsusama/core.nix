@@ -366,9 +366,11 @@ async function arriveTimed(
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
 			together: ownInRoom(tree, here, from) || cut.has(tree),
+			// A room's shared trees stay eight together, however many are cut.
+			atMost: cut.has(tree) ? undefined : TREES_AT_ONCE,
 			work: () => turn(bring(tree)),
 		})),
-		TREES_AT_ONCE,
+		Math.max(TREES_AT_ONCE, cut.size),
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");
@@ -651,8 +653,8 @@ export function arrivedIn(
 /**
  * The done file, once it and every file it names are here, or nothing
  * once the wait for them has passed; where the archive of its quest's
- * scratch is all it lacks, the done file still, a minute on or as
- * long as the pace the other files came at gives it. The done file
+ * scratch or a tree's other branches are all it lacks, the done file
+ * still, by {@link waitsUntil}'s rule for each. The done file
  * is given {@link ARRIVAL_WAIT_MS}. The other files it names are given
  * that at the least, and otherwise as long as {@link waitsUntil} gives
  * the bytes the done file says are still to come, counted from when

@@ -10,6 +10,13 @@
 //! it finds their process named; where the clock said none, as with
 //! no runtime to wait in, the next such start says it first. A node
 //! that ends inside that time says no count of what it left unsaid.
+//!
+//! What is read as a connection is taken up is whatever tells its
+//! process from the next to bear its number ([`started_at`]): when
+//! it began, where the kernel keeps a folder of processes, and the
+//! number the kernel gave that process alone where it keeps none
+//! and tells that, as on a Mac. Such a kernel tells no error of a
+//! process it tells nothing of, so no line is said of one there.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -18,7 +25,36 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
+use super::asker::unit::job;
 use super::asker::{self, Processes};
+
+/// What tells the process `pid` from any other to bear its number
+/// while the machine runs, read of the kernel `processes` names:
+/// when it started, in clock ticks since boot, where a folder of
+/// processes is kept; the number the kernel gave it alone where
+/// none is kept and the kernel tells that, as on a Mac, which a
+/// process keeps through each program it takes up, as it keeps its
+/// start; none of a process that has ended, and none where the
+/// kernel tells neither.
+pub(super) fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
+    match (pid?, processes.kernel()) {
+        (pid, Processes::Folder(procs)) => asker::started(procs, pid),
+        (pid, Processes::Listed(root)) if job::tells(root) => job::unique(root, pid),
+        _ => None,
+    }
+}
+
+/// Whether the node tells the process at a connection from one that
+/// took its number since ([`started_at`]): of a kernel's folder of
+/// processes, and of a listing only where the kernel tells the
+/// number it gave each process alone. Where it tells neither, the
+/// number a process bears is all there is.
+pub(super) fn tells_apart(processes: &Processes) -> bool {
+    match processes.kernel() {
+        Processes::Listed(root) => job::tells(root),
+        _ => true,
+    }
+}
 
 /// How long after a node says that its own read of when a process it
 /// took up began failed it says so again, for each socket and each
@@ -126,7 +162,7 @@ fn owe(key: Key, at: Instant) {
 /// short of files reads the next connection no better.
 pub(super) fn start_taken(pid: i32, processes: &Processes, taken: &'static str) -> Option<u64> {
     let Processes::Folder(procs) = processes.kernel() else {
-        return None;
+        return started_at(Some(pid), processes);
     };
     let error = match asker::start(procs, pid) {
         Ok(started) => return started,

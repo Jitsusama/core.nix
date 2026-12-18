@@ -2,7 +2,7 @@
  * Where bwrap runs its program, read from its mounts: the folder its
  * `--chdir` names, or with none the caller's own path inside, each seen
  * through the last mount that shows it. The heavy-build refusal asks
- * whether that folder, outside, is in World. bwrap's mounts change for
+ * whether that folder, outside, is in a heavy checkout. bwrap's mounts change for
  * their own reasons, so they are read here, apart from the other
  * wrappers' folder options.
  */
@@ -102,14 +102,14 @@ const NAMES_CALLERS = /\$\{?PWD\b|\bpwd\b|^~\+/;
 /**
  * What bwrap gives as a folder outside where the shell's folder is in
  * doubt and the folder is relative: one only the shell could name, which
- * the refusal reads as in World (round 000008 on #2776, C).
+ * the refusal reads as in a heavy checkout (round 000008 on #2776, C).
  */
 export const UNKNOWN_FOLDER = "<a folder only the shell can name>";
 
 /**
  * What follows a folder outside, `/` and this, where bwrap may run its
- * program anywhere below it, which the refusal reads as in World where
- * World is or may be there (round 000036 on #2789, F4).
+ * program anywhere below it, which the refusal reads as in a heavy checkout where
+ * a heavy checkout is or may be there (round 000036 on #2789, F4).
  */
 export const ANY_BELOW = "<any folder below>";
 
@@ -525,8 +525,8 @@ function throughMounts(
 				mayHold.push(UNKNOWN_FOLDER);
 			continue;
 		}
-		// A mount in doubt may hold it anywhere below its source, World too
-		// where its source holds World (round 000036 on #2789, F4).
+		// A mount in doubt may hold it anywhere below its source, a heavy checkout too
+		// where its source holds a heavy checkout (round 000036 on #2789, F4).
 		// One that mounts a folder onto itself, as `--bind "$T" "$T"` does,
 		// leaves a folder it holds where it was (F3, F12).
 		if ("doubt" in inside && !("doubt" in at) && ontoItself(mount)) {

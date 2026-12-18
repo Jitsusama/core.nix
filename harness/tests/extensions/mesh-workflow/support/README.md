@@ -33,7 +33,10 @@ refused. The tests of an answer from away handed to a session share
 its reply closes on, the memory its bus keeps of what its wants say,
 and an answer handed in as its inbox does. The tests of a send to an
 address no presence holds share `known-cell.ts`: a hypha's record,
-which makes its tag a cell's, and a live cell on a hypha.
+which makes its tag a cell's, and a live cell on a hypha. The tests
+of words that ask no turn share `no-turn-session.ts`: a session's
+log, and a pi process over it that holds a message sent into a run
+until the turn's results are in.
 
 The tests of clashing heads, here and under `tests/lib/mesh`, share
 `remote-heads.ts`: a remote with a trunk, and cells' checkouts whose

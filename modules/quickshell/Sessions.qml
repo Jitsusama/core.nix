@@ -77,7 +77,10 @@ Singleton {
     // session's line, it says what it took by name as an opening listens
     // (Hearing.reader), as `wanting` does: "sessions' telling" said every
     // reader of the lists together, 45 ms of one turn in his opening of
-    // 18:13:12, 16 Dec 2026, and named none of them.
+    // 18:13:12, 16 Dec 2026, and named none of them. Not made again as a
+    // session turns between working and listening: its row is handed its
+    // presence in place (stir), so a remote one's place here by when it
+    // changed is as of the last change that made them.
     readonly property var running: Hearing.reader("sessions' rows after", () => {
         const windows = niriWindows;
         return inUse(live.map(record => shown(record, windows.pids, windows.opened)));
@@ -151,7 +154,15 @@ Singleton {
         return upper === "" ? null : parked.find(one => (one.presence?.addresses
             ?? [one.address]).some(each => PiSource.capitals(each) === upper)) ?? null;
     }
-    readonly property int working: running.filter(session => session.presence.busy).length
+    // Made again as a session turns between working and listening too (`stirs`), which
+    // makes no other reader of the lists again.
+    readonly property int working: {
+        void stirs;
+        return running.filter(session => session.presence.busy).length;
+    }
+    // How many of the node's changes moved only whether sessions work and what moves as
+    // they do (relive's stirring), each laid on the lists in place.
+    property int stirs: 0
     // Those waiting on Joel, as each says while it does: { kind, since,
     // said }, kind a question, an approval, blocked or an action, and only
     // while it's truly his (Waiting.js): an action while its quest has
@@ -9270,7 +9281,8 @@ Singleton {
     // "". A held session is in the window the node says joined its holder
     // last, or none, since its process has lost its own. Made again when the source sorts them
     // again or a window comes or goes, and kept as it was when nothing in
-    // it did, so what reads it isn't told for nothing.
+    // it did, so what reads it isn't told for nothing; a change moving only
+    // whether sessions work is laid on its records in place (stir).
     property var live: []
     // Whether live, resting and ending have been made once, since each is
     // made again only when what it holds moves.
@@ -9300,6 +9312,15 @@ Singleton {
     // the lists there and then, less what a reader says of itself, with
     // who's present made again and its ask. Run from a window's line too,
     // inside no telling, it says neither there (Hearing.read).
+    //
+    // A change that moves only whether sessions work, and what of a
+    // presence nothing reading the lists reads (PiSource.js's stirred),
+    // sets no list: it is laid on what they hold, in place (stir), so each
+    // reader finds it as it next reads and only the count of those working
+    // is made again. The node tells such a change about as often as every
+    // other together, and each had run every reader over every session: 8
+    // to 28 ms of one turn in his openings of 17 and 18 Dec 2026, 35 ms
+    // before a chord was heard.
     function relive() {
         const from = Hearing.reading();
         // It reads nothing but its record, which Pi.keptBy relies on.
@@ -9327,6 +9348,7 @@ Singleton {
         const rests = first || !Pi.alike(resting, sleeping);
         const ends = first || !Pi.alike(ending, ended);
         const lives = first || !Pi.alike(live, next);
+        const stirring = lives && !first ? Pi.stirred(live, next) : null;
         Hearing.read(() => "sessions' reliving after", from);
         const telling = Hearing.reading();
         const heard = next.concat(sleeping);
@@ -9345,7 +9367,9 @@ Singleton {
             resting = sleeping;
         if (ends)
             ending = ended;
-        if (lives) {
+        if (stirring !== null) {
+            stir(next, stirring);
+        } else if (lives) {
             const by = {};
             for (const record of next) {
                 for (const address of record.presence.addresses)
@@ -9356,6 +9380,32 @@ Singleton {
             ask();
         }
         Hearing.read(() => "sessions' telling after", telling);
+    }
+    // Lays on the lists, in place, what `next` says of the sessions at `moved` in `live`,
+    // each moved only as PiSource.js's stirredAlone says: its presence and when it
+    // changed, on its record, on its row among those running, which those wanting him
+    // hold too, and under each address it's present by. Nothing is set, so no reader of
+    // them runs but the count of those working (`stirs`), and the record kept for its
+    // entry is the one `live` holds, so the next change finds it the same thing.
+    function stir(next, moved) {
+        const now = new Map();
+        for (const at of moved)
+            now.set(live[at].presence, next[at]);
+        for (const row of running) {
+            const made = now.get(row.presence);
+            if (made !== undefined)
+                Object.assign(row, { presence: made.presence, changed: made.changed ?? 0 });
+        }
+        for (const at of moved) {
+            const kept = live[at];
+            const made = next[at];
+            for (const address of made.presence.addresses)
+                present[address] = made.presence;
+            Object.assign(kept, { presence: made.presence },
+                made.changed === undefined ? {} : { changed: made.changed });
+            copied.live[kept.file].made = kept;
+        }
+        stirs += 1;
     }
 
     // niri's windows as the windows daemon serves them, each its record

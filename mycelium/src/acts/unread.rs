@@ -3,7 +3,9 @@
 //! seconds apart are in no shape, or that holds a key no row does, is
 //! no act. Read past, the first would run held by nothing, and so
 //! would the second wherever its key was `apart_s` misspelt: an act
-//! run unheld is worse than an act not run.
+//! run unheld is worse than an act not run. So too a row whose
+//! seconds since the person's line (`typed_within_s`) are in no
+//! shape, which would run for an asker the person never wrote to.
 //!
 //! An act that is only missing says nothing of why, so the cause is
 //! kept beside the acts and said twice. On the node's log, for
@@ -31,10 +33,18 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Deserialize;
 
-use super::{Act, TELLS, apart, named};
+use super::{Act, TELLS, apart, named, typed_within};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 6] = ["runs", "does", "apart_s", "hyphae", "takes", "hands"];
+const KEYS: [&str; 7] = [
+    "runs",
+    "does",
+    "apart_s",
+    "hyphae",
+    "takes",
+    "hands",
+    "typed_within_s",
+];
 
 /// The one key of a machine's declaration this reads, beside all a
 /// [`crate::declared::Declared`] holds, which it leaves unread.
@@ -63,12 +73,17 @@ enum Cause {
     /// Its `apart_s` holds this, which is no whole number of seconds
     /// from one to the most 32 bits hold ([`apart::unread`]).
     Apart(String),
+    /// Its `typed_within_s` holds this, which is no such number
+    /// either ([`typed_within::unread`]).
+    Within(String),
 }
 
 impl Cause {
     /// Why `row` is left out, where it is for a key no row holds or
-    /// for its seconds apart, the key said before the seconds where
-    /// it is for both: a row with such a key is no act's row at all.
+    /// for its seconds apart or since the person's line, the key said
+    /// before the seconds where it is for both, and those apart
+    /// before those since a line: a row with such a key is no act's
+    /// row at all.
     fn of(row: &serde_json::Value) -> Option<Self> {
         let stray = row
             .as_object()
@@ -77,7 +92,8 @@ impl Cause {
             let said = serde_json::Value::from(key.as_str()).to_string();
             return Some(Self::Key(apart::cut(said)));
         }
-        apart::unread(row).map(Self::Apart)
+        let apart = apart::unread(row).map(Self::Apart);
+        apart.or_else(|| typed_within::unread(row).map(Self::Within))
     }
 
     /// What the row holds and what a row may, as the log's line and
@@ -88,11 +104,16 @@ impl Cause {
         match self {
             Self::Key(key) => format!(
                 "its row holds the key {key}, and a row holds \"runs\", \"does\", \
-                 \"apart_s\", \"hyphae\", \"takes\" and \"hands\" and no other"
+                 \"apart_s\", \"hyphae\", \"takes\", \"hands\" and \"typed_within_s\" and no other"
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \
                  a whole number from 1 to 4294967295, or the key is left out"
+            ),
+            Self::Within(held) => format!(
+                "its \"typed_within_s\" holds {held}, and the seconds since the person's \
+                 line that it runs within are a whole number from 1 to 4294967295, or the \
+                 key is left out"
             ),
         }
     }
@@ -106,7 +127,9 @@ impl Cause {
                 "{machine}'s configuration declaring it by those keys alone, or a build \
                  of mycelium there that reads that one"
             ),
-            Self::Apart(_) => format!("{machine}'s configuration declaring it so"),
+            Self::Apart(_) | Self::Within(_) => {
+                format!("{machine}'s configuration declaring it so")
+            }
         }
     }
 }

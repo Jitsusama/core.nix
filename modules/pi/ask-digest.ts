@@ -318,7 +318,7 @@ export function digest(now: Date, places: Places, person?: string): string {
   lines.push(waits.length > 0 ? "Waiting on them:" : "Nothing waits on them.", ...waits);
   const worked = quests(places, now);
   if (worked.length > 0) {
-    lines.push("Quests the agents are working on (id, name, status: newest step):", ...worked);
+    lines.push("Hyphae the agents are working on (id, name, status: newest step):", ...worked);
   }
   return lines.join("\n");
 }

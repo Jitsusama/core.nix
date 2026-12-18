@@ -2184,7 +2184,7 @@ Provider {
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
-                + ` quest ${JSON.stringify(one.quest ?? null)},`
+                + ` hypha ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
                 + ` ${moved ? "moved on" : "gone"}, heard by: ${heard}`);
@@ -2635,7 +2635,7 @@ Provider {
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
                 + ` address ${Presented.quoted(one.address ?? null)},`
-                + ` quest ${Presented.quoted(one.quest ?? null)}`);
+                + ` hypha ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers,
                 { [one.id]: keeping({ failed: "nobody" }) });
             return;
