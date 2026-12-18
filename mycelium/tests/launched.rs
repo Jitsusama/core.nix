@@ -26,9 +26,8 @@ struct Running(Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // One that ended already has nothing to stop.
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // Waited for only where it was told to stop.
+        let _ = self.0.kill().and_then(|()| self.0.wait());
     }
 }
 
@@ -146,7 +145,7 @@ fn holder(home: &Path, within: &[String], told: &[&str], program: &str) -> Runni
 /// The words the launcher's stand-in in `home` ran declared with,
 /// one to a run, once it has run `runs` times.
 fn launched(home: &Path, runs: usize) -> Vec<String> {
-    let asked = Instant::now();
+    let deadline = Instant::now() + PATIENCE;
     loop {
         let said = fs::read_to_string(home.join("launched")).unwrap_or_default();
         let words: Vec<String> = said.lines().map(str::to_owned).collect();
@@ -154,7 +153,7 @@ fn launched(home: &Path, runs: usize) -> Vec<String> {
             return words;
         }
         assert!(
-            asked.elapsed() < PATIENCE,
+            Instant::now() < deadline,
             "the launcher never ran {runs} times; it ran as {words:?}"
         );
         std::thread::sleep(Duration::from_millis(20));
