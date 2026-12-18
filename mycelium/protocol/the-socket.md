@@ -2983,16 +2983,17 @@ enter the session's tree, and its login shell stay as the hold was
 begun with them. The node's log says a start within another launcher
 than the last: `` hold 1a2b3c4d starts its program within the
 launcher ``, the file, `` declares now, ``, that launcher's words,
-`` , where its last start ran within `` and the words before. Where the
+`` , where its last start ran within `` or `` , where its node began
+it within ``, before any start, and the words before. Where the
 launcher can't be read as a start begins, that start runs within the
 one its last start ran within, or the one its node began it within
 before any, and the log says so and why, once until the launcher
 reads again; each start asks for it again, and nothing is parked or
 ended for it. A pi that fences its own commands, and a hold from a
 terminal, run within no launcher a machine declares and are told
-nothing to follow. A holder is the build that began its hold, so one
-held by an older node keeps the launcher its hold began within until
-that hold ends.
+nothing to follow. A holder is the build that began its hold, so a
+hold that a node from before this began keeps the launcher it began
+within until that hold ends.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,

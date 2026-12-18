@@ -1084,9 +1084,9 @@ see The Worker Socket).
 A program a node started
 runs through the login shell at every start, not only its first, since
 its holder has only the node's environment, where a bare `pi` isn't
-found; the record says the program, not the shell. One its node
-began within a launcher the machine declares runs each start within
-the launcher declared by then, read as that start begins (The
+found; the record says the program, not the shell. Where its node
+began one within a launcher the machine declares, each start runs
+within the launcher declared by then, read as that start begins (The
 Socket). One that can't
 start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
