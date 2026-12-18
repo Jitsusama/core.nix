@@ -157,6 +157,18 @@ pub(super) fn joined(
     let Some(file) = ledger.apart.take() else {
         return Ok(Some(ledger));
     };
+    let ControlFlow::Break(parts) = parts_in(path, stamp, file)? else {
+        return Ok(None);
+    };
+    ledger.journey = parts.journey.into();
+    ledger.forgotten = parts.forgotten.into();
+    Ok(Some(ledger))
+}
+
+/// The parts in the file the ledger at `path` names `file`, or
+/// nothing where that ledger no longer stood at `stamp` once the
+/// file was read: read and judged as [`joined`] says.
+fn parts_in(path: &Path, stamp: &Stamp, file: u64) -> io::Result<ControlFlow<Parts>> {
     if !FILES.contains(&file) {
         let path = path.display();
         let why = format!(
@@ -168,12 +180,31 @@ pub(super) fn joined(
     let beside = beside(path, file);
     let text = text_in(path, &beside);
     if !fs::metadata(path).is_ok_and(|now| Stamp::of(&now) == *stamp) {
-        return Ok(None);
+        return Ok(ControlFlow::Continue(()));
     }
-    let parts = parts_of(path, &beside, &text?)?;
-    ledger.journey = parts.journey;
-    ledger.forgotten = parts.forgotten.into();
-    Ok(Some(ledger))
+    parts_of(path, &beside, &text?).map(ControlFlow::Break)
+}
+
+/// The journey in the file the ledger at `path` names `file`, for a
+/// read of the journey alone ([`super::journey`]), which holds the
+/// ledger's file open as a read of the ledger does ([`joined`]):
+/// nothing where that ledger no longer stood at `stamp` once the
+/// file was read.
+///
+/// # Errors
+///
+/// As [`joined`], of the file named.
+pub(super) fn journey_in(
+    path: &Path,
+    _open: &fs::File,
+    stamp: &Stamp,
+    file: u64,
+) -> io::Result<ControlFlow<Option<String>>> {
+    let parts = parts_in(path, stamp, file)?;
+    Ok(match parts {
+        ControlFlow::Break(parts) => ControlFlow::Break(parts.journey),
+        ControlFlow::Continue(()) => ControlFlow::Continue(()),
+    })
 }
 
 /// What `once` reads of the ledger at `path`, made again while it

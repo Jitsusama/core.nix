@@ -176,11 +176,13 @@ fn a_ledger_is_read_with_the_parts_in_the_file_it_names() {
     lay_apart(dir.path(), 1, &parts("# Journey\n", &[(OLD, &deleted)]));
     let held = ledgers.hold(QUEST).expect("held");
     let joined = Ledger {
-        journey: Some("# Journey\n".to_owned()),
+        journey: held.ledger.journey.clone(),
         forgotten: BTreeMap::from([(OLD.to_owned(), deleted)]).into(),
         ..whole
     };
     assert_eq!(held.ledger, joined, "whole, and naming no file by then");
+    let journey = held.ledger.journey.as_deref();
+    assert_eq!(journey, Some("# Journey\n"), "with the file's journey");
     drop(held);
     let there = Version::default().changed_on("skiff");
     lay_apart(dir.path(), 2, &parts("second", &[(GONE, &there)]));
@@ -198,7 +200,7 @@ fn the_parts_of_a_ledger_that_names_a_file_are_wholly_that_files() {
     let here = Version::default().changed_on("skiff");
     let ours = here.clone();
     let ledgers = kept_with(dir.path(), move |ledger| {
-        ledger.journey = Some("the ledger's".to_owned());
+        ledger.journey = Some("the ledger's".to_owned()).into();
         ledger.forgotten.insert(OLD.to_owned(), ours);
     });
     let there = Version::default().changed_on("tern");
@@ -213,7 +215,10 @@ fn the_parts_of_a_ledger_that_names_a_file_are_wholly_that_files() {
     fs::write(apart(dir.path(), 1), b"{} ").expect("laid, holding neither");
     lay_anew(dir.path());
     let read = ledgers.read(QUEST).expect("read");
-    assert_eq!(read.journey, None, "no journey where the file holds none");
+    assert!(
+        read.journey.is_none(),
+        "no journey where the file holds none"
+    );
     assert!(read.forgotten.is_empty(), "and nothing forgotten");
 }
 
@@ -223,7 +228,7 @@ fn the_parts_of_a_ledger_that_names_a_file_are_wholly_that_files() {
 fn a_file_that_holds_one_part_or_neither_is_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = kept_with(dir.path(), |ledger| {
-        ledger.journey = Some("the ledger's".to_owned());
+        ledger.journey = Some("the ledger's".to_owned()).into();
     });
     lay_apart(dir.path(), 1, br##"{"journey": "# Journey\n"}"##);
     let read = ledgers.read(QUEST).expect("read, a journey alone");
@@ -234,11 +239,11 @@ fn a_file_that_holds_one_part_or_neither_is_read() {
     let alone = serde_json::to_vec(&alone).expect("as JSON");
     lay_apart(dir.path(), 2, &alone);
     let read = ledgers.read(QUEST).expect("read, deletions alone");
-    assert_eq!(read.journey, None, "no journey");
+    assert!(read.journey.is_none(), "no journey");
     assert_eq!(read.forgotten.get(OLD), Some(&deleted), "and a deletion");
     lay_apart(dir.path(), 1, b"{}");
     let read = ledgers.read(QUEST).expect("read, neither");
-    assert_eq!(read.journey, None, "no journey");
+    assert!(read.journey.is_none(), "no journey");
     assert!(read.forgotten.is_empty(), "and nothing forgotten");
 }
 
@@ -362,7 +367,7 @@ fn a_file_a_ledger_names_that_is_cut_short_fails_the_ledgers_read() {
 fn a_file_whose_object_follows_white_space_is_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = kept_with(dir.path(), |ledger| {
-        ledger.journey = Some("the ledger's".to_owned());
+        ledger.journey = Some("the ledger's".to_owned()).into();
     });
     lay_apart(dir.path(), 1, b" \n\t{\"journey\": \"its own\"}\n");
     let read = ledgers.read(QUEST).expect("read");
@@ -423,7 +428,7 @@ fn a_ledger_read_again_as_it_stood_seeks_its_file_no_more() {
 fn a_ledger_is_written_on_one_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let _ledgers = kept_with(dir.path(), |ledger| {
-        ledger.journey = Some("# Journey\n\nA line.\n".to_owned());
+        ledger.journey = Some("# Journey\n\nA line.\n".to_owned()).into();
     });
     let text = fs::read(file_of(dir.path())).expect("its file");
     assert!(!text.contains(&b'\n'), "no line's end in it");
@@ -618,7 +623,7 @@ fn a_file_no_ledger_names_is_opened_by_none() {
     let deleted = Version::default().changed_on("tern");
     let ours = deleted.clone();
     let ledgers = kept_with(dir.path(), move |ledger| {
-        ledger.journey = Some("the ledger's".to_owned());
+        ledger.journey = Some("the ledger's".to_owned()).into();
         ledger.forgotten.insert(OLD.to_owned(), ours);
     });
     lay_anew(dir.path());
