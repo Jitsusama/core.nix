@@ -20,8 +20,11 @@
 # The figures are spend-watch's own (../../spend-watch), read by
 # spend-counts (spend-counts.sh) and never worked out here: the
 # account's from what the watch's last pass summed, asked on its
-# socket, and a hypha's from its `questsOver`, the sessions on that
-# hypha with the runs they started. The watch says a hypha's figure is
+# socket, and a hypha's from the `questsOver` of the collection it
+# writes, the sessions on that hypha with the runs they started, read
+# only once the tally of today, asked first, stands: a pass writes its
+# collection before it answers with its tallies, so the file is then
+# that pass's. The watch says a hypha's figure is
 # whole only where it reads each session that served the hypha, so it
 # is a floor: a line it crosses was crossed, and one it hasn't crossed
 # may have been. It holds none of a hypha under it, so a ramus is
@@ -31,9 +34,9 @@
 # A sense of `spend/WORD` is of everything beneath it too, as every
 # sense is: a cell that senses the account is told a hypha's count
 # where another cell senses that hypha, by that hypha's own unit. A
-# hypha's count is never over the account's, both being cut from one
-# pass's pieces, so a line the account is held to is crossed by no
-# hypha first.
+# hypha's count is not over the account's of the same pass, both being
+# cut from that pass's pieces, so a line the account is held to is
+# crossed by no hypha first but for a pass between the two reads.
 #
 # The reader is the changes reader's own (sense-reader), run for
 # `spend` each minute, the machine's word its one host. It asks the
@@ -126,8 +129,9 @@ in
       nothing else. The account's are what the watch's last pass
       summed; a hypha's are a floor, the watch's figure for the
       sessions on that hypha whose logs it reads, with nothing of a
-      ramus under it, and 0 for a hypha it names nothing of. A figure summed more than eleven minutes ago
-      is unsaid, and so is every figure on an account that runs no
+      ramus under it, and 0 for a hypha it names nothing of. A figure
+      summed more than eleven minutes ago is unsaid, and so is every
+      figure on an account that runs no
       `spend-watch`, where the reader says each round that it read
       nothing. None by default, and with none nothing is said or read.
 

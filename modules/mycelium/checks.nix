@@ -1342,19 +1342,21 @@ onLinux {
     };
 
   # The account's spend is said in whole dollars from the watch's two
-  # tallies, each asked by one connection given two seconds, and a
+  # tallies, each asked by one connection given three seconds, and a
   # hypha's from the collection's `questsOver` by its tag, every id of
-  # that tag summed and a hypha the watch names nothing of said 0; a
-  # tally or a collection older than a pass stands, of other days, on
-  # hold or of a watch whose heart stopped is unsaid, and nothing of
-  # the watch's words is said on (readers/spend-counts.sh). The script
-  # is held to each case in readers/tests/spend-counts.sh with a stand-in socat.
-  # Then the program a machine's reader is told for its word is held to
-  # asking a watch that listens under the account's runtime folder with
-  # the socat the machine packages (readers/tests/spend-reads-the-watch.sh). And
-  # each key, report and bound the script reads by name is held to a
-  # line of the watch's own source, which is built apart from it
-  # (readers/tests/spend-reads-what-the-watch-writes.sh).
+  # that tag summed and a hypha the watch names nothing of said 0, only
+  # where today's tally, asked first, stands; a tally older than a pass
+  # stands or of other days, and a collection on hold or holding no
+  # sound number, is unsaid, and nothing of the watch's words is said
+  # on (readers/spend-counts.sh). The script is held to each case in
+  # readers/tests/spend-counts.sh with a stand-in socat. Then the
+  # program a machine's reader is told for its word is held to asking a
+  # watch that listens under the account's runtime folder with the
+  # socat the machine packages and no program of this check's
+  # (readers/tests/spend-reads-the-watch.sh). And each key, report and
+  # bound the script reads by name, and the order of a pass it leans
+  # on, is held to a line of the watch's own source, which is built
+  # apart from it (readers/tests/spend-reads-what-the-watch-writes.sh).
   mycelium-spend-reader-hands-on-whole-dollars =
     pkgs.runCommandLocal "mycelium-spend-reader-hands-on-whole-dollars"
       {
@@ -1394,8 +1396,8 @@ onLinux {
   # largest count. A table the locked node won't start on, or a field
   # it refuses, fails here and not on a machine, where a node refusing
   # its table shuts every unit. Nothing but a count leaves for a cell
-  # by the node's own hand too: a line of a field the table doesn't
-  # say, of words or a sum with cents where a count belongs, of a
+  # by the node's own hand too: a line of no field the table says, of
+  # words or a sum with cents where a count belongs, of a
   # hypha's whole id, of another machine's word or of what is above
   # every hypha must be refused, and the node still take a sound line
   # after (../slack/tests/locked-node-takes-senses.sh says how it is
@@ -1436,10 +1438,10 @@ onLinux {
       ++ whole;
       # Lines no reader may hand on, each alone.
       unsound = [
-        (said "kestrel" { today = "planted words"; })
-        (said "kestrel" { today = 412.99; })
-        (said "kestrel" (spent // { budget = "planted-words"; }))
-        (said "kestrel" (spent // { week = 900; }))
+        (said "kestrel" (spent // { today = "planted words"; }))
+        (said "kestrel" (spent // { today = 412.99; }))
+        (said "kestrel" { budget = "planted-words"; })
+        (said "kestrel" { week = 900; })
         (said "kestrel/hyphae" spent)
         (said "kestrel/hyphae/hkfy60" spent)
         (said "kestrel/hyphae/QEST-20261218-HKFY60" spent)
@@ -8316,7 +8318,7 @@ onLinux {
   # holds a word, and reads it with the changes reader's rounds while a
   # cell may sense it: for the home realm's node alone, a round a
   # minute after the last ended, in the zone the watch's days are local
-  # to. One giving no word says and reads nothing, and isn't warned of
+  # to where the machine gives the watch one. One giving no word says and reads nothing, and isn't warned of
   # a unit of spend it opens, being a machine another made whose node
   # asks its maker's; one giving a word is warned of a unit opened
   # beneath another, since nothing reads it. Nothing of it stays on
@@ -8341,6 +8343,16 @@ onLinux {
         senses.sources.spend = said;
       };
       realmless = linux (worded // { senses.open = [ "spend/kestrel" ]; });
+      # A machine whose watch's days are local to a zone it names.
+      zoned = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama = {
+            mycelium = both // worded // { senses.open = [ "spend/kestrel" ]; };
+            spend-watch.zone = "Pacific/Kiritimati";
+          };
+        }
+      ]);
       onMac = mac (both // worded // { senses.open = [ "spend/kestrel" ]; });
       warned = at: lib.filter (lib.hasInfix "spend is read for cells only") at.warnings;
       source = at: at.jitsusama.mycelium.senses.sources.spend or null;
@@ -8359,7 +8371,6 @@ onLinux {
       round = services.sense-reader-spend;
       started = lib.splitString " " (toString round.Service.ExecStart);
       after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
-      inherit (spendReading.jitsusama.spend-watch) zone;
       said = {
         units = [
           [ [ "kestrel" ] ]
@@ -8390,7 +8401,12 @@ onLinux {
           timers.sense-reader-spend.Timer.OnUnitInactiveSec == "60s"
           && lib.elem "timers.target" timers.sense-reader-spend.Install.WantedBy;
         "its reader's days aren't the zone's the watch's are" =
-          round.Service.Environment == lib.optional (zone != null) "TZ=${zone}";
+          spendReading.jitsusama.spend-watch.zone == null
+          && round.Service.Environment == [ ]
+          &&
+            zoned.systemd.user.services.sense-reader-spend.Service.Environment == [
+              "TZ=Pacific/Kiritimati"
+            ];
         "a sound machine is refused or warned" =
           lib.all (check: check.assertion) spendReading.assertions && warned spendReading == [ ];
         "one giving no word says the source or has a reader" =

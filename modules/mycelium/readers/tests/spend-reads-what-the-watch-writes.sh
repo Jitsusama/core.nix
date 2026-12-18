@@ -2,11 +2,13 @@
 # Holds what readers/spend-counts.sh reads by name to what spend-watch
 # still writes, since the two are built apart and a key renamed in the
 # watch would leave every count unsaid with no check failing: each key
-# of the collection, of a span, of the status and of a tally, the two
-# reports asked for and the ask itself, as a line of the watch's source;
-# the eleven minutes a pass stands; and the folder the watch's unit
-# writes in. Each is a line of the script's own too, so one dropped
-# from it isn't held here for nothing.
+# of the collection, of a span and of a tally, the two reports asked
+# for and the ask itself, as a line of the watch's source; the eleven
+# minutes a pass stands; the folder the watch's unit writes in; and the
+# order the script leans on hardest, that a pass writes its collection
+# before it answers with its tallies, by which a tally that stands
+# vouches for the file read after it. Each is a line of the script's
+# own too, so one dropped from it isn't held here for nothing.
 #
 # Usage: readers/tests/spend-reads-what-the-watch-writes.sh SPEND-COUNTS SPEND-NIX WATCH
 #
@@ -52,10 +54,6 @@ writes src/report/spans.rs 'pub today: Figure,'
 writes src/report/spans.rs 'pub month: Figure,'
 writes src/report/spans.rs 'pub dollars: f64,'
 
-# The status's heartbeat.
-reads '(.heartbeat | type) == "number"'
-writes src/status.rs 'pub heartbeat: f64,'
-
 # The ask, its answer, the two reports and a tally's keys.
 reads '{"id":1,"ask":"tally","report":"%s"}'
 reads 'tally today/budget'
@@ -65,9 +63,9 @@ writes src/interface.rs 'Some(tally) => json!({"id": id, "tally": tally}),'
 writes src/report/cuts.rs 'Period::Today => "today",'
 writes src/report/cuts.rs 'Period::ThisMonth => "this-month",'
 writes src/report/cuts.rs 'Cut::Budget => "budget",'
-for key in at from to total; do
-	reads ".$key"
-done
+reads '(.total | type) == "number"'
+reads '(.at | type) == "number"'
+reads "select(.from == \$from and .to == \$to)"
 writes src/report/cuts.rs 'pub at: f64,'
 writes src/report/cuts.rs 'pub from: i64,'
 writes src/report/cuts.rs 'pub to: i64,'
@@ -77,10 +75,21 @@ writes src/report/cuts.rs 'pub total: f64,'
 reads 'stands=660'
 writes src/daemon.rs 'pub(crate) const FAILING: Duration = Duration::from_mins(2 * 5 + 1);'
 reads "\$folder/socket"
-reads "collection=\$folder/collection.json"
-reads "status=\$folder/status.json"
+reads "\"\$folder/collection.json\""
 grep -qF "\"\$XDG_RUNTIME_DIR/spend-watch\"" "$reader" ||
 	fail "the reader's program no longer reads the watch under the runtime folder"
 writes home.nix 'RuntimeDirectory = "spend-watch";'
 grep -qF '.join("socket")' "$watch/src/config.rs" ||
 	fail "spend-watch no longer listens at its runtime folder's socket"
+
+# A pass writes its files and only then gives its tallies to what
+# answers the socket, once each and in that order.
+wrote=$(grep -nF 'writer.write(&config.runtime()?, &shown, &collection, Some(&standing))?;' \
+	"$watch/src/daemon.rs" | cut -d: -f1 || true)
+told=$(grep -nF 'hub.publish(&collection, Some(&standing));' "$watch/src/daemon.rs" |
+	cut -d: -f1 || true)
+[[ $wrote =~ ^[0-9]+$ && $told =~ ^[0-9]+$ && $wrote -lt $told ]] ||
+	fail "spend-watch's pass no longer writes its collection, once, before it publishes it, once: \
+writes at line ${wrote:-none}, publishes at ${told:-none} of src/daemon.rs"
+writes src/interface.rs 'self.lock().tallies.clone_from(&collection.tallies);'
+writes src/status.rs 'write_atomic(&runtime.join("collection.json"), &text)?;'

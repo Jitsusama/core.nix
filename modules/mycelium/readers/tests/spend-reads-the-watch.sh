@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Holds the program a machine's spend reader is told for its word to
-# reading a watch as the machine packages it, with the real socat: a
-# stand-in watch listening on the socket under the account's runtime
-# folder, which answers each ask by a line and hangs up as the watch
-# does, is asked the two tallies by a connection each and said as the
+# reading a watch as the machine packages it, with the socat and every
+# other program it packages and none of this check's own, its path
+# emptied: a stand-in watch listening on the socket under the account's
+# runtime folder, which answers each ask by a line and hangs up only
+# once the asker has, as the watch does, is asked the two tallies by a
+# connection each and said as the
 # account's whole dollars; a collection beside the socket is said as a
 # hypha's; a watch that isn't listening is ended 69, as is an account
 # with no runtime folder; and it is told to read half a round short of
@@ -44,7 +46,8 @@ to=$(($(date -u -d "$today" +%s) / 86400))
 first=$(($(date -u -d "${today%-*}-01" +%s) / 86400))
 
 # The stand-in watch's answer to one connection: the tally the report
-# asked for, summed half a minute ago, and every ask kept.
+# asked for, summed half a minute ago, and every ask kept. It then
+# reads on until the asker is done, as the watch does.
 cat >"$work/answers" <<EOF
 #!$BASH
 read -r ask
@@ -52,9 +55,14 @@ echo "\$ask" >>"$work/asks"
 case \$(jq -r '.report' <<<"\$ask") in
 today/budget) total=412.99 from=$to ;;
 this-month/budget) total=3051.5 from=$first ;;
-*) echo '{"id":1,"error":{"code":"no-line","message":"none here"}}' && exit 0 ;;
+*) total="" ;;
 esac
-echo "{\"id\":1,\"tally\":{\"at\":$((now - 30)).5,\"from\":\$from,\"to\":$to,\"total\":\$total}}"
+if [ -n "\$total" ]; then
+	echo "{\"id\":1,\"tally\":{\"at\":$((now - 30)).5,\"from\":\$from,\"to\":$to,\"total\":\$total}}"
+else
+	echo '{"id":1,"error":{"code":"no-line","message":"none here"}}'
+fi
+cat >/dev/null
 EOF
 chmod +x "$work/answers"
 
@@ -62,7 +70,8 @@ asked() {
 	ended=0
 	for unit in "$@"; do
 		printf '{"unit":"%s","fields":{}}\n' "$unit"
-	done | STATE_DIRECTORY=$work/state "$program" read >"$work/said" 2>"$work/why" || ended=$?
+	done | STATE_DIRECTORY=$work/state env PATH=/var/empty "$program" read \
+		>"$work/said" 2>"$work/why" || ended=$?
 	said=$(cat "$work/said")
 	why=$(cat "$work/why")
 	asks=$(cat "$work/asks" 2>/dev/null || true)
@@ -91,7 +100,6 @@ want="{\"unit\":\"spend/$word\",\"fields\":{\"today\":412,\"month\":3051}}"
 # A hypha, from the collection the watch writes beside its socket.
 jq -cn '{v: 1, questsOverNames: "month", questsOver: {"QEST-20261218-HKFY60":
 	{today: {dollars: 12.7}, month: {dollars: 40.2}}}}' >"$folder/collection.json"
-jq -cn --argjson now "$now" '{v: 1, heartbeat: $now}' >"$folder/status.json"
 asked "spend/$word/hyphae/HKFY60" "spend/$word"
 want="$want
 {\"unit\":\"spend/$word/hyphae/HKFY60\",\"fields\":{\"today\":12,\"month\":40}}"
@@ -101,5 +109,5 @@ want="$want
 # An account with no runtime folder has no watch to ask.
 ended=0
 echo "{\"unit\":\"spend/$word\",\"fields\":{}}" |
-	env -u XDG_RUNTIME_DIR "$program" read >"$work/said" 2>/dev/null || ended=$?
+	env -u XDG_RUNTIME_DIR PATH=/var/empty "$program" read >"$work/said" 2>/dev/null || ended=$?
 [[ $ended == 69 && ! -s $work/said ]] || fail "with no runtime folder it ended $ended"
