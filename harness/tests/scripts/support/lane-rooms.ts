@@ -14,6 +14,7 @@ import { join } from "node:path";
 import "../../../scripts/gate-lanes.sh";
 import "../gate-lanes-check.sh";
 import "../gate-lanes-pnpm.sh";
+import { scriptsHolding } from "./gate-folder.ts";
 import {
 	answer,
 	type Machine,
@@ -31,6 +32,24 @@ export const LANED_CHECK = readFileSync(
 	join(import.meta.dirname, "..", "gate-lanes-check.sh"),
 	"utf8",
 );
+
+/** The line of gate-lanes.sh that holds the gate's word for its unit lane's count. */
+const UNIT_WORD = /^GATE_UNIT_WORKERS=.*$/m;
+
+/**
+ * The gates' scripts in `from` with their word for the unit lane's
+ * count set to `word`: `from` itself where that is its word, and
+ * otherwise a copy with the word written in, made once for the test
+ * file that asks and gone when its tests end. The word is the
+ * scripts' own, which nothing a gate is given can set, and one line
+ * puts the lane back to four files at once or lets the gate name it
+ * more. So what a gate does at either word is held whichever way the
+ * word stands, and a head that moves the word moves no case.
+ */
+export function scriptsNamingUnit(word: string, from: string): string {
+	const line = `GATE_UNIT_WORKERS=${word}`;
+	return scriptsHolding("gate-lanes.sh", UNIT_WORD, line, from);
+}
 
 /** pnpm's stand-in, which runs test:host's. */
 const PNPM = join(import.meta.dirname, "..", "gate-lanes-pnpm.sh");

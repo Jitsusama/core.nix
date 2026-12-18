@@ -16,6 +16,8 @@ following a link, one file to a part, each a module of it:
   something, where it tells of the copies' folder itself, and a
   minute after they were read. With no watch hearing the folder
   nothing is kept, and each ask lists the disk.
-- `retimed.rs`: a file's stamp at another's times, which a file
-  given a new time and nothing else is found at after, so whoever
-  gave it the time needn't open it to know what it holds.
+- `retimed.rs`: a file given a new time and nothing else. It is
+  given both its times, which the system tells a watch of by a word
+  it says of no write, and is found after at its stamp at another's
+  times, so neither whoever gave it the time nor whoever watches it
+  need open it to know what it holds.

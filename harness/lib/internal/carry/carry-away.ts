@@ -325,7 +325,9 @@ async function carryAll(
 	}
 	const log = carrying.tellsFirst ? await logged() : early;
 	const handed = trees.flatMap((one) =>
-		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
+		one.kind === "carried"
+			? [handedAs(one.tree, one.path, home, start, carrying.placed)]
+			: [],
 	);
 	// Only a tree that went is passed over unsaid where it lies in the
 	// scratch: one this carry left there is named as staying.

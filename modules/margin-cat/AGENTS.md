@@ -1411,7 +1411,7 @@ it, and her yarn lying where it comes to lie fades.
   back leave it lying"
 - Held by `margin-cat-letters.qml`: "so the puppy sat by his bag keeps his place whatever she
   does"
-- Held by `margin-cat-letters.qml`: "the puppy's visit at play waits while he's by his mail,
+- Held by `margin-cat-scenes.qml`: "the puppy's visit at play waits while he's by his mail,
   since there is one puppy"
 - Held by `margin-cat-games.qml`: "so nothing it plays with lands on a letter: its yarn comes
   from the other side"
@@ -1562,9 +1562,8 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-At 19:24Z: "the bag on his back doesn't look great". A canvas bag now, across his
-back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
-like shit". Drawn over him now, whole.
+At 19:24Z: "the bag on his back doesn't look great". At 16:33Z: "he holds a letter
+smaller than the ones that are put down which looks like shit".
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1604,6 +1603,7 @@ in so many ways, timing, sizing, animation quality. Even his bag changes sizes w
 or off him."
 
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
+- Held by `margin-cat-pets.qml`: "his bag is whole where it lies"
 - Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
 - Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
 - Held by `margin-cat-pets.qml`: "at a gallop every drawing moves all of him"

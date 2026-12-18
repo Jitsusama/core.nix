@@ -11,17 +11,33 @@
  *
  * It writes only on the spot, since it needs pi's preparation of the
  * compaction, and declines only when there is no model to write with.
+ *
+ * It is the summariser of every session on a model the conversation
+ * provider can't ask, so the summary of such a session that may be
+ * moved up is asked through its focus to name the kind its work has
+ * been, and that kind is said once the compaction lands (see
+ * `kind.ts`).
  */
 
 import { compact, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { PI_PROVIDER_ID } from "../../lib/compaction/chain.ts";
+import { focusNamingKind } from "../../lib/compaction/pi-kind.ts";
 import {
 	type CompactionProvider,
 	combinedFocus,
 } from "../../lib/compaction/provider.ts";
+import { kindReadOfPi, kindsToNameOfPi, sayKindOf } from "./kind.ts";
 
 /** Asked after every other provider unless the chain says otherwise. */
 const PI_PRECEDENCE = 1000;
+
+/**
+ * Why a summary asked for its kind is refused where the line was all
+ * a part of it held: the stretch that part stood for would be in no
+ * checkpoint.
+ */
+export const KIND_LINE_ALONE =
+	"the summary, or a part of it, was its kind line alone";
 
 /** pi prices models in dollars per million tokens. */
 const TOKENS_PER_PRICE_UNIT = 1_000_000;
@@ -40,6 +56,9 @@ function presentHeaders(
 
 /** A compaction with pi's summariser. */
 export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
+	pi.on("session_compact", async (event, ctx) => {
+		await sayKindOf(pi.events, ctx, event.compactionEntry, PI_PROVIDER_ID);
+	});
 	return {
 		id: PI_PROVIDER_ID,
 		precedence: PI_PRECEDENCE,
@@ -72,6 +91,8 @@ export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
 				if (!auth.ok || !auth.apiKey) {
 					return { ok: false, reason: "no credentials for the model" };
 				}
+				const focus = combinedFocus(request.focus);
+				const kinds = kindsToNameOfPi(request.branch, model);
 				// The host appends the file lists itself, as it does for
 				// every provider, so pi is handed none to append.
 				const result = await compact(
@@ -82,7 +103,7 @@ export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
 					model,
 					auth.apiKey,
 					presentHeaders(auth.headers),
-					combinedFocus(request.focus),
+					kinds === undefined ? focus : focusNamingKind(focus, kinds),
 					signal,
 					pi.getThinkingLevel(),
 					undefined,
@@ -91,7 +112,20 @@ export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
 					undefined,
 					ctx.sessionManager.getSessionId(),
 				);
-				return { ok: true, text: result.summary, usage: result.usage };
+				const { usage } = result;
+				if (kinds === undefined) {
+					return { ok: true, text: result.summary, usage };
+				}
+				const { summary, kind } = kindReadOfPi(result.summary, preparation);
+				// A reason of its own, so the compactions the ask itself cost
+				// a second writing can be counted apart from an empty reply.
+				if (!summary) return { ok: false, reason: KIND_LINE_ALONE };
+				return {
+					ok: true,
+					text: summary,
+					usage,
+					...(kind !== undefined ? { details: { kind } } : {}),
+				};
 			} catch (error) {
 				return {
 					ok: false,

@@ -65,6 +65,14 @@
 //! - `asks_left.rs`: a session that runs here asks the machine it
 //!   was carried from, through this node, to let go the trees its
 //!   carry left there.
+//! - `asks_landed.rs`: the scratch a carry left on another machine,
+//!   asked taken by this node at the minute's look once the
+//!   session it brought here says its arrival was laid whole, with
+//!   what the node keeps in memory of having asked.
+//! - `settle_landed.rs`: that ask answered on the machine left: the
+//!   scratch taken by `pi-carry`, run as a session's account runs,
+//!   only for the machine this node's own record says the session
+//!   left for.
 //! - `lays_ahead.rs`: a pass ahead of a session that runs here,
 //!   asked laid on the machine it will land on through this node,
 //!   or its landing there dropped.
@@ -75,10 +83,34 @@
 //! - `fixed_word.rs`: a fixed word of `pi-carry` run here for
 //!   another machine's node, as a session's account and in its
 //!   fence.
+//! - `ahead_kept.rs`: the passes ahead this node laid here, kept in
+//!   a book of its own until each one's session arrives or its
+//!   landing is dropped.
+//! - `ahead_unfollowed.rs`: a pass ahead no ask named for a day and
+//!   no session arrived in, taken away once the next ask on this
+//!   machine is answered.
+//! - `ahead_weighed.rs`: the disk read before a pass ahead is laid,
+//!   and the lay refused where one part more would take it past the
+//!   line its keeper holds it under.
+//! - `ahead_let_go.rs`: a hypha held here for a pass ahead alone,
+//!   let go once the pass is dropped.
+//! - `claim_ended.rs`: the end of a claim, once a carry of a parked
+//!   session went through: its presence here let go, its unread
+//!   steers sent on, and its hold ended by the program that settles
+//!   the carry.
 
+mod ahead_kept;
+mod ahead_let_go;
+mod ahead_unfollowed;
+mod ahead_weighed;
 mod arrival_said;
+pub(super) mod asks_landed;
 mod asks_left;
 mod back;
+// Built for its cases alone: a carry of a parked session is what
+// asks it, and nothing in the node carries one.
+#[cfg(test)]
+mod claim_ended;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
@@ -97,6 +129,7 @@ mod owed_home;
 mod own_failed;
 pub(super) mod paced;
 mod settle_asked;
+mod settle_landed;
 mod shared_from;
 mod stopped;
 mod sworn_beside;

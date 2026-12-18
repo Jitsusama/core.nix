@@ -10,9 +10,10 @@
 //! options every command takes. What a command's help says at length
 //! stands under its options, every word as it is where the command is
 //! declared. At a terminal a help is set to its width, eighty cells at
-//! most; into a pipe it keeps to sixty. The cases are
-//! `tests/helped.rs`'s, which run the command at a terminal and through
-//! a pipe.
+//! most; into a pipe it keeps to sixty. A help asked as a program
+//! reads one is answered with the command's record instead
+//! (`helped_json.rs`). The cases are `tests/helped.rs`'s, which run
+//! the command at a terminal and through a pipe.
 
 use std::fmt::Write as _;
 use std::io::{self, Write as _};
@@ -23,7 +24,11 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser as _};
 use terminal_kit::layout::wrapped;
 use terminal_kit::{Colour, Environment, Ink, Pen};
 
-use super::{Action, HELP_WIDTH, tabled};
+use super::{Action, helped_json, tabled};
+
+/// The widest a line of any command's help is drawn, so it reads in a
+/// narrow pane.
+pub(super) const HELP_WIDTH: usize = 60;
 
 /// Each heading and the commands set under it, both in the order they
 /// are drawn: what a person asks most comes first, and what a machine
@@ -100,6 +105,15 @@ const HEADINGS: &[(&str, &[&str])] = &[
     ("The node", &["node", "link", "ssh"]),
 ];
 
+/// Where the root's help lists the command `name` among those
+/// [`HEADINGS`] names, and past them all where it names it under none.
+pub(super) fn listed_at(name: &str) -> usize {
+    let mut named = HEADINGS.iter().flat_map(|(_, under)| under.iter());
+    named
+        .position(|listed| *listed == name)
+        .unwrap_or(usize::MAX)
+}
+
 /// The heading over each command [`HEADINGS`] names under none, so a
 /// command added to the program and not yet to that list is in its help
 /// all the same.
@@ -127,13 +141,26 @@ const AS_CLAP_HAS_IT: &str =
 /// them builds every command, which such a line would pay for and
 /// never see. A line that names a group and none of its commands is
 /// answered with the group's help, so it is read again with that help
-/// laid.
+/// laid. A line that may ask for help and asks for JSON is read first
+/// with those words set aside and each command's record laid as its
+/// help: where that is a help asked, its record is the answer, and
+/// any other line is read whole, as it would be without them.
 pub(super) fn asked() -> Result<super::Command, clap::Error> {
-    use clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand as HelpForNone;
+    use clap::error::ErrorKind::{
+        DisplayHelp, DisplayHelpOnMissingArgumentOrSubcommand as HelpForNone,
+    };
     if !may_be_asked() {
         match super::Command::try_parse() {
             Err(error) if error.kind() == HelpForNone => {}
             read => return read,
+        }
+    }
+    if let Some(words) = helped_json::less_its_form(std::env::args_os()) {
+        let mut records = helped_json::laid(super::Command::command());
+        if let Err(record) = records.try_get_matches_from_mut(words)
+            && record.kind() == DisplayHelp
+        {
+            return Err(record);
         }
     }
     let mut command = every_help_laid(super::Command::command());

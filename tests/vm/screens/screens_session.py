@@ -92,6 +92,28 @@ class Screens:
         )
         return f"su - {self.account} -c " + shlex.quote(f"{surroundings} {command}")
 
+    def watches_the_seat(self, name: str) -> None:
+        """Start a watcher of the seat by that name, and wait until niri tells it the seat is idle.
+
+        A swayidle of its own, which waits two seconds with no input before it's told, far
+        under the session's own waits.
+        """
+        marks = f"/run/user/1000/{name}"
+        self.machine.succeed(
+            self.in_niri(
+                f"rm -f {marks}-idle {marks}-resumed"
+                f" && systemd-run --user --collect --unit={name}"
+                f" swayidle timeout 2 'touch {marks}-idle' resume 'touch {marks}-resumed'"
+            )
+        )
+        self.machine.wait_until_succeeds(f"test -e {marks}-idle", timeout=dt.timedelta(seconds=30))
+
+    def seat_resumed(self, name: str) -> bool:
+        """Say whether niri told that watcher the seat resumed, and stop it."""
+        resumed, _ = self.machine.execute(f"test -e /run/user/1000/{name}-resumed")
+        self.machine.execute(self.in_niri(f"systemctl --user stop {name}"))
+        return resumed == 0
+
     def surfaces(self) -> set[str]:
         """Give the shell's surfaces niri holds now, by namespace."""
         held = json.loads(self.machine.succeed(self.in_niri("niri msg --json layers")))
@@ -614,7 +636,12 @@ def back(gone: Screens) -> Screens:
 
 @pytest.fixture(scope="module")
 def switched(back: Screens) -> Screens:
-    """Give the machine once the console has been switched away and back."""
+    """Give the machine once the console has been switched away and back, the seat idle.
+
+    A watcher told the seat is idle before the switch listens through it, for the test to ask
+    whether niri told it the seat resumed.
+    """
+    back.watches_the_seat("console-switch-watch")
     console = back.machine.succeed("cat /sys/class/tty/tty0/active").strip().removeprefix("tty")
     back.machine.succeed(f"chvt 2 && sleep 2 && chvt {console}")
     return back

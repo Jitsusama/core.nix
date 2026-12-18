@@ -612,9 +612,9 @@ pub(super) struct Sensing {
     /// here held as strictly as a fence, by the unit as written: the
     /// loosest such fence, that machine's name and when it last said so.
     shut_by_maker: Mutex<BTreeMap<String, Shut>>,
-    /// Each unit a cell was refused at the last gathering as its
-    /// maker shut it, with the strictest fence of those refused it.
-    refused_last: Mutex<BTreeMap<String, Kind>>,
+    /// Each unit named as refused to a cell as its maker shut it, at
+    /// the last gathering or with its cell away since.
+    refused_last: Mutex<BTreeMap<String, let_go::Named>>,
     /// Told as the machine that made this one says again that a unit kept
     /// as shut is shut, or as one a cell is refused is let go, so when
     /// each is asked of again is read anew ([`Self::shut_said_again`]).
@@ -971,8 +971,8 @@ impl Sensing {
     /// forgets only one no cell is refused; one said again is kept as said
     /// now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
-    /// as cells sense it. What the tray held of one newly kept is let
-    /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
+    /// as cells sense it. What the tray held of one newly kept lies
+    /// unsensed ([`Tray::lay_shut`]): it is no newer than the word.
     pub(super) fn shut_by_maker(
         &self,
         maker: &str,
@@ -1009,21 +1009,20 @@ impl Sensing {
         if again {
             self.shut_said.notify_one();
         }
-        self.tray.let_go_of_shut(&newly);
+        self.tray.lay_shut(&newly);
         moved
     }
 
-    /// `cells` with each sense refused whose unit the machine that
-    /// made this one says is shut to a cell held as strictly as its cell is
-    /// ([`Self::shut_by_maker`]), saying that machine and the fence. Its
-    /// cell is told that a looser cell may sense it there, and nothing of
-    /// any other unit. A unit a cell senses that it didn't at the last
-    /// gathering is let go of first ([`let_go::let_go`]), so it is asked of
-    /// that machine again, as often as cells here come to sense it, and a
-    /// cell refused it then is refused it still. Anew is the gathering's
-    /// word, not the cell's ask: a sense said all along is new where the
-    /// last gathering took it from no cell, as where it found none sensing
-    /// or no unit open.
+    /// `cells` with each sense refused whose unit the machine that made this
+    /// one says is shut to a cell held as strictly as its cell is
+    /// ([`Self::shut_by_maker`]), saying that machine and the fence. Its cell
+    /// is told that a looser cell may sense it there, and nothing of any other
+    /// unit. A unit a cell senses that it didn't at the last gathering is let
+    /// go of first ([`let_go::let_go`]), so it is asked of that machine again,
+    /// as often as cells here come to sense it, and a cell refused it, there or
+    /// away since ([`let_go::Named`]), is refused it still. Anew is the
+    /// gathering's word, not the cell's ask: a sense said all along is new where the
+    /// last gathering took it from no cell, as where it found none sensing or no unit open.
     fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
         let sensed: BTreeSet<(String, String)> = cells
             .iter()
@@ -1088,9 +1087,9 @@ impl Sensing {
         }
     }
 
-    /// Each unit a cell here was refused at the last gathering as the
+    /// Each unit named as refused to a cell here as the
     /// machine that made this one said it is shut
-    /// ([`Self::refused_by_maker`]), where it last said so
+    /// ([`Self::refused_last`]), where it last said so
     /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
     /// ([`shut_due`]), or it was let go since, with the strictest fence of
     /// the cells refused it: that machine is asked of each again, so
@@ -4664,25 +4663,20 @@ mod tests {
         assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
         shared.gather_senses_once(&open).await;
         assert_eq!(covered(&shared.sensing), [""; 0], "kept, it is refused");
+        let asked = || shared.sensing.asked_of_maker().remove("changes");
         senses(&[]);
         shared.gather_senses_once(&open).await;
         senses(&[TERN]);
         shared.gather_senses_once(&open).await;
-        assert_eq!(
-            covered(&shared.sensing),
-            wanted,
-            "a cell sensing it again after a gathering where none sensed lets it go"
-        );
-        assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
-        shared.gather_senses_once(&open).await;
-        assert_eq!(covered(&shared.sensing), [""; 0], "kept again");
+        assert_eq!(covered(&shared.sensing), [""; 0], "back, it is refused");
+        let units = asked().map(|to| to.units);
+        assert_eq!(units, Some(shut.to_vec()), "and its maker asked at once");
+        assert!(!shared.sensing.shut_by_maker("osprey", &shut, &loose));
         shared.gather_senses_once(&Open::shut()).await;
         shared.gather_senses_once(&open).await;
-        assert_eq!(
-            covered(&shared.sensing),
-            wanted,
-            "as does one after a gathering where no unit was open"
-        );
+        assert_eq!(covered(&shared.sensing), [""; 0], "as after none was open");
+        let units = asked().map(|to| to.units);
+        assert_eq!(units, Some(shut.to_vec()), "its maker asked of it again");
     }
 
     /// Holds, as the node's own, a receptor of each of `sources` that
@@ -5781,6 +5775,12 @@ mod tests {
 
     #[test]
     fn a_unit_shut_again_after_its_maker_let_it_go_is_kept_once_and_shuts_no_other() {
+        let clock = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .expect("a clock that stands");
+        let _held = clock.enter();
         let sensing = Sensing::at(None);
         let (twelve, three) = (format!("{TERN}/12"), format!("{TERN}/3"));
         let one = || {
@@ -5818,11 +5818,8 @@ mod tests {
             refused_by(&sensing, BTreeMap::new()).is_empty(),
             "a gathering that found no cell sensing, so none is refused it"
         );
-        assert_eq!(
-            sensing.let_go_of_maker("osprey"),
-            1,
-            "its maker answering again lets go of it"
-        );
+        clock.block_on(tokio::time::advance(let_go::HOUR));
+        assert_eq!(sensing.let_go_of_maker("osprey"), 1, "an hour on, let go");
         assert!(
             sensing.shut_by_maker("osprey", &shut, &fences),
             "shut again, it is kept again"

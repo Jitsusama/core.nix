@@ -1940,7 +1940,7 @@ describe("saying what it wants of the person", () => {
 		expect(saidOf(pi.wants).at(-1)).toEqual(["question", null]);
 	});
 
-	it("says no question from a Waiting: line, and takes back an earlier one", async () => {
+	it("says no question from a Waiting: line, and leaves an earlier one standing", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
@@ -1949,10 +1949,7 @@ describe("saying what it wants of the person", () => {
 			"Waiting: 09:00, then ask WCJQSG whether B opens or waits?",
 		);
 
-		expect(saidOf(pi.wants)).toEqual([
-			["question", "say which of the two."],
-			["question", null],
-		]);
+		expect(saidOf(pi.wants)).toEqual([["question", "say which of the two."]]);
 	});
 
 	// On 9 December a seat's question was answered through a peer; its
@@ -2085,7 +2082,7 @@ describe("saying what it wants of the person", () => {
 		]);
 	});
 
-	for (const ending of ["Waiting: #12 merging.", "Done: merged it."]) {
+	for (const ending of ["Waiting: no longer asked", "Done: no longer asked"]) {
 		it(`takes back a question when a run away ends "${ending}"`, async () => {
 			const pi = activate();
 			await pi.fire("session_start");

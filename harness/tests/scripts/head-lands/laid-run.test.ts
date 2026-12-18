@@ -10,7 +10,7 @@
  * was told and ends as the case says.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
@@ -23,6 +23,17 @@ import "./gate-stand-in.sh";
 import "./net-stand-in.sh";
 import { program } from "../support/gate-there.ts";
 import { keptGone, pushed, read, SLOW } from "../support/hgate-run.ts";
+import {
+	JOIN,
+	LISTS,
+	LISTS_ON_MAIN,
+	listed,
+	says,
+	scriptOf,
+	WAITS_RED,
+	WAITS_SAID,
+	withRipgrep,
+} from "./support/listed.ts";
 import { bash, PACKAGE, type Road, RUN, withRoad } from "./support/road.ts";
 
 afterEach(keptGone);
@@ -71,9 +82,12 @@ const lands = (on: Road, name: string): string =>
 
 const MINE = { [`${PACKAGE}/mine.txt`]: "a change\n" };
 
-/** A machine whose main holds the gate's stand-in, and the tools' on its path. */
-async function machine() {
-	const on = await withRoad({ [`${PACKAGE}/scripts/hgate-run.sh`]: GATE });
+/** A machine whose main holds the gate's stand-in and `more`, and the tools' on its path. */
+async function machine(more: Record<string, string> = {}) {
+	const on = await withRoad({
+		[`${PACKAGE}/scripts/hgate-run.sh`]: GATE,
+		...more,
+	});
 	program(on.bin, "nix", NIX);
 	program(on.bin, "nix-offload", tool("nix-offload"));
 	program(on.bin, "merge-net", NET);
@@ -184,6 +198,117 @@ describe("a head's one run", SLOW, () => {
 		expect(done.first).toMatch(/^NOT RUN: HEAD_SHA is 'abc'/);
 		expect(done.code).toBe(1);
 		expect(done.gates).toEqual([]);
+	});
+});
+
+describe("a run reading the waiting lists before a lane begins", SLOW, () => {
+	/** A machine whose main holds the program that reads the lists, the rules and their lists. */
+	async function listing(more: Record<string, string> = {}) {
+		const on = await machine({
+			[LISTS_ON_MAIN]: readFileSync(LISTS, "utf8"),
+			...listed(),
+			...more,
+		});
+		withRipgrep(on.bin);
+		return on;
+	}
+
+	it("ends RED before a gate, a check or an ask where the head leaves a list off, each count in its first line", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			...says("stands-alone-waits", WAITS_SAID),
+		});
+		const main = await git(on.checkout, "rev-parse", "origin/main");
+		const done = await ran(on, head);
+		const counts = WAITS_RED.map(
+			(line, at) => `(${at + 1}) ${line.replace("lists: red: ", "")}`,
+		).join("; ");
+		expect(done.first).toBe(
+			`RED: the head leaves 4 count(s) of the repository's waiting lists other than what git makes of origin's main ${main} and the head counts, read before a lane began: ${counts}. Write each as its line says, push and lay a run at that head`,
+		);
+		expect(done.code).toBe(1);
+		expect(done.gates).toEqual([]);
+		expect(done.checks).toEqual([]);
+		expect(done.asked).toEqual([]);
+		expect(done.said).toMatch(
+			/^lists rc=1 in \d+ s, said \S+\nlists refused the head before a lane began: \(1\) /m,
+		);
+		// The rule's own words and each line come back with the result.
+		expect(done.result).toContain("-- the end of out/lists.log\n");
+		expect(done.result).toContain(`${WAITS_RED[3]}\n`);
+		expect(
+			existsSync(join(on.run, "lists")),
+			"the trees it laid are gone",
+		).toBe(false);
+	});
+
+	it("goes on to its lanes where the lists hold, the program being main's own", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[LISTS_ON_MAIN]:
+				"#!/bin/sh\necho 'lists: red: the head says so'\nexit 1\n",
+		});
+		const done = await ran(on, head);
+		expect(done.first).toMatch(/^GREEN/);
+		expect(done.steps).toMatch(/^lists rc=0 in \d+ s, said /m);
+		expect(done.steps).not.toContain("lists unread");
+		expect(read(join(on.run, "out", "lists.log"))).toContain(
+			`lists: stands-alone-waits holds at ${JOIN}\n`,
+		);
+		expect(done.gates).toHaveLength(1);
+	});
+
+	it("says a list it couldn't read in its steps, and goes on to its lanes", async () => {
+		const moved = scriptOf("stands-alone-holds");
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[moved]: "#!/bin/sh\nexit 1\n",
+		});
+		const done = await ran(on, head);
+		expect(done.first).toMatch(/^GREEN/);
+		expect(done.said).toContain(
+			`\nlists unread: stands-alone-holds wasn't read at ${JOIN}, since the head moves ${moved}, and only main's own copy of a rule is run here; the run's end judges it as it did, said `,
+		);
+		expect(done.gates).toHaveLength(1);
+	});
+
+	it("goes on where main holds no program to read them by, saying so", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const main = await git(on.checkout, "rev-parse", "origin/main");
+		const done = await ran(on, head);
+		expect(done.first).toMatch(/^GREEN/);
+		expect(done.steps).toContain(
+			`lists unread: origin's main ${main} holds no ${LISTS_ON_MAIN}, so the run's end judges the waiting lists as it did, said `,
+		);
+	});
+
+	it.each([
+		["ends 1 and names no count", "echo 'it broke'\nexit 1\n", 1],
+		["ends as no reading of a list does", "exit 64\n", 64],
+	])(
+		"goes on where the program %s, which is no word on the head",
+		async (_how, text, code) => {
+			const on = await machine({ [LISTS_ON_MAIN]: `#!/bin/sh\n${text}` });
+			const head = await pushed(on, MINE);
+			const done = await ran(on, head);
+			expect(done.first).toMatch(/^GREEN/);
+			expect(done.steps).toContain(
+				`lists unread: main's waiting-lists.sh ended ${code} with no count named, which is no word on the head, so the run's end judges the waiting lists as it did, said `,
+			);
+			expect(done.gates).toHaveLength(1);
+		},
+	);
+
+	it("reads no list of a head origin's branch isn't at, which is refused in its own words", async () => {
+		const on = await listing();
+		await pushed(on, MINE);
+		const done = await ran(on, "0".repeat(40));
+		expect(done.first).toMatch(/^RED: origin's work isn't at 0{40}/);
+		expect(done.steps).not.toContain("lists ");
 	});
 });
 

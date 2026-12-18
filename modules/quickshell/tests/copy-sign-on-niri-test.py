@@ -16,11 +16,14 @@ sign (modules/quickshell/CopySignLine.qml) without taking the keys, begin its fo
 the frame niri shows of it rather than the one Qt hands over, and take it away by those four
 seconds and not by its cap. A copy asked while a sign shows takes its line and is seen at a
 frame of its own, from which its own four seconds run, and neither is said in the journal to
-have gone unseen. How Moment's timer keeps its time is held in Qt's engine
-(modules/quickshell/tests/meter-moment.qml); here a sign is only refused for going sooner
-than its four seconds, judged from before its copy was asked until after it was read as gone,
-which a busy builder lengthens and never shortens. What the shell does with each ask, and
-what drops one, is held offscreen (modules/quickshell/tests/copy-sign.qml).
+have gone unseen. That a frame begun before the copy never counts as its own is held by
+nothing here, since no ask can be timed inside one frame; offscreen only the comparison of
+two frames' numbers is, never the numbers the window hands it. How Moment's timer keeps its
+time is held in Qt's engine (modules/quickshell/tests/meter-moment.qml); here a sign is only
+refused for going sooner than its four seconds, judged from before its copy was asked until
+after it was read as gone, which a busy builder lengthens and never shortens. What the shell
+does with each ask, and what drops one, is held offscreen
+(modules/quickshell/tests/copy-sign.qml).
 """
 
 from __future__ import annotations
@@ -56,6 +59,9 @@ STAYS = 3.9
 APART = 2.0
 # How many signs the second case asks for, each seen at a frame of its own.
 SIGNS = 2
+# How many times the second case asks its two copies, where a builder took so long over the
+# second ask that the first sign had gone by itself and nothing was replaced.
+TRIES = 3
 # The address the ask is made with, which no session here goes by.
 ASKER = "A1B2C3"
 
@@ -151,7 +157,10 @@ def stayed_its_moment(listening: Listening, stayed: float) -> None:
     assert SWAPPED not in said, f"its moment began at Qt's frame, not niri's: {told}"
     assert PRESENTED in said, f"niri never showed the sign: {told}"
     assert GONE in said, f"the sign never went: {told}"
-    assert CAPPED not in said, f"the sign was spent by its cap, not its moment: {told}"
+    assert CAPPED not in said, (
+        f"the sign was spent by its cap, not its moment, so no frame of it was said shown in"
+        f" its ten seconds, which a builder that draws nothing that long does too: {told}"
+    )
     assert said[-2:] == [LASTED, GONE], f"the sign went without its moment spending it: {told}"
     assert stayed >= STAYS, (
         f"the sign went {stayed:.2f} s at most after its copy was asked, sooner than its four"
@@ -177,22 +186,32 @@ def test_a_copy_asked_from_no_environment_is_signed_for_its_moment(shell: Shell)
 def test_a_copy_asked_while_a_sign_shows_stays_a_moment_of_its_own(shell: Shell) -> None:
     """Ask twice, two seconds apart, and see the second seen at its own frame and stay from it.
 
-    On a builder so slow that the first sign has gone before the second ask is made, the
-    second is a sign of its own, held to the same.
+    A builder that takes past the first sign's four seconds over the second ask leaves two
+    signs, each gone by itself, and nothing replaced: the two are asked again, and a builder
+    that does so every time fails the case rather than passing it unjudged.
     """
-    listening = Listening(shell)
-    signed(shell)
-    listening.until(PRESENTED, 1)
-    time.sleep(APART)
-    asked = time.monotonic()
-    signed(shell, "40")
-    listening.until(PRESENTED, SIGNS)
-    assert listening.came.count(PRESENTED) == SIGNS, (
-        f"the copy that took the sign's line was never seen at a frame of its own:"
-        f" {listening.told()}"
-    )
-    went = listening.until(GONE, listening.came.count(GONE) + 1)
-    stayed_its_moment(listening, went - asked)
+    for _ in range(TRIES):
+        listening = Listening(shell)
+        signed(shell)
+        listening.until(PRESENTED, 1)
+        time.sleep(APART)
+        asked = time.monotonic()
+        signed(shell, "40")
+        listening.until(PRESENTED, SIGNS)
+        assert listening.came.count(PRESENTED) == SIGNS, (
+            f"the copy that took the sign's line was never seen at a frame of its own:"
+            f" {listening.told()}"
+        )
+        went = listening.until(GONE, listening.came.count(GONE) + 1)
+        stayed_its_moment(listening, went - asked)
+        if listening.came.count(GONE) == 1:
+            break
+    else:
+        failed = (
+            f"the first sign had gone before the second copy was asked, {TRIES} times running,"
+            f" so no sign was replaced and the case judged nothing: {listening.told()}"
+        )
+        raise AssertionError(failed)
     journal = shell.log.read_text(errors="replace")
     assert f'clipboard: showed that "{ASKER}" copied 40 bytes' in journal, (
         f"the journal doesn't say the second sign was shown: {shell.tail()}"

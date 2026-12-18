@@ -396,6 +396,12 @@ export interface MeshState {
 	readonly takenUnowned: TakenCall[];
 	/** Background jobs judged by their whole command to only wait, by call. */
 	readonly waitingCalls: Map<string, string>;
+	/**
+	 * The claims of the background jobs judged by their whole command to
+	 * only wait and ask the session's own carry, by call
+	 * (leases/own-ask.ts).
+	 */
+	readonly askingCalls: Map<string, string>;
 	readonly leasing: ReturnType<typeof createLeasing>;
 	readonly answered: Set<string>;
 	readonly left: Map<string, Left>;

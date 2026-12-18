@@ -131,6 +131,10 @@ in
     Install.WantedBy = [ "sockets.target" ];
   };
 
+  # noise-cancelled on the path, to be typed in a terminal. Its package holds
+  # the crate's other programs too, which their modules put there the same.
+  config.home.packages = [ dictation ];
+
   config.systemd.user.services.noise-cancelled-trial = {
     Unit = {
       Description = "Records, cleans and plays back the launcher's Choose by Ear";

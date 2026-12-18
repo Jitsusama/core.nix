@@ -123,6 +123,14 @@
   # or a file's whole path as words; never a name alone, which would be
   # read from the folder of whoever runs the provider.
   roomBar ? null,
+  # The program each make starts once its machine stands, as `PROGRAM
+  # PLACE ZONE ID`, in a user unit of its own with the provider's
+  # project, account and token program (provider.sh's `after_make`):
+  # for what only a hand holding the cloud's account can lay on a
+  # machine once it has booted, as its pool's signing key wrapped to its
+  # own TPM. A package with a main program, or none, which starts
+  # nothing.
+  afterMake ? null,
   # Files every machine made here is given as keys of its metadata,
   # each key's value the file's words, passed at its make beside the
   # link's keys and the startup script (provider.sh's
@@ -284,6 +292,7 @@ let
     # is root's on every machine it makes, as a tunnel's program is what
     # ssh runs to reach one.
     GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
+    GCP_PROVIDER_AFTER_MAKE = if afterMake == null then "" else lib.getExe afterMake;
     GCP_PROVIDER_METADATA_FILES = lib.concatStringsSep "," (
       lib.mapAttrsToList (key: file: "${key}=${file}") metadataFiles
     );

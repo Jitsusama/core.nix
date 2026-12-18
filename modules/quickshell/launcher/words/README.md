@@ -17,4 +17,9 @@ vocabulary the shell and the daemons read, as `words.json`. A new place's
 file is named there too. `each-places-words-are-a-file-of-their-own` fails
 on a thing whose words sit in another place's file.
 
+No commit holds `words.json`. A crate whose tests read it has it put beside
+the launcher's files by its package (`postUnpack`), and red-here makes it in
+its clone, as [its list][made] says, so the crate's changed lines are tried.
+
+[made]: ../../../../tools/red-here/made.txt
 [words]: ../words.nix

@@ -9,6 +9,7 @@
 //! node proves asks for the surface it names, in words and for no
 //! cell.
 
+use super::super::sprout_said::surface::the_portals::{PROVED, portal_asks};
 use super::super::sprout_said::surface::{UNIT, grouped, handed, skiff_proving};
 use super::steered::{PI, skiff_listening};
 use super::*;
@@ -523,6 +524,35 @@ async fn a_sprout_says_a_surfaces_words_were_typed_only_as_the_program_proved_to
     std::os::unix::fs::symlink(another, runs).expect("its program is named");
     let answer = sprouted(&skiff, typed_at("launcher")).await;
     refused(&answer, TYPED_UNREAD, "of another program in that unit");
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}
+
+// The portal is proved by less than the program a machine declares
+// as proving its surfaces: it runs in no unit of its own. So the
+// node takes its word of the surface and not that a start's words
+// were typed there: such a sprout is refused whole, as any the
+// node can't see typed, though its log says the surface proved.
+#[tokio::test]
+async fn a_sprout_the_portal_says_was_typed_is_refused_though_its_surface_is_proved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    portal_asks(&dir);
+    let typed = json!({"surface": "portal", "typed_here": true});
+    let answer = sprouted(&skiff, sprout_saying(&dir, &typed)).await;
+    assert_eq!(
+        answer.pointer("/Refused/why").or_else(|| answer.get("Err")),
+        Some(&json!(TYPED_UNREAD)),
+        "wanted a sprout the portal says was typed refused: {answer}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is asked by the surface"),
+        [format!("a sprout {PROVED}")],
+        "wanted its surface said proved all the same"
+    );
     assert!(
         !dir.join("given").exists(),
         "wanted no holder started for a sprout refused"

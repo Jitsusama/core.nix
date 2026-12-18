@@ -6,7 +6,7 @@
 # three keys alone. It can't reach the network, a home or another device.
 { pkgs, ... }:
 let
-  dictation = pkgs.callPackage ./package.nix { };
+  dictation = pkgs.callPackage ./service/package.nix { };
 in
 {
   users.users.dictation-chord = {

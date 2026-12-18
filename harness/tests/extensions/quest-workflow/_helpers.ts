@@ -1,10 +1,10 @@
 /**
  * Shared helpers for quest-workflow tests: a defensive
  * env-isolation guard, two that narrow a result, one that
- * reads a quest's Journey, the context a verb runs in, one
+ * reads a quest's Journey, the contexts a verb runs in, one
  * that frees a quest's tip of the session that made it, and a
  * folder made anew for each case with the stand-in nodes it
- * starts.
+ * starts, which a suite may have stand as the account's home.
  *
  * The workflow no longer reads `QUEST_WORKFLOW_ROOT` (the
  * quests root comes from the package config, and tests pass
@@ -29,6 +29,18 @@ export function fakeCtx(cwd: string, sessionId = "sess-1") {
 	return {
 		cwd,
 		sessionManager: { getSessionId: () => sessionId },
+	} as unknown as Parameters<typeof handle>[2];
+}
+
+/** The context a verb runs in: a session at `cwd` whose log is kept. */
+export function recordedCtx(cwd: string, sessionId = "sess-1") {
+	return {
+		cwd,
+		sessionManager: {
+			getSessionId: () => sessionId,
+			isPersisted: () => true,
+			getEntries: () => [],
+		},
 	} as unknown as Parameters<typeof handle>[2];
 }
 
@@ -89,6 +101,20 @@ export function caseFolder(prefix: string) {
 				},
 			}) as unknown as Parameters<typeof handle>[2],
 	};
+}
+
+/**
+ * A folder made anew for each case of the suite this is called in, as
+ * `caseFolder` makes one, standing as the account's home while the case
+ * runs, so a case reads the sessions and settings it wrote there and
+ * none of the account's that runs it.
+ */
+export function homeFolder(prefix: string) {
+	const folder = caseFolder(prefix);
+	beforeEach(() => {
+		vi.stubEnv("HOME", folder.root);
+	});
+	return folder;
 }
 
 const VAR = "QUEST_WORKFLOW_ROOT";

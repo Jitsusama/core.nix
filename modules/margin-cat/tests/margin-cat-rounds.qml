@@ -541,18 +541,30 @@ QtObject {
             [Ledge.beats(one), Math.round(one.ends), one.steps.some(step => step.rest),
                 rose.way.every(on => on.x === Mail.OVER && on.facing === -1),
                 rose.way[rose.way.length - 1].y, one.done],
-            [["packs", "sweeps", "loads", "goes"], 2450, false, true, 32,
+            [["packs", "sweeps", "loads", "goes"], 2150, false, true, 32,
                 Object.assign(Mail.bare(), { seen: 1 })]);
-        expect("he hurries to his bag at his trot, no drawing under 50 ms, and nothing jumps",
-            [trots.map(frames).join(""), trots.every((on, step) => step === 0
-                || Math.abs(on.stands.puppy.x - trots[step - 1].stands.puppy.x) <= Trots.STEP),
+        // Each stride's drawing, however many pixels it's shown over, and its frames.
+        const strides = trots.reduce((all, on) => {
+            const last = all[all.length - 1];
+            return last && last[0] === on.stands.puppy.pose
+                ? all.slice(0, -1).concat([[last[0], last[1] + frames(on)]])
+                : all.concat([[on.stands.puppy.pose, frames(on)]]);
+        }, []);
+        // Two pixels each three frames, it was 56 frames for these 30 pixels, a quarter
+        // of her walk's pace (E6N55C, 2026-12-18: "slower than she is for no reason a
+        // dog has").
+        expect("he hurries to his bag at his trot, a pixel a frame between its first two "
+            + "steps and its last two, no stride's drawing under 50 ms, and nothing jumps",
+            [trots.map(frames).join(""), strides.map(one => one[1]).join(""),
+                trots.every((on, step) => step === 0
+                    || Math.abs(on.stands.puppy.x - trots[step - 1].stands.puppy.x) <= 1),
                 trots[trots.length - 1].stands.puppy.x],
-            ["433333333333333334", true, Mail.OVER]);
+            ["43111111111111111111111111111134", "43444444434", true, Mail.OVER]);
         const kept = packs(3, true);
         expect("the letter somebody waits on goes with him in his jaws, the rest raked in",
             [Ledge.beats(kept), Ledge.drawn(kept).every(on => on.stands.held !== null),
                 Math.round(kept.ends), kept.done],
-            [["packs", "sweeps", "loads", "goes"], true, 2250,
+            [["packs", "sweeps", "loads", "goes"], true, 2150,
                 Object.assign(Mail.bare(), { seen: 3 })]);
         const back = comes(1, false);
         const fell = back.steps[0].way;

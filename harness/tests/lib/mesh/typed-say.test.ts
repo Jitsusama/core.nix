@@ -117,16 +117,23 @@ describe("a plain yes typed to a session whose hold stands", () => {
 });
 
 describe("a line that tells a session to act", () => {
-	it.each(["go ahead", "proceed", "do it", "go", "carry on", "continue"])(
-		"is no yes on a row unconfirmed at their side: %s",
-		(text) => {
-			expect(lineTyped(toldAndReplied(), begins(text), SINCE, false)).toBe(
-				"no-yes",
-			);
-		},
-	);
+	it.each([
+		"go ahead",
+		"proceed",
+		"procede",
+		"do it",
+		"go",
+		"carry on",
+		"continue",
+	])("is no yes on a row unconfirmed at their side: %s", (text) => {
+		expect(lineTyped(toldAndReplied(), begins(text), SINCE, false)).toBe(
+			"no-yes",
+		);
+	});
 
-	it.each(["yes", "Yep.", "ok, sure", "yes please"])(
+	// On 18 December Joel typed "yees": a slip of a word of assent is
+	// that word here as it is to an act held on a change.
+	it.each(["yes", "Yep.", "ok, sure", "yes please", "yees", "ok, yess"])(
 		"leaves words of assent their yes there: %s",
 		(text) => {
 			expect(lineTyped(toldAndReplied(), begins(text), SINCE, false)).toBe(

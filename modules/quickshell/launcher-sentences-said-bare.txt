@@ -25,7 +25,7 @@
 # daemon's why, a machine's, a program's or a window's name, a key Joel
 # pressed. It is quoted in the sentence, with Presented.quoted.
 Drafts.qml words 1 FileViewError.toString(error)
-HeardOf.js address 4 Viewers.idSaid(String(address), shown)
+HeardOf.js address 5 Viewers.idSaid(String(address), shown)
 HeardOf.js words 1 through
 Launcher.qml clock 1 Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")
 Launcher.qml file 1 at
@@ -268,6 +268,7 @@ launcher/ReadyRows.qml words 2 whySaid(why, answer)
 launcher/Session.qml key 1 choice.option
 launcher/Session.qml key 2 picked.option
 launcher/Session.qml words 1 whySaid
+launcher/StartsLeft.js address 2 address
 launcher/StartsLeft.qml words 1 Kept.failedSaid("the starts kept", FileViewError.toString(error))
 launcher/TalkReceipts.js address 2 to
 launcher/TalkReceipts.js key 2 one.talk

@@ -48,6 +48,9 @@ pub(super) enum Woke {
     Slept,
     /// The watch on the handover was laid only now.
     Laid,
+    /// The node said a session started on another machine runs
+    /// there ([`super::woken`]).
+    Heard,
 }
 
 #[cfg(test)]
@@ -163,8 +166,7 @@ impl Looks {
         }
         #[cfg(test)]
         wait_begins();
-        let most = self.next;
-        self.next = (most * 2).min(super::LOOK_EVERY);
+        let most = self.due();
         let began = Instant::now();
         loop {
             let left = most.saturating_sub(began.elapsed());
@@ -194,6 +196,16 @@ impl Looks {
                 None => self.watch = None,
             }
         }
+    }
+
+    /// How long the wait's next look is slept for at the longest,
+    /// which whoever sleeps it in these looks' place asks: the look
+    /// after it comes twice as late, and none later than
+    /// [`super::LOOK_EVERY`].
+    pub(super) fn due(&mut self) -> Duration {
+        let most = self.next;
+        self.next = (most * 2).min(super::LOOK_EVERY);
+        most
     }
 
     /// Begins close again, as the carry goes on to wait for something
@@ -258,7 +270,7 @@ impl Looks {
 /// `slept`, the look's sleep having ended by `woke`, which a test
 /// reads back on its thread ([`woke`]).
 #[cfg(test)]
-fn ended(woke: Woke, slept: Duration) -> Duration {
+pub(super) fn ended(woke: Woke, slept: Duration) -> Duration {
     WOKE.with_borrow_mut(|all| all.push(woke));
     slept
 }
@@ -266,7 +278,7 @@ fn ended(woke: Woke, slept: Duration) -> Duration {
 /// `slept`, the look's sleep having ended: what ended it is kept
 /// for a test alone to read back.
 #[cfg(not(test))]
-fn ended(_: Woke, slept: Duration) -> Duration {
+pub(super) fn ended(_: Woke, slept: Duration) -> Duration {
     slept
 }
 

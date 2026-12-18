@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Now, Tie } from "../model.ts";
 import { openedOf } from "../opened.ts";
-import { barbsOf, strainsOf } from "../strains.ts";
+import { BARB_TURN, barbsOf, strainsOf } from "../strains.ts";
 import { webOf } from "../web.ts";
 import { described } from "../words.ts";
 import { AT, reading } from "./reading.ts";
@@ -121,11 +121,11 @@ it("puts two chevrons on a tie that put the cell something, pointing at it, past
         [-1, -0],
       ],
       [
-        [26, 0],
+        [28, 0],
         [-1, -0],
       ],
     ],
-    "16 and 20 px past a mark of 6, clear of a ring whose edge reaches 18.8",
+    "16 and 22 px past a mark of 6, clear of a ring whose edge reaches 18.8",
   );
   const above = barbsOf([tie(["SKIFF1", "TERN02"], [0, 4])], overloaded, shown, none);
   assert.deepEqual(above[0]?.tip.map(Math.round), [0, -22], "a tie's far end is read too");
@@ -143,9 +143,22 @@ it("puts none on a tie that sent nothing this hour, into a cell not overloaded, 
 it("draws chevrons smaller on a phone, and faint where their tie stepped back", () => {
   const ties = [tie(["TERN01", "SKIFF1"], [12, 0])];
   const [phone] = barbsOf(ties, overloaded, shown, { phone: true, recedes: () => false });
-  assert.deepEqual([phone?.tip, phone?.arm, phone?.width], [[18, 0], 2.4, 1]);
+  assert.deepEqual([phone?.tip, phone?.arm, phone?.width], [[18, 0], 4, 1.2]);
   const [back] = barbsOf(ties, overloaded, shown, { phone: false, recedes: () => true });
   assert.equal(back?.alpha, 0.22);
+});
+
+it("draws a chevron wide enough to read as one, and a tie's two clear of each other", () => {
+  const ties = [tie(["TERN01", "SKIFF1"], [12, 0])];
+  for (const phone of [false, true]) {
+    const [near, far] = barbsOf(ties, overloaded, shown, { phone, recedes: () => false });
+    assert.ok(near && far);
+    const across = 2 * near.arm * Math.sin(BARB_TURN);
+    assert.ok(across > 4.5, `${across} px across reads as a dot, not a chevron`);
+    const deep = near.arm * Math.cos(BARB_TURN) + near.width;
+    const step = Math.hypot(far.tip[0] - near.tip[0], far.tip[1] - near.tip[1]);
+    assert.ok(step > deep, `two chevrons ${step} px apart, each ${deep} deep, blot into one`);
+  }
 });
 
 /** SKIFF1 in the middle, three senders side by side on its right, and one above. */
@@ -169,9 +182,9 @@ it("leaves out a tie's chevrons that would crowd a busier sender's round the cel
     tips,
     [
       [22, 0],
-      [26, 0],
+      [28, 0],
       [0, -22],
-      [0, -26],
+      [0, -28],
     ],
     "the busiest of three side by side stands, and the one above, however quiet",
   );
@@ -185,7 +198,7 @@ it("keeps a lit tie's chevrons before a busier one's that stepped back", () => {
     barbs.map(({ tip, alpha }) => [tip.map(Math.round), alpha]),
     [
       [[22, 0], 1],
-      [[26, 1], 1],
+      [[28, 1], 1],
     ],
     "WREN03's two, a little below its middle,, lit, and none of WREN02's faint ones over them",
   );

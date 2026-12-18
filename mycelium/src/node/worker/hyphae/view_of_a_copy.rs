@@ -102,10 +102,10 @@ pub(super) async fn view_or_a_copy<S: Store>(
         () = tokio::time::sleep(COPY_AFTER) => None,
     };
     if let Some(copy) = own(shared, by, quest).await {
-        return Ok(counted(shared, copy));
+        return Ok(counted(shared, copy).await);
     }
     if let Some(copy) = kept_read::kept(shared, by, quest, Some(OPEN)).await {
-        return Ok(counted(shared, copy));
+        return Ok(counted(shared, copy).await);
     }
     // A record that can't be looked at names none, and nothing then
     // says none was meant; nor is any asked for a quest a round of
@@ -127,7 +127,7 @@ pub(super) async fn view_or_a_copy<S: Store>(
                 Err(why) => unanswered = Some(why),
             },
             read = &mut round => match read {
-                Ok(read) => return Ok(counted(shared, read)),
+                Ok(read) => return Ok(counted(shared, read).await),
                 Err(none) => break none,
             },
         }
@@ -147,7 +147,7 @@ pub(super) async fn view_or_a_copy<S: Store>(
         (false, _, 0) => NoCopy::NoneHeld,
         (false, ..) => NoCopy::AskAgain,
     };
-    shared.hyphae.copies.refused(no_copy);
+    kept_read::counts(shared).refused(no_copy).await;
     let why = format!("{why}{}", none.said());
     Err(if lately {
         rounded(&shared.hyphae, quest, true, why)
@@ -159,9 +159,9 @@ pub(super) async fn view_or_a_copy<S: Store>(
 /// The answer `copy`, counted as a view read from a copy of the
 /// machine it names where it is a view: what answers a view's ask
 /// with none is refused by its caller, and is no copy read.
-fn counted<S: Store>(shared: &Shared<S>, copy: (String, Hypha)) -> (String, Hypha) {
+async fn counted<S: Store>(shared: &Shared<S>, copy: (String, Hypha)) -> (String, Hypha) {
     if matches!(copy.1.document, Some(Document::Open(_))) {
-        shared.hyphae.copies.read(&copy.0);
+        kept_read::counts(shared).read(&copy.0).await;
     }
     copy
 }

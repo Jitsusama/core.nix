@@ -105,7 +105,7 @@
 //! stand on, each pinning one way a room's making ends or one file the
 //! kernel is read by; the making itself is about a hundred lines.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -204,10 +204,10 @@ pub trait Memory {
     fn pause(&mut self, time: Duration);
     /// What reclaim has cost every program so far.
     fn reclaimed(&mut self) -> Result<Reclaimed, String>;
-    /// How long some task of what the user touches has waited for
-    /// memory since the machine started, in millionths of a second;
-    /// none where no such group keeps that count; or why it isn't
-    /// read.
+    /// How much longer some task of what the user touches has waited
+    /// for memory since this was first read, in millionths of a
+    /// second, each group held to its own count (`Touched`); none
+    /// where no such group keeps that count; or why it isn't read.
     fn waited(&mut self) -> Result<Option<u64>, String>;
     /// The most that what the user touches may wait for memory across
     /// a room's asks here, in millionths of a second, none where the
@@ -220,10 +220,11 @@ pub trait Memory {
 /// cache above the floors in all the groups as the first ask was
 /// weighed, none where none was, the memory free before the first ask
 /// and after the last, all in bytes, how long what the user touches
-/// waited for memory across the asks, in millionths of a second, none
-/// where that wasn't read, why the asking ended short of the room,
-/// where it did, and why each group asked no more was.
-#[derive(Debug, PartialEq, Eq)]
+/// waited for memory across the asks and across the one ask that cost
+/// it most, in millionths of a second, none where that wasn't read,
+/// why the asking ended short of the room, where it did, and why each
+/// group asked no more was.
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Made {
     pub asks: u32,
     pub given: u64,
@@ -232,6 +233,7 @@ pub struct Made {
     pub before: u64,
     pub after: u64,
     pub waited: Option<u64>,
+    pub dearest: Option<u64>,
     pub short: Option<String>,
     pub out: Vec<String>,
 }
@@ -244,15 +246,9 @@ pub struct Made {
 pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
     let allowed = allowed(needed, before);
     let mut made = Made {
-        asks: 0,
-        given: 0,
-        gave: 0,
-        idle: None,
         before,
         after: before,
-        waited: None,
-        short: None,
-        out: Vec::new(),
+        ..Made::default()
     };
     if before >= needed {
         return made;
@@ -346,7 +342,7 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         }
     }
     made.gave = gave.len();
-    made.waited = spared.across(memory);
+    (made.waited, made.dearest) = spared.across(made.asks, memory);
     made
 }
 
@@ -366,12 +362,16 @@ fn allowed(needed: u64, before: u64) -> u32 {
 
 /// What a room's asks cost what the user touches: the most it may
 /// wait for memory across them, none where that is 0, how long it had
-/// waited as they began, none where no count of it is kept, and how
-/// much longer as last read, all in millionths of a second.
+/// waited as they began, none where no count of it is kept, how much
+/// longer as last read, and the most it rose between two reads, which
+/// one ask and its pause lie between, all in millionths of a second.
+/// That most is none once a read between two asks has failed, since
+/// the next read's rise is then across more than one.
 struct Spared {
     most: u64,
     begun: Option<u64>,
     rose: u64,
+    dearest: Option<u64>,
 }
 
 impl Spared {
@@ -399,6 +399,7 @@ impl Spared {
             most,
             begun,
             rose: 0,
+            dearest: Some(0),
         })
     }
 
@@ -411,9 +412,19 @@ impl Spared {
             return Ok(());
         };
         let now = memory
-            .waited()?
-            .ok_or("no group the user touches says it any more")?;
-        self.rose = now.saturating_sub(begun);
+            .waited()
+            .and_then(|now| now.ok_or_else(|| "no group the user touches says it any more".into()));
+        let now = match now {
+            Ok(now) => now,
+            Err(why) => {
+                self.dearest = None;
+                return Err(why);
+            }
+        };
+        let rose = now.saturating_sub(begun);
+        let one = rose.saturating_sub(self.rose);
+        self.dearest = self.dearest.map(|dearest| dearest.max(one));
+        self.rose = rose;
         Ok(())
     }
 
@@ -423,28 +434,34 @@ impl Spared {
     /// where it names one. Never before the first ask: the wait was
     /// read as the asks began, so a rise by then is none of theirs,
     /// and a round always makes one. Never where no count is kept.
+    /// Where the machine names no most the count is read all the same,
+    /// for what each ask cost, and nothing read ends the asking.
     fn passed(&mut self, asks: u32, memory: &mut dyn Memory) -> Option<String> {
-        if self.most == 0 || asks == 0 || self.begun.is_none() {
+        if asks == 0 || self.begun.is_none() {
             return None;
         }
         match self.read(memory) {
-            Ok(()) if self.rose > self.most => Some(format!(
+            Ok(()) if self.most > 0 && self.rose > self.most => Some(format!(
                 "its asks ended for costing what the user touches more than the {} \
                  millionths of a second they may",
                 self.most
             )),
-            Ok(()) => None,
-            Err(why) => Some(unread_wait(&why)),
+            Err(why) if self.most > 0 => Some(unread_wait(&why)),
+            Ok(()) | Err(_) => None,
         }
     }
 
-    /// How much longer what the user touches had waited once the asks
-    /// were over, read then; none where no count of it is kept, and
-    /// none where it can't be read then, since a rise read before the
-    /// last ask, or before any, would be said as the cost of them all.
-    fn across(&mut self, memory: &mut dyn Memory) -> Option<u64> {
-        self.begun?;
-        self.read(memory).ok().map(|()| self.rose)
+    /// How much longer what the user touches had waited once the
+    /// `asks` made were over, read then, and the most of it across one
+    /// ask, where one was made and every read between them was; none
+    /// where no count of it is kept, and none where it can't be read
+    /// then, since a rise read before the last ask, or before any,
+    /// would be said as the cost of them all.
+    fn across(&mut self, asks: u32, memory: &mut dyn Memory) -> (Option<u64>, Option<u64>) {
+        if self.begun.is_none() || self.read(memory).is_err() {
+            return (None, None);
+        }
+        (Some(self.rose), self.dearest.filter(|_| asks > 0))
     }
 }
 
@@ -530,6 +547,8 @@ pub struct Kernel {
     /// The most what the user touches may wait across a making's
     /// asks, or why what the machine names for it isn't read.
     most: Result<u64, String>,
+    /// How long what the user touches has waited, as last read.
+    touched: Touched,
     /// The root of the tree of groups, whose count of inactive file
     /// cache is the whole machine's.
     tree: PathBuf,
@@ -644,37 +663,85 @@ fn most_waited_said(said: Option<&str>) -> Result<u64, String> {
         .map_err(|_| format!("{MOST_WAITED} says {said:?}, no count of millionths of a second"))
 }
 
-/// How long some task of what the user touches has waited for memory
-/// so far, in millionths of a second, under each of `users`, the
-/// group of everything one user runs: the `some` line's total in the
-/// `memory.pressure` of each group the asks leave alone, summed. None
-/// where no such file is kept, there being no such group or the
-/// kernel counting no waits (which it says as a read it doesn't
-/// support); or why one that is kept isn't read.
-pub(crate) fn waited_under(users: &[PathBuf]) -> Result<Option<u64>, String> {
-    let mut waited = None;
+/// How much longer what the user touches has waited for memory since
+/// it was first read, each group held to its own count at the read
+/// before, as the machine's floors are (room.rs): one sum of every
+/// group's count falls when a group ends, as a user's do at a log-out,
+/// and would hide every other group's rise for the rest of a round.
+/// A group's count begins at nothing as the kernel makes the group,
+/// so one that wasn't there at the read before, or whose count has
+/// fallen since it, has waited its whole count since that read.
+#[derive(Debug, Default)]
+pub(crate) struct Touched {
+    /// Each group's count as last read; none before the first read
+    /// that found one.
+    before: Option<BTreeMap<PathBuf, u64>>,
+    /// How much the counts have risen since that first read.
+    rose: u64,
+}
+
+impl Touched {
+    /// Reads the counts under each of `users` and gives how much they
+    /// have risen since the first read that found one, in millionths
+    /// of a second; none where no group keeps one; or why one that is
+    /// kept isn't read. A group first found after that read counts
+    /// whole, as one does that ended and began again under the same
+    /// name between two reads, its count having fallen: either was
+    /// made since the read before, as a user's are at a log-in.
+    pub(crate) fn read(&mut self, users: &[PathBuf]) -> Result<Option<u64>, String> {
+        let now = waits_under(users)?;
+        if now.is_empty() {
+            return Ok(None);
+        }
+        if let Some(before) = &self.before {
+            self.rose += now
+                .iter()
+                .map(|(group, count)| match before.get(group) {
+                    Some(before) if before <= count => count - before,
+                    Some(_) | None => *count,
+                })
+                .sum::<u64>();
+        }
+        self.before = Some(now);
+        Ok(Some(self.rose))
+    }
+}
+
+/// How long some task of each group the user touches has waited for
+/// memory so far, in millionths of a second, under each of `users`,
+/// the group of everything one user runs: the `some` line's total in
+/// the `memory.pressure` of each group the asks leave alone, by the
+/// group's folder. None where no such file is kept (`unkept`); or why
+/// one that is kept isn't read.
+pub(crate) fn waits_under(users: &[PathBuf]) -> Result<BTreeMap<PathBuf, u64>, String> {
+    let mut waited = BTreeMap::new();
     for user in users {
         for touched in LEFT {
             let path = user.join(touched).join("memory.pressure");
             let said = match fs::read_to_string(&path) {
                 Ok(said) => said,
-                Err(why)
-                    if matches!(
-                        why.kind(),
-                        io::ErrorKind::NotFound | io::ErrorKind::Unsupported
-                    ) =>
-                {
-                    continue;
-                }
+                Err(why) if unkept(&why) => continue,
                 Err(why) => return Err(format!("reading {}: {why}", path.display())),
             };
             let some = some_waited(&said).ok_or_else(|| {
                 format!("{} doesn't say how long some of it waited", path.display())
             })?;
-            waited = Some(waited.unwrap_or(0_u64).saturating_add(some));
+            waited.insert(user.join(touched), some);
         }
     }
     Ok(waited)
+}
+
+/// Whether a read of a group's count failed for `why` because no
+/// count is kept there: there's no such group, the kernel counts no
+/// waits, which it says as a read it doesn't support, or the group
+/// ended between the file's being opened and read, which the kernel
+/// says as no such device (ENODEV, 19 on Linux) and a log-out does.
+fn unkept(why: &io::Error) -> bool {
+    matches!(
+        why.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::Unsupported
+    ) || why.raw_os_error() == Some(19)
 }
 
 /// How long some task of a group has waited, in millionths of a
@@ -828,6 +895,7 @@ impl Kernel {
             counted: Ok(100),
             covered: Ok(0),
             most: Ok(0),
+            touched: Touched::default(),
             tree: PathBuf::from(GROUPS),
         }
     }
@@ -954,7 +1022,8 @@ impl Memory for Kernel {
     }
 
     fn waited(&mut self) -> Result<Option<u64>, String> {
-        waited_under(&[self.group()?.to_owned()])
+        let group = self.group()?.to_owned();
+        self.touched.read(&[group])
     }
 
     fn most_waited(&mut self) -> Result<u64, String> {
@@ -1253,6 +1322,8 @@ pub mod stand_in {
         pub waits: u64,
         /// Why its wait can't be read, from the read after this many.
         pub unread_waited: Option<(usize, String)>,
+        /// The one read of its wait, counted from 1, that fails.
+        pub unread_once: Option<usize>,
         pub read_waited: usize,
         /// The most it may wait across a room's asks, none unless a
         /// case names one, or why what the machine names for it can't
@@ -1300,6 +1371,7 @@ pub mod stand_in {
                 waited: Ok(Some(0)),
                 waits: 0,
                 unread_waited: None,
+                unread_once: None,
                 read_waited: 0,
                 most: Ok(0),
                 did: Vec::new(),
@@ -1417,6 +1489,9 @@ pub mod stand_in {
 
         fn waited(&mut self) -> Result<Option<u64>, String> {
             self.read_waited += 1;
+            if self.unread_once == Some(self.read_waited) {
+                return Err("busy".to_owned());
+            }
             match &self.unread_waited {
                 Some((after, why)) if self.read_waited > *after => Err(why.clone()),
                 _ => self.waited.clone(),
@@ -1456,6 +1531,7 @@ mod tests {
                 before: 17 * GIB,
                 after: 17 * GIB,
                 waited: None,
+                dearest: None,
                 short: None,
                 out: Vec::new()
             }
@@ -1488,6 +1564,7 @@ mod tests {
                 before: 11 * GIB + GIB / 2,
                 after: 16 * GIB,
                 waited: Some(0),
+                dearest: Some(0),
                 short: None,
                 out: Vec::new()
             },
@@ -1710,6 +1787,7 @@ mod tests {
                 before: 14 * GIB,
                 after: 14 * GIB,
                 waited: Some(0),
+                dearest: Some(0),
                 short: Some("the asks it's allowed spent, 4096 MiB given for them".to_owned()),
                 out: Vec::new()
             },
@@ -1841,6 +1919,7 @@ mod tests {
                 before: 14 * GIB,
                 after: 14 * GIB,
                 waited: Some(0),
+                dearest: None,
                 short: Some(
                     "its groups' idle cache not to be read: this runs under no group of a \
                      user's"
@@ -1869,6 +1948,7 @@ mod tests {
                 before: 14 * GIB,
                 after: 14 * GIB,
                 waited: Some(0),
+                dearest: Some(0),
                 short: Some("the memory free not to be read: reading /proc/meminfo: gone".into()),
                 out: Vec::new()
             },
@@ -1891,6 +1971,7 @@ mod tests {
                 before: 11 * GIB,
                 after: 14 * GIB,
                 waited: Some(2700),
+                dearest: Some(900),
                 short: Some(
                     "its asks ended for costing what the user touches more than the 2000 \
                      millionths of a second they may"
@@ -1899,7 +1980,7 @@ mod tests {
                 out: Vec::new()
             },
             "the asking went on past the wait it may cost, or ended before that wait was \
-             past it, or didn't say the wait or why it ended"
+             past it, or didn't say the wait, the most one ask cost or why it ended"
         );
         // The wait under way as the asks begin is nobody's cost here.
         let mut waiting = Stood::with(15 * GIB, 9 * GIB);
@@ -1932,6 +2013,25 @@ mod tests {
             (5, Some(250_000), None),
             "a machine that names no most had its asking ended for a wait, or the wait \
              went unsaid"
+        );
+        assert_eq!(
+            made_unheld.dearest,
+            Some(50_000),
+            "a machine that names no most read no wait between its asks, so what they \
+             all cost was said as one ask's"
+        );
+        // A read between two asks that fails there ends nothing, and
+        // the next read's rise is across two asks: no one ask's cost
+        // is said.
+        let mut skipped = Stood::with(13 * GIB, 9 * GIB);
+        skipped.waits = 700;
+        skipped.unread_once = Some(2);
+        let made_skipped = made(16 * GIB, &mut skipped);
+        assert_eq!(
+            (made_skipped.asks, made_skipped.waited, made_skipped.dearest),
+            (3, Some(2100), None),
+            "a read that failed between two asks ended them, or two asks' cost was said \
+             as one's"
         );
     }
 
@@ -1970,9 +2070,10 @@ mod tests {
             "the asking went on once its cost could no longer be read, made no first \
              ask for a read it had only just made, or said a wait read before its ask"
         );
-        // A machine that names no most reads only as the asks begin
-        // and once they're over: a wait not read then is said as none,
-        // and never as the nothing it had risen before any ask.
+        // A machine that names no most reads between its asks too, for
+        // what each cost, and no read that fails ends them: a wait not
+        // read once they're over is said as none, and never as the
+        // nothing it had risen before any ask.
         let mut unsaid = Stood::with(14 * GIB, 9 * GIB);
         unsaid.waits = 700;
         unsaid.unread_waited = Some((1, "gone".to_owned()));
@@ -2061,21 +2162,40 @@ mod tests {
             io::ErrorKind::Unsupported,
             "a read the kernel doesn't support is no longer told apart from one that failed"
         );
+        // A group that ends between its file's being opened and read
+        // answers ENODEV, 19, and keeps no count either; a read that
+        // is refused (EACCES, 13) is of a count that is kept.
+        assert_eq!(
+            [19, 95, 2, 13].map(|errno| unkept(&io::Error::from_raw_os_error(errno))),
+            [true, true, true, false],
+            "a group gone as it was read, or a read refused, was taken for the other"
+        );
         waited_at(&group.join("app.slice"), 1200);
         // The work in the background waits too, and isn't what the
         // user touches.
         waited_at(&group.join("agents.slice"), 99_999);
+        let users = [group.clone()];
         assert_eq!(
-            kernel.waited(),
-            Ok(Some(1200)),
+            waits_under(&users),
+            Ok(BTreeMap::from([(group.join("app.slice"), 1200)])),
             "the wait of the programs the user opened wasn't read, or another group's \
              or the line for all its tasks was"
         );
         waited_at(&group.join("session.slice"), 300);
         assert_eq!(
+            waits_under(&users).map(|waits| waits.into_values().collect::<Vec<_>>()),
+            Ok(vec![1200, 300]),
+            "the desktop's own wait wasn't read beside the programs'"
+        );
+        // The kernel's own answer is how much longer since its first
+        // read that found a count, which the desktop's came after.
+        assert_eq!(kernel.waited(), Ok(Some(0)));
+        waited_at(&group.join("app.slice"), 1900);
+        waited_at(&group.join("session.slice"), 350);
+        assert_eq!(
             kernel.waited(),
-            Ok(Some(1500)),
-            "the desktop's own wait wasn't counted with the programs'"
+            Ok(Some(750)),
+            "the rise of both groups since the first read wasn't what the kernel gave"
         );
         let unsaid = group.join("session.slice").join("memory.pressure");
         fs::write(&unsaid, "full avg10=0.00 avg60=0.00 avg300=0.00 total=7\n").unwrap();
@@ -2086,6 +2206,50 @@ mod tests {
                 unsaid.display()
             )),
             "a count that says no such line was read as no wait"
+        );
+    }
+
+    #[test]
+    fn a_group_that_ends_or_begins_between_two_reads_hides_no_other_groups_rise() {
+        let dir = tempfile::tempdir().unwrap();
+        let (first, second) = (dir.path().join("first"), dir.path().join("second"));
+        let users = [first.clone(), second.clone()];
+        let mut touched = Touched::default();
+        assert_eq!(
+            touched.read(&users),
+            Ok(None),
+            "users with no group that keeps a count said a wait"
+        );
+        waited_at(&first.join("app.slice"), 40_000);
+        waited_at(&second.join("app.slice"), 1000);
+        assert_eq!(touched.read(&users), Ok(Some(0)));
+        // The first user logs out, their count going with their group,
+        // while the second's programs wait on.
+        fs::remove_dir_all(&first).unwrap();
+        waited_at(&second.join("app.slice"), 1600);
+        assert_eq!(
+            touched.read(&users),
+            Ok(Some(600)),
+            "a group that ended took its count out of the sum and hid another's rise"
+        );
+        // And logs in again: the kernel made their new group since the
+        // read before, so all it has waited was waited since then.
+        waited_at(&first.join("app.slice"), 50);
+        assert_eq!(
+            touched.read(&users),
+            Ok(Some(650)),
+            "what a group made between two reads had waited since was left out"
+        );
+        waited_at(&first.join("app.slice"), 250);
+        assert_eq!(touched.read(&users), Ok(Some(850)));
+        // A group that ends and begins again between two reads says a
+        // count that has fallen, all of it waited since it began.
+        waited_at(&first.join("app.slice"), 100);
+        waited_at(&second.join("app.slice"), 2500);
+        assert_eq!(
+            touched.read(&users),
+            Ok(Some(1850)),
+            "a count that fell was taken from the one before it, or for no wait"
         );
     }
 
@@ -2132,6 +2296,7 @@ mod tests {
             counted: Ok(100),
             covered: Ok(0),
             most: Ok(0),
+            touched: Touched::default(),
             tree: dir.to_owned(),
         }
     }
@@ -2658,6 +2823,7 @@ mod tests {
             counted: Ok(100),
             covered: Ok(0),
             most: Ok(0),
+            touched: Touched::default(),
             tree: PathBuf::from(GROUPS),
         };
         assert_eq!(

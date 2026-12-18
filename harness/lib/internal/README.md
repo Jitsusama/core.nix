@@ -236,7 +236,8 @@ no caller reads by.
   fence's nest runs outside its Landlock, and the tools the ledger
   counts by name: those that run another tool by name and those
   that retrieve (`ledger-tools.ts`), and which remotes are public
-  with what a commit bound for one may not hold
+  with what a commit bound for one may not hold, by a pattern or
+  by how mixed the value a pattern takes is
   (`public-commits.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, how its
   token is asked, the command, the programs and how a cloud machine

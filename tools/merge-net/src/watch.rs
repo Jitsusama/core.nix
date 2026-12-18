@@ -46,8 +46,10 @@ mod tip;
 mod trailing;
 pub mod unasked;
 mod unwatched;
+pub mod vouched;
 use settling::Job;
 pub use settling::Settler;
+pub use unwatched::away as told_away;
 pub use unwatched::heard as unended;
 
 /// What `nix-offload` exits with when no builder took the build.

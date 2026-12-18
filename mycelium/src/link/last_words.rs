@@ -10,7 +10,7 @@
 //!
 //! This machine keeps each session a worker ran for a week after it
 //! let its presence go, as that worker last said it
-//! ([`Store::gone`]). So a message signed by a name such a session
+//! ([`Store::gone_when`]). So a message signed by a name such a session
 //! answered to, which no session living elsewhere answers to now, is
 //! taken as that session's. The worker said the presence that listed
 //! the name and could say one again, so this gives it no word it
@@ -107,9 +107,9 @@ impl LastWords {
         let stands =
             (self.read).is_some_and(|read| now.saturating_duration_since(read) < READ_EVERY);
         if !stands {
-            self.names = (store.gone().into_iter())
-                .filter(|gone| gone.elsewhere.as_deref() == Some(worker))
-                .flat_map(|gone| super::names(&gone.session, &gone.body))
+            self.names = (store.gone_when().into_iter())
+                .filter(|gone| gone.machine == worker)
+                .flat_map(|gone| super::names(&gone.session, &gone.written.read()))
                 .map(|name| name.to_ascii_lowercase())
                 .collect();
             self.read = Some(now);
@@ -194,5 +194,50 @@ impl<S: Store> End<S> {
             );
         }
         carried
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::store::{Written, memory};
+
+    // The store keeps every machine's week of sessions gone, each as
+    // what its presence says, unread. A link reads the names of its
+    // own worker's alone, and that reading stands while it may.
+    #[test]
+    fn the_names_are_read_of_the_workers_own_sessions_gone_and_no_others() {
+        let store = memory::Memory::default();
+        for (session, machine) in [("s-tern", "tern"), ("s-wren", "wren"), ("s-gull", "wren")] {
+            let said = json!({"session": session, "addresses": []});
+            store
+                .put_presence(session, machine, &said)
+                .expect("its link keeps it");
+            store
+                .remove_presence(session, machine)
+                .expect("its link lets it go");
+        }
+        let (mut words, now) = (LastWords::default(), Instant::now());
+        let before = Written::reads();
+        assert!(
+            words.answers(&store, "tern", "S-Tern", now),
+            "a session gone from the worker answered to its id"
+        );
+        assert_eq!(
+            Written::reads() - before,
+            1,
+            "the worker's one session gone is read, and no other machine's two"
+        );
+        assert!(
+            !words.answers(&store, "tern", "s-wren", now),
+            "none gone from the worker answered to another machine's session's id"
+        );
+        assert_eq!(
+            Written::reads() - before,
+            1,
+            "and what was read stands, with none read again"
+        );
     }
 }

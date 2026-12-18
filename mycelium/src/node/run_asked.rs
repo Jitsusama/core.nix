@@ -213,7 +213,8 @@ pub(super) fn noted(
 /// machines ([`fed::afar`]). One at a commit names its command
 /// beside its commit alone again too, and what a node from before
 /// that word answers it is said as that
-/// ([`run_at_commit::heard_from`]).
+/// ([`run_at_commit::heard_from`]). A stranger's laying crosses
+/// under its own key ([`Run::says_alike`]).
 pub(super) async fn afar(
     asks: &crate::link::starts::Asks,
     (machine, here): (&str, &str),
@@ -223,6 +224,7 @@ pub(super) async fn afar(
     if asked.fed.is_some() || asked.laid.is_some() {
         asked.command.clear();
     }
+    asked.says_alike();
     let at_commit = run_at_commit::carried(&mut asked);
     let said = asks.run_fed(machine, asked, input).await;
     let said = said.map_err(|why| fed::afar(why, (machine, here)))?;

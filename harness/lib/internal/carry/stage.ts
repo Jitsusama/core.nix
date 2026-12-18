@@ -61,7 +61,6 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
-	readFileSync,
 	renameSync,
 	rmdirSync,
 	rmSync,
@@ -69,6 +68,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { readPlainSaying } from "../../core/work/plain-file.ts";
 import { moveFile } from "../files/move-file.ts";
 import { removeTree, tidyTree } from "../files/remove-tree.ts";
 import { pidNamespaceHere } from "../process/pid-namespace.ts";
@@ -104,10 +104,19 @@ const live = processGlobal("pi.carry.staging.live", () => new Set<string>());
 
 /**
  * How long a carry whose process this one can't ask after counts as
- * running, by when its record was last written: longer than a carry
- * of large trees takes between two files placed.
+ * running, by when its record or a file staged beside it was last
+ * written: a carry writes its record only as it
+ * begins and as it places, with all its packing between, so the
+ * record alone would call a long carry left. Longer than a carry
+ * goes without writing to the file it is staging.
  */
 export const STAGED_APART_RUNS_MS = 30 * 60_000;
+
+/**
+ * The most of a staging record that is read: a carry places a few
+ * names for each session and tree, far short of it.
+ */
+const RECORD_MOST = 1024 * 1024;
 
 /** A carry's staging folder, and how what is staged there is placed. */
 export interface Stage {
@@ -552,12 +561,17 @@ export function stagedIn(workspaces: string): StagedCarry[] {
 	);
 }
 
-/** A staging folder's record, if it holds one in shape. */
+/**
+ * A staging folder's record, if it holds one in shape. Read as a
+ * plain file only and never through a link: a pack that stages in
+ * its hypha's scratch sweeps a folder fenced commands write, where a
+ * pipe at the record's name would hold a plain read for good.
+ */
 function readRecord(folder: string): StageRecord | undefined {
 	try {
-		const read: unknown = JSON.parse(
-			readFileSync(join(folder, RECORD), "utf8"),
-		);
+		const reading = readPlainSaying(join(folder, RECORD), RECORD_MOST);
+		if (reading.kind !== "plain") return undefined;
+		const read: unknown = JSON.parse(reading.text);
 		if (typeof read !== "object" || read === null) return undefined;
 		const { into, owner, machine, pid, pidSpace, placed, failed } =
 			read as Partial<StageRecord>;
@@ -589,10 +603,16 @@ function ownProcess(): Pick<StageRecord, "machine" | "pid" | "pidSpace"> {
 	};
 }
 
-/** Whether the record in `folder` was written less than {@link STAGED_APART_RUNS_MS} ago. */
+/**
+ * Whether anything lying in `folder`, its record among them, was
+ * written less than {@link STAGED_APART_RUNS_MS} ago; one that holds
+ * nothing says nothing of when, so nothing says it is old.
+ */
 function writtenLately(folder: string): boolean {
 	try {
-		const written = lstatSync(join(folder, RECORD)).mtimeMs;
+		const written = namesIn(folder)
+			.map((name) => lstatSync(join(folder, name)).mtimeMs)
+			.reduce((newest, at) => Math.max(newest, at));
 		return Date.now() - written < STAGED_APART_RUNS_MS;
 	} catch {
 		// Nothing says when, so nothing says it is old.

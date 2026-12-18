@@ -199,7 +199,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	dryRun: Type.Optional(
 		Type.Boolean({
 			description:
-				"Say what would change, doing nothing: rebranch, inoculate, reopen-sessions, budget-sweep, autolyse/regress of hyphae this session doesn't extend.",
+				"Say what would change, doing nothing: rebranch, inoculate, reopen-sessions, budget-sweep, autolyse/regress (this session's own hypha too).",
 		}),
 	),
 	answered: Type.Optional(

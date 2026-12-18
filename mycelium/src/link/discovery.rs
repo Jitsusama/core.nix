@@ -20,7 +20,7 @@ use self::woken::Woken;
 use super::dial::{Dial, Lined, Program, Ssh, Way, runs::Dialled};
 use super::reached::unborne;
 use super::ways::{self, Heard, Unkept};
-use crate::share::exchange::Places;
+use crate::{node::stops_starts::read_borne, share::exchange::Places};
 
 #[cfg(test)]
 mod as_changed;
@@ -654,7 +654,7 @@ impl Followed {
         // Read on a thread of its own, so a file on a stalled disk
         // holds up nothing but the files of links.
         let path = self.file.clone();
-        let said = tokio::task::spawn_blocking(move || read(&path))
+        let said = tokio::task::spawn_blocking(move || read_borne(&path))
             .await
             .unwrap_or_else(|error| Err(error.to_string()));
         let said = match said {
