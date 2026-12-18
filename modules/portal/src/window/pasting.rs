@@ -58,6 +58,7 @@ use crate::crossing;
 use crate::crossing::here::Known;
 use crate::keys;
 use crate::modes::Does;
+use crate::node::keyed::Keyed;
 use crate::reach::Reach;
 
 /// What the row under the bar says a paste came to where it put
@@ -126,6 +127,10 @@ pub(super) struct Clipboard {
     pub(super) sends: Sender<crossing::Ask>,
     /// The machine the window's node runs on, once it has said.
     pub(super) here: crossing::here::Here,
+    /// Where that node is told of a key of his that went to a
+    /// cell (typing.rs), kept here beside the machine he sits at:
+    /// the word names where the cell's session runs.
+    pub(super) keyed: Keyed,
 }
 
 impl Clipboard {
@@ -147,6 +152,7 @@ impl Clipboard {
             asks: clipboard::reading(pasted(tell.clone())),
             sends: crossing::sending(reach.clone(), runs, pasted(tell.clone())),
             here: crossing::here::Here::asked(reach.node.clone(), crossing::here::AGAIN),
+            keyed: Keyed::telling(reach.node.clone()),
         }
     }
 }
@@ -173,13 +179,35 @@ impl<Out: Write> Window<Out> {
             Known::Unsaid => return Runs::Unsaid,
             Known::Unlisted => return Runs::Unlisted,
         };
-        let record = self.held.get(&format!("cell:{}", self.cell.address));
-        let machine = record.and_then(|cell| cell.get("machine")?.as_str());
-        let machine = one_line(machine.unwrap_or_default()).trim().to_owned();
+        let machine = self.machine();
         if machine.is_empty() || machine == here {
             Runs::Beside
         } else {
             Runs::Afar(machine)
+        }
+    }
+
+    /// The machine the record of the cell shown names, on one line
+    /// as the node's own is kept, and nothing where it names none.
+    fn machine(&self) -> String {
+        let record = self.held.get(&format!("cell:{}", self.cell.address));
+        let machine = record.and_then(|cell| cell.get("machine")?.as_str());
+        one_line(machine.unwrap_or_default()).trim().to_owned()
+    }
+
+    /// The machine the session of the cell shown runs on, as the
+    /// node is told it of a key that went there: the one its cell's
+    /// record names, or the node's own where the record names none
+    /// and the node has said which that is. None where neither
+    /// says.
+    pub(super) fn runs_on(&self) -> Option<String> {
+        let machine = self.machine();
+        if !machine.is_empty() {
+            return Some(machine);
+        }
+        match self.clipboard.here.known() {
+            Known::Named(here) => Some(here.to_owned()),
+            Known::Unsaid | Known::Unlisted => None,
         }
     }
 
