@@ -170,6 +170,7 @@ onLinux {
         "Theme.qml"
         "MarginSays.qml"
         "Pixels.js"
+        "PixelCells.qml"
       ];
     in
     pkgs.runCommandLocal "the-ledge-plays-what-her-screen-hands-it" { } ''

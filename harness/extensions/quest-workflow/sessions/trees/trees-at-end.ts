@@ -1,9 +1,9 @@
 /**
  * The release a hypha asks of each tree it cut on this machine once
- * its work has ended: the one road for its sealing (`../verbs/seal.ts`) and for
+ * its work has ended: the one road for its sealing (`../../verbs/seal.ts`) and for
  * the machine's sweep of the trees of hyphae nobody will come back to
  * (`ended-trees-swept.ts`), so both ask a tree's provider the same
- * thing, by the same conditions (`../verbs/tree-ended.ts`), and neither by a road
+ * thing, by the same conditions (`../../verbs/tree-ended.ts`), and neither by a road
  * of its own.
  *
  * Only a tree the hypha scaffolded, whose record names this machine,
@@ -25,15 +25,15 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
-import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
+import { sessionsRead } from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
+import { treesHere } from "../../../../lib/internal/quest/workspace/tree-place.ts";
 import {
 	listTreesOnQuest,
 	removeTreeFromQuest,
-} from "../../../lib/internal/quest/workspace/trees.ts";
-import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
-import type { QuestState } from "../state.ts";
+} from "../../../../lib/internal/quest/workspace/trees.ts";
+import type { QuestSession, QuestTree } from "../../../../lib/quest/index.ts";
+import type { QuestState } from "../../state.ts";
 import {
 	askedWhoElse,
 	atItsEnd,
@@ -44,7 +44,7 @@ import {
 	unsaidEnded,
 	type Within,
 	whyItStands,
-} from "../verbs/tree-ended.ts";
+} from "../../verbs/tree-ended.ts";
 
 /** What the asker of a hypha's releases at its end may say beside it. */
 export interface AtEndAsked {

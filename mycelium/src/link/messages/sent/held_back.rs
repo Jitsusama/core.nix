@@ -7,6 +7,7 @@ use crate::link::messages::sent::got::Awaited;
 use crate::link::messages::sent::have::REACH;
 use crate::link::said_together::Kind;
 use crate::link::tally::Counted;
+use crate::link::usable::One;
 use crate::link::{End, Here, Homed, There, millis, now, set_aside, usable};
 use crate::store;
 use crate::store::Store;
@@ -53,6 +54,10 @@ const ANSWERS_TURN: i64 = 10 * 60 * 1000;
 
 /// What a link holds back from the other end, and what it let go or set
 /// aside of that, kept for the next link ([`End::keep_held_back`]).
+/// A node's links to its workers hold back nearly the same messages,
+/// so each id here is the one copy every link on this thread that
+/// keeps it shares ([`One`]), as is what each message names
+/// ([`usable::Aim::held`]).
 #[derive(Debug, Default)]
 pub(in crate::link) struct HeldBack {
     /// The messages within reach held back from the other end, since no
@@ -64,7 +69,7 @@ pub(in crate::link) struct HeldBack {
     /// happens to hold them. A catch-up still sends what is within
     /// its reach ahead of what was held from before it
     /// (`send_reached_or_held`), so there the oldest go last.
-    held: BTreeMap<String, HeldBy>,
+    held: BTreeMap<One<str>, HeldBy>,
     /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
     /// never over [`MOST_KEPT_OF_HELD`].
     kept: usize,
@@ -72,11 +77,11 @@ pub(in crate::link) struct HeldBack {
     /// in the record kept for the next link until a Have there says the
     /// far end holds them, since one sent as this link drops may never
     /// have reached it.
-    released: HashSet<String>,
+    released: HashSet<One<str>>,
     /// The messages held back past [`HELD_FOR`], which this link judges
     /// no more, so each minute's catch-up neither reads them again nor
     /// holds them back again.
-    pub(super) aged: HashSet<String>,
+    pub(super) aged: HashSet<One<str>>,
     /// Whether what is held back moved since its record was last kept,
     /// which is kept each minute and as the link ends, not at each hold.
     changed: bool,
@@ -92,7 +97,7 @@ pub(in crate::link) struct HeldBack {
     /// their hour: the last [`MOST_WAITING`] of them, the first set
     /// aside first, which is as many as a link's end may keep for
     /// the next link.
-    waited: VecDeque<String>,
+    waited: VecDeque<One<str>>,
     /// How many that waited were set aside since then, those no
     /// longer among `waited` too.
     set_aside: usize,
@@ -184,7 +189,7 @@ impl HeldBack {
     /// What the last link kept as held back, `ids`, held back again.
     pub(in crate::link) fn of(ids: HashSet<String>) -> Self {
         Self {
-            held: (ids.into_iter().map(|id| (id, HeldBy::Handed))).collect(),
+            held: (ids.into_iter().map(|id| (One::of(id), HeldBy::Handed))).collect(),
             ..Self::default()
         }
     }
@@ -232,7 +237,7 @@ impl HeldBack {
     /// link ends before that catch-up, so the record it leaves names
     /// it for the link after.
     pub(super) fn hand_on(&mut self, id: String) {
-        if let Entry::Vacant(unheld) = self.held.entry(id) {
+        if let Entry::Vacant(unheld) = self.held.entry(One::of(id)) {
             unheld.insert(HeldBy::Handed);
             self.changed = true;
         }
@@ -256,7 +261,7 @@ impl HeldBack {
             }
         }
         self.kept = 0;
-        self.held.keys().cloned().collect()
+        self.ids().map(str::to_owned).collect()
     }
 
     /// Whether the message `id` is held back.
@@ -265,8 +270,8 @@ impl HeldBack {
     }
 
     /// Every message held back.
-    pub(in crate::link) fn ids(&self) -> impl Iterator<Item = &String> {
-        self.held.keys()
+    pub(in crate::link) fn ids(&self) -> impl Iterator<Item = &str> {
+        self.held.keys().map(|id| &**id)
     }
 
     /// Those held back that are judged again as a presence at the
@@ -276,7 +281,7 @@ impl HeldBack {
     fn judged_at_a_move(&self) -> Vec<String> {
         (self.held.iter())
             .filter(|(_, by)| !matches!(by, HeldBy::Whole | HeldBy::Waits | HeldBy::Hold))
-            .map(|(id, _)| id.clone())
+            .map(|(id, _)| (**id).to_owned())
             .collect()
     }
 
@@ -304,11 +309,11 @@ impl HeldBack {
         let by = match aim {
             Some(aim) if self.kept + aim.weight() <= MOST_KEPT_OF_HELD => {
                 self.kept += aim.weight();
-                HeldBy::Aim(aim)
+                HeldBy::Aim(aim.held())
             }
             _ => HeldBy::Whole,
         };
-        self.held.insert(id, by);
+        self.held.insert(One::of(id), by);
         self.changed |= !was;
     }
 
@@ -320,10 +325,11 @@ impl HeldBack {
     /// ([`Self::judge_aged_again`]), or by the next link where this
     /// one ends first and keeps it ([`Self::held_again_at_its_end`]).
     pub(super) fn wait(&mut self, id: String) {
-        if matches!(self.held.get(&id), Some(HeldBy::Waits)) {
+        if matches!(self.held.get(id.as_str()), Some(HeldBy::Waits)) {
             return;
         }
         let was = self.dropped(&id).is_some();
+        let id = One::of(id);
         if self.waiting < MOST_WAITING {
             self.waiting += 1;
             self.held.insert(id, HeldBy::Waits);
@@ -338,7 +344,7 @@ impl HeldBack {
 
     /// Counts `id`, set aside, as one that waited, and keeps it
     /// among the last [`MOST_WAITING`] of them.
-    fn set_aside_as_waited(&mut self, id: String) {
+    fn set_aside_as_waited(&mut self, id: One<str>) {
         self.set_aside += 1;
         if self.waited.len() == MOST_WAITING {
             self.waited.pop_front();
@@ -399,7 +405,7 @@ impl HeldBack {
     /// that it was let go where it was held.
     pub(super) fn release(&mut self, id: &str) {
         if self.dropped(id).is_some() {
-            self.released.insert(id.to_owned());
+            self.released.insert(One::of(id));
         }
     }
 
@@ -451,7 +457,7 @@ impl HeldBack {
             HeldBy::Aim(aim) if aim.may_follow() => !store::folders::sent_since(id, answers_since),
             _ => !store::folders::sent_since(id, held_since),
         };
-        let aged: Vec<String> = (self.held.iter())
+        let aged: Vec<One<str>> = (self.held.iter())
             .filter(|(id, by)| past(id, by))
             .map(|(id, _)| id.clone())
             .collect();
@@ -478,7 +484,7 @@ impl HeldBack {
     /// in a record written anew, since none written while it was set
     /// aside names it.
     pub(in crate::link) fn judge_aged_again(&mut self) {
-        let waited: HashSet<String> = std::mem::take(&mut self.waited).into_iter().collect();
+        let waited: HashSet<One<str>> = std::mem::take(&mut self.waited).into_iter().collect();
         self.set_aside = 0;
         for id in std::mem::take(&mut self.aged) {
             let by = if waited.contains(&id) {
@@ -507,7 +513,8 @@ impl HeldBack {
     /// What is held back and what was let go, to keep for the next
     /// link, where either moved since it was last kept.
     fn to_keep(&self) -> Option<BTreeSet<String>> {
-        (self.changed).then(|| self.held.keys().chain(&self.released).cloned().collect())
+        let ids = || self.ids().chain(self.released.iter().map(|id| &**id));
+        (self.changed).then(|| ids().map(str::to_owned).collect())
     }
 }
 
@@ -612,7 +619,7 @@ impl<S: Store> End<S> {
         // it and held it for the hold: so each held is judged then,
         // as at a lift.
         let held = if began {
-            self.held_back.ids().cloned().collect()
+            self.held_back.ids().map(str::to_owned).collect()
         } else {
             self.held_back.judged_at_a_move()
         };

@@ -25,8 +25,7 @@
 
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { oneLine } from "../../mesh/one-line.ts";
-import { messageOf } from "../carry/message.ts";
+import { lineOf } from "../carry/message.ts";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { laneShaped, liesAt } from "./lane.ts";
@@ -117,7 +116,7 @@ export function staleRowsDropped(
 		);
 		return { dropped };
 	} catch (error) {
-		return { dropped: [], why: oneLine(messageOf(error)) };
+		return { dropped: [], why: lineOf(error) };
 	}
 }
 

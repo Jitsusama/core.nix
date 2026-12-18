@@ -971,8 +971,8 @@ impl Sensing {
     /// forgets only one no cell is refused; one said again is kept as said
     /// now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
-    /// as cells sense it. What the tray held of one newly kept is let
-    /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
+    /// as cells sense it. What the tray held of one newly kept lies
+    /// unsensed ([`Tray::lay_shut`]): it is no newer than the word.
     pub(super) fn shut_by_maker(
         &self,
         maker: &str,
@@ -1009,7 +1009,7 @@ impl Sensing {
         if again {
             self.shut_said.notify_one();
         }
-        self.tray.let_go_of_shut(&newly);
+        self.tray.lay_shut(&newly);
         moved
     }
 

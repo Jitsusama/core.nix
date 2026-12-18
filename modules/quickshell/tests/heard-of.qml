@@ -17,6 +17,7 @@ QtObject {
             offered();
             laidBack();
             refused();
+            stands();
             rings();
             next();
             Qt.exit(0);
@@ -168,6 +169,75 @@ QtObject {
         Expect.same("letting them go ends by its own command and is never d's ending",
             [forget.act ?? "", forget.command, forget.ends, forget.name],
             ["", "forget", "forget", "Forget Your Words"]);
+    }
+
+    // Words kept for such a session whose row has gone stand on a row of their own,
+    // «Your Words», holding a row for each such session (launcher/Drafts.js's standing;
+    // DM2UB0's ruling and Y2YBTS's words, 2026-12-18).
+    function stands() {
+        Expect.same("words that come to stand with no row are said once in the journal: "
+            + "for whom, where it lived and how many pieces, and no word typed or title",
+            HeardOf.stoodGone("SKIFF", "kestrel", 2, 60),
+            "launcher: words of the person's kept for a session on another machine, SKIFF "
+            + "on \"kestrel\", stand though its row is gone (2 pieces)");
+        Expect.expect("an address that is no plain word is quoted there, as its machine is",
+            HeardOf.stoodGone("SK\nIFF", "kes\"trel", 1, 60)
+                .includes("\"SK\\nIFF\" on \"kes\\\"trel\""),
+            HeardOf.stoodGone("SK\nIFF", "kes\"trel", 1, 60));
+        const kept = worded("agents:kept");
+        Expect.same("their row is named as each piece is, and says for how many sessions "
+            + "they stand, one or many",
+            [kept.name, HeardOf.standsFor(kept.said, 1), HeardOf.standsFor(kept.said, 3)],
+            ["Your Words", "for 1 session now gone", "for 3 sessions now gone"]);
+        Expect.same("its drawer says what it holds and what becomes of each",
+            kept.tells.holding,
+            "Words you typed for a session on another machine, kept after its row went. "
+            + "Read and copy each here; each stays until you forget it.");
+        Expect.same("a session's row there is named by the title its row last gave, and "
+            + "by its address where none was kept",
+            [HeardOf.stoodName({ address: "SKIFF", title: "Skiff Quest" }),
+                HeardOf.stoodName({ address: "SKIFF", title: "" })],
+            ["Skiff Quest", "SKIFF"]);
+        const sides = [["kestrel", 1], ["kestrel", 4], ["", 1], ["", 2]]
+            .map(([machine, pieces]) => HeardOf.stoodSide(kept.said, machine, pieces));
+        Expect.same("its side says where it was and how many are kept, the first left "
+            + "out, never blank, where no machine's name was kept",
+            sides.map(items => items.map(item => item.said).join(" \u00b7 ")),
+            ["was on kestrel \u00b7 1 kept", "was on kestrel \u00b7 4 kept", "1 kept",
+                "2 kept"]);
+        Expect.expect("how many are kept gives way last as the row narrows",
+            sides[0][1].keep > sides[0][0].keep, JSON.stringify(sides[0]));
+        Expect.same("a machine's name that holds a pattern's letters is said as it is",
+            HeardOf.stoodSide(kept.said, "$& {count}", 2)[0].said, "was on $& {count}");
+
+        // Which sessions the row holds, by what stands and the steps he holds. A step
+        // whose row is no longer offered is kept as it was, its rows as live as before
+        // (launcher/Held.js's remade), so one he stands in is offered until he leaves.
+        const skiff = { address: "SKIFF", machine: "kestrel", title: "Skiff Quest",
+            pieces: ["mind the reef"] };
+        const yawl = { address: "YAWL", machine: "osprey", title: "", pieces: ["ahoy"] };
+        const top = { key: HeardOf.STOOD, name: "Your Words" };
+        const inSkiff = { key: HeardOf.stoodKey("SKIFF"), name: "Skiff Quest" };
+        Expect.same("the row is listed while words stand with no row, holding a row for "
+            + "each session they stand for, and is not listed while none do",
+            [HeardOf.stoodListed([skiff, yawl], []), HeardOf.stoodListed([], []),
+                HeardOf.stoodListed([], [{ key: "agents", name: "Agents" },
+                    { key: "fact:agent:kept:0", name: "Your Words" },
+                    { key: "agents:keptive", name: "Kept" }])],
+            [[skiff, yawl], null, null]);
+        const went = { address: "SKIFF", machine: "", title: "Skiff Quest", pieces: [] };
+        Expect.same("a session he holds a step into whose words went under him, forgotten "
+            + "or its row come back, is offered still, after those that stand, named as "
+            + "its row was and holding nothing, so its rows show gone where they left",
+            [HeardOf.stoodListed([yawl], [top, inSkiff]), HeardOf.stoodListed([], [top, inSkiff])],
+            [[yawl, went], [went]]);
+        Expect.same("one he holds a step into whose words still stand is offered once, "
+            + "as it stands", HeardOf.stoodListed([skiff, yawl], [top, inSkiff]),
+            [skiff, yawl]);
+        Expect.same("held with nothing standing and no step below, the row is listed and "
+            + "holds nothing, which the launcher leaves", HeardOf.stoodListed([], [top]), []);
+        Expect.same("a session's row that holds nothing says nothing at its side",
+            HeardOf.stoodSide(kept.said, "", 0), []);
     }
 
     function rings() {

@@ -3,8 +3,11 @@
 # its own so a repository that builds its machines without this module
 # takes the very units a made machine runs, and the checks holding a
 # made machine to them build the same programs: only the Nix and the
-# systemctl they call, the metadata server, the marks and the two
-# folders of the list can be another (`core.lib.ownStoreKey`).
+# systemctl they call, the metadata server, the marks, the three
+# folders of the list and the keys its lines are signed by can be
+# another (`core.lib.ownStoreKey`). The program that signs a line
+# is line-signer.nix (`core.lib.storeKeyLineSigner`), for the one
+# machine that holds the signer's secret half.
 #
 # These units give no machine its firewall. The maker says its key
 # as a guest attribute, which is root's word only where the metadata
@@ -22,11 +25,18 @@
   metadata ? import ../metadata.nix,
   # The file whose lying says the machine makes a key, or null.
   mark ? null,
-  # The folder of the keys trusted and the folder that drops one,
-  # both named or neither: the reader of a list nothing can be
-  # dropped from doesn't evaluate.
+  # The folder of the keys trusted, the folder that drops one and the
+  # folder of the lines' signatures, all named or none: the reader
+  # of a list nothing can be dropped from, or of one no key signs,
+  # doesn't evaluate.
   trusted ? null,
   dropped ? null,
+  signed ? null,
+  # The public lines of the keys a line of the list may be signed
+  # by, each as Nix writes one, NAME:KEY. With none, no line is
+  # taken: a list is read before its signer is named, and trusted
+  # only after.
+  signers ? [ ],
   # The file whose lying says the machine believes the list, or null
   # where it believes it whatever lies: for a machine that at times
   # signs with a key trusted further than the list's keys are.
@@ -40,6 +50,33 @@ let
   folder = "/var/lib/room-store-key";
   # The guest attribute the machine says its key's public line as.
   attribute = "room/store-key";
+  # A signer's public line as the reader takes one, so a line it
+  # would pass over fails the build that names it.
+  signs =
+    line:
+    if builtins.match "[a-z][a-z0-9-]{0,80}:[A-Za-z0-9+/]{43}=" line != null then
+      line
+    else
+      throw "own-key.nix: ${builtins.toJSON line} is no public line of a key a list's lines are signed by";
+  # And no two of one name: the reader knows a signer by its name,
+  # so the second would be the only one it weighed by.
+  carried =
+    let
+      names = map (line: lib.head (lib.splitString ":" line)) signers;
+    in
+    if lib.allUnique names then
+      lib.concatMapStringsSep " " signs signers
+    else
+      throw "own-key.nix: two of the keys a list's lines are signed by bear one name, and a reader weighs by one key a name";
+  # What the reader can't be made without, in its words.
+  named =
+    what: value:
+    lib.escapeShellArg (
+      if value == null then
+        throw "own-key.nix: a list of trusted keys is named with no folder ${what}"
+      else
+        value
+    );
   # Kept in Nix because each line but the last sets a path the maker
   # reads, and the maker itself is own-store-key.sh.
   maker = pkgs.writeShellScript "own-store-key" ''
@@ -57,15 +94,11 @@ let
   # The same of the reader, store-keys-trusted.sh.
   reader = pkgs.writeShellScript "store-keys-trusted" ''
     systemctl=${systemctl}
+    openssl=${lib.getExe pkgs.openssl}
     from=${lib.escapeShellArg trusted}
-    dropped=${
-      lib.escapeShellArg (
-        if dropped == null then
-          throw "own-key.nix: a list of trusted keys is named with no folder that drops one"
-        else
-          dropped
-      )
-    }
+    dropped=${named "that drops one" dropped}
+    signed=${named "of its lines' signatures" signed}
+    signers=${lib.escapeShellArg carried}
     folder=${folder}
     most=${toString most}
     only=${lib.escapeShellArg (if only == null then "" else only)}
@@ -131,7 +164,13 @@ in
   # list is believed by a mark, the watch reads it at once when that
   # mark is laid or goes, so a machine that may believe it no longer
   # trusts its keys no minute longer. Read only where a list is
-  # named, and the watch only where a mark is.
+  # named, and the watch only where a mark is. A run is ended after
+  # four minutes, inside the five between two: a list of as many
+  # lines as it may hold, 500, is weighed in twelve seconds on a
+  # disk of the machine's own, and each line is two reads more where
+  # the list is a mount of somewhere far. A run ended so has laid
+  # nothing: the keys trusted stay, less those dropped, and the unit
+  # fails, on the console too.
   trusts = {
     service = {
       description = "Trust the store keys the list names, less those dropped";
@@ -139,7 +178,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = reader;
-        TimeoutStartSec = 120;
+        TimeoutStartSec = 240;
         StandardError = "journal+console";
       };
     };

@@ -24,6 +24,7 @@ import { NOTED } from "../delivery.ts";
 import {
 	createCallNotes,
 	createHeavyCalls,
+	takeAskingCalls,
 	takeHeavyCalls,
 	takeWaitingCalls,
 } from "../leases.ts";
@@ -67,6 +68,7 @@ export function watchHeavyWork(m: MeshState) {
 
 	// The calls a reload carried over from the runtime before this one.
 	for (const [call, job] of takeWaitingCalls()) m.waitingCalls.set(call, job);
+	for (const [call, job] of takeAskingCalls()) m.askingCalls.set(call, job);
 	// The heavy builders and checkouts as the config last told them: a
 	// command carried here is claimed as it is taken up, with no time to
 	// ask, so it is read by the lists the last read left. Until the first
@@ -84,6 +86,7 @@ export function watchHeavyWork(m: MeshState) {
 		takeHeavyCalls(),
 		m.waitingCalls,
 		() => heavyTold,
+		m.askingCalls,
 	);
 	const callNotes = createCallNotes();
 	// An ordered carry that stands is looked at as the session's last
