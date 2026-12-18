@@ -130,7 +130,25 @@ What holds it together:
   no answer. The node has five seconds for both. While an
   act for a session waits, a second for it is refused, "already asked",
   and an act is one of the sixteen asks a daemon may keep waiting. The
-  node's feed names seven; `hello` says which, and each asked is kept.
+  node's feed names eight; `hello` says which, and each asked is kept.
+- **An act on the house is net's own ask.** A feed may also name
+  `home`, which net's feed does for the home page: `{"id", "ask":
+  "act", "act": "home", "do", "device"}`, with `"control"` and `"to"`
+  for a `set`, `"key"` for a `press` and `"app"` for an `open` or a
+  `close`. It is weighed by who asks and what the feed takes as any act
+  is, and then each word must be a plain one, ASCII letters, digits and
+  a few marks, refused by its field; an unlock, `set bolt unlocked`,
+  passes only marked `"sure": true`, which the page says only at the
+  second press of its sure step ([`src/house.rs`][house]). The server
+  writes net's `{"ask": "home", ...}` from those words alone, the
+  unlock unmarked, since net opens a door for a program of his own,
+  which the server is, and refuses one from a session's command. It
+  answers `{"id", "acted": {"act": "home", "device"}}`, or net's error
+  in net's own code and words, or `unsteered` and `unanswered` as
+  above. net has seventy-five seconds, since a thermostat's write and
+  a TV's standby take many; one act per device waits at a time. A
+  server that proves no browser takes no `home`, as it takes no talk
+  and no answer.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can
@@ -299,6 +317,7 @@ host whose feed the reader trusts. Deploying it stays outside core.
 [disk]: ./disk.nix
 [gate]: ./src/gate.rs
 [heads]: ./heads.nix
+[house]: ./src/house.rs
 [kept]: ./kept-comments.sh
 [kit]: ./kit
 [live-checks]: ./live-checks.nix

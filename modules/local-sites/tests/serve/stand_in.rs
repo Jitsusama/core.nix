@@ -261,6 +261,14 @@ impl StandIn {
         );
     }
 
+    /// Every act on the house it has heard, as each was asked, in the
+    /// order heard.
+    pub fn homes(&self) -> Vec<Value> {
+        let heard = self.heard.lock().expect("what it heard");
+        let homes = heard.iter().filter(|asked| asked["ask"] == "home");
+        homes.cloned().collect()
+    }
+
     /// Every steer it has heard, as each was asked, in the order heard.
     pub fn steers(&self) -> Vec<Value> {
         let heard = self.heard.lock().expect("what it heard");
@@ -304,6 +312,11 @@ pub const NOBODY: &str = "no session goes by FINCH now";
 pub const UNHEARD: &str = "WREN";
 pub const BIDS_BY: &str = "SWIFT";
 pub const BIDS: &str = "that answer bids on a change, which only a key of Joel's own bids";
+
+/// The device it refuses an act on the house for, standing in for net,
+/// in net's own code and words (modules/net's src/home/act.rs).
+pub const NO_DEVICE: &str = "mac:02:00:00:00:00:ee";
+pub const NO_DEVICE_SAID: &str = "no device of the house goes by mac:02:00:00:00:00:ee";
 
 fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
     let (said_to, heard) = (&stand_in.said_to, &stand_in.heard);
@@ -369,6 +382,11 @@ fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
                     json!({"id": id, "error": {"code": "unsteered", "message": BIDS}})
                 }
                 _ => json!({"id": id, "steered": {"machine": MACHINE}}),
+            },
+            Some("home") => match asked["device"].as_str() {
+                Some(NO_DEVICE) => json!({"id": id, "error": {"code": "no-device",
+                    "message": NO_DEVICE_SAID, "said": NO_DEVICE_SAID}}),
+                _ => json!({"id": id, "done": true}),
             },
             _ => json!({"id": id, "error": {"code": "unknown-ask"}}),
         };

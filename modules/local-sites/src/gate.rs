@@ -8,7 +8,9 @@
 //! act, for an address of an address's shape, and a talk with words short
 //! enough; each is asked in that order and refused in its own words. What
 //! is passed is those three and nothing else of the page's line, and the
-//! server writes the steer itself (act.rs). Anything else is answered
+//! server writes the steer itself (act.rs). An act on the house, `home`,
+//! is weighed by who asks and what the feed takes the same way, and then
+//! by its own words (house.rs). Anything else is answered
 //! with an error naming why, rather than passed on, so no page can update
 //! a machine, carry a session or say whom a steer is from through a
 //! daemon that would let a local client do so.
@@ -22,6 +24,7 @@ use serde_json::{Value, json};
 
 use crate::act::{ACTS, ANSWER, Act, Answers, NAMED_MOST, RAISED_MOST, TALK, TALK_MOST};
 use crate::config::{Feed, Kind};
+use crate::house::{self, House};
 
 /// What one line from a page comes to.
 #[derive(Debug, PartialEq)]
@@ -41,6 +44,9 @@ pub enum Passed {
     Once { id: Value, asked: Value },
     /// An act the page may ask, for the server to write as a steer.
     Act { id: Value, act: Act },
+    /// An act on the house the page may ask, for the server to write as
+    /// net's own ask.
+    House { id: Value, house: House },
     /// Refused, with the answer saying why.
     Refused(Value),
 }
@@ -118,6 +124,12 @@ pub fn pass(feed: &Feed, barred: Option<&str>, line: &str) -> Passed {
                 },
             }
         }
+        "act" if said.get("act") == Some(&json!(house::ACT)) => {
+            match on_the_house(feed, barred, &said) {
+                Ok(house) => Passed::House { id, house },
+                Err(why) => Passed::Refused(error(&id, "refused", &why)),
+            }
+        }
         "act" => match act(feed, barred, &said) {
             Ok(act) => Passed::Act { id, act },
             Err(why) => Passed::Refused(error(&id, "refused", &why)),
@@ -135,13 +147,35 @@ pub fn pass(feed: &Feed, barred: Option<&str>, line: &str) -> Passed {
 /// (modules/agents/src/address.rs) and the kit reads one (kit/cell.ts).
 const ADDRESS_MOST: usize = 12;
 
-/// The act a page's `line` asks and the session it names, each as the
-/// page said it and empty where it said none, where the line asks an act
-/// at all: what the server keeps of an act it refuses (`act::kept`).
+/// The act a page's `line` asks and the session it names, or for an act
+/// on the house the device, each as the page said it and empty where it
+/// said none, where the line asks an act at all: what the server keeps
+/// of an act it refuses (`act::kept`).
 pub fn act_said(line: &str) -> Option<(String, String)> {
     let said = serde_json::from_str::<Value>(line).ok()?;
     let part = |name| said.get(name).and_then(Value::as_str).unwrap_or("");
-    (part("ask") == "act").then(|| (part("act").to_owned(), part("address").to_owned()))
+    let whom = if part("act") == house::ACT {
+        "device"
+    } else {
+        "address"
+    };
+    (part("ask") == "act").then(|| (part("act").to_owned(), part(whom).to_owned()))
+}
+
+/// The act on the house `said` asks, where the page may ask it of
+/// `feed`, or why not: the first of who asks, what the feed takes and
+/// the act's own words (house.rs) that doesn't hold.
+fn on_the_house(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<House, String> {
+    if let Some(why) = barred {
+        return Err(why.to_owned());
+    }
+    if feed.acts.is_empty() {
+        return Err("this feed takes no act".to_owned());
+    }
+    if !feed.acts.iter().any(|act| act == house::ACT) {
+        return Err(format!("this feed takes no {}", house::ACT));
+    }
+    House::from(said)
 }
 
 /// The act `said` asks, where the page may ask it of `feed`, or why not:
@@ -159,8 +193,9 @@ fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
     let named = said.get("act").and_then(Value::as_str);
     let Some(name) = ACTS.into_iter().find(|act| Some(*act) == named) else {
         return Err(format!(
-            "an act is one of {}, named as `act`",
-            ACTS.join(", ")
+            "an act is one of {}, {}, named as `act`",
+            ACTS.join(", "),
+            house::ACT
         ));
     };
     if !feed.acts.iter().any(|act| act == name) {
@@ -645,7 +680,7 @@ mod tests {
             "then whether the feed takes any"
         );
         let one_of = "an act is one of pause, resume, wake, park, stop, close, talk, \
-                      answer, named as `act`";
+                      answer, home, named as `act`";
         for other in [json!("carry"), json!("move"), json!("fill"), json!(7)] {
             assert_eq!(
                 acted(
@@ -724,5 +759,70 @@ mod tests {
             Err("a talk says 65536 bytes at most, and this says 65537".to_owned()),
             "and a byte more is refused"
         );
+    }
+
+    /// What `asked` comes to on `feed` for a page the acting name served,
+    /// where it asks an act on the house.
+    fn on_the_house(feed: &Feed, asked: &Value) -> Result<House, String> {
+        match super::pass(feed, None, &asked.to_string()) {
+            Passed::House { id, house } if id == asked["id"] => Ok(house),
+            Passed::Refused(answer) if answer["error"]["code"] == "refused" => {
+                Err(answer["error"]["message"].as_str().unwrap_or("").to_owned())
+            }
+            other => Err(format!(
+                "neither an act on the house nor refused: {other:?}"
+            )),
+        }
+    }
+
+    fn heat() -> Value {
+        json!({"id": 1, "ask": "act", "act": "home", "do": "set",
+            "device": "mac:02:00:00:00:00:0d", "control": "heat", "to": "21.5"})
+    }
+
+    #[test]
+    fn an_act_on_the_house_passes_only_where_its_feed_takes_it() {
+        let passed = on_the_house(&taking(&["home"]), &heat()).map(|house| house.asked());
+        assert_eq!(
+            passed,
+            Ok(
+                json!({"ask": "home", "do": "set", "device": "mac:02:00:00:00:00:0d",
+                "control": "heat", "to": "21.5"})
+            )
+        );
+        assert_eq!(
+            super::pass(&taking(&["home"]), Some(PLAIN), &heat().to_string()),
+            Passed::Refused(error(&json!(1), "refused", PLAIN)),
+            "a page the acting name didn't serve acted on the house"
+        );
+        assert_eq!(
+            on_the_house(&node(), &heat()),
+            Err("this feed takes no act".to_owned())
+        );
+        assert_eq!(
+            on_the_house(&taking(&ACTS), &heat()),
+            Err("this feed takes no home".to_owned()),
+            "a feed taking every act on a session took one on the house"
+        );
+        let unsure = json!({"id": 1, "ask": "act", "act": "home", "do": "set",
+            "device": "mac:02:00:00:00:00:0a", "control": "bolt", "to": "unlocked"});
+        let why = on_the_house(&taking(&["home"]), &unsure).expect_err("an unsure unlock");
+        assert!(why.starts_with("unlocking opens the door"), "{why}");
+    }
+
+    #[test]
+    fn a_refused_act_is_kept_by_whom_it_was_for() {
+        assert_eq!(
+            act_said(&heat().to_string()),
+            Some(("home".to_owned(), "mac:02:00:00:00:00:0d".to_owned())),
+            "an act on the house by its device"
+        );
+        let stop = json!({"ask": "act", "act": "stop", "address": "SKIFF7", "device": "x"});
+        assert_eq!(
+            act_said(&stop.to_string()),
+            Some(("stop".to_owned(), "SKIFF7".to_owned())),
+            "an act on a session by its address"
+        );
+        assert_eq!(act_said(r#"{"ask": "get"}"#), None, "no act");
     }
 }

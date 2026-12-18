@@ -6,10 +6,11 @@
 //! shows; it waits for the daemon on a thread of its own, so where the
 //! machine gives none, or as many already wait on that daemon as one may
 //! keep waiting, the page is told so at once and nothing ends. An act
-//! the gate passed is written as a steer (act.rs) and asked the same way,
-//! counted among those asks, but held to five seconds from the ask for
-//! the connection and the answer both, and told apart where it never
-//! left; a second for the same session meanwhile is refused. The
+//! the gate passed is written as a steer (act.rs), or as net's ask for an
+//! act on the house (house.rs), and asked the same way, counted among
+//! those asks, but held to what its road gives from the ask for the
+//! connection and the answer both, and told apart where it never left;
+//! a second for the same session or device meanwhile is refused. The
 //! connection waits for what its page asks and for what its watches and
 //! asks owe the page at once, and for nothing else (turn.rs), since a
 //! WebSocket over a plain stream can't be read on one thread and written
@@ -27,7 +28,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
-use crate::act::{self, Act, Missed};
+use crate::act::{self, Asking, Missed};
 use crate::config::Feed;
 use crate::gate::{self, Passed};
 use crate::turn::{Owed, Teller, Turned};
@@ -213,6 +214,7 @@ fn asked(
                 .map(|_| gate::error(&id, "unavailable", UNTHREADED))
         }
         Passed::Act { id, act } => acted(&id, act, opened, upstreams, to),
+        Passed::House { id, house } => acted(&id, house, opened, upstreams, to),
     }
 }
 
@@ -221,7 +223,7 @@ fn asked(
 /// way a line is kept of it before the page is told.
 fn acted(
     id: &Value,
-    act: Act,
+    act: impl Asking,
     opened: &Opened,
     upstreams: &Arc<Upstreams>,
     to: &Teller,
@@ -231,27 +233,27 @@ fn acted(
     let (feed, road) = (opened.feed, act.road());
     let socket = feed.answers.as_ref().filter(|_| road == &act::DAEMON);
     let socket = socket.unwrap_or(&feed.socket).clone();
-    let (origin, name, address) = (opened.origin.clone(), act.name, act.address.clone());
+    let (origin, name, whom) = (opened.origin.clone(), act.named(), act.whom().to_owned());
     let unasked = |code, why| {
         Some(keeps(
             &opened.origin,
-            name,
-            &address,
+            &name,
+            &whom,
             gate::error(id, code, why),
         ))
     };
-    let Some(awaited) = upstreams.leave_to_act(&socket, &act.address) else {
+    let Some(awaited) = upstreams.leave_to_act(&socket, &whom) else {
         return unasked("refused", ALREADY);
     };
     let Some(leave) = upstreams.leave_to_ask(opened.name) else {
         return unasked("unavailable", CROWDED);
     };
-    let steer = act.steer(upstream::now());
-    let (to, told) = (to.clone(), id.clone());
+    let steer = act.ask(upstream::now());
+    let (to, told, kept) = (to.clone(), id.clone(), (name.clone(), whom.clone()));
     let asking = thread::Builder::new().spawn(move || {
         let said = steered(socket, &steer, leave, road);
         let answer = act.answer(&told, said);
-        let answer = keeps(&origin, act.name, &act.address, answer);
+        let answer = keeps(&origin, &kept.0, &kept.1, answer);
         // Let go before the page is told, so that an act it asks on
         // hearing this one answered isn't refused as asked already.
         drop(awaited);

@@ -32,7 +32,11 @@ by a pick of a choice it offers, each asked of the launcher's daemon,
 the feed `agents`, which has the node mark his words as a page's. That
 feed says what he said to each session and what it said back, so the
 server feeds it to none but a page that may act. A node or a daemon
-from before an act refuses it in words, which the map says whole. The
+from before an act refuses it in words, which the map says whole. net's
+feed names one, `home`, for the home page: a device of the house set,
+pressed, or its app opened or closed, as the launcher's rows do, which
+the server writes as net's own ask, a door unlocked only once the page
+marks it sure at a second press. The
 server keeps a line in its journal of each act asked, taken
 or not: the act, the session, the origin that asked and what came of
 it. A page's `hello` is answered with the acts it
@@ -271,11 +275,11 @@ builds, each document still loading a script file of its own.
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
-(`stand_in_daemon.py`, which keeps each steer it is asked and answers it
-as put, or refused in words a test sets) and the server, the browser, a
-tab and the
-web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`), and what a test of a page's list of keys reads
+(`stand_in_daemon.py`, which keeps each steer and act on the house it is
+asked and answers it as put, or refused in words a test sets) and the
+server, the browser, a tab, the acting name with a browser proven on it,
+and the web-design skill's page checks (`live_page.py`, loaded as a
+pytest plugin for its `browser`), and what a test of a page's list of keys reads
 the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`, which is built as five parts side by
 side, each running every fifth case (`live_parts.py`), and passes only

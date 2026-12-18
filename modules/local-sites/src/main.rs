@@ -21,7 +21,9 @@
 //! on which it serves what Nix built and never a document a session
 //! wrote, and only by an act its feed names: the gate passes the act's
 //! name, the session's address and a talk's words, and the server writes
-//! the steer itself, from Joel (act.rs). That stops a document, and a
+//! the steer itself, from Joel (act.rs); an act on the house it writes
+//! as net's own ask from a few plain words (house.rs). That stops a
+//! document, and a
 //! page elsewhere, from acting through his browser. A process on this
 //! machine that reaches the port can say any origin, so where the config
 //! names a folder for a word, only a page in a browser proven by that
@@ -36,6 +38,7 @@ mod config;
 mod door;
 mod files;
 mod gate;
+mod house;
 mod http;
 mod page;
 mod proof;

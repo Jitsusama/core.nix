@@ -11,8 +11,8 @@ node slow to read one kind is, and `cut` closes one kind's watches alone, as a
 node dropping them does. `asked` holds what each kind's latest watch asked, so
 a test reads what a feed asks its daemon for, and `reads` each list and get it
 was asked, in order. It takes a steer, as the node
-does, and a talk and an answer, as the launcher's daemon does, and keeps each in
-`steers`.
+does, a talk and an answer, as the launcher's daemon does, and an act on the
+house (`home`), as net does, and keeps each in `steers`.
 docs/daemons.md says what each answer holds.
 """
 
@@ -53,8 +53,9 @@ class StandIn:
         self.reads: list[dict[str, object]] = []
         self.connections: list[socket.socket] = []
         self.server: socket.socket | None = None
-        # Every steer or answer it was asked, whole but for its id, and why it refuses the
-        # next ones, in the words it answers, or None while it takes them as put on kestrel.
+        # Every steer, answer or act on the house it was asked, whole but for its id, and why
+        # it refuses the next ones, in the words it answers, or None while it takes them as put
+        # (a steer on kestrel, an act on the house done).
         self.steers: list[dict[str, object]] = []
         self.refuses: str | None = None
 
@@ -161,11 +162,13 @@ class StandIn:
             self._send(conn, {"id": ask_id, **hello})
         elif verb == "health":
             self._send(conn, {"id": ask_id, "state": "answering"})
-        elif verb in {"steer", "talk", "answer"}:
+        elif verb in {"steer", "talk", "answer", "home"}:
             with self.lock:
                 self.steers.append({key: said for key, said in ask.items() if key != "id"})
                 refuses = self.refuses
-            if refuses is None:
+            if refuses is None and verb == "home":
+                self._send(conn, {"id": ask_id, "done": True})
+            elif refuses is None:
                 self._send(conn, {"id": ask_id, "steered": {"machine": "kestrel"}})
             else:
                 self._send(conn, {"id": ask_id, "error": {"code": "refused", "message": refuses}})
