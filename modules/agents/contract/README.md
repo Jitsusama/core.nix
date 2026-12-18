@@ -1097,13 +1097,13 @@ On a cell's page as the daemon makes it today:
   the drawer says `eyebrowNames` and the shell sets them as written,
   not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
-  Answer, read or not, and while he hasn't read it names the talk as
-  `reads`: no stay on the drawer reads it, only a key of his, his Go To
-  the cell or his Talk showing the answer, said by the ask the shell
-  sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
-  writes that one as `drawer:cell:KELP01`. While a talk of his is still
-  on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read. Where its presence says
+  Answer, read or not, and names no talk to read: no stay on the drawer
+  reads it, only a key of his, his Go To the cell or his Talk showing
+  the answer, said by the ask the shell sends today
+  (`{"ask": "heard", "address": "KELP01"}`). The contract writes that
+  one as `drawer:cell:KELP01`. While a talk of his is still on its way
+  it leads with You Asked and How It Went instead, the stage in Talks'
+  words. Where its presence says
   when he last wrote in it (`spoken_at`, a time as text), the drawer
   says Last Spoke, a moment the shell words: among its facts, ahead of
   the first of what it waits on, landed, spent, holds of its context
