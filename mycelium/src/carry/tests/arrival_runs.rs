@@ -9,6 +9,13 @@
 //! the wait runs out, whether the arrival began no session, of each
 //! start not seen to run whose pi hasn't ended there, and waits
 //! afresh where that node's no is one of a hold that runs.
+//!
+//! An arrival that refuses the work it was handed ends within
+//! seconds and begins no session, and its session then runs on
+//! neither machine for as long as the carry waits to see it run. So
+//! the carry asks that node the same as the wait goes on, each ten
+//! seconds of it, and fails at once where that node says the arrival
+//! began no session, saying that its failure arose there.
 
 use super::*;
 
@@ -206,4 +213,164 @@ fn a_carry_whose_node_stopped_asks_after_no_arrival() {
         last_said(&lines).contains("skiff's node stopped before it could see them run"),
         "and the carry says the stop: {lines:?}"
     );
+}
+
+/// What an ask after an arrival is answered where tern's node says
+/// yes, that the arrival began no session there: the words its yes
+/// reaches a carry in.
+const BEGAN_NONE: &str = "its arrival began no session";
+
+/// What a carry says of NAPS02, whose arrival tern's node says began
+/// no session.
+const UNBEGUN: &str = "NAPS02 started on tern, but tern's node says its arrival there began no \
+                       session, so this wait is over; skiff's node starts it on skiff again \
+                       once tern's node says so to skiff's node";
+
+/// The realm with NAPS02 started on tern and never seen to run there,
+/// its wait `looks` looks long, two seconds apart, each ask after its
+/// arrival answered as `said` says in turn.
+fn waited(looks: usize, said: &[Option<&str>]) -> Realm {
+    Realm {
+        afresh: looks,
+        arrival_said: (said.iter()).map(|said| said.map(str::to_owned)).collect(),
+        ..slow(&[])
+    }
+}
+
+/// Where the last of `lines` says its failure arose.
+fn arose(lines: &[Value]) -> &Value {
+    &lines.last().expect("the carry said a line")["where"]
+}
+
+// An arrival that refuses its tree seconds after its start was
+// answered: its carry waited its five minutes whole to see the
+// session run, and for their length the session ran on neither
+// machine.
+#[test]
+fn an_arrival_said_to_have_begun_no_session_fails_its_carry_ten_seconds_into_its_wait() {
+    let mut realm = waited(40, &[Some(BEGAN_NONE)]);
+    let (done, lines) = carried(&mut realm, "tern");
+    assert_eq!(
+        done,
+        Err(Failed { step: Step::Answer }),
+        "failed at its answer step, where its node asks after it: {lines:?}"
+    );
+    assert_eq!(
+        realm.patience, 35,
+        "asked after five looks in, ten seconds, and waited for no longer: {lines:?}"
+    );
+    assert_eq!(
+        asked_after(&realm),
+        ["s-naps02"],
+        "asked after once: {lines:?}"
+    );
+    assert_eq!(
+        last_said(&lines).split("; a carry asked again").next(),
+        Some(UNBEGUN),
+        "it says who said so and who starts it again: {lines:?}"
+    );
+    assert_eq!(
+        arose(&lines),
+        &json!("there"),
+        "and that its failure arose where it went, in the line's own word: {lines:?}"
+    );
+}
+
+#[test]
+fn an_arrival_whose_hold_runs_is_asked_after_again_each_ten_seconds_of_its_wait() {
+    let mut realm = waited(40, &[Some(RUNS), Some(RUNS), Some(BEGAN_NONE)]);
+    let (done, lines) = carried(&mut realm, "tern");
+    assert_eq!(
+        asked_after(&realm),
+        ["s-naps02"; 3],
+        "asked after until tern's node says none began: {lines:?}"
+    );
+    assert_eq!(
+        realm.patience, 25,
+        "ten, twenty and thirty seconds in, fifteen looks of forty: {lines:?}"
+    );
+    assert_eq!(
+        realm.afreshes, 1,
+        "a hold that runs begins no wait afresh while the wait has looks left: {lines:?}"
+    );
+    assert_eq!(
+        done,
+        Err(Failed { step: Step::Answer }),
+        "failed once its arrival is said to have begun none: {lines:?}"
+    );
+}
+
+#[test]
+fn an_ask_as_the_wait_goes_on_that_isnt_answered_yes_leaves_the_wait_as_it_was() {
+    let parked = "tern can't say that arrival began no session: the hold h1 here, parked, is \
+                  its arrival's or names it";
+    for said in [Some(parked), None] {
+        // Six looks, twelve seconds: asked ten seconds in, and once
+        // more as the wait runs out.
+        let mut realm = waited(6, &[said]);
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            asked_after(&realm),
+            ["s-naps02"; 2],
+            "asked as the wait went on and as it ran out, answered {said:?}: {lines:?}"
+        );
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "failed only as its wait ran out, answered {said:?}: {lines:?}"
+        );
+        assert!(
+            last_said(&lines).contains("NAPS02 started on tern but isn't running there yet"),
+            "in the words of a start never seen to run, answered {said:?}: {lines:?}"
+        );
+        assert_eq!(
+            arose(&lines),
+            &Value::Null,
+            "which say nothing of where it arose, answered {said:?}: {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn an_arrival_said_to_have_begun_none_as_its_wait_runs_out_fails_its_carry_saying_so() {
+    // Three looks, six seconds: asked only as the wait runs out.
+    let mut realm = waited(3, &[Some(BEGAN_NONE)]);
+    let (done, lines) = carried(&mut realm, "tern");
+    assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+    assert_eq!(
+        asked_after(&realm),
+        ["s-naps02"],
+        "asked after once: {lines:?}"
+    );
+    assert_eq!(
+        last_said(&lines).split("; a carry asked again").next(),
+        Some(UNBEGUN),
+        "in the words of an arrival that began none: {lines:?}"
+    );
+    assert_eq!(arose(&lines), &json!("there"), "arisen there: {lines:?}");
+}
+
+#[test]
+fn one_arrival_that_began_none_fails_its_carry_though_another_still_arrives() {
+    let mut realm = Realm {
+        silent: ["s-busy01", "s-naps02"].map(str::to_owned).into(),
+        ..waited(40, &[Some(RUNS), Some(BEGAN_NONE)])
+    };
+    let (done, lines) = carried(&mut realm, "tern");
+    assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+    assert_eq!(
+        asked_after(&realm),
+        ["s-busy01", "s-naps02"],
+        "each asked after once, ten seconds in: {lines:?}"
+    );
+    let said = last_said(&lines);
+    assert!(
+        said.starts_with(UNBEGUN),
+        "the one that began none is said first: {lines:?}"
+    );
+    assert!(
+        said.contains("; BUSY01 started on tern but isn't running there yet"),
+        "and the other as a start not yet seen to run: {lines:?}"
+    );
+    assert_eq!(arose(&lines), &json!("there"), "arisen there: {lines:?}");
 }

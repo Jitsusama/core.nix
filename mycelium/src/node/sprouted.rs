@@ -462,7 +462,9 @@ impl<S: Store> Shared<S> {
     /// does: the quest it names where that is no quest's id, or is
     /// one a session this node holds extends and the node doesn't
     /// ask the sprout itself for a desk, `fed`
-    /// ([`Self::sprout_extended`]); and what it names past a bound.
+    /// ([`Self::sprout_extended`]); the gift it asks, which this
+    /// socket makes none of ([`extended::gives_none`]); and what it
+    /// names past a bound.
     fn refused_unread(&self, asked: &Sprout, fed: bool) -> Option<Answer> {
         // One refused before who asks is read says its line here,
         // since no line after says it: the quest's by a clause that
@@ -474,6 +476,11 @@ impl<S: Store> Shared<S> {
         }
         if let Some(extended) = self.sprout_extended(asked, fed) {
             return Some(extended);
+        }
+        if asked.give {
+            let why = extended::gives_none(&self.machine);
+            self.logs(|log| here.tell(&why, log));
+            return Some(Answer::Err(why));
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.
