@@ -27,6 +27,11 @@ BIN = "/run/current-system/sw/bin"
 MIB = 1 << 20
 # How long a count of two small disks may take, or a unit to start or end.
 SOON = timedelta(minutes=3)
+# The kernel's word of work kept waiting on a disk, and what it says where all work waited
+# for the whole of the last minute, which is the share the machine rests at.
+WAITED = "/proc/pressure/io"
+ALL_OF_IT = "full avg10=0.00 avg60=100.00 avg300=0.00 total=1"
+NONE_OF_IT = "full avg10=0.00 avg60=0.00 avg300=0.00 total=1"
 
 
 def state(machine: BaseMachine, what: str) -> str:
@@ -161,3 +166,33 @@ def test_a_count_with_no_lock_held_counts_both_disks_anew(laid_out: BaseMachine)
     assert all(new > old for new, old in zip(after, before, strict=True)), f"{before} {after}"
     work = named(walked, "work in hand")
     assert 4 * MIB <= work["own"] < 5 * MIB, f"with what the work came to hold: {work}"
+
+
+def said_since(machine: BaseMachine, words: str, after: str) -> None:
+    """Wait until the unit says `words` past the cursor `after`."""
+    said = f"journalctl -u {UNIT} --after-cursor='{after}' --grep '{words}'"
+    machine.wait_until_succeeds(said, timeout=SOON)
+
+
+@pytest.mark.usefixtures("rested")
+def test_a_count_rests_while_all_work_waits_on_a_disk_and_goes_on_once_less_does(
+    laid_out: BaseMachine,
+) -> None:
+    """Where the kernel says all work waited the last minute through, a count rests until less."""
+    before = [count["at"] for count in by_kind(laid_out)]
+    last = cursor(laid_out.succeed(f"journalctl -u {UNIT} -n 1 --show-cursor"))
+    laid_out.succeed(f"echo '{ALL_OF_IT}' > /run/waited && mount --bind /run/waited {WAITED}")
+    laid_out.succeed(f"systemctl start --no-block {UNIT}")
+    said_since(laid_out, "a count rests where it is while the machine.s work waits on", last)
+    assert state(laid_out, "ActiveState") == "activating", "a count at rest ended"
+    # Less, said by the same file: the unit reads the word as it was bound when the unit
+    # began, whatever is unbound outside it since, so the kernel's own comes back after.
+    laid_out.succeed(f"echo '{NONE_OF_IT}' > /run/waited")
+    ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" != activating'
+    laid_out.wait_until_succeeds(ended, timeout=SOON)
+    laid_out.succeed(f"umount --lazy {WAITED}")
+    said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
+    assert state(laid_out, "Result") == "success", f"the count's unit failed: {said}"
+    walked, by_trees = by_kind(laid_out)
+    after = [walked["at"], by_trees["at"]]
+    assert all(new > old for new, old in zip(after, before, strict=True)), f"went on: {said}"

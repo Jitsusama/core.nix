@@ -106,6 +106,21 @@ export type GivesWay = (
 	local: string,
 ) => Promise<GaveWay>;
 
+/**
+ * Why a branch standing at `local` in the tree at `path` would stay
+ * where the carried `tree` came, or nothing where it may give way.
+ * It reads this machine's done file, the work tool's records and
+ * git, and writes nothing: no ref, no note of a checkout and no
+ * record. So a machine asked before a carry is made asks it too
+ * ([`lands.ts`](lands.ts)).
+ */
+export type BranchStays = (
+	git: ViewGit,
+	tree: Pick<HandedTree, "branch">,
+	path: string,
+	local: string,
+) => Promise<string | undefined>;
+
 /** What an arrival is handed of this machine that says whether a branch here is its session's own to move. */
 export interface LeftArriving {
 	/**
@@ -193,7 +208,7 @@ function notLeftSo(
 	);
 	return named
 		? undefined
-		: "the done file of the session's last leaving of this machine names no tree there on that branch at the commit it stands at with nothing left uncommitted";
+		: "the done file of the session's last leaving of this machine names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted";
 }
 
 /**
@@ -248,19 +263,60 @@ function checkoutOf(path: string, home: string): string {
 		: path;
 }
 
-/** The ref an arrival before this one kept `local` under, where one stands. */
+/**
+ * The ref an arrival before this one kept `local` under on the day
+ * `day`, as a ref's name carries one, where one stands. The sweep
+ * counts a ref's days from the stamp in its name, so one of an
+ * earlier day would leave the commit only the days it has left: that
+ * one stands as it is, and a ref of this day is made beside it.
+ */
 async function keptBefore(
 	git: ViewGit,
 	local: string,
+	day: string,
 ): Promise<string | undefined> {
 	const listed = await git.said(
 		"for-each-ref",
 		"--points-at",
 		local,
-		"--format=%(refname)",
+		"--format=%(refname) %(symref)",
 		"refs/pi-aside/",
 	);
-	return listed?.split("\n").find((ref) => LEFT.test(ref));
+	// A ref that names another ref keeps no commit: it moves with the
+	// branch it names, so one is never taken for the commit kept.
+	return listed
+		?.split("\n")
+		.map((line) => line.split(" "))
+		.find(
+			([ref = "", names = ""]) =>
+				names === "" &&
+				LEFT.test(ref) &&
+				ref.startsWith(`refs/pi-aside/${day}T`),
+		)?.[0];
+}
+
+/**
+ * What says whether a branch here would stay for the arrival `left`
+ * is handed for, whose records `holding` names, before anything is
+ * kept; nothing where the arrival knows no leaving of this machine
+ * or writes no tree down, so every such branch stays.
+ */
+export function branchStays(
+	left: LeftArriving,
+	holding: Holding | undefined,
+): BranchStays | undefined {
+	const { leftFrom } = left;
+	if (leftFrom === undefined || holding === undefined) return undefined;
+	const asked: LeftHere = { ...left, leftFrom, holding };
+	return async (git, tree, path, local) => {
+		const stays =
+			notLeftSo(asked, path, tree.branch, local) ?? notOwnAlone(asked, path);
+		if (stays !== undefined) return stays;
+		return (await git.said("symbolic-ref", "-q", "--short", "HEAD")) ===
+			tree.branch
+			? undefined
+			: "the tree there is on another branch, and a branch it isn't on may be another tree's";
+	};
 }
 
 /**
@@ -273,9 +329,8 @@ export function givesWay(
 	left: LeftArriving,
 	holding: Holding | undefined,
 ): GivesWay | undefined {
-	const { leftFrom } = left;
-	if (leftFrom === undefined || holding === undefined) return undefined;
-	const asked: LeftHere = { ...left, leftFrom, holding };
+	const judged = branchStays(left, holding);
+	if (judged === undefined || holding === undefined) return undefined;
 	const notes = left.aside?.notes ?? join(stateDir("work"), ASIDE_CHECKOUTS);
 	const now = left.aside?.now ?? Date.now;
 	// What the sweep's git is held to, which runs fenced whoever asks.
@@ -285,17 +340,8 @@ export function givesWay(
 		trees: left.trees ?? cutTreeDir(),
 	};
 	return async (git, tree, path, local) => {
-		const stays =
-			notLeftSo(asked, path, tree.branch, local) ?? notOwnAlone(asked, path);
+		const stays = await judged(git, tree, path, local);
 		if (stays !== undefined) return { stays };
-		if (
-			(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
-		) {
-			return {
-				stays:
-					"the tree there is on another branch, and a branch it isn't on may be another tree's",
-			};
-		}
 		const checkout = checkoutOf(path, holding.home);
 		if (refusedIn(checkout, sweeps) === undefined) {
 			try {
@@ -305,9 +351,9 @@ export function givesWay(
 				// the sweep's reading of this repository is lost.
 			}
 		}
-		const before = await keptBefore(git, local);
-		const ref =
-			before ?? `refs/pi-aside/${stampOf(now())}-left-${local.slice(0, 12)}`;
+		const stamp = stampOf(now());
+		const before = await keptBefore(git, local, stamp.slice(0, 8));
+		const ref = before ?? `refs/pi-aside/${stamp}-left-${local.slice(0, 12)}`;
 		// Made only where nothing stands at the name, and read back:
 		// the branch moves only once its commit is held there.
 		const made =
@@ -360,7 +406,7 @@ export function tellGaveWay(
 			: "";
 	const days = count(SWEEP_NUMBERS.keptWorkDays, "day");
 	return giveSteer(root, sessionAddress(session), {
-		text: `This machine still held ${count(gave.length, "tree")} of this session's on the branch and at the commit the session left with when it was carried from here, and the branch it came back with lacks commits of that one. Each branch here was moved to what came back, and the commit it stood at is kept under a ref in its repository, which may hold the only copy of those commits. ${gave.slice(0, MOST_TOLD).join(" ")}${rest} The sweep of kept work takes such a ref after ${days} where it reads that repository, and a tree given back whole at its hypha's end takes its ref with it sooner. \`git log\` of a ref reads what it holds, and \`git branch\` with a name and the ref keeps it.`,
+		text: `This machine held ${count(gave.length, "tree")} of this session's on the branch and at the commit the session left with when it was carried from here, and the branch it came back with lacks commits of that one. Each branch here was moved to what came back, and the commit it stood at is kept under a ref in its repository, which may hold the only copy of those commits. ${gave.slice(0, MOST_TOLD).join(" ")}${rest} The sweep of kept work takes such a ref after ${days} where it reads that repository, and a tree given back whole at its hypha's end takes its ref with it sooner. \`git log\` of a ref reads what it holds, and \`git branch\` with a name and the ref keeps it.`,
 		from: FROM_MACHINE,
 		by: PI_CARRY,
 		at: new Date().toISOString(),

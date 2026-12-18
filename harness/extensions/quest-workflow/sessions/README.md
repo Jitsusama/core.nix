@@ -45,6 +45,12 @@ of every session is here.
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end
   counted only by the rules its node noted it by.
+- `asker-at-birth.ts`: who a hypha says asked for it as it is made:
+  the person where the run that makes it is on a line of theirs,
+  else the hypha its session is on, whose work it then is and whose
+  session closes it on its own word; in a session on no hypha, the
+  person where a line of theirs stands in its log, else the cell
+  below.
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
@@ -56,6 +62,11 @@ of every session is here.
   the logs of the sessions its record lists, without the lines
   that only answered what a session asked them, which its Journey
   names as it closes.
+- `says-at-close.ts`: what a hypha's record says of whose it is as
+  it closes: one that names the person is read again by the log of
+  the session that made it, and closes as the work of the hypha
+  that session was on where it was made in a run no line of theirs
+  began, which its Journey then says.
 - `own-line-word.ts`: a session says its own word of the lines the
   person typed in it (never, answered, unanswered) beside the README
   of each hypha that lists it, as the word changes: what a close on

@@ -1,5 +1,6 @@
 //! The launcher a held program starts within, as its machine declares
-//! it by then.
+//! it by then, and the program of the session's tree that launcher
+//! takes.
 //!
 //! A node that begins a hold within the launcher its machine declares
 //! reads that launcher's words once, and they name a program in the
@@ -17,20 +18,60 @@
 //! node's log is told so once until it reads again: a declaration
 //! that can't be read parks nothing and ends nothing.
 //!
-//! What this leaves as it is. The words after the launcher's, which
-//! cut or enter a session's tree, stay the node's own of the day the
-//! hold began, with the program they name. A hold from a terminal and
-//! a pi that fences its own commands run within no declared launcher
-//! and follow none. And the holder is the build that began its hold,
-//! so one begun by a build that says nothing to follow follows
-//! nothing until its hold ends.
+//! The words after the launcher's may cut the session's tree, or make
+//! a folder of its own, by a program the machine declares too, and a
+//! launcher takes them for a session's start only where they name the
+//! program it declares itself: handed another, it runs them as a
+//! plain command, which ends the session. So a holder that reads the
+//! launcher anew reads that program with it. The node says which word
+//! it is and the key of `trees` it is declared under ([`TreeWord`]),
+//! and the holder takes the two of one reading of the file
+//! ([`crate::declared::launcher_and_tree`]), so no start pairs one
+//! laying's launcher with another's program. Where the launcher can't
+//! be read, the pair of the last start stays. Where it reads and the
+//! program doesn't, the start runs within it with the program of the
+//! last start, and the log is told once, as it is of the launcher,
+//! and once more where why the program isn't read becomes another.
+//! The place is the node's to say, since the node makes those words,
+//! and nothing here knows their shape. A program is put only in the
+//! place of a word that stands after the launcher's and is a whole
+//! path, as the hold was begun: of any other the log is told once,
+//! and every word after the launcher's stays as begun.
+//!
+//! What this leaves as it is. Every other word after the launcher's,
+//! the words that cut or enter the tree, its name and what it is cut
+//! of, stays the node's own of the day the hold began. A hold from a
+//! terminal and a pi that fences its own commands run within no
+//! declared launcher and follow none. And the holder is the build
+//! that began its hold, so one begun by a build that says nothing to
+//! follow follows nothing until its hold ends, and one begun by a
+//! build that says no tree's program keeps that word.
 
+use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::declared::Kind;
+use crate::declared::{Kind, TreeProgram};
+
+/// The word, of those a hold runs within, that names the program its
+/// machine declares for the session's tree, as the node that makes
+/// those words tells its holder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeWord {
+    /// Its place among the words the hold runs within, counted from 0.
+    pub word: usize,
+    /// The key of `trees` the program is declared under.
+    pub key: TreeProgram,
+}
+
+/// A tree's word as `said`, or none where it is said in a shape this
+/// build doesn't read, a key it doesn't know among them: such a one
+/// is read past, and the hold follows its launcher alone.
+fn tree_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<TreeWord>, D::Error> {
+    Ok(serde_json::from_value(crate::heard::word(said)?).ok())
+}
 
 /// Where the launcher a hold is begun within is declared, as the node
 /// that begins the hold tells its holder (`holder --within-follows`),
@@ -47,6 +88,15 @@ pub struct Follows {
     /// How many of the words the hold runs within are the launcher's,
     /// counted from the first.
     pub words: usize,
+    /// Which word after those names the program of the session's
+    /// tree, where the hold runs one: read where the launcher is, as
+    /// each start begins.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "tree_or_none"
+    )]
+    pub tree: Option<TreeWord>,
 }
 
 impl Follows {
@@ -63,8 +113,17 @@ impl Follows {
             declarers: declarers.to_vec(),
             kind,
             words: launcher.len(),
+            tree: None,
         };
         Ok((launcher, follows))
+    }
+
+    /// This, saying too which word the hold runs within names the
+    /// program of its tree, where `tree` says one.
+    #[must_use]
+    pub fn naming(mut self, tree: Option<TreeWord>) -> Self {
+        self.tree = tree;
+        self
     }
 }
 
@@ -79,15 +138,113 @@ pub struct Launched {
     pub follows: Option<Follows>,
 }
 
-/// What a holder knows of the launcher its program last started
-/// within.
+/// What a holder knows of a thing its machine declares that it reads
+/// as each start begins: a launcher's words, or a tree's program.
+#[derive(Default)]
+struct Followed<Thing> {
+    /// What the program last started with, or none before its first
+    /// start.
+    ran: Option<Thing>,
+    /// Whether the log was told that it can't be read, so it is told
+    /// once for each stretch it can't be read in.
+    unread: bool,
+}
+
+/// How the log names a thing a hold follows: the hold, the file that
+/// declares the thing, what it is called and the word that joins a
+/// start to it, as a start runs `within` a launcher and `with` a
+/// program.
+struct Named<'named> {
+    /// The hold.
+    id: &'named str,
+    /// The file that declares it.
+    file: &'named Path,
+    /// The word that joins a start to it.
+    joined: &'named str,
+    /// What it is called.
+    what: &'named str,
+}
+
+impl<Thing: Clone + PartialEq + Debug> Followed<Thing> {
+    /// What this start runs with: the thing as read `now`, or, where
+    /// it couldn't be read, the one the last start ran with, which is
+    /// the one the hold was `begun` with before any. The log is told
+    /// of one that is another than the last start's, and of one that
+    /// can't be read, once until it is read again.
+    fn taken(&mut self, begun: &Thing, now: Result<Thing, String>, named: &Named<'_>) -> Thing {
+        let Named {
+            id,
+            file,
+            joined,
+            what,
+        } = named;
+        let file = file.display();
+        let (before, by) = match self.ran.take() {
+            Some(ran) => (ran, "its last start ran"),
+            None => (begun.clone(), "its node began it"),
+        };
+        let ran = match now {
+            Ok(now) => {
+                if now != before {
+                    said!(
+                        "hold {id} starts its program {joined} the {what} {file} declares \
+                         now, {now:?}, where {by} {joined} {before:?}"
+                    );
+                }
+                self.unread = false;
+                now
+            }
+            Err(why) => {
+                if !self.unread {
+                    said!(
+                        "hold {id} starts its program {joined} the {what} {by} {joined}, \
+                         {before:?}, since the one {file} declares now can't be read, and \
+                         each start asks for it again: {why}"
+                    );
+                }
+                self.unread = true;
+                before
+            }
+        };
+        self.ran = Some(ran.clone());
+        ran
+    }
+}
+
+/// What a holder knows of what its program last started with.
 #[derive(Default)]
 struct Last {
-    /// The launcher's words, or none before the program's first start.
-    ran: Option<Vec<String>>,
-    /// Whether the log was told that the launcher can't be read, so it
-    /// is told once for each stretch it can't be read in.
-    unread: bool,
+    /// The launcher it started within.
+    launcher: Followed<Vec<String>>,
+    /// The program of its tree it started with.
+    tree: Followed<String>,
+    /// Whether the log was told that no program stands where the hold
+    /// was told one does.
+    misplaced: bool,
+    /// Whether the last start read a launcher and no program beside
+    /// it: the log is told of an unread program again where this
+    /// turns, since why it isn't read is then another.
+    alone: bool,
+}
+
+impl Last {
+    /// Whether the word `tree` names, of those the hold was `begun`
+    /// with, is one a program may be put in the place of: it stands
+    /// after the launcher's `words` and is a whole path. Of one that
+    /// isn't, the log is told once.
+    fn placed(&mut self, id: &str, words: usize, begun: &[String], tree: TreeWord) -> bool {
+        let TreeWord { word, key } = tree;
+        let whole = |said: &String| said.starts_with('/');
+        let stands = word >= words && begun.get(word).is_some_and(whole);
+        if !stands && !std::mem::replace(&mut self.misplaced, true) {
+            said!(
+                "hold {id} is told word {word} of those it runs within is its `trees.{key}` \
+                 program, and no whole path stands there after its launcher's words, so \
+                 every word after them stays as its node began it"
+            );
+        }
+        stands
+    }
 }
 
 /// The launcher a holder starts its program within, read where its
@@ -121,12 +278,17 @@ impl Launcher {
 
     /// The words a start of the hold `id`'s program runs through now,
     /// of those it was `begun` with: the launcher its machine declares
-    /// now in place of the one they open with, and the rest as they
-    /// are. Where no launcher can be read now, the one its last start
-    /// ran within stays, and the log is told so, once until one is
-    /// read again; it is told too of a launcher that is another than
-    /// the last start's. A hold that follows nothing, or was told of
-    /// more words than it runs through, is answered `begun` whole.
+    /// now in place of the one they open with; in place of the word
+    /// it was told names its tree's program, the one the same reading
+    /// declares under that key; and the rest as they are. Where no
+    /// launcher can be read now, the one its last start ran within
+    /// stays, and its tree's program with it; where the launcher is
+    /// read and the program isn't, the program its last start ran
+    /// with stays. The log is told so of each, once until it is read
+    /// again or why it isn't becomes another, and of one that is
+    /// another than the last start's. A
+    /// hold that follows nothing, or was told of more words than it
+    /// runs through, is answered `begun` whole.
     #[must_use]
     pub fn through(&self, id: &str, begun: &[String]) -> Vec<String> {
         let Some((follows, (first, rest))) = self
@@ -136,36 +298,39 @@ impl Launcher {
         else {
             return begun.to_vec();
         };
+        let (file, kind, declarers) = (&follows.file, follows.kind, &follows.declarers);
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        let (before, by) = match last.ran.take() {
-            Some(ran) => (ran, "its last start ran within"),
-            None => (first.to_vec(), "its node began it within"),
+        let tree = (follows.tree).filter(|tree| last.placed(id, follows.words, begun, *tree));
+        let read = match tree {
+            Some(tree) => crate::declared::launcher_and_tree(file, kind, declarers, tree.key)
+                .map(|(launcher, program)| (launcher, Some(program))),
+            None => crate::declared::launcher(file, kind, declarers).map(|now| (now, None)),
         };
-        let file = follows.file.display();
-        let ran = match crate::declared::launcher(&follows.file, follows.kind, &follows.declarers) {
-            Ok(now) => {
-                if now != before {
-                    said!(
-                        "hold {id} starts its program within the launcher {file} declares now, \
-                         {now:?}, where {by} {before:?}"
-                    );
-                }
-                last.unread = false;
-                now
-            }
-            Err(why) => {
-                if !last.unread {
-                    said!(
-                        "hold {id} starts its program within the launcher {by}, {before:?}, \
-                         since the one {file} declares now can't be read, and each start asks \
-                         for it again: {why}"
-                    );
-                }
-                last.unread = true;
-                before
-            }
+        // A launcher that can't be read leaves its program unread too:
+        // the two stay the pair the last start ran with.
+        let (now, program) = match read {
+            Ok((now, program)) => (Ok(now), program),
+            Err(why) => (Err(why.clone()), Some(Err(why))),
         };
-        last.ran = Some(ran.clone());
-        ran.into_iter().chain(rest.iter().cloned()).collect()
+        let mut named = Named {
+            id,
+            file,
+            joined: "within",
+            what: "launcher",
+        };
+        let alone = now.is_ok() && program.as_ref().is_some_and(Result::is_err);
+        let ran = last.launcher.taken(&first.to_vec(), now, &named);
+        let mut rest = rest.to_vec();
+        let after = follows.words;
+        let placed = tree.and_then(|tree| Some((tree.key, rest.get_mut(tree.word - after)?)));
+        if let (Some((key, word)), Some(program)) = (placed, program) {
+            let what = format!("`trees.{key}` program");
+            (named.joined, named.what) = ("with", &what);
+            if std::mem::replace(&mut last.alone, alone) != alone {
+                last.tree.unread = false;
+            }
+            *word = last.tree.taken(word, program, &named);
+        }
+        ran.into_iter().chain(rest).collect()
     }
 }
