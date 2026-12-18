@@ -5,12 +5,28 @@
 //! no surface costs no reading and says no line. Nothing here
 //! refuses a steer: a word the node can't prove is dropped, one
 //! whose asker it couldn't read at all among them.
+//!
+//! And whether a pick made on this machine can cross to a session
+//! living on another: the node that passes one on takes it only by
+//! a surface this node proved, so where this node can prove none of
+//! any asker, no pick made here crosses, and the node says so of
+//! each row a pick would be made of ([`Shared::picks_cross`]).
 
 use super::{Shared, asker::surface};
 use crate::store::Store;
 use crate::wire::By;
 
 impl<S: Store> Shared<S> {
+    /// Whether a pick made on this machine can cross to a session
+    /// living on another, by what the node reads now: only where it
+    /// can prove a surface at all ([`surface::can_prove`]), whoever
+    /// asks. What the machine declares is read as a thread that must
+    /// not wait on its disk reads it ([`crate::declared::known`]),
+    /// and a file that gave no answer yet proves none.
+    pub(super) fn picks_cross(&self) -> bool {
+        surface::can_prove(&self.processes, &crate::declared::known(&self.declared))
+    }
+
     /// The surface that asks a steer whose asker `said` one, where
     /// the node proves it of that asker; none where it said none, or
     /// where the word is dropped, which the log says with why. An
