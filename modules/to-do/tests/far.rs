@@ -50,9 +50,11 @@ use watching::{take, told};
 /// laptop; whatever is sent it, the sessions whole where it is a list and
 /// else the watch's own word ([`changed`]), it says to the watch of its
 /// sessions; a watch of any other kind it refuses, as a node does
-/// one it keeps no records of. It ends with its sender, and both watches
-/// with it. Both watches taken, it answers each steer asked of it
-/// ([`steering`]) and hands each on as the second it gives.
+/// one it keeps no records of. It ends with its sender, and its watches
+/// with it. It answers each steer asked of it ([`steered`]), before its
+/// watches are taken as after, and hands each on as the second it gives:
+/// the daemon sends his done the moment it has one, whichever of its
+/// links stands first.
 fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
     let listener = UnixListener::bind(socket).expect("the stand-in node's socket is bound");
     let (says, said) = mpsc::channel::<Value>();
@@ -61,10 +63,14 @@ fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
         let mut sessions = None;
         let mut machines = None;
         let mut talks = None;
+        let mut early = 0;
         while sessions.is_none() || machines.is_none() || talks.is_none() {
             let (mut watch, _) = listener.accept().expect("the daemon opens its watches");
-            let wanted = asked_of(&watch, "watch").unwrap_or_default();
-            if wanted["kind"] == "session" {
+            let wanted = asked_of(&watch, &["watch", "steer"]).unwrap_or_default();
+            if wanted["ask"] == "steer" {
+                steered(&mut watch, wanted, early, &steers);
+                early += 1;
+            } else if wanted["kind"] == "session" {
                 sessions = Some(watch);
             } else if wanted["kind"] == "talk" {
                 let none = json!({"id": 2, "records": []});
@@ -81,14 +87,15 @@ fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
                 machines = Some(watch);
             } else {
                 let refused = json!({"id": 2, "error": {"code": "unknown-kind", "message": ""}});
-                writeln!(watch, "{refused}").expect("the watch is told it's refused");
+                // One that hung up before it asked hears nothing.
+                let _ = writeln!(watch, "{refused}");
             }
         }
         let (Some(mut watch), Some(_machines), Some(mut talks)) = (sessions, machines, talks)
         else {
             return;
         };
-        thread::spawn(move || steering(&listener, &steers));
+        thread::spawn(move || steering(&listener, &steers, early));
         for sessions in said {
             let written = if let Some(talked) = sessions.get("talks") {
                 writeln!(talks, "{talked}")
@@ -110,31 +117,38 @@ fn node(socket: &Path) -> Sender<Value> {
     node_steering(socket).0
 }
 
-/// The first ask of the kind `ask` sent over `stream`, or none where
-/// its sender hangs up before one.
-fn asked_of(stream: &UnixStream, ask: &str) -> Option<Value> {
+/// The first ask of one of the `kinds` sent over `stream`, or none
+/// where its sender hangs up before one.
+fn asked_of(stream: &UnixStream, kinds: &[&str]) -> Option<Value> {
     let read = BufReader::new(stream.try_clone().expect("the stream is read too"));
     let asks = read.lines().map_while(Result::ok);
     let mut asks = asks.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
-    asks.find(|said| said["ask"] == ask)
+    asks.find(|said| kinds.iter().any(|kind| said["ask"] == *kind))
 }
 
-/// Answers each steer asked at `listener`: the first refused, as a node
-/// refuses one for a session whose machine is out of reach, and each
-/// after steered; and hands each on as it was asked.
-fn steering(listener: &UnixListener, steers: &Sender<Value>) {
+/// Answers each steer asked at `listener`, `early` of them answered
+/// already ([`steered`]).
+fn steering(listener: &UnixListener, steers: &Sender<Value>, early: usize) {
     let incoming = listener.incoming().map_while(Result::ok);
-    let each = incoming.filter_map(|stream| Some((asked_of(&stream, "steer")?, stream)));
+    let each = incoming.filter_map(|stream| Some((asked_of(&stream, &["steer"])?, stream)));
     for (at, (steer, mut stream)) in each.enumerate() {
-        let answer = if at == 0 {
-            json!({"id": steer["id"], "error": {"code": "unsteered",
-                "message": "harbour is out of reach"}})
-        } else {
-            json!({"id": steer["id"], "steered": {"machine": "harbour"}})
-        };
-        let _ = writeln!(stream, "{answer}");
-        let _ = steers.send(steer);
+        steered(&mut stream, steer, early + at, steers);
     }
+}
+
+/// Answers the `steer` asked over `stream`, `before` of them answered
+/// before it: the first refused, as a node refuses one for a session
+/// whose machine is out of reach, and each after steered; and hands it
+/// on as it was asked.
+fn steered(stream: &mut UnixStream, steer: Value, before: usize, steers: &Sender<Value>) {
+    let answer = if before == 0 {
+        json!({"id": steer["id"], "error": {"code": "unsteered",
+            "message": "harbour is out of reach"}})
+    } else {
+        json!({"id": steer["id"], "steered": {"machine": "harbour"}})
+    };
+    let _ = writeln!(stream, "{answer}");
+    let _ = steers.send(steer);
 }
 
 /// When the process of the session on another machine began.
