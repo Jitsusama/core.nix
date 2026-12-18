@@ -3,7 +3,7 @@
  * moving nothing else, never carried across a start, gone once the
  * session ends, and read back by whoever reads presences.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import {
 	createPresences,
 	presenceFileName,
 } from "../../../../lib/mesh/presence.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
 let root: string;
@@ -144,7 +145,7 @@ describe("a session's footer in its presence", () => {
 		const dir = join(root, "presence");
 		mkdirSync(dir, { recursive: true });
 		const read = (said: unknown) => {
-			writeFileSync(
+			lay(
 				join(dir, presenceFileName("s-2")),
 				JSON.stringify({ ...presence({ session: "s-2" }), footer: said }),
 			);

@@ -637,13 +637,27 @@
 # the hour. Repeated lines are held at 36600 from that day: under what
 # main was held at, and with room over what it counts, since a yes
 # weighed before a figure lands can still merge without counting again.
+# A machine's firewall counts what each agent's session sends and
+# receives by the control group of each packet's socket, and what that
+# rests on is the kernel's and systemd's doing, which the reader's case
+# over a stand-in nft can't show: nftables matching a socket's group
+# four and five deep under a real account's manager, on a real link and
+# on loopback apart; the reader's unit, shown no control groups where
+# nft looks and holding one capability, writing a file another account
+# reads; a real nft taking an ended unit's elements out; and the last
+# file left to that account once the table is gone. VM tests' lines are
+# held 110 higher, at 52293, the one file
+# tests/vm/network/slice-tally-vm-test.py and no more, so the room main
+# had stays what it was.
+# Later that day repeated lines are held at main's own count, 36547,
+# with no room: a head that adds a repeated line takes one out.
 # For You's Later is a menu of its own, and ss saves an entry into it.
 # That a to-do saved for later stands in Later alone, that ss on it
 # there has the to-do daemon let its put-off go, that Space ? lists ss
 # by what it does and that a look's foot at 1.5 keeps the keys it has
 # room for show only where the real shell draws beside its daemons on
 # niri at that scale, as does what its : line says of :snooze! on one
-# not kept. VM tests' lines are held 39 higher, at 52222: the 34 of
+# not kept. VM tests' lines are held 39 higher, at 52332: the 34 of
 # those cases in
 # tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
 # 5 where a foot's key, now written as it is pressed, wraps a line in
@@ -663,9 +677,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36600;
+    duplicated-lines = 36547;
     suppressions = 715;
-    vm-test-lines = 52222;
+    vm-test-lines = 52332;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

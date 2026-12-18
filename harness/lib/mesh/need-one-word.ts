@@ -1,6 +1,6 @@
 /**
  * A need takes no cell by one word alone where many cells work on
- * that word.
+ * that word, and walks at most one cell by one word alone.
  *
  * A need reaches a cell by the words its title, repository and
  * subjects share with what the need is about, and one shared word is
@@ -29,9 +29,33 @@
  * address is no need, and is woken as before. Nothing here is said on
  * a message or in a presence: which cell was passed by is told to the
  * asker alone, in its send's answer.
+ *
+ * That rule counts the cells its asker's node lists, and a short list
+ * holds no word six times. On 18 December 2026 a need about a refused
+ * send, said in nine words, was asked where the node listed 40 cells:
+ * one worked on mesh, two on live and five on session, none on two of
+ * them, and the cell that held the work was on no list there. It went
+ * to the cell on mesh, then to each cell on live, a turn each, and
+ * all three said it was no work of theirs. Of the 19 needs that went
+ * by one word alone on 17 December, 18 were turned away.
+ *
+ * So a need walks at most one cell by one word alone. Once the cell
+ * it reached so has said it is no work of its own, the need goes on
+ * only to a cell that works on two words of it or more, on a short
+ * list as on a long one: every other cell that works on one word of
+ * it alone is read as working on none of it (`onlyByTwoWords`). Where
+ * no cell works on two it is lost as a need no cell works on, and may
+ * start a cell of its own. Its first routing is as it was, and so is
+ * a need whose first cell was found by two words or more, or named by
+ * the cell that turned it away.
  */
 
-import { type NeedAsked, type Reach, routeNeed } from "./need-route.ts";
+import {
+	type Forager,
+	type NeedAsked,
+	type Reach,
+	routeNeed,
+} from "./need-route.ts";
 
 /**
  * How many cells work on a word before it alone finds a need no cell:
@@ -108,4 +132,46 @@ export function pastOneWord(
 		reach: { ...reach, foragers, far: true },
 		passed: { cell: found, word, held: held(word), common: [...common] },
 	};
+}
+
+/**
+ * `reach` as a need `asked` is routed over it once a cell it reached
+ * by one word alone has turned it away, and `alone`, the words of it
+ * some cell works on alone of it: in that reach no cell but the
+ * asker's works on one word of the need alone, so it goes only to a
+ * cell that works on two or more, by the list of cells where no hub
+ * or tie reaches one. A cell is judged by the words it shares with
+ * what was said and then as routing reads the need, so one whose
+ * second word is another numbered id's part takes none of it either.
+ */
+export function onlyByTwoWords(
+	asked: NeedAsked,
+	reach: Reach,
+): { readonly reach: Reach; readonly alone: readonly string[] } {
+	const selves = new Set([asked.asker, ...(asked.selves ?? [])]);
+	const saying = new Set(asked.words);
+	const alone = new Set<string>();
+	const without = (cell: Forager, word: string): Forager => {
+		alone.add(word);
+		return { ...cell, words: cell.words.filter((one) => one !== word) };
+	};
+	let foragers = reach.foragers.map((cell) => {
+		if (selves.has(cell.address)) return cell;
+		const [only, ...others] = new Set(
+			cell.words.filter((one) => saying.has(one)),
+		);
+		return only === undefined || others.length > 0 ? cell : without(cell, only);
+	});
+	const narrowed = (): Reach => ({ ...reach, foragers, far: true });
+	// Each pass takes one word from one cell, so it ends within the list.
+	for (let left = foragers.length; left > 0; left--) {
+		const { fit, by } = routeNeed(asked, narrowed());
+		const [word, ...more] = by ?? [];
+		if (fit === null || selves.has(fit)) break;
+		if (word === undefined || more.length > 0) break;
+		foragers = foragers.map((cell) =>
+			cell.address === fit ? without(cell, word) : cell,
+		);
+	}
+	return { reach: narrowed(), alone: [...alone] };
 }

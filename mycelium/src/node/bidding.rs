@@ -32,13 +32,19 @@ use crate::wire::{Bid, Reply, Request, Response, Sprout};
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 
-/// What answers a bid, an arranging and a bearing laid, which the
-/// node's plain answers never reach.
+/// What answers a bid, an arranging, a bearing laid and a fence
+/// to lower, which the node's plain answers never reach.
 const ANSWERED_BY: &str = "answered by `of_a_surface`";
 
 /// What the node's plain answers say of one: [`ANSWERED_BY`].
 pub(super) fn elsewhere() -> Reply {
     Err(ANSWERED_BY.to_owned())
+}
+
+/// Whether `asked` is one [`Shared::of_a_surface`] answers.
+pub(super) const fn is_a_surfaces(asked: &Request) -> bool {
+    use Request::{Arrange, Bid, LayBearing, LowerFence};
+    matches!(asked, Bid(_) | Arrange(_) | LayBearing(_) | LowerFence(_))
 }
 
 /// What answers a bidding and an arrangement a link heard, which
@@ -85,13 +91,16 @@ impl<S: Store> Shared<S> {
     /// name: a bid ([`Self::bid_asked`]) or an arranging
     /// ([`Self::arrange_asked`]); and what is laid as the realm's
     /// bearing ([`Self::lay_bearing_asked`]), which is kept beside
-    /// what they arrange and asks no surface.
+    /// what they arrange and asks no surface; and a session's fence
+    /// to lower ([`Self::lower_fence_asked`]), which asks none
+    /// either and is judged, as a bearing laid is, by who asks.
     pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
         match asked {
             Request::Bid(bid) => self.bid_asked(bid).await,
             Request::Arrange(arranged) => self.arrange_asked(arranged).await,
             Request::LayBearing(laid) => self.lay_bearing_asked(laid).await,
-            _ => Err("only a bid, an arranging and a bearing laid are answered so".to_owned()),
+            Request::LowerFence(lower) => self.lower_fence_asked(lower).await,
+            _ => Err("only a bid, an arranging, a bearing and a fence are answered so".to_owned()),
         }
     }
 

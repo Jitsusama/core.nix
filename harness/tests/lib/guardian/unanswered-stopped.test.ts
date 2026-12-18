@@ -12,44 +12,24 @@
  * neither a held call nor a held act.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import {
-	type GuardReport,
-	setGuardReportSink,
-} from "../../../lib/guardian/report.ts";
-import {
-	resetUnanswered,
 	standingAsks,
 	takeBackStanding,
 } from "../../../lib/guardian/unanswered.ts";
-import { resetAway } from "../../../lib/internal/away/state.ts";
 import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
 import type { PromptCloser } from "../../../lib/ui/types.ts";
 import { until } from "../../support/until.ts";
-import { declareApproval } from "./declared-approval.ts";
+import { reportsEachCase } from "./declared-approval.ts";
 
 const GUARD = "t-stopped";
 /** When a panel was asked: the clock's own, so any time at all. */
 const ASKED_AT = expect.any(Number);
 
 /** What the guard reported, newest last. */
-let reports: GuardReport[];
-
-beforeEach(() => {
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	reports = [];
-	setGuardReportSink((report) => reports.push(report));
-	declareApproval(GUARD);
-});
-
-afterEach(() => {
-	vi.unstubAllEnvs();
-	setGuardReportSink(undefined);
-	resetUnanswered();
-	resetAway();
-});
+const reports = reportsEachCase(GUARD);
 
 /** A panel asked under the guard, standing as a want until it comes down. */
 interface Panel {

@@ -579,7 +579,9 @@ the person is shown before ending it carries its words bare.
   hypha, takes no need and is not woken for one.
 - [A Need Takes No Cell by One Common Word](notes/need-one-word.md):
   a need wakes no cell that works on one word of it alone where six
-  cells or more work on that word.
+  cells or more work on that word, and walks at most one cell by one
+  word alone: turned away by it, the need goes on only to a cell that
+  works on two words of it.
 - [A Cell's Own Overload](notes/strain-need.md): a session put
   more by address in an hour than a cell can take puts one need
   about its own work, past itself, with no turn of its model.

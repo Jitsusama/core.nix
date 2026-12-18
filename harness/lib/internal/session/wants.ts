@@ -94,10 +94,11 @@ import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { createAsksSaid } from "./asks-said.ts";
 import { firstSinceOf, marksOf, type WantMarks } from "./first-since.ts";
+import type { FromAway, GivenAnswer } from "./given.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
-import { type Took, tookAs, UNNAMED } from "./took.ts";
+import { type Took, tookAs, UNNAMED, UNREAD } from "./took.ts";
 import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
@@ -291,6 +292,8 @@ export interface WantAsk {
 	 * not read.
 	 */
 	readonly raised?: number;
+	/** That its open panel takes a clearing from away (given.ts). */
+	readonly clears?: true;
 }
 
 /** Whether `value` reads as a look's lay: twelve hex. */
@@ -409,15 +412,11 @@ function textPart(text: unknown, cut: unknown): { text?: string; cut?: true } {
 	return { text, ...(cut === true ? { cut: true as const } : {}) };
 }
 
-/** An answer given away from the panel: one of its choices, or words. */
-export type GivenAnswer =
-	| { readonly value: string }
-	| { readonly other: string };
-
+export type { GivenAnswer };
 /** An ask's choices read from outside, or nothing when they are not. */
 export function askFrom(value: unknown): WantAsk | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
-	const { choices, recommended, allowOther, look, lay, raised } =
+	const { choices, recommended, allowOther, look, lay, raised, clears } =
 		value as Record<string, unknown>;
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
@@ -438,6 +437,7 @@ export function askFrom(value: unknown): WantAsk | undefined {
 		...lookPart(lookFrom(shows ? look : unmarked(look))),
 		...(isLay(lay) ? { lay } : {}),
 		...(isRaising(raised) ? { raised } : {}),
+		...(clears === true ? { clears } : {}),
 	};
 }
 
@@ -461,15 +461,6 @@ export function isRaising(value: unknown): value is number {
 
 function lookPart(look: WantLook | undefined): { look?: WantLook } {
 	return look === undefined ? {} : { look };
-}
-
-/** An answer given away from a panel, read from outside. */
-export function givenFrom(value: unknown): GivenAnswer | undefined {
-	if (typeof value !== "object" || value === null) return undefined;
-	const { value: chosen, other } = value as Record<string, unknown>;
-	if (typeof chosen === "string") return { value: chosen };
-	if (typeof other === "string") return { other };
-	return undefined;
 }
 
 /** The id a want of this kind, begun then, goes by. */
@@ -679,8 +670,10 @@ export interface Wants {
 	 * a raising the want doesn't say now, nor one naming none where the
 	 * ask says its panel. One naming none for a want that has said more
 	 * than one ask is `unnamed`. A copy from before raisings read none named.
+	 * A clearing (given.ts) goes to what clears the ask it names the
+	 * raising of, never to its `take`, and is unread where nothing does.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): Took;
+	answer?(id: string, given: FromAway, raised?: number): Took;
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
@@ -690,6 +683,8 @@ export interface Wants {
 /** An ask's choices, and what takes an answer from away: `took.ts` names what it may answer. */
 export interface AskedWant extends WantAsk {
 	take(given: GivenAnswer): unknown;
+	/** Its open panel comes down cleared, where it takes a clearing: `took.ts`. */
+	clear?(): unknown;
 	/**
 	 * The panel the ask stands for, where no screen shows it: said
 	 * with the want for as long as this ask is the one it says.
@@ -818,6 +813,7 @@ function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 		...lookPart(unscrubbed(ask.look)),
 		...(ask.lay === undefined ? {} : { lay: ask.lay }),
 		...(raised === undefined ? {} : { raised }),
+		...(ask.clear === undefined ? {} : { clears: true as const }),
 	};
 }
 
@@ -1108,9 +1104,13 @@ export function createWants(from = Date.now()): Wants {
 				// An ask that says its panel has no screen: the want is all
 				// its person was shown, so an answer naming no raising could
 				// be one to a panel said before it, and is refused.
-				if (ask?.panel !== undefined && raised === undefined) return false;
-				if (!(ask && offers(ask, given))) return false;
-				return tookAs(ask.take(given));
+				// A clearing is held to the raising its writer read, as that is,
+				// and one for a want that says no ask, or none to clear, is unread.
+				const bare = ask?.panel !== undefined || "cleared" in given;
+				if (ask && bare && raised === undefined) return false;
+				if ("cleared" in given)
+					return ask?.clear ? tookAs(ask.clear()) : UNREAD;
+				return !!ask && offers(ask, given) && tookAs(ask.take(given));
 			}
 			return false;
 		},
@@ -1341,7 +1341,7 @@ export async function waitedOn<T>(
  */
 export function answerWant(
 	id: string,
-	given: GivenAnswer,
+	given: FromAway,
 	wants: Wants = sessionWants(),
 	raised?: number,
 ): Took {

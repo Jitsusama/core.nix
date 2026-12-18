@@ -51,12 +51,27 @@ reached are a place's, told in its machines' config.
   work has ended: only the one a spawn made for that session, only
   after its capture is kept in the hypha's record, never from under a
   living session or a tree one holds, and said in the hypha's Journey.
-  For the machine's sweep it moves the folder aside whole first.
+  For the machine's sweep it moves the folder aside whole first, and
+  one that holds more than a capture keeps is set aside with a note
+  in place of staying.
+- **`lane-aside-work.ts`**: whether a folder set aside holds work
+  no remote has, asked before it goes: every repository in it found,
+  however deep, and asked for a commit no remote's branch holds, a
+  stash and an uncommitted change, any of which keeps it aside; and
+  the files outside any repository that go unkept, counted.
+- **`lane-aside.ts`**: an ended session's folder that holds more
+  than a capture keeps, set aside whole on its own disk with a note
+  of where it stood and whose it was: taken only by that note once
+  its seven quiet days have passed, its days begun again where
+  something stands in it, and given back to where it stood for a
+  living session that asks.
 - **`lanes-listed.ts`**: how a lane's folder is judged from what
   the node and the harness's records say of the sessions that began
   in it (an ended session's, a living one's or not known, never by
   its age), and its line in a list.
 - **`lanes-pass.ts`**: one pass of the machine's sweep over every
   lane's folder under a room's trees: the list, the take of an ended
-  session's that nobody stands in, the one line to a living session
-  of its own, and the settling of what a pass cut short left.
+  session's that nobody stands in, the folders set aside and the
+  take of those whose quiet days have passed, the one line to a
+  living session of its own, and the settling of what a pass cut
+  short left.
