@@ -29,6 +29,8 @@ use crate::store::reading::Watching;
 
 #[cfg(target_os = "linux")]
 mod closed;
+#[cfg(target_os = "linux")]
+mod opened;
 mod retimed;
 
 /// Longer than a watch takes to tell of a change on a loaded machine,

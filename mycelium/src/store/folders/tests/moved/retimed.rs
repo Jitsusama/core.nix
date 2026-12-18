@@ -124,3 +124,30 @@ fn a_presence_kept_as_one_machines_is_given_no_time_by_anothers_keep() {
         "and tern's link vouches for it by its file's time"
     );
 }
+
+// Its own fault: a file given the time now and nothing else told
+// of as a write of the store's own is, so each reading is made anew
+// for a keep that moved no word of any.
+#[test]
+fn a_keep_of_a_presence_as_it_was_last_read_moves_its_time_and_no_generation() {
+    let (_dir, store, file) = kept_far();
+    age(&file);
+    assert_eq!(sessions(&store), ["s-far"], "read as it stands, aged");
+    let before = store.presence_generation();
+    store.keep_presence("s-far", "tern").expect("kept");
+    assert_ne!(
+        time(&file),
+        Some(aged()),
+        "its link vouches for it by its file's time"
+    );
+    assert_eq!(
+        store.presence_generation() - before,
+        0,
+        "a file given a time and nothing else moves no generation"
+    );
+    assert_eq!(
+        title(&store, "s-far").as_deref(),
+        Some("first"),
+        "and it reads as it did"
+    );
+}
