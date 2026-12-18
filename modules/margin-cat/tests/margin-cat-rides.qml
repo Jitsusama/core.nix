@@ -30,6 +30,7 @@ QtObject {
         };
         resized(expect);
         takenIn(expect);
+        putOut(expect);
         closed(expect);
         cutShort(expect);
         ridden(expect);
@@ -176,6 +177,36 @@ QtObject {
         expect("off its seat it keeps its share across its window, and walks the rest",
             [names(taken(653)), taken(653).beats[0].to],
             [["rides", "goes", "lands"], { x: 112, y: 399 }]);
+    }
+
+    // Its window put out of its stack into a column of its own, every tile heard, as on a
+    // walk (sat, it hears only its own): it rides its window's top across and up, on the
+    // top whatever its beat (E6N55C, 2026-12-18), and a step short of its seat ends at its
+    // seat. Put out to the right, the column it left comes first and holds the window
+    // that was over it, not its own: it rode nothing and fell to the floor, its puppy
+    // after it (a real niri, 2026-12-18, a pixel short of its seat on a walk).
+    function putOut(expect) {
+        const { among } = world();
+        const over = { id: 1, left: 16, top: 16, width: 400, height: 376, column: 0 };
+        const hers = { id: 2, left: 16, top: 408, width: 400, height: 376, column: 0 };
+        const full = { top: 16, height: 768 };
+        const right = [Object.assign({}, over, full),
+            Object.assign({}, hers, full, { left: 432, column: 1 })];
+        const left = [Object.assign({}, hers, full),
+            Object.assign({}, over, full, { left: 432, column: 1 })];
+        const out = (x, now, seat) => Paths.walk({ x, y: 399 }, { x: seat, y: 7 }, among({
+            hurried: true, cols: Paths.columns(now, 0),
+            before: Paths.columns([over, hers], 0) }));
+        const told = way => [way.beats.map(beat => beat.name), way.beats[0].to];
+        for (const [x, name] of [[212, "sat at its seat"], [213, "a step short of its seat"]])
+            expect(`${name}, its window put out to the right, it rides to its seat there`,
+                told(out(x, right, 628)), [["rides", "lands"], { x: 628, y: 7 }]);
+        expect("well short of its seat it rides as far across its window, and walks the rest",
+            told(out(172, right, 628)), [["rides", "goes", "lands"], { x: 588, y: 7 }]);
+        expect("the window that was over it not told grown yet, it rides with its own the same",
+            told(out(213, [over, right[1]], 628)), [["rides", "lands"], { x: 628, y: 7 }]);
+        expect("put out to the left, its window where the stack was, it rides straight up",
+            told(out(212, left, 212)), [["rides", "lands"], { x: 212, y: 7 }]);
     }
 
     // A row of its column closed under it, and the window over it grown
