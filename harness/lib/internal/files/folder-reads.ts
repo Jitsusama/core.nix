@@ -22,8 +22,10 @@
  * - a file of a kind only ever laid whole, written in place at the size
  *   it had, reads as it did (stamped-read.ts), so no writer may;
  * - a file whose read failed reads as nothing until it next moves;
- * - a folder that can't be read just now answers what it last listed,
- *   where a reader made then answered that it held nothing.
+ * - a folder that can't be read just now answers an ask for all its
+ *   files with what it last listed, each as last read and one asked for
+ *   by name meanwhile as nothing, where a reader made then answered
+ *   that it held nothing.
  *
  * What is shared is each file's parsed value itself, as a host's
  * conversations share a mirror's, so a caller changes none. The

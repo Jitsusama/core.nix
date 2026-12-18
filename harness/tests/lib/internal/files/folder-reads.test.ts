@@ -113,16 +113,24 @@ describe("a kind's read of each folder", () => {
 		expect([...read(dir).files().values()]).toEqual([{ words: "dashes" }]);
 	});
 
-	it("answers what a folder last listed to a reader that asks while it can't be read", () => {
-		lay(join(dir, "kestrel.txt"), "hovers");
-		const read = folderReads(WORDS);
-		const [first] = read(dir).files().values();
+	// Root reads a folder whatever its mode, so it meets no unreadable one.
+	it.skipIf(process.getuid?.() === 0)(
+		"answers what a folder last listed to a reader that asks while it can't be read",
+		() => {
+			lay(join(dir, "kestrel.txt"), "hovers");
+			const read = folderReads(WORDS);
+			const [first] = read(dir).files().values();
 
-		chmodSync(dir, 0o000);
-		const [unreadable] = read(dir).files().values();
-		chmodSync(dir, 0o700);
+			chmodSync(dir, 0o000);
+			let unreadable: unknown;
+			try {
+				[unreadable] = read(dir).files().values();
+			} finally {
+				chmodSync(dir, 0o700);
+			}
 
-		expect(first).toEqual({ words: "hovers" });
-		expect(unreadable).toBe(first);
-	});
+			expect(first).toEqual({ words: "hovers" });
+			expect(unreadable).toBe(first);
+		},
+	);
 });
