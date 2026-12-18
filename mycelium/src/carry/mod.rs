@@ -70,8 +70,8 @@ pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival};
 pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
-pub use self::saying::Line;
 use self::saying::Saying;
+pub use self::saying::{Line, Seen, Sighting};
 pub use self::telling::{Moved, ended_said, starter_said};
 pub use self::untaken::Untaken;
 use crate::placement::Need;
@@ -4599,6 +4599,9 @@ mod tests {
                 "close doing",
                 "close done",
                 "answer doing",
+                "answer doing",
+                "answer doing",
+                "answer doing",
                 "answer done"
             ],
             "each step said as it begins and as it ends: {lines:?}"
@@ -4667,9 +4670,7 @@ mod tests {
             "its start says which session arrives, from where"
         );
         assert_eq!(done.machine, "tern", "said where it went");
-        let addresses: Vec<&str> = done
-            .sessions
-            .iter()
+        let addresses: Vec<&str> = (done.sessions.iter())
             .map(|one| one.address.as_str())
             .collect();
         assert_eq!(
