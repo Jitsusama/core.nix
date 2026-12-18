@@ -1,6 +1,14 @@
 //! A file of the receptors' folder written whole: staged under a
 //! dot-name and this process's number, and renamed into place, with
 //! what writers that are gone left staged swept first.
+//!
+//! A receptor's own reading ([`placed`]) is renamed into place with
+//! no sync: the rename leaves every running reader the old file or
+//! the new one whole, a power loss may leave it empty or cut short,
+//! which the node reads as no reading yet, and the receptor's next
+//! round writes it again. What a feeder keeps of what it told
+//! ([`placed_kept`]) reaches the disk before its rename, since no
+//! round makes it again: lost, its cells would be told twice.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -23,12 +31,36 @@ const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
 /// names staged in the folder longer ago than [`STAGED_FOR`], which no
 /// writer still at work holds; one whose name went so fails at its
 /// rename, saying so, and what stood before it stands. Where the file
-/// already holds `body` alone ([`holds`]), nothing is written.
+/// already holds `body` alone ([`holds`]), nothing is written. Its
+/// bytes are left to the system to bring to the disk.
 ///
 /// # Errors
 ///
 /// When the file can't be staged, written or renamed into place.
 pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
+    staged_in(opened, stem, name, body, written)
+}
+
+/// `body` placed as [`placed`] places it, its bytes on the disk
+/// before its rename, so a power loss leaves what stood before it or
+/// it whole.
+///
+/// # Errors
+///
+/// When the file can't be staged, written, kept or renamed into place.
+pub(crate) fn placed_kept(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
+    staged_in(opened, stem, name, body, kept)
+}
+
+/// `body` staged in `opened` under `stem`, put in its staged file by
+/// `put`, and renamed to `name`, as [`placed`] says.
+fn staged_in(
+    opened: &OwnedFd,
+    stem: &str,
+    name: &str,
+    body: &[u8],
+    put: fn(fs::File, &[u8]) -> io::Result<()>,
+) -> io::Result<()> {
     sweep(opened);
     if holds(opened, name, body) {
         return Ok(());
@@ -50,13 +82,13 @@ pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> i
     // Only from here is the staged name this call's own to remove: one
     // it couldn't make, as where another thread of this process made it
     // first, is that writer's.
-    let written = kept(out, body).and_then(|()| into_place(opened, &staged, name));
-    if written.is_err() {
+    let moved = put(out, body).and_then(|()| into_place(opened, &staged, name));
+    if moved.is_err() {
         // A name that won't go is left to a later write's sweep; the
         // write's own failure is the one worth saying.
         let _ = rustix::fs::unlinkat(opened, &staged, AtFlags::empty());
     }
-    written
+    moved
 }
 
 /// Whether the file `name` of the folder `opened` holds `body` and
@@ -98,7 +130,12 @@ fn holds(opened: &OwnedFd, name: &str, body: &[u8]) -> bool {
         .is_ok_and(|_| held == body)
 }
 
-/// `body` written to the new file `out`, and kept.
+/// `body` written to the new file `out`.
+fn written(mut out: fs::File, body: &[u8]) -> io::Result<()> {
+    out.write_all(body)
+}
+
+/// `body` written to the new file `out`, and kept on the disk.
 fn kept(mut out: fs::File, body: &[u8]) -> io::Result<()> {
     out.write_all(body)?;
     out.sync_all()
