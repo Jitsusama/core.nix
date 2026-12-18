@@ -170,16 +170,18 @@ fn a_cell_the_watch_says_no_figure_of_says_what_its_own_calls_cost_as_a_floor() 
             page(&running, "SKIF01")("spend:today")["acts"].clone(),
         ),
         (
-            "its last answer at list price, as its harness counts it: no side call is in it"
-                .to_owned(),
+            dotted(
+                UNSAID,
+                "its last answer at list price, as its harness counts it: no side call is in it"
+            ),
             UNSAID.to_owned(),
             json!([
                 {"key": "verb:copy", "copy": "about $194+"},
                 {"key": "verb:details", "step": "drawer"},
             ]),
         ),
-        "a turn says what it is, its runs wait on the watch, which alone counts them, \
-         and a floor is copied and opens why"
+        "a turn says why the watch says none and what it is, its runs wait on the \
+         watch, which alone counts them, and a floor is copied and opens why"
     );
     contract::page_caused(&running, "cell/SKIF01");
 }
@@ -242,7 +244,10 @@ fn a_span_its_harness_counts_nothing_over_waits_and_an_older_harness_says_its_da
     }
     assert_eq!(
         drawn(&fresh, "SKIF01", "spend:turn"),
-        "its harness has not said what an answer of its cost yet",
+        dotted(
+            UNSAID,
+            "its harness has not said what an answer of its cost yet"
+        ),
         "a harness that counts cost and has counted no answer is not older than a turn"
     );
     // A harness from before `until` says the day it counts and no span
@@ -294,8 +299,8 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
     );
     assert_eq!(
         sides(&both, "TIDE01")[5],
-        "about $0.16",
-        "and its last answer, which the watch says of no single cell"
+        "$0.16",
+        "and its last answer, which the watch's ledger holds"
     );
     // Nor does its machine count the harness's beside the watch's.
     let plain = contract::inputs();
@@ -371,11 +376,11 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
         ),
         (
             Value::from("\u{2026}"),
-            OLDER.to_owned(),
-            "the spend watch says what a turn costs of no single cell yet".to_owned(),
+            dotted(UNSAID, OLDER),
+            UNSAID.to_owned(),
         ),
-        "a turn its harness doesn't count says so, and one of a cell that says no usage \
-         waits on the watch"
+        "a turn its harness doesn't count says so after why the watch says none, and \
+         one of a cell that says no usage says the watch's cause alone"
     );
 }
 

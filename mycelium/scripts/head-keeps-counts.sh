@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # What this checkout adds to the counts that only fall (nix/counts.sh),
 # asked by a head's writer before a push: a line in a list of what
-# waits, a comment naming a day in the crate's Rust, a code file past
-# 800 lines that grows or arrives. The checkout is held to the commit
+# waits, a comment naming a day in the crate's Rust, a time word or a
+# line of prose past 72 characters on a page, a code file past 800
+# lines that grows or arrives. The checkout is held to the commit
 # it shares with main, its merge base, and never to main as it is now:
 # held to main, each line main dropped since the head was cut reads as
 # one the head added, in files it never touched, and the head is

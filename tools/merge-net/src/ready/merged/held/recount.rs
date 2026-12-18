@@ -26,6 +26,12 @@
 //! or is stopped, a check that fails another way, a main whose own
 //! count nix doesn't say. The run on the main that holds the merge
 //! counts then, as it did for every kept yes before.
+//!
+//! The same count is made for a yes weighed here that would stand
+//! past a move of main by paths, where the head moves the file of
+//! figures or main moved it under the weighing (`weighed/apart.rs`).
+//! What a count that can't be made does to that yes is said there:
+//! it is given here apart from a yes that stands, up to why.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,6 +45,9 @@ use crate::state::short;
 pub(in crate::ready) enum Counted {
     /// The yes stands, and this is said of the count.
     Stands(String),
+    /// The count couldn't be made, which is said up to why: what
+    /// that does to the yes is its asker's to say after it.
+    Unmade(String),
     /// The head raises a count that is over its figure where it
     /// lands, so its yes is let go for this.
     Crossed(String),
@@ -55,11 +64,37 @@ enum Built {
     Unmade(String),
 }
 
+/// The yes GitHub holds, as a count made again for it is said.
+const KEPT: &str = "the yes GitHub holds on";
+
+/// The yes weighed in this ask, as a count made again for it is said.
+const WEIGHED: &str = "the yes weighed here for";
+
+/// What follows a count that couldn't be made, said as `said`, where
+/// the yes stands all the same.
+pub(in crate::ready) fn uncounted(said: &str) -> String {
+    format!(
+        "{said}; the yes stands uncounted, and the run on the main that holds the merge \
+         counts them"
+    )
+}
+
 /// What the held counts say of the yes GitHub holds on `commit`,
 /// made again at what it lands as on origin's `main`, which has
 /// moved since that yes: built and read here, in the checkout `ready`
 /// is asked in.
 pub(in crate::ready) fn counted(commit: &str, main: &str) -> Counted {
+    made(KEPT, commit, main)
+}
+
+/// [`counted`], of the yes weighed in this ask for `commit`, where
+/// origin's `main` moved under the weighing.
+pub(in crate::ready) fn counted_weighed(commit: &str, main: &str) -> Counted {
+    made(WEIGHED, commit, main)
+}
+
+/// [`counted`], of the yes said as `yes`.
+fn made(yes: &str, commit: &str, main: &str) -> Counted {
     let lands = crate::git(&["rev-parse", "--show-toplevel"]).and_then(|top| {
         if !super::super::builds_here() {
             return Err(format!("this machine builds no check for {SYSTEM}"));
@@ -70,7 +105,7 @@ pub(in crate::ready) fn counted(commit: &str, main: &str) -> Counted {
     let (top, built) = match lands {
         Ok((top, lands)) => {
             eprintln!(
-                "merge-net: origin's main has moved since the yes GitHub holds on {}, so \
+                "merge-net: origin's main has moved since {yes} {}, so \
                  {CHECK} is built alone at what it lands as there, {}, here",
                 short(commit),
                 short(&lands)
@@ -81,7 +116,7 @@ pub(in crate::ready) fn counted(commit: &str, main: &str) -> Counted {
         Err(why) => (String::new(), Built::Unmade(why)),
     };
     at_main(&top, main, |mains| {
-        counted_by((commit, main), &built, mains)
+        counted_by(yes, (commit, main), &built, mains)
     })
 }
 
@@ -111,24 +146,18 @@ fn stopped(ended: std::process::ExitStatus) -> bool {
         .is_some_and(|code| super::super::STOPPED.contains(&code))
 }
 
-/// [`counted`], of a check that ended as `built` at what `commit`
+/// [`made`], of a check that ended as `built` at what `commit`
 /// lands as on origin's `main`, whose own counts `mains` reads.
-fn counted_by((commit, main): (&str, &str), built: &Built, mains: &Main) -> Counted {
+fn counted_by(yes: &str, (commit, main): (&str, &str), built: &Built, mains: &Main) -> Counted {
     let opens = |made: &str| {
         format!(
-            "the held counts {made} made again for the yes GitHub holds on {}, at what it \
+            "the held counts {made} made again for {yes} {}, at what it \
              lands as on origin's main ({}), which has moved since",
             short(commit),
             short(main)
         )
     };
-    let unmade = |why: &str| {
-        Counted::Stands(format!(
-            "{}: {why}; the yes stands uncounted, and the run on the main that holds the \
-             merge counts them",
-            opens("weren't")
-        ))
-    };
+    let unmade = |why: &str| Counted::Unmade(format!("{}: {why}", opens("weren't")));
     let said = match built {
         Built::Under => {
             return Counted::Stands(format!(
@@ -198,7 +227,7 @@ mod tests {
     fn over(repeated: u32, alone: Option<u32>) -> Counted {
         let log = || alone.map(|alone| mains_log(alone, false));
         let built = Built::Failed(nix_said(repeated, 50645, UNDER_ITS));
-        counted_by((HEAD, MAIN), &built, &main_by(&log))
+        counted_by(KEPT, (HEAD, MAIN), &built, &main_by(&log))
     }
 
     // As on 18 December: a head's yes was said where it landed at the
@@ -228,7 +257,7 @@ mod tests {
 
     #[test]
     fn a_kept_yes_stands_where_the_head_raises_no_count_that_is_over() {
-        let passed = counted_by((HEAD, MAIN), &Built::Under, &main_by(&|| None));
+        let passed = counted_by(KEPT, (HEAD, MAIN), &Built::Under, &main_by(&|| None));
         assert_eq!(
             [over(38124, Some(38124)), over(38120, Some(38124)), passed],
             [
@@ -257,14 +286,13 @@ mod tests {
     #[test]
     fn a_count_that_cant_be_made_is_said_and_the_yes_stands() {
         let unmade = |why: &str| {
-            Counted::Stands(format!(
+            Counted::Unmade(format!(
                 "the held counts weren't made again for the yes GitHub holds on \
                  0123456789ab, at what it lands as on origin's main (aaaabbbbcccc), which \
-                 has moved since: {why}; the yes stands uncounted, and the run on the main \
-                 that holds the merge counts them"
+                 has moved since: {why}"
             ))
         };
-        let by = |built: Built| counted_by((HEAD, MAIN), &built, &main_by(&|| None));
+        let by = |built: Built| counted_by(KEPT, (HEAD, MAIN), &built, &main_by(&|| None));
         let stopped = "error: interrupted by the user\n".to_owned();
         assert_eq!(
             [
@@ -277,8 +305,43 @@ mod tests {
                 unmade("the check failed there another way than by a count over its figure"),
                 unmade("nix says nothing of what origin's main alone counts"),
             ],
-            "a yes didn't stand, or stood unsaid, where nix didn't run, the check ended \
-             another way than by a count, or nix said nothing of main's own count"
+            "a count that couldn't be made wasn't said so, apart from a yes that stands, \
+             where nix didn't run, the check ended another way than by a count, or nix \
+             said nothing of main's own count"
+        );
+        assert_eq!(
+            uncounted("the counts weren't made: no nix"),
+            "the counts weren't made: no nix; the yes stands uncounted, and the run on the \
+             main that holds the merge counts them",
+            "a yes that stands past a count that couldn't be made isn't said to stand \
+             uncounted, or not who counts then"
+        );
+    }
+
+    #[test]
+    fn a_count_made_again_for_a_yes_weighed_here_is_said_of_that_yes() {
+        let by = |built: Built| counted_by(WEIGHED, (HEAD, MAIN), &built, &main_by(&|| None));
+        let opens = |made: &str| {
+            format!(
+                "the held counts {made} made again for the yes weighed here for \
+                 0123456789ab, at what it lands as on origin's main (aaaabbbbcccc), which \
+                 has moved since: "
+            )
+        };
+        assert_eq!(
+            [
+                by(Built::Under),
+                by(Built::Unmade("nix didn't run: no such file".to_owned()))
+            ],
+            [
+                Counted::Stands(format!(
+                    "{}none is over its figure there, so the yes stands",
+                    opens("were")
+                )),
+                Counted::Unmade(format!("{}nix didn't run: no such file", opens("weren't"))),
+            ],
+            "a count made again under a weighing is said of the yes GitHub holds, which \
+             no status may yet say, or not of the head and the main it was made at"
         );
     }
 }

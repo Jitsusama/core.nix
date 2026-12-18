@@ -15,10 +15,10 @@ import type { Change } from "../../../lib/core/review/index.ts";
 function change(extra: Partial<Change>): Change {
 	return {
 		ref: {
-			label: "quay/world#2001696",
+			label: "quay/wharf#2001696",
 			id: "2001696",
 			provider: "elsewhere",
-			repo: { key: "elsewhere:quay/world" },
+			repo: { key: "elsewhere:quay/wharf" },
 		},
 		title: "Something",
 		state: "open",

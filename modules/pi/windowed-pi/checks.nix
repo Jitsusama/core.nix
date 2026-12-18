@@ -198,17 +198,16 @@ in
   # runs a keyed package's modules once for all of its extensions, in its
   # own order and over its own cache, so a built file it ran other than
   # the source would lose a session a tool or a handler on every machine
-  # while every other check passed. The harness's own script holds it,
-  # given the session's pi, on a copy of what was made ahead.
+  # while every other check passed. The `.sh` of its name here holds it
+  # by the harness's own script, given the session's pi, once it has held
+  # that this pi's loads of the harness go the keyed way.
   pi-windowed-loads-the-built-harness-as-its-source =
     pkgs.runCommandLocal "pi-windowed-loads-the-built-harness-as-its-source" { }
       ''
-        mkdir -p starts/home starts/tmp
-        cp -rT --no-preserve=mode ${harness}/.jiti starts/tmp/jiti
-        ${lib.getExe pkgs.bash} ${../harness-whole/built-registers-as-source.sh} \
-          ${lib.getExe harness.nodejs} ${../harness-whole/registered.mjs} \
-          ${sessionPi}/lib/node_modules/pi-monorepo ${harness} ${harness.sourceManifest} \
-          "$PWD/starts"
+        ${lib.getExe pkgs.bash} ${./pi-windowed-loads-the-built-harness-as-its-source.sh} \
+          ${lib.getExe pkgs.jq} ${sessionPi}/lib/node_modules/pi-monorepo ${harness} \
+          ${harness.sourceManifest} ${lib.getExe harness.nodejs} \
+          ${../harness-whole/registered.mjs} ${../harness-whole/built-registers-as-source.sh}
         touch $out
       '';
 }

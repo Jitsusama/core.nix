@@ -29,6 +29,7 @@
 import { join } from "node:path";
 import { isTag, saidSeal, tagOf } from "../../../../lib/core/quest/said.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
+import { sameHypha } from "../../../../lib/internal/quest/creation/id.ts";
 import { noSuchHypha } from "../../../../lib/internal/quest/fields/structural.ts";
 import { type Hypha, isQuestId } from "../../../../lib/mesh/hyphae.ts";
 import { nodeSocket } from "../../../../lib/mesh/node.ts";
@@ -169,10 +170,11 @@ async function saidOf(
 	if (!("record" in heard)) return noRecord(asking, given, heard);
 	const { record, from, asked } = heard;
 	// The record is another machine's writing: it is the hypha asked
-	// for only where its id is the one given, or ends in the tag given.
+	// for only where its id is the one given or that hypha's other id,
+	// or ends in the tag given.
 	if (
 		!isQuestId(record.id) ||
-		(record.id !== given && tagOf(record.id) !== given)
+		(!sameHypha(record.id, given) && tagOf(record.id) !== given)
 	) {
 		return noRecord(asking, given, heard);
 	}

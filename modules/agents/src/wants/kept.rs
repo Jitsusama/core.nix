@@ -22,7 +22,9 @@
 //! turn no person typed, so they are read as a program's handing on
 //! and never as typed to it now. An answer to a gate is never worded,
 //! words being a leave no gate checked: it stays owed the gate raised
-//! again, half a day at most. Only what a record serves is kept, so
+//! again, half a day at most, and passes one gate: one its session
+//! said it read is spent, and each passing to a gate raised anew is
+//! said and served (`passed.rs`). Only what a record serves is kept, so
 //! no line the daemon holds back and no secret's ask is in the file.
 //!
 //! A session may ask several things at once, its first and those
@@ -84,6 +86,7 @@ use crate::clock;
 use crate::pained::{self, Pain};
 
 mod afar;
+pub mod answer_held;
 mod ended;
 mod left;
 mod let_by;
@@ -92,6 +95,7 @@ mod let_words;
 mod owed;
 #[cfg(test)]
 mod pains;
+pub mod reached;
 mod seen;
 mod turned;
 mod unborne;
@@ -102,6 +106,11 @@ mod untaken;
 pub use ended::Listed;
 pub use let_go::listed_near;
 pub(crate) use let_go::said_why;
+pub use passed::KIND as PASSED;
+
+// Declared apart from the list above, which several heads add a
+// line to at once: beside them it would clash with each by git.
+mod passed;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -386,6 +395,8 @@ pub struct Kept {
     steered: left::Steered,
     /// The answers read as turned back, not said yet (turned.rs).
     unsaid: turned::Unsaid,
+    /// The passings of his kept yeses, and those spent (passed.rs).
+    passed: passed::Passed,
     /// The lines made since they were last taken that are pains
     /// (the crate's `pained.rs`), for whoever says the lines.
     pains: pained::Marked,
@@ -663,6 +674,9 @@ impl Stood {
     /// and the gate is asked of him again, saying so.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
         let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
+        // What his row showed is kept before the ask is said at
+        // another start or raising (passed.rs).
+        self.showed_before(record);
         if reworded && self.lost_at.is_some() {
             // He answered what it said before, and nobody got that: it
             // never stands bare for saying otherwise now.
@@ -693,7 +707,9 @@ impl Stood {
             .is_some_and(|woke| now_ms - woke >= GIVEN_AGAIN_MS)
         {
             self.woke_at = None;
-            self.taken = false;
+            // A yes its session said it read is handed no second
+            // time (passed.rs).
+            self.taken = self.spent();
         }
         if self.taken && another {
             self.answer = None;
@@ -846,9 +862,12 @@ impl Kept {
         // nobody stands by its own file (ungiven.rs).
         let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
         ungiven.given_back(answers);
+        let (passed, unread) = passed::Passed::kept_at(&path.with_file_name(passed::FILE));
+        lines.extend(unread);
         let none = |ungiven, pains| Self {
             ungiven,
             pains,
+            passed: passed.clone(),
             ..Self::default()
         };
         // The line of a file that is there and can't be read, which
@@ -919,6 +938,7 @@ impl Kept {
             ungiven,
             steered: left::Steered::default(),
             unsaid: turned::Unsaid::default(),
+            passed: passed.clone(),
             pains: pained::Marked::default(),
         };
         lines.extend(unmatched);
@@ -937,6 +957,7 @@ impl Kept {
     /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
         self.ungiven.keep();
+        self.passed.keep();
         if !self.unwritten {
             return Ok(());
         }
@@ -1005,7 +1026,9 @@ impl Kept {
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
     /// (`settled`), and one to a gate stays owed. One whose answer the
     /// node took is let go, its session having read it, and where that
-    /// session went unheard instead, the answer is owed again. A yes
+    /// session went unheard instead, the answer is owed again, but for
+    /// a yes to a gate its session said it read, which is spent and
+    /// leaves as taken there too (passed.rs). A yes
     /// to a gate kept for reach (kept/unreached.rs) is let go the
     /// moment its session is heard without the gate, and said: it
     /// settled that gate another way, and his yes meets no later one.
@@ -1075,6 +1098,11 @@ impl Kept {
                 stands,
                 Heard::Unheard | Heard::Unlisted | Heard::Holding { .. }
             ) {
+                // A yes its session read is spent, and waits on no
+                // return of that session (passed.rs).
+                if one.spent() && !one.flying(now_ms) {
+                    return one.spent_leaves(&mut lines);
+                }
                 one.unheard = true;
                 one.back_at = None;
                 one.owed_again();
@@ -1209,10 +1237,14 @@ impl Kept {
             .position(|one| one.address == address && self::id(&one.record) == kept);
         let mut lines = Vec::new();
         let first = if let Some(at) = at {
+            let reached = self.asks[at].reached_as(record);
             lines.extend(self.asks[at].said_again(record, &mut busy, now_ms));
+            self.asks[at].reaches(reached, now_ms);
             at
         } else {
-            self.asks.push(Stood::new(address.clone(), record.clone()));
+            let mut stood = Stood::new(address.clone(), record.clone());
+            stood.reaches(None, now_ms);
+            self.asks.push(stood);
             self.asks.len() - 1
         };
         let mut at = 0;
@@ -1387,7 +1419,9 @@ impl Kept {
                 if let Some(lost) = self.lost(&address(&record), &record) {
                     lost.says_lost(&mut record);
                 }
+                self.passed.says_used(&mut record);
                 self.says_turned(&mut record);
+                self.says_reached(&mut record);
                 if quiet(&record) {
                     record["rings"] = json!(false);
                 }
@@ -1420,6 +1454,7 @@ impl Kept {
                 if let Some(lost) = lost {
                     lost.says_lost(&mut record);
                 }
+                self.passed.says_used(&mut record);
                 self.says_turned(&mut record);
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
@@ -1762,7 +1797,9 @@ impl Kept {
     /// one in its hands, and gives the journal's line where it didn't
     /// go. Taken, it is owed
     /// no more and is kept as taken, so the ask stays out of what is
-    /// served while its session says that raising (`standing`).
+    /// served while its session says that raising (`standing`), and
+    /// where it went to a gate raised anew the line says that passing,
+    /// which is served as a record (passed.rs).
     /// Refused, it is let go, being no answer to what stands, which is
     /// served again saying so (`Stood::let_go`). Missed, it stays owed
     /// however long and is handed again a minute on (`asked`), which
@@ -1787,6 +1824,16 @@ impl Kept {
         }
         let one = &mut self.asks[at];
         let tried = one.tried_at.unwrap_or(0);
+        if *gave != Gave::Took && one.spent() {
+            // Its session read an earlier handing while this one was
+            // with the node: the yes is spent, and what stands of
+            // its gate is asked of him (passed.rs).
+            one.answer = None;
+            one.taken = false;
+            one.tried_at = None;
+            self.unwritten = true;
+            return None;
+        }
         if *gave != Gave::Took && one.turned_once() {
             // Its session turned an earlier handing back, read while
             // this one was with the node: it is handed no further time.
@@ -1803,7 +1850,8 @@ impl Kept {
                 one.missed = false;
                 one.handing.settled();
                 self.unwritten = true;
-                return None;
+                // Said and served where it passed a gate raised anew.
+                return self.passed.took(one, tried);
             }
             Gave::Refused(why) => (true, why),
             Gave::Unhanded(why) => (one.handing.refused(tried), why),

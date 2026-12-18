@@ -115,6 +115,37 @@ fn a_steer_that_crossed_is_read_as_a_links_end_says_it_and_written_back_the_same
     assert_eq!(read_and_written(&said), Ok(said), "the ask as it was said");
 }
 
+// The portal says where the person's keys went by the cell's address
+// and its machine, and nothing of the keys. The address is read as an
+// inbox is named; one of another shape is still that ask, so the node
+// refuses it in its own words; and the answer says the seconds to
+// leave before the next.
+#[test]
+fn keys_said_handed_to_a_cell_are_read_by_its_address_and_machine_and_answered_the_seconds() {
+    let said = json!({"Keyed": {"address": "harbor", "machine": "skiff"}});
+    let read = json!({"Keyed": {"address": "HARBOR", "machine": "skiff"}});
+    assert_eq!(read_and_written(&said), Ok(read), "its address in capitals");
+    for said in [
+        json!({"Keyed": {"address": "HARBOR"}}),
+        json!({"Keyed": {"address": "har bor", "machine": "skiff"}}),
+        json!({"Keyed": {"address": "HARBOR", "machine": "../skiff"}}),
+        json!({"Keyed": {"address": "HARBOR", "machine": "s".repeat(256)}}),
+        json!({"Keyed": "HARBOR"}),
+    ] {
+        assert_eq!(
+            read_and_written(&said),
+            Ok(json!({"Keyed": null})),
+            "read as its ask, and written as one that had no shape: {said}"
+        );
+    }
+    let answer = json!({"Keyed": {"again_s": 5}});
+    assert_eq!(
+        answer_read_and_written(&answer),
+        Ok(answer),
+        "the answer as it was said"
+    );
+}
+
 // A word one byte past its bound is refused whole: none is cut to fit.
 #[test]
 fn a_word_one_byte_past_its_bound_is_an_ask_of_no_shape() {

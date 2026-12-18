@@ -199,7 +199,7 @@ describe("asking whether named changes were read", () => {
 
 	it("asks of each named change the review never mentions", () => {
 		const asked =
-			dependenciesAsked(description, ["Reads well."], "quay/world#2605308") ??
+			dependenciesAsked(description, ["Reads well."], "quay/wharf#2605308") ??
 			"";
 		expect(asked).toContain("#2604683");
 		expect(asked).toContain("#2605043");
@@ -210,14 +210,14 @@ describe("asking whether named changes were read", () => {
 			dependenciesAsked(
 				description,
 				["Read beside #2604683 and 2605043."],
-				"quay/world#2605308",
+				"quay/wharf#2605308",
 			),
 		).toBeUndefined();
 	});
 
 	it("never asks of the change's own number", () => {
 		expect(
-			dependenciesAsked("Supersedes #2605308.", [""], "quay/world#2605308"),
+			dependenciesAsked("Supersedes #2605308.", [""], "quay/wharf#2605308"),
 		).toBeUndefined();
 	});
 });

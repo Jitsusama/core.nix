@@ -39,6 +39,51 @@ ShellRoot {
     // The tile of the window her seat is counted from, as niri's layout
     // says it, once a case scrolls the strip (scrolls()).
     property var tile: null
+    // Her window is moved under her as she's strolled off her seat at play, the
+    // row laid at that seat: it goes as far as she goes, from where it lay. Borne
+    // to her place it leapt its lead of her in the ride's first turn, past her
+    // window's edge, where it was cut (a real niri, 2026-12-18: 120 px).
+    function strolled(): void {
+        const slid = { left: 356, top: 400, width: 344 };
+        const lay = [ledge.lie, ledge.bagAt, ledge.puppyAt];
+        const plays = (x, more) => does(Object.assign({ place: { x, y: 336 }, sitting: false,
+            walking: false, tiles: [slid] }, more));
+        const before = cuts;
+        seen = [];
+        blank = 0;
+        doing = does({ place: { x: 566, y: 336 }, sitting: false, walking: false,
+            tiles: [west, east] });
+        after(300, () => {
+            // Moved a column over, which is no scroll of the strip (Waits.scrolled).
+            column = slid;
+            home = { x: 586, y: 336 };
+            tile = { id: 1, column: 1, row: 1, left: 356, top: 400, width: 344, height: 200 };
+            doing = plays(566, { borne: true });
+            after(40, () => {
+                const first = ledge.drawnAt.x;
+                doing = plays(546, { borne: true });
+                after(40, () => {
+                    const next = ledge.drawnAt.x;
+                    doing = plays(526, {});
+                    after(600, () => {
+                        expect("her ride begun strolled off her seat: the row is where it lay "
+                            + "in its first turn, goes as far as she goes and is set down at "
+                            + "her seat there, all as it lay, nothing packed and never cut",
+                            [first, next, ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt],
+                                blank, cuts - before, ledge.drawnOn, seen.some(on =>
+                                    /^(packs|sweeps|loads|falls|lands|follows|goes)$/
+                                        .test(on.beat))],
+                            [626, 606, { x: 586, y: 336 }, lay, 0, 0, slid, false]);
+                        doing = does({ tiles: [slid] });
+                        MarginSays.letters = 0;
+                        until("gone from her window where it rests",
+                            () => ledge.showing === null && !ledge.up, downs);
+                    });
+                });
+            });
+        });
+    }
+
     // A tall window in the east column, its top level with the loft.
     readonly property var tall: ({ left: 396, top: 200, width: 344 })
 
@@ -1630,9 +1675,7 @@ ShellRoot {
                                     + "gone, never by the screen's top",
                                     [blank, flew(), seen.some(on => on.beat === "falls"),
                                         ledge.drawnOn], [0, false, false, east]);
-                                MarginSays.letters = 0;
-                                until("gone from her window where it rests",
-                                    () => ledge.showing === null && !ledge.up, downs);
+                                strolled();
                             });
                         });
                     });

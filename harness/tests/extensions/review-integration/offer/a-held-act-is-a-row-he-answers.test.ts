@@ -81,10 +81,10 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(await offer(51, "merge")).toMatch(UNASKED);
 
 		expect(row()).toMatchObject({
-			said: "Held for your word: merging Harbour/world#51",
+			said: "Held for your word: merging Harbour/wharf#51",
 			ask: {
 				choices: [
-					{ value: expect.any(String), label: "Merge Harbour/world#51" },
+					{ value: expect.any(String), label: "Merge Harbour/wharf#51" },
 					{ value: expect.any(String), label: "Leave It" },
 				],
 			},
@@ -95,10 +95,10 @@ describe("an act on another's change, held for the person's word", () => {
 		const { offer, picks, stub, writes } = await over([52]);
 		await offer(52, "close");
 
-		expect(picks("Close Harbour/world#52"), "the pick was taken").toBe(true);
+		expect(picks("Close Harbour/wharf#52"), "the pick was taken").toBe(true);
 
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringMatching(/closing Harbour\/world#52.*do it now/su),
+			content: expect.stringMatching(/closing Harbour\/wharf#52.*do it now/su),
 		});
 		// Told into the run under way, since the yes runs from the pick.
 		expect(stub.sentHow.at(-1)).toEqual({
@@ -108,14 +108,14 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(await offer(52, "close")).not.toContain("wrote this change");
 		expect(writes()).not.toEqual([]);
 		expect(told.at(-1), "a row's yes was said as a line typed").toBe(
-			'Going ahead with review_offer close on Harbour/world#52 on your yes to its row, "Close Harbour/world#52"',
+			'Going ahead with review_offer close on Harbour/wharf#52 on your yes to its row, "Close Harbour/wharf#52"',
 		);
 	});
 
 	it("takes the row's yes for that act alone: another act on the change stays held", async () => {
 		const { offer, picks, writes } = await over([53]);
 		await offer(53, "close");
-		picks("Close Harbour/world#53");
+		picks("Close Harbour/wharf#53");
 
 		expect(await offer(53, "merge")).toMatch(UNASKED);
 		expect(writes()).toEqual([]);
@@ -128,7 +128,7 @@ describe("an act on another's change, held for the person's word", () => {
 		picks("Leave It");
 
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringMatching(/merging Harbour\/world#54.*undone/su),
+			content: expect.stringMatching(/merging Harbour\/wharf#54.*undone/su),
 		});
 		const again = await offer(54, "merge");
 		expect(again).toMatch(UNASKED);
@@ -147,7 +147,7 @@ describe("an act on another's change, held for the person's word", () => {
 
 		expect(refused).toMatch(UNASKED);
 		expect(refused).toContain(ON_A_ROW);
-		expect(row()?.said).toBe("Held for your word: closing Harbour/world#55");
+		expect(row()?.said).toBe("Held for your word: closing Harbour/wharf#55");
 		expect(told, "a session with no window was told in one").toEqual([]);
 	});
 
@@ -155,7 +155,7 @@ describe("an act on another's change, held for the person's word", () => {
 		const { offer, picks, writes } = await over([56], HEADLESS);
 		await offer(56, "close");
 
-		picks("Close Harbour/world#56");
+		picks("Close Harbour/wharf#56");
 
 		expect(await offer(56, "close")).not.toContain("wrote this change");
 		expect(writes()).not.toEqual([]);
@@ -186,9 +186,9 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(refused).not.toContain("this one act");
 		expect(refused).toContain(`done to the change ${SHORT_OF}`);
 		expect(row()?.said).toBe(
-			"Held for your word: marking ready Harbour/world#61",
+			"Held for your word: marking ready Harbour/wharf#61",
 		);
-		picks("Mark Ready Harbour/world#61");
+		picks("Mark Ready Harbour/wharf#61");
 		expect(stub.sent.at(-1)).toMatchObject({
 			content: expect.stringContaining(`done to the change ${SHORT_OF}.`),
 		});
@@ -224,11 +224,11 @@ describe("an act on another's change, held for the person's word", () => {
 
 		const { offer, row, picks, stub, writes } = await over([63], HEADLESS);
 
-		expect(was?.said).toBe("Held for your word: closing Harbour/world#63");
+		expect(was?.said).toBe("Held for your word: closing Harbour/wharf#63");
 		expect(row(), "its start, its words or its count moved").toEqual(was);
-		expect(picks("Close Harbour/world#63"), "the pick was taken").toBe(true);
+		expect(picks("Close Harbour/wharf#63"), "the pick was taken").toBe(true);
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringMatching(/closing Harbour\/world#63.*do it now/su),
+			content: expect.stringMatching(/closing Harbour\/wharf#63.*do it now/su),
 		});
 		expect(await offer(63, "close")).not.toContain("wrote this change");
 		expect(writes()).not.toEqual([]);
@@ -260,7 +260,7 @@ describe("an act on another's change, held for the person's word", () => {
 
 		expect(fresh.getSessionId()).not.toBe(id);
 		expect(row(), "it came back as another ask, or not at all").toEqual(was);
-		expect(picks("Close Harbour/world#64"), "the pick was taken").toBe(true);
+		expect(picks("Close Harbour/wharf#64"), "the pick was taken").toBe(true);
 	});
 
 	// 16 December: an edit of another's change was held, later done by
@@ -278,7 +278,7 @@ describe("an act on another's change, held for the person's word", () => {
 			HEADLESS as unknown as ExtensionContext,
 			doorIn(refused) ?? "",
 		);
-		expect(taken?.what).toBe("merging Harbour/world#65");
+		expect(taken?.what).toBe("merging Harbour/wharf#65");
 		expect(row(), "the row stood on").toBeUndefined();
 		expect(writes(), "taking it back did something to the change").toEqual([]);
 		expect(stub.sent, "the session was told of a pick").toEqual([]);
@@ -307,7 +307,7 @@ describe("an act on another's change, held for the person's word", () => {
 
 		expect(again).toMatch(UNASKED);
 		expect(again).toContain(ON_A_ROW);
-		expect(row()?.said).toBe("Held for your word: closing Harbour/world#67");
+		expect(row()?.said).toBe("Held for your word: closing Harbour/wharf#67");
 	});
 
 	it("names no door for an act they left on its row", async () => {

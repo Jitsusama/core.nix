@@ -1,0 +1,7 @@
+{
+	"name": "GIT_PATIENCE_MS",
+	"where": "extensions/quest-workflow/sessions/lanes-swept.ts",
+	"number": 120,
+	"unit": "s",
+	"why": "How long one git may take as the sweep's pass captures what is only in an ended session's folder under a cloud room's trees, before that folder is taken: the same wait a session's own end gives its capture. A git that hasn't ended by then fails the capture, and the folder is put back where it stood, listed with why."
+}

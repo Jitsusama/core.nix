@@ -41,6 +41,10 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
 - `going.rs`: whether a carry is marked as going to a machine for
   its done file as it stands, the one word a session's parts are
   sent on, or served to a fetch.
+- `ahead.rs`: a pass ahead, a session's parts sent before any carry
+  of it is ordered: the ahead file that names a pass's parts where a
+  done file names a carry's, and the mark that binds it to a
+  machine, each read as those are.
 - `sends.rs`: the sends a node has in hand, each taken at its
   socket and carried on apart from its asker: one stream a machine
   at a time, counted among what the machine holds, and how each

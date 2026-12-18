@@ -128,6 +128,28 @@ impl Places {
     }
 }
 
+/// The root, among a node's links, by which nix holds the harness laid
+/// before the one its sessions start under now.
+pub const BEFORE: &str = "node-harness.before";
+
+/// Has nix hold `path`, the harness laid before the one a machine's
+/// sessions start under, against its collection, by the root
+/// [`BEFORE`] in `links`, which names no other from then: once the
+/// link moved nothing else holds it, and a session the laid harness
+/// didn't start is begun again on it.
+///
+/// # Errors
+///
+/// When the folder of links can't be made, or nix, run as `realise`,
+/// can't hold the path.
+pub async fn holds_before(realise: &Path, links: &Path, path: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(links)
+        .map_err(|error| format!("{} can't be made: {error}", links.display()))?;
+    let root = links.join(BEFORE);
+    let held = super::rooted::held_by(&root);
+    super::said(realise, &held, path, "hold").await.map(drop)
+}
+
 /// Which file a file is, and when it was written: another once the unit
 /// has said something new, since it moves each into place.
 pub type Written = (u64, i64, i64);

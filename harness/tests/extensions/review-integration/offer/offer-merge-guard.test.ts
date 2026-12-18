@@ -83,9 +83,9 @@ const unused = (method: string) => async (): Promise<never> => {
 const proposal: Change = {
 	ref: {
 		provider: "elsewhere",
-		repo: { key: "elsewhere:quay/world" },
+		repo: { key: "elsewhere:quay/wharf" },
 		id: "438",
-		label: "quay/world#438",
+		label: "quay/wharf#438",
 	},
 	title: "Make a Panel Cover What It Is Drawn Over",
 	body: "### 🌐 Situation\n\nIt did not.\n",
@@ -116,7 +116,7 @@ function mergingProvider(
 ) {
 	const merges: unknown[] = [];
 	const trailers: unknown[] = [];
-	const key = `${forge}:quay/world`;
+	const key = `${forge}:quay/wharf`;
 	const provider = stubProvider({
 		id,
 		priority: 50,
@@ -125,7 +125,7 @@ function mergingProvider(
 			provider: forge,
 			repo: { key },
 			id: input,
-			label: `quay/world#${input}`,
+			label: `quay/wharf#${input}`,
 		}),
 		capabilities: {
 			authoring: lands ? { ...CAN_MERGE, landsByQueue: true } : CAN_MERGE,
@@ -175,7 +175,7 @@ function gateIs(command: string, forge = "elsewhere", queued = false): void {
 			sections: {
 				review: {
 					merge: {
-						gates: { [`${forge}:quay/world`]: gate },
+						gates: { [`${forge}:quay/wharf`]: gate },
 					},
 				},
 			},
@@ -576,7 +576,7 @@ describe("merging behind a head guard", () => {
 	});
 
 	it("merges past a base that moved, under a queue that lands it on the newest tip", async () => {
-		// 23 November: World's main moved 40 times in 140 seconds, so a
+		// 23 November: Wharf's main moved 40 times in 140 seconds, so a
 		// gate comparing it refused nearly every merge the merge queue would
 		// have put onto the newest tip anyway.
 		const { checkout, root, moveMain } = checkoutWithOrigin();

@@ -191,6 +191,8 @@ in
         ) deepest
       );
       fields.head = "hex";
+      about = "The head of a ref of a repository the machine names by WORD: refs/WORD/main is its main, refs/WORD/heads/NAME a branch by its name, the name's slashes the unit's own, and refs/WORD/FIRST/SECOND a ref it keeps beside its branches.";
+      means.head = "The ref's commit in lowercase hex, forty zeros for a named branch the repository doesn't hold.";
     };
   };
 

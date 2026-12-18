@@ -644,10 +644,16 @@ The row is on her window and goes where her window goes (Joel,
 perched on, same with the dog & mail &etc"). Her own window moved
 with her on it, put out of its stack or made another size, she rides
 it to where it rests on niri's own spring and her screen says she's
-`borne`; for as long as it does, the ledge is drawn at her place in
-the turn she's there (`Grounds.borne`, the ledge's `rides()`), and
+`borne`; for as long as it does, the ledge is drawn as far from her
+as it lay, in the turn she's there (`Grounds.borne`, the ledge's
+`rides()`), so at her place where she rode from her seat, and
 once more the turn she's set down, niri's slide ending between two
-frames: letters, bag and puppy keep their places to her, what the
+frames. Strolled off her seat as the ride began, the row drawn at
+her place leapt that far in one frame, past her window's edge (a real
+niri, 2026-12-18: 120 px, the letter out of sight, the bag cut in
+half); set down so far off her seat that it isn't the row's, the
+puppy lays out anew by its standing ways. Letters, bag and puppy keep
+their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the

@@ -10,7 +10,7 @@ use super::super::starter_said::ends_link_with;
 use super::*;
 
 /// The quest HARBOR's session works on.
-const HARBOUR: &str = "QEST-20261115-HARBOR";
+pub(super) const HARBOUR: &str = "QEST-20261115-HARBOR";
 
 /// Why skiff refuses an asker that says no machine asks.
 const NO_MACHINE: &str = "skiff lets a carried session's trees go only as the end of its link \
@@ -63,7 +63,10 @@ echo '{"kind":"settled","session":"s-harbour","let":1}'"#;
 
 /// What `machine` answers an ask to settle said as `asked` says at
 /// its socket: what it answers as JSON, or why it refused.
-async fn asked_to_settle(machine: &Shared<Memory>, asked: Value) -> Result<Value, String> {
+pub(super) async fn asked_to_settle(
+    machine: &Shared<Memory>,
+    asked: Value,
+) -> Result<Value, String> {
     let asked =
         serde_json::from_value(json!({ "SettleAsked": asked })).map_err(|error| error.to_string());
     match answered(machine, asked).await {
@@ -75,13 +78,13 @@ async fn asked_to_settle(machine: &Shared<Memory>, asked: Value) -> Result<Value
 
 /// The ask tern's node makes for HARBOR's session, of every tree its
 /// carry left.
-fn of_harbour() -> Value {
+pub(super) fn of_harbour() -> Value {
     json!({"session": "s-harbour", "from": MAKER})
 }
 
 /// Puts in `dir` a `pi-carry` that writes down what it was given, a
 /// line each time, in `dir`'s `given`, and then runs `answer`.
-fn stands_in(dir: &Path, answer: &str) {
+pub(super) fn stands_in(dir: &Path, answer: &str) {
     let text = dir.join("pi-carry.sh");
     let given = dir.join("given").display().to_string();
     let script = format!("#!/bin/sh\necho \"$*\" >> {given}\n{answer}\n");
@@ -100,7 +103,7 @@ fn stands_in(dir: &Path, answer: &str) {
 /// Skiff, asked by the end of its link with tern, keeping its carries
 /// and what settling them came to in `dir`, and asking the `pi-carry`
 /// there ([`stands_in`]), which runs `answer`.
-fn skiff_settling(dir: &Path, answer: &str) -> Shared<Memory> {
+pub(super) fn skiff_settling(dir: &Path, answer: &str) -> Shared<Memory> {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     ends_link_with(&mut machine, dir, MAKER);
     machine.carries = dir.join("carries.jsonl");
@@ -116,7 +119,12 @@ fn skiff_settling(dir: &Path, answer: &str) -> Shared<Memory> {
 
 /// Keeps in `machine`'s record a carry of `session` from `from` to
 /// `to`, ordered `ago` before now.
-fn carried(machine: &Shared<Memory>, session: &str, (from, to): (&str, &str), ago: Duration) {
+pub(super) fn carried(
+    machine: &Shared<Memory>,
+    session: &str,
+    (from, to): (&str, &str),
+    ago: Duration,
+) {
     let ago = jiff::SignedDuration::try_from(ago).expect("a span");
     let carry = json!({"at": (jiff::Timestamp::now() - ago).to_string(), "by": "person",
                        "session": session, "address": "HARBOR", "quest": HARBOUR,
@@ -125,7 +133,7 @@ fn carried(machine: &Shared<Memory>, session: &str, (from, to): (&str, &str), ag
 }
 
 /// Has `machine` see `session` running on `on`, idle.
-fn seen_on(machine: &Shared<Memory>, session: &str, on: &str) {
+pub(super) fn seen_on(machine: &Shared<Memory>, session: &str, on: &str) {
     let at = jiff::Timestamp::now().to_string();
     let presence = json!({"session": session, "addresses": ["HARBOR"], "groups": [],
                           "busy": false, "state": "idle", "quest": HARBOUR, "at": at});
@@ -139,7 +147,7 @@ fn seen_on(machine: &Shared<Memory>, session: &str, on: &str) {
 
 /// Skiff as [`skiff_settling`] makes it, having carried HARBOR's
 /// session to tern a minute ago and seeing it run there.
-fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> {
+pub(super) fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> {
     let machine = skiff_settling(dir, answer);
     carried(
         &machine,

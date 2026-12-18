@@ -88,6 +88,7 @@ hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/
 host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 host-gate.sh: if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi
 host-gate.sh: walks=("$main_id")
+host-gate.sh: was=$(generation_at "$main_id")
 judged-main.sh: bring "$remote" "$tip" refs/heads/main \
 judged-main.sh: said=$(git ls-remote "$remote" "$REF" refs/heads/main "*/$REF" "*/$REF/HEAD" 2> /dev/null) \
 judged-main.sh: tip=$(names refs/heads/main <<< "$said")

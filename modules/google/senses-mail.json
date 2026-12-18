@@ -7,5 +7,14 @@
     "state": ["none", "quiet", "waiting"],
     "thread": "id",
     "waiting": "count"
+  },
+  "about": "The person's mail: mail/WORD/inbox is the unread mail Gmail marked important, which mail/WORD names too, mail/WORD/inbox/SORT the unread mail of one sort (direct from one writer, list from a mailing list, notice from a program, summary a meeting's notes), and mail/WORD/threads/ID one conversation. No sender, subject or word of a body leaves, so read the mail itself once told.",
+  "means": {
+    "from": "Whether the newest piece of the conversation is from the person or from another.",
+    "latest": "When the newest piece came.",
+    "messages": "How many pieces of the conversation are held.",
+    "state": "waiting while a piece of the conversation wants the person, quiet while it is held and none does, and none where nothing of it is held.",
+    "thread": "The id of the conversation the newest piece is of, as mail/WORD/threads/ID names it.",
+    "waiting": "How many unread pieces want the person, or of a sort, how many unread pieces of it are in the inbox."
   }
 }
