@@ -180,20 +180,38 @@ const ROOTS: &str = "only root can read a disk's trees to count them";
 #[cfg(target_os = "macos")]
 const ROOTS: &str = "only root keeps a count where the machine's guard keeps its own";
 
+/// What a count told to end says as it ends, having kept what it had
+/// read where it walked, and nothing where it read a disk's trees.
+const TOLD_TO_END: &str = "the count was told to end before it had read all of the disk";
+
 /// Counts the classes of the disk `path` is on, as the machine's guard
-/// does by night, and keeps what it found where that guard does.
+/// does by night, and keeps what it found where that guard does. Told
+/// to end meanwhile (SIGTERM, as a unit's manager sends one at the end
+/// of the time the unit is given), a walk keeps what it had read, said
+/// as not whole with what went unread, and the command fails saying
+/// so; the signal is held from here on, so nothing ends the command
+/// before it has kept that.
 pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     // SAFETY: geteuid only reads the process's own credentials.
     if unsafe { libc::geteuid() } != 0 {
         return Err(Failure::new(Exit::Refused, ROOTS).try_this("sudo disk-guard account --count"));
     }
     let config = super::read_config(&env.system_config)?;
+    crate::commands::hold_end().map_err(failed)?;
     let counted = counted(env, &config.account, path);
     let counted = counted.map_err(|error| uncounted(&error, path))?;
-    match counted {
-        Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
-        None => Ok(()),
+    let ended = crate::commands::end_waiting();
+    if let Some(counted) = counted {
+        let whole = counted.whole;
+        crate::accounting::keep(&env.system_state, counted).map_err(failed)?;
+        if whole {
+            return Ok(());
+        }
     }
+    if ended {
+        return Err(Failure::new(Exit::Interrupted, TOLD_TO_END));
+    }
+    Ok(())
 }
 
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
@@ -218,8 +236,15 @@ fn counted(
     let says = |line: &str| say!("{line}");
     let named = RestsFor::of(account);
     let rests = BothRests::through(&named, &listing, &says);
-    let stop = || rests.stops(&|| false);
-    crate::counting::of_any_kind(&real, &account.classes, &swaps, &env.system_state, &stop)
+    // A count told to end rests no longer and is not stopped, which
+    // would keep nothing: its walk is refused what it has yet to read.
+    let ended = crate::commands::end_waiting;
+    let stop = || {
+        let _ = rests.stops(&ended);
+        false
+    };
+    let asks: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (&stop, &ended);
+    crate::counting::of_any_kind_until(&real, &account.classes, &swaps, &env.system_state, asks)
 }
 
 /// The path a count was asked of as root named it, whatever links lie

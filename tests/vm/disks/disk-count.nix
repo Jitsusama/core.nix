@@ -12,7 +12,10 @@
 # no lock held, it counts both anew. Started where the kernel says all
 # work stood waiting on a disk for the whole of the last minute, which
 # the test has it say, the count rests again and goes on once the kernel
-# says its own, keeping both disks anew. Whether
+# says its own, keeping both disks anew. Stopped while it rests under a
+# lock, as its manager stops it at the end of its span, the count keeps
+# what it had read of the disk it walks, said as not whole with why, and
+# begins no disk after it. Whether
 # the unit starts at all under what it is denied, as writing anywhere but
 # its state folder, whether the kernel's list names a lock as the count
 # reads one and whether its word of work kept waiting reads as the count

@@ -38,7 +38,8 @@ fn walked(
     classes: &BTreeMap<String, Class>,
 ) -> std::io::Result<Option<disk_guard::accounting::Counted>> {
     let state = tempfile::tempdir().unwrap();
-    disk_guard::walked::disk(on, path, classes, &[], state.path(), "this case", &|| false)
+    let never: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (&|| false, &|| false);
+    disk_guard::walked::disk(on, path, classes, &[], state.path(), "this case", never)
 }
 
 /// Whether `error` is a walk's refusal of a disk no class has a root
@@ -244,7 +245,8 @@ fn this_machine_s_walk_holds_its_disk_while_it_walks_and_no_longer() {
     let state = tempfile::tempdir().unwrap();
     let count = |stop: &dyn Fn() -> bool| {
         let (asked, state) = (opened(&dir), state.path());
-        disk_guard::walked::disk(&asked, &dir, &classes, &[], state, "this case", stop)
+        let asks: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (stop, &|| false);
+        disk_guard::walked::disk(&asked, &dir, &classes, &[], state, "this case", asks)
     };
     // A walk is asked whether to stop at each folder it walks, so a
     // count asked from there is asked while the first one walks.
@@ -293,6 +295,75 @@ fn a_count_lets_its_disk_go_though_a_command_begun_meanwhile_holds_its_files() {
         "a disk a count had let go was still held, by the copy of its lock a command \
          begun meanwhile holds: {:?}",
         again.err()
+    );
+}
+
+// Told to end as its walk begins, the first root already listed: on
+// this machine's own folders, where an open refused must leave the
+// walk going over what it holds.
+#[test]
+fn this_machine_s_walk_told_to_end_keeps_what_it_read_and_says_why_it_isnt_whole() {
+    use std::cell::Cell;
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let (first, second) = (dir.join("a"), dir.join("b"));
+    fs::create_dir_all(first.join("inner")).unwrap();
+    fs::create_dir(&second).unwrap();
+    filled(&first.join("top"));
+    filled(&first.join("inner/file"));
+    filled(&second.join("own"));
+    let classes = BTreeMap::from([
+        ("a".to_owned(), class(&first)),
+        ("b".to_owned(), class(&second)),
+    ]);
+    let state = tempfile::tempdir().unwrap();
+    // A walk asks whether to stop as it begins on a folder it has
+    // listed: the first root's, here, and it is told to end from then.
+    let told = Cell::new(false);
+    let begun = || {
+        told.set(true);
+        false
+    };
+    let asks: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (&begun, &|| told.get());
+    let asked = opened(&dir);
+    let counted =
+        disk_guard::walked::disk(&asked, &dir, &classes, &[], state.path(), "this case", asks);
+    let counted = counted.unwrap().expect("a walk told to end isn't stopped");
+    let top = fs::metadata(first.join("top")).unwrap().blocks() * 512;
+    let held: Vec<_> = counted
+        .classes
+        .iter()
+        .map(|class| (class.name.as_str(), class.own))
+        .collect();
+    assert_eq!(
+        (held, counted.subvolumes, counted.read, counted.whole),
+        (vec![("a", top)], 2, 1, false),
+        "a walk told to end as it began on its first root didn't keep that root's own \
+         file alone, or read a folder after, or is said whole: {:?}",
+        counted.notes
+    );
+    assert_eq!(
+        counted.notes.get(1).map(String::as_str),
+        Some(disk_guard::walked::ENDED),
+        "why it isn't whole isn't said before what went unread: {:?}",
+        counted.notes
+    );
+    // The second root holds no folder, so a walk of it alone has read
+    // all of it by the time it is told to end.
+    let classes = BTreeMap::from([("b".to_owned(), class(&second))]);
+    told.set(false);
+    let whole =
+        disk_guard::walked::disk(&asked, &dir, &classes, &[], state.path(), "this case", asks);
+    let whole = whole.unwrap().unwrap();
+    assert!(
+        whole.whole
+            && !whole
+                .notes
+                .iter()
+                .any(|note| note == disk_guard::walked::ENDED),
+        "a count that had read everything before it was told to end says it was \
+         told to: {:?}",
+        whole.notes
     );
 }
 

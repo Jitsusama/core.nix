@@ -194,3 +194,20 @@ def test_a_count_rests_while_all_work_waits_on_a_disk_and_goes_on_once_less_does
     walked, by_trees = by_kind(laid_out)
     after = [walked["at"], by_trees["at"]]
     assert all(new > old for new, old in zip(after, before, strict=True)), f"went on: {said}"
+
+
+@pytest.mark.usefixtures("rested")
+def test_a_count_told_to_end_keeps_what_it_read_of_the_disk_it_walks(laid_out: BaseMachine) -> None:
+    """Stopped while it rests under a lock, the walk's count is kept, not whole, saying why."""
+    last = cursor(laid_out.succeed(f"journalctl -u {UNIT} -n 1 --show-cursor"))
+    laid_out.succeed(f"systemd-run --unit=in-hand-still {BIN}/flock {HELD} {BIN}/sleep infinity")
+    laid_out.wait_until_succeeds(f"! flock --nonblock {HELD} true", timeout=SOON)
+    laid_out.succeed(f"systemctl start --no-block {UNIT}")
+    said_since(laid_out, f"a count rests where it is while {HELD} is held locked", last)
+    trees_at = by_kind(laid_out)[1]["at"]
+    # As the unit's manager tells it at the end of its span: the count under way, and its shell.
+    laid_out.succeed(f"systemctl stop {UNIT}", "systemctl stop in-hand-still")
+    walked, by_trees = by_kind(laid_out)
+    why = walked["notes"][1]
+    assert walked.get("whole") is False and why.startswith("this count was told to end"), walked
+    assert by_trees["at"] == trees_at, f"a disk was begun after the count was told to end: {walked}"

@@ -27,7 +27,7 @@ pub mod said;
 pub mod stalls;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-pub use either::of_any_kind;
+pub use either::{of_any_kind, of_any_kind_until};
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
 use crate::runs::{self, Kept, Partly, Run, Source, Tally};

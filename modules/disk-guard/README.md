@@ -2401,9 +2401,26 @@ name.
   state folder, and a machine that takes both modules is refused as
   it is built. A VM test starts the unit under a lock another program
   holds, on a disk of each kind (`tests/vm/disks/disk-count.nix`). A
-  count the timer's span ends keeps
-  nothing of the disk it was reading, which the journal says, and the
-  count before stays with its own time. A pass says in the
+  count by hand that is told to end (SIGTERM, which a unit's manager
+  sends at the end of the unit's span, when the unit is stopped and as
+  the machine goes down) keeps what it had read of a disk it walks:
+  it holds the signal, and from then every folder it has yet to open
+  or list is refused it (`src/walked/until.rs`), so the walk runs out
+  over what it holds listed, which reads nothing more. The count kept
+  says first that it was told to end, then what it was refused as it
+  says any folder it couldn't read, by class with the first and a
+  root by name, and isn't whole; the command ends 130 saying so, and
+  the count takes the place of the one before, whole or not, since
+  one count is kept a disk. So a disk whose walk and rests take
+  longer than the unit's span says each night what was read within
+  it, where it kept nothing for good. The unit's script starts no
+  count of a further disk once told to end. The manager's wait for a
+  unit to stop (90 s unless the machine says otherwise) is all the
+  count has to run out and keep in, which what it holds listed, at
+  most two million names, takes a small part of; one ended before that
+  keeps nothing, as does a count of a disk's trees, which is stopped
+  where it stands and keeps what a stop keeps, and an interrupt by
+  hand. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what

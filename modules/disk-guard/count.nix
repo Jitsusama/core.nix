@@ -29,7 +29,15 @@ let
   # The journal holds each disk's account as the command says it.
   counted = pkgs.writeShellScript "disk-guard-count" ''
     failed=0
+    # Told to end, the count under way keeps what it read and ends by
+    # itself: the shell waits for it, then begins no disk after it.
+    ended=
+    trap 'ended=1' TERM
     for disk in "$@"; do
+      if [ -n "$ended" ]; then
+        failed=1
+        break
+      fi
       ${lib.getExe package} account --count "$disk" || failed=1
     done
     exit "$failed"
@@ -65,9 +73,11 @@ in
       default = "20h";
       description = ''
         How long the night's count may take, its rests included, as systemd
-        writes a span of time. One still going then is ended, which the
-        journal says, and keeps nothing of the disk it was reading: the
-        count before stays, with its own time.
+        writes a span of time. One still going then is told to end, which
+        the journal says: a disk counted by walking keeps what was read of
+        it by then, said as not whole with what went unread, in the place
+        of the count before, and a disk counted by its trees keeps what a
+        stop keeps. No disk after it is begun.
       '';
     };
   };

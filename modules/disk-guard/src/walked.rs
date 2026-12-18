@@ -53,8 +53,10 @@ mod opened;
 mod roots;
 #[cfg(target_os = "linux")]
 mod stat;
+mod until;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use opened::disk;
+pub use until::{ENDED, Until};
 
 use crate::accounting::{Class, Item};
 use notes::{passed, passed_by};
