@@ -216,6 +216,31 @@ describe("a session that left at rest, landing parked", () => {
 		expect(one.said).toEqual([PRESENCE]);
 	});
 
+	it("says why its carry wasn't laid, parked all the same", async () => {
+		const one = landing({
+			warm: [
+				{
+					kind: "laid",
+					carry: false,
+					unwarmed: "none here draws on it",
+					warms: 2,
+				},
+			],
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(
+			landed,
+			"its next wake past its cache's life is then known cold",
+		).toEqual({
+			parked: true,
+			carry: false,
+			warm: "none here draws on it",
+			warms: 2,
+		});
+	});
+
 	it("parks its hold until the instant a timed wake travelled with", async () => {
 		const wakesAt = "2026-12-18T18:00:00.000Z";
 		const one = landing({ parked: { wakesAt } });

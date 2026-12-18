@@ -19,6 +19,7 @@ import {
 	readdirSync,
 	readFileSync,
 	realpathSync,
+	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
@@ -73,6 +74,17 @@ const parkOf = (home: string): string => join(stateOf(home), "park-workflow");
 const warmingOf = (home: string): string =>
 	join(stateOf(home), "compaction-workflow", "warming");
 
+/** The budget the session's requests drew on where it left. */
+const BUDGET = "team-budget";
+
+/**
+ * Where the live sessions of a machine that draw on {@link BUDGET} say
+ * they look for parked neighbours to warm (lib/internal/cache/
+ * neighbours.ts).
+ */
+const lookersOf = (home: string): string =>
+	join(stateOf(home), "compaction-workflow", "warming-neighbours", BUDGET);
+
 /** The cache carry the session left with, warmed twice while it was parked. */
 const CARRY: WarmingCarry = {
 	sessionId: SESSION,
@@ -83,12 +95,14 @@ const CARRY: WarmingCarry = {
 	at: Date.parse("2026-12-18T13:00:00.000Z"),
 	refreshedAt: Date.parse("2026-12-18T14:30:00.000Z"),
 	warms: 2,
+	drawsOn: BUDGET,
 };
 
 /**
  * A session packed where it lay parked on the machine it leaves, its
  * log keeping the presence it last said there and its cache carry
- * beside it; and the machine it arrives on, with a stand-in `pi` first
+ * beside it; and the machine it arrives on, where a live session draws
+ * on the same budget and looks, with a stand-in `pi` first
  * on its path that writes the words it was started with, the folder
  * it was started in, what `PI_SANDBOX` it was given and the hypha it
  * was told to load, and ends {@link PI_ENDED}.
@@ -151,6 +165,8 @@ async function packedParked() {
 		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nprintf '%s\\n' "$(pwd -P)" "\${PI_SANDBOX-unset}" "\${QUEST_WORKFLOW_AUTOLOAD_ID-unset}" > "${started}-in"\nexit ${PI_ENDED}\n`,
 	);
 	chmodSync(join(bin, "pi"), 0o755);
+	mkdirSync(lookersOf(to.home), { recursive: true });
+	writeFileSync(join(lookersOf(to.home), "01a19111-a-live-neighbour"), "");
 	const env = { ...to.env, PATH: `${bin}:${to.env.PATH}` };
 	/** The words the stand-in pi was started with, or nothing where it never was. */
 	const piStartedWith = (): string[] | undefined =>
@@ -292,6 +308,7 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		expect(ran.lines.at(-1), "its last line says how it landed").toEqual({
 			kind: "landed",
 			session: SESSION,
+			from: thisMachine(),
 			parked: true,
 			carry: true,
 			warms: 0,
@@ -353,6 +370,29 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		});
 	});
 
+	it("lands it parked with no carry laid where no live session here draws on its budget", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+		rmSync(lookersOf(one.home), { recursive: true });
+		await node(nodeTaking());
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
+		expect(
+			ran.lines.at(-1),
+			"its line names the machine it left, and why nothing warms it here",
+		).toMatchObject({
+			kind: "landed",
+			from: thisMachine(),
+			parked: true,
+			carry: false,
+			warm: "none here draws on it",
+		});
+		expect(readWarmingCarry(warmingOf(one.home), SESSION)).toBeNull();
+	});
+
 	it("starts the session's pi in its place where its node refuses a step, having taken back what it laid", {
 		timeout: 60_000,
 	}, async () => {
@@ -377,6 +417,7 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		expect(ran.lines.at(-1)).toEqual({
 			kind: "landed",
 			session: SESSION,
+			from: thisMachine(),
 			parked: false,
 			step: "park",
 			why: "Its node didn't mark its hold parked: tern: a line waits for this hold.",

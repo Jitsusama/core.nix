@@ -53,16 +53,27 @@ const carry = (more: Partial<WarmingCarry> = {}): WarmingCarry => ({
 /** The moment the landing lays them: half an hour after the carry's last refresh. */
 const NOW = Date.parse("2026-12-18T15:00:00.000Z");
 
-/** A handover folder, the two folders a landing lays into, and the moment. */
+/**
+ * A handover folder, the two folders a landing lays into, the moment,
+ * and a machine where a live session draws on the carry's own budget
+ * and looks for parked neighbours to warm.
+ */
 function landing() {
 	const top = folder(made, "warm");
 	const handover = join(top, "handover");
 	mkdirSync(handover);
+	const asked: string[] = [];
 	return {
 		handover,
 		warming: join(top, "state", "warming"),
 		pending: join(top, "state", "warming-pending"),
 		now: NOW,
+		looks: (drawsOn: string) => {
+			asked.push(drawsOn);
+			return drawsOn === "team-budget";
+		},
+		/** Each budget the landing asked a looker of. */
+		asked,
 	};
 }
 
@@ -126,6 +137,72 @@ describe("a parked session's cache carry, laid where it lands", () => {
 		).toBe(carry().refreshedAt);
 		expect(file.mode & 0o777, "it is the conversation").toBe(0o600);
 	});
+
+	// A parked session's entry is warmed by a live neighbour on the same
+	// budget, and by nobody where none is: a warm sent on another key
+	// writes the whole prompt anew and stands the machine's lookers
+	// down. So the carry is laid only where one would warm it, and the
+	// warms it has had, which its log has yet to record, are laid still.
+	it("lays no carry where no live session here draws on its budget, and says so", () => {
+		const at = landing();
+		writeFileSync(
+			join(at.handover, WARM),
+			asItLay(carry({ drawsOn: "another-budget" })),
+		);
+		writeFileSync(join(at.handover, PENDING), '{"at":1}\n{"at":2}\n');
+
+		const laid = layWarm({
+			...at,
+			session: SESSION,
+			parked: { warm, pendingWarms },
+		});
+
+		expect(laid).toEqual({
+			kind: "laid",
+			carry: false,
+			unwarmed: "none here draws on it",
+			warms: 2,
+		});
+		expect(readWarmingCarry(at.warming, SESSION)).toBeNull();
+		expect(
+			takePendingWarms(at.pending, SESSION),
+			"spend its log must still record",
+		).toEqual([{ at: 1 }, { at: 2 }]);
+	});
+
+	// A machine's default budget has no name another machine can hold
+	// its own against: two defaults are one budget only between two
+	// worker machines of one maker, which no word of the node's yet
+	// tells a landing, so a default is never taken for the one here.
+	it.each<[string, Partial<WarmingCarry>, string]>([
+		[
+			"the default of the machine it left",
+			{ drawsOn: null },
+			"not one maker's rooms",
+		],
+		[
+			"none, as a carry its host warmed says none",
+			{ drawsOn: undefined },
+			"names none",
+		],
+	])(
+		"lays no carry that names %s as its budget, asking of no looker",
+		(_what, more, unwarmed) => {
+			const at = landing();
+			writeFileSync(join(at.handover, WARM), asItLay(carry(more)));
+
+			const laid = layWarm({ ...at, session: SESSION, parked: { warm } });
+
+			expect(laid).toEqual({
+				kind: "laid",
+				carry: false,
+				unwarmed,
+				warms: 0,
+			});
+			expect(at.asked).toEqual([]);
+			expect(laidAny(at), "nothing was laid in either folder").toBe(false);
+		},
+	);
 
 	// The carry's own writer leaves these out, and a fenced command of
 	// the hypha can write the file: a neighbour's pi sends its headers.

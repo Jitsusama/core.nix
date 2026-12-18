@@ -109,9 +109,11 @@ describe("a parked arrival that doesn't park", () => {
 		expect(code, "what its pi ended with").toBe(3);
 		expect(one.started).toEqual([["pi", "--session", SESSION]]);
 		// No record of this arrival says it came whole.
+		// It names the machine it left: what lands, or doesn't, is told by the pair.
 		const line = {
 			kind: "landed",
 			session: SESSION,
+			from: "osprey",
 			parked: false,
 			step: "record",
 			why: "This arrival's record doesn't say it came whole.",
