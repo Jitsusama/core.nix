@@ -1,6 +1,7 @@
 /* A lived-in room at night: each device in the house drawn as itself, a
    thermostat's dial warm while it heats and cool while it cools, a TV's
-   screen aglow while it's on, and each control where it stands.
+   screen aglow while it's on, a printer, a padlock lit while its door is
+   open, and each control where it stands.
 
    Who reads it: Joel, at his desk mid-task, or an agent through its
    Markdown twin. What it is: an interface, his alone, one screen, a row a
@@ -180,7 +181,8 @@ kbd {
   grid-column: 1 / -1;
 }
 
-/* ---- The drawings: a dial and a screen, each the size of the column's
+/* ---- The drawings: a dial, a screen, a pad, a printer and a padlock,
+   each the size of the column's
    mark, its ink starting at the page's one left edge. Half a stroke, a
    cold set point's tick or the dot may reach past the drawing's box, so
    it draws there rather than being cut. ---- */
@@ -252,9 +254,21 @@ kbd {
   stroke: var(--lit);
 }
 
+.printer :is(.body, .sheet),
+.padlock :is(.body, .shackle, .keyhole) {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+/* An open door is the one state of a lock worth a glance, so its padlock
+   is lit; warm stays the dial's heat alone. */
+.padlock.unlocked :is(.body, .shackle, .keyhole) {
+  stroke: var(--lit);
+}
+
 /* One that stopped answering, or a console away, is drawn in outline
    alone, dashed: last known, never the alert colour. */
-:is(.silent, .away) .drawing :is(.ring, .glass, .body) {
+:is(.silent, .away) .drawing :is(.ring, .glass, .body, .shackle, .sheet) {
   stroke-dasharray: 2.5 3;
 }
 
@@ -357,6 +371,12 @@ kbd {
   font: var(--step-small) / 1.5rem var(--serif);
   color: var(--text);
   overflow-wrap: anywhere;
+}
+
+/* A cartridge the printer judges low is said in the strong ink, read
+   before the rest, and never the alert colour: it is no fault yet. */
+.facts .low {
+  color: var(--strong);
 }
 
 .ways {

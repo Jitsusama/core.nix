@@ -4,21 +4,25 @@ The page is the one Nix builds, served by the real local-sites server beside a
 stand-in net daemon (modules/local-sites/tests/stand_in_daemon.py) holding the
 made-up house the node cases read (house.json: a thermostat heating, a TV on
 with an app on screen, an eero and a phone only on the network, a game console
-on and one away), its feed trimmed to the kinds home.nix declares (NET_KINDS),
-and its times moved to the test's own now. It must say it's live with a row for
-the thermostat, the TV and each console and none for the others; open a console
-away to when it was last on, with no address and no way to the network; open a
-device in place to its controls, and a control to its values, each value
-showing the line that sets it; copy a value's line on a press, or say why the
-browser kept it from the page, and say a value it stands at already sets
-nothing; offer each device's entry on the network page by the network page's
-own name for it, taken on n with a control open in it too; say in the
-outline's place that net hasn't told the house while it has been away from the
-first; open a device an address names and write the open one into the address;
-and pass the web-design skill's page checks and its pixels probes at a phone's
-width and a desk's in both looks, at rest and opened. Anything the page logs
-fails it. The server, the browser and the tab are
-modules/local-sites/tests/live_page.py's.
+on and one away, a printer, a box and two door locks), its feed trimmed to the
+kinds home.nix declares (NET_KINDS), and its times moved to the test's own now.
+It must say it's live with a row for the thermostat, the TV, each console, the
+printer, the box and each lock, the locks last, and none for the others; open
+a console away to when it was last on, with no address and no way to the
+network; open a device in place to its controls, and a control to its values,
+each value showing the line that sets it; copy a value's line on a press, or
+say why the browser kept it from the page, and say a value it stands at
+already sets nothing; on a server that lets it act on the house (NET_ACTS),
+go to the acting name, have its browser proven, then ask net to set a value
+on a press, as net's own home ask, and say it done, ask an unlock only at a
+second press, and say what net refuses in net's words; offer each device's
+entry on the network page by the network page's own name for it, taken on n
+with a control open in it too; say in the outline's place that net hasn't told
+the house while it has been away from the first; open a device an address
+names and write the open one into the address; and pass the web-design skill's
+page checks and its pixels probes at a phone's width and a desk's in both
+looks, at rest and opened. Anything the page logs fails it. The server, the
+browser, the tab and the proving are modules/local-sites/tests/live_page.py's.
 """
 
 import json
@@ -29,7 +33,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Opened, Served, serving
+from live_page import (
+    ACTING,
+    LOOKS,
+    PROVE,
+    SIZES,
+    Opened,
+    Served,
+    follows_the_proving_link,
+    proves,
+    proving_in,
+    serving,
+)
 from playwright.sync_api import Browser, Locator, Page, expect
 from stand_in_daemon import StandIn
 
@@ -48,6 +63,13 @@ HALL = "mac:02:00:00:00:00:0d"
 LIVING = "mac:02:00:00:00:00:90"
 SWITCH = "mac:02:00:00:00:00:0f"
 DECK = "mac:02:00:00:00:00:18"
+PRINTER = "mac:02:00:00:00:00:70"
+BOX = "mac:02:00:00:00:00:80"
+FRONT = "mac:02:00:00:00:00:0a"
+BACK = "mac:02:00:00:00:00:0b"
+# Every row the house draws at rest, in its order: the network's devices as net tells them,
+# the console away, then the locks, as `home devices` lists them.
+ROWS = [HALL, LIVING, SWITCH, PRINTER, BOX, DECK, FRONT, BACK]
 # What the foot says once a value's line is pressed: copied, or kept from the page.
 COPIED = re.compile(
     r"Copied home devices Hall mode cool\.|The browser kept the clipboard from the page"
@@ -73,17 +95,20 @@ def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
     made_up = house["now"]
     assert isinstance(made_up, int), "the house says the moment its times are told against"
     delta = int(time.time()) - made_up
-    devices, consoles, away = house["devices"], house["consoles"], house["away"]
+    devices, consoles, others = house["devices"], house["consoles"], house["others"]
+    away, locks = house["away"], house["locks"]
     assert isinstance(devices, list), "the house holds its devices as a list"
     assert isinstance(consoles, list), "the house holds its consoles as a list"
+    assert isinstance(others, list), "the house holds its printer and box as a list"
     assert isinstance(away, list), "the house holds its consoles away as a list"
-    for device in [*devices, *consoles, *away]:
+    assert isinstance(locks, list), "the house holds its locks as a list"
+    for device in [*devices, *consoles, *others, *away, *locks]:
         for told in (device, device.get("thermostat") or {}, device.get("television") or {}):
             for field in ("read_at", "since"):
                 at = told.get(field)
                 if isinstance(at, int):
                     told[field] = at + delta
-    return {"device": [*devices, *consoles], "away": away}
+    return {"device": [*devices, *consoles, *others], "away": away, "lock": locks}
 
 
 @pytest.fixture
@@ -102,6 +127,36 @@ def home_served(tmp_path: Path, net_daemon: StandIn) -> Iterator[Served]:
 
 
 @pytest.fixture
+def acting_served(tmp_path: Path, net_daemon: StandIn) -> Iterator[Served]:
+    """Serve the page as a machine does: net's feed takes its acts from a proven browser."""
+    feed = {
+        "socket": str(net_daemon.path),
+        "kinds": json.loads(os.environ["NET_KINDS"]),
+        "acts": json.loads(os.environ["NET_ACTS"]),
+    }
+    mounts = {"home": os.environ["HOME_SITE"]}
+    proving = proving_in(tmp_path)
+    with serving(tmp_path, mounts, {"net": feed}, acting=ACTING, proving=proving) as served:
+        yield served
+
+
+@pytest.fixture
+def acting(browser: Browser, acting_served: Served, tmp_path: Path) -> Iterator[Page]:
+    """Open the page under its plain name and hand it over once its browser is proven."""
+    root, _ = acting_served
+    opened = Opened(browser, f"{root}home/", SIZES[-1], "dark", follows_the_proving_link)
+    try:
+        proves(tmp_path, opened.page)
+        expect(foot(opened.page), "the page never said its browser is proven").to_contain_text(
+            "This browser is proven as yours.", timeout=PACE_MS
+        )
+        reads_whole(opened.page)
+        yield opened.page
+    finally:
+        opened.close()
+
+
+@pytest.fixture
 def home_page(browser: Browser, home_served: Served) -> Iterator[Page]:
     root, _ = home_served
     opened = Opened(browser, f"{root}home/", SIZES[-1], "dark")
@@ -117,6 +172,16 @@ def row(page: Page, named: str) -> Locator:
     return page.locator(f"#outline [role=treeitem][data-id={json.dumps(named)}]")
 
 
+def foot(page: Page) -> Locator:
+    """Find the page's foot, where it says how it stands and what became of a press."""
+    return page.locator(".foot")
+
+
+def home(device: str, **asked: str) -> dict[str, object]:
+    """Give net's own ask the server passes on for `device`, as the launcher's rows ask it."""
+    return {"ask": "home", **asked, "device": device}
+
+
 def line(of: Locator) -> Locator:
     """Find the row `of`'s own line, which is pressed, apart from what the row holds once open."""
     return of.locator(":scope > :is(.line, .kid)")
@@ -128,7 +193,7 @@ def reads_whole(page: Page) -> None:
         "data-state", "live", timeout=PACE_MS
     )
     expect(page.locator("#outline > [role=treeitem]"), "the house wasn't drawn").to_have_count(
-        4, timeout=PACE_MS
+        len(ROWS), timeout=PACE_MS
     )
     page.evaluate("document.fonts.ready.then(() => true)")
 
@@ -143,12 +208,18 @@ def opened(page: Page, *path: str) -> None:
 
 
 def test_the_house_is_drawn_live_a_row_for_each_device_in_it(home_page: Page) -> None:
-    """At rest the outline is the thermostat, the TV and each console, and nothing else."""
+    """At rest the outline is each device net asks itself, the locks last, and nothing else."""
     ids = home_page.evaluate(
         "() => [...document.querySelectorAll('#outline > [role=treeitem]')]"
         ".map((r) => r.dataset.id)"
     )
-    assert ids == [HALL, LIVING, SWITCH, DECK], f"the house drew {ids}"
+    assert ids == ROWS, f"the house drew {ids}"
+    expect(line(row(home_page, PRINTER)), "the printer's low ink went unsaid").to_contain_text(
+        "black ink low"
+    )
+    expect(line(row(home_page, BACK)), "the silent lock wasn't said silent").to_contain_text(
+        "not answering"
+    )
     expect(line(row(home_page, DECK)), "the console away wasn't said away").to_contain_text("away")
 
 
@@ -255,6 +326,53 @@ def test_an_address_naming_a_device_opens_it_and_the_open_one_is_written_back(
         tab.close()
 
 
+def test_a_proven_page_on_the_acting_name_asks_net_to_set_a_value_and_says_it_done(
+    acting: Page, acting_served: Served, net_daemon: StandIn
+) -> None:
+    """Opened under a plain name it goes where it acts; a press then asks net, as net asks."""
+    root, _ = acting_served
+    there = root.replace("sites.localhost", ACTING)
+    assert acting.url.startswith(f"{there}home/"), f"the page stayed at {acting.url}"
+    assert acting.evaluate("globalThis.followed") == [PROVE], "the link wasn't followed once"
+    expect(foot(acting), "the foot didn't say a press acts").to_contain_text(
+        "A press on a value asks net to set it"
+    )
+    opened(acting, HALL, f"{HALL} mode")
+    line(row(acting, f"{HALL} mode cool")).click()
+    expect(foot(acting), "the foot never said the mode was set").to_contain_text(
+        "Set Hall's mode to Cool: done.", timeout=PACE_MS
+    )
+    assert net_daemon.steers == [home(HALL, do="set", control="mode", to="cool")]
+
+
+def test_an_unlock_is_asked_only_at_a_second_press(acting: Page, net_daemon: StandIn) -> None:
+    """A first press on Unlocked says what a second does and asks nothing; the second asks."""
+    opened(acting, FRONT, f"{FRONT} bolt")
+    unlocked = line(row(acting, f"{FRONT} bolt unlocked"))
+    unlocked.click()
+    expect(foot(acting), "a first press didn't ask for a second").to_contain_text(
+        "Press it again to unlock Front Door; that opens the door.", timeout=PACE_MS
+    )
+    assert net_daemon.steers == [], "an unlock was asked at its first press"
+    unlocked.click()
+    expect(foot(acting), "the foot never said the door was unlocked").to_contain_text(
+        "Unlock Front Door: done.", timeout=PACE_MS
+    )
+    assert net_daemon.steers == [home(FRONT, do="set", control="bolt", to="unlocked")]
+
+
+def test_what_net_refuses_is_said_in_its_own_words(acting: Page, net_daemon: StandIn) -> None:
+    """A press net refuses says net's words at the foot, and nothing of it done."""
+    net_daemon.refuses = "the TV didn't answer its remote"
+    opened(acting, LIVING, f"{LIVING} remote")
+    line(row(acting, f"{LIVING} remote volume-up")).click()
+    expect(foot(acting), "net's refusal went unsaid").to_contain_text(
+        "the TV didn't answer its remote", timeout=PACE_MS
+    )
+    expect(foot(acting), "a refused press was said done").not_to_contain_text("done.")
+    assert net_daemon.steers == [home(LIVING, do="press", key="volume-up")]
+
+
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
 def test_the_home_page_passes_the_skills_checks_at_rest_and_opened(
@@ -269,7 +387,14 @@ def test_the_home_page_passes_the_skills_checks_at_rest_and_opened(
         tab.passes_the_skills_checks()
         tab.page.reload()
         reads_whole(tab.page)
-        for state in ((HALL, f"{HALL} mode"), (LIVING, f"{LIVING} apps"), (DECK,)):
+        states = (
+            (HALL, f"{HALL} mode"),
+            (LIVING, f"{LIVING} apps"),
+            (DECK,),
+            (PRINTER,),
+            (FRONT, f"{FRONT} bolt"),
+        )
+        for state in states:
             opened(tab.page, *state)
             for probe in OPENED_PROBES:
                 found = tab.probed(probe)

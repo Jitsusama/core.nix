@@ -86,6 +86,69 @@
       "read_at": 1699999940
     }
   ],
+  "others": [
+    {
+      "key": "device:mac:02:00:00:00:00:70",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:70",
+      "name": "Printer",
+      "addresses": ["10.0.0.70"],
+      "macs": ["02:00:00:00:00:70"],
+      "roles": ["printer"],
+      "source": "eero",
+      "model": "Inkwell 100",
+      "read_at": 1699999940,
+      "printer": {
+        "state": ["ready"],
+        "ink": [
+          { "colour": "black", "left_percent": 8, "state": "very low" },
+          { "colour": "colour", "left_percent": 55, "state": "ok" }
+        ],
+        "pages": 1234
+      }
+    },
+    {
+      "key": "device:mac:02:00:00:00:00:80",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:80",
+      "name": "Bedroom",
+      "addresses": ["10.0.0.80"],
+      "macs": ["02:00:00:00:00:80"],
+      "roles": ["client"],
+      "source": "eero",
+      "read_at": 1699999940,
+      "detail": { "airplay": { "deviceID": "02:00:00:00:00:80" } }
+    }
+  ],
+  "locks": [
+    {
+      "key": "lock:mac:02:00:00:00:00:0a",
+      "kind": "lock",
+      "id": "mac:02:00:00:00:00:0a",
+      "name": "Front Door",
+      "answering": true,
+      "read_at": 1699999900,
+      "bolt": "locked",
+      "battery": "medium",
+      "mode": "normal",
+      "muted": false,
+      "auto_lock_s": 30
+    },
+    {
+      "key": "lock:mac:02:00:00:00:00:0b",
+      "kind": "lock",
+      "id": "mac:02:00:00:00:00:0b",
+      "name": "Back Door",
+      "answering": false,
+      "read_at": 1699990000,
+      "bolt": "unlocked",
+      "battery": "low",
+      "mode": "normal",
+      "muted": true,
+      "auto_lock_s": null,
+      "reason": "it didn't answer over Bluetooth"
+    }
+  ],
   "away": [
     {
       "key": "away:mac:02:00:00:00:00:18",

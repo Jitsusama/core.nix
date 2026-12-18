@@ -1,13 +1,21 @@
 // The outline drawn: a row for each device in the house, opened in place
 // to its controls, its facts and its way to its entry on the network; a
 // control opened to the values it may take, each with the line that sets
-// it, shown whole. What each row says is outline.ts's and the drawings are
+// it, shown whole, and net's ask for the same act kept on its row for a
+// press to send. What each row says is outline.ts's and the drawings are
 // marks.ts's. The cursor is never in the markup: the kit's walk marks it
 // on the rows drawn, so moving it draws nothing.
 
-import { CHOSEN, control, dial, pad, screen } from "./marks.ts";
-import type { House, Place, Sensor } from "./model.ts";
-import { type Control, controlsOf, type PlaceSaid, placeSaid, type Value } from "./outline.ts";
+import { CHOSEN, control, dial, pad, padlock, printer, screen } from "./marks.ts";
+import type { House, Lock, Place, Printer, Sensor } from "./model.ts";
+import {
+  type Control,
+  controlsOf,
+  inkLow,
+  type PlaceSaid,
+  placeSaid,
+  type Value,
+} from "./outline.ts";
 import { age, degrees, escaped, fragmentOf } from "./words.ts";
 
 /** What the reader has opened, the outermost first: each row holds the next. */
@@ -30,6 +38,9 @@ interface Row {
   readonly cells: string;
   /** The line a press copies, on a value that sets one. */
   readonly line?: string;
+  /** What a press asks of net where the page may act, and whether only at a second press. */
+  readonly ask?: string;
+  readonly twice?: true;
   /** What it holds once open; a row with none holds nothing, so it says nothing of opening. */
   readonly inside?: () => string;
 }
@@ -50,7 +61,9 @@ function node(row: Row, { path }: Shown): string {
   const classes = `node ${row.classes}${open ? " open" : ""}${deepest ? " deepest" : ""}`;
   const expanded = holds ? ` aria-expanded="${open}"` : "";
   const line = row.line === undefined ? "" : ` data-line="${escaped(row.line)}"`;
-  return `<div class="${classes}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${row.level}"${expanded}${line} aria-selected="false"><button type="button" ${pressed} tabindex="-1">${row.cells}</button>${held}</div>`;
+  const ask = row.ask === undefined ? "" : ` data-ask="${escaped(row.ask)}"`;
+  const twice = row.twice === true ? " data-twice" : "";
+  return `<div class="${classes}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${row.level}"${expanded}${line}${ask}${twice} aria-selected="false"><button type="button" ${pressed} tabindex="-1">${row.cells}</button>${held}</div>`;
 }
 
 /** A name anyone may have chosen, set as words and left out of what a translator reads. */
@@ -117,6 +130,8 @@ function valueNode(value: Value, shown: Shown): string {
       classes: `value${value.chosen ? " chosen" : ""}${value.unnamed ? " unnamed" : ""}`,
       cells: `<span class="g">${value.chosen ? CHOSEN : ""}</span><span class="what">${named(value.name)}</span><span class="says">${says}</span>`,
       ...(value.line === undefined ? {} : { line: value.line }),
+      ...(value.ask === undefined ? {} : { ask: JSON.stringify(value.ask) }),
+      ...(value.twice === true ? { twice: true as const } : {}),
     },
     shown,
   );
@@ -170,13 +185,70 @@ function sensorFact(sensor: Sensor): Fact {
  */
 function readFact(place: Place): Fact | undefined {
   const { is } = place;
-  if (is.kind === "console") {
-    // A console is never asked: what its row says is eero's, read with the rest of the network.
+  if (is.kind === "console" || is.kind === "box") {
+    // Neither is asked for a state: what its row says is eero's, read with the rest of the network.
     return is.readAt === undefined ? undefined : ["Read", "from eero"];
   }
-  const by = is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
-  const silent = is.kind === "television" && !is.answering;
+  const by = {
+    thermostat: "the thermostat itself",
+    television: "the TV itself",
+    printer: "the printer itself",
+    lock: "the lock itself, over Bluetooth",
+  }[is.kind];
+  const silent = (is.kind === "television" || is.kind === "printer") && !is.answering;
   return is.readAt === undefined || silent ? undefined : ["Read", `from ${by}`];
+}
+
+/**
+ * What a printer says under its row: what it's doing, each cartridge and what's left in it,
+ * marked where the printer judges it low, the pages it has printed and what model it is, as
+ * `home devices NAME` says them.
+ */
+function printerFacts(asked: Printer): readonly (Fact | undefined)[] {
+  const doing: Fact | undefined =
+    asked.state.length === 0 ? undefined : ["Doing", escaped(asked.state.join(", "))];
+  const inks = asked.ink.map((ink): Fact => {
+    const left = ink.leftPercent === undefined ? "" : `${ink.leftPercent}\u00a0% left`;
+    const said = [left, ink.state ?? ""].filter(Boolean).join(", ");
+    const low = inkLow(ink.state) ? ' class="low"' : "";
+    return [`${capitalised(ink.colour)} ink`, `<span${low}>${escaped(said || "not said")}</span>`];
+  });
+  const pages: Fact | undefined =
+    asked.pages === undefined ? undefined : ["Pages printed", String(asked.pages)];
+  const model: Fact | undefined =
+    asked.model === undefined ? undefined : ["Model", named(asked.model)];
+  return [doing, ...inks, pages, model];
+}
+
+/**
+ * What a lock says under its bolt: its battery, mode, keypad beeps and how long it waits to
+ * lock itself, as `home devices NAME` says them; why it didn't answer, while it doesn't; and
+ * its Bluetooth address, which its id holds.
+ */
+function lockFacts(place: Place, lock: Lock): readonly (Fact | undefined)[] {
+  const told = (label: string, value: string | undefined): Fact | undefined =>
+    value === undefined ? undefined : [label, escaped(value)];
+  const beeps = lock.muted === undefined ? undefined : BEEPS[String(lock.muted)];
+  // A lock read with no auto-lock said holds none, as net's own view says it.
+  const off = lock.readAt === undefined ? undefined : "off";
+  const auto = lock.autoLockS === undefined ? off : `after ${lock.autoLockS}\u00a0s`;
+  const address = place.id.startsWith("mac:") ? place.id.slice("mac:".length) : undefined;
+  return [
+    told("Battery", lock.battery),
+    told("Mode", lock.mode),
+    told("Keypad beeps", beeps),
+    told("Auto-lock", auto),
+    lock.answering ? undefined : told("Why", lock.reason),
+    address === undefined ? undefined : ["Bluetooth", code(address.toUpperCase())],
+  ];
+}
+
+/** A lock's keypad beeps, by whether it says they're muted. */
+const BEEPS: Readonly<Record<string, string>> = { true: "off", false: "on" };
+
+/** A word with its first letter a capital, as a fact's label starts. */
+function capitalised(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 /**
@@ -201,6 +273,12 @@ function placeFacts(place: Place, now: number): string {
       is.humidity === undefined ? undefined : ["Humidity", `${Math.round(is.humidity)}\u00a0%`];
     return facts([humidity, ...is.sensors.map(sensorFact), at, readFact(place)]);
   }
+  if (is.kind === "printer") {
+    return facts([...printerFacts(is), at, readFact(place)]);
+  }
+  if (is.kind === "lock") {
+    return facts([...lockFacts(place, is), readFact(place)]);
+  }
   return facts([at, readFact(place)]);
 }
 
@@ -210,13 +288,21 @@ function ways(house: House, place: Place): string {
   return `<p class="ways"><i>open</i> <a href="${escaped(href)}" data-way="n">its entry on the network <kbd>n</kbd></a></p>`;
 }
 
-/** A device's drawing: a thermostat's dial, a TV's screen, a game console's pad. */
+/**
+ * A device's drawing: a thermostat's dial, a TV's or a box's screen, a printer, a game
+ * console's pad, a lock's padlock.
+ */
 function drawingOf(place: Place, said: PlaceSaid): string {
   switch (place.is.kind) {
     case "thermostat":
       return dial(said);
     case "television":
+    case "box":
       return screen(said.doing);
+    case "printer":
+      return printer(said.doing);
+    case "lock":
+      return padlock(said.doing);
     default:
       return pad(said.doing);
   }
@@ -224,10 +310,10 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 
 /**
  * What a device holds once open: its controls, its facts and its way to the network, where a
- * console away has no entry to lead to. One never seen on holds nothing at all.
+ * console away or a lock has no entry to lead to. One never seen on holds nothing at all.
  */
 function placeHeld(place: Place, drawing: Drawing): string {
-  const away = place.is.kind === "console" && !place.is.on;
+  const away = (place.is.kind === "console" && !place.is.on) || place.is.kind === "lock";
   return (
     controlsOf(drawing.house, place)
       .map((each) => controlNode(each, drawing.shown))
@@ -268,7 +354,7 @@ function placeNode(place: Place, drawing: Drawing): string {
 
 /** What stands in the outline's place while the house holds no device net asks itself. */
 const NONE =
-  '<p class="empty">No thermostat or TV in the house has answered net yet. Each shows here once net has asked it; <code class="code">home devices</code> says the same in a terminal.</p>';
+  '<p class="empty">No thermostat, TV, printer or lock in the house has answered net yet. Each shows here once net has asked it; <code class="code">home devices</code> says the same in a terminal.</p>';
 
 /**
  * What stands in the outline's place while net hasn't told the house and its feed isn't live,
