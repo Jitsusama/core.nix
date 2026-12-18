@@ -137,13 +137,16 @@ pub(super) const LISTED_BYTES: usize = 1024 * 1024;
 /// each record as the daemon interface lists it, the first by id,
 /// how many `more` follow the last of them, and on the first page
 /// each quest this node read `elsewhere`, as `{"from", "record"}`,
-/// left out where there is none.
+/// and the views it read from `copies` and refused for want of one,
+/// each left out where there is none.
 #[derive(Debug, Serialize)]
 pub(super) struct Page {
     records: Vec<crate::daemon::Record>,
     more: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     elsewhere: Vec<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copies: Option<Value>,
 }
 
 /// One quest's record, as the worker socket says it, and the
@@ -748,17 +751,19 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     shared.hyphae.told_of(&session_in(held), &read);
     // What this node read of other machines' quests, on the first
     // page alone: few and short ([`Hyphae::elsewhere`]), and none
-    // the index has come to hold since.
-    let elsewhere = if after.is_some() {
-        Vec::new()
+    // the index has come to hold since. Its counts of copies too.
+    let (elsewhere, copies) = if after.is_some() {
+        (Vec::new(), None)
     } else {
         let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
-        shared.hyphae.elsewhere.listed(held)
+        let elsewhere = shared.hyphae.elsewhere.listed(held);
+        (elsewhere, shared.hyphae.copies.said())
     };
     Ok(Said::Hyphae(Page {
         records,
         more,
         elsewhere,
+        copies,
     }))
 }
 
