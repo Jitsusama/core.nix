@@ -1456,7 +1456,8 @@ second again after a stream that held. It closes once the answer says
 name, after five streams in a row that ended as they began, or after
 ten minutes with nothing joined. The crate keeps these words in
 `src/wire/join_back.rs` alone. `mycelium attach --on MACHINE ID`
-asks it first and falls back to the words it went by before.
+asks it first and falls back to the words `mycelium sessions`
+gives.
 
 The same line with `from` said, the name of the machine the window
 waits on, is what the end of a link this node dialled hands it for a

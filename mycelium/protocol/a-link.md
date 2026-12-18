@@ -5022,7 +5022,13 @@ The lines are:
     opens no session's window: open it from a machine of the
     person's own`, and none where nothing proved which machine the
     other end is, `HERE joins a window back only over a link whose
-    far end is proved, and this one's isn't`.
+    far end is proved, and this one's isn't`, as a provider's
+    program's way proves none. A word of the node's start proves
+    the far end that says that name and pins no key, so over it
+    alone none is handed on either: ``HERE joins a window back
+    only over a link a line of its SSH file proved the other end
+    of, and the name it dialled is all that proved this one; join
+    it by the words `mycelium sessions` gives``.
     Each word of the frame is a word of a command the stream runs,
     so one shaped as other than a machine's name, a hold's id and
     sixteen digits of lowercase hex is refused: `HERE joins a
@@ -5044,7 +5050,8 @@ The lines are:
     dialled carries one where it said `joins_back` as it
     connected. The answer is waited on thirty seconds, and the ask
     is made once, of no second link: a window that isn't joined
-    falls back to the words it went by before, or is opened again.
+    falls back to the words `mycelium sessions` gives, or is opened
+    again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
