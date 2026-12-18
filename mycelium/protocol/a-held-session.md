@@ -973,11 +973,12 @@ left out: those among the words that set a variable straight after
 sprout's guard (`sh -c GUARD sprout env ...`), and what follows
 those words opens with no `-`, as an option of `env`'s does. A word
 after the program `env` runs, in a shell's own script or of any
-other command stays where it is, and is read as it was. Whoever starts a holder for a command that hands its
-session something shows it the command without those words after
-`--`, tells it `--handed`, and writes the whole command to the
-holder's standard input, each word ended by a NUL byte, on a pipe
-the two alone hold; nothing of it is written to a file for this.
+other command, stays where it is and is read as it stands. Whoever
+starts a holder for a command that hands its session something
+shows it the command without those words after `--`, tells it
+`--handed`, and writes the whole command to the holder's standard
+input, each word ended by a NUL byte, on a pipe the two alone hold;
+nothing of it is written to a file for this.
 The holder reads no more than a record's length, and takes what it
 read only where it is the command shown with such words added.
 Otherwise it holds nothing and says, on the line that would say
