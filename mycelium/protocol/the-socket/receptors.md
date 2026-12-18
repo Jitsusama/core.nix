@@ -1678,16 +1678,16 @@ table, by a fence that can't be told or by the machine that made this
 one. The node judges it again at each gathering and takes it once the
 unit is open, in a record at a new count, so its cell leaves it said
 and is told by that record. A refusal that says no `shut` is of the
-sense itself, malformed, past the 64 or one its source can never
-answer, and stands for as long as the sense is said so. Each unit told
-carries the count it was told at, and `fields` what the sense is shown
-of what the unit holds now, a count as its digits and the names as a
-list. `--after N` leaves out the records that haven't moved since the
-count N, a `seq` read before. A count past the node's own is one read
-before its node began the count again, so the cell is then answered
-every record, and one that reads a `seq` below the one it holds reads
-on from that. One that is to miss no move reads on by no count, as
-is said with the counts below.
+sense itself: one malformed, one past the 64 or one its source can
+never answer. It stands for as long as the sense is said so. Each unit
+told carries the count it was told at, and `fields` what the sense is
+shown of what the unit holds now, a count as its digits and the names
+as a list. `--after N` leaves out the records that haven't moved since
+the count N, a `seq` read before. A count past the node's own is one
+read before its node began the count again, so the cell is then
+answered every record, and one that reads a `seq` below the one it
+holds reads on from that. One that is to miss no move reads on by no
+count, as is said with the counts below.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 On a node whose worker socket was ever said what a reader found, each
