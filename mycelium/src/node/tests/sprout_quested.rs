@@ -457,6 +457,28 @@ async fn pin_that_an_ask_again_under_its_name_is_answered_the_session_its_first_
     }
 }
 
+// The refusal ends on a sprout, which a cell takes and a hand at a
+// launcher can't: the person's own start of a new pi onto a hypha
+// a session extends is started as it was, so nothing he does where
+// he stands is met with a way he can't take.
+#[tokio::test]
+async fn pin_that_a_start_the_person_asks_himself_starts_beside_a_session_on_its_hypha() {
+    let loads = loading(HYPHA);
+    let loads: Vec<&str> = loads.iter().map(String::as_str).collect();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = forking_skiff(dir.path(), &[], By::Person);
+    works(&skiff, ("s-lead", "4UHC5Q", "skiff"), &json!({}));
+    let asked = start_of(dir.path(), &loads);
+
+    let asking = answered(&skiff, Ok(Request::Start(asked)));
+    let _let_go = Box::pin(started(dir.path(), asking)).await;
+
+    assert!(
+        dir.path().join("given").exists(),
+        "the person's own start is refused nothing"
+    );
+}
+
 #[tokio::test]
 async fn a_quest_that_is_no_id_is_refused_at_the_nodes_own_socket_naming_its_realms_list() {
     let dir = tempfile::tempdir().expect("a temporary folder");
