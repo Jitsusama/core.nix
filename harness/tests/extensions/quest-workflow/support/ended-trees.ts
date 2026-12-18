@@ -11,7 +11,7 @@ import { join } from "node:path";
 import {
 	type EndedTreesAsking,
 	endedTreesPass,
-} from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+} from "../../../../extensions/quest-workflow/sessions/trees/ended-trees-swept.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";

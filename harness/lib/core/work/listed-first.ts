@@ -9,7 +9,7 @@
  * it in its unit's journal, and takes only what a pass a day or more
  * earlier listed ({@link LISTED_FIRST_MS}), judged afresh then. The
  * pass over the trees of hyphae nobody will come back to keeps one
- * (`extensions/quest-workflow/sessions/ended-trees-swept.ts`), and the
+ * (`extensions/quest-workflow/sessions/trees/ended-trees-swept.ts`), and the
  * pass over the trees a carry brought another (`carried-swept.ts`),
  * each in a file of its own in the work state folder.
  *

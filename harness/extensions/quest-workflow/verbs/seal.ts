@@ -62,7 +62,7 @@ import { recordBreakage } from "../record-watch.ts";
 import {
 	sessionsOnRecord as readSessionsFromQuest,
 	releaseTreesAtEnd,
-} from "../sessions/trees-at-end.ts";
+} from "../sessions/trees/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { sproutedLanesAtEnd } from "./lanes.ts";

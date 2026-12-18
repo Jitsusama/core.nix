@@ -18,7 +18,7 @@
  * same release where the hypha is sealed, or is live and has had no
  * live cell on any machine for seven days. It is the hypha's release
  * and no second road: a provider is told the tree's work has ended
- * only by `../verbs/tree-ended.ts`'s conditions, a tree somebody stands in
+ * only by `../../verbs/tree-ended.ts`'s conditions, a tree somebody stands in
  * stays, and a provider that can't say it loses nothing, or set what
  * the tree holds aside, refuses and the tree stays, said with why. It
  * is narrower than a sealing's in one way: where those conditions
@@ -27,7 +27,7 @@
  *
  * Whether a cell lives is read two ways, and a hypha is nobody's only
  * by both: this machine's own records, as every rule that asks reads
- * them (`living-hyphae.ts`), and the cells present on its
+ * them (`../living-hyphae.ts`), and the cells present on its
  * mesh, in every realm, which its node brings from every machine it
  * links. A cell that says it extends the hypha keeps its trees, the
  * hypha sealed or not, since a sealing may have been undone where this
@@ -39,7 +39,7 @@
  * since a sealing may have been undone where this machine can't see.
  *
  * The node is asked how sessions stand, by the reader the system's own
- * profile holds (`lanes-node.ts`). The pass runs in the sweep's unit,
+ * profile holds (`../lanes-node.ts`). The pass runs in the sweep's unit,
  * outside every session's hold, and a worker socket lists its sessions
  * only to a process in one: asked for that list, a cloud machine's
  * node refused «this process runs in no hold here» at every pass, so
@@ -110,40 +110,40 @@
 
 import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { getTreeProvider } from "../../../lib/core/tree/index.ts";
+import { getTreeProvider } from "../../../../lib/core/tree/index.ts";
 import {
 	keepListed,
 	listedADay,
 	listedBefore,
-} from "../../../lib/core/work/listed-first.ts";
+} from "../../../../lib/core/work/listed-first.ts";
 import {
 	type Measured,
 	measured,
 	megabytes,
-} from "../../../lib/core/work/set-aside/folders.ts";
-import { oneLine } from "../../../lib/core/work/stranded.ts";
-import { SWEEP_NUMBERS } from "../../../lib/core/work/sweep-numbers.ts";
+} from "../../../../lib/core/work/set-aside/folders.ts";
+import { oneLine } from "../../../../lib/core/work/stranded.ts";
+import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
 import {
 	everyRealmsDir,
 	stateDir,
 	whyRealmsUnlisted,
-} from "../../../lib/internal/paths.ts";
+} from "../../../../lib/internal/paths.ts";
 import {
 	discoverQuests,
 	type QuestEntry,
-} from "../../../lib/internal/quest/discovery/discovery.ts";
-import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
-import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+} from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { appendJourneyByPath } from "../../../../lib/internal/quest/documents/append-journey.ts";
+import { isSealedStatus } from "../../../../lib/internal/quest/status.ts";
+import { treesHere } from "../../../../lib/internal/quest/workspace/tree-place.ts";
 import {
 	createPresences,
 	presenceFileName,
-} from "../../../lib/mesh/presence.ts";
-import type { QuestTree } from "../../../lib/quest/index.ts";
-import { storesOf, whyQuestsUnread } from "../claims.ts";
-import { createQuestState, type QuestState } from "../state.ts";
-import { isSessionId, type NodeSight, nodeSays } from "./lanes-node.ts";
-import { hyphaeLastLiving, type LivingSight } from "./living-hyphae.ts";
+} from "../../../../lib/mesh/presence.ts";
+import type { QuestTree } from "../../../../lib/quest/index.ts";
+import { storesOf, whyQuestsUnread } from "../../claims.ts";
+import { createQuestState, type QuestState } from "../../state.ts";
+import { isSessionId, type NodeSight, nodeSays } from "../lanes-node.ts";
+import { hyphaeLastLiving, type LivingSight } from "../living-hyphae.ts";
 import { releaseTreesAtEnd } from "./trees-at-end.ts";
 
 /** The file, in the work state folder, of the trees listed and when each first was. */

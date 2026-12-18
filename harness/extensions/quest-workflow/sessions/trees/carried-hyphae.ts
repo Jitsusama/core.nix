@@ -52,16 +52,16 @@ import type {
 	CarriedAsked,
 	HyphaeWord,
 	HyphaOfCarried,
-} from "../../../lib/core/work/carried-judged.ts";
-import { resolvedPath } from "../../../lib/core/work/in-use.ts";
-import { LeftUnread } from "../../../lib/internal/carry/beside-record.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import type { QuestEntry } from "../../../lib/internal/quest/discovery/discovery.ts";
+} from "../../../../lib/core/work/carried-judged.ts";
+import { resolvedPath } from "../../../../lib/core/work/in-use.ts";
+import { LeftUnread } from "../../../../lib/internal/carry/beside-record.ts";
+import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
+import type { QuestEntry } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	everySeatsSessions,
 	sessionsRead,
-} from "../../../lib/internal/quest/sessions/seat-sessions.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+} from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
+import { treesHere } from "../../../../lib/internal/quest/workspace/tree-place.ts";
 import { type EndedTreesAsking, endedHyphae } from "./ended-trees-swept.ts";
 
 /** A hypha with what it is to the trees asked after. */

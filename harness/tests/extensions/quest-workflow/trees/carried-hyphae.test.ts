@@ -8,8 +8,8 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { hyphaeOfCarried } from "../../../../extensions/quest-workflow/sessions/carried-hyphae.ts";
-import type { EndedTreesAsking } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { hyphaeOfCarried } from "../../../../extensions/quest-workflow/sessions/trees/carried-hyphae.ts";
+import type { EndedTreesAsking } from "../../../../extensions/quest-workflow/sessions/trees/ended-trees-swept.ts";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import type {
 	CarriedAsked,

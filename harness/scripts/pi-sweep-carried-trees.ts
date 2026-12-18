@@ -13,8 +13,8 @@
  */
 
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
-import { hyphaeOfCarried } from "../extensions/quest-workflow/sessions/carried-hyphae.ts";
 import { nodeSays } from "../extensions/quest-workflow/sessions/lanes-node.ts";
+import { hyphaeOfCarried } from "../extensions/quest-workflow/sessions/trees/carried-hyphae.ts";
 import { freesNothingFor } from "../extensions/work-integration/node-word-frees.ts";
 import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";

@@ -2394,7 +2394,7 @@ pass over the folders a start made sessions under a cloud machine's
 trees (`extensions/quest-workflow/sessions/lanes-swept.ts`) and,
 last, the pass over the trees of hyphae nobody will come back to
 (`scripts/pi-sweep-hypha-trees.ts`,
-`extensions/quest-workflow/sessions/ended-trees-swept.ts`). The tree
+`extensions/quest-workflow/sessions/trees/ended-trees-swept.ts`). The tree
 sweep passes a tree a hypha cut by, since the work tool keeps no
 record of it, so that pass reads the hyphae's own records: for a
 tree a hypha scaffolded on this machine whose hypha is sealed, or

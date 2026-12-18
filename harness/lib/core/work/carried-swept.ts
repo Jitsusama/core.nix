@@ -24,7 +24,7 @@
  *   nothing of, is over only where a hypha names it and every hypha
  *   that does is sealed, or has had no live cell for seven days, as
  *   the pass over ended hyphae's trees judges that
- *   (`extensions/quest-workflow/sessions/ended-trees-swept.ts`), and
+ *   (`extensions/quest-workflow/sessions/trees/ended-trees-swept.ts`), and
  *   no other machine's file of its sessions keeps that one attached.
  *   One
  *   the node says runs or is parked keeps the tree, as does one a
