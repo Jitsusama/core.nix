@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use super::{BASE, KEEPING, StandIn, WORKING, text};
 
+mod sessions;
+
 #[test]
 fn a_run_evaluating_here_waits_its_turn_while_another_holds_it() {
     let stand_in = StandIn::new("turns");
@@ -450,10 +452,22 @@ fn nothing_of_a_run_is_evaluated_on_a_machine_that_holds_sessions() {
     ];
     unrun(&here[..2], 75, &unsent);
 
-    // One nix-offload turns away there says whose word says where it goes.
+    // On a machine that sends its runs away, one sent is told so, and
+    // not what a machine that builds for itself says of turning it away.
     fs::write(stand_in.path("clean"), "").expect("written");
-    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let sent = ["sending the run elsewhere; this machine holds sessions, so --here evaluates"];
+    unrun(&here[..2], 0, &sent);
+    // One no builder took there isn't told to run here either.
     fs::write(stand_in.path("changed-exit"), "75").expect("written");
+    let untaken = [
+        "no builder took the run",
+        "the run went nowhere else and this machine holds sessions",
+        "ask again, without --here",
+    ];
+    unrun(&here[..2], 75, &untaken);
+
+    // One nix-offload turns away there says whose word says where it goes.
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
     let turned_away = [
         "so none of the run is evaluated here and nix-offload says where it goes",
         "this machine holds sessions and turned the run away",

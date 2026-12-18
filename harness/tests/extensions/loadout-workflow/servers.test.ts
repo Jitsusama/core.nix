@@ -118,6 +118,12 @@ describe("the servers a file of them names", () => {
 		expect(serversNamedIn(text)).toEqual(["mcp__tool_gateway", "mcp__docs"]);
 	});
 
+	it("are read past the mark an editor leaves at a file's head, as pi reads it", () => {
+		const text = `\uFEFF${JSON.stringify({ mcpServers: { docs: {} } })}`;
+
+		expect(serversNamedIn(text)).toEqual(["mcp__docs"]);
+	});
+
 	it("are none where it is no such file", () => {
 		expect(serversNamedIn("not json")).toEqual([]);
 		expect(serversNamedIn("[]")).toEqual([]);

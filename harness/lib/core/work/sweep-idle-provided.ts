@@ -4,7 +4,7 @@
  *
  * The idle rules of `sweep-idle.ts` take a git snapshot a live session
  * left unused four hours, moving it aside. A snapshot another provider
- * cut, as World's are, went only once every session its record named
+ * cut, as a heavy checkout's are, went only once every session its record named
  * had ended, so a session that stayed open kept every one it ever
  * asked for: on 5 December one session on a Mac held 2,100 of the 2,601
  * recorded there, 1,995 of them unasked for over a day, with the disk

@@ -51,7 +51,13 @@ function reachedFirst(file: string): string[] {
 
 it("pi-carry loads its program only after the cache is on", () => {
 	const shim = readFileSync(SHIM, "utf8");
-	const on = shim.indexOf("keepCompiled(");
+	// The line whole: the words it was asked say which starts keep none,
+	// and node's own switch is what turns the cache on
+	// (tests/scripts/pi-carry-kept-compiled.process.test.ts starts the
+	// program through the same call, with the folder given).
+	const on = shim.indexOf(
+		"\nkeepCompiled(process.argv.slice(2), { enable: enableCompileCache });\n",
+	);
 	const loads = shim.indexOf('await import("./pi-carry-run.ts")');
 
 	expect(on).toBeGreaterThan(-1);

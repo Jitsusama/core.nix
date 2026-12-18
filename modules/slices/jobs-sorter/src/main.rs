@@ -599,20 +599,7 @@ impl Sorter {
     /// reads the same windows' and hosts' lists and the same processes in
     /// them.
     fn sampled_in(&mut self, scope: &Path) -> Vec<Sample> {
-        // One gone since it was listed runs nothing.
-        let Some(listed) = self.lists.read(scope, || scope.join("cgroup.procs")) else {
-            return Vec::new();
-        };
-        let stats = &mut self.stats;
-        listed
-            .lines()
-            .filter_map(|pid| pid.parse::<u32>().ok())
-            .filter_map(|pid| {
-                // One that ended since it was listed is no longer there.
-                let stat = stats.read(&pid, || PathBuf::from(format!("/proc/{pid}/stat")))?;
-                parse_stat(stat)
-            })
-            .collect()
+        sampled_through(&mut self.lists, &mut self.stats, scope)
     }
 
     /// Forgets the refusals of scopes no longer looked at, whose names
@@ -952,9 +939,9 @@ struct Ranks {
     ran: real_time::Ran,
     /// Each such cgroup's cpu.stat, kept open.
     uses: real_time::Uses,
-    /// The list of processes of each window's scope and each host's
-    /// unit, kept open (`src/kept.rs`).
-    lists: kept::Kept<PathBuf>,
+    /// What weighing the windows and ranking the hosts reads of each
+    /// window's scope and each host's unit, kept open.
+    reads: Reads,
     /// The mesh's presences as last read (src/keep.rs).
     presences: keep::Presences,
     /// Whether Joel is at a window that still waits to be held
@@ -1475,7 +1462,10 @@ fn rest(watch: &low::Watch, every: Duration, windows: &Windows, ranks: &mut Rank
     if ranks.unheld {
         ranks.stirred.stir();
     }
-    if ranks.stirred.weighs(running_in(windows, &mut ranks.lists)) {
+    if ranks
+        .stirred
+        .weighs(running_in(windows, &mut ranks.reads.lists))
+    {
         weigh_windows(windows, ranks);
     }
 }
@@ -1546,13 +1536,15 @@ fn weigh_windows(windows: &Windows, ranks: &mut Ranks) {
         rank_hosts(windows, prefix, &held, ranks);
     }
     let weighing = &mut ranks.weighing;
+    let reads = &mut ranks.reads;
     let now = uptime_ticks();
     let windows: Vec<(String, u64)> = under
         .iter()
         .flat_map(|slice| homes(slice, prefixes))
         .filter_map(|scope| {
             let unit = scope.file_name()?.to_str()?.to_owned();
-            let pis: Vec<Sample> = samples(&scope)
+            let pis: Vec<Sample> = reads
+                .samples(&scope)
                 .into_iter()
                 .filter(|proc| proc.comm == "pi")
                 .collect();
@@ -1567,6 +1559,7 @@ fn weigh_windows(windows: &Windows, ranks: &mut Ranks) {
             Some((unit, wanted))
         })
         .collect();
+    reads.forget_unread();
     weighing.keep_only(
         &windows
             .iter()
@@ -1621,7 +1614,11 @@ fn rank_hosts(windows: &Windows, prefix: &str, held: &[String], ranks: &mut Rank
         viewers,
         shown,
         unslotted,
-    } = viewers_and_shown(windows, prefix, held, &units, &command_lines);
+    } = {
+        let reads = std::cell::RefCell::new(&mut ranks.reads);
+        let lines = |scope: &Path| reads.borrow_mut().command_lines(scope);
+        viewers_and_shown(windows, prefix, held, &units, &lines)
+    };
     say_unslotted(&mut ranks.unslotted, unslotted);
     let shares = shares(ranks.holding.hard(), &ranks.hosts, &units, &viewers);
     let now = std::time::Instant::now();
@@ -1632,7 +1629,9 @@ fn rank_hosts(windows: &Windows, prefix: &str, held: &[String], ranks: &mut Rank
         let Some(unit) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
-        let procs: Vec<(u32, u32)> = samples(&path)
+        let procs: Vec<(u32, u32)> = ranks
+            .reads
+            .samples(&path)
             .iter()
             .map(|proc| (proc.pid, proc.ppid))
             .collect();
@@ -2722,16 +2721,80 @@ fn say_unslotted(said: &mut Unslotted, now: Vec<(String, String)>) {
     }
 }
 
-/// The words of each process in `scope`, from its command line.
-fn command_lines(scope: &Path) -> Vec<Vec<String>> {
-    samples(scope)
-        .into_iter()
-        .filter_map(|proc| kept::bytes(format!("/proc/{}/cmdline", proc.pid)))
-        .map(|words| {
-            words
-                .split(|byte| *byte == 0)
-                .map(|word| String::from_utf8_lossy(word).into_owned())
-                .collect()
+/// What weighing the windows and ranking the hosts reads, each file kept
+/// open (`src/kept.rs`) from one weigh to the next: the list of processes
+/// of each window's scope and each host's unit, and each process's stat
+/// and command line. A weigh reads the same thirty units and the
+/// processes in them as the one before, some twenty times a minute on
+/// 18 December, and found each of some hundred files by its path, opened,
+/// read and closed it every time.
+#[derive(Default)]
+struct Reads {
+    /// Each unit's list of processes, which the look for what stirs
+    /// reads too, and keeps to the units there are ([`running_in`]).
+    lists: kept::Kept<PathBuf>,
+    stats: kept::Kept<u32>,
+    words: kept::Kept<u32>,
+    /// The processes read of since [`Reads::forget_unread`].
+    read: HashSet<u32>,
+}
+
+impl Reads {
+    /// Each process `scope` lists, as its stat describes it now.
+    fn samples(&mut self, scope: &Path) -> Vec<Sample> {
+        let procs = sampled_through(&mut self.lists, &mut self.stats, scope);
+        self.read.extend(procs.iter().map(|proc| proc.pid));
+        procs
+    }
+
+    /// The words of each process in `scope`, from its command line.
+    fn command_lines(&mut self, scope: &Path) -> Vec<Vec<String>> {
+        let procs = self.samples(scope);
+        let words = &mut self.words;
+        procs
+            .into_iter()
+            .filter_map(|proc| {
+                let path = || PathBuf::from(format!("/proc/{}/cmdline", proc.pid));
+                // One that ended since its stat was read says nothing.
+                let line = words.bytes(&proc.pid, path)?;
+                let words = line.split(|byte| *byte == 0);
+                Some(
+                    words
+                        .map(|word| String::from_utf8_lossy(word).into_owned())
+                        .collect(),
+                )
+            })
+            .collect()
+    }
+
+    /// Closes the stat and the command line of each process nothing has
+    /// read of since this was last asked, as one that has ended.
+    fn forget_unread(&mut self) {
+        let read = std::mem::take(&mut self.read);
+        self.stats.keep_only(|pid| read.contains(pid));
+        self.words.keep_only(|pid| read.contains(pid));
+    }
+}
+
+/// Each process `scope` lists, as its stat describes it now, its list read
+/// through a file kept open in `lists` and each stat through one in
+/// `stats`.
+fn sampled_through(
+    lists: &mut kept::Kept<PathBuf>,
+    stats: &mut kept::Kept<u32>,
+    scope: &Path,
+) -> Vec<Sample> {
+    // One gone since it was listed runs nothing.
+    let Some(listed) = lists.read(scope, || scope.join("cgroup.procs")) else {
+        return Vec::new();
+    };
+    listed
+        .lines()
+        .filter_map(|pid| pid.parse::<u32>().ok())
+        .filter_map(|pid| {
+            // One that ended since it was listed is no longer there.
+            let stat = stats.read(&pid, || PathBuf::from(format!("/proc/{pid}/stat")))?;
+            parse_stat(stat)
         })
         .collect()
 }
@@ -2782,6 +2845,7 @@ fn keep_windows(
         orchestrating,
         spared,
         presences,
+        reads,
         ..
     } = ranks;
     let Ok(boot) = fs::read_to_string("/proc/sys/kernel/random/boot_id") else {
@@ -2801,7 +2865,8 @@ fn keep_windows(
         .flat_map(|slice| homes(slice, prefixes))
         .filter_map(|scope| {
             let unit = scope.file_name()?.to_str()?.to_owned();
-            let pis: Vec<u32> = samples(&scope)
+            let pis: Vec<u32> = reads
+                .samples(&scope)
                 .into_iter()
                 .filter(|sample| sample.comm == "pi")
                 .map(|sample| sample.pid)
@@ -2875,7 +2940,7 @@ fn split(
     root: &Path,
     manager: &str,
     value: &str,
-    holder: &mut Option<u32>,
+    (holder, reads): (&mut Option<u32>, &mut Reads),
     by_quest: Option<&mut quests::Weights>,
     warned: &mut bool,
 ) {
@@ -2883,7 +2948,7 @@ fn split(
         return;
     };
     let mut by_quest = by_quest;
-    let procs = samples(&root.join(cgroup));
+    let procs = reads.samples(&root.join(cgroup));
     if holder.is_none_or(|pid| !procs.iter().any(|proc| proc.pid == pid)) {
         *holder = main_pid(unit);
     }
@@ -4615,7 +4680,7 @@ fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
 fn split_each(
     settings: &Settings,
     account: (&Path, &str),
-    holders: &mut [Option<u32>],
+    (holders, reads): (&mut [Option<u32>], &mut Reads),
     weights: &mut quests::Weights,
     warned: &mut bool,
 ) {
@@ -4624,8 +4689,9 @@ fn split_each(
         let quest_slices = slice_and_unit(cgroup)
             .is_some_and(|(_, slice, _)| settings.by_quest.iter().any(|base| base == slice));
         let by_quest = quest_slices.then_some(&mut *weights);
-        split(root, manager, cgroup, holder, by_quest, warned);
+        split(root, manager, cgroup, (holder, reads), by_quest, warned);
     }
+    reads.forget_unread();
 }
 
 /// Begins the walk the rest of a pass reads, once what was split has
@@ -4668,6 +4734,9 @@ fn run(settings: &Settings) -> Result<(), String> {
         warned: false,
     };
     let mut holders: Vec<Option<u32>> = vec![None; settings.split.len()];
+    // What splitting reads each second of the units it splits, the same
+    // three lists and the processes in them, kept open.
+    let mut splitting = Reads::default();
     let mut weights = weights_from(settings);
     let mut pass: u32 = 0;
     let windows = settings.windows();
@@ -4716,7 +4785,8 @@ fn run(settings: &Settings) -> Result<(), String> {
         // After the terminals' work is moved, so what moved is split too.
         weigh_quests(&mut weights, &settings.by_quest);
         let account = (root.as_path(), manager.as_str());
-        split_each(settings, account, &mut holders, &mut weights, &mut warned);
+        let split = (holders.as_mut_slice(), &mut splitting);
+        split_each(settings, account, split, &mut weights, &mut warned);
         walk_anew(&mut census, &root, settings.door.as_deref());
         if pass.is_multiple_of(real_time::EVERY) {
             let looking = Looking {
@@ -4751,12 +4821,11 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .calls_elsewhere
         .as_ref()
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
-    let processors = thread::available_parallelism().map_or(1, usize::from);
     doorway.shares = settings.brake;
     doorway.power = Some(power::Power::follow(Path::new(power::SUPPLIES)));
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
-        brake::quotas(processors, settings.brake),
+        brake::quotas(doorway.processors, settings.brake),
     );
     doorway
 }
@@ -4774,6 +4843,11 @@ struct Doorway {
     /// The share of the processors a call holds each of them to, as a
     /// percentage.
     shares: [u64; brake::BRAKED.len()],
+    /// How many processors those shares are of, asked once as the door
+    /// is made: asking reads the sorter's own cgroup and the quota of
+    /// each cgroup above it, nine files, which every look did to be told
+    /// the same.
+    processors: usize,
     /// Whether the machine runs on its battery, as a thread follows it
     /// (src/power.rs), and none in a door that follows nothing.
     power: Option<power::Power>,
@@ -4793,6 +4867,8 @@ struct Doorway {
     /// What was read of each process under the door at the last look
     /// (src/known.rs).
     known: known::Known,
+    /// The command lines the door reads at every look, kept open.
+    words: known::Words,
 }
 
 /// How the ceiling's own reads went at the last look.
@@ -4816,6 +4892,7 @@ impl Doorway {
             elsewhere: None,
             brake: brake::Brake::default(),
             shares: brake::SHARES,
+            processors: thread::available_parallelism().map_or(1, usize::from),
             power: None,
             battery: battery::Hold::default(),
             ceiling: ceiling::Ceiling::default(),
@@ -4823,6 +4900,7 @@ impl Doorway {
             unspared: false,
             ceiling_read: CeilingRead::Whole,
             known: known::Known::default(),
+            words: known::Words::default(),
         }
     }
 }
@@ -4840,8 +4918,7 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let (here, there) = calling(doorway, now);
     let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
     let wanted = brake::wanted(here, testing, there);
-    let processors = std::thread::available_parallelism().map_or(1, usize::from);
-    let quotas = brake::quotas(processors, doorway.shares);
+    let quotas = brake::quotas(doorway.processors, doorway.shares);
     let read = |place| braked_cpu_max(place, account);
     let lost = doorway.brake.check(read, wanted, quotas, now);
     let due = doorway.brake.due(wanted, now);
@@ -5194,16 +5271,15 @@ fn watch_door(
         calling: doorway.calls.as_mut().is_some_and(|calls| calls.on(now)),
         stalled: stalled.unwrap_or(0.0),
     };
+    let words = &mut doorway.words;
     let read = doorway.known.look(
         census.under(&cgroup).iter().cloned(),
         uptime,
         doorway.door.evaluators(),
         |pid| Some(parse_stat(&kept::text(format!("/proc/{pid}/stat"))?)?.start),
-        |pid| {
-            let words = kept::bytes(format!("/proc/{pid}/cmdline"))?;
-            Some(String::from_utf8_lossy(&words).replace('\0', " "))
-        },
+        |pid| words.of(Path::new("/proc"), pid),
     );
+    words.keep_read_again(&read, uptime);
     // A table that can't be read names no lock waited on, so a held start
     // waits for its room as any other does.
     let locks = || fs::read_to_string("/proc/locks").unwrap_or_default();
@@ -6280,6 +6356,28 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("{name}-{}-{nanos}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         OwnDir(dir)
+    }
+
+    #[test]
+    fn a_units_processes_and_their_words_are_read_the_same_at_every_weigh() {
+        let unit = own_dir("reads");
+        let this = std::process::id();
+        fs::write(unit.0.join("cgroup.procs"), format!("{this}\n")).unwrap();
+        let mut reads = Reads::default();
+        for weigh in 0..3 {
+            let pids: Vec<u32> = reads.samples(&unit.0).iter().map(|proc| proc.pid).collect();
+            assert_eq!(pids, [this], "at weigh {weigh}");
+            let lines = reads.command_lines(&unit.0);
+            assert_eq!(lines.len(), 1, "one command line at weigh {weigh}");
+            assert!(
+                lines[0][0].contains("jobs_sorter"),
+                "this case's own program at weigh {weigh}: {lines:?}"
+            );
+            reads.forget_unread();
+        }
+        fs::write(unit.0.join("cgroup.procs"), "").unwrap();
+        assert_eq!(reads.samples(&unit.0), Vec::new(), "one that left is read");
+        assert_eq!(reads.command_lines(&unit.0), Vec::<Vec<String>>::new());
     }
 
     #[test]
