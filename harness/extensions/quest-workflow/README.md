@@ -1715,7 +1715,7 @@ while it waits its turn leaves without running.
   `until` day, and a file that doesn't parse leaves the last
   one standing, while a whole file naming no hypha takes it
   down. Each session that reads a top leaves its id under
-  `mission/top-reads/<at>/`, so the count is the receipt; a new
+  `mission/top/reads/<at>/`, so the count is the receipt; a new
   top takes the older tops' reads away.
 
 ## What It Doesn't Own

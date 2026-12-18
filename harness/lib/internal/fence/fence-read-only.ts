@@ -191,10 +191,12 @@ export const READ_ONLY = [
 	// whole: a realm's database lies in a folder of its own within
 	// it, and the database writes its journal beside itself.
 	// What a session loses: a fenced command that writes a fact by
-	// hand is refused, and a pi that a fenced command starts reads
-	// the facts and retains none (the database answers that it is
-	// read-only), or opens no store where none was opened before
-	// it, as a run through bubblewrap showed. The memory tools of a
+	// hand is refused, and a pi that a fenced command starts is shown
+	// the newest facts in its prompt and can neither retain nor
+	// recall, which counts each fact it answers (the database
+	// answers that it is read-only), or opens no store where none
+	// was opened before it, as a run through bubblewrap showed. The
+	// memory tools of a
 	// session retain, recall, amend and forget as they did, since
 	// they write from pi's own process, which is in no fence
 	// (tests/extensions/memory-integration/kept.test.ts); a carry's
@@ -209,8 +211,14 @@ export const READ_ONLY = [
 	// Not closed by this entry: what a command wrote there before it
 	// stays, since nothing tells such a fact from another, until its
 	// scope's facts are read over (`memory_recall` lists them); a
-	// session begun before it lays its fences without it until it
-	// ends; and reading stays open.
+	// second name a command gave the database before it, a hard link
+	// elsewhere in the home's state, still writes the same file,
+	// which is never replaced whole (a file here with more than one
+	// name shows it); a session begun before it lays its fences
+	// without it until it ends; and reading stays open. A machine's
+	// own hidden row may name nothing at or above this folder, nor
+	// the three beside it here: such a row stops every fenced
+	// command there (`fence-hidden-broad.ts`).
 	".local/state/agentic-harness",
 	// A machine's node judges each carry by its claims and the fences it
 	// has seen, kept here, which the Mac's fence hides outright.
@@ -252,23 +260,28 @@ export const READ_ONLY = [
 	// nothing in this package writes one yet; the person lays it, or
 	// a session in no fence at their word. A `top.json` in the
 	// mission folder itself is read no more, wherever one stands,
-	// until it is moved here from outside a fence. The reads each
-	// session leaves, the receipt, lie beside this folder and stay
-	// writable: pi leaves them from its own process, and a fenced
-	// command can still add to that count or take from it.
+	// until it is moved here from outside a fence, and a session
+	// that was told one there is told that nothing is on top. The
+	// reads each session leaves, the receipt, lie in this folder
+	// too: pi leaves them and takes the older ones away from its own
+	// process, so in a folder a fenced command writes, as they lay
+	// until this entry, a link had pi remove or lay files wherever
+	// it led, the stops and the rules among them. A pi that a fenced
+	// command starts leaves no read.
 	// Made first where it is absent, so a command inside lays no
 	// folder of its own there, nor a link in its place: an empty
 	// folder, the person's alone. As a folder: a link here has its
 	// holder, the mission folder, bound read-only in its place, its
-	// ledgers with it. Kept only at this name: a state folder that
-	// XDG_STATE_HOME names elsewhere is not followed. Not closed by
-	// this entry: a session begun before it reads the old place and
-	// lays its fences without it until it ends, and reading stays
-	// open.
+	// ledgers with it, and pi says no top through it, so one laid
+	// before this entry is loud and says nothing. Kept only at this
+	// name: a state folder that XDG_STATE_HOME names elsewhere is
+	// not followed. Not closed by this entry: a session begun before
+	// it reads the old place, leaves its reads there and lays its
+	// fences without it until it ends, and reading stays open.
 	".local/state/mission/top",
-	// The stops the person's safe word has made
+	// The safe word's records, the stops it has made among them
 	// (lib/internal/pineapple/stops.ts): one file a stop, standing
-	// until the person resumes it. pi reads the folder in every
+	// until the person resumes it. pi reads the stops in every
 	// session and holds that session's writes by what stands there:
 	// a file gone, or one that says it was resumed, is no stop. So a
 	// fenced command that removed or rewrote a stop's file lifted
@@ -279,30 +292,34 @@ export const READ_ONLY = [
 	// already refuses a command whose words name these records and
 	// are not plainly a read (lib/internal/pineapple/records.ts),
 	// which sees what is typed and not what a script does.
-	// The stops alone, not the safe word's records whole: pi keeps
-	// its own logs of what a stop would have held or parked beside
-	// this folder, never in it, and a pi that a fenced command starts
-	// writes them there too.
-	// What a session loses: nothing it did by a rule. The safe
-	// word's reader writes a stop, its script leaves its marks and
-	// the person's resume ends one, each from outside every fence,
-	// and reading the stops goes on. On a machine whose pi is told
+	// The records whole, not the stops alone. The safe word's own
+	// program keeps beside the stops what each stop paused, which
+	// its resume undoes from outside every fence by that record. pi
+	// appends its logs of what a stop would have held or parked
+	// beside the stops too, from its own process, and an append
+	// follows a link: one laid at a log's name had pi write a line
+	// into the stops. Where the stops' folder is a link, as on a
+	// cloud room, the folder it lies in is the one to keep besides.
+	// What a session loses: nothing it did by a rule, since no
+	// agent changes these records. The safe word's readers write
+	// them, its script leaves its marks, the person's resume ends a
+	// stop and pi appends its logs, each from outside every fence,
+	// and reading goes on. A pi that a fenced command starts logs
+	// nothing there, and goes on. On a machine whose pi is told
 	// another folder for its stops (`PINEAPPLE_STOPS_DIR`), as a
-	// cloud room's is, this entry keeps a folder nothing reads, and
-	// that folder is held by who owns it.
+	// cloud room's is, that folder is held by who owns it.
 	// Made first where it is absent, so a command inside lays no
 	// folder of its own there, nor a link in its place: an empty
 	// folder, the person's alone, which reads as no stop, as none
-	// did. As a folder: a link here has its holder, the safe word's
-	// records whole, bound read-only in its place, and what it leads
+	// did. As a folder: a link here has its holder, the home's
+	// whole state, bound read-only in its place, and what it leads
 	// to left as it was. Kept only at this name: a state folder that
 	// XDG_STATE_HOME names elsewhere is not followed. Not closed by
 	// this entry: a stop a command removed or laid before it, which
-	// the person's list of stops shows; a session begun before it,
-	// which lays its fences without it until it ends; the reader's
-	// other records beside the folder, which pi reads nothing of;
-	// and reading, which stays open.
-	".local/state/pineapple/stops",
+	// the person's list of stops shows, and a second name it gave a
+	// record; a session begun before it, which lays its fences
+	// without it until it ends; and reading, which stays open.
+	".local/state/pineapple",
 	// Scripts a machine's keeper lays for its person's hands and for a
 	// push to go by (`pushRoads`, lib/core/work/push-road.ts): each runs
 	// unfenced, with git of its own, at the next push of an unfenced

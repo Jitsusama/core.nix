@@ -7,7 +7,14 @@
  * and forget there all the same.
  */
 
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	realpathSync,
+	rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -35,8 +42,15 @@ beforeEach(async () => {
 	vi.stubEnv("XDG_DATA_HOME", "");
 	vi.stubEnv("XDG_CONFIG_HOME", "");
 	vi.stubEnv("MYCELIUM_REALM", "");
-	// As a fence laid before this session began leaves the home.
+	// As a fence laid before this session began leaves the home: the
+	// store's folder made, empty. It makes none in a home with no
+	// `.local` of its own.
+	mkdirSync(join(home, ".local"));
 	makeFoldersFirst(home);
+	expect(
+		readdirSync(join(home, ".local/state/agentic-harness")),
+		"the folder the fence made, empty",
+	).toEqual([]);
 	pi = fakePi();
 	memoryIntegration(pi);
 	for (const start of pi.recorded.handlers.get("session_start") ?? []) {

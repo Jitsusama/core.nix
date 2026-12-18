@@ -106,7 +106,7 @@ describe("the folders made before a fence is laid", () => {
 		],
 		["the memory store's folder", ".local/state/agentic-harness"],
 		["the folder of what is on top", ".local/state/mission/top"],
-		["the folder of the safe word's stops", ".local/state/pineapple/stops"],
+		["the folder of the safe word's records", ".local/state/pineapple"],
 	])("makes %s too, the person's alone", (_what, folder) => {
 		const at = home();
 		mkdirSync(join(at, ".local"));

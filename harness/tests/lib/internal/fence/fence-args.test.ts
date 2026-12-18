@@ -761,8 +761,8 @@ describe("the fence's arguments", () => {
 			"/home/someone/.local/state",
 			"/home/someone/.local/state/tec",
 			"/home/someone/.local/state/mission",
-			"/home/someone/.local/state/pineapple",
-			// Above the delivery watch's clone, for `cadence owe`'s ledger.
+			// Above the clone the delivery watch keeps, and still writable
+			// for the ledger a session's `cadence owe` rewrites beside it.
 			"/home/someone/.local/state/cadence",
 			// Above the Mac grants' hidden folder, for nix-offload's records.
 			"/home/someone/.local/state/nix-offload",

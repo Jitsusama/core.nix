@@ -43,7 +43,9 @@ fenced session's own file tools, are refused a write to it.
 `capture_lesson` files and removes a rule from a fenced session all
 the same, since it writes from pi's own process. An edit by hand, a
 `when` among it, is the person's to make, or a session's in no
-fence.
+fence. The fence closes the road for a command, not for the tool:
+`capture_lesson` acts on the model's call, and only its guideline,
+not a gate, says to file no rule the person has not seen.
 
 ## Rules for One Kind of Work
 

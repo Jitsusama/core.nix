@@ -18,7 +18,11 @@
  * he lays it, or a session in no fence at his word. The folder is its
  * own since the mission folder holds ledgers a fenced command writes;
  * a `top.json` left in the mission folder itself, where it once lay,
- * is read no more.
+ * is read no more. The reads lie in the kept folder too: pi leaves and
+ * takes them away from its own process, in no fence, so in a folder a
+ * fenced command writes a link would have had pi remove or lay files
+ * wherever it led. A link at the folder's own name, laid before any
+ * fence kept it, is not read through: no top is said.
  *
  * The file:
  *
@@ -33,13 +37,14 @@
 
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -91,12 +96,15 @@ export function onTopFile(
 	return join(missionFolder(env, home), "top", "top.json");
 }
 
-/** The folder of reads, a folder a top, a file a session. */
+/**
+ * The folder of reads, a folder a top, a file a session: within the
+ * top's own folder, which no fenced command writes.
+ */
 export function onTopReads(
 	env: Readonly<Record<string, string | undefined>> = process.env,
 	home = homedir(),
 ): string {
-	return join(missionFolder(env, home), "top-reads");
+	return join(missionFolder(env, home), "top", "reads");
 }
 
 /**
@@ -258,8 +266,13 @@ function forgetOlderReads(reads: string, at: string): void {
 	const keep = keyOf(at);
 	for (const folder of folders) {
 		if (folder === keep) continue;
-		// force: another session may take the same folder away first.
-		removeTree(join(reads, folder));
+		try {
+			// force: another session may take the same folder away first.
+			removeTree(join(reads, folder));
+		} catch {
+			// A pi a fenced command started can't write the kept folder:
+			// the older reads stand, and the session is still told.
+		}
 	}
 }
 
@@ -269,6 +282,9 @@ function keyOf(at: string): string {
 
 function wordsOf(path: string): string | undefined {
 	try {
+		// A link at the folder's name leads where a fenced command may
+		// write: what lies past it is not the person's top.
+		if (!lstatSync(dirname(path)).isDirectory()) return undefined;
 		return readFileSync(path, "utf8");
 	} catch {
 		// No file: nothing is on top.

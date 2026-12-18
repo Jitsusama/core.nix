@@ -3,12 +3,23 @@
  * counted as each one reads it.
  */
 
-import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	onTopFile,
 	onTopReader,
+	onTopReads,
 	readsOf,
 } from "../../../../extensions/quest-workflow/wiring/on-top.ts";
 
@@ -133,6 +144,53 @@ describe("what is on top", () => {
 		reader(where, "s1")();
 		reader(where, "s2")();
 		expect(readsOf(where.reads, TOP.at), "two sessions read it").toBe(2);
+	});
+
+	// The fence keeps the top's folder from a fenced command. Reads left
+	// in a folder one could write had pi, in no fence, take away and
+	// lay files wherever a link there led.
+	it("leaves its reads within the top's own folder", () => {
+		const top = dirname(onTopFile({}, "/home/someone"));
+
+		expect(relative(top, onTopReads({}, "/home/someone"))).toBe("reads");
+	});
+
+	// A link laid at the folder's name before any fence kept it leads
+	// where a fenced command still writes.
+	it("says no top through a link laid at its folder's name, and leaves no read there", () => {
+		const root = mkdtempSync(join(tmpdir(), "on-top-"));
+		const led = join(root, "led");
+		mkdirSync(led);
+		writeFileSync(join(led, "top.json"), JSON.stringify(TOP));
+		symlinkSync(led, join(root, "top"));
+		const where = {
+			file: join(root, "top", "top.json"),
+			reads: join(root, "top", "reads"),
+		};
+
+		expect(reader(where, "s1")(), "nothing said").toBeNull();
+		expect(readdirSync(led), "nothing left where it leads").toEqual([
+			"top.json",
+		]);
+	});
+
+	// A pi a fenced command starts can't write the folder the fence
+	// keeps: it is told the top all the same.
+	it("is still said where its older reads can't be taken away", () => {
+		const where = folder();
+		writeFileSync(where.file, JSON.stringify(TOP));
+		reader(where, "s1")();
+		const next = { ...TOP, at: "2026-11-15T12:00:00.000Z" };
+		writeFileSync(where.file, JSON.stringify(next));
+		chmodSync(where.reads, 0o555);
+
+		try {
+			expect(reader(where, "s2")(), "the new top's words").toContain(
+				"Ferry v3",
+			);
+		} finally {
+			chmodSync(where.reads, 0o755);
+		}
 	});
 
 	it("starts the count again for a new top", () => {

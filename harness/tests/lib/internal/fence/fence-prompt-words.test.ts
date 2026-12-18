@@ -3,8 +3,8 @@
  * work's in every later session, and a fenced command: the learned
  * rules (extensions/correction-capture), the memory store
  * (lib/memory), what the person put on top (quest-workflow's
- * wiring/on-top.ts) and the safe word's stops
- * (lib/internal/pineapple/stops.ts). pi reads the first three as it
+ * wiring/on-top.ts) and the safe word's records, its stops among
+ * them (lib/internal/pineapple/stops.ts). pi reads the first three as it
  * builds a prompt and says what it finds as standing guidance, as
  * remembered or as the person's, and holds each session's writes by
  * the fourth, so what a command wrote there would reach every later
@@ -87,19 +87,21 @@ const KEPT: readonly Kept[] = [
 	{
 		what: "the folder of what the person put on top",
 		folder: ".local/state/mission/top",
-		files: ["top.json"],
+		// The top, and a session's read of it, which pi leaves there.
+		files: ["top.json", "reads/2026-11-14/s1"],
 		// The mission's ledgers, which a session's commands write.
 		beside: ".local/state/mission",
 		above: [".local/state/mission", ".local/state"],
 		opened: (home) => onTopFile({}, home),
 	},
 	{
-		what: "the folder of the safe word's stops",
-		folder: ".local/state/pineapple/stops",
-		files: ["stop-1.json"],
-		// The safe word's other records, pi's shadow logs among them.
-		beside: ".local/state/pineapple",
-		above: [".local/state/pineapple", ".local/state"],
+		what: "the folder of the safe word's records",
+		folder: ".local/state/pineapple",
+		// A stop, what a stop paused, which its resume undoes, and a
+		// log pi appends to from its own process.
+		files: ["stops/stop-1.json", "paused/stop-1.json", "would-refuse.jsonl"],
+		beside: ".local/state/other",
+		above: [".local/state"],
 		opened: (home) => stopsPlace({}, home).folder,
 	},
 ];
