@@ -41,9 +41,10 @@ use tokio::time::Instant;
 use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
-use super::armed::{ARMED, May, Outside};
+use super::armed::{ARMED, Mark, May, Outside};
 use super::dials;
 use super::left::{self, Leaving};
+use super::marked::Marking;
 use super::needs::{Asks, Need};
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
@@ -341,6 +342,10 @@ pub(super) struct Starting {
     /// Whether the last look's reading asked at once for what the
     /// placers' lists lack: that look starts none itself.
     pub(super) at_once: bool,
+    /// The mark whose stopped machines it may start at need.
+    pub(super) mark: Option<Mark>,
+    /// What it holds of its starts by that mark.
+    pub(super) marking: Marking,
 }
 
 impl Starting {

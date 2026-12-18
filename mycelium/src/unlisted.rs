@@ -31,6 +31,9 @@ use crate::declared::controls_escaped;
 use crate::facts::{Readiness, Stopped};
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 
+mod marked;
+pub use marked::{Marked, marked};
+
 #[cfg(test)]
 mod tests;
 

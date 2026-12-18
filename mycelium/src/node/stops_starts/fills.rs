@@ -412,6 +412,12 @@ impl<S: Store> Shared<S> {
         });
     }
 
+    /// Lays the machines the node started by a mark beside those
+    /// its last look named to fill: none yet.
+    pub(super) fn fills_marked(&self, hands: &Hands) {
+        let _unlaid = (&self.machine, &hands.filling);
+    }
+
     /// The machines due a filling as of `now`, the first let in
     /// first, with the one turn their fillings take: each machine
     /// `fills` names whose link the store says was let in since

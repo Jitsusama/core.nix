@@ -71,6 +71,30 @@ pub(super) const NAMED_MOST: usize = 512;
 /// at a time, [`NAMED_MOST`] at the most.
 pub(super) const LISTS: &str = "lists";
 
+/// What a line of the file says of a mark: which machines the node
+/// may start that the file doesn't name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Mark {
+    /// The word the machines bear, as their provider says it.
+    pub(super) word: String,
+    /// How many of them may stand started at a time.
+    pub(super) most: usize,
+    /// Whom the provider is told asks, of the list and of each
+    /// start.
+    pub(super) asker: String,
+}
+
+/// What the file lets a node start beside the machines it names.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(super) struct Lets {
+    /// How many machines may stand started for what the placers'
+    /// lists lack, none where no line says.
+    pub(super) lists: Option<usize>,
+    /// The mark whose machines it may start, none where no line
+    /// says.
+    pub(super) mark: Option<Mark>,
+}
+
 /// How many machines a line of the log names at most; the rest are
 /// counted.
 const SAID_MOST: usize = 8;
@@ -181,6 +205,13 @@ impl Arming {
 }
 
 impl Arming {
+    /// Takes the mark root's file arms starts by at an armed look,
+    /// `mark`: the node's log is told nothing of it yet.
+    pub(super) fn mark(&mut self, mark: Option<&Mark>) -> Option<String> {
+        let _unsaid = (&self.told, mark);
+        None
+    }
+
     /// Takes how many machines root's file lets stand started for
     /// what the placers' lists lack at an armed look, `most`, none
     /// where no line of it says: answering what the node's log is
@@ -215,6 +246,13 @@ async fn read() -> (Armed, Option<usize>) {
     let read = tokio::task::spawn_blocking(|| taken_as(Path::new(ARMED_AT), ROOT));
     let unread = |error: tokio::task::JoinError| (Armed::Untaken(error.to_string()), None);
     read.await.unwrap_or_else(unread)
+}
+
+/// What the file at `file` says of machines and of what it lets
+/// the node start beside them: no line of it says a mark yet.
+pub(super) fn said_as(file: &Path, owner: u32) -> (Armed, Lets) {
+    let (armed, lists) = taken_as(file, owner);
+    (armed, Lets { lists, mark: None })
 }
 
 /// What the file at `file` says, taken only where the user `owner`
