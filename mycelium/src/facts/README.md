@@ -41,6 +41,9 @@ What `../facts.rs` keeps apart from itself for its length:
 - `how_busy.rs`: how busy a machine's processors are as it is
   measured: the count its use is made from, kept between measures,
   and which machine measured says it at all.
+- `io_full.rs`: the share of the last minute in which a machine's
+  disks held all its work at once, as it is measured: which groups
+  it is read from, and what the log is told where one says none.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
 - `kept_for.rs`: a reading kept for a span from when it ended, by
