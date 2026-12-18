@@ -9652,6 +9652,7 @@ mod tests {
         );
     }
 
+    mod agents_job;
     mod run_units;
     mod spoken;
 }
