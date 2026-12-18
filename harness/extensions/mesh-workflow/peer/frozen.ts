@@ -150,17 +150,29 @@ export function afterThaw(m: Frozen, ports: FrozenPorts): void {
 	void Promise.resolve(m.steering?.look()).catch(() => undefined);
 }
 
+/** What the peer's shutdown is given, to stop hearing of freezes. */
+export interface Unfreezing {
+	/** Stop hearing of freezes and thaws, as the peer's runtime ends. */
+	readonly unfreeze: () => void;
+}
+
 /**
  * Have the peer of `m` live through each freeze of its session said on
- * pi's bus, where pi has one. Answers how to stop hearing.
+ * pi's bus, where pi has one. Answers how to stop hearing, which the
+ * peer's own shutdown does (runs.ts): its one handler says the order
+ * its end goes in, and the hearing ends there with the rest.
  */
 export function onFreeze(
 	m: MeshState,
 	at: () => string | undefined,
-	ports: FrozenPorts = { absent: stopPresent, present: () => keepPresent(at) },
+	ports: FrozenPorts = {
+		absent: () => stopPresent(),
+		present: () => keepPresent(at),
+	},
 ): () => void {
 	const mine = (session: string) => m.peer?.session === session;
-	return acrossFreeze(m.pi, {
+	const pi = { events: m.pi.events, on: () => undefined };
+	return acrossFreeze(pi, {
 		end: (_ctx, freezing) =>
 			mine(freezing.session) ? beforeFreeze(m, ports) : undefined,
 		start: (_ctx, thawed) =>

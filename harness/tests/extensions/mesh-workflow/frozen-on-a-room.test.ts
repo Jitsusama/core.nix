@@ -196,4 +196,14 @@ describe("a room's session its node freezes at a park", () => {
 		expect(left(entries, PRESENCE_KEPT)).toEqual([]);
 		expect(standing(held)).toBe(2);
 	});
+
+	it("hears no freeze once its runtime has shut down, which a reload's next one hears for itself", async () => {
+		const { emit, fire } = await parkedOnARoom();
+		await fire("session_shutdown", { reason: "reload" });
+		const freezing: Freezing = { session, ctx: {} as never, before: [] };
+
+		emit(SESSION_FREEZING, freezing);
+
+		expect(freezing.before, "nothing of the old runtime joins").toEqual([]);
+	});
 });

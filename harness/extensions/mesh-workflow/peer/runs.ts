@@ -37,7 +37,7 @@ import { assistantText, endsForGood, userText } from "../talks.ts";
 import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import { endAsks } from "./asks-end.ts";
-import { keepForNextStart } from "./frozen.ts";
+import { keepForNextStart, type Unfreezing } from "./frozen.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
@@ -80,7 +80,7 @@ function quitting(event: unknown): boolean {
 /** Follow this peer's session through its runs and its end. */
 export function onRuns(
 	m: MeshState,
-	f: Handing & Hearing & HeavyWork & SensingLoad,
+	f: Handing & Hearing & HeavyWork & SensingLoad & Unfreezing,
 ) {
 	// A glance reaches the model with its next turn: at the end of this
 	// step while a run goes on, where pi appends it after the step's
@@ -390,6 +390,7 @@ export function onRuns(
 		// connection closes, so its log keeps both for its next start, as
 		// it does before its node freezes it at a park (frozen.ts).
 		keepForNextStart(m, { reload: reloading(event), parked: isParked });
+		f.unfreeze();
 		m.takenUnowned.length = 0;
 		f.heavyCalls.clear();
 		m.stopWatching?.();

@@ -229,10 +229,11 @@ export function meshWorkflow(
 			...heavy,
 			...sensing,
 		});
-		onRuns(m, { ...handing, ...hearing, ...heavy, ...sensing });
+		// A park its room's node freezes it at, lived through, until the
+		// peer's shutdown stops the hearing (peer/frozen.ts).
+		const unfreeze = onFreeze(m, nodeAt(env));
+		onRuns(m, { ...handing, ...hearing, ...heavy, ...sensing, unfreeze });
 		onBus(m, handing);
-		// A park its room's node freezes it at, lived through (peer/frozen.ts).
-		onFreeze(m, nodeAt(env));
 		// What its seat's follower answers an ask from outside to begin
 		// again goes to the cell that asked.
 		hearAgainSaid(m);
