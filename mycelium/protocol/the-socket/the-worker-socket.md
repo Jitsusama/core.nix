@@ -3650,9 +3650,9 @@ ended since: it is told so until the answer comes, this node sees a
 session run in the lane's hold at ten looks a minute apart, ten
 minutes or more after it asked, or two days pass. Left out of a lane
 no end was asked of. Of a lane heard where a carry moved it, it is
-when the end was asked of the hold it is heard in; once the lane is
-heard there no more it is told by the machine it landed on, with
-when that end was asked still. A lane that ended is left out, by
+when the end was asked of the hold it is heard in; a lane not heard
+there is told by the machine it landed on, and keeps when that end
+was asked. A lane that ended is left out, by
 what this node keeps of an end: one that landed here, once how it
 ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
