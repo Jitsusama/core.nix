@@ -589,7 +589,9 @@ mod tests {
         );
         let made = inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, contract::now_ms());
-            let (made, rested) = closed_found(&realm, &Typed::of("ebb"), &[], 2);
+            let typed = Typed::of("ebb");
+            let scored = closed_scores(&realm, &typed, &mut Readied::default());
+            let (made, rested) = closed_found(&realm, (&typed, &scored), &[], 2);
             (made.len(), rested)
         });
         assert_eq!(
