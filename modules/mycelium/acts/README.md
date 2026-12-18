@@ -99,6 +99,23 @@ act that names no such bytes is fed nothing, reads an empty input, and
 its node refuses an ask that says input follows. An act root does is
 fed none. A node from before the word runs the act for no one.
 
+An act the account does may be told who asks it (`asker = true`),
+which the declaration hands the node as `asker`: one that acts on what
+is its asker's own, as bringing that session's window to the front.
+The node then hands the act's program the address of the session that
+asks, letters and digits alone, and the program hands it to the
+command as its one last word, through no shell. The address is a
+node's word, never the asker's: the one the node holds of the session
+it proved of the asking process, or, where another machine's link
+carried the ask, the one that machine's node said. So it says whose
+thing the command acts on, and is no proof against a node of the realm
+that says otherwise; an act whose harm depends on who asked isn't
+declared by it alone. Such an act takes no word, which this module
+refuses, so no session names another in its own place, and its node
+refuses the person, who is no session, and any ask no session's
+address was proved for. An act root does is told nothing. A node from
+before the word leaves the whole act out.
+
 An act that must reach the network names the hosts it reaches
 (`reaches`), for one the account does itself on NixOS. Its command runs
 under bubblewrap in a network of its own, where `reach.py` listens at
