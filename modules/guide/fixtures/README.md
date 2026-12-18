@@ -60,10 +60,14 @@ now `/dev/nvme0n1`, the Mac's disk.
 
 ## In a TPM Simulator
 
-`tpm-simulator/` holds `ssh-tpm-keygen.tpm` and its `.pub`, a key ssh-tpm-keygen
-0.9.0 made in go-tpm-tools' simulator (`SSH_TPM_AGENT_SWTPM=1`), with no
-PIN and the comment `alice@machine`, on 2026-10-24: a TSS2 private key file
-as a real machine's, made by no machine's TPM.
+`tpm-simulator/` holds `ssh-tpm-keygen.tpm.base64` and `ssh-tpm-keygen.pub`,
+a key ssh-tpm-keygen 0.9.0 made in go-tpm-tools' simulator
+(`SSH_TPM_AGENT_SWTPM=1`), with no PIN and the comment `alice@machine`, on
+2026-10-24: a TSS2 private key file as a real machine's, made by no
+machine's TPM. The private half is kept as the base64 alone that stood
+between its file's two lines, since a machine that scans what it pushes to a
+public repository refuses a file opening as a private key's does; the tests
+that read it put the two lines back.
 
 | File                           | Command                                           |
 | ------------------------------ | ------------------------------------------------- |

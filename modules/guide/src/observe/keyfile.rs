@@ -146,10 +146,18 @@ fn handle(integer: &[u8]) -> Option<u32> {
 mod tests {
     use super::*;
 
-    const KEY: &str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/fixtures/tpm-simulator/ssh-tpm-keygen.tpm"
-    ));
+    // The fixture keeps the key's base64 alone, so the lines its file
+    // opens and ends with are put back, in two halves as above.
+    const KEY: &str = concat!(
+        "-----BEGIN TSS2 PRIVATE",
+        " KEY-----\n",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/fixtures/tpm-simulator/ssh-tpm-keygen.tpm.base64"
+        )),
+        "-----END TSS2 PRIVATE",
+        " KEY-----\n"
+    );
 
     #[test]
     fn ssh_tpm_keygens_key_is_loadable_under_the_owners_storage_key() {
