@@ -29,8 +29,8 @@
  * attaches; or one of those by the name the list gives
  * (lib/internal/quest/documents/far-attached.ts). An attachment is
  * said whole where it is short and outlined as a document is where it
- * is long. A hypha this machine's own files hold is refused that way
- * with where its files are.
+ * is long. A hypha this machine's own files hold is read that way
+ * from those files, asking no node (beneath.ts).
  *
  * The tool names a hypha by its tag, which says nothing of the day
  * the long id holds. On 17 December a session on a room showed ten
@@ -106,7 +106,6 @@ import { nodeSocket } from "../../../../lib/mesh/node.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
 import { workerSocket } from "../../../../lib/mesh/worker-socket.ts";
 import { count } from "../../../../lib/ui/count.ts";
-import { displayPath } from "../../../../lib/ui/path.ts";
 import { ancestorsOf, getQuestEntry } from "../../lookup.ts";
 import type { QuestState } from "../../state.ts";
 import { addressOf } from "../address.ts";
@@ -118,6 +117,14 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "../shared.ts";
+import {
+	attachedList,
+	attachmentSaid,
+	beneath,
+	heldBeneath,
+	READ_BENEATH,
+	showBeneath,
+} from "./beneath.ts";
 import { type CellSeen, extending, farSessions } from "./cells.ts";
 
 /** Asks a node for a quest's record, and one document's text beside it. */
@@ -289,13 +296,15 @@ export function remember(state: QuestState, record: HyphaRecord): void {
 
 /**
  * Whether `id` is one to ask this machine's node for: it names nothing
- * in this machine's own files, and the machine names a worker socket
- * or a realm whose node serves a socket of its own.
+ * in this machine's own files, nor anything beneath a hypha they hold,
+ * and the machine names a worker socket or a realm whose node serves a
+ * socket of its own.
  */
 export function asksNode(state: QuestState, id: string | undefined): boolean {
 	const named = id?.trim();
 	if (!named) return false;
 	if (workerSocket() === undefined && nodeSocket() === undefined) return false;
+	if (heldBeneath(state, named)) return false;
 	return "refusal" in addressOf(state, named, { focused: false });
 }
 
@@ -399,21 +408,6 @@ interface Far {
 }
 
 /**
- * The hypha `given` names and what it names beneath it, where it is
- * written as the one, a slash and the other. None for anything else.
- */
-function beneath(
-	given: string,
-): { readonly hypha: string; readonly below: string } | undefined {
-	const at = given.indexOf("/");
-	const hypha = given.slice(0, Math.max(at, 0));
-	const below = given.slice(at + 1);
-	return below && (isTag(hypha) || isQuestId(hypha))
-		? { hypha, below }
-		: undefined;
-}
-
-/**
  * A verb's reading of what `params.id` names on another machine, where
  * `here` is this machine's own refusal of it. A tag is read as the one
  * long id ending in it that the session holds, `present` giving those
@@ -442,22 +436,6 @@ const ofLongId =
 		const far = { state, params, here, ask, present, signal, id };
 		return read(cut === undefined ? far : { ...far, below: cut.below });
 	};
-
-/** The longest attachment said whole, in bytes; a longer one is outlined. */
-const WHOLE_MOST = 24_000;
-
-/** What `show` reads beneath a hypha another machine keeps. */
-const READ_BENEATH = `a document by its id, \`${ATTACHMENTS}\` for the list of what it attaches, or one of those by the name the list gives`;
-
-/**
- * What a hypha this machine's files hold is told of a call that named
- * something beneath it: nothing is asked of a node for it.
- */
-function heldHere(id: string, folder: string): QuestResult {
-	return refuse(
-		`${id} is kept on this machine, so nothing beneath it is asked of a node: show a document of it by the document's id alone, and read what it attaches as files under ${displayPath(join(folder, ATTACHMENTS))}.`,
-	);
-}
 
 /**
  * Show what `below` names of the attachments of `far`'s hypha: their
@@ -490,42 +468,15 @@ async function attached(far: Far, below: string): Promise<QuestResult> {
 		const { files, unnamed } = attachedIn(document.said);
 		const named = files.filter((one) => attachedName(one.name) !== undefined);
 		const unlisted = unnamed + files.length - named.length;
-		return ok(
-			[
-				`${id} attaches ${count(named.length + unlisted, "file")}, ${kept}, with their sizes in bytes:`,
-				...named.map(
-					(one) =>
-						`- ${one.name} (${one.bytes.toLocaleString("en-CA")}): show it with id ${id}/${one.name}`,
-				),
-				...(unlisted > 0 ? [`- and ${unlisted} more, not named here.`] : []),
-			].join("\n"),
-			{ ...details, attached: named },
-		);
+		return ok(attachedList({ id, kept, files: named, unnamed: unlisted }), {
+			...details,
+			attached: named,
+		});
 	}
-	const { said } = document;
-	const part = Boolean(params.title?.trim() || params.query?.trim());
-	const bytes = Buffer.byteLength(said);
-	if (!part && bytes <= WHOLE_MOST) {
-		return ok(
-			[
-				`${name} of ${id}, ${bytes.toLocaleString("en-CA")} bytes, ${kept}:`,
-				"",
-				said,
-			].join("\n"),
-			{ ...details, document: name, text: said },
-		);
-	}
-	const text = readText(
-		{
-			name: `${id}/${name}`,
-			where: kept,
-			text: said,
-			readOnly: true,
-			hypha: id,
-		},
+	return attachmentSaid(
+		{ id, name, kept, text: document.said, details },
 		params,
 	);
-	return text.ok ? ok(text.message, { ...text.details, ...details }) : text;
 }
 
 /**
@@ -537,8 +488,13 @@ async function attached(far: Far, below: string): Promise<QuestResult> {
 export const showFar = ofLongId(async (far) => {
 	const { state, here, id, below } = far;
 	if (below !== undefined) {
-		const held = getQuestEntry(state, id);
-		if (held) return heldHere(id, held.dir);
+		// A hypha found to be this machine's own only by its long id is
+		// read from its files, and its node asked nothing.
+		if (getQuestEntry(state, id)) {
+			return (
+				showBeneath(state, { ...far.params, id: `${id}/${below}` }) ?? here
+			);
+		}
 		const folder = isId(below) ? subdirForDocumentId(below) : undefined;
 		return folder
 			? shown(far, below, { quest: id, name: `${folder}/${below}.md` })

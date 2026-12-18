@@ -86,6 +86,7 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
+import { showBeneath } from "./verbs/far/beneath.ts";
 import { orOfNode } from "./verbs/far/of-node.ts";
 import {
 	create,
@@ -528,14 +529,18 @@ async function dispatch(
 			return lettingGo(state, ctx, () => unload(state, ctx));
 		case "show":
 		case "status":
+			// What is named beneath a hypha held here is read from its files.
 			// A document, a section or an item is read; a quest is projected.
-			return params.title?.trim() ||
+			return (
+				showBeneath(state, params) ??
+				(params.title?.trim() ||
 				params.query?.trim() ||
 				(params.id && subdirForDocumentId(params.id))
-				? read(state, params)
-				: show(state, params).then((shown) =>
-						withLinesUnder(state, params.id, shown),
-					);
+					? read(state, params)
+					: show(state, params).then((shown) =>
+							withLinesUnder(state, params.id, shown),
+						))
+			);
 		case "config":
 			return config(state, params);
 		case "list":

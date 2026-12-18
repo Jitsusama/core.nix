@@ -279,16 +279,20 @@ describe("a hypha this machine's own files hold, named with something beneath it
 		clearDiscoveryCache();
 	});
 
-	it("is told where its files are, its node asked nothing", async () => {
+	it("is read from its own files, its node asked nothing", async () => {
 		const { ask, asked } = keeping();
+		mkdirSync(join(root, QUEST, "attachments"));
+		writeFileSync(join(root, QUEST, "attachments", "here.md"), "held\n");
 
-		const answer = refused(await show(ask, `${QUEST}/attachments`));
+		const listed = succeeded(await show(ask, `${QUEST}/attachments`));
 
 		expect(asked).toEqual([]);
-		expect(answer.guidance).toContain(
-			`${QUEST} is kept on this machine, so nothing beneath it is asked of a node: show a document of it by the document's id alone, and read what it attaches as files under `,
+		expect(listed.message).toContain(
+			`${QUEST} attaches 1 file, kept on this machine under `,
 		);
-		expect(answer.guidance).toContain(join(QUEST, "attachments"));
+		expect(listed.message).toContain(
+			`- attachments/here.md (5): show it with id ${QUEST}/attachments/here.md`,
+		);
 	});
 });
 
