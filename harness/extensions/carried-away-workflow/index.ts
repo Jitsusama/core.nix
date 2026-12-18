@@ -105,6 +105,7 @@ import { carriedJoinWords } from "../../lib/internal/session/host-holds.ts";
 import { holderFiles, promptIn } from "../../lib/internal/session/park.ts";
 import { askQuit } from "../../lib/internal/session/quit-asker.ts";
 import { refuseStart } from "../../lib/internal/session/refuse-start.ts";
+import { stopRunAs } from "../../lib/internal/session/run-stopper.ts";
 import {
 	awayForNow,
 	letIn,
@@ -324,7 +325,11 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 		// it leaves is an aborted message, which went.ts counts for nothing.
 		pi.on("agent_start", (_event, ctx) => {
 			if (turnedAway(ctx.sessionManager.getSessionId()) === undefined) return;
-			ctx.abort();
+			stopRunAs(
+				ctx,
+				"carried-away-workflow",
+				"the session was carried to another machine",
+			);
 		});
 		// A session that came on without its scratch's archive has it laid
 		// once it has landed, as a run begins, and a run is told what its

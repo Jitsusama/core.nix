@@ -42,6 +42,7 @@ import {
 	PARK_NOW_ASK,
 	type ParkNowAsk,
 } from "../../../lib/internal/session/park.ts";
+import { stopRunAs } from "../../../lib/internal/session/run-stopper.ts";
 import { sayWriteFailed } from "../../../lib/internal/write-whole.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import type { Crossings } from "../../../lib/mesh/crossing.ts";
@@ -439,7 +440,7 @@ export function createState(
 			// names this session; with no session there is no run to stop.
 			if (!m.ctx) return;
 			stoppingFromOutside(m.ctx);
-			m.ctx.abort?.();
+			stopRunAs(m.ctx, "mesh-workflow", "a pause, stop or close from outside");
 		},
 		paused: () => m.peer?.paused ?? false,
 		heldBy: () => m.peer?.pausedBy,
@@ -513,7 +514,11 @@ export function createState(
 			// Ended from outside, as Pause ends a run: away mode stays on.
 			if (!m.ctx) return;
 			stoppingFromOutside(m.ctx);
-			m.ctx.abort?.();
+			stopRunAs(
+				m.ctx,
+				"mesh-workflow",
+				"a carry of the session to another machine",
+			);
 		},
 		waiting: () => m.ctx?.hasPendingMessages?.() ?? false,
 		holds: (runEnded, going) =>
@@ -644,7 +649,7 @@ export function createState(
 			if (!m.ctx || m.hostKey === undefined) return;
 			pi.appendEntry(CUT_OFF_ENTRY, cutByMove(by, Date.now()));
 			stoppingFromOutside(m.ctx);
-			m.ctx.abort?.();
+			stopRunAs(m.ctx, "mesh-workflow", "a move to another host cut the run");
 		},
 	});
 	const m: MeshState = {

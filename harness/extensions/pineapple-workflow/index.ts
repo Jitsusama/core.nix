@@ -66,6 +66,7 @@ import {
 } from "../../lib/internal/pineapple/writes.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { isPersonText } from "../../lib/internal/session/driven.ts";
+import { stopRunAs } from "../../lib/internal/session/run-stopper.ts";
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
 import { senderIdentity } from "../../lib/mesh/message.ts";
@@ -152,7 +153,7 @@ export default function pineappleWorkflow(pi: ExtensionAPI) {
 			// Stopped from outside, not by the person: away mode stays on.
 			if (!ctx) return;
 			stoppingFromOutside(ctx);
-			ctx.abort?.();
+			stopRunAs(ctx, "pineapple-workflow", "the safe word was said");
 		},
 		carryOn: (text) => pi.sendUserMessage(text),
 		notify: (text) => {

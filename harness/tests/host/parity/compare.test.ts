@@ -68,6 +68,29 @@ it("sets a model call's timing entry aside but keeps how it stopped", () => {
 	expect(normalise(call(1, 2, 3), [])).not.toEqual(normalise(stopped, []));
 });
 
+it("sets aside the key a queued line's sum is made under but keeps how the line left", () => {
+	const left = (ref: string, how = "handed") => ({
+		customType: "harness-typed-left",
+		data: { v: 1, ref, chars: 37, queued: "steer", how },
+	});
+	const here =
+		"0092101099af4fd3f848c5191af643418becd913d41deb1729ba55ceb2659e95";
+	const there =
+		"154ef2601ce5923c52b94ad3a65adeb600b9d420848f185af18f6997cfc17084";
+	expect(normalise(left(here), [])).toEqual(normalise(left(there), []));
+	expect(normalise(left(here), [])).not.toEqual(
+		normalise(left(there, "dropped"), []),
+	);
+	// Two lines one side sums alike are two the other does.
+	expect(normalise([left(here), left(here)], [])).not.toEqual(
+		normalise([left(there), left(here)], []),
+	);
+	// A ref that is no keyed sum, as a branch's, is compared as it is.
+	expect(normalise({ ref: "main" }, [])).not.toEqual(
+		normalise({ ref: "other" }, []),
+	);
+});
+
 it("labels each side's own folders and ports alike", () => {
 	const a = { path: "/a/repo/fixture.txt", url: "http://127.0.0.1:4100/v1" };
 	const b = { path: "/b/repo/fixture.txt", url: "http://127.0.0.1:5200/v1" };

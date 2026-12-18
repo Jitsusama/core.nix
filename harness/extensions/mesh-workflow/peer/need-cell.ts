@@ -28,6 +28,7 @@ import { refusalUnder } from "../../../lib/guardian/apply.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
+import { stopRunAs } from "../../../lib/internal/session/run-stopper.ts";
 import { spentOnBranch } from "../../../lib/internal/spend/session-spend.ts";
 import {
 	NEED_CELL_ENTRY,
@@ -51,6 +52,9 @@ const saysLastWords = (tool: string) =>
  * reads it, so the action is read by the word kept for it.
  */
 const HYPHA_STARTS = /^(?:spawn|reopen-sessions)/u;
+
+/** Why a cell at its bound has its run stopped, as a queued line's leaving says it. */
+const AT_ITS_BOUND = "a need's cell reached its spend bound";
 
 /** A tool call refused for what its cell has spent. */
 export interface SpendRefusal {
@@ -165,7 +169,7 @@ export function boundNeedCells(pi: ExtensionAPI): void {
 	pi.on("agent_start", async (_event, ctx) => {
 		const cell = read(ctx);
 		if (cell !== undefined && cell.spent >= NEED_CELL_SPEND_MOST_USD) {
-			ctx.abort?.();
+			stopRunAs(ctx, "mesh-workflow", AT_ITS_BOUND);
 		}
 	});
 	pi.on("tool_call", async (event, ctx) => {
@@ -184,7 +188,9 @@ export function boundNeedCells(pi: ExtensionAPI): void {
 			"A need's cell at its spend bound",
 			event.toolName,
 		);
-		if (cell.spent >= NEED_CELL_SPEND_MOST_USD) ctx.abort?.();
+		if (cell.spent >= NEED_CELL_SPEND_MOST_USD) {
+			stopRunAs(ctx, "mesh-workflow", AT_ITS_BOUND);
+		}
 		return refused;
 	});
 }

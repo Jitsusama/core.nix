@@ -165,6 +165,42 @@ describe("a model call's timing in the log", () => {
 });
 
 describe("a typed message in the log", () => {
+	it("tells whoever asked of each line it marks, with the mark, and of no extension's", async () => {
+		vi.useFakeTimers({ now: new Date("2026-12-18T19:00:00.000Z") });
+		const handlers: Handler[] = [];
+		const entries: unknown[] = [];
+		const told: unknown[] = [];
+		const pi = {
+			on(event: string, handler: Handler) {
+				if (event === "input") handlers.push(handler);
+			},
+			appendEntry(_type: string, data: unknown) {
+				entries.push(data);
+			},
+		};
+		timeCalls(pi as unknown as ExtensionAPI, [], (text, mark, ctx) =>
+			told.push({ text, mark, ctx }),
+		);
+
+		for (const handler of handlers) {
+			await handler(
+				{
+					text: "and shorter",
+					source: "interactive",
+					streamingBehavior: "steer",
+				},
+				CTX,
+			);
+			await handler({ text: "[From the mesh]", source: "extension" }, CTX);
+		}
+
+		expect(told).toEqual([{ text: "and shorter", mark: entries[0], ctx: CTX }]);
+		expect(entries[0]).toMatchObject({
+			at: "2026-12-18T19:00:00.000Z",
+			queued: "steer",
+		});
+	});
+
 	it("marks what the person typed, with how it was queued, and never an extension's", async () => {
 		vi.useFakeTimers({ now: new Date("2026-11-12T07:05:00.000Z") });
 		const { entries, fire } = stub();

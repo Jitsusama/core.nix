@@ -14,7 +14,9 @@
  * and names it by the request's start, the message's own `timestamp`.
  * A typed entry lands at Enter, before the message it marks; a message
  * typed while a run goes on is saved only when it is delivered, so the
- * entry says how it was queued, and its length to match it by.
+ * entry says how it was queued, and its length to match it by. How
+ * such a queued line then left pi's queue is `queued.ts`'s to say,
+ * which is told of each typed line as it is marked here.
  *
  * A prompt passed as the session started is not typed in it, though
  * pi sends it as it sends a typed line: a program that starts a session
@@ -33,7 +35,11 @@
  */
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, InputEvent } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+	InputEvent,
+} from "@earendil-works/pi-coding-agent";
 import {
 	hosted,
 	type SessionRef,
@@ -111,10 +117,17 @@ interface Under {
  * Keep every model call's timing and every typed message in the log.
  * `argv` is what the process was started with, after its program's
  * name: a prompt among it is marked as the start's when pi sends it on.
+ * `typedSeen` is told of each typed line as its mark is written, with
+ * the line's words, which the mark never holds.
  */
 export function timeCalls(
 	pi: ExtensionAPI,
 	argv: readonly string[] = process.argv.slice(2),
+	typedSeen?: (
+		text: string,
+		mark: Pick<Typed, "at" | "queued">,
+		ctx: ExtensionContext,
+	) => void,
 ): void {
 	leaveInParentLog(CALL_ENTRY);
 	leaveInParentLog(TYPED_ENTRY);
@@ -144,7 +157,10 @@ export function timeCalls(
 			return { action: "continue" as const };
 		}
 		const typed = typedOf(event, now);
-		if (typed) pi.appendEntry(TYPED_ENTRY, typed);
+		if (typed) {
+			pi.appendEntry(TYPED_ENTRY, typed);
+			typedSeen?.(event.text, typed, ctx);
+		}
 		return { action: "continue" as const };
 	});
 }

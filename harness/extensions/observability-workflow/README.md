@@ -120,6 +120,45 @@ from real data rather than by re-parsing CLI args.
   Nothing reads any of the three back in the process, so a
   kept view or a rollover leaves those from before its first
   kept entry in the log, with the turns they time.
+- Says how each line the person typed into a run left pi's
+  queue (`queued.ts`). pi saves a queued line only when a run
+  is handed it, so one that left any other way left no trace.
+  Each such line ends in one `harness-typed-left` entry, as it
+  leaves: `how` is `handed`; `drawn-back`, where pi's own call
+  emptied the queue, which the person's key makes (the key
+  that brings queued lines back to edit, Escape, a walk to
+  another branch) and which puts the lines in the editor; or
+  `dropped`, with `why` and `by`, where a program of the
+  harness stopped the run and so emptied the queue (`by` is
+  its extension's folder), the session ended or was replaced
+  with the line still queued (`by` is `session-end`), or it
+  was gone when the next load of the harness looked, handed
+  or lost (`by` is `reload`; a reload itself keeps the queue
+  and writes nothing). The entry holds
+  when it left (`at`), when Enter was pressed (`typedAt`, the
+  `at` of the line's `harness-typed` entry), the queue it
+  waited in (`queued`), its length as typed (`chars`) and its
+  sum under the machine's key (`ref`), the name the line's
+  other records go by, and never a word of it. A line drawn
+  back and sent again longer is two lines: a reader pairs
+  them. An extension's or a peer's queued line writes none,
+  nor does a typed line an extension took at Enter. pi tells
+  extensions nothing of its queue, so this listens to pi's
+  own session and wraps its `clearQueue` while the load
+  lives; a pi whose session it can't find gets one
+  `harness-queue-unheard` entry and no other. A program
+  stops a run through `stopRunAs`
+  (`lib/internal/session/run-stopper.ts`), which is how its
+  name is known as the queue empties, and
+  `tests/package/code/a-run-is-stopped-by-name.test.ts`
+  holds every extension to it. A line dropped at its
+  session's end that the next start finds queued again, as a
+  host that carried it over a restart shows it, is taken up
+  as that line, and its next leaving writes a second entry
+  with the same `ref` and `typedAt`: a reader pairs the two
+  and counts no drop. Not heard: a line typed while pi
+  compacts, which waits in a list of pi's window, with no
+  typed mark until the compaction ends and pi sends it on.
 - Has a worker machine count its own finished day of idle
   cells (`idle-day.ts`). A worker machine runs no daily
   measure, so a session there that ends a run where a closed

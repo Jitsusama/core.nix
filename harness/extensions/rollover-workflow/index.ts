@@ -91,6 +91,7 @@ import {
 	rolloverAsked,
 	writeRolled,
 } from "../../lib/internal/session/rollover.ts";
+import { stopRunAs } from "../../lib/internal/session/run-stopper.ts";
 import { behindCarry } from "../../lib/internal/session/start-behind.ts";
 import {
 	isStillMoment,
@@ -725,7 +726,7 @@ export default function rolloverWorkflow(pi: ExtensionAPI) {
 		if (!sessionLeft(ctx.sessionManager.getSessionId())) return;
 		// Stopped by the harness, not the person: away mode stays on.
 		stoppingFromOutside(ctx);
-		ctx.abort();
+		stopRunAs(ctx, "rollover-workflow", "the session was rolled away from");
 	});
 
 	pi.on("session_compact", async (_event, ctx) => {
