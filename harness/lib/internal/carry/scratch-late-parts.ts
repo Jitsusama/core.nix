@@ -177,6 +177,8 @@ export function lacksParts(
  * many seconds, and a run that listed it meanwhile found a fraction
  * of its files with nothing to say the rest were on their way; so it
  * is told what is so and where it reads that the laying has ended.
+ * It is told what was laid at the next turn's beginning, in the same
+ * run where that run goes on, so the sentence names a turn, not a run.
  */
 export function layingSaid(session: string, parts?: number): string {
 	const many = parts !== undefined && parts !== 1;
@@ -184,7 +186,7 @@ export function layingSaid(session: string, parts?: number): string {
 		parts === undefined ? "The archive" : `The ${count(parts, "part")}`;
 	const laid = many ? "they were" : "it was";
 	const unlaid = many ? "they weren't" : "it wasn't";
-	return `${what} of this session's scratch ${many ? "have" : "has"} landed and ${many ? "are" : "is"} being laid into it now, which this run wasn't held for: until that ends, files there are missing or part written, so take nothing in that scratch as whole yet. Its arrival's record there (arrivals/${session}.json) names a time once it has ended, as \`scratchLate\` where ${laid} laid and \`scratchTried\` where ${unlaid}, and the run that begins after is told what was laid.`;
+	return `${what} of this session's scratch ${many ? "have" : "has"} landed and ${many ? "are" : "is"} being laid into it now, which this run wasn't held for: until that ends, files there are missing or part written, so take nothing in that scratch as whole yet. Its arrival's record there (arrivals/${session}.json) names a time once it has ended, as \`scratchLate\` where ${laid} laid and \`scratchTried\` where ${unlaid}, and the session is told what was laid as a turn of it next begins after that.`;
 }
 
 /**
