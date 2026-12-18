@@ -161,11 +161,11 @@ async fn an_asker_not_proved_the_end_of_a_made_machines_link_is_said_no_moves() 
 
 // The machine a person works at made every worker of its realm, and
 // its sessions run as its node's own account, so no claim held tells
-// a link's end from another process there: proved by a claim alone,
-// it refused every worker it made. Its node judges the asker as it
-// judges one that hands up a worker's ask of a machine's starts: the
-// person's own, as a link's end is, is answered, an agent's process,
-// as a session's is, is refused, and its book is held to as ever.
+// a link's end from another process there: a claim alone would
+// prove none of them. Its node judges the asker as it judges one
+// that hands up a worker's ask of a machine's starts: the person's
+// own, as a link's end is, is answered, an agent's process, as a
+// session's is, is refused, and its book is held to as ever.
 #[tokio::test]
 async fn a_maker_a_person_works_at_answers_a_links_end_and_no_agents_process() {
     let dir = tempfile::tempdir().expect("a temporary folder");
