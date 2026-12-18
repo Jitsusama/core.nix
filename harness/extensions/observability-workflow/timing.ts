@@ -34,14 +34,10 @@
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, InputEvent } from "@earendil-works/pi-coding-agent";
-import {
-	hosted,
-	type SessionRef,
-	sessionSlot,
-} from "../../lib/core/session/index.ts";
-import { startPrompts } from "../../lib/internal/session/first-prompt.ts";
+import { hosted, type SessionRef } from "../../lib/core/session/index.ts";
 import { firstPromptSlot } from "../../lib/internal/session/first-prompt-slot.ts";
 import { leaveInParentLog } from "../../lib/internal/session/rollover.ts";
+import { startsLine } from "../../lib/internal/session/start-line.ts";
 
 /** The custom type of a model call's timing entry. */
 export const CALL_ENTRY = "harness-call";
@@ -91,14 +87,6 @@ interface StartPrompt {
 	readonly at: string;
 	/** The prompt's length, to match it to the user message saved later. */
 	readonly chars: number;
-}
-
-/** What a plain pi's command line gave it that it has yet to send on. */
-interface StartLeft {
-	/** Its first prompt: a message, a file's text, or both joined. */
-	first: boolean;
-	/** The messages after the first, each sent on whole. */
-	later: string[];
 }
 
 /** A call under way: when its turn began, and its first token. */
@@ -153,18 +141,10 @@ export function timeCalls(
  * Whether a message is a prompt its session was started with.
  *
  * A plain pi sends each prompt of its command line once, idle, from
- * its terminal side, before it reads a line from the person. The
- * first is whatever idle line comes first, since pi joins a file's
- * text to it and no argument then holds its words; each one after is
- * a line in the very words of a message not yet sent, and none is
- * looked for once an idle line in other words has come. A line queued
- * under a run is the person's, typed while a start's prompt ran, and
- * leaves the rest still to come. The command line is read as pi reads
- * it (lib/internal/session/first-prompt.ts), so a flag's value is no
- * prompt. What is left to send is kept for the process, since a reload
- * loads this anew with the same command line; and loaded first once a
- * run has started, as by a reload onto it, it looks for none, the
- * start's prompt having had its run.
+ * its terminal side, before it reads a line from the person: which
+ * line is one of those, and the two it reads wrong, is
+ * lib/internal/session/start-line.ts's to say, which whatever else
+ * must tell a typed line from a start's asks as well.
  *
  * A host's command line is no conversation's. It hands a conversation
  * its first words over RPC, admitted before its extensions load and
@@ -172,10 +152,6 @@ export function timeCalls(
  * and a line typed in its window never is. The conversation is the one
  * `session` names, since pi calls an input hook outside the host's
  * wrapping of its conversation.
- *
- * Two are left wrong. Where pi refused its first prompt, the first
- * idle line typed after is marked in its place; and what was piped in
- * with no prompt on the command line is marked as typed.
  */
 function fromStart(
 	event: Pick<InputEvent, "source" | "text" | "streamingBehavior">,
@@ -187,23 +163,7 @@ function fromStart(
 		const first = firstPromptSlot(session);
 		return first.hasInitialWords === true && !first.ran;
 	}
-	if (event.source !== "interactive" || event.streamingBehavior) return false;
-	const left = sessionSlot<StartLeft>(START_LEFT, undefined, () => {
-		if (firstPromptSlot().ran) return { first: false, later: [] };
-		const given = startPrompts(argv);
-		return { first: given.first, later: [...given.later] };
-	});
-	if (left.first) {
-		left.first = false;
-		return true;
-	}
-	const at = left.later.indexOf(event.text);
-	if (at < 0) {
-		left.later = [];
-		return false;
-	}
-	left.later.splice(at, 1);
-	return true;
+	return startsLine(START_LEFT, event, argv);
 }
 
 /** A finished call's timing, from its message and what was seen of it. */
