@@ -83,7 +83,7 @@ export const REHEARSAL_LIFTED_ENTRY = "session-rehearsal-lifted";
 
 /** What a rehearsal is told once a line typed in its window has lifted the word. */
 export const REHEARSAL_LIFTED_TOLD =
-	"The person typed a line in this session's window, so it is a rehearsal no longer, whatever its node says of its start: its log says so, and every later start of this log reads it there. What it asks reaches the person from here as any session's does, each ask that stands is said to them again, and nothing is refused it as a rehearsal's. Ask as you would, and lay what needs the person's yes where it needs it.";
+	"The person typed a line in this session's window, so it is a rehearsal no longer, whatever its node says of its start: its log says so, and every later start of this log reads it there. What it asks reaches the person from this line on as any session's does, each ask that stands is said to the person again, and nothing is refused it as a rehearsal's. Ask as you would: an approval, a secret's ask and an act or a close held for the person's word are asked as any session asks them.";
 
 /** What a rehearsal is told as it starts. */
 export const REHEARSAL_TOLD =
