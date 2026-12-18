@@ -156,6 +156,9 @@ pub struct Known<'a> {
     /// trusted to have left out for having spent nothing
     /// (`cell_spend.rs`'s `quiet`).
     pub quiet: &'a dyn Fn(&str) -> bool,
+    /// What a machine is said as, by its whole name: the name its node
+    /// says a person can say, where that names it alone (called.rs).
+    pub called: &'a dyn Fn(&str) -> String,
 }
 
 /// What a step is, from the record's `stepDetail`: "thinking", or a tool
@@ -1124,11 +1127,14 @@ fn last(session: Session, title: &str, words: &Words, known: &Known) -> Vec<Told
         _ => "",
     };
     let machine = if session.here() { "machine" } else { "host" };
+    // Its machine as every row says it, a cloud machine by the short
+    // name its node calls it.
+    let runs_on = (known.called)(session.machine());
     let mut facts: Vec<Told> = [
         ("rebuilt", rebuilt),
         ("session", said("/session")),
         ("task", task.as_str()),
-        (machine, session.machine()),
+        (machine, runs_on.as_str()),
     ]
     .into_iter()
     .filter(|(_, value)| !value.is_empty())
@@ -1193,7 +1199,14 @@ mod tests {
             today: "2026-11-10",
             now_ms: 0,
             quiet: &loud,
+            called: &called,
         }
+    }
+
+    /// A machine a provider made is called by what follows its maker's
+    /// mark, and any other by its own name.
+    fn called(name: &str) -> String {
+        name.strip_prefix("provider-").unwrap_or(name).to_owned()
     }
 
     /// No session is trusted to have spent nothing.

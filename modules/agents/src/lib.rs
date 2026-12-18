@@ -124,6 +124,7 @@
 //! - `uses`: what each held session uses of its machine, as its node says it.
 //! - `cell_uses`: what a cell uses, worded once for its page, row and drawer.
 //! - `cell_traffic`: what a cell's session carried over its machine's network.
+//! - `called`: what a machine is said as, the name its node says a person can say.
 
 pub mod acts;
 pub mod address;
@@ -136,6 +137,7 @@ pub mod asks;
 pub mod back_to_try;
 pub mod beside;
 pub mod by_page;
+pub mod called;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;

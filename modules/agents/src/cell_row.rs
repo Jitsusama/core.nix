@@ -171,7 +171,9 @@ pub fn carrier(realm: &Realm, carry: &Value) -> Option<String> {
 /// What a carry's own row notes of `carry` (carries.rs), whoever
 /// carried it named as a cell's row names them.
 fn carried(realm: &Realm, carry: &Value) -> String {
-    crate::carries::noted(carry, carrier(realm, carry), &realm.inputs.words)
+    let called = |name: &str| realm.called(name).to_owned();
+    let worded = (&realm.inputs.words, &called as &dyn Fn(&str) -> String);
+    crate::carries::noted(carry, carrier(realm, carry), worded)
 }
 
 /// The reasons a cell is said stuck for, each with the key of the words
@@ -337,9 +339,13 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
             .unwrap_or_else(rests),
         // Where it ran, as Recent's row of it said: nothing of what it
         // did is his to act on, and where is what a reopening is of.
-        Standing::Ended => Some(crate::recent::note(session, title, &session.named().1))
-            .filter(|ran| !ran.is_empty())
-            .unwrap_or_else(rests),
+        Standing::Ended => {
+            let called = |name: &str| realm.called(name).to_owned();
+            let ran = crate::recent::note(session, title, &session.named().1, &called);
+            Some(ran)
+        }
+        .filter(|ran| !ran.is_empty())
+        .unwrap_or_else(rests),
         _ => rests(),
     }
 }

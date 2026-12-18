@@ -13,6 +13,15 @@ thread_local! {
     pub(crate) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// A copy of `session`, whole, for a reader that changes what it is
+/// handed of one it was handed shared ([`State::shared_sessions`]).
+#[must_use]
+pub fn copied(session: &Session) -> Session {
+    #[cfg(test)]
+    COPIED.set(COPIED.get() + 1);
+    session.clone()
+}
+
 /// A session a reader was handed, alone or shared, to change where it
 /// lies: one shared is copied as it is first changed, so the one the
 /// node holds never is, and one left as it was is copied by nobody.
@@ -48,9 +57,7 @@ impl State {
     /// each at every ask, so only a reader that changes what it is
     /// handed takes them so ([`Self::shared_sessions`]).
     pub fn sessions(&self) -> Vec<Session> {
-        #[cfg(test)]
-        COPIED.set(COPIED.get() + self.sessions.len());
-        self.each_session().cloned().collect()
+        self.each_session().map(copied).collect()
     }
 
     /// Every session, by id, as held.

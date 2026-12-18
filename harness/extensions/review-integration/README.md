@@ -55,10 +55,23 @@ the commit it stood at, so a wrong one can be put back by it. A
 branch that can't be ended never fails the merge, and its host
 is waited on for twenty seconds a question, no longer.
 
+The branch is ended in a checkout of the change's repository:
+the folder the act was asked in, where git says its origin is
+that repository, and else the first of the places a write to a
+host runs in (Where a Write to a Host Runs, below) of which git
+says so (`checkoutToEndIn` in `tools/offer-ends-branch.ts`). A
+session asks from its own folder, which is often its hypha's
+scratch and no repository: of some hundred closes one machine's
+sessions made in the week to 18 December 2026, seventy-two kept
+their branch for that alone. Where the machine names no checkout
+the branch stays, and the line says git's words of the folder
+the act was asked in.
+
 A merge a queue only accepted, or one handed to another to make,
 lands after its call has answered, so its branch is ended when
 the session's look finds it merged (`queued-ending.ts`): by the
-same rule, from the checkout the merge was asked in, tried once,
+same rule, from the checkout the merge was asked in or one the
+machine finds, tried once,
 and told to the session in one line beside the landing. A change
 queued by a `/merge` comment names no checkout, and its branch
 is left for whatever keeps the remote.

@@ -56,7 +56,12 @@ taken up after the order looked is refused too. A steer with
 no `takes` is judged by the room's name alone. A run under
 way is let end its turn first, up to eight
 minutes, and its own leases then count too; the carry goes on
-as that run settles. A session at rest is looked at once. A background
+as that run settles. While words wait in pi's queue for the
+run, no turn's end or run's start ends it: pi's end moves
+queued words into the editor, unsent, where on a session nobody
+sits at they hold every later carry and reload as typed. So
+the run reads them first, and a look that finds them refuses
+with the run untouched. A session at rest is looked at once. A background
 command that only waits and reads, such as a loop polling a
 log, refuses nothing: the close stops it, and a note written
 into the conversation before it is carried names each one, so

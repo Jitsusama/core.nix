@@ -128,6 +128,9 @@ pub struct Known<'a> {
     /// session runs here, and no row then offers a carry the node
     /// couldn't place.
     pub home: Option<&'a str>,
+    /// What a machine is said as, by its whole name: the name its node
+    /// says a person can say, where that names it alone (called.rs).
+    pub called: &'a dyn Fn(&str) -> String,
 }
 
 /// Where a row is placed: how deep, and whether it orchestrates others.
@@ -401,17 +404,29 @@ fn known_as(listed: Option<(String, String)>, keywords: &[&str]) -> String {
 /// acted on there, since its row offers no act that steers it
 /// (`standing::acts_afar`): a row short of Talk, Pause and Stop with
 /// nothing saying why reads as a broken one (DM2UB0, 2026-12-18). A
-/// vocabulary from before that word says the machine as any does.
-fn noted(session: Session, note: &str, asks: bool, words: &Words) -> String {
-    let machine = [("machine", session.machine())];
+/// vocabulary from before that word says the machine as any does. The
+/// machine is said as `called` says it, a cloud machine by its short
+/// name.
+fn noted(
+    session: Session,
+    note: &str,
+    asks: bool,
+    (words, called): (&Words, &dyn Fn(&str) -> String),
+) -> String {
     let afar = relayed::on(session.presence()).is_some();
     let there = Some(words.machine.word("afar")).filter(|said| afar && !said.is_empty());
+    // One here says no machine, so what the machines are called is
+    // read only for a row of one elsewhere (inputs.rs).
     let place_said = if session.here() {
         String::new()
-    } else if !session.reachable() {
-        fill(words.machine.word("away"), &machine)
     } else {
-        fill(there.unwrap_or_else(|| words.machine.word("on")), &machine)
+        let machine = called(session.machine());
+        let machine = [("machine", machine.as_str())];
+        if session.reachable() {
+            fill(there.unwrap_or_else(|| words.machine.word("on")), &machine)
+        } else {
+            fill(words.machine.word("away"), &machine)
+        }
     };
     if session.reachable() || asks {
         joined(&[place_said.as_str(), note])
@@ -450,7 +465,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
     let (asked, note) = asked_and_noted(session, asks, &title, words);
-    let noted = noted(session, &note, asks, words);
+    let noted = noted(session, &note, asks, (words, known.called));
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
         String::new()
@@ -922,6 +937,7 @@ mod tests {
             put_off: &|one| given.put_off.contains(&one.address().to_owned()),
             map: given.map,
             home: given.home,
+            called: &|name| name.strip_prefix("provider-").unwrap_or(name).to_owned(),
         };
         row(Session(record), place, &known, &words())
     }
@@ -951,6 +967,7 @@ mod tests {
             put_off,
             map: None,
             home: None,
+            called: &str::to_owned,
         };
         rows(sessions, &known, &words())
     }
@@ -1207,6 +1224,14 @@ mod tests {
         assert_eq!(noted(&far), "on skiff \u{b7} Keep the reef whole");
         far["state"] = json!("unreachable");
         assert_eq!(noted(&far), "skiff, out of reach");
+        far["machine"] = json!("provider-skiff");
+        assert_eq!(
+            noted(&far),
+            "skiff, out of reach",
+            "a machine is said by what its node calls it, never its whole name"
+        );
+        far["state"] = json!("idle");
+        assert_eq!(noted(&far), "on skiff \u{b7} Keep the reef whole");
         record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
         assert_eq!(noted(&record), "May I push?");
     }

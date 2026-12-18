@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use crate::address::capitals;
 use crate::answered::{Answer, Waiting};
+use crate::called::Called;
 use crate::cell_spend;
 use crate::desk::Desk;
 use crate::inputs::Inputs;
@@ -64,6 +65,9 @@ pub struct Realm<'a> {
     /// so the top's rows, Home's row and each part's drawer made in one
     /// making read the realm for them once between them.
     top: OnceCell<Vec<Part>>,
+    /// What each machine is said as (called.rs), read of them all when
+    /// first asked for.
+    called: OnceCell<Called>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -128,8 +132,26 @@ impl<'a> Realm<'a> {
             waiting: OnceCell::new(),
             quiet: OnceCell::new(),
             top: OnceCell::new(),
+            called: OnceCell::new(),
             found,
         }
+    }
+
+    /// What the machine going by `name` is said as: the name its node
+    /// says a person can say, where that names it alone (called.rs).
+    pub fn called<'n>(&'n self, name: &'n str) -> &'n str {
+        self.names().said(name)
+    }
+
+    /// What the machine going by `name` is called, said so or not,
+    /// which a cell on it is found by: "" where it is called nothing
+    /// but its whole name.
+    pub fn goes_by(&self, name: &str) -> &str {
+        self.names().goes_by(name).unwrap_or_default()
+    }
+
+    fn names(&self) -> &Called {
+        self.called.get_or_init(|| self.inputs.called())
     }
 
     /// What the cell at `address` answered of his newest talk to it,

@@ -11,10 +11,6 @@ which cell asks, and how that machine's answer is said to the cell.
 sprouted, by this node's own book: the terms its end and its carry
 are both held to, and which of them failed, for each to word.
 
-`stands.rs` holds whether a machine is a worker beside this one
-that a run here may name, read with nothing counted or refused, for
-what waits on its link or keeps its run from every other machine.
-
 `moved_on.rs` holds where a lane a cell sprouted stands once a
 carry moved its session, as this node hears the sessions its book
 keeps of the lane's start, so what its starter asks of it, its end

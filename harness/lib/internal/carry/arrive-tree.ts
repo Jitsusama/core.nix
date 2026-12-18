@@ -186,6 +186,12 @@ interface Here {
 	 */
 	readonly sharing?: number;
 	/**
+	 * Whether the tree stood cut ahead of its carry as the arrival
+	 * began, of a shape made beside the others (trees-ahead-mark.ts):
+	 * nothing is cut for it, so it is taken up beside them too.
+	 */
+	readonly ahead?: boolean;
+	/**
 	 * The arriving session's runs inside its fence, standing in a
 	 * folder, where its arrival names a fence; left out, a tree's git
 	 * runs as the arrival does.
@@ -374,6 +380,24 @@ export async function arriveTree(
 	const gate = here.gate ?? UNGATED;
 	const stands = (readied: Exclude<Readied, { kind: "refused" }>) =>
 		stoodAsCarried(exec, tree, from, path, here, readied);
+	// One that stands cut ahead is cut by nobody here, and a cut is all
+	// the gate holds apart from a tree given its commits: taken up in
+	// its turn, twenty such trees each waited out the gits of every one
+	// before it, most of a second in all. One not taken up after all
+	// is readied alone below, as any tree is.
+	const taken = !here.ahead
+		? undefined
+		: await gate.beside(async (): Promise<Came | undefined> => {
+				const ahead = await takenUpAhead(exec, tree, path, here);
+				if (ahead === undefined) return undefined;
+				if ("why" in ahead) return { ...line, did: "refused", why: ahead.why };
+				const git = gitIn(exec, path);
+				const stray = await strayAhead(git);
+				return stray === undefined
+					? stands({ kind: "cut", git, ...ahead })
+					: { ...line, did: "refused", why: stray };
+			});
+	if (taken !== undefined) return taken;
 	// Readied alone: the tree after it may be cloned from this one, or
 	// read which branch it holds. Only one cut as a worktree gives the
 	// others their turn before it is given its commits and files, which

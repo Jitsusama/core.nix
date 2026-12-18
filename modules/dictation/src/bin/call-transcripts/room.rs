@@ -175,6 +175,8 @@ pub struct Machine<W: Write> {
     /// The most what a user touches may wait across a making's asks,
     /// or why what the machine names for it isn't read.
     most: Result<u64, String>,
+    /// How long what every user touches has waited, as last read.
+    touched: freed::Touched,
 }
 
 impl<W: Write> Machine<W> {
@@ -214,6 +216,7 @@ impl<W: Write> Machine<W> {
             counted: Ok(100),
             covered: Ok(0),
             most: Ok(0),
+            touched: freed::Touched::default(),
         }
     }
 }
@@ -321,7 +324,8 @@ impl<W: Write> Memory for Machine<W> {
     /// What every user touches, since root's asks take from all of
     /// them: each one's groups as the account's own asks read theirs.
     fn waited(&mut self) -> Result<Option<u64>, String> {
-        freed::waited_under(&freed::users_in(&self.groups)?)
+        let users = freed::users_in(&self.groups)?;
+        self.touched.read(&users)
     }
 
     fn most_waited(&mut self) -> Result<u64, String> {

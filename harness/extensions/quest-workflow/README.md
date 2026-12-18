@@ -343,13 +343,13 @@ shipped and tested.
   name it by and the release noted as blocked, and the answer says
   what the folder holds at its top and which provider to tell. A
   hypha's pruning at its end still takes the provider's answer as
-  the tree gone. That pruning (`sessions/trees-at-end.ts`) releases
+  the tree gone. That pruning (`sessions/trees/trees-at-end.ts`) releases
   only the trees on the machine it runs on, so it is asked a
   second way, by no session: the machine's sweeper lists each tree
   of a hypha that is sealed, or is live and has had no live cell
   on any machine for seven days, and asks the same release, with
   no force, of those it listed a day or more before
-  (`sessions/ended-trees-swept.ts`). It takes nothing where this
+  (`sessions/trees/ended-trees-swept.ts`). It takes nothing where this
   machine's node gives no word of how sessions stand, or a
   presence file reads as none while no node says its session
   ended; a cell present that says it extends the hypha keeps its
@@ -1490,7 +1490,20 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a sporulated plan
+  is counted, nor of an aborted one once a change of the hypha's
+  is known to be on a machine of theirs, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with; the close then says in its Journey line and its answer
+  that the plan was aborted, why, and what was delivered in its
+  place. With nothing delivered an aborted plan does not make
+  its hypha landed: its items hold the conclude, and the session
+  is pointed at regress, which asks them once. A conclude
+  refused for a plan's items tells its session, and never their
+  row, the plan by its id, the first unchecked item by its
+  number and first words, how many more follow and the ways on
+  (`lib/internal/quest/documents/plan-at-close.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was

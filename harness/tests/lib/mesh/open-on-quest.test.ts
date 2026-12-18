@@ -120,6 +120,52 @@ describe("what stands open on a quest", () => {
 		expect(openCount(open(dir))).toBe(3 + 2 + 2 + 1);
 	});
 
+	it("counts no item of a sporulated primary plan, and an aborted one's only until something the quest delivered has reached the person", () => {
+		const boxes = "\n- [ ] _first checklist item_\n- [ ] two\n";
+		const sporulated = seedQuest(questState(), "Calm Water", {
+			primaryPlanId: "PLAN-20261215-SPORED",
+		});
+		seedDocument(
+			sporulated,
+			{ id: "PLAN-20261215-SPORED", stage: "concluded" },
+			boxes,
+		);
+		const aborted = seedQuest(questState(), "Still Water", {
+			id: QUEST,
+			primaryPlanId: PLAN,
+		});
+		seedDocument(aborted, { id: PLAN, stage: "retired" }, boxes);
+		/** What is open on the aborted one, with `landed` on trunk and `notOn` of them on no machine. */
+		const having = (landed: number, notOn: number) =>
+			openOnQuest(
+				{
+					questDir: aborted,
+					index: undefined,
+					ownChanges: ownChangesDir(),
+					waiting: waitingDir(),
+				},
+				QUEST,
+				{
+					landed,
+					unread: 0,
+					notOn: new Array(notOn).fill({
+						url: pull(1),
+						machines: ["kestrel"],
+						nowhere: true,
+					}),
+				},
+			).planUnchecked;
+
+		expect([
+			open(sporulated).planUnchecked,
+			open(aborted).planUnchecked,
+			having(0, 0),
+			having(1, 1),
+			having(1, 0),
+			having(2, 1),
+		]).toEqual([0, 2, 2, 2, 0, 0]);
+	});
+
 	it("counts no plan item where no folder of the quest's is given", () => {
 		seedQuest(questState(), "Calm Water", { id: QUEST, primaryPlanId: PLAN });
 
