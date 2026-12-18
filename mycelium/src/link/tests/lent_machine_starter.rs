@@ -16,6 +16,7 @@
 
 use super::*;
 
+mod unvouched;
 mod vouched;
 
 /// Skiff's end of a link that hears tern as a worker, on `skiff`, and
