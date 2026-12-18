@@ -264,8 +264,7 @@ fn worker_answering(home: &Path, answer: &Value) -> (PathBuf, Arc<Mutex<Vec<Stri
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (heard, answer) = (asked.clone(), answer.to_string());
     std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
+        for stream in listener.incoming().map_while(Result::ok) {
             let mut writing = stream.try_clone().expect("the socket clones");
             let mut line = String::new();
             if BufReader::new(stream).read_line(&mut line).is_ok() {
