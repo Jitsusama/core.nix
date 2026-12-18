@@ -4,6 +4,7 @@ import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
+	LAYS_AWAITS,
 	NO_BEGINNING,
 } from "../../../../lib/internal/carry/help.ts";
 
@@ -56,7 +57,9 @@ describe("pi-carry's help", () => {
 		expect(CARRY_HELP).toContain(
 			"It exits 0 when done, 1 when it couldn't do all it was asked, a line\n" +
 				`saying why, and ${ASKED_WRONGLY} when asked wrongly. Begins exits ${NO_BEGINNING}, a line\n` +
-				"saying why, where a carried session's record leads to no one folder.\n",
+				"saying why, where a carried session's record leads to no one folder.\n" +
+				`Lays exits ${LAYS_AWAITS} where what the scratch lacks hasn't all landed, and\n` +
+				"1 where it was read and not laid; either way its last line says which.\n",
 		);
 	});
 
