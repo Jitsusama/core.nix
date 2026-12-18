@@ -334,7 +334,7 @@ function othersIn(from: string, session: string): Handover[] {
  * on a Mac, whose processes are asked by working folder alone. A
  * temporary folder is used through open files more than stood in.
  */
-function openIn(folder: string, proc = "/proc"): number | undefined {
+export function openIn(folder: string, proc = "/proc"): number | undefined {
 	let pids: string[];
 	try {
 		pids = readdirSync(proc).filter((name) => /^\d+$/.test(name));

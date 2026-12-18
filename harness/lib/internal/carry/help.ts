@@ -67,7 +67,7 @@ Usage:
       [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
-  pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry settle QUEST --session ID [--tree PATH | --landed]
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
@@ -90,7 +90,11 @@ Forms:
   settle   let go of the trees a confirmed carry left here, or of
            the one --tree names by its whole path, as its session
            asks from where it landed; a path the carry left no
-           tree at is asked wrongly
+           tree at is asked wrongly. With --landed it touches no
+           tree: it lets go of what the session's scratch still
+           holds here, by what its landing said, handed on
+           standard input as {"on", "arrival"}; a machine's first
+           ask lists it and takes nothing
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing

@@ -94,7 +94,7 @@ import { errnoOf } from "../files/errno.ts";
 import { isMachineName } from "../machine/machine.ts";
 import { isRecord } from "../record.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
-import { CLOCKS_DIFFER_MS } from "./arrival-home.ts";
+import { CLOCKS_DIFFER_MS, sayArrivalHome, wordHome } from "./arrival-home.ts";
 import {
 	type ArrivalRecord,
 	recordArrival,
@@ -168,7 +168,7 @@ export type Took = (
  * Whether `scratch`, as a record says one, was laid whole: to its
  * end, with nothing left but files that stood newer, each named.
  */
-function laidWhole(scratch: unknown): boolean {
+export function laidWhole(scratch: unknown): boolean {
 	if (!isRecord(scratch) || scratch.laid !== true) return false;
 	if (scratch.more !== undefined || !Array.isArray(scratch.stayed)) {
 		return false;
@@ -392,11 +392,17 @@ export function takeLaid(
  * ({@link standsLaid}), kept ones tried again. Nothing where none
  * stands, or a word of its scratch is still owed home, which the
  * next asking says first.
+ *
+ * On a `room` what the record then says taken is said home, where
+ * the word home doesn't say it yet ({@link takenSaidHome}): the
+ * machine the session left lets go of the scratch it kept by that
+ * word alone, and a room's record rides nowhere.
  */
 export function takesLaid(at: {
 	readonly workspaces: string;
 	readonly session: string;
 	readonly now: number;
+	readonly room?: boolean;
 }): Took | undefined {
 	const { workspaces, session, now } = at;
 	const newest = newestArrival(session, workspaces, now);
@@ -404,7 +410,43 @@ export function takesLaid(at: {
 		return undefined;
 	}
 	const standing = standsLaid(newest, workspaces, session, true);
-	return standing && takeLaid(standing, session, { now });
+	const took = standing && takeLaid(standing, session, { now });
+	if (at.room !== true) return took;
+	const unsaid = takenSaidHome(join(workspaces, newest.under), session);
+	return took === undefined || unsaid === undefined
+		? took
+		: { ...took, unsaid: [...took.unsaid, unsaid] };
+}
+
+/**
+ * Says home that the archive `session`'s scratch came in was taken
+ * away, as its arrival's record under `scratch` reads now: nothing
+ * where that record names none taken or is of an arrival that didn't
+ * come whole; where the word home is of another arrival than the
+ * record's, as one under way since is, or is none; or where it names
+ * that archive taken already, by its sum, since a node passes on
+ * every writing of it. Answers why the word didn't go, where it
+ * didn't; the next asking then says it, the record still naming what
+ * the word lacks.
+ */
+export function takenSaidHome(
+	scratch: string,
+	session: string,
+): string | undefined {
+	const record = recordRead(scratch, session);
+	if (!isRecord(record) || record.whole !== true) return undefined;
+	const taken = archiveIn(record[TAKEN]);
+	if (taken === undefined) return undefined;
+	try {
+		const word = wordHome(scratch, session);
+		if (word?.whole !== true || word.at !== record.at) return undefined;
+		const said = word.scratchTaken;
+		if (isRecord(said) && said.sha256 === taken.sha256) return undefined;
+		sayArrivalHome(scratch, session, record as unknown as ArrivalRecord, []);
+		return undefined;
+	} catch (error) {
+		return `The machine it left hasn't been told the archive of its scratch was taken away here, since the same couldn't be said home: ${messageOf(error)}`;
+	}
 }
 
 /**
@@ -444,7 +486,9 @@ export type TakenSaid = Required<
 >;
 
 /** An archive as `said` names one, with a time, or nothing where it reads as none. */
-function archiveIn(said: unknown): (ArchiveSaid & { at: string }) | undefined {
+export function archiveIn(
+	said: unknown,
+): (ArchiveSaid & { at: string }) | undefined {
 	if (!isRecord(said)) return undefined;
 	const { file, bytes, sha256, at } = said;
 	return typeof file === "string" &&

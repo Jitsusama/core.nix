@@ -90,6 +90,17 @@ type ArrivalHome =
 			 */
 			readonly scratch?: ArrivalRecord["scratch"];
 			/**
+			 * The machine it came from, and the archive its scratch came
+			 * in, by name, bytes and SHA-256, once that was held against
+			 * the scratch laid here and taken away (scratch-taken.ts): the
+			 * machine it left holds its own copy of that archive against
+			 * these before it lets go of the scratch it kept
+			 * (settle-scratch.ts). Neither is said by a harness from
+			 * before, whose word lets nothing go there.
+			 */
+			readonly from?: string;
+			readonly scratchTaken?: ArrivalRecord["scratchTaken"];
+			/**
 			 * The trees its carry left on the machine it came from, as its
 			 * done file named them: that machine alone holds what was
 			 * changed in one, and any commit of one that no remote holds.
@@ -181,7 +192,8 @@ export function sayArrivalHome(
 		| "treesLeft"
 		| "parent"
 		| "parentLaid"
-	>,
+	> &
+		Partial<Pick<ArrivalRecord, "from" | "scratchTaken">>,
 	lacking: readonly string[],
 	timed?: Timed,
 ): void {
@@ -210,6 +222,10 @@ export function sayArrivalHome(
 					...(arrival.scratchLate === undefined
 						? {}
 						: { scratchLate: arrival.scratchLate }),
+					...(arrival.from === undefined ? {} : { from: arrival.from }),
+					...(arrival.scratchTaken === undefined
+						? {}
+						: { scratchTaken: arrival.scratchTaken }),
 					...(arrival.treesLeft === undefined
 						? {}
 						: { treesLeft: arrival.treesLeft }),
@@ -221,6 +237,18 @@ export function sayArrivalHome(
 				}
 			: { ...leftOf(session, arrival, lacking), ...howLong },
 	);
+}
+
+/**
+ * The word in the outbox under `scratch` for `session`, as it stands,
+ * or nothing where none is read: for a writer that says more of the
+ * same arrival and must not write over a later one's word.
+ */
+export function wordHome(
+	scratch: string,
+	session: string,
+): Readonly<Record<string, unknown>> | undefined {
+	return recordIn(arrivalHomeOf(scratch, session));
 }
 
 /**

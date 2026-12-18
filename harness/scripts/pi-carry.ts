@@ -9,7 +9,7 @@
  *       [--by <address>|node@<machine> --why <reason>]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
- *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
+ *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts left [--session <id>]
@@ -176,6 +176,7 @@ import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledHere } from "../lib/internal/carry/settle-here.ts";
+import { landedAsked } from "../lib/internal/carry/settle-scratch-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -237,6 +238,7 @@ const asked = (() => {
 				from: { type: "string" },
 				session: { type: "string" },
 				tree: { type: "string" },
+				landed: { type: "boolean" },
 				by: { type: "string" },
 				why: { type: "string" },
 				say: { type: "string", multiple: true },
@@ -246,7 +248,7 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, ...values } = asked.values;
+const { say: saying, landed, ...values } = asked.values;
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -254,6 +256,8 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
+// First, so no other verb runs with a flag it never read.
+await landedAsked(positionals, values, landed, process.pid);
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
@@ -706,6 +710,7 @@ if (arriving) {
 				session,
 				{
 					...ended,
+					from,
 					...here.laid(),
 					...(unlaid === undefined ? {} : { unlaid }),
 					...(copied.length === 0 ? {} : { copied }),

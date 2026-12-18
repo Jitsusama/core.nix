@@ -203,7 +203,10 @@ for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
-is another),
+is another, `settle-scratch.ts` for what the scratch a session left
+still holds, let go once its landing says it holds all of it, and
+`settle-scratch-here.ts` for that asking by this machine's own
+records),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),

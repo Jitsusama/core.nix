@@ -94,7 +94,22 @@ export interface Holding {
 	readonly bytes?: number;
 	/** {@link FLUSH} unless a test names its own. */
 	readonly flush?: Flush;
+	/**
+	 * For the machine a scratch left (settle-scratch.ts), which asks
+	 * what of the scratch the archive holds a copy of: told how each
+	 * file and folder the archive holds stands, and one that is gone
+	 * is then no lack, since what is gone needs no copy.
+	 */
+	readonly leftHere?: (entry: TarEntry, how: Stands) => void;
 }
+
+/**
+ * How what an entry names stands in the scratch: a folder as itself
+ * or gone; a file the same, newer where it differs and was written
+ * later, changed where it differs and wasn't, joined where an earlier
+ * entry stood as that very file, or gone.
+ */
+export type Stands = "same" | "newer" | "changed" | "joined" | "gone";
 
 /** An archive held against its scratch, each file it holds standing there. */
 export interface Held {
@@ -205,11 +220,7 @@ function ownFolder(folder: string, known: Map<string, boolean>): boolean {
  * wasn't, joined where an earlier entry stood as that very file, or
  * gone. A file that stands is flushed to the disk.
  */
-function standingAs(
-	looked: Looked,
-	entry: TarEntry,
-	body: Body,
-): "same" | "newer" | "changed" | "joined" | "gone" {
+function standingAs(looked: Looked, entry: TarEntry, body: Body): Stands {
 	const { top, folders } = looked;
 	const names = entry.path.split("/");
 	if (names.some((name) => name === "" || name === "." || name === "..")) {
@@ -320,8 +331,10 @@ function heldAgainst(
 		if (at + entry.size > size) return { why: "it ends inside a file" };
 		const how = standingAs(looked, entry, { fd, at, size: entry.size });
 		at += entry.size + paddingAfter(entry.size);
+		holding.leftHere?.(entry, how);
 		if (how === "newer") newer.push(entry.path);
 		if (how === "same" || how === "newer") continue;
+		if (how === "gone" && holding.leftHere !== undefined) continue;
 		lacking[how].count += 1;
 		lacking[how].first ??= entry.path;
 	}
