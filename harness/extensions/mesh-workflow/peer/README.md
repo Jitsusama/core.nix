@@ -100,7 +100,11 @@ add a level every import then names.
 - `carry-tells.ts`: how what a carry says reaches the session, as
   a note in its own conversation before that is carried.
 - `refusal-kept.ts`: how a session keeps an ordered carry it
-  refused, in its log at once and, idle, in its conversation.
+  refused, in its log at once and, idle, in its conversation. One
+  refused for a background command starts the idle session's turn,
+  once for the job in an hour, saying how a wait is said so a
+  carry takes it: only the session knows whether the command just
+  waits.
 - `order-stands.ts`: how an ordered carry that says how long it
   stands is kept through its refusal, looked at again at each tick
   of the looks' clock, and let go at its time or once withdrawn.

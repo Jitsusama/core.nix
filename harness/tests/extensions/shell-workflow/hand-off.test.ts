@@ -732,3 +732,43 @@ describe("what decides whether a command moves", () => {
 		expect((await running).content[0]).toEqual({ type: "text", text: "a b" });
 	});
 });
+
+describe("a command that moves and holds its session where it runs", () => {
+	/** What a command sent to the background is answered. */
+	const answered = async (command: string) => {
+		const { bus } = recordingHost();
+		const result = await runOrHandOff({
+			command,
+			session: SESSION,
+			background: true,
+			nested: false,
+			signal: undefined,
+			onUpdate: undefined,
+			bus,
+			run: controllable().run,
+		});
+		return result.content[0]?.type === "text" ? result.content[0].text : "";
+	};
+
+	it("is told so where it sleeps and is read as no wait, after how to stop it", async () => {
+		const text = await answered(
+			'python3 -c "import time; time.sleep(3600); print(1)"',
+		);
+
+		expect(text).toMatch(
+			/never kill its shell by hand[^\n]*\nWhile it runs, this session can't be carried to another machine/,
+		);
+		expect(text).toContain("`sleep SECONDS; echo WORD`");
+	});
+
+	it.each([
+		"sleep 3600; echo due",
+		"while ! grep -q rc= build.log; do sleep 10; done",
+		"cargo build --release",
+	])(
+		"is told nothing as a wait, or as work that sleeps nowhere: %s",
+		async (command) => {
+			expect(await answered(command)).not.toContain("can't be carried");
+		},
+	);
+});

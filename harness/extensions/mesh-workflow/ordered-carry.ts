@@ -290,8 +290,8 @@ export interface OrderedCarryHost {
 	readonly leave?: (ends: readonly LeftEnd[]) => (() => void) | undefined;
 	/** Say in its presence how an order stands, or that none does (presence-carry.ts). */
 	readonly stands?: (carry: CarrySaid | undefined) => void;
-	/** Write words into the conversation, carried with it, starting no turn. */
-	readonly note?: (text: string) => void | Promise<void>;
+	/** Write words into the conversation, carried with it; a turn starts on them only where `asks`. */
+	readonly note?: (text: string, asks?: boolean) => void | Promise<void>;
 	/** Keep a refusal in the session's log at once, whatever its run does. */
 	readonly kept?: (refusal: RefusalKept) => void;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */

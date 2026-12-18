@@ -21,14 +21,17 @@ export const CARRY_NOTE = "mesh-carry-note";
 /**
  * Writes a carry's note where `pi` talks: idle, pi logs it at once; in
  * a run it is written only once that run's turn ends, so nothing that
- * must be kept whatever the run does goes by it.
+ * must be kept whatever the run does goes by it. It starts no turn
+ * but where `asks`: a refusal only its session can end, which an idle
+ * one would else read when its next turn came by itself
+ * (refusal-kept.ts).
  */
 export const carryNoteBy =
 	(pi: Pick<ExtensionAPI, "sendMessage">) =>
-	(text: string): void =>
+	(text: string, asks = false): void =>
 		pi.sendMessage(
 			{ customType: CARRY_NOTE, content: text, display: true },
-			{ triggerTurn: false },
+			{ triggerTurn: asks },
 		);
 
 /**

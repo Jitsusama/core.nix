@@ -140,7 +140,14 @@ doing only when it is the easy thing:
   it, so any form outside it still claims: a backslash, a `#`, a
   `${`, a `[[` test, a function, a blank but space or tab, a
   counter loop's `n=$((n+1))`, or a value given to a name in
-  capitals of more than one letter. One known only by a label cut
+  capitals of more than one letter. A command that sleeps and still
+  claims is told so as it goes to the background, with why and how
+  a wait is said
+  ([`held-sleep.ts`](../../../lib/internal/priority/held-sleep.ts)),
+  since only its session knows whether waiting is all it does: on
+  18 December a wake written as `python3 -c "... time.sleep(...)"`
+  and a poll whose pattern held `\|` each kept an idle session on a
+  machine being emptied. One known only by a label cut
   short claims too, unless its jobs' keeper took it up as work
   any machine runs again (`waits` on `jobs:taken-up:v1`), as a
   timer a carry left is: that only waits, whatever its label

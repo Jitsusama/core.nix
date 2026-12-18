@@ -16,6 +16,18 @@
  * again each minute (modules/mycelium/empties/a-machine.sh), so the
  * same carry refused for the same why is kept again only after
  * {@link REFUSAL_KEPT_AGAIN_MS}.
+ *
+ * A refusal for a background command is the one a session can end
+ * itself, and only it knows whether to: on 18 December 2026 an idle
+ * session stayed on a machine being emptied for `python3 -c "...
+ * time.sleep(...)"`, its wake at a clock time, which nothing here
+ * reads as a wait, and left only when another session asked it to
+ * stop the command. A note starts no turn, so an idle session read
+ * its refusal when its wait ended, hours on. Such a refusal is so
+ * put to the session as a turn ({@link RefusalKeeper.note}), once for
+ * a job within {@link REFUSAL_KEPT_AGAIN_MS} whichever machine the
+ * carries name: it says how a wait is said so a carry takes it, and
+ * asks nothing where the command is work.
  */
 
 import { automatedText } from "../../../lib/internal/automated.ts";
@@ -47,10 +59,28 @@ export interface RefusalKeeper {
 	/** Whether a carry is taking the conversation, which keeps nothing more. */
 	readonly taken: () => boolean;
 	readonly kept?: ((refusal: RefusalKept) => void) | undefined;
-	readonly note?: ((text: string) => void | Promise<void>) | undefined;
+	/** Writes words into the conversation, and starts a turn on them where `asks`. */
+	readonly note?:
+		| ((text: string, asks?: boolean) => void | Promise<void>)
+		| undefined;
 	/** Says on screen what couldn't be kept. */
 	readonly say: (text: string) => void;
 	readonly now: () => number;
+}
+
+/** The background job a refusal's why says holds the session, by its id. */
+const HELD_BY_JOB = /\bheavy on background (j\d+)\b/;
+
+/**
+ * What a session refused for the background job `jobId` is told it
+ * can do, where waiting is all the job does.
+ */
+function freeingSaid(jobId: string): string {
+	return [
+		`If ${jobId} only waits (a sleep to a time, a poll of a file), this session can free itself: stop it with the jobs tool, and start it again as \`sleep SECONDS; echo WORD\` for a time, which follows the session to the machine it lands on, or as a loop of \`grep\`, \`test\` and \`sleep\` for a file, which a carry stops, saying so where the session lands.`,
+		"The carry is ordered again within minutes and goes then.",
+		`If ${jobId} is work, leave it: the carry goes once it ends. Nothing else is asked, and no answer is owed.`,
+	].join(" ");
 }
 
 /**
@@ -64,6 +94,8 @@ export function refusalKeeping(
 	let last:
 		| { readonly carry: string; readonly why: string; readonly at: number }
 		| undefined;
+	// When each job was last put to the session as a turn.
+	const asked = new Map<string, number>();
 	return async (carry, to, raw) => {
 		try {
 			if (host.taken()) return;
@@ -79,11 +111,19 @@ export function refusalKeeping(
 			host.kept?.({ to: carryWords(to), why, at: new Date(at).toISOString() });
 			last = { carry, why, at };
 			if (!host.idle()) return;
+			const refused = `This session refused ${carry}: ${why}. Nothing was carried; it stays here, working.`;
+			const jobId = HELD_BY_JOB.exec(why)?.[1];
+			const before = jobId === undefined ? undefined : asked.get(jobId);
+			const asks =
+				jobId !== undefined &&
+				(before === undefined || at - before >= REFUSAL_KEPT_AGAIN_MS);
+			if (asks) asked.set(jobId, at);
 			await host.note?.(
 				automatedText(
 					"a carry was refused",
-					`This session refused ${carry}: ${why}. Nothing was carried; it stays here, working.`,
+					jobId === undefined ? refused : `${refused} ${freeingSaid(jobId)}`,
 				),
+				asks,
 			);
 		} catch (error) {
 			host.say(
