@@ -117,7 +117,7 @@ async fn asked_at(hears: &mut Hears, fence: &str) -> (u64, Value) {
 /// a unit holds, and each unit of `shut` as open to no cell held as
 /// strictly as it was asked for.
 async fn answer(answering: &mut WriteHalf<DuplexStream>, ask: u64, lines: &[Value], shut: &[&str]) {
-    let sensed = json!({"RoomSensed": {"lines": lines, "count": lines.len(), "shut": shut}});
+    let sensed = json!({"MachineSensed": {"lines": lines, "count": lines.len(), "shut": shut}});
     let line = format!("{}\n", json!({"ask": ask, "reply": {"Ok": sensed}}));
     let wrote = answering.write_all(line.as_bytes()).await;
     wrote.expect("the link answers");
