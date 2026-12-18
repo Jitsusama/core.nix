@@ -64,21 +64,24 @@ to=$(($(date -u -d "$today" +%s) / 86400))
 first=$(($(date -u -d "${today%-*}-01" +%s) / 86400))
 
 # The stand-in watch's answer to one connection: the tally the report
-# asked for, summed half a minute ago, whose total holds more than its
-# one budget of the realm's paid, beside a plan of the person's own
-# that paid nothing, and every ask kept. It then reads on until the
-# asker is done, as the watch does.
+# asked for, summed half a minute ago, naming the machine's first
+# budget of the realm's beside a plan that paid nothing and, while
+# the file `mine` stands, a key of the person's own that paid, and
+# every ask kept. It then reads on until the asker is done, as the
+# watch does.
 cat >"$work/answers" <<EOF
 #!$BASH
 read -r ask
 echo "\$ask" >>"$work/asks"
 case \$(jq -r '.report' <<<"\$ask") in
-today/budget) total=412.99 paid=400.5 from=$to ;;
-this-month/budget) total=3051.5 paid=3039.25 from=$first ;;
+today/budget) total=412.99 paid=400.5 mine=12.49 from=$to ;;
+this-month/budget) total=3051.5 paid=3039.25 mine=12.25 from=$first ;;
 *) total="" ;;
 esac
 if [ -n "\$total" ]; then
-	names="[[\"planted\",0,false,0],[\"${budgets[0]}\",\$paid,false,0]]"
+	[ -e "$work/mine" ] || { total=\$paid mine=0; }
+	names="[[\"planted\",0,false,0],[\"${budgets[0]}\",\$paid,false,0]"
+	names="\$names,[\"mine\",\$mine,false,0]]"
 	echo "{\"id\":1,\"tally\":{\"at\":$((now - 30)).5,\"from\":\$from,\"to\":$to,\"total\":\$total," \
 		"\"names\":\$names}}"
 else
@@ -111,6 +114,7 @@ for _ in $(seq 100); do
 	sleep 0.1
 done
 [ -S "$folder/socket" ] || fail "the stand-in watch never listened"
+touch "$work/mine"
 
 asked "spend/$word"
 want="{\"unit\":\"spend/$word\",\"fields\":{\"today\":400,\"month\":3039}}"
@@ -131,7 +135,8 @@ asked "spend/$word/hyphae/HKFY60" "spend/$word"
 
 # The script the program runs, given a folder that shows the hypha to
 # be the realm's, says it, with the find, head, tr and awk the machine
-# packages for it.
+# packages for it, in a month the person's own key paid nothing in.
+rm "$work/mine"
 mkdir -p "$work/hyphae/QEST-20261218-HKFY60"
 printf '%s\n' --- "realm: $realm" --- >"$work/hyphae/QEST-20261218-HKFY60/README.md"
 ended=0

@@ -20,7 +20,7 @@
 # The figures are spend-watch's own (../../spend-watch), read by
 # spend-counts (spend-counts.sh): the account's from what the watch's
 # last pass summed, asked on its socket, as what the budgets this
-# machine declares as money not the person's own paid, and a hypha's
+# machine declares as an employer's or a team's paid, and a hypha's
 # from the `questsOver` of the collection it
 # writes, the sessions on that hypha with the runs they started, read
 # only once the tally of today, asked first, stands: a pass writes its
@@ -38,15 +38,16 @@
 # their hyphae apart. A cell of this realm is told this realm's spend
 # and nothing of the other. So the account is said as the dollars of
 # each budget `jitsusama.spend-watch.budgets` declares with a `whose`
-# other than `own`, and of no other: one declared the person's own
-# is left out, and so is one a session's log names that nothing
+# of `employer` or `team`, and of no other: one declared the person's
+# own is left out, and so is one a session's log names that nothing
 # here declares, nobody having said whose it is, which makes the
 # count a floor where such a budget paid for the realm's work. Whose
 # a budget is comes from this machine's declaration and never from
 # what the running watch says, so a watch of any build is read alike.
 # A machine that declares no such budget, as one that declares none
 # at all, has its account unsaid, which the reader's program says
-# each round. And a hypha is said only where the folder
+# each round, and its hyphae too in any month anything was paid in.
+# And a hypha is said only where the folder
 # the watch reads the realm's hyphae from
 # (`jitsusama.spend-watch.paths.hyphae`) holds one by that id whose
 # README says the realm the reader's node is of, so neither that a
@@ -63,7 +64,9 @@
 # it: a session of the person's own realm that draws on a budget
 # declared the employer's is in the count, as the employer's bill
 # holds it, and on a machine whose own realm is the person's the
-# account said is still what those budgets paid.
+# account said is still what those budgets paid. The watch gives a
+# turn whose log names no budget to the default one, so where that is
+# the employer's such a turn of any session is in the count too.
 #
 # A sense of `spend/WORD` is of everything beneath it too, as every
 # sense is: a cell that senses the account is told a hypha's count
@@ -111,10 +114,14 @@ let
     ];
     text = builtins.readFile ./spend-counts.sh;
   };
-  # The budgets the machine declares as money not the person's own,
-  # whose dollars are the realm's to be told.
+  # The budgets the machine declares as an employer's or a team's
+  # money, whose dollars are the realm's to be told. They are named by
+  # what they are, so a kind of money the watch comes to know later is
+  # told to no cell until it is taken here.
   ours = lib.attrNames (
-    lib.filterAttrs (_: budget: budget.whose != "own") (config.jitsusama.spend-watch.budgets or { })
+    lib.filterAttrs (_: budget: budget.whose == "employer" || budget.whose == "team") (
+      config.jitsusama.spend-watch.budgets or { }
+    )
   );
   # The folder the watch reads the realm's hyphae from, which is where
   # the harness of a session in the machine's own realm keeps them. An
@@ -180,9 +187,10 @@ in
       and since the month's first day, cut down to a whole number, and
       nothing else. The account's are what the watch's last pass
       summed for each budget `jitsusama.spend-watch.budgets` declares
-      with a `whose` other than `"own"`, and for no other: a budget
-      a session's log names that isn't declared there is left out, so
-      the count is a floor where one paid; a hypha's are a floor, the
+      with a `whose` of `"employer"` or `"team"`, and for no other: a
+      budget a session's log names that isn't declared there is left
+      out, so the count is under where one paid, and a turn whose log
+      names no budget is the default one's; a hypha's are a floor, the
       watch's figure for the sessions on that hypha whose logs it
       reads, with nothing of a ramus under it, and 0 for a hypha it
       names nothing of. A hypha is said only where
@@ -196,9 +204,10 @@ in
       `spend-watch`, where the reader says each round that it read
       nothing. None by default, and with none nothing is said or read.
 
-      An account that declares no budget other than the person's own,
-      as one that declares none, has its account unsaid, and a hypha
-      from before a harness marked its realm is unsaid.
+      An account that declares no budget of an employer's or a team's,
+      as one that declares none, has its account unsaid, and its
+      hyphae too in any month anything was paid in. A hypha from
+      before a harness marked its realm is unsaid.
 
       Every reading is of what the account has spent, so a unit
       `senses` opens is a reading granted to the cells it opens it to; nothing

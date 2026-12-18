@@ -30,6 +30,8 @@
 # having said whose it is. So the count is a floor where a budget
 # nobody declared paid for the realm's work, and with no BUDGET the
 # account is unsaid, the machine declaring no money as the realm's.
+# A total may hold dollars no budget is named for; they are nobody's
+# here, and count as another budget's.
 # Each ask is one connection, closed once answered and given three
 # seconds from outside, two of them for the answer, as the watch's own
 # command line asks (../../spend-watch/src/cli/cut.rs), and an answer
@@ -59,18 +61,26 @@
 # that line where it judges what leaves a machine
 # (../../../mycelium/src/node/document/front.rs): in the README's
 # first mebibyte, the space around the word and at each line's end
-# left off, and nothing shown by a README that holds a NUL. A harness
+# left off, and nothing shown by a README that holds a NUL or is a
+# link. One difference is kept: the node shows nothing of front
+# matter that is no UTF-8, and this reads its bytes. A harness
 # keeps each realm's hyphae in a folder of that realm's own and marks
 # each with its realm, so an id with no such folder, or one whose
 # README says no realm, another or more than one, is counted under no
 # tag, and a tag with no id so shown is unsaid: neither that such a
-# hypha is nor what it cost is told a cell of this realm.
+# hypha is nor what it cost is told a cell of this realm. The mark is
+# proof against nothing that can write in HYPHAE: whoever lays a
+# folder there by another hypha's id, with a README of its own, is
+# told that hypha's figure in a month only the realm's budgets paid
+# in. A cell in no fence can ask the watch as much itself; a machine
+# that opens spend to others trusts what writes in that folder.
 #
 # Nor is a hypha's figure cut by budget: the watch names a hypha with
 # every dollar its sessions spent, the person's own among them
 # (../../spend-watch/AGENTS.md). So no hypha is said in a month whose
 # tally holds a cent of a budget that isn't named in BUDGET, since any
-# hypha's figure might then hold it.
+# hypha's figure might then hold it. With no BUDGET that is every
+# month anything was paid in.
 #
 # The file says nothing of when it was written or which day it is of,
 # and the watch writes it again only when its text differs, so its own
@@ -80,7 +90,12 @@
 # first, and where it stands, summed within eleven minutes over
 # today, the file read after it is that pass's or a later one's. It is
 # taken then only where it isn't a watch on hold's and says how far
-# back it names.
+# back it names. A later one's is the gap this leaves: a round that
+# falls between a pass writing its file and answering with its
+# tallies reads the next pass's figures under this pass's tallies, so
+# the first cent another budget pays in a month can sit in a hypha's
+# count for that one round. Closing it needs the file to say which
+# pass wrote it, which is the watch's to add.
 #
 # What can't be read is unsaid, never said as it last stood. With
 # nothing said it ends 69 where the watch gave no answer, and 75 where
@@ -199,7 +214,8 @@ fi
 
 # What the watch's last pass summed for the report $1, whose days are
 # $2 to $3: the whole dollars the realm's budgets paid, then `ours`
-# where no other budget paid a cent and `others` where one did. `away`
+# where no other budget paid a cent and `others` where one did, or
+# where the total holds a cent no budget is named for. `away`
 # where the watch gave no answer, `old` where it told no tally that
 # stands, and `names` where that tally's budgets can't be read: a name
 # that is no word, dollars that are no count, or more of them than the
@@ -234,7 +250,9 @@ tally() {
 		    | ([.names[] | select(.[0] as $name | all($budgets[]; . != $name)) | .[1]] | sum)
 		      as $others
 		    | if $ours + $others <= $total + 0.01 then
-		        "\($ours + 1e-9 | floor) \(if $others >= 0.005 then "others" else "ours" end)"
+		        (if $others >= 0.005 or $total - $ours >= 0.005 then "others" else "ours" end)
+		          as $whose
+		        | "\($ours + 1e-9 | floor) \($whose)"
 		      else "names" end
 		  else "names" end
 	' <<<"$answer" 2>/dev/null) || dollars=""
@@ -296,7 +314,7 @@ elif [ -n "$tags" ]; then
 		find -H "$hyphae_at" -mindepth 1 -maxdepth 1 -type d -name "*-$tag" 2>/dev/null || true
 	done <<<"$tags" | sort | while IFS= read -r at; do
 		id=${at##*/}
-		[[ $id =~ ^[A-Z]+-[0-9]{8}-[A-Z0-9]{1,32}$ ]] || continue
+		[[ $id =~ ^[A-Z]+-[0-9]{8}-[A-Z0-9]{1,32}$ && ! -L $at/README.md ]] || continue
 		says=$(head -c 1048576 "$at/README.md" 2>/dev/null | tr '\0' '\1' | awk '
 			/\001/ { nul = 1 }
 			{ line = $0; sub(/[ \t\r]+$/, "", line) }
@@ -311,14 +329,18 @@ elif [ -n "$tags" ]; then
 		fi
 	done) || shown=""
 	# The wanted tags a shown id ends with; the rest are unsaid for good.
-	ours=$(while IFS= read -r tag; do
+	ours=""
+	theirs=""
+	while IFS= read -r tag; do
 		if grep -q -- "-$tag\$" <<<"$shown"; then
-			printf '%s\n' "$tag"
+			ours+=$tag$'\n'
+		else
+			theirs+=" $tag"
 		fi
-	done <<<"$tags")
-	hidden=$(($(wc -l <<<"$tags") - $(grep -c . <<<"$ours" || true)))
-	[ "$hidden" -eq 0 ] ||
-		echo "spend-counts: $hidden hyphae are unsaid: not shown to be the realm's here" >&2
+	done <<<"$tags"
+	ours=${ours%$'\n'}
+	[ -z "$theirs" ] ||
+		echo "spend-counts: unsaid, not shown to be the realm's in $hyphae_at:$theirs" >&2
 	lines=""
 	hyphae=0
 	if [ -n "$ours" ]; then

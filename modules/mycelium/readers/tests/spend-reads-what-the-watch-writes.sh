@@ -73,18 +73,23 @@ writes src/report/cuts.rs 'pub from: i64,'
 writes src/report/cuts.rs 'pub to: i64,'
 writes src/report/cuts.rs 'pub total: f64,'
 
-# A tally's budgets: each name with its dollars second. Whose a budget
-# is, the reader takes from the watch's own option, by the word the
-# watch declares the person's own with.
+# A tally's budgets: each name with its dollars second, the name
+# being the one the machine declares the budget under. Whose a budget
+# is, the reader takes from the watch's own option, by the two words
+# the watch has for money that isn't the person's own, so a third the
+# watch gains is told to no cell until it is named here.
 reads '(.names | type) == "array"'
 reads "any(\$budgets[]; . == \$name)) | .[1]] | sum)"
 writes src/report/cuts.rs 'pub names: Vec<(String, f64, bool, i64)>,'
-grep -qF 'budget.whose != "own"' "$reader" ||
-	fail "the reader no longer leaves out the budgets declared the person's own"
+writes src/report/cuts.rs 'Cut::Budget => piece.budget.to_string(),'
+grep -qF '_: budget: budget.whose == "employer" || budget.whose == "team"' "$reader" ||
+	fail "the reader no longer takes only the budgets declared an employer's or a team's"
 grep -qF 'config.jitsusama.spend-watch.budgets or { }' "$reader" ||
 	fail "the reader no longer takes whose a budget is from the watch's option"
 writes home.nix 'whose = lib.mkOption {'
 writes home.nix '"own"'
+writes home.nix '"employer"'
+writes home.nix '"team"'
 
 # The folder the watch reads the realm's hyphae from, by the option the
 # reader's program is given it from.

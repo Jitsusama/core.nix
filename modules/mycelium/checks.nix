@@ -1374,7 +1374,8 @@ onLinux {
   # realm's, read as the node's judge of what leaves reads that line,
   # a hypha so shown that the watch names nothing of said 0, only
   # where both tallies stand, today's asked first, in a month no other
-  # budget paid a cent in; what is unsaid for good, the account given
+  # budget paid a cent in and no total holds one that no budget is
+  # named for; what is unsaid for good, the account given
   # no budget, a hypha not shown and every hypha in such a month, is
   # no failure to read; a tally older than a pass
   # stands or of other days, and a collection on hold or holding no
@@ -1386,7 +1387,7 @@ onLinux {
   # socat the machine packages and no program of this check's, and
   # to being given the folder the machine's watch reads hyphae from,
   # the realm its node is of and the budgets the machine declares as
-  # other than the person's own, in which the script reads with the
+  # an employer's or a team's, in which the script reads with the
   # find and awk the machine packages
   # (readers/tests/spend-reads-the-watch.sh). And each key, report and
   # bound the script reads by name, and the order of a pass it leans
@@ -1404,8 +1405,8 @@ onLinux {
         reader = toString spendReading.systemd.user.services.sense-reader-spend.Service.ExecStart;
         hyphae = toString spendReading.jitsusama.spend-watch.paths.hyphae;
         inherit (spendReading.jitsusama.mycelium) realm;
-        # The budgets spendReading declares as other than the person's
-        # own, as the program is to be given them.
+        # The budgets spendReading declares as an employer's or a
+        # team's, as the program is to be given them.
         budgets = "proxy token";
       }
       ''

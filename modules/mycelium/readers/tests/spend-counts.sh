@@ -127,6 +127,7 @@ collection() {
 			"QEST-20261218-FRONT0": spans(5; 5),
 			"QEST-20261218-BENEAT": spans(5; 5),
 			"QEST-20261218-LINKED": spans(5; 5),
+			"QEST-20261218-LINKRD": spans(5; 5),
 			"QEST-20261218-NULLED": spans(5; 5),
 			"QEST-20261218-SPACED": spans(5; 5),
 			"QEST-20261218-ENDED1": spans(5; 5),
@@ -295,8 +296,9 @@ holds 69 "" "a hypha of a watch that isn't there, whatever it wrote"
 # says none, one that says it below the front matter alone or with
 # none opened, one whose front matter never closes, one with no README,
 # one kept a folder further down, as another realm's are, one that is
-# a link to a hypha of the realm's, one whose README holds a NUL and
-# one with no folder. And ones the node's reading of that line shows:
+# a link to a hypha of the realm's, one whose README is a link to
+# such a hypha's, one whose README holds a NUL and one with no folder.
+# And ones the node's reading of that line shows:
 # with space at a line's end and around the word, with lines ended as
 # another system ends them, and with front matter closing past 8 kB.
 for id in QEST-20261218-HKFY60 HYPH-20261218-HKFY60 QEST-20261218-FF8F14 QEST-20261218-ZZZZZZ \
@@ -317,6 +319,8 @@ printf '%s\n' --- "realm: harbour" >"$hyphae/QEST-20261218-OPEN01/README.md"
 mkdir -p "$hyphae/QEST-20261218-FRONT0"
 printf '%s\n' "# Planted Words" "realm: harbour" --- >"$hyphae/QEST-20261218-FRONT0/README.md"
 ln -s QEST-20261218-HKFY60 "$hyphae/QEST-20261218-LINKED"
+mkdir -p "$hyphae/QEST-20261218-LINKRD"
+ln -s ../QEST-20261218-HKFY60/README.md "$hyphae/QEST-20261218-LINKRD/README.md"
 hypha QEST-20261218-NULLED "realm: harbour"
 printf 'planted\0words\n' >>"$hyphae/QEST-20261218-NULLED/README.md"
 mkdir -p "$hyphae/QEST-20261218-SPACED" "$hyphae/QEST-20261218-ENDED1"
@@ -374,10 +378,38 @@ tally today/budget 412.99 30 "$to" "$to" \
 	'{"names":[["proxy",412.98,false,0],["stray",0.01,false,0]]}'
 asked "$ours"
 holds 0 "" "a hypha on a day a budget nobody declared paid a cent"
-tally today/budget 412.99 30 "$to" "$to" \
+tally today/budget 412.984 30 "$to" "$to" \
 	'{"names":[["proxy",412.98,false,0],["mine",0.004,false,0]]}'
 asked "$ours"
 holds 0 "$hypha" "a hypha on a day the person's own budget paid under a cent"
+# A cent another budget is named with hides them though the total,
+# within what a sum of dollars may be off by, has no room for it.
+tally today/budget 412.984 30 "$to" "$to" \
+	'{"names":[["proxy",412.98,false,0],["mine",0.012,false,0]]}'
+asked "$ours"
+holds 0 "" "a hypha on a day another budget's cent is over the total"
+# Dollars of a total that no budget is named for are nobody's here,
+# so they hide every hypha as another budget's would, and the account
+# is what the realm's budgets are named with.
+tally today/budget 412.99 30 "$to" "$to" '{"names":[["proxy",400,false,0]]}'
+asked "$ours" spend/kestrel
+holds 0 '{"unit":"spend/kestrel","fields":{"today":400,"month":3051}}' \
+	"a hypha on a day whose total holds dollars no budget is named for"
+tallies
+# Given no budget, every budget is another's: a hypha is said only in
+# a month nothing was paid in, and the account never.
+given=("${budgets[@]}")
+budgets=()
+asked "$ours"
+holds 0 "" "a hypha of a machine that declares no budget of the realm's"
+[[ $calls == "$day"$'\n'"$month" ]] || fail "given no budget, for a hypha it asked: $calls"
+[[ $why == *"no hypha is said this month"* && $why != *"declares no budget"* ]] ||
+	fail "a hypha given no budget was unsaid as another thing: $why"
+tally today/budget 0 30 "$to" "$to"
+tally this-month/budget 0 30 "$first" "$to"
+asked "$ours" spend/kestrel
+holds 0 "$hypha" "a hypha given no budget in a month nothing was paid in"
+budgets=("${given[@]}")
 tallies
 
 # A hypha the realm's folder doesn't show to be the realm's is unsaid
@@ -385,12 +417,12 @@ tallies
 # others said: no failure to read, so the program ends as one that
 # read all it could, and says why by that cause alone.
 for tag in OTHER1 TWICE1 QUOTE1 NOTED1 UNSAID BELOW1 OPEN01 FRONT0 BARE01 BENEAT LINKED \
-	NULLED NOFOLD NEVER1; do
+	LINKRD NULLED NOFOLD NEVER1; do
 	asked "spend/kestrel/hyphae/$tag" "$ours"
 	holds 0 "$hypha" "a hypha not shown to be the realm's, $tag"
 	asked "spend/kestrel/hyphae/$tag"
 	holds 0 "" "a hypha not shown to be the realm's alone, $tag"
-	[[ $why == "spend-counts: 1 hyphae are unsaid: not shown to be the realm's here" ]] ||
+	[[ $why == "spend-counts: unsaid, not shown to be the realm's in $hyphae: $tag" ]] ||
 		fail "a hypha of no realm shown was unsaid as another thing: $why"
 done
 # One is shown as mycelium's node reads the line: with space at a
