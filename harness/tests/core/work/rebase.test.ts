@@ -216,6 +216,29 @@ describe("refusing to replay", () => {
 		).toBe(false);
 	});
 
+	it("refuses where git says what the base holds and not what the commits write", async () => {
+		const { exec, calls } = fakeExec([
+			...onTopic,
+			{ when: ["status", "--porcelain"], stdout: "?? .tmp/\0" },
+			{ when: ["merge-base", "--is-ancestor"], code: 1 },
+			{ when: ["ls-tree"], stdout: "" },
+			{ when: ["log", "--name-only"], code: 128, stderr: "fatal: bad object" },
+			{ when: ["rebase", "main"], code: 0 },
+		]);
+
+		const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
+
+		expect(outcome).toEqual({
+			kind: "refused",
+			reason:
+				"This tree has 1 untracked path, and git didn't say whether the replay would write there (fatal: bad object). Record it, or move it out of the tree, then rebase again.",
+		});
+		expect(
+			calls.some((call) => call.args.includes("rebase")),
+			"git was asked to replay",
+		).toBe(false);
+	});
+
 	it("never asks git to set aside or remove what is untracked", async () => {
 		const { exec, calls } = fakeExec([
 			...onTopic,

@@ -28,6 +28,15 @@
  * Nothing here moves, stashes or removes a file. Where git won't say what
  * the replay writes, the replay is refused as every untracked path once
  * was.
+ *
+ * A file git ignores is not untracked to git, and was never read here:
+ * git's status leaves it out, and git writes over one where the base or a
+ * commit holds its path, as it always has.
+ *
+ * Every path is asked after as the name it is, from the repository's top,
+ * which is where git's status names it from: a name opening with a colon
+ * or holding a star is no pattern here, and a tree path below the top
+ * reads the same paths.
  */
 
 import { count, verb } from "../../ui/count.ts";
@@ -132,8 +141,10 @@ async function heldByBase(
 		const said = await exec("git", [
 			"-C",
 			treePath,
+			"--literal-pathspecs",
 			"ls-tree",
 			"-z",
+			"--full-tree",
 			ontoAt,
 			"--",
 			...asked,
@@ -170,7 +181,9 @@ async function heldByBase(
  * applies, by path, naming the first such commit, or git's answer where
  * it gave none. Only the top folder of each path is asked after, so the
  * commits' other files aren't read out; a commit that only removes a
- * path is left out, and so is a merge, which a replay drops.
+ * path is left out, and so is a merge, which a replay drops. The whole
+ * history is asked for, since git otherwise follows one side of a merge
+ * the paths read the same across, and a replay applies both sides.
  */
 async function writtenByReplay(
 	exec: Exec,
@@ -182,9 +195,9 @@ async function writtenByReplay(
 	const said = await exec("git", [
 		"-C",
 		treePath,
-		"--literal-pathspecs",
 		"log",
 		"--reverse",
+		"--full-history",
 		"--no-merges",
 		"--no-renames",
 		"--diff-filter=d",
@@ -193,7 +206,7 @@ async function writtenByReplay(
 		"-z",
 		`${from}..HEAD`,
 		"--",
-		...tops,
+		...tops.map((top) => `:(top,literal)${top}`),
 	]);
 	if (said.code !== 0) return said;
 	const why = new Map<string, string>();

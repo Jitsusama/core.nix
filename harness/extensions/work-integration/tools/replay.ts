@@ -140,7 +140,7 @@ export async function replay(
 					outcome,
 					[
 						...cutLines(outcome, named(outcome.onto)),
-						...leftLines(outcome),
+						...leftLines(outcome, "halted"),
 						...stale,
 					],
 				),
@@ -211,14 +211,17 @@ function cutLines(
 /**
  * What a replay says, in one line, of the untracked paths it went ahead
  * past: how many it left where they are. Nothing where the tree held none.
+ * A halt says the count and not why: git may have stopped at a path
+ * the judge didn't foresee, and a line saying the replay writes nowhere
+ * near them would then deny the halt's own cause.
  */
-function leftLines(replay: LeftAlone): string[] {
+function leftLines(replay: LeftAlone, halted?: "halted"): string[] {
 	const left = replay.untracked ?? 0;
 	if (left === 0) return [];
+	const stayed = `   ${count(left, "untracked path")} ${verb(left, "was left where it is", "were left where they are")}`;
+	if (halted) return [`${stayed}.`];
 	const them = verb(left, "it", "them");
-	return [
-		`   ${count(left, "untracked path")} ${verb(left, "was left where it is", "were left where they are")}: the replay writes nothing at, under or over ${them}.`,
-	];
+	return [`${stayed}: the replay writes nothing at, under or over ${them}.`];
 }
 
 /**

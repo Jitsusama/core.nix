@@ -42,11 +42,27 @@ function write(path: string, text: string) {
 	writeFileSync(join(repo, path), text);
 }
 
-/** Write a file and commit it, on whatever branch is checked out. */
-async function commit(path: string, text: string, subject: string) {
-	write(path, text);
-	await git(repo, "add", path);
+/**
+ * Write files and commit them, on whatever branch is checked out. Added
+ * by the names they are, since one here opens with a colon.
+ */
+async function commit(paths: string | string[], text: string, subject: string) {
+	for (const path of [paths].flat()) {
+		write(path, text);
+		await git(repo, "--literal-pathspecs", "add", path);
+	}
 	await git(repo, "commit", "-q", "-m", subject);
+}
+
+/** Take files out of git in a commit, leaving each in the tree, untracked. */
+async function untrack(...paths: string[]) {
+	await git(repo, "--literal-pathspecs", "rm", "-q", "--cached", ...paths);
+	await git(repo, "commit", "-q", "-m", "out of git");
+}
+
+/** The short id of the commit checked out. */
+async function short(): Promise<string> {
+	return (await git(repo, "rev-parse", "--short", "HEAD")).trim();
 }
 
 /** Commit a file on the base, and come back to topic. */
@@ -113,11 +129,20 @@ describe("a replay past what is untracked", () => {
 		);
 	});
 
-	it("takes a name git would read as a pattern for the name it is", async () => {
-		await onBase("notes.txt", "the base's\n");
-		write("*.txt", "untracked\n");
+	it("goes ahead past a path the replayed commits only remove", async () => {
+		// Gone from the base too, so nothing the replay does writes there.
+		await git(repo, "checkout", "-q", "base");
+		await git(repo, "rm", "-q", "README.md");
+		await git(repo, "commit", "-q", "-m", "base drops the readme");
+		await git(repo, "checkout", "-q", "topic");
+		await git(repo, "rm", "-q", "README.md");
+		await git(repo, "commit", "-q", "-m", "topic drops the readme");
+		write("README.md", "untracked now\n");
 
 		expect(await replay()).toMatchObject({ kind: "replayed", untracked: 1 });
+		expect(readFileSync(join(repo, "README.md"), "utf8")).toBe(
+			"untracked now\n",
+		);
 	});
 });
 
@@ -159,6 +184,21 @@ describe("a replay refused over a tracked change", () => {
 
 		expect(await refusal()).toContain("\n\nR  mine.txt -> ours.txt\n\n");
 	});
+
+	it("names twenty of many, and counts the rest", async () => {
+		for (let nth = 10; nth < 32; nth += 1) {
+			write(`new-${nth}.txt`, "staged\n");
+		}
+		await git(repo, "add", ".");
+
+		const reason = await refusal();
+
+		expect(reason).toContain("changes to 22 tracked files");
+		expect(reason).toContain(
+			"\nA  new-29.txt\nand 2 more\n\nRecord them, then rebase again.",
+		);
+		expect(reason).not.toContain("new-30.txt");
+	});
 });
 
 describe("a replay refused over an untracked path it would write", () => {
@@ -189,9 +229,8 @@ describe("a replay refused over an untracked path it would write", () => {
 		// Committed, then taken out of git and left in the tree: replaying
 		// the first commit writes the file the tree holds untracked.
 		await commit("notes.txt", "committed\n", "notes");
-		const wrote = (await git(repo, "rev-parse", "--short", "HEAD")).trim();
-		await git(repo, "rm", "-q", "--cached", "notes.txt");
-		await git(repo, "commit", "-q", "-m", "notes out of git");
+		const wrote = await short();
+		await untrack("notes.txt");
 
 		expect(await refusedOver("notes.txt", "committed\n")).toBe(
 			`This tree has 1 untracked path in the way of the replay, which would write there:\n\n?? notes.txt: commit ${wrote} writes it\n\n${ONE_WAY}`,
@@ -209,9 +248,8 @@ describe("a replay refused over an untracked path it would write", () => {
 
 	it("names a folder a replayed commit writes under", async () => {
 		await commit(".tmp/kept.txt", "committed\n", "kept");
-		const wrote = (await git(repo, "rev-parse", "--short", "HEAD")).trim();
-		await git(repo, "rm", "-q", "--cached", ".tmp/kept.txt");
-		await git(repo, "commit", "-q", "-m", "kept out of git");
+		const wrote = await short();
+		await untrack(".tmp/kept.txt");
 
 		expect(await refusedOver(".tmp/kept.txt", "committed\n")).toContain(
 			`\n\n?? .tmp/: commit ${wrote} writes .tmp/kept.txt, under it\n\n`,
@@ -237,6 +275,45 @@ describe("a replay refused over an untracked path it would write", () => {
 		);
 		expect(await head(), "the branch moved").toBe(before);
 		expect(readFileSync(join(repo, "logs/run.log"), "utf8")).toBe("a log\n");
+	});
+
+	it("names for each the first commit that writes it, of several writing several", async () => {
+		await commit("logs/kept.txt", "tracked\n", "logs");
+		await commit(["logs/a.txt", "logs/z.txt"], "first\n", "a and z");
+		const first = await short();
+		await commit(["logs/a.txt", "logs/b.txt"], "second\n", "a again, and b");
+		const second = await short();
+		await untrack("logs/a.txt", "logs/b.txt");
+
+		expect(await refusedOver("logs/b.txt", "second\n")).toBe(
+			`This tree has 2 untracked paths in the way of the replay, which would write there:\n\n?? logs/a.txt: commit ${first} writes it\n?? logs/b.txt: commit ${second} writes it\n\n${SEVERAL_WAY}`,
+		);
+	});
+
+	it("names one a replayed commit writes a file over", async () => {
+		await commit("data", "a file\n", "data is a file");
+		const wrote = await short();
+		await git(repo, "rm", "-q", "data");
+		await commit("data/kept.txt", "tracked\n", "data is a folder");
+		write("data/run.log", "a log\n");
+
+		expect(await refusedOver("data/run.log", "a log\n")).toContain(
+			`\n\n?? data/run.log: commit ${wrote} writes data, over it\n\n`,
+		);
+	});
+
+	it("takes a name git would read as a pattern's mark for the name it is", async () => {
+		// Read as a pattern, `:odd.txt` asks after `odd.txt`, which nothing
+		// holds, and the path would be judged clear.
+		await onBase(":odd.txt", "the base's\n");
+		await commit(":mine.txt", "committed\n", "mine, oddly named");
+		const wrote = await short();
+		await untrack(":mine.txt");
+		write(":odd.txt", "untracked\n");
+
+		expect(await refusedOver(":odd.txt", "untracked\n")).toBe(
+			`This tree has 2 untracked paths in the way of the replay, which would write there:\n\n?? :mine.txt: commit ${wrote} writes it\n?? :odd.txt: the base holds it\n\n${SEVERAL_WAY}`,
+		);
 	});
 
 	it("names every one in the way, and none that isn't", async () => {

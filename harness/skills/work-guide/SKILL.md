@@ -233,7 +233,8 @@ them. One is in the way only where the base holds something at
 it, under it or as a file over it, or a commit being replayed
 writes there: that one is refused by name, to be recorded or
 moved out of the tree. Nothing untracked is ever moved or
-removed for you.
+removed for you. A file git ignores is another matter: git
+writes over one where the base or a commit holds its path.
 
 ### When It Halts
 

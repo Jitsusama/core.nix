@@ -130,9 +130,14 @@ under it or as a file over it, or a commit to be replayed writes
 there. That one is refused before anything moves, naming the path,
 what writes there and the step: record it, or move it out of the
 tree. Nothing untracked is moved, stashed or removed, and where git
-won't say what the replay writes the rebase is refused. `restack`
-and `sync` never read this check: git's own replay refuses a
-tracked change there, in its own words.
+won't say what the replay writes the rebase is refused. A file git
+ignores is not untracked to git and is not read here: git writes
+over one where the base or a replayed commit holds its path, as it
+always has, so a folder git ignores is no safe place for a file
+worth keeping. A replay that halts says only how many untracked
+paths it left, since git may have stopped at one the check didn't
+foresee. `restack` and `sync` never read this check: git's own
+replay refuses a tracked change there, in its own words.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays

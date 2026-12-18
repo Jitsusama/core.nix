@@ -169,6 +169,10 @@ describe("rebase", () => {
 			await git(path, "commit", "-q", "-m", words);
 		}
 		await git(path, "checkout", "-q", "topic");
+		// A halt counts the untracked paths left, and says nothing of why:
+		// git may have stopped at one the judge didn't foresee.
+		mkdirSync(join(path, ".tmp"));
+		writeFileSync(join(path, ".tmp", "run.log"), "a test's log\n");
 
 		const halted = asCounted(
 			(await work({ action: "rebase", onto: "main" })).text,
@@ -181,6 +185,9 @@ describe("rebase", () => {
 		);
 		expect(haltOf(halted), halted.text).toContain(
 			`\n   ${GLYPH.dirty} notes.txt`,
+		);
+		expect(halted.text.split("\n")).toContain(
+			"   1 untracked path was left where it is.",
 		);
 		expect(painOf(halted), halted.text).toBeUndefined();
 		expect(haltOf(again), again.text).toBe(haltOf(halted));
