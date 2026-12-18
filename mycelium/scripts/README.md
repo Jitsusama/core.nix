@@ -444,9 +444,9 @@ Programs run beside the repository rather than built into the command:
   on, each test is said as `hung:`, the last line opens `Hung on
   main's code` with their names, which is the line the writers' gate
   keeps in its log, and the run ends 2 with nothing judged: a test
-  that never ends there has not failed there, so its writer bounds
-  what it waits for and what it stops as it ends. A test named so
-  that the head doesn't touch hangs at main too, and is said to
+  that never ends on main's code has not failed on it, so its writer
+  bounds what it waits for and what it stops as it ends. A test named
+  so that the head doesn't touch hangs on main too, and is said to
   whoever keeps main's merge rules. A signal that ends the check
   while cargo runs ends cargo's group with it. `RED_FIRST_BOUND`
   names a shorter bound, in seconds, for the cases. Not covered: a

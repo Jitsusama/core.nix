@@ -63,7 +63,7 @@ hung() {
     echo "FAIL ${why}: it exited ${got}, saying: ${said}" >&2
     failed=1
   fi
-  last "Hung on main's code: ${names}. ${how}, so the run was ended there" \
+  last "Hung on main's code: ${names}. ${how}, so the run was ended, its process group" \
     "${why}, and its last line names it"
   while read -r pid; do
     for tries in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 stays; do
@@ -139,7 +139,7 @@ if [[ ${tries} == never ]] || ((got != 143)); then
     "${tries}, and it exited ${got}, saying: ${said}" >&2
   failed=1
 fi
-said+=$'\n'"Hung on main's code: none. No bound was met, so the run was ended there"
+said+=$'\n'"Hung on main's code: none. No bound was met, so the run was ended, its process group"
 got=2
 hung none "No bound was met" "a check ended by a signal ends its cargo with it"
 

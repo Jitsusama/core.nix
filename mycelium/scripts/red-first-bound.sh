@@ -186,12 +186,12 @@ hung_ends() {
       why="Its test program had begun it and said nothing more for ${hung_after} seconds"
       ;;
   esac
-  echo "Hung on main's code: ${names}. ${why}, so the run was ended there, its process group" \
-    "with it, and nothing is judged: a test that never ends there has not failed there. A" \
-    "process a test started in a group of its own stays on this machine. Next: a test HEAD" \
-    "adds or changes is to end where it can't pass, so bound what it waits for and what it" \
-    "stops as it ends, and run this again; one HEAD doesn't touch hangs at main too, which" \
-    "is main's fault: say it to whoever keeps main's merge rules."
+  echo "Hung on main's code: ${names}. ${why}, so the run was ended, its process group with" \
+    "it, and nothing is judged: a test that never ends on main's code has not failed on it." \
+    "A process a test started in a group of its own stays on this machine. Next: a test" \
+    "HEAD adds or changes is to end where it can't pass, so bound what it waits for and" \
+    "what it stops as it ends, and run this again. A test HEAD doesn't touch hangs on main" \
+    "too, which is main's fault: say it to whoever keeps main's merge rules."
   exit 2
 }
 
