@@ -45,6 +45,22 @@ describe("reading a stray write", () => {
 		expect(report.channel).toBeUndefined();
 	});
 
+	// A harness built whole lays an extension's built files under its
+	// own folder for this: its entry, and each file built of several of
+	// its modules under `chunks/` there.
+	it.each([
+		"built/extensions/quest-workflow/index.js",
+		"built/extensions/quest-workflow/chunks/journal-Dx1a.js",
+	])("names an extension from its built file, %s", (file) => {
+		const report = reportOf({
+			kind: "console.warn",
+			text: "no journal",
+			stack: `    at journal (${HARNESS}/${file}:9:3)`,
+		});
+
+		expect(report.writer).toBe("quest-workflow");
+	});
+
 	it("strips colour and cuts a long line to fit a notice", () => {
 		const report = reportOf({
 			kind: "stderr",

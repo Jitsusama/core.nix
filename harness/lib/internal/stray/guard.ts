@@ -19,7 +19,6 @@
  * through as written, as does everything in print and RPC mode.
  */
 
-import { fileURLToPath } from "node:url";
 import { format } from "node:util";
 
 /** One write the guard kept off the screen. */
@@ -53,9 +52,6 @@ const METHODS = ["log", "info", "warn", "error", "debug", "trace"] as const;
 
 /** How many frames of the writer's stack are kept. */
 const STACK_FRAMES = 12;
-
-/** This module, whose frames sit on top of every stack it takes. */
-const SELF = fileURLToPath(import.meta.url);
 
 /**
  * Where a process keeps its guard: on the console it wraps, under a
@@ -96,7 +92,7 @@ export function guardOutput(
 	const installed: Guard = { handle };
 	held[GUARD] = installed;
 	let handling = false;
-	const hand = (kind: string, text: string): boolean => {
+	const hand = (kind: string, text: string, wrapper: Wrapper): boolean => {
 		if (!up()) return false;
 		// Something the handler did wrote again. Writing it to the screen
 		// is what the guard is for avoiding, and handing it back would
@@ -104,7 +100,7 @@ export function guardOutput(
 		if (handling) return true;
 		handling = true;
 		try {
-			installed.handle({ kind, text, stack: callerStack() });
+			installed.handle({ kind, text, stack: callerStack(wrapper) });
 		} catch {
 			// A handler that cannot keep a write must not turn a warning
 			// into a crash; the write is lost either way.
@@ -115,11 +111,12 @@ export function guardOutput(
 	};
 	for (const method of METHODS) {
 		const original = target.console[method];
-		target.console[method] = (...args: unknown[]) => {
-			if (!hand(`console.${method}`, format(...args))) {
+		const guarded = (...args: unknown[]): void => {
+			if (!hand(`console.${method}`, format(...args), guarded)) {
 				original.apply(target.console, args);
 			}
 		};
+		target.console[method] = guarded;
 	}
 	const stream = target.stderr;
 	const write = stream.write;
@@ -134,7 +131,7 @@ export function guardOutput(
 				: chunk instanceof Uint8Array
 					? Buffer.from(chunk).toString("utf8")
 					: String(chunk);
-		if (!hand("stderr", text)) {
+		if (!hand("stderr", text, guardedWrite)) {
 			return Reflect.apply(write, stream, [chunk, ...rest]);
 		}
 		const done = rest.find((arg) => typeof arg === "function");
@@ -143,9 +140,27 @@ export function guardOutput(
 	} as NodeJS.WriteStream["write"];
 }
 
-/** The frames above the guard's own: who made the write. */
-function callerStack(): string {
-	const frames = (new Error("who wrote").stack ?? "").split("\n").slice(1);
-	const outside = frames.filter((frame) => !frame.includes(SELF));
-	return outside.slice(0, STACK_FRAMES).join("\n");
+/** A function the guard put in a writer's way, which the writer called. */
+type Wrapper = (...given: never[]) => unknown;
+
+/**
+ * The frames above the guard's own: who made the write.
+ *
+ * The stack is cut at `wrapper`, the guard's function the writer
+ * called, so what is left is the writer's whatever file each frame
+ * names. Telling the guard's frames by this module's path kept them
+ * all in a harness built whole, where its code lies in a file many
+ * modules share: they sat on top of every stack, where the writer is
+ * read from, and took three of the frames a stack is given.
+ */
+function callerStack(wrapper: Wrapper): string {
+	const taken: { stack?: string } = {};
+	const limit = Error.stackTraceLimit;
+	Error.stackTraceLimit = STACK_FRAMES;
+	try {
+		Error.captureStackTrace(taken, wrapper);
+	} finally {
+		Error.stackTraceLimit = limit;
+	}
+	return (taken.stack ?? "").split("\n").slice(1).join("\n");
 }

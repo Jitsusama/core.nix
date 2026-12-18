@@ -24,5 +24,8 @@ ahead for it, on the pi a session of a machine that takes the harness as a
 path runs, by the `.sh` of its name here.
 `pi-windowed-loads-the-built-harness-as-its-source` holds, on that same
 pi, that the harness's extensions as its build built them register what
-their source registers, by the harness's own script
-(../harness-whole/built-registers-as-source.sh).
+their source registers and that neither load turns a file again, by the
+`.sh` of its name here, which runs the harness's own script
+(../harness-whole/built-registers-as-source.sh) once it has held that this
+pi's loader reads a manifest's `pi.sessionStateKeyed` and the harness's
+manifest says it, so the loads go the keyed way.

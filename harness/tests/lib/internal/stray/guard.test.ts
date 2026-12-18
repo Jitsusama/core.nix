@@ -56,6 +56,40 @@ describe("the stray output guard", () => {
 		expect(caught[0]?.stack).toContain("guard.test.ts");
 	});
 
+	// The guard's own frames are told from the writer's by what called
+	// what and never by a file's name: in a harness built whole the
+	// guard's code lies in a file many modules share, under another name
+	// than its source, and frames told by name stayed on top of every
+	// stack, where the writer is read from, and took three of the ten
+	// frames node gives a stack. Every frame kept is the writer's, and
+	// twelve of them are kept.
+	it.each([
+		["a console call", "console"],
+		["a write to standard error", "stderr"],
+	])("keeps of %s twelve frames, each the writer's", (_what, through) => {
+		const { target } = terminal();
+		const caught: StrayWrite[] = [];
+		guardOutput(
+			(kept) => caught.push(kept),
+			() => true,
+			target,
+		);
+		const writer = (deeper: number): void => {
+			if (deeper > 0) writer(deeper - 1);
+			else if (through === "console") target.console.warn("said");
+			else target.stderr.write("said");
+		};
+		const limit = Error.stackTraceLimit;
+
+		writer(13);
+
+		const frames = caught[0]?.stack.split("\n") ?? [];
+		expect(frames.map((frame) => /at (\S+)/.exec(frame)?.[1])).toEqual(
+			Array.from({ length: 12 }, () => "writer"),
+		);
+		expect(Error.stackTraceLimit).toBe(limit);
+	});
+
 	it("keeps a direct write to standard error off it, and calls its callback", async () => {
 		const { target, written } = terminal();
 		const caught: StrayWrite[] = [];

@@ -53,19 +53,47 @@ What holds it to the source:
   it is still made ahead. A module the host imports by its source path and
   an extension reaches is run twice in one process, once by node and once
   by pi's loader, as it was before the build.
+- **A built file lies where its source does.** An extension's entry is
+  `built/extensions/NAME/index.js`, and a file built of several modules
+  lies under `chunks/` in the folder that owns them all: an extension's
+  or a pack's own, or a top folder such as `lib`. Only one whose modules
+  have several owners lies under `built/chunks/`. So what reads whose
+  code a path is, a stray write's report and a start's profile, names an
+  extension from its built file as from its source.
 - **A map beside each built file,** `NAME.js.map`, naming the source by
   path and holding none of its text. No built file names its map, so
   nothing reads one at a start. A thrown trace and a profile's frame name
-  `built/chunks/NAME-HASH.js`; the map says the source line.
+  the built file, its line and its column; the source's line is read
+  from the map beside it with any reader of source maps, node's own
+  among them: `new (require("node:module").SourceMap)(JSON.parse(MAP))`
+  and its `findEntry(LINE - 1, COLUMN - 1)`.
 
 The build's own check loads what was built under pi's loader, which runs
 modules in its own order. `built-registers-as-source.sh` asks
 `registered.mjs` what the extensions pi finds register, of the built folder
 and of the same folder under the manifest its source has, and the two
 answers must be equal, by name and by count; the windowed build's checks
-run it again on the pi a session runs. And pi loads `exported-load.ts`, an
-extension that imports every exported name by the harness's name and holds
-each to the names its source hands on.
+run it again on the pi a session runs. Neither load may write a file to
+the loader's folder, so the source is held made ahead as well as what was
+built. And pi loads `exported-load.ts`, an extension that imports every
+exported name by the harness's name and holds each to the names its source
+hands on, each the kind of thing its source hands on, and then imports
+every built file by its path, so one an extension only reaches later is
+run before a session reaches it.
+
+What the harness's own files don't show of the bundler is held on a small
+harness, by `the-harness-bundler-builds-a-module-as-its-source`:
+`bundled-as-its-source.mjs` lays one whose modules ask where they are each
+way, has `bundled.mjs` build it, runs what was built beside its source
+under node, and has it refuse each thing it leaves unbuilt.
+
+One thing a built harness is not fit for: a pi that takes it as an install
+under `~/.local/share/pi-packages`. The fence lets a fenced pi's bash run
+only from the harness's `extensions/shell-workflow/index.ts` there
+(`harness/lib/internal/fence/installed-only.ts`), which a built harness
+read by its manifest no longer loads, so it would refuse every command.
+No machine takes a built harness that way: a cloud machine is handed its
+path and a laptop installs the source from git.
 
 ## Holding a Path to a Main
 
