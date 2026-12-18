@@ -6821,6 +6821,126 @@ onLinux {
         && !unread { nodeFrom = standIn "without"; }
       );
 
+  # A machine this one made says in its own table what this one's says,
+  # so its cells are open to the same, and a repository that builds such
+  # a machine writes its table from one read of this machine's rather
+  # than a copy kept by hand. What stays here is cut by the rule the node
+  # answers by: a row beneath a word that stays, at any depth, and that
+  # word in each shape that opens with it, a shape or a source left with
+  # no word going whole. A shape that opens with a kind holds no word to
+  # stay, and a word that only looks like one that stays is kept.
+  mycelium-says-what-a-made-machine-may-sense =
+    holds "mycelium-says-what-a-made-machine-may-sense"
+      "jitsusama.mycelium.madeSenses isn't the machine's three lists and sources as it says them where no word stays, says `sources` where the machine says none or every one is cut, keeps a row beneath a word that stays or that word in a shape, drops a row, a shape or a source no word that stays opens, or says `stays`."
+      (
+        let
+          threads = {
+            units = [
+              [
+                [
+                  "harbour"
+                  "quay"
+                ]
+                [ "channels" ]
+                "id"
+              ]
+              [
+                [ "harbour" ]
+                [ "mentions" ]
+                "id"
+              ]
+              [ [ "harbour-near" ] ]
+            ];
+            fields = {
+              latest = "stamp";
+              replies = "count";
+            };
+          };
+          lines = {
+            units = [
+              [
+                [ "kestrel" ]
+                "id"
+              ]
+            ];
+            fields.at = "time";
+          };
+          # A source whose units open with a kind, which no word of
+          # `stays` can name.
+          heads = {
+            units = [
+              [
+                "id"
+                [ "main" ]
+              ]
+            ];
+            fields.head = "hex";
+          };
+          senses = {
+            open = [
+              "threads/quay/channels"
+              "heads/library/main"
+            ];
+            fenced = [
+              "threads/harbour/mentions"
+              "threads/harbour-near"
+            ];
+            unfenced = [
+              "threads/harbour"
+              "threads/harbour/channels/C1"
+              "lines/kestrel"
+              "changes/forge.example"
+            ];
+            sources = { inherit threads lines heads; };
+          };
+          made = settings: (linux (both // settings)).jitsusama.mycelium.madeSenses;
+          plain = {
+            open = [ "changes/git.example/jsama" ];
+            fenced = [ ];
+            unfenced = [ ];
+          };
+        in
+        made { inherit senses; } == senses
+        && made { senses = plain; } == plain
+        &&
+          made {
+            inherit senses;
+            stays = {
+              threads = [ "harbour" ];
+              lines = [ "kestrel" ];
+            };
+          } == {
+            inherit (senses) open;
+            fenced = [ "threads/harbour-near" ];
+            unfenced = [ "changes/forge.example" ];
+            sources = {
+              threads = threads // {
+                units = [
+                  [
+                    [ "quay" ]
+                    [ "channels" ]
+                    "id"
+                  ]
+                  [ [ "harbour-near" ] ]
+                ];
+              };
+              inherit heads;
+            };
+          }
+        &&
+          made {
+            senses = {
+              open = [ "lines/kestrel" ];
+              sources = { inherit lines; };
+            };
+            stays.lines = [ "kestrel" ];
+          } == {
+            open = [ ];
+            fenced = [ ];
+            unfenced = [ ];
+          }
+      );
+
   # What reads each host's changes is the machine's to say, in a shape the
   # repositories built on core set, so the shape is held: a host names its
   # programs and may name a credential and how often it is read, a round is
