@@ -536,6 +536,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
         second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
+        second-copy-keep = script "second-copy-keep" ../../modules/second-copy/second-copy-keep.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };
