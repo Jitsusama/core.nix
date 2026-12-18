@@ -2303,7 +2303,32 @@ name.
   look asks every 4,096 lines whether the count is to stop and reads
   no further where it is. A list that stops
   reading under a count at rest ends the rest, and the count says
-  that and not that the lock let go. What ends a night's count ends one at rest within a second,
+  that and not that the lock let go.
+  A count rests too while the machine's work waits on its disks,
+  where the machine names a share to rest at
+  (`account.rests_while_stalled`, hundredths of the last minute, over
+  none and at most a hundred; `src/counting/stalls.rs`). A walk reads
+  folders as fast as the disk gives them, and on a quiet machine that
+  reading is most of what the kernel counts as all work kept waiting
+  on a disk: a walk of a cold disk of 13 million files waited on it
+  for seven tenths of its time. A machine that judges by that figure
+  whether it has room for more work, as one that runs builds for
+  others may at its door, would turn work away for a count alone. So
+  once a second at most the count reads the share of the last minute
+  that all work stood waiting (the `avg60` of the `full` line of
+  `/proc/pressure/io`), its own reading among it, and reads nothing
+  while that is at or past the machine's share, looking again each
+  second: alone it holds the figure about there, so a machine names a
+  share well under the one its door turns work away at, and beside
+  work that keeps the disks busy it stays out of the way. It says
+  that it rests, with both shares, again each hour it rests still,
+  and that it goes on. A lock is asked after first, and again each
+  second through such a rest. A kernel that keeps no such word, a
+  Mac's among them, rests no count, which is said once as a warning,
+  and so is a word that stops reading under a rest. Known and left: a
+  count beside work that keeps the disks past the share for its
+  whole span ends at the span unfinished.
+  What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
   in mind, its disk's lock and the lock its machine names
   (`account.reads_lock`), and the seconds it says it took hold the

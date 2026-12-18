@@ -27,6 +27,10 @@ BIN = "/run/current-system/sw/bin"
 MIB = 1 << 20
 # How long a count of two small disks may take, or a unit to start or end.
 SOON = timedelta(minutes=3)
+# The kernel's word of work kept waiting on a disk, and what it says where all work waited
+# for the whole of the last minute, which is the share the machine rests at.
+WAITED = "/proc/pressure/io"
+ALL_OF_IT = "full avg10=0.00 avg60=100.00 avg300=0.00 total=1"
 
 
 def state(machine: BaseMachine, what: str) -> str:
@@ -161,3 +165,30 @@ def test_a_count_with_no_lock_held_counts_both_disks_anew(laid_out: BaseMachine)
     assert all(new > old for new, old in zip(after, before, strict=True)), f"{before} {after}"
     work = named(walked, "work in hand")
     assert 4 * MIB <= work["own"] < 5 * MIB, f"with what the work came to hold: {work}"
+
+
+def said_since(machine: BaseMachine, words: str, after: str) -> None:
+    """Wait until the unit says `words` past the cursor `after`."""
+    said = f"journalctl -u {UNIT} --after-cursor='{after}' --grep '{words}'"
+    machine.wait_until_succeeds(said, timeout=SOON)
+
+
+@pytest.mark.usefixtures("rested")
+def test_a_count_rests_while_all_work_waits_on_a_disk_and_goes_on_once_less_does(
+    laid_out: BaseMachine,
+) -> None:
+    """Where the kernel says all work waited the last minute through, a count rests until less."""
+    last = cursor(laid_out.succeed(f"journalctl -u {UNIT} -n 1 --show-cursor"))
+    laid_out.succeed(f"echo '{ALL_OF_IT}' > /run/waited && mount --bind /run/waited {WAITED}")
+    laid_out.succeed(f"systemctl start --no-block {UNIT}")
+    said_since(laid_out, "a count rests where it is while the machine.s work waits on", last)
+    assert state(laid_out, "ActiveState") == "activating", "a count at rest ended"
+    # The kernel's own word again, which on a machine this quiet is far under all of a minute.
+    laid_out.succeed(f"umount {WAITED}")
+    said_since(laid_out, "goes on from where it rested, its disks keeping less work waiting", last)
+    ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" != activating'
+    laid_out.wait_until_succeeds(ended, timeout=SOON)
+    said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
+    assert state(laid_out, "Result") == "success", f"the count's unit failed: {said}"
+    # Of every count the machine made: the kernel's own word read as a count reads it.
+    laid_out.fail(f"journalctl -u {UNIT} --grep 'work kept waiting on its disks.*read'")

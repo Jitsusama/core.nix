@@ -38,8 +38,9 @@ nixpkgs.lib.nixosSystem {
         };
         boot.loader.grub.device = "nodev";
         # Each night it counts where its root disk's bytes are, the store
-        # apart, and rests while the system switches: such a machine runs
-        # no guard, since nothing on it is its own to clear.
+        # apart, and rests while the system switches, and while its work
+        # waited on its disks for a twentieth of the last minute: such a
+        # machine runs no guard, since nothing on it is its own to clear.
         jitsusama.disk-guard.settings.account = {
           classes."Nix store" = {
             roots = [ "/nix/store" ];
@@ -48,6 +49,7 @@ nixpkgs.lib.nixosSystem {
             for = "the system, and what its sessions build";
           };
           rests_while_locked = [ "/run/nixos/switch-to-configuration.lock" ];
+          rests_while_stalled = 5;
         };
         system.stateVersion = "26.05";
       }

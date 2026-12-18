@@ -967,6 +967,16 @@ pub struct Counting {
     /// that.
     #[serde(default)]
     pub rests_while_locked: Vec<PathBuf>,
+    /// The share of the last minute, in hundredths, that all the
+    /// machine's work stood waiting on a disk at or past which a
+    /// count reads nothing, by the kernel's own word
+    /// (`/proc/pressure/io`, on Linux): a count alone on a quiet
+    /// machine is most of that share itself, so it holds the figure
+    /// about there, for a machine that judges by it whether it has
+    /// room for more work. Over none and at most a hundred; a count
+    /// rests for no stall unless its machine names one.
+    #[serde(default)]
+    pub rests_while_stalled: Option<f64>,
     /// Whether a disk that keeps no trees a count can read, as any
     /// that isn't Btrfs, is counted by night too, by a walk of each
     /// class's roots on it. Off unless its machine asks: a walk lists
@@ -1036,6 +1046,7 @@ impl Default for Counting {
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
             rests_while_locked: Vec::new(),
+            rests_while_stalled: None,
             walks: false,
             chunks_short: None,
         }
@@ -1249,6 +1260,12 @@ impl Config {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
             }
+        }
+        // No share of a minute is none of it, less, or more than all
+        // of it: at none a count would rest for ever.
+        let stalled = rendered.account.rests_while_stalled;
+        if stalled.is_some_and(|share| share.is_nan() || share <= 0.0 || share > 100.0) {
+            return Err("account.rests_while_stalled is not over 0 and at most 100".to_owned());
         }
         plain_classes(&rendered.account)?;
         crate::pain::told(rendered.pain.as_ref(), rendered.scope)?;

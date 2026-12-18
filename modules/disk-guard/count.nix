@@ -8,10 +8,11 @@
 #
 # The classes are the machine's to say, in jitsusama.disk-guard.settings
 # as a machine that runs the guard says them (system.nix), with the files
-# a count rests for, `account.rests_while_locked`. A machine takes this or
-# nixos.nix, never both: the guard counts by night itself, and a machine
-# that took both would have its store collected, which the assertion
-# below refuses.
+# a count rests for, `account.rests_while_locked`, and the share of its
+# work kept waiting on disks it rests at, `account.rests_while_stalled`.
+# A machine takes this or nixos.nix, never both: the guard counts by
+# night itself, and a machine that took both would have its store
+# collected, which the assertion below refuses.
 {
   config,
   lib,

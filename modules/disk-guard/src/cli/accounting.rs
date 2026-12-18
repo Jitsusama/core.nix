@@ -4,7 +4,7 @@
 
 use super::{Env, failed};
 use crate::accounting::{Account, Class};
-use crate::counting::rests::Rests;
+use crate::counting::stalls::{BothRests, RestsFor};
 use crate::swap::Peaks;
 use crate::units::{float, shown as size};
 use serde_json::{Value, json};
@@ -216,7 +216,8 @@ fn counted(
     let real = resolved(path)?;
     let listing = env.processes.join("locks");
     let says = |line: &str| say!("{line}");
-    let rests = Rests::through(&account.rests_while_locked, &listing, &says);
+    let named = RestsFor::of(account);
+    let rests = BothRests::through(&named, &listing, &says);
     let stop = || rests.stops(&|| false);
     crate::counting::of_any_kind(&real, &account.classes, &swaps, &env.system_state, &stop)
 }
