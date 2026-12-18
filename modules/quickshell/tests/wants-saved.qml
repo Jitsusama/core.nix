@@ -24,8 +24,8 @@ QtObject {
     // and its session is owed one telling of it from the record on disk,
     // so a shell that stops before the telling still owes it (DM2UB0's
     // terms, 2026-12-18). The record says whether it was told through
-    // every reading and every visit; one kept before any was told says
-    // nothing of it and is owed none. A session parked or listed no more
+    // every reading and every pass over what stands; one kept before any
+    // was told says nothing of it and is owed none. A session parked or listed no more
     // is not told until it is awake. The journal says each step of one
     // ask, quoting what its session's record handed it.
     function savedIsOwedItsTelling(expect) {
@@ -51,10 +51,11 @@ QtObject {
                 WantsSaved.savedAt(told, "SKIFF", "another")],
             [[{ address: "SKIFF", known: other.known }], at, at + 1000, 0]);
         const read = WantsLeft.read(JSON.stringify(told), at + 2000);
-        const been = WantsLeft.visited(told, "SKIFF",
-            { key: "want:agents:SKIFF", kind: "want", address: "SKIFF", also: [] }, at + 3000);
-        expect("whether each was told is kept through a reading of the file and a visit",
-            [WantsSaved.owed(read), WantsSaved.owed(been)],
+        const stood = WantsLeft.standing(told, { SKIFF: Object.assign({ key: "want:agents:SKIFF",
+            kind: "want", address: "SKIFF", also: [other] }, first) });
+        expect("whether each was told is kept through a reading of the file and a pass over "
+            + "what its session asks still",
+            [WantsSaved.owed(read), WantsSaved.owed(stood)],
             [[{ address: "SKIFF", known: other.known }],
                 [{ address: "SKIFF", known: other.known }]]);
         const back = WantsSaved.without(told, "SKIFF", first.known);
@@ -77,14 +78,6 @@ QtObject {
                 WantsSaved.gone(two, ""), WantsSaved.gone("", two)],
             ["REEF approval\nSKIFF question", ["REEF approval"],
                 ["REEF approval", "SKIFF question"], []]);
-        const half = 12 * 3600000;
-        expect("one back says why: he has been to its session, it was raised twelve hours "
-            + "on, or what it asks changed",
-            [WantsSaved.backWhy({ at: at, visited: true }, at + half, half),
-                WantsSaved.backWhy({ at: at, visited: false }, at + half, half),
-                WantsSaved.backWhy({ at: at, visited: false }, at + half - 1, half),
-                WantsSaved.backWhy({ at: 0, visited: false }, at + half, half)],
-            ["visited", "aged", "changed", "changed"]);
         const one = { address: "SK\"IFF", since: first.since, at: at };
         const of = 'launcher: an ask of "SK\\"IFF" raised at "2026-12-18T07:00:00Z" ';
         expect("the journal says an ask saved, with how many stand in Later, quoting its "
@@ -98,18 +91,19 @@ QtObject {
                 "its session took no telling, so it is owed one still"]
                 .map(how => `${of}saved for later: ${how}`));
         expect("and its leaving Later, by his bringing it back, his u, the daemon keeping "
-            + "no more, or its session asking it no more",
-            ["back", "undone", "full", ""].map(why => WantsSaved.leftSaid(one, why, 2)),
+            + "no more, his clearing it there, or its session asking it no more",
+            ["back", "undone", "full", "cleared", ""]
+                .map(why => WantsSaved.leftSaid(one, why, 2)),
             ["brought back by him", "undone", "the agents daemon saving it no longer",
-                "its session asks it no more"]
+                "cleared there", "its session asks it no more"]
                 .map(why => `${of}left Later, ${why}; asks standing in Later: 2`));
-        expect("and its coming back to what needs him, by why",
-            ["changed", "visited", "aged"].map(why => WantsSaved.backSaid(one, why)),
-            ["asking something new", "he has been to its session since",
-                "raised again twelve hours on"].map(why => 'launcher: an ask of "SK\\"IFF" '
-                + `saved for later at "2026-12-18T07:05:00.000Z" is back, ${why}`));
+        // Only what it asks being new brings it back: neither his having
+        // been to its session nor the clock does, so it says no other why.
+        expect("and its coming back to what needs him, asking something new",
+            WantsSaved.backSaid(one), 'launcher: an ask of "SK\\"IFF" '
+                + 'saved for later at "2026-12-18T07:05:00.000Z" is back, asking something new');
         expect("one the daemon alone held saved says no time for when",
-            WantsSaved.backSaid({ address: "SKIFF", since: first.since, at: 0 }, "changed"),
+            WantsSaved.backSaid({ address: "SKIFF", since: first.since, at: 0 }),
             'launcher: an ask of "SKIFF" saved for later at "" is back, asking something new');
     }
 

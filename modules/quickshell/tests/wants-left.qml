@@ -22,8 +22,9 @@ QtObject {
     // however it writes its address and however often it raises it anew:
     // pi stamps a new beginning each time a session ends a turn wanting
     // him again, and what he took out of what needs him "stays gone"
-    // (Joel, 2026-12-06). Once he has been to the session, the ask that
-    // stood then is the one put off, and the next needs him.
+    // (Joel, 2026-12-06). Neither the clock nor his having been to its
+    // session brings it back: only what it asks being new does
+    // (putOffIsShownByTheDaemonsSum).
     function putOffHolds(expect) {
         const ask = (known, wants, since) => ({ known: known, wants: wants, since: since });
         const first = ask("SKIFF approval 2026-12-06T21:00:00Z", "approval",
@@ -38,25 +39,24 @@ QtObject {
         expect("an ask put off is held by its session's address in capitals, with its kind "
             + "and when he put it off",
             leftOff,
-            { SKIFF: { known: first.known, kind: "approval", visited: false, at: putAt,
-                mark: "", whole: "" } });
+            { SKIFF: { known: first.known, kind: "approval", at: putAt, mark: "", whole: "" } });
         const raisedAt = since => ask(`SKIFF approval ${since}`, "approval", since);
-        expect("the same ask stays put off, and one of its kind raised anew, however often, "
-            + "within twelve hours of his putting it off; one raised after needs him, as one "
-            + "saying no time does, and is let go",
+        expect("the same ask stays put off, and one of its kind raised anew, however often "
+            + "and however long after he put it off, as one saying no time does: no clock "
+            + "brings it back",
             [WantsLeft.isLeft(leftOff, "Skiff", first), WantsLeft.isLeft(leftOff, "SKIFF", again),
                 WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:09:59Z")),
                 WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
                 WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("")),
                 WantsLeft.standing(leftOff, { SKIFF: raisedAt("2026-12-07T09:10:00Z") })],
-            [true, true, true, false, false, {}]);
+            [true, true, true, true, true, leftOff]);
         // Which ask he put off one is held to be, by that ask's name:
         // the bell's line for an ask put off is counted by it, a few
         // names an ask (WantRaisings.js's wantHushed).
         expect("an ask held to be one he put off says which, by that one's name, and one "
             + "held to be none says none",
             [WantsLeft.leftAs(leftOff, "Skiff", first), WantsLeft.leftAs(leftOff, "SKIFF", again),
-                WantsLeft.leftAs(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
+                WantsLeft.leftAs(leftOff, "SKIFF", other),
                 WantsLeft.leftAs({}, "SKIFF", first), WantsLeft.leftAs(undefined, "SKIFF", first)],
             [first.known, first.known, "", "", ""]);
         const kindless = WantsLeft.left({}, "REEF", ask("REEF 1", "", first.since), putAt);
@@ -75,59 +75,47 @@ QtObject {
             [leftOff, leftOff, leftOff]);
         expect("and is let go once the session asks something of another kind",
             WantsLeft.standing(leftOff, { SKIFF: other }), {});
-        const been = WantsLeft.visited(leftOff, "skiff", again);
-        expect("once he has been to its session, the ask standing then is the one put off",
-            been,
-            { SKIFF: { known: again.known, kind: "approval", visited: true, at: putAt } });
-        expect("so what stood stays out, and the next it raises needs him, of its kind or not",
+        // One kept while being at its session counted says whether he
+        // had been there, which nothing reads: been to, it was kept by
+        // a name alone, with no mark, and is held to that name still.
+        const been = { SKIFF: { known: again.known, kind: "approval", visited: true,
+            at: putAt } };
+        expect("one kept as been to, by its name with no mark, is held to that name alone "
+            + "and read without what it said of his being there",
             [WantsLeft.isLeft(been, "SKIFF", again), WantsLeft.isLeft(been, "SKIFF", first),
-                WantsLeft.isLeft(been, "SKIFF", other), WantsLeft.standing(been, { SKIFF: first })],
-            [true, false, false, {}]);
-        expect("been to with nothing standing, or with another kind, it keeps the name put off",
-            [WantsLeft.visited(leftOff, "SKIFF", undefined).SKIFF,
-                WantsLeft.visited(leftOff, "SKIFF", other).SKIFF.known],
-            [{ known: first.known, kind: "approval", visited: true, at: putAt }, first.known]);
-        const until = Date.parse("2026-12-06T21:30:00Z");
-        expect("where he was there until a time, an ask begun after is none he saw",
-            [WantsLeft.visited(leftOff, "SKIFF", again, until).SKIFF.known,
-                WantsLeft.visited(leftOff, "SKIFF", first, until).SKIFF.known,
-                WantsLeft.visited(leftOff, "SKIFF", again, until + 3600000).SKIFF.known],
-            [first.known, first.known, again.known]);
-        expect("a second visit, or one to a session with none put off, changes nothing",
-            [WantsLeft.visited(been, "SKIFF", first) === been,
-                WantsLeft.visited(leftOff, "BUOY", first) === leftOff], [true, true]);
-        expect("only those not been to are looked for",
-            [WantsLeft.unvisited(leftOff), WantsLeft.unvisited(been)], [["SKIFF"], []]);
-        const twice = WantsLeft.left(WantsLeft.left(been, "BUOY", ask("b", "x", ""), putAt),
-            "SKIFF", first, putAt);
-        expect("put off again, a session's ask takes its last place, not been to, beside the "
-            + "one he had been to, which goes once its session asks it no longer",
-            [Object.keys(twice), twice.SKIFF.map(one => [one.known, one.visited]),
-                WantsLeft.standing(twice, { SKIFF: first }).SKIFF.known],
-            [["BUOY", "SKIFF"], [[again.known, true], [first.known, false]], first.known]);
+                WantsLeft.read(JSON.stringify(been)),
+                WantsLeft.read(JSON.stringify({ SKIFF: Object.assign({ visited: false },
+                    leftOff.SKIFF) }))],
+            [true, false, { SKIFF: { known: again.known, kind: "approval", at: putAt } },
+                leftOff]);
+        const twice = WantsLeft.left(WantsLeft.left(leftOff, "BUOY", ask("b", "x", ""), putAt),
+            "SKIFF", again, putAt);
+        expect("another put off of its session's takes the last place beside it",
+            [Object.keys(twice), twice.SKIFF.map(one => one.known)],
+            [["BUOY", "SKIFF"], [first.known, again.known]]);
         // One kept before kinds were: a name alone.
         const bare = { SKIFF: first.known };
         expect("one kept as a name alone is held to that name, as it was",
             [WantsLeft.isLeft(bare, "SKIFF", first), WantsLeft.isLeft(bare, "SKIFF", again),
-                WantsLeft.standing(bare, { SKIFF: again }), WantsLeft.unvisited(bare)],
-            [true, false, {}, []]);
+                WantsLeft.standing(bare, { SKIFF: again })],
+            [true, false, {}]);
         expect("its file is read back as it was written, in either shape",
-            [leftOff, bare, been].map(kept => WantsLeft.read(JSON.stringify(kept))),
-            [leftOff, bare, been]);
+            [leftOff, bare].map(kept => WantsLeft.read(JSON.stringify(kept))),
+            [leftOff, bare]);
         expect("and a file that isn't one, or holds other than asks, gives none",
             [WantsLeft.read("{"), WantsLeft.read("[1]"), WantsLeft.read("null"),
                 WantsLeft.read("{\"SKIFF\":7,\"BUOY\":\"\",\"REEF\":{\"kind\":\"x\"}}")],
             [{}, {}, {}, {}]);
-        // What the file holds is anyone's to write: one saying no plain
-        // "not been to" is held to its name alone, and one saying no time
-        // was put off too long ago to stand for another.
+        // What the file holds is anyone's to write: one saying neither
+        // a mark nor a sum says nothing it could be weighed by, and is
+        // held to its name alone.
         const loose = WantsLeft.read(JSON.stringify({ SKIFF: { known: "x", kind: "approval" },
-            BUOY: { known: "y", kind: "approval", visited: false } }));
+            BUOY: { known: "y", kind: "approval", at: "soon" } }));
         expect("an entry saying less than a whole one is read the way that hides least",
             [loose, WantsLeft.isLeft(loose, "SKIFF", first), WantsLeft.isLeft(loose, "BUOY", first),
                 WantsLeft.isLeft(loose, "BUOY", ask("y", "approval", ""))],
-            [{ SKIFF: { known: "x", kind: "approval", visited: true, at: 0 },
-                BUOY: { known: "y", kind: "approval", visited: false, at: 0 } },
+            [{ SKIFF: { known: "x", kind: "approval", at: 0 },
+                BUOY: { known: "y", kind: "approval", at: 0 } },
             false, false, true]);
     }
 
@@ -160,7 +148,7 @@ QtObject {
             + "a sum and none of its words",
             [Object.keys(leftOff.SKIFF), /^[0-9a-f]{16}$/u.test(leftOff.SKIFF.mark),
                 JSON.stringify(leftOff).includes("tide")],
-            [["known", "kind", "visited", "at", "mark", "whole"], true, false]);
+            [["known", "kind", "at", "mark", "whole"], true, false]);
         expect("the same ask raised anew stays put off, and one of its kind that says other "
             + "things, offers other answers under the same words, or says other words over "
             + "the same answers, is a new ask and is let go",
@@ -170,9 +158,11 @@ QtObject {
                 WantsLeft.standing(leftOff, { SKIFF: again }),
                 WantsLeft.standing(leftOff, { SKIFF: next })],
             [true, false, false, false, leftOff, {}]);
-        // What a session says as its turn ends offers nothing, and is new
-        // words each time: one of its kind is the same ask whatever it
-        // says, as it was, under an ask put off that offered answers too.
+        // What a session says as its turn ends offers nothing, so no mark
+        // is made of it: served with no sum, one of its kind is the same
+        // ask whatever it says, under an ask put off that offered answers
+        // too. The daemon's sum tells such asks apart
+        // (putOffIsShownByTheDaemonsSum).
         const line = (kind, since, said) => ({ known: `SKIFF ${kind} ${since}`, wants: kind,
             since: since, said: said });
         const lineOff = WantsLeft.left({}, "SKIFF",
@@ -185,21 +175,18 @@ QtObject {
             ["", true, false, true]);
         // One kept before marks were says none, and one whose mark is no
         // mark, as anyone may write the file, is read as saying none.
-        const before = { SKIFF: { known: first.known, kind: "approval", visited: false,
-            at: putAt } };
+        const before = { SKIFF: { known: first.known, kind: "approval", at: putAt } };
         const marked = mark => ({ SKIFF: Object.assign({}, before.SKIFF, { mark: mark }) });
-        expect("one kept before marks were hides every ask of its kind, as it did",
-            [left(before, again), left(before, next), WantsLeft.read(JSON.stringify(before))],
-            [true, true, before]);
+        expect("one kept before marks were is held to its name alone, saying nothing an "
+            + "ask of its kind could be weighed by",
+            [left(before, first), left(before, again), left(before, next),
+                WantsLeft.read(JSON.stringify(before))],
+            [true, false, false, before]);
         expect("its file is read back with its mark, and a mark that is none is left out",
             [WantsLeft.read(JSON.stringify(leftOff)), WantsLeft.read(JSON.stringify(lineOff)),
                 WantsLeft.read(JSON.stringify(marked("Look: the words"))),
                 WantsLeft.read(JSON.stringify(marked(7)))],
             [leftOff, lineOff, before, before]);
-        const been = WantsLeft.visited(leftOff, "SKIFF", again);
-        expect("once he has been to its session the ask standing is put off by its name alone",
-            [been.SKIFF, left(been, again), left(been, next)],
-            [{ known: again.known, kind: "approval", visited: true, at: putAt }, true, false]);
     }
 
     // The bell rings for each thing a session asks him, never once for
@@ -286,17 +273,6 @@ QtObject {
                 WantsLeft.standing(both, {}),
                 WantsLeft.standing(both, { SKIFF: record(thing("blocked", look.since), []) })],
             [both, one, { SKIFF: both.SKIFF[1] }, both, {}]);
-        const been = WantsLeft.visited(both, "SKIFF", record(second, [look]), putAt + 900000);
-        expect("once he has been to its session each is the name standing for it then, and "
-            + "only a session with one not been to is looked for",
-            [been.SKIFF.map(each => [each.known, each.visited]), WantsLeft.unvisited(both),
-                WantsLeft.unvisited(been),
-                WantsLeft.visited(been, "SKIFF", pair, putAt) === been],
-            [[[second.known, true], [look.known, true]], ["SKIFF"], [], true]);
-        expect("been to while the one he put off stands under its own name beside a newer "
-            + "of its kind, it keeps that name, so the newer still needs him",
-            WantsLeft.visited(one, "SKIFF", record(second, [question]), putAt + 900000)
-                .SKIFF.known, question.known);
         let many = {};
         for (let n = 0; n < 10; n += 1)
             many = WantsLeft.left(many, "SKIFF",
@@ -309,7 +285,7 @@ QtObject {
             + "what is an ask is kept, one alone as itself",
             [WantsLeft.read(JSON.stringify(both)),
                 WantsLeft.read("{\"SKIFF\":[7,{\"known\":\"x\"},\"\"],\"BUOY\":[]}")],
-            [both, { SKIFF: { known: "x", kind: "", visited: true, at: 0 } }]);
+            [both, { SKIFF: { known: "x", kind: "", at: 0 } }]);
     }
 
     // The daemon names an ask by its raising, so the same call asked anew
@@ -364,8 +340,8 @@ QtObject {
         // One kept before the whole was weighed says its line's mark
         // alone, and is held by that as it was: no ask he put off comes
         // back as a shell that weighs the whole first reads its file.
-        const before = { SKIFF: { known: eighth.known, kind: "approval", visited: false,
-            at: putAt, mark: off.SKIFF.mark } };
+        const before = { SKIFF: { known: eighth.known, kind: "approval", at: putAt,
+            mark: off.SKIFF.mark } };
         expect("one kept before the whole was weighed is held by its line and answers, "
             + "as it was, and one that says no more than its line is marked the same "
             + "either way",
@@ -374,13 +350,6 @@ QtObject {
                 WantsLeft.left({}, "SKIFF", call(8, "", false), putAt).SKIFF.whole
                     === off.SKIFF.mark, WantsLeft.read(JSON.stringify(off))],
             [true, before, false, true, off]);
-        const been = WantsLeft.visited(off, "SKIFF", record(eighth), putAt + 1000);
-        expect("once he has been to its session the name he put off is held alone: the "
-            + "call asked anew rings, and the daemon is asked nothing of it",
-            [WantsLeft.isLeft(been, "SKIFF", ninth, record(ninth)),
-                knowns(WantsLeft.ringing(record(ninth), been)),
-                WantsLeft.again(been, { SKIFF: record(ninth) }, {})],
-            [false, [ninth.known], none]);
     }
 
     // The daemon is asked to put off an ask under another name only
@@ -420,13 +389,13 @@ QtObject {
         const eighth = call(8, {});
         const ninth = call(9, {});
         const off = WantsLeft.left({}, "SKIFF", eighth, putAt);
-        const before = { SKIFF: { known: eighth.known, kind: "approval", visited: false,
-            at: putAt, mark: off.SKIFF.mark } };
-        const unmarked = { SKIFF: { known: eighth.known, kind: "approval", visited: false,
-            at: putAt } };
-        expect("one kept before the whole was weighed, or before marks were, holds the call "
-            + "asked anew as it did, and the daemon is asked nothing of it",
-            [asked(before, ninth), asked(unmarked, ninth)], [[true, none], [true, none]]);
+        const before = { SKIFF: { known: eighth.known, kind: "approval", at: putAt,
+            mark: off.SKIFF.mark } };
+        const unmarked = { SKIFF: { known: eighth.known, kind: "approval", at: putAt } };
+        expect("one kept before the whole was weighed holds the call asked anew as it did, "
+            + "one kept before marks were is held to its name alone, and the daemon is "
+            + "asked nothing of either",
+            [asked(before, ninth), asked(unmarked, ninth)], [[true, none], [false, none]]);
         // The daemon sums what an ask's session wrote, held back or
         // not, so one held back is shown by its sum as any is. Served
         // by a daemon from before sums it says none, and is only held
@@ -487,7 +456,7 @@ QtObject {
             [each, WantsLeft.again(off, { SKIFF: record(call(17, {})) }, {}, stood).asked,
                 knowns(WantsLeft.again(off, { SKIFF: record(ninth) }, {}, stood).ask)],
             [[1, 1, 1, 1, 1, 1, 1, 1, 0], {}, [ninth.known]]);
-        const named = { A: { known: "constructor", kind: "question", visited: false, at: 1 } };
+        const named = { A: { known: "constructor", kind: "question", at: 1 } };
         expect("an ask whose name is one every object bears is asked for as any is",
             WantsLeft.again(named, { A: { known: "constructor", wants: "question" } }, {}).ask,
             [{ address: "A", known: "constructor" }]);
@@ -574,20 +543,17 @@ QtObject {
         // One put off before the daemon served sums, or beside one that
         // serves none, is kept with none, so the ask raised anew was
         // only held to be it: quiet on the bell and in For You, and in
-        // alert in Agents' row until he went there or twelve hours
-        // passed. A call standing under the name he put off, weighing
+        // alert in Agents' row. A call standing under the name he put off, weighing
         // the same by the marks kept, is that very ask, so its sum is
         // taken as it is first served with one. The marks vouch for it,
         // not the sum, and an ask that offers no answers has none.
         const taken = WantsLeft.standing(unsummed, { SKIFF: record(eighth) });
-        const been = WantsLeft.visited(unsummed, "SKIFF", record(eighth), putAt + 1);
         expect("one kept with no sum takes the sum of the ask standing under its own "
             + "name, so that ask raised anew is shown to be it; it takes none from an ask "
-            + "under another name, nor once he has been there",
+            + "under another name",
             [taken.SKIFF, asked(taken, ninth),
-                WantsLeft.standing(unsummed, { SKIFF: record(ninth) }),
-                WantsLeft.standing(been, { SKIFF: record(eighth) })],
-            [off.SKIFF, [true, due(eighth, ninth)], unsummed, been]);
+                WantsLeft.standing(unsummed, { SKIFF: record(ninth) })],
+            [off.SKIFF, [true, due(eighth, ninth)], unsummed]);
         // The taking for a list of them and for an ask standing beside
         // the first (`also`), each unheld while every case kept one
         // entry and served one ask. And none is taken where the ask
@@ -609,43 +575,49 @@ QtObject {
                 WantsLeft.standing(unsummed,
                     { SKIFF: record(call(8, { whole: "It is long." })) })],
             [[off.SKIFF, Object.assign({}, both.SKIFF[1], { sum: OTHER })], true, unsummed]);
-        // An ask that offers no answers is held by its kind whatever it
-        // says, so a question worded anew at a turn's end rings for
-        // nothing; it is shown to be the one put off only where the
-        // daemon sums it the same.
+        // An ask that offers no answers is weighed by the daemon's sum
+        // as any is: its session is told as he saves or clears it to ask
+        // anew only if what it asks changes, so one summed otherwise is
+        // a new ask and needs him, and one summed the same is shown to
+        // be the one put off (DM2UB0's terms, 2026-12-18). Until then
+        // such a one was held by its kind whatever it said, and came
+        // back only by his having been to its session or by the clock.
         const question = (name, sum) => ({ known: `SKIFF question@${name}`,
             wants: "question", since: "2026-12-12T07:00:00.000Z", said: "Which?",
             whole: "Which tide, of the two?", sum: sum, rings: true, putOff: false });
         const first = question("one", SUM);
         const turn = WantsLeft.left({}, "SKIFF", first, putAt);
         expect("an ask that offers no answers, raised anew, is shown to be the one put off "
-            + "where the daemon sums it the same and asked for; summed otherwise it is "
-            + "held to be it by its kind, and asked of nothing",
-            [asked(turn, question("two", SUM)), asked(turn, question("two", OTHER))],
-            [[true, due(first, question("two", SUM))], [true, none]]);
+            + "where the daemon sums it the same and asked for; summed otherwise it is a "
+            + "new ask, which rings and lets the one put off go; and one that says no sum "
+            + "is held to be it by its kind, and asked of nothing",
+            [asked(turn, question("two", SUM)), asked(turn, question("two", OTHER)),
+                WantsLeft.ringing(record(question("two", OTHER)), turn).length,
+                WantsLeft.standing(turn, { SKIFF: record(question("two", OTHER)) }),
+                asked(turn, question("two", undefined))],
+            [[true, due(first, question("two", SUM))], [false, none], 1, {}, [true, none]]);
         // The harness keeps one name through every question raised
         // while another stands, so by the name alone a new question
         // under the name of one he put off was shown to be his: quiet
         // on the bell, in For You and in Agents' row, and asked for at
         // the daemon as each hour ended (a council, 2026-12-12). Where
-        // both say a sum, the sum tells. Another under the name is
-        // held, nothing of it being weighed, and Agents' row says it;
-        // one that offers answers is a new ask. And a sum kept is
-        // never changed for that of what stands under its name.
+        // both say a sum, the sum tells, of a question as of a call:
+        // another under the name is a new ask. And a sum kept is never
+        // changed for that of what stands under its name.
         const under = Object.assign(question("one", OTHER), { said: "Which boat?" });
         const own = { ask: [{ address: "SKIFF", known: first.known }],
             asked: { [first.known]: "SKIFF" }, stood: {} };
         const recalled = call(8, { sum: OTHER });
         expect("under the name of a question he put off, the same question is asked for "
-            + "again as his own, and so is one that says no sum; another question is held "
-            + "to be it and asked of nothing, the one kept staying as it was; and a call "
-            + "under the name of one he put off that sums otherwise is a new ask, which "
-            + "rings and lets the one put off go",
+            + "again as his own, and so is one that says no sum; another question, and a "
+            + "call under the name of one he put off that sums otherwise, is a new ask, "
+            + "which rings and lets the one put off go",
             [asked(turn, first), asked(turn, question("one", undefined)), asked(turn, under),
-                WantsLeft.standing(turn, { SKIFF: record(under) }).SKIFF === turn.SKIFF,
+                WantsLeft.ringing(record(under), turn).length,
+                WantsLeft.standing(turn, { SKIFF: record(under) }),
                 asked(off, recalled), WantsLeft.ringing(record(recalled), off).length,
                 WantsLeft.standing(off, { SKIFF: record(recalled) })],
-            [[true, own], [true, own], [true, none], true, [false, none], 1, {}]);
+            [[true, own], [true, own], [false, none], 1, {}, [false, none], 1, {}]);
         // Such an ask keeps its name through every ask its session
         // raises over it, and nothing of it is weighed, so nothing
         // shows the ask under the name is the one he put off. Its sum
@@ -656,8 +628,8 @@ QtObject {
         const quiet = WantsLeft.left({}, "SKIFF", question("one", undefined), putAt);
         const over = Object.assign(question("one", OTHER), { said: "Which boat?" });
         const kept = unsummed.SKIFF;
-        const marked = { SKIFF: { known: kept.known, kind: kept.kind, visited: false,
-            at: kept.at, mark: kept.mark } };
+        const marked = { SKIFF: { known: kept.known, kind: kept.kind, at: kept.at,
+            mark: kept.mark } };
         expect("one that offers no answers, kept with no sum, takes none from what stands "
             + "under its name, worded otherwise or the same, and that raised anew is held "
             + "to be it and asked of nothing, before and after another stood under its "

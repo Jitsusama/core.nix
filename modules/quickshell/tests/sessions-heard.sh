@@ -182,6 +182,22 @@ heard "an ask he brought back said to leave Later by his bringing it back" 2 \
   "left Later, brought back by him; asks standing in Later: "
 heard "no ask said saved at a time its record never said" 0 \
   'saved for later at "1970-'
+# Each ask he clears is said cleared by him, its session's address and
+# the time its record handed quoted: two of LIVE01's, the second undone
+# by his u. The first's session is told, said once though it was looked
+# for twice, and one of a session listed no more is said owed still,
+# once too. The first is said back as its session asks something new,
+# and the one Agents' row held is said carried in.
+heard "an ask he cleared said cleared by him" 2 '" cleared by him'
+heard "a clear said told to its session, awake and in reach" 1 \
+  '" cleared: its session is told'
+heard "a clear of a session listed no more said owed until it is" 1 \
+  'an ask of "GONE99" raised at "" cleared: its session is listed no more, so it is told'
+heard "a clear his u took back said undone" 1 '" cleared no longer, undone'
+heard "an ask he cleared said back, asking something new" 1 \
+  'launcher: an ask of "LIVE01" cleared at "'
+heard "the ask Agents' row held said carried into the record of asks cleared" 1 \
+  "launcher: 1 ask taken out earlier by dd on Agents' row is carried into the record"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
@@ -360,10 +376,17 @@ heard "an ask shown to be one he put off raised anew, asked of the daemon by its
   "${again}an ask of OUTRCH raised anew, the same in whole as the one he put off there"
 # His own ask said again is said as his, and the two lines are all the
 # shell says of asking by itself: said alike either way, every case
-# above passed (a council, 2026-12-12).
+# above passed (a council, 2026-12-12). One he cleared is said cleared
+# in each, never put off: the ask Agents' row held, asked for as it is
+# carried in, and the one its session raised anew, the same by the
+# daemon's sum, after he cleared it.
 heard "his own ask asked of the daemon again, said as his" 3 \
   "${again}again the ask he put off of LIVE01"
-heard "an ask asked of the daemon by the shell itself, the twelve above and no other" 12 \
+heard "an ask he cleared asked of the daemon again, said as cleared" 1 \
+  "${again}again the ask of LIVE01 he cleared"
+heard "an ask shown to be one he cleared raised anew, asked of the daemon by itself" 1 \
+  "${again}an ask of LIVE01 raised anew, the same in whole as the one he cleared there"
+heard "an ask asked of the daemon by the shell itself, the fourteen above and no other" 14 \
   "${again}"
 heard "a not-now the daemon wouldn't do, said with its code" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (not-an-ask), so"
