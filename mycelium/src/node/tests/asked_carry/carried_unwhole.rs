@@ -4,6 +4,7 @@
 //! went to, and a `pi-carry` the test writes stands in for the
 //! harness's, saying of each session's record what a case needs.
 
+use super::super::carry_stopped::claimed::{claimed_for_its_carry, mark};
 use super::super::makers::MAKER;
 use super::settle_asked::{
     asked_to_settle, carried, of_harbour, skiff_left_by_harbour, skiff_settling, stands_in,
@@ -430,6 +431,42 @@ async fn a_carry_whose_session_came_back_and_ended_here_is_counted_no_more() {
     );
     assert!(marked_back(dir.path()).is_empty(), "its mark taken off");
     assert_eq!(written_down(dir.path()), ["s-harbour"], "its line kept");
+}
+
+// A session its node packed where it lay leaves a copy here, in a
+// hold claimed for its carry, until the carry's end takes it: a
+// presence this machine's own book holds, which is no session come
+// back. So its carry is counted on, and isn't marked back, while the
+// claim stands; a copy whose claim was lifted stands here as any
+// session does.
+#[tokio::test]
+async fn a_carry_whose_copy_here_is_claimed_for_it_is_counted_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut machine = skiff_left_a_week_ago(dir.path(), LACKS_TWO);
+    machine.held = dir.path().join("held");
+    assert_eq!(machine.counts_carried_unwhole(), Some(1), "it is counted");
+    seen_on(&machine, "s-harbour", "skiff");
+    let _stand_ins = claimed_for_its_carry(&machine, dir.path(), true);
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(1),
+        "the copy its carry left claimed here is no session come back"
+    );
+    assert!(
+        marked_back(dir.path()).is_empty(),
+        "so its carry isn't marked back"
+    );
+    fs::remove_file(mark(&machine)).expect("the claim is lifted");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "its claim lifted, it stands here as any session does"
+    );
+    assert_eq!(
+        marked_back(dir.path()),
+        ["s-harbour"],
+        "and its carry is marked back"
+    );
 }
 
 // Only a mark that reads takes a carry out of the count: a line
