@@ -94,6 +94,21 @@ describe("what a parked landing asks of its node", () => {
 		});
 	});
 
+	it("lets the presence it said go where the landing doesn't park", async () => {
+		const heard = await node((asked) =>
+			"Presence" in asked ? ['{"Ok":"Present"}'] : [],
+		);
+		const asks = nodeAsksAt(socket());
+		await asks.present(PRESENCE);
+
+		asks.absent();
+
+		await until(
+			"the connection that said it closed, for its pi to say its own",
+			() => heard.connections[0]?.socket.readableEnded === true,
+		);
+	});
+
 	it("makes each other ask on a connection of its own, in the node's own words", async () => {
 		const heard = await node((asked) => {
 			const [ask = ""] = Object.keys(asked);
