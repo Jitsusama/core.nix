@@ -247,7 +247,7 @@ in
           units =
             map (shape: [ [ senseAccount ] ] ++ shape) source.said.units
             ++ map (word: [ [ word ] ]) (lib.tail (words name));
-          inherit (source.said) fields;
+          inherit (source.said) fields about means;
         }) sources
       );
     })

@@ -166,6 +166,12 @@ in
         code = "count";
         ended = "time";
       };
+      about = "How a run kept for a cell ended: runs/WORD/NAME, WORD the road the run was laid on and NAME the name it was laid under, which the cell that laid it spells. No word the run wrote leaves, so read its output itself once told.";
+      means = {
+        state = "How the run ended: passed, failed or stopped.";
+        code = "The run's own end code, where it has one.";
+        ended = "When the run ended.";
+      };
     };
   };
 

@@ -77,6 +77,9 @@ for (const extension of extensions) {
 }
 const folders = new Set(extensions.map((extension) => dirname(dirname(extension.path))));
 says(`${extensions.length} extensions read from ${[...folders].sort(inOrder).join(" and ")}`);
+// By name, not as they loaded: pi loads a folder's extensions as the
+// folder lists them, which is the file system's order and none the
+// build decides, so two folders of the same names may differ in it.
 const sorted = Object.fromEntries(Object.entries(registered).sort(([a], [b]) => inOrder(a, b)));
 process.stdout.write(`${JSON.stringify(sorted, null, "\t")}\n`);
 // An extension's timers and sockets would hold node open past its answer.

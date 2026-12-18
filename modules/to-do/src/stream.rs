@@ -260,6 +260,31 @@ pub(crate) fn asks_otherwise(put: &Value, item: &Value) -> Option<Vec<&'static s
     Some(changed)
 }
 
+/// Which of what a to-do asks reads otherwise between two sayings of
+/// it, each what it said ([`said`]) and how it was known done where it
+/// said ([`done_word`]), by name as [`asks_otherwise`] gives them: none
+/// while both ask the same, in whatever words they say the rest;
+/// nothing where either can't be read. A saying that names no way its
+/// to-do is known done counts as unchanged in that.
+pub(crate) fn asks_apart(
+    was: (&str, Option<&str>),
+    now: (&str, Option<&str>),
+) -> Option<Vec<&'static str>> {
+    let read = |said: &str| serde_json::from_str::<Vec<Value>>(said).ok();
+    let (before, after) = (read(was.0)?, read(now.0)?);
+    let at = |said: &[Value], place: usize| said.get(place).cloned().unwrap_or(Value::Null);
+    let moved = |(_, place): &(&str, usize)| at(&before, *place) != at(&after, *place);
+    let mut changed: Vec<&str> = ASKS
+        .iter()
+        .filter(|ask| moved(ask))
+        .map(|ask| ask.0)
+        .collect();
+    if was.1.zip(now.1).is_some_and(|(was, now)| was != now) {
+        changed.push("done");
+    }
+    Some(changed)
+}
+
 /// The most of a look's file that is read. Joel's largest of 1091 was
 /// 2780 bytes (2026-12-09); one past this is none a session wrote.
 const LARGEST_LOOK: u64 = 64 * 1024;

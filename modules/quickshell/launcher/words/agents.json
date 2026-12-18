@@ -489,6 +489,8 @@
         "heldEnded": "not opened \u00b7 it ended as it started",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
         "unviewableHost": "started in its host \u00b7 its host has a name it can't be viewed under",
+        "holderUnlisted": "not started \u00b7 a session on {machine} already holds it \u00b7 it is not listed here yet, Return again once it is",
+        "holderUnplaced": "not started \u00b7 a session already holds it \u00b7 it is not listed here yet, Return again once it is",
         "unowned": "opening its own \u00b7 a window another program drew holds its name",
         "disowned": "not asked again for now \u00b7 the window that came isn't seen as its own",
         "untaken": "its window didn't open when asked \u00b7 that ask is over",

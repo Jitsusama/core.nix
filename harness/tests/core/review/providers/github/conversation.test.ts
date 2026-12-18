@@ -13,12 +13,12 @@ import {
 	type Reply,
 } from "../../../../support/fake-exec.ts";
 
-const repo = { key: "github:Harbour/world" };
+const repo = { key: "github:Harbour/wharf" };
 const ref: ChangeRef = {
 	provider: "github",
 	repo,
 	id: "123",
-	label: "Harbour/world#123",
+	label: "Harbour/wharf#123",
 };
 
 function provider(replies: Reply[]) {
@@ -439,7 +439,7 @@ describe("taking a review back", () => {
 		expect(call?.args).toEqual(
 			expect.arrayContaining([
 				"PUT",
-				"repos/Harbour/world/pulls/123/reviews/77/dismissals",
+				"repos/Harbour/wharf/pulls/123/reviews/77/dismissals",
 			]),
 		);
 		expect(JSON.parse(call?.input ?? "{}")).toEqual({

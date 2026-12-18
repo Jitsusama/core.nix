@@ -27,6 +27,14 @@ export const namedAhead = (trees: readonly HandedTree[]): AheadTree[] =>
 		needs,
 	}));
 
+/**
+ * A disk with room for any tree a case cuts. Every case that cuts
+ * ahead is given one, this or its own: read from the system, what a
+ * case says would turn on how full the room it runs on is, and past
+ * 63 hundredths every tree is left.
+ */
+export const roomy = async () => ({ used: 1, free: 2 ** 50 });
+
 /** Cuts of a session's trees ahead in one home, written down in one record; `made` keeps its folder. */
 export function cuttingAhead(made: string[], home: string, from: string) {
 	const record = join(folder(made, "state"), "kestrel", `${SESSION}.json`);
@@ -45,6 +53,7 @@ export function cuttingAhead(made: string[], home: string, from: string) {
 			session: SESSION,
 			record,
 			now: Date.now(),
+			disk: roomy,
 			...given,
 		});
 	};

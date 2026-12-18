@@ -22,6 +22,9 @@
   "SessionTalks.js"
   "SessionStarts.js"
   "SessionWindows.js"
+  # Who holds the hypha a start names, as the harness's decider says, read by
+  # Sessions.qml.
+  "StartHolder.js"
   # What a start's row draws of its realm and leaves its pi, read by Sessions.qml.
   "StartRealm.js"
   "TalkAsks.js"

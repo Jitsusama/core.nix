@@ -87,6 +87,7 @@ use crate::store::Store;
 
 mod acts;
 mod armed;
+mod carried_unwhole;
 mod cordons;
 mod dials;
 pub use dials::followed;
@@ -153,6 +154,8 @@ struct Laid {
     empties: Option<Vec<String>>,
     /// The node its own machine takes as the one that empties it.
     taken: emptied_by::Taken,
+    /// How many sessions its machine carried it last counted unwhole.
+    unwhole: carried_unwhole::Counted,
 }
 
 impl Slot {

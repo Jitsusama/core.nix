@@ -101,6 +101,7 @@ fn the_send() -> Of {
         quest: HYPHA.to_owned(),
         session: format!("{NAME}.handed"),
         to: WORKER.to_owned(),
+        pass: None,
     }
 }
 

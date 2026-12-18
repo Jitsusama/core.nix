@@ -476,6 +476,7 @@
         "clearUnkept": "not cleared: the to-do daemon didn't keep the clear \u00b7 ss saves it for later",
         "clearKeptOn": "still cleared: the to-do daemon didn't take the clear back \u00b7 History keeps it",
         "backTurned": "its session turned your done back",
+        "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "askTitle": "its title",
         "askSteps": "its steps",
         "askAt": "its time",

@@ -55,7 +55,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use crate::ready::merged::held::recount::{Counted, counted};
+use crate::ready::merged::held::recount::{Counted, counted, uncounted};
 use crate::ready::stamped::Stood;
 use crate::ready::{plainly, stands};
 use crate::state::short;
@@ -122,8 +122,8 @@ pub fn stands(commit: &str, main: &str, stood: &Stood) -> Option<ExitCode> {
 /// What the held counts say of the yes on `commit` kept past `past`
 /// at origin's `main`, made again by `count` where main has moved
 /// since that yes and by nothing where it stands where it did: what
-/// is said of them as the yes stands, or `Err` with why the head is
-/// weighed instead.
+/// is said of them as the yes stands, a count that couldn't be made
+/// among them, or `Err` with why the head is weighed instead.
 fn recounted(
     past: &Past,
     commit: &str,
@@ -135,6 +135,7 @@ fn recounted(
     }
     match count(commit, main) {
         Counted::Stands(said) => Ok(Some(said)),
+        Counted::Unmade(said) => Ok(Some(uncounted(&said))),
         Counted::Crossed(why) => Err(why),
     }
 }

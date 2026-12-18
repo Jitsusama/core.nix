@@ -17,7 +17,8 @@
   apart one its owner put down, and counts by its id one whose documents stay home; lists
   what a hypha that ended left unticked, ten lines of it, until a word settles it or while
   the taker named sleeps, lists last each one a word settles with that word, and shows a word
-  that settles nothing;
+  that settles nothing; settles one whose seal put its lines to cells while a message reaches
+  every one of them, and names them;
   lists what the person said to a session on a hypha no live cell holds, the newest two
   hundred lines of it and a count of the rest; lists a hypha marked open that leaves nothing
   and has no live cell on it or on a hypha under it; says what the list left unread, cut

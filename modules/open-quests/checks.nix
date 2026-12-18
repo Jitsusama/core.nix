@@ -264,7 +264,8 @@ onLinux {
   # parked, but lists with the dormant one that parked before its
   # machine went out of reach lately, or by one out of reach since a
   # time ahead of the clock;
-  # lists last each ended quest a kept word settles, with the word;
+  # lists last each ended quest a kept word settles, with the word, and
+  # each whose seal put its lines to cells a message reaches, with them;
   # shows the newest two hundred lines the person said and counts the
   # rest; writes nothing where the record would be larger than its
   # readers take; says its figures aren't written where they can't be;
