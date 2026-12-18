@@ -7,7 +7,7 @@ and every conversation's harness. These are the integration checks E1
 to E8 of the keying design, and the ground they stand on.
 
 Many entries because each case starts a whole host in a seal of its
-own, or for E33 a plain pi alone, so each is a file the process lane runs alone, and a split into
+own, or for E33, E36 and E37 a plain pi alone, so each is a file the process lane runs alone, and a split into
 folders would only part cases that share the seal in `support/`.
 
 sealed-host.test.ts proves that ground on a fake engine: two
@@ -409,6 +409,29 @@ drive, and the guards command, the tally and the sleep guard are not
 among those. A change to them runs E33 by hand, on the host's pi:
 `pnpm exec vitest run tests/host/end-to-end/guards-counted.test.ts`.
 
+room-freeze.process.test.ts is E36 and E37, which start no host
+either: a plain pi in a terminal as a seat on a room, its node a
+stand-in that freezes a parked program (`support/freezing-node.ts`).
+Parked from outside its window, the pi says its park, has the
+stand-in name what a wake starts and mark its hold, hangs up every
+other connection and asks to be frozen, and the stand-in stops it
+with SIGSTOP. E36 kills it where it stands, as a holder ends a frozen
+program, and the next pi on the conversation, started cold, reads the
+park's marker, says it woke from a park, holds every word the log
+held and answers: nothing a start needs was left for the thaw. E37
+thaws it, and the same process says it woke thawed, is present to
+its node on a connection made anew, and takes and answers the words
+steered to it while it stood frozen. script(1) stops itself as the
+pi it runs is stopped, so a continue goes to both. What a real
+holder does besides, freezing a hold's whole scope with the kernel's
+freezer and telling a thawed program its size anew, is mycelium's to
+prove. `pnpm test:host` runs them with the rest; a change to
+park-workflow's freeze, the mesh peer's `frozen.ts` or
+`lib/mesh/own-freeze.ts`, which the merge gate runs this suite for
+only where it also changes what a host runs, runs them by hand, on
+the host's pi, two minutes for the two:
+`PI_HOST_REQUIRED=1 PI_HOST_RUNTIME=<link> pnpm exec vitest run --project process tests/host/end-to-end/room-freeze.process.test.ts`.
+
 Each seal serves a realm of its own, since a host starting reaps what a
 dead host under its key left running. A seal goes under the run's temp
 folder only when its host's longest child socket fits the 103 bytes a
@@ -505,7 +528,8 @@ without it the check skips, or fails under `pnpm test:host`, saying so.
   by path: the fake one, and H1's createEngine with the scripted model;
   the scripted model itself, the extension that gives a plain pi the
   same model, a plain pi driven over RPC, and what the launcher would
-  offer to reopen from the seal's session records; the screen host's
+  offer to reopen from the seal's session records; a stand-in for a
+  room's node that freezes the pi asking it; the screen host's
   process, working folders and the trust store that judges them, a
   screen drawn and read back, a viewer reading its screen through the
   socket, and a shell in a terminal of its own; what a quiet child's
