@@ -6701,7 +6701,9 @@ didn't fail, counted or not, is refused, and kept as refused, as is
 one parked with a holder a steer would wake, which wakes it instead,
 and one whose holder already waits in the node's queue for its turn
 to come back or runs it, since each would open the session's log
-twice. A turn ends as the session is heard from or after a minute.
+twice. A turn ends as the session is heard from or after a minute,
+each read as a holder asks a turn or waits on one, or as the hold
+that asked it ends (A Held Session).
 This guards only while the node holds the session as ended, not
 against a holder asking its turn after the start or starting with
 no node to ask, only for a start asked of the session's own node,
@@ -10881,8 +10883,9 @@ between the two no hold names the session yet.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
-a turn ends only as it is looked at, so one whose minute is up, or
-whose session is done with it, is no start that waits. And no
+a turn whose hold lives ends only as it is looked at, so one whose
+minute is up, or whose session is done with it, is no start that
+waits. And no
 session of that id was present here since the arrival's start in
 `held` was asked, as its book of starts keeps that, by
 the presences it keeps, its record of sessions and its record of

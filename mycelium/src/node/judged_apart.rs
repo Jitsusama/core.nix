@@ -182,12 +182,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// One judgement of every session, numbered, and its word of
-    /// whether this machine is at work.
+    /// whether this machine is at work. The turns take in what it
+    /// listed as held, so one whose hold has ended is over
+    /// ([`Self::turns_judged`]).
     fn judges_whole(&self) {
         // Numbered before it reads, so a pass numbered past what an
         // ask saw began reading after that ask.
         let pass = self.judgements.begun.fetch_add(1, Ordering::SeqCst) + 1;
         let held = self.sessions_read();
+        self.turns_judged(&held);
         self.judgements.ended.send_replace(pass);
         // A node whose loop has ended keeps nothing awake.
         let _ = self.judged.send(self.holds_work(&held));
