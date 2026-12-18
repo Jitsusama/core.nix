@@ -85,7 +85,7 @@ fn senses(skiff: &Shared<Memory>, units: &[&str]) {
 }
 
 /// A line of what the change `unit` holds.
-fn line(unit: &str) -> Value {
+pub(super) fn line(unit: &str) -> Value {
     json!({"unit": unit, "fields": {"draft": "yes"}})
 }
 

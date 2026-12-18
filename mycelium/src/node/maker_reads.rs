@@ -477,6 +477,8 @@ mod tests {
     use crate::node::tests::holding_skiff;
     use crate::store::memory::Memory;
 
+    // What a cell is told of a line asked for a looser one.
+    mod fenced;
     // What it asks again of a unit kept as shut and let go.
     mod kept_shut;
     // What it asks of a source its own receptor reads.
