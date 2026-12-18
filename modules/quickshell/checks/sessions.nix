@@ -399,10 +399,21 @@ in
           wants: "bell.oga", answered: "answer.oga", player: "ring", calls: "on-a-call"
         })
       '';
+      # For You's holding (ForYouHolds.qml) is the shell's own here, so a case reads the
+      # count it makes of the sessions (tests/sessions.qml's anAnsweredAskStaysGone):
+      # beside them it reads the notices kept and what he can do now, none of either.
+      notices = singleton "Notices.qml" ''
+        property var live: ({})
+        property var resting: ({})
+        property var history: []
+        function mark(id, read) {}
+      '';
+      waiting = singleton "WaitingOnYou.qml" ''
+        readonly property var standing: ({})
+        readonly property var now: []
+      '';
       inherit (reopenStandIns)
         quiet
-        notices
-        waiting
         report
         ;
     in
@@ -412,6 +423,7 @@ in
       export PATH=$XDG_STATE_HOME/bin:$PATH
       ${copied [
         "Daemon.qml"
+        "ForYouHolds.qml"
         "PiSource.qml"
         "Sessions.qml"
       ]}

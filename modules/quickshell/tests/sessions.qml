@@ -570,6 +570,7 @@ ShellRoot {
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         outOfReachAskStands(bells);
+        anAnsweredAskStaysGone(bells);
         anAnswerThatReachedNobodyRingsNothing(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
@@ -3587,6 +3588,126 @@ ShellRoot {
                 [0, [true], 0, "OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [0, [], 0, "OUTRCH OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [1, [], 1, "OUTSHW"], [false]]), JSON.stringify(stood));
+    }
+
+    // An ask he answered stays off everything that says it waits on him until its session
+    // takes his answer, at its machine's return too. The road is his laptop's of
+    // 2026-12-18: what a session asks from a machine out of reach stands as a row of its
+    // record; he answers it, the agents daemon keeps his answer and serves no want of the
+    // ask from then; the node comes back with that session in reach, joined by its words,
+    // its presence asking still for the seconds it takes to read his answer. Read at each
+    // of six seconds from the return, it is in none of: those wanting him (For You's rows
+    // and count, the launcher's, the tray's number and the bar's, which Now makes of
+    // them), those needing him (the margin's pi and the marks on windows), the looks
+    // listed out of reach, the rows made of the daemon's records, those the bell rings
+    // for, and For You's count itself; and nothing sounds as it is left out. Before, it
+    // stood among those wanting and needing him, and in the count, for 4.4 s.
+    // Left out by the daemon's own word alone, the ask it says it holds his answer to
+    // (`answer-held`: its address and since when it was asked), so never for good: the
+    // word gone, as when his answer is let go, the session's ask shows at once, silent
+    // until the daemon serves its want, which then rings as any does; an ask raised
+    // since, under a newer since, shows at once though the word still names the older;
+    // and a word of another session's ask leaves this one's showing. Once its session
+    // has read his answer and asks no more, nothing of it is anywhere. Last, the session
+    // is put out of reach again with its want served and what the bell keeps put back,
+    // as the case before leaves them.
+    function anAnsweredAskStaysGone(bells) {
+        const out = find("OUTRCH");
+        const served = Sessions.wants.OUTRCH;
+        const asked = out.presence.wants;
+        const kept = [Sessions.raisings, Sessions.told, Sessions.unrung, Sessions.rung];
+        const wants = one => Sessions.wantsKind.said(JSON.stringify(Object.assign({ id: "all" },
+            one)));
+        const holds = one => Sessions.heldKind?.said(JSON.stringify(Object.assign({ id: "all" },
+            one)));
+        const held = { key: `answer-held:agents:OUTRCH:approval@${asked.since}`,
+            kind: "answer-held", address: "OUTRCH", wants: "approval", since: asked.since,
+            sum: served.sum };
+        const mine = list => list.filter(one => String(one.address) === "OUTRCH").length;
+        const before = bells();
+        // For You's count without this ask's one row, which stands as the case begins.
+        const counted = ForYouHolds.count - 1;
+        const backAt = Date.now();
+        let second = 0;
+        // Each list as it reads a second on, once the clock has turned and the daemon has
+        // said something else, a record no reader takes, so each is made again.
+        const reads = () => {
+            second += 1;
+            Sessions.redialClock = () => backAt + second * 1000;
+            Sessions.redialTick();
+            wants({ changed: [{ key: "second:agents", kind: "second", at: second }] });
+            return [mine(Sessions.wanting), mine(Sessions.needing),
+                mine(Sessions.shownBeyondReach), mine(Sessions.unheardAsks),
+                mine(Sessions.stopped), ForYouHolds.count - counted, bells() - before];
+        };
+        const row = [0, 0, 0, 1, 0, 1, 0];
+        const none = [0, 0, 0, 0, 0, 0, 0];
+        const shows = [1, 1, 0, 0, 0, 1, 0];
+        const stood = reads();
+        expect("an ask from a machine out of reach stands as one row of its record, counted "
+            + "once, before he answers it", JSON.stringify(stood) === JSON.stringify(row),
+            JSON.stringify(stood));
+        // His answer, as the daemon says it kept: no want of the ask, and the ask held.
+        wants({ changed: [], gone: [served.key] });
+        holds({ changed: [held] });
+        const answered = reads();
+        // The node is back: its session in reach, joined by its words, asking still.
+        out.reachable = true;
+        out.attach = "mycelium attach r-out";
+        const back = [reads(), reads(), reads(), reads(), reads(), reads()];
+        expect("an ask he answered while its machine was out of reach is in no list, count or "
+            + "mark, and rings nothing, from his answer through six seconds of its machine "
+            + "back with its session asking still",
+            JSON.stringify([answered].concat(back))
+                === JSON.stringify([none, none, none, none, none, none, none]),
+            JSON.stringify([answered].concat(back)));
+        // The daemon's word gone, his answer let go: the ask shows at once, and rings once
+        // the daemon serves its want again.
+        holds({ changed: [], gone: [held.key] });
+        const unheld = reads();
+        wants({ changed: [served] });
+        const servedAgain = reads();
+        expect("an ask the daemon holds no answer to is left out no longer, and rings as its "
+            + "want is served",
+            JSON.stringify([unheld, servedAgain])
+                === JSON.stringify([shows, [1, 1, 0, 0, 1, 1, 1]]),
+            JSON.stringify([unheld, servedAgain]));
+        // Held again and served no more, its session raises an ask anew, and the daemon's
+        // word names another session's ask: each shows.
+        wants({ changed: [], gone: [served.key] });
+        holds({ changed: [held] });
+        const heldAgain = reads();
+        out.presence.wants = Object.assign({}, asked, { since: "2099-01-01T00:00:00.000Z" });
+        const raisedAnew = reads();
+        out.presence.wants = asked;
+        holds({ changed: [Object.assign({}, held, { address: "NOBODY" })] });
+        const anothers = reads();
+        expect("an ask raised since the one he answered, and one the daemon's word doesn't "
+            + "name, each show at once",
+            JSON.stringify([heldAgain, raisedAnew, anothers])
+                === JSON.stringify([[0, 0, 0, 0, 0, 0, 1], [1, 1, 0, 0, 0, 1, 1],
+                    [1, 1, 0, 0, 0, 1, 1]]),
+            JSON.stringify([heldAgain, raisedAnew, anothers]));
+        // Its session reads his answer: it asks no more, and the daemon holds none.
+        holds({ changed: [held] });
+        out.presence.wants = undefined;
+        const taken = reads();
+        holds({ changed: [], gone: [held.key] });
+        const letGo = reads();
+        expect("once its session has read his answer nothing of the ask is anywhere",
+            JSON.stringify([taken, letGo])
+                === JSON.stringify([[0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1]]),
+            JSON.stringify([taken, letGo]));
+        out.presence.wants = asked;
+        out.reachable = false;
+        out.attach = null;
+        Sessions.redialClock = () => Date.now();
+        Sessions.redialTick();
+        wants({ changed: [served], gone: ["second:agents"] });
+        Sessions.raisings = kept[0];
+        Sessions.told = kept[1];
+        Sessions.unrung = kept[2];
+        Sessions.rung = kept[3];
     }
 
     // An answer of his that reached nobody is no want: the agents daemon serves it

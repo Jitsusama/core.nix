@@ -84,6 +84,8 @@ use crate::pained::{self, Pain};
 
 mod afar;
 mod ended;
+#[cfg(test)]
+mod held;
 mod left;
 mod let_by;
 mod let_go;
