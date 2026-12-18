@@ -24,6 +24,10 @@
 //! own answer a question that takes them the same way (`worded`),
 //! under the steer's `other`, where the harness takes them only of
 //! an ask that allows them.
+//!
+//! An answer to an approval that asks alone goes another road, by
+//! the agents daemon where one is there, which vouches the window
+//! to the node (keyed.rs).
 
 use std::sync::mpsc::{self, Sender};
 use std::thread;
@@ -33,8 +37,11 @@ use serde_json::Value;
 use super::{Look, todos};
 use crate::cells;
 use crate::looks::whole::told::Steered;
-use crate::node::{self, Node};
+use crate::node;
 use crate::opener::Opened;
+use crate::reach::Reach;
+
+mod keyed;
 
 /// The most a raising counts to: the harness counts in JavaScript,
 /// whose whole numbers are exact only this far.
@@ -54,7 +61,7 @@ const WORDS_MOST: usize = 2_000;
 
 /// What tells a session he saw its look: the one value a look that
 /// asks nothing offers.
-const SEEN: &str = "seen";
+pub(super) const SEEN: &str = "seen";
 
 /// What an answer names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +70,10 @@ pub enum Names {
     /// when, to the thousandth of a second; or a to-do, by its
     /// quest and its id (todos.rs), which is answered as a want is.
     Want(String),
+    /// The want of an approval that asks him for a yes or a no,
+    /// named as a want is (asked.rs): its answer alone is asked
+    /// of the agents daemon, where one is there (keyed.rs).
+    Approval(String),
     /// A look no want stands behind, by the id its session's
     /// presence gives it.
     Look(String),
@@ -222,15 +233,18 @@ pub enum Unsent {
     Long,
 }
 
-/// What he read of `look`: all it says but how long it has stood
-/// and what its session is called, which ask him nothing. Two
+/// What he read of `look`: all it says but how long it has stood,
+/// what its session is called and what the window says of an
+/// answer of his it is back after, which ask him nothing. Two
 /// that read the same are the one look.
 pub fn read(look: &Look) -> Look {
-    Look {
+    let mut read = Look {
         ago: String::new(),
         by: String::new(),
         ..look.clone()
-    }
+    };
+    read.offers.back = None;
+    read
 }
 
 /// What answers a look with the `nth` choice of it as it was
@@ -326,15 +340,30 @@ pub enum Pointed {
     /// that to-do's row.
     Done(Lowered, String),
     Unopened(Steered),
+    /// A line of his said to a session from the window
+    /// (node/line.rs): no answer to anything it asked.
+    Typed(Lowered),
 }
 
 /// Starts the thread that tells each session sent it that he saw
-/// its look, in the order sent, and says how each went.
-pub fn telling(node: Node, heard: impl Fn(Pointed) + Send + 'static) -> Sender<Tell> {
+/// its look, in the order sent, and says how each went: by the
+/// node `reach` reads from, but an answer to an approval, which
+/// is asked of the agents daemon where one is there (keyed.rs).
+pub fn telling(reach: &Reach, heard: impl Fn(Pointed) + Send + 'static) -> Sender<Tell> {
+    sending(keyed::Roads::of(reach), heard)
+}
+
+/// [`telling`] by the `roads` named.
+fn sending(roads: keyed::Roads, heard: impl Fn(Pointed) + Send + 'static) -> Sender<Tell> {
     let (said, all) = mpsc::channel::<Tell>();
     thread::spawn(move || {
+        let journal = roads.journal();
         for Tell { answer, by } in all {
-            let went = node::saw(&node, &answer, cells::now());
+            let went = if keyed::vouched(&answer.names) {
+                roads.told(&journal, &answer)
+            } else {
+                node::saw(&roads.node, &answer, cells::now())
+            };
             let words = matches!(answer.picked.as_deref(), Some(Pick::Words(_)));
             let todo = todos::named(&answer.names);
             let picked = answer.picked.map(|pick| pick.said().to_owned());
@@ -359,6 +388,7 @@ mod tests {
 
     use super::*;
     use crate::looks::among;
+    use crate::node::Node;
 
     /// A session that wants a page seen, as the node lists one.
     fn wanting(id: &str, (kind, since): (&str, &str), choices: &Value, raised: u64) -> Value {
@@ -637,7 +667,7 @@ mod tests {
             realm: None,
         };
         let (back, came) = channel();
-        let tells = telling(nowhere, move |lowered| {
+        let tells = sending(keyed::Roads::by(nowhere, None), move |lowered| {
             let _ = back.send(lowered);
         });
         for by in ["The Mirror Builds", "The Gate"] {
@@ -676,5 +706,63 @@ mod tests {
         let done = Pointed::Done(lowered, key.to_owned());
         let came = came.recv_timeout(Duration::from_secs(10));
         assert_eq!(came, Ok(done), "a to-do's Done, named");
+    }
+
+    #[test]
+    fn an_answer_to_an_approval_is_asked_of_the_daemon_and_of_the_node_where_none_is() {
+        use crate::sprout::agents::tests::{Does, door};
+        // No node is there: one asked of it says it didn't answer,
+        // which the daemon's own word is told from.
+        let nowhere = || Node {
+            socket: PathBuf::from("/nonexistent/portal-test.sock"),
+            realm: None,
+        };
+        let tell = |names: Names| {
+            let (value, label) = ("yes-1f0c".to_owned(), "Push It".to_owned());
+            let answer = Answer {
+                address: "MIRROR".to_owned(),
+                names,
+                raised: Some(4),
+                picked: Some(Box::new(Pick::Choice { value, label })),
+            };
+            let by = "The Gate".to_owned();
+            Tell { answer, by }
+        };
+        let named = || "approval@2026-12-14T01:00:00.250Z".to_owned();
+        let lowered = |went: Result<String, String>| {
+            let (by, picked) = ("The Gate".to_owned(), Some("Push It".to_owned()));
+            Ok(Pointed::Seen(Lowered { by, went, picked }))
+        };
+        let steered = json!({"id": 1, "steered": {"machine": "skiff", "surface": "portal"}});
+        let daemon = door("answered", Does::Says(vec![steered]));
+        let (back, came) = channel();
+        let roads = keyed::Roads::by(nowhere(), Some(daemon.socket.clone()));
+        let tells = sending(roads, move |lowered| {
+            let _ = back.send(lowered);
+        });
+        // A look's pick is a want of that kind too, and goes to
+        // the node as it did, the daemon there or not.
+        let looks = tell(Names::Want(named()));
+        tells.send(looks).expect("the thread stands");
+        let unanswered = || Err("the node didn't answer".to_owned());
+        let came_back = || came.recv_timeout(Duration::from_secs(30));
+        assert_eq!(came_back(), lowered(unanswered()), "a look's, by the node");
+        let asks = tell(Names::Approval(named()));
+        tells.send(asks).expect("the thread stands");
+        let went = came_back();
+        let asked = daemon.asked().expect("the daemon was asked");
+        assert_eq!(asked["want"], json!(named()), "the approval's: {asked}");
+        let talk = asked["talk"].as_str().unwrap_or_default().to_owned();
+        assert!(talk.starts_with("answer-"), "an answer's talk: {asked}");
+        assert_eq!(went, lowered(Ok(talk)), "the talk to follow");
+        // With no daemon to ask it is the node's to take.
+        let (back, came) = channel();
+        let tells = sending(keyed::Roads::by(nowhere(), None), move |lowered| {
+            let _ = back.send(lowered);
+        });
+        let asks = tell(Names::Approval(named()));
+        tells.send(asks).expect("the thread stands");
+        let went = came.recv_timeout(Duration::from_secs(30));
+        assert_eq!(went, lowered(unanswered()), "asked of the node");
     }
 }

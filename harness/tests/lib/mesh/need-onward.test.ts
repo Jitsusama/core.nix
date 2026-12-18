@@ -37,6 +37,19 @@ describe("what a need's message carries", () => {
 		expect(needPutIn({ omni })).toEqual({ ...PUT, passed: ["OSPREY"] });
 	});
 
+	it("reads back the cell it reached by one word alone that turned it away", () => {
+		const walked = {
+			...PUT,
+			by: ["sprout", "answer"],
+			passed: ["OSPREY"],
+			alone: { cell: "OSPREY", word: "harness" },
+		};
+		const omni = needPutOmni(walked);
+
+		expect(omniRefusal(omni), "a node carries it").toBeUndefined();
+		expect(needPutIn({ omni })).toEqual(walked);
+	});
+
 	it("is no need where the record is another schema's or out of shape", () => {
 		const need = { schema: NEED_SCHEMA, id: PUT.id, about: PUT.about };
 
@@ -61,6 +74,17 @@ describe("what a need's message carries", () => {
 			needPutIn({ omni: { need: { ...need, passed: ["person"] } } }),
 			"a passer that is no cell",
 		).toBeUndefined();
+		for (const alone of [
+			"OSPREY",
+			{ cell: "person", word: "harness" },
+			{ cell: "OSPREY" },
+			{ cell: "OSPREY", word: "two words" },
+		]) {
+			expect(
+				needPutIn({ omni: { need: { ...need, alone } } }),
+				`a cell reached alone said as ${JSON.stringify(alone)}`,
+			).toBeUndefined();
+		}
 		expect(
 			needPutIn({
 				omni: {

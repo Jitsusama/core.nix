@@ -9,7 +9,23 @@ in its own `tests`, under `tests/`, and:
   quest that doesn't say it is the realm's, asked at each look and
   again at a worker's ask for one; the line kept of them
   as the gift is made and again as the worker writes the quest's
-  README; and those of them shared for that README alone.
+  README; and those of them shared for that README alone. That a
+  README said it is the realm's is kept by its stamp between looks,
+  and it is read again where it or its folder is another.
+- `asked_apart.rs`: the order one link asks a quest's files in, one
+  of its own: by a hash of the other end's name, the quest's id and
+  the file's key, least first, so that several ends naming one
+  quest to a machine that lacks it are each asked for other files
+  and a body crosses about once, where asked by name every end
+  sent nearly every file. A file takes its place as the other
+  end names it; one that waits again unnamed, as a lapsed ask
+  does, is asked behind those, by name. The README stays first
+  and the handover's files ahead of the rest, up to half the asks
+  out at once, and the asks one call gives out are said by name,
+  the handover's and the rest each in the turns their kind took.
+  What a link keeps of the files that wait, a place and a hash
+  for each, is held to twice those that wait or twice those asked
+  at once, and to nothing once none waits.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
@@ -33,6 +49,12 @@ in its own `tests`, under `tests/`, and:
   machine's kept word alone: what one says to the other, what it
   takes, what it turns away, and what it holds back from its
   maker until the maker says it.
+- `bound_ahead.rs`: a session's ahead file crossing between two
+  workers the same machine made on the mark the node of the worker
+  the session leaves lays beside it: what binds it to one worker,
+  the one file said and sent by it, the word of its own that
+  worker takes it by, what it keeps of it until that word stands,
+  and what takes the mark away.
 - `carried_beside.rs`: a session on a quest given to a worker on the
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
@@ -44,6 +66,12 @@ in its own `tests`, under `tests/`, and:
   files: its session's file, the log that file was rolled from,
   each tree's bundle and patch, and the archive of its quest's
   scratch.
+- `caught_up.rs`: what a link to a worker awaits of the hyphae it
+  said to that worker anew, once a whole look of the link stood:
+  the files said, by the copy said of each, a thousand a link at
+  the most, so the word that leaves the worker holding the last of
+  a hypha just given it is written as it is heard, and every other
+  word of a worker's as its ledger comes due.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
@@ -76,13 +104,19 @@ in its own `tests`, under `tests/`, and:
   machines that have a folder of marks and the names in one, each
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
-  it moved.
+  it moved. A link's look is answered from what the table of what
+  moved remembers, and asks the disk of a mark only once that table
+  heard its machine's marks move.
 - `held_already.rs`: a copy the machine that made this one sends
   or names that this end holds already, as one a worker beside it
   brought first: said held as its body comes, and at the next look
   where it is named again while its ask still waited, so that
   machine, which keeps a worker as holding only what the worker
-  says, reads the file held.
+  says, reads the file held. One held by its turn to be asked,
+  under the hash the other end named as it was queued, takes no
+  turn on any link, so no body of it is sent, and is said held in
+  place of the ask to that machine alone: a link keeps that hash
+  for each file it waits to ask its other end for.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
@@ -106,10 +140,12 @@ in its own `tests`, under `tests/`, and:
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
   before); how many are held on one machine's word and on all;
-  when one is held so no more with no person's command; and that
-  the share of one that hasn't ended here stands through its
-  maker's `known` while the mark does. Its tests
-  are under `on_its_word/tests/`.
+  when one is held so no more with no person's command, one held
+  for a pass ahead alone among them, let go as the node asks; and
+  that the share of one that hasn't ended here stands through its
+  maker's `known` while the mark does. Its tests are under
+  `on_its_word/tests/`, and those of a pass let go in
+  `tests/bound_ahead.rs`.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left
@@ -149,7 +185,9 @@ in its own `tests`, under `tests/`, and:
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked
-  by the process that swept.
+  by the process that swept, and one that stayed while a session
+  of its hypha was held here asked of afresh once that session
+  goes.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.
@@ -168,3 +206,7 @@ in its own `tests`, under `tests/`, and:
   taken, and those taken before the minute has passed as how many
   they were, with the first named, at the next file taken or the
   next look.
+
+Many entries because `../exchange.rs` gives up one concern of a
+link to a file at a time: each file here is one concern, read by
+itself, and a file a concern reads better than fewer, longer ones.

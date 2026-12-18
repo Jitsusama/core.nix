@@ -379,7 +379,7 @@ in
           kind = "review";
         }
       ];
-      defaultText = lib.literalMD "a swarm's homes in each quest's workspace, and review transcripts";
+      defaultText = lib.literalMD "a swarm's homes in each hypha's workspace, and review transcripts";
     };
 
     machine = lib.mkOption {
@@ -398,7 +398,7 @@ in
         Other machines whose pi logs are brought here, by name, each counted as
         this machine's logs are and shown under its own name, rather than as a
         bill nothing here explains. Only their logs are read: their subagent
-        runs and quests' workspaces stay there, so a run's spend there is told
+        runs and hyphae's workspaces stay there, so a run's spend there is told
         by its session alone. Each keeps its logs where they're brought to, by
         default a folder of its own in spend-watch's state laid out as
         `sessions`, and `review` as the harness lays out its state's own.

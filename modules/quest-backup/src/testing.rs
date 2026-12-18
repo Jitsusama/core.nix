@@ -3,6 +3,7 @@
 //! age-keygen, gitleaks and ssh-keygen, which the package's check puts on
 //! its PATH.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::ops::{Deref, DerefMut};
@@ -30,6 +31,25 @@ pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0";
 
 /// Shaped like a GitHub token so gitleaks' github-pat rule fires on it.
 pub const TOKEN: &str = "ghp_R8x2Lq7Vt0Nw4Kz9Pb3Hj6Mc1Yd5Fs8Ga2Ue"; // not a real token # gitleaks:allow
+
+/// A text gitleaks takes for an image, and reads nothing of the file
+/// holding it, where the file holds it `lead` bytes in: the letters DICM
+/// 128 bytes into the file. Behind a line of the run's own, as a scan
+/// lays out what gitleaks passed over (secrets.rs), it reads as text.
+pub fn taken_for_an_image(lead: usize) -> String {
+    format!("{}DICM", "x".repeat(128 - lead))
+}
+
+/// A text gitleaks reads nothing of the file holding it, `lead` bytes in,
+/// at either look a scan takes: DICM 128 bytes into the file at the
+/// first, and at the second, behind the line the scan lays it out with,
+/// ustar 257 bytes in, which gitleaks takes for an archive.
+pub fn hidden_at_both_looks(lead: usize) -> String {
+    let opening = crate::secrets::OPENING.len();
+    let image = taken_for_an_image(lead);
+    let between = "x".repeat(257 - opening - lead - image.len());
+    format!("{image}{between}ustar")
+}
 
 /// The fixed P-256 tag recipient age's tagtest plugin answers for, the same
 /// kind of recipient a laptop's TPM and a Mac's Secure Enclave give.
@@ -76,6 +96,117 @@ pub fn write(path: &Path, content: impl AsRef<[u8]>) -> PathBuf {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, content).unwrap();
     path.to_owned()
+}
+
+/// Write a shell script running these lines, as a stand-in for a tool or a
+/// remote's hook.
+///
+/// A shell writes it, not this process. A file being written can't be run,
+/// and a test beside this one that starts a program just then carries the
+/// file, still open to write, into the program it starts, for as long as
+/// that takes: twice on 7 December a stand-in written here was refused as
+/// "Text file busy" when the run under test started it. Written by a
+/// shell, it is open to write in no process that outlives the writing.
+pub fn script_written_by_a_shell(script: &Path, lines: &str) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let shell = on_the_path("sh");
+    let mut writer = Command::new(&shell)
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(script)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("a shell to write the script");
+    let written = format!("#!{}\n{lines}\n", shell.display());
+    writer
+        .stdin
+        .take()
+        .expect("the shell's input")
+        .write_all(written.as_bytes())
+        .unwrap();
+    assert!(
+        writer.wait().unwrap().success(),
+        "writing {}",
+        script.display()
+    );
+}
+
+/// A program on the PATH the tests run with.
+pub fn on_the_path(program: &str) -> PathBuf {
+    let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
+    std::env::split_paths(&path)
+        .map(|directory| directory.join(program))
+        .find(|found| found.is_file())
+        .unwrap_or_else(|| panic!("{program} on the PATH"))
+}
+
+/// Every command some tools ran, as `Tools::runs` keeps them.
+pub type Runs = std::sync::Arc<std::sync::Mutex<Vec<Vec<OsString>>>>;
+
+/// The files git was handed to hash in the runs kept, each by its path.
+pub fn hashed(runs: &Runs) -> Vec<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let runs = runs.lock().unwrap();
+    runs.iter()
+        .filter(|run| run.iter().any(|word| word == "--stdin-paths"))
+        .filter_map(|run| run.last())
+        .flat_map(|paths| paths.as_bytes().split(|byte| *byte == b'\n'))
+        .filter(|path| !path.is_empty())
+        .map(|path| PathBuf::from(std::ffi::OsStr::from_bytes(path)))
+        .collect()
+}
+
+/// How many of the runs kept were git's of this subcommand.
+pub fn gits(runs: &Runs, subcommand: &str) -> usize {
+    let runs = runs.lock().unwrap();
+    runs.iter()
+        .filter(|run| run.first().is_some_and(|program| program == "git"))
+        .filter(|run| run.iter().any(|word| word == subcommand))
+        .count()
+}
+
+/// What each scan a stand-in for gitleaks kept was given, oldest first:
+/// each record's text by its backup path, its pieces one after another
+/// (secrets/pieces.rs), or by its number where a second look laid it out
+/// under one.
+pub fn scans(kept: &Path) -> Vec<BTreeMap<String, String>> {
+    fn records(folder: &Path, within: &str, found: &mut BTreeMap<String, String>) {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let inside = if within.is_empty() {
+                name
+            } else {
+                format!("{within}/{name}")
+            };
+            if path.is_dir() {
+                records(&path, &inside, found);
+            } else {
+                // A first look lays each piece in a folder of its number.
+                let record = inside
+                    .split_once('/')
+                    .map_or(inside.as_str(), |(_, path)| path);
+                let text: &mut String = found.entry(record.to_owned()).or_default();
+                text.push_str(&String::from_utf8_lossy(&fs::read(&path).unwrap()));
+            }
+        }
+    }
+    let mut numbers: Vec<u32> = fs::read_dir(kept)
+        .map(|entries| {
+            entries
+                .filter_map(|entry| entry.unwrap().file_name().to_str()?.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    numbers.sort_unstable();
+    numbers
+        .into_iter()
+        .map(|number| {
+            let mut found = BTreeMap::new();
+            records(&kept.join(number.to_string()), "", &mut found);
+            found
+        })
+        .collect()
 }
 
 /// A home directory holding quest records laid out the way pi writes them.
@@ -132,6 +263,17 @@ impl Home {
                 )
                 .unwrap();
         }
+    }
+
+    /// Take from memory the facts whose text holds these words.
+    pub fn forget(&self, words: &str) {
+        Connection::open(&self.sources.memory)
+            .unwrap()
+            .execute(
+                "delete from facts where instr(text, ?) > 0",
+                [words.to_owned()],
+            )
+            .unwrap();
     }
 
     /// Each fact's id, scope and text, in id order.
@@ -203,6 +345,61 @@ impl Scene {
     pub fn back_up(&self) -> Result<Outcome> {
         back_up_with(
             &self.tools,
+            &self.home.sources,
+            &self.repo,
+            None,
+            &Plugins::none(),
+        )
+    }
+
+    /// The scene's tools, keeping every command they run.
+    pub fn counted(&self) -> (Tools, Runs) {
+        let runs = Runs::default();
+        let mut counted = self.tools.clone();
+        counted.runs = Some(std::sync::Arc::clone(&runs));
+        (counted, runs)
+    }
+
+    /// The scene's tools with `lines` as their gitleaks: a script in a
+    /// folder of the scene's own, named `folder`, first on their PATH.
+    pub fn gitleaks_stood_in(&self, folder: &str, lines: &str) -> Tools {
+        let stand_in = self.root().join(folder);
+        fs::create_dir_all(&stand_in).unwrap();
+        script_written_by_a_shell(&stand_in.join("gitleaks"), lines);
+        let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
+        let mut places = vec![stand_in];
+        places.extend(std::env::split_paths(&path));
+        self.tools.with(
+            "PATH",
+            std::env::join_paths(places).unwrap().to_str().unwrap(),
+        )
+    }
+
+    /// The scene's tools with a stand-in for gitleaks that keeps a copy of
+    /// what each scan is given, a numbered folder a scan in the folder
+    /// returned, and the threads it was told to take in `threads` beside
+    /// them, then runs gitleaks' own.
+    pub fn scans_kept(&self) -> (Tools, PathBuf) {
+        let kept = self.root().join("gitleaks-kept/scans");
+        fs::create_dir_all(&kept).unwrap();
+        let tools = self.gitleaks_stood_in(
+            "gitleaks-kept",
+            &format!(
+                "kept='{kept}'\nif [ \"$1\" = dir ]; then\n  number=$(ls \"$kept\" | wc -l)\n  \
+                 cp -R \"$2\" \"$kept/$((number + 0))\"\n  \
+                 printf '%s' \"${{GOMAXPROCS-}}\" > \"$kept/../threads\"\nfi\n\
+                 exec '{gitleaks}' \"$@\"",
+                kept = kept.display(),
+                gitleaks = on_the_path("gitleaks").display(),
+            ),
+        );
+        (tools, kept)
+    }
+
+    /// Back the home up with these tools, publishing nothing.
+    pub fn back_up_by(&self, tools: &Tools) -> Result<Outcome> {
+        back_up_with(
+            tools,
             &self.home.sources,
             &self.repo,
             None,

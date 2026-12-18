@@ -151,7 +151,7 @@ describe("a tree an arrival makes right in a room's shared trees", () => {
 			const origin = await bareOrigin(made);
 			const room = await roomOf(made, origin);
 			const { from } = await carriedFrom(made, origin, [
-				"world",
+				"wharf",
 				"trees",
 				name,
 			]);

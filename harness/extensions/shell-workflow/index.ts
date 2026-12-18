@@ -43,6 +43,11 @@ import { sessionCwd, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging.ts";
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
+import {
+	begunHere,
+	wayBack,
+	wayBackOf,
+} from "../../lib/internal/fence/fence-begun.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
 import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
@@ -52,17 +57,13 @@ import {
 	routedUnheldTree,
 } from "../../lib/internal/fence/fence-git-route.ts";
 import { liftFence } from "../../lib/internal/fence/fence-lifted.ts";
-import {
-	codeOf,
-	recordRefusal,
-	recordUnlisted,
-} from "../../lib/internal/fence/fence-log.ts";
+import { recordRefusal } from "../../lib/internal/fence/fence-log.ts";
 import { macFenceSaid } from "../../lib/internal/fence/fence-mac-command.ts";
 import {
+	endedOn,
 	routedKeep,
 	routedReadOnly,
 } from "../../lib/internal/fence/fence-route.ts";
-import { settleStage } from "../../lib/internal/fence/fence-stage.ts";
 import {
 	SUDO_SAID,
 	sessionsSudo,
@@ -89,8 +90,10 @@ import { TIMER_WORK } from "../../lib/internal/shell/timer-work.ts";
 import { HAND_OFF_MS, runsNested, spoken } from "../../lib/jobs/hand-off.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
+import { agesCompiledCode } from "./compiled-code.ts";
 import { askNothingOnScreen } from "./environment.ts";
 import { labelOf, runOrHandOff } from "./hand-off.ts";
+import { listById } from "./listed-by-id.ts";
 import { outlivingIt } from "./outliving.ts";
 import { takeUpTimer } from "./timer-again.ts";
 
@@ -120,25 +123,6 @@ const hasJobsBroker = (): boolean =>
 /** The folder pi's bash is built with when only its shape is wanted. */
 const SHAPE_ONLY = "";
 
-/**
- * List a session spawned for the fence's first stage by its id too, so
- * reopening it keeps it fenced as it first ran.
- */
-function listByIdOnce(session: string): void {
-	try {
-		settleStage(process.env, session);
-	} catch (error) {
-		// Unlisted by id, a reopen by id runs unfenced until the everyone
-		// stage, as every reopen does; this session stays fenced as it is.
-		void recordUnlisted({
-			kind: "id",
-			session,
-			quest: process.env.QUEST_WORKFLOW_AUTOLOAD_ID,
-			error: codeOf(error),
-		});
-	}
-}
-
 /** The refusals a fenced bash call's output is routed for. */
 type RoutedRefusal =
 	| "packed-refs"
@@ -157,12 +141,15 @@ type RoutedRefusal =
  * keep its pass, or where a write met a read-only mount
  * (`fence/fence-route.ts`), or where direnv refused an `.envrc`
  * (`fence/fence-direnv.ts`), counted in the
- * system's log; nothing, for any other call.
+ * system's log; nothing, for any other call. In a session begun fenced
+ * by default it ends on the way `back` to none (fence-begun.ts), asked
+ * for only once a refusal is routed.
  */
 function routeRefused(
 	event: ToolResultEvent,
 	logger: string | undefined,
 	session: string,
+	back: () => string | undefined,
 ): Pick<ToolResultEvent, "content" | "structuredContent"> | undefined {
 	if (event.toolName !== "bash") return undefined;
 	const counted =
@@ -178,10 +165,13 @@ function routeRefused(
 		routedKeep(event.content, counted("keep", "nix-offload")) ??
 		routedDirenv(event.content, counted("direnv", "direnv")) ??
 		routedReadOnly(event.content, counted("read-only", "bash"));
+	if (!content) return undefined;
+	const ending = back();
 	// The structured result codemode reads is kept, its output as it was said.
-	return content
-		? { content, structuredContent: event.structuredContent }
-		: undefined;
+	return {
+		content: ending ? endedOn(content, ending) : content,
+		structuredContent: event.structuredContent,
+	};
 }
 
 /** Whether a context is one a tool's call is given. */
@@ -234,9 +224,19 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// Before anything this process starts: no git or ssh of pi's own asks
 	// on the person's screen (environment.ts).
 	askNothingOnScreen();
+	// As a run ends, never at a start: the compiled code pis share, in
+	// the temporary folder and in the login's runtime folder, is kept
+	// bounded by a pass of its own.
+	agesCompiledCode(pi);
 	// With sudo's road out of the fence, which only this bash takes, and
 	// only where the machine's image allows it (fence-sudo.ts).
 	const sandbox = sessionsSudo(sandboxFor());
+	// What a refusal ends on where an agent's start began this session
+	// fenced by default: read here as it was started, for the bash's own
+	// words, and by its id as each refusal is said, since its start lists
+	// it under its id only after this shell is drawn (quest-workflow's
+	// lifecycle.ts), and a host's conversation is listed no other way.
+	const back = sandbox.kind === "fence" ? wayBack(begunHere()) : undefined;
 	// Said to a host, whose record a mycelium node carrying it reads, once
 	// this shell's bash stands in pi's (as the session starts), and before
 	// each command, which runs only once it is written.
@@ -356,7 +356,8 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			// Without a screen, as a carried session runs, on stderr.
 			tell(sandbox.note);
 		}
-		if (sandbox.kind === "fence") listByIdOnce(sessionKeyOf(ctx));
+		// By the token its own conversation was handed (listed-by-id.ts).
+		if (sandbox.kind === "fence") listById(ctx);
 		askTheCloudAhead(sandbox);
 		// What a call kept and nobody took up, a week on, swept once an hour
 		// for the process however many sessions it starts (kept.ts).
@@ -376,7 +377,9 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	});
 	if (sandbox.kind === "fence")
 		pi.on("tool_result", (event, ctx) =>
-			routeRefused(event, sandbox.logger, sessionKeyOf(ctx)),
+			routeRefused(event, sandbox.logger, sessionKeyOf(ctx), () =>
+				wayBackOf(sessionKeyOf(ctx), back),
+			),
 		);
 
 	pi.registerTool({
@@ -402,6 +405,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				? [
 						`Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. ${ENVIRONMENT_SAID} A \`nix-offload there ...\` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.`,
 						...(sandbox.note ? [sandbox.note] : []),
+						...(back ? [back] : []),
 						// Asked of the road this bash holds, so a session with none,
 						// or on a machine that lacks one of its programs, is told of none.
 						...(sandbox.sudo !== undefined && sudoStands(sandbox.sudo)

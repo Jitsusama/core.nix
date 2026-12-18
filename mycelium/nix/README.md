@@ -32,13 +32,27 @@ How the repository is built and checked, read by `flake.nix`:
   `tests` and `benches` that name a day, counted in both trees: the
   sum where it is above FOLDER's, with each such line FOLDER's tree
   doesn't hold, by its file and line, asked of a tree that raises no
-  list, and under what it refuses the way out, which the gate says of
-  the head;
+  list, and, of a tree that adds no such comment, the time words and
+  the lines of prose past 72 characters on the pages a person reads,
+  each a sum held the same way, by FOLDER's own `pages.sh`, and under
+  what it refuses the way out, which the gate says of the head;
   with `--against FOLDER`, main's tree, it runs as with nothing and
   refuses as well, in the merge gate's words, what `--name-raised`
   names, so a writer meets a raised row before a push
+- `pages.sh`: what `counts.sh` counts on the pages a person reads
+  (`README.md`, `RETRIES.md`, `PROTOCOL.md` and each `.md` under
+  `protocol` and `retries`): each time word a page leaves out, and each
+  line of prose past 72 characters, by its file and line. The copy
+  that judges a head is main's, read from the tree `counts.sh` is held
+  to, so a head that changes it is judged by the one before it and
+  waits for the reading a looser `counts.sh` waits for; `pages-test.sh`
+  is its cases, and `counts-pages-cases.sh` those of the two sums,
+  which `counts-test.sh` runs
 - `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's
   cargo, which sends an agent's whole suite to a lent builder through
-  `nix-offload`, and `cargo-for-agents-test.sh`, its cases
+  `nix-offload` and, once an agent's cargo ends, sheds the stale
+  incremental sessions of the build folder it wrote in, passing a
+  stop it is sent on to that cargo, and `cargo-for-agents-test.sh`,
+  its cases
 
 Nothing else goes here: the node's code is in `src/`.

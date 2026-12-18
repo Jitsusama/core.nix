@@ -129,16 +129,22 @@ Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
-memory, reads from there, and writes once they have stood long
-enough: a quarter of a second where what a worker says it holds is
-among them, and ten seconds where a ledger holds back only copies
-sent, which only the node that sent them goes by. They are written
-at whichever
-look comes first after that: one the link that made the
+memory, reads from there, and writes at whichever look comes first
+once a quarter of a second has passed: one the link that made the
 change takes then, or one of any of its links, which each look a
 second after their last look ended; sooner with any other change, as a
 link ends, and as it
-stops. A look waits for no ledger another holds, and leaves that
+stops. One word of a worker's is written as it is heard, with
+what was held back of that ledger before it: the word that leaves
+the worker holding, as the copy said, every file a look said to it
+of a hypha that look said to it anew, as a hypha just given it is
+and the README of each hypha above that one, and never a hypha
+said before a whole look of its link stood. A link keeps no more
+than 1,024 files to be held so, of a hypha of more than that
+none, and lets go every hypha kept where one newly said doesn't
+fit beside them; a hypha let go, and one whose worker never
+says it holds every copy said, is written as any other word is.
+A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
 made again, and the record of a copy sent it. A worker's late word
@@ -1585,17 +1591,69 @@ that made the two by none where that machine hears of the carry
 neither way; an attachment past a worker's sizes stays where it was
 written.
 
-A lane a worker's session sprouts of its own quest on a worker
-beside it (The Worker Socket) is brought the record the same way
-and on the same two words: the worker that sprouted it gave the
-quest to write for the lane, and the worker it begins on holds the
-quest on that worker's word before the lane starts (A Link). No
-handover crosses for it. What the lane writes of the quest reaches
-the machine that made the two once that machine gives the worker
-it runs on the quest, which it does on hearing of the gift from
-the worker that sprouted it, told as a carry that left that worker
-(Carrying a Quest). Known wrong: it reaches the worker that
+A lane a worker's session sprouts into a ramus of its quest on a
+worker beside it, asking that the worker be given the ramus (The
+Worker Socket, a sprout's `give`), is brought the record the same
+way and on the same two words: the worker that sprouts it gives
+the ramus to write for the lane, and the worker it begins on holds
+the ramus on that worker's word before the lane starts (A Link).
+No handover crosses for it. What the lane writes of the ramus
+reaches the machine that made the two once that machine gives the
+worker it runs on the ramus, which it does on hearing of the gift
+from the worker that sprouted it, told as a carry that left that
+worker (Carrying a Quest). Known wrong: it reaches the worker that
 sprouted it by no road but that machine.
+
+A session's ahead file crosses between two such workers on a mark
+of its own, with no gift made and no carry ordered. A session's
+scratch is sent to the machine it will land on before its carry
+(The Bulk Road), and that machine takes a part only where it holds
+the file that names it: `<session>.ahead.json`, in the own folder,
+of the quest's handover, of the worker the session leaves. That
+worker's node binds the file to one worker by writing
+`<session>.ahead.bound` beside it, a line each: the session, the
+worker it is bound to, and the hash of the ahead file as it
+stands. Once the mark is laid, its link to that worker looks
+whole, says the file, and sends it when asked, only under the hash
+the mark holds when the link reads it, and only while the mark
+names that worker: a file written again is said again once it is
+bound again. Nothing else of the handover and nothing of the
+record leaves by it, the mark included. A mark the node didn't
+write itself since it began binds nothing: the handover is a
+session's to write. The node keeps what it bound in memory alone,
+1,024 sessions a worker at most, and binds no session past that.
+The mark leaves with what it binds: it is taken away, and the node
+lets it go, at the whole look of that link that finds the ahead
+file gone, the quest given to that worker, as a carry's share
+gives it, which says the whole folder after that, or the quest not
+shared there; and a mark whose ahead file is gone is taken away as
+its folder is next bound in. The worker it is bound to never reads
+the mark. It takes the file only from the link whose other end is
+the worker that folder names, only where it takes that worker's
+own writing of the quest, by its maker's word that the worker
+writes it or by its `on-its-word` mark, and only one under 256 KiB
+that it asked for under the hash it was said with; any other is
+let be, as a file it never asked for is. Where the handover is
+marked as taken from that worker for a carry, the file crosses
+with the rest of it. What a worker said of an ahead file before
+such a word stood is kept on their link, in memory, the newest of
+each session and 1,024 sessions at most, and heard at a whole look
+after it stands. A worker that holds the quest on the other's own
+word for a pass alone lets the quest go once its node has dropped
+the pass's parts: where its `on-its-word` file stands alone
+between the two, it keeps no word of the quest and another
+machine, no gift of it and no record, its ledger names no file
+outside that worker's own folder of the handover, and its scratch
+holds only ahead files and their marks there, it ends its share of
+the quest, takes those files, the folders left empty and the
+`on-its-word` file away, and writes no taking back, so the quest
+comes on that worker's word again. With anything more of the quest
+there it takes nothing away, and its log says what it holds. Known
+wrong: a node begun again binds nothing until a pass is bound
+anew; an ahead file asked for under a mark that is laid again
+before it is sent is sent only once the new mark is found; and a
+worker that has stopped naming the quest on the link is asked for
+no ahead file of it.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
@@ -2120,6 +2178,11 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
+  The node's own taking closes nothing to that account. A folder it
+  makes writable so as to empty it gains its owner's bits and loses
+  none, so a scratch whose own folder is the node's, as one where a
+  link laid the first file is, stays open to the group by which that
+  account works in it.
   Whether its machine is such a one, the process that sweeps
   judges for itself, by whether another account than its own
   keeps the machine's folder of scratches: the end of a link
@@ -2131,7 +2194,11 @@ A change found while hearing the other end is said at the next look:
   scratch only
   listed is asked of again at once; one that stays, or whose
   removal is unfinished, a minute on; and after five asks the log
-  says that it stays and why, and it is asked of no more. The asks
+  says that it stays and why, and it is asked of no more. One that
+  stays while the machine holds a session of the quest, under
+  which that account lets nothing go, is asked of afresh, five
+  asks more at the most, once the link reads that session gone.
+  The asks
   are kept in memory alone, that of the process that swept, so a
   node started afresh, or a link that ended, asks of no quest it
   stopped sharing before.
@@ -2492,8 +2559,23 @@ A change found while hearing the other end is said at the next look:
   other files' pieces leave of the seven a quest may ask ahead,
   whatever files hold its turns,
   and the README and then the handover's files are asked before the
-  rest of the quest's, which go by name, since a session carried
-  there waits on them. With four of its handover's files asked, a
+  rest of the quest's, since a session carried there waits on them.
+  The handover's files and the rest each go in an order of the
+  link's own: by a hash of the other end's name, the quest's id and
+  the file's key, least first, each file taking its place as the
+  other end names it. One that waits again unnamed, as an ask
+  that lapsed does, is asked behind those, by name. Several ends
+  that name one quest to a machine that lacks it are so each asked
+  for other files, and a body crosses about once: twice only where
+  one link's turn comes to a file while another's ask for it is on
+  its way. A file
+  another link brought by its turn, held under the hash this link's
+  other end named, takes no turn and is asked of no end; it is said
+  held, in place of the ask, to the machine that made this one
+  alone. The asks made together are said by name, the handover's
+  and the rest each in the turns their kind took, so a quest with
+  as many files waiting as are asked at once, or fewer, is asked
+  for them by name. With four of its handover's files asked, a
   quest's turn goes to a file that is none of the handover's while
   one waits, so the files of its record wait on a turn and never
   on a handover's backlog, which keeps every carry made through
@@ -2624,6 +2706,113 @@ A change found while hearing the other end is said at the next look:
   file, so a machine reset seconds after files were laid there holds
   them under their names with no bytes, which its node, started again,
   says as the worker machine's own change.
+- `{"Renamed": {"quest", "was"}}`: a hypha this end shares went by
+  the id `was` and goes by `quest`. It is said once a link,
+  ahead of the first `Shares` that names `quest`, only to an end
+  whose hello says `renames` (A Link), and only by an end the other
+  takes at its word: the end that made the other's machine, or
+  either of two machines no machine made, neither a worker. An end
+  that hears one holds the two ids to their shapes before either
+  names a path: `was` an id under `QEST`, and `quest` that id with
+  `HYPH` where `QEST` stood, its day and tag kept. One shaped
+  otherwise, and one from an end not taken at its word, as a
+  worker's or one from a worker beside this one, renames nothing
+  and is logged once a link.
+
+A shared hypha is renamed by `mycelium rename QEST-…`, asked on a
+machine no machine made. A folder a hand renames on one machine
+reads at the other end of a link as every file of the record
+deleted, so the share makes the moves itself. The command refuses,
+moving nothing, in one line that opens on the machine's name: a word
+that is no id under `QEST`; a machine another machine made; a hypha
+of which this machine keeps no record, scratch or ledger; one of
+which it keeps something under the id it would be given, since two
+hyphae are never merged; one that has ended here, which the harness
+renames on each machine apart; one whose record here waits for
+another machine's copy; a node that doesn't answer which machines
+and sessions there are; a machine that shares the hypha, by its
+ledger here or by a gift, and that a link reaches, whose node says
+no `takes_hyph`; such a machine no hello of which, read on a link
+here, says `renames`, since its end would be said neither id; a
+session that lives on the hypha on any machine, busy or idle, whose
+folders the rename would take from under it; and a hypha this
+account's configuration names by the older id and not the newer.
+The configuration says which it names in
+`mycelium/hyphae-named-<realm>` under the account's configuration
+folder, a line an id: the id whole, a tab, and where it is named.
+A machine with no such file names none.
+
+What a hello says of `renames` is kept for the command, which is a
+process of its own: `renames-read/<machine>` in mycelium's own
+folder, an empty file. Each hello read on a link that shares lays it
+where the hello says `renames` and takes it away where it doesn't,
+at either end; one that says what the mark does writes nothing. A
+node takes the mark away too as it lets go of a machine it made that
+is released for good. So the refusal judges the link a rename would
+be said on, whose build may be older than its node's. A sharer no
+link reaches is not judged by it, nor one reached only through
+another machine that made it.
+
+The moves are made holding the ledgers of both ids and this
+machine's gifts. A mark is laid first, `renamed/<quest>.moving` in
+mycelium's own folder, and while it stands no link looks at either
+id or says it. Where the rename was asked, each file of the record
+that the share carries is read for `was`, whole, with no letter or
+digit hard against it, and written with `quest` in its place, under
+the hypha's lock. A file past 4 MiB, one that is no UTF-8 text and
+one reached through a link are left. After that the ledger is set
+by as `shared/<quest>.moving`, which no look reads, and taken away
+from under `was` with what this process held back of it. The record's
+folder and the scratch's are each renamed, by one rename, with
+nothing inside opened. The marks `given`, `begun`, `siblings`,
+`asking` and `told-changed` hold for each machine under `was` are
+renamed, and the marks of a person's stop beside the ledger. The
+ledger is laid under `quest`, and the mark becomes `renamed/<quest>`,
+which stands for good. Nothing that stands under `quest` is ever
+written over: the move that would fails, and the mark of the moves
+under way stands. The lock file of the older id's ledger and what
+`before-share/` keeps under the older id stay as they are.
+
+The command prints a JSON line, `{"quest", "was", "mentions",
+"files", "said"}`: how many times the record's files said the older
+id, in how many files, and a sentence for whoever asked. Asked again
+of a hypha so renamed it answers so, with no mentions; asked
+again of one whose moves were cut short it finishes them, judged by
+nothing more.
+
+Each link reads the marks once a whole look, and a mark's move makes
+every link's next look whole. A link whose other end says `renames`
+and takes this end at its word says `Renamed` ahead of the hypha
+under `quest`; the files rewritten cross as any change this machine
+made. An end that hears it and keeps nothing under `was` does
+nothing. One that keeps something under both ids moves neither, and
+shares neither on that link until one is gone, which the log says.
+Otherwise it marks the moves as under way and makes them as above,
+rewriting no file, so no two machines write one file apart; where a
+process works inside the record or the scratch there, as a session
+does, it shares the hypha on no link and makes the moves at the
+first whole look that finds none. Moves cut short are finished by
+the next whole look of any link, but for those of a rename asked
+there that owes its files' rewriting, which asking again
+finishes.
+
+The older id finds the hypha too. A README that names it as
+`parent` names the record kept under the newer id, where none is
+kept under the older; a node asked for a hypha by the older id
+answers with the one it holds by the newer; and nothing is taken up
+under the older id beside the newer, by a worker's naming it or by
+another end's sharing it.
+
+An end whose hello says no `renames` can't read the word, so it is
+said neither id of a hypha renamed here: its copy stays under the
+older id and takes no change until its node is updated, which the
+log says once a link. An end that reads the word and is
+said none, as a machine served as a worker that this end didn't
+make is, the machine that keeps copies among them, is said the
+hypha under `quest` alone: it keeps its copy under the older id,
+which takes no change, and takes up nothing under the newer beside
+it. Two workers beside each other say none: each takes it from the
+machine that made it.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance
@@ -2958,15 +3147,23 @@ its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a
 deletion aren't waited on. It looks four times a second, as long as
-`--within` says (120 seconds unless told), and prints one JSON line, as
-the harness's spawn reads it. The seconds count from before the quest is
+`--within` says, and prints one JSON line, as the harness's spawn
+reads it. Told no `--within`, it is given 120 seconds, and 120 more
+past each look that finds fewer files lacked than any look before
+it: it goes on while files land, and ends `behind` 120 seconds
+after the last look that found fewer. It is judged by the fewest
+lacked of the files it counted as it began, so a file written here
+meanwhile, held there or not, buys it nothing. One told a time
+keeps it whole whatever lands, 120 typed as any other. The seconds
+count from before the quest is
 offered, since offering waits for whoever on this machine holds the
 quest's ledger, as the node's link does while it reads a handover's
 bundles. The wait is given what the offer left of them, and is judged by
 that, so one told past 120 seconds and left 120 or fewer is waited as
 one told so; where the offer left none it looks once and says what
 stands then. A share still held
-up 10 seconds past its bound says `refused`, and whether it
+up 10 seconds past its bound, which for one told no time is where
+the files that landed moved it, says `refused`, and whether it
 still waited on this machine to be shared whole or for the wait to
 end, so one run under a time of its caller's own, longer than the
 bound by more than those 10 seconds, is answered before that time
@@ -3021,7 +3218,9 @@ the quest was offered:
   link standing now has reached it for 30 seconds, a link that drops
   and comes back starting them again, or else at the bound, a link
   having reached it in its last 5 seconds, and `behind` when it says
-  it shares the quest but still lacks a file at the bound. Three are
+  it shares the quest but still lacks a file at the bound, which for
+  a wait told no time is 120 seconds after the last look that found
+  fewer files lacked than any before it. Three are
   said of this machine rather than the other: `no-node` when this
   machine's own node hasn't answered a look for 30 seconds, or is
   silent at a shorter bound with no link ever shown, so whether a

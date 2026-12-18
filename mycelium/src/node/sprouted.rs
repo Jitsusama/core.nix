@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use super::feeding::DeskStart;
 use super::proved::Unproved;
-use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, document, sprouted};
+use super::{
+    Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, at_home, cut, document, sprouted,
+};
 use crate::declared::{Declared, NotKnown, controls_escaped};
 use crate::flow;
 use crate::guarded::Guarded;
@@ -20,6 +22,7 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+pub(in crate::node) mod extended;
 mod its_cell;
 mod off_home;
 
@@ -233,7 +236,7 @@ const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it
 /// words, so it stands in quotes after a lead of the node's own, each
 /// quote and each letter that would turn or end a line escaped, and a
 /// reader cut short loses only the end of it.
-fn told(unproved: Unproved, named: bool) -> String {
+pub(super) fn told(unproved: Unproved, named: bool) -> String {
     let can = match (named, unproved.early) {
         (true, _) => NAME_STAYS,
         (false, true) => ELSEWHERE,
@@ -327,7 +330,7 @@ impl<S: Store> Shared<S> {
         patience: Duration,
         fed: Option<DeskStart>,
     ) -> Answer {
-        if let Some(refused) = self.refused_unread(&asked) {
+        if let Some(refused) = self.refused_unread(&asked, fed.is_some()) {
             return refused;
         }
         let (by, strictly, home) = match self.sprouts_asker(&mut asked, fed.is_some()).await {
@@ -438,7 +441,9 @@ impl<S: Store> Shared<S> {
         let named = once.is_some();
         let start = Start { once, ..start };
         let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
-        let reply = asking.start(start).await;
+        // Its asker asked a sprout, so a machine that won't begin its
+        // start at home is said to name the sprout's call.
+        let reply = asking.start(start).await.map_err(at_home::a_sprouts);
         self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply.map_err(|why| left_out.unbegun(why)) {
@@ -458,8 +463,13 @@ impl<S: Store> Shared<S> {
     }
 
     /// What refuses `asked` before who asks is read, where anything
-    /// does.
-    fn refused_unread(&self, asked: &Sprout) -> Option<Answer> {
+    /// does: the quest it names where that is no quest's id, or is
+    /// one a session this node holds extends and the node doesn't
+    /// ask the sprout itself for a desk, `fed`
+    /// ([`Self::sprout_extended`]); the gift it asks, which this
+    /// socket makes none of ([`extended::gives_none`]); and what it
+    /// names past a bound.
+    fn refused_unread(&self, asked: &Sprout, fed: bool) -> Option<Answer> {
         // One refused before who asks is read says its line here,
         // since no line after says it: the quest's by a clause that
         // says no letter of the word, the taints' whole.
@@ -467,6 +477,14 @@ impl<S: Store> Shared<S> {
         if let Some((refused, said)) = sprout::quest_refused(asked, &self.realm, &self.machine) {
             self.logs(|log| here.tell(said, log));
             return Some(Answer::Refused(refused));
+        }
+        if let Some(extended) = self.sprout_extended(asked, fed) {
+            return Some(extended);
+        }
+        if asked.give {
+            let why = extended::gives_none(&self.machine);
+            self.logs(|log| here.tell(&why, log));
+            return Some(Answer::Err(why));
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.

@@ -35,11 +35,27 @@ fn written(dir: &Path, said: &str) {
 fn followed(dir: &Path, listed: Vec<Way>) -> Finds {
     Filed {
         listed,
-        file: Some(dir.join("vias")),
+        file: vec![dir.join("vias")],
         ssh_file: None,
         every: Duration::from_millis(10),
     }
     .found()
+}
+
+/// A temporary folder's links file followed under a paused clock,
+/// with the ways it finds. The folder is put there only once the
+/// follower has looked for one to watch, so nothing but the clock
+/// wakes its reads: a watch wakes one from a thread of its own, and
+/// such a wake, caught half made, hides a tick's wake of the same
+/// task, so the paused clock runs on past the tick.
+async fn followed_paused() -> (tempfile::TempDir, Finds) {
+    tokio::time::pause();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    std::fs::remove_dir(dir.path()).expect("the folder taken away");
+    let found = followed(dir.path(), Vec::new());
+    tokio::task::yield_now().await;
+    std::fs::create_dir(dir.path()).expect("the folder put back");
+    (dir, found)
 }
 
 /// The next way `found` has, failing past [`PATIENCE`] rather than
@@ -469,10 +485,8 @@ async fn a_line_of_another_way_that_reads_as_the_path_a_way_ran_holds_up_no_move
 
 #[tokio::test]
 async fn a_last_line_not_yet_whole_that_names_the_path_a_way_runs_holds_the_way_to_it() {
-    tokio::time::pause();
-    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dir, mut found) = followed_paused().await;
     written(dir.path(), "/opt/first/moorage-link:tern\n");
-    let mut found = followed(dir.path(), Vec::new());
     let tern = next(&mut found).await;
 
     // The line by the path dialled is written last with no newline,
@@ -576,10 +590,8 @@ async fn a_line_passed_over_before_a_move_is_said_passed_over_anew_after_it() {
 
 #[tokio::test]
 async fn a_last_line_not_yet_whole_moves_no_way_to_its_path_until_it_is_taken() {
-    tokio::time::pause();
-    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dir, mut found) = followed_paused().await;
     written(dir.path(), "/opt/first/moorage-link:tern\n");
-    let mut found = followed(dir.path(), Vec::new());
     let tern = next(&mut found).await;
 
     // The line by another path is written last with no newline, so
@@ -682,7 +694,7 @@ async fn an_ssh_line_that_changes_anything_of_its_destination_is_a_way_of_its_ow
     written(dir.path(), "mycelium@192.0.2.5\n");
     let mut found = Filed {
         listed: Vec::new(),
-        file: None,
+        file: Vec::new(),
         ssh_file: Some(SshFile {
             files: vec![dir.path().join("vias")],
             options: Vec::new(),

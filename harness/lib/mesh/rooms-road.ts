@@ -15,7 +15,13 @@
  * cell started beside it would be a second. The call it names takes
  * the machine the spawn asked for, where that was another, and it
  * says what the cell is not held to, since a sprout carries none of
- * the fence, sandbox or needs a spawn was asked with.
+ * the fence, sandbox or needs a spawn was asked with. Its words name
+ * no hypha for the cell to extend: until 18 December 2026 they named
+ * the one the work was for, which a cell on another machine is
+ * refused, the record not being there, and which put a second
+ * session at a tip where it was. It takes the piece's title in their
+ * place and germinates a ramus for the cell itself, which its node
+ * gives to the machine the cell lands on (sprout-ramus.ts).
  */
 
 import { workerSocket } from "./worker-socket.ts";
@@ -26,10 +32,10 @@ const OPENS =
 
 /** What the road says of the cell that call starts. */
 const ENDS =
-	"its words naming the hypha the work is for; the cell makes a hypha of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
+	"its title naming the piece and its words saying the work: it germinates a ramus of that title under the hypha this session extends, or names a live one of that title there, and the cell extends that ramus; given no title, the cell makes a hypha of its own. Either is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
 
 /** A machine's name as a sentence may carry it. */
-const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+export const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 /** What a spawn that starts a new session was asked for, as the road reads it. */
 export interface RoadFor {

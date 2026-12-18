@@ -1,11 +1,13 @@
 //! The tests of the word a machine's node says where it stops and
-//! starts machines, and of the one it says of which node empties
-//! it: that a measure says none, and how such a word is read when
-//! another node says it.
+//! starts machines, of the one it says of which node empties it
+//! and of the one it says of the sessions it carried: that a
+//! measure says none, and how such a word is read when another
+//! node says it.
 
 use serde_json::{Value, json};
 
 use super::super::{Sources, measure};
+use super::notes_what_it_reads_as_none::noted;
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
 /// The key a record says the word under.
@@ -256,5 +258,49 @@ fn a_record_keeps_the_node_a_machine_says_empties_it() {
         measured.get("emptied_by"),
         None,
         "wanted a measure to say no emptier, which only a node lays"
+    );
+}
+
+// A machine's node says how many sessions it carried off that no
+// settling says whole elsewhere, and a record keeps it as a count
+// and nothing else: none is a count too, and what is no count is
+// none said and noted, never a count of none.
+#[test]
+fn a_record_keeps_how_many_sessions_a_machine_carried_that_none_says_whole() {
+    const KEY: &str = "carried_unwhole";
+    for (word, count) in [("2", 2), ("0", 0), ("4294967295", u32::MAX)] {
+        assert_eq!(
+            heard_from_text(KEY, word),
+            json!(count),
+            "wanted the count kept as it says it"
+        );
+        assert_eq!(
+            noted(KEY, word),
+            [""; 0],
+            "and {word} noted as nothing misread"
+        );
+    }
+    for word in [r#""two""#, "-1", "1.5", "[2]", "4294967296", "true"] {
+        assert_eq!(
+            heard_from_text(KEY, word),
+            Value::Null,
+            "wanted {word}, which is no count, read as none said"
+        );
+        assert_eq!(
+            noted(KEY, word),
+            [KEY],
+            "and {word} noted as said and not read"
+        );
+    }
+    assert_eq!(
+        heard_from_text(KEY, "null"),
+        Value::Null,
+        "wanted null read as none said"
+    );
+    let measured = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
+    assert_eq!(
+        measured.get(KEY),
+        None,
+        "wanted a measure to say no count, which only a node makes"
     );
 }

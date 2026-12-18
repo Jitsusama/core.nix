@@ -482,7 +482,7 @@ impl<S: Store> End<S> {
     /// and leaves the name its own first word. The run is an agent's, or
     /// says nobody and so was taken as one ([`arrived`]): never the
     /// person's, nor one they asked. It needs nothing of a machine or this
-    /// one by name, prefers and tolerates nothing, and names no folder, so
+    /// one by name, prefers nothing of one, and names no folder, so
     /// it runs where this machine's node puts it. And it names a quest that
     /// the machine kept as having made this one said that machine was given
     /// ([`Places::sibling_given`]): that record is its maker's word, kept
@@ -535,11 +535,9 @@ impl<S: Store> End<S> {
                 "needing nothing else of one",
             ));
         }
-        if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
-            return Err(Unrun::again(
-                "it prefers or tolerates something of a machine",
-                "preferring and tolerating nothing",
-            ));
+        if !run.work.prefers.is_empty() {
+            let prefers = "it prefers something of a machine";
+            return Err(Unrun::again(prefers, "preferring nothing"));
         }
         if run.folder.is_some() {
             return Err(Unrun::again(

@@ -101,8 +101,13 @@ function leaves(to, wanted) {
         Rounds.goes(to, 1);
     } else if (runs) {
         if (to.chase?.legs && now.puppy.set === "laden") {
-            if (to.chase.waits) {
-                Waits.waits(to, to.chase);
+            const drops = Boolean(to.chase.legs[0].falls);
+            if (to.chase.waits && !(drops && Leaps.through(to, to.chase))) {
+                if (drops) {
+                    Leaps.drops(to, to.chase);
+                } else {
+                    Waits.waits(to, to.chase);
+                }
             } else {
                 Leaps.goes(to, to.chase);
             }
@@ -421,6 +426,10 @@ function sits(to) {
         { puppy: Mail.posed(Mail.DRAWN.stands, Mail.STANDS) });
     Mail.show(to, Rests.spread(to, Mail.HELD.squats, 2), "sits",
         { puppy: Mail.posed(Mail.DRAWN.squats, Mail.STANDS) });
+    // Its half-sit, as it has getting up: squat to settled was over a
+    // third of its drawing changed at once, its rump three columns in.
+    Mail.show(to, Mail.HELD.heaves, "sits",
+        { puppy: Mail.posed(Mail.DRAWN.heaves, Mail.SETTLES) });
     seats(to);
 }
 

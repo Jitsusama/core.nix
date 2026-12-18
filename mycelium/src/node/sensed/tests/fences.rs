@@ -2,13 +2,16 @@
 //! there, as the end of a link to a machine this node made hands it: a unit
 //! of a cell in an agent's fence or none is told where the table names it,
 //! and one of a strict cell, or with no fence said, only where the table
-//! opens it to every cell, as every unit was before a machine said any. And
-//! one its source says stays on this machine is shut to a machine whatever
-//! fence it says.
+//! opens it to every cell, as every unit was before a machine said any. One
+//! of a source the node lists of itself, which no table names, is told
+//! whatever its cell's fence. One its source says stays on this machine is
+//! `fences/staying.rs`'s.
 
-use super::machines::{OSPREY, SKIFF, asked_by_its_link, asked_under, opening};
+use super::machines::{OSPREY, SKIFF, asked_by_its_link};
 use super::*;
 use crate::wire::Request;
+
+mod staying;
 
 /// What `shared` answers wren asking of `units` of `source`, each
 /// at the fence `fences` says, as the request's words carry them.
@@ -165,104 +168,52 @@ async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() 
     }
 }
 
-/// What `shared` answers wren asking of `units` of the lines typed,
-/// each at the fence `fences` says: its lines and the units it says
-/// are shut.
-fn asks_of_typed(
-    shared: &Shared<Memory>,
-    units: &[&str],
-    fences: &Value,
-) -> (Vec<Value>, Vec<String>) {
-    match asks_of(shared, "typed", units, fences) {
-        Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
-        other => panic!("a room's ask is answered what it senses: {other:?}"),
-    }
-}
+/// Every machine the node of these tests lists, as a unit.
+const LISTED: &str = "machines/skiff";
 
-// A row of 16 December 2026: home's table opened that the person
-// typed a line there to its own cells with no fence, and so named it;
-// a room is told whatever home's table names, at the fence the room
-// says, and a room's sessions can change what its node asks. So the
-// time, the length and the sum of a line typed at home would have left
-// for any room that asked. A source now says which of its words stay.
+// What a node lists of itself is open by whose the source is, which the
+// table's lists never name: so a machine's fenced or unfenced cell, judged
+// by those lists, is told of it as a strict one is, and never less.
 #[tokio::test]
-async fn a_unit_its_source_says_stays_is_shut_to_a_machine_at_every_fence_and_kept_for_none() {
-    let (stays, held_open) = ("typed/kestrel/AB12CD", "typed/skiff/EF34GH");
-    // Open to every cell, so nothing but the source's word shuts it
-    // to an agents' machine at any fence.
-    let table = json!({"open": ["typed/kestrel", "typed/skiff"], "sources": {"typed": {
-        "units": [[["kestrel", "skiff"], "id"]],
-        "fields": {"at": "time", "chars": "count"},
-        "stays": ["kestrel"],
-    }}});
-    let line =
-        |unit: &str| json!({"unit": unit, "fields": {"at": "2026-12-16T14:00:00Z", "chars": "5"}});
-    let read = tempfile::tempdir().expect("a folder");
-    assert!(
-        opening(read.path(), &table).opens(
-            &Unit::parse(stays).expect("a unit"),
-            crate::declared::Kind::Strict
-        ),
-        "what stays is open to this machine's own cells as the lists open it"
-    );
+async fn what_home_lists_of_itself_is_told_to_a_machines_cell_whatever_fence_it_runs_in() {
     let dir = tempfile::tempdir().expect("a folder");
-    let shared = asked_under(dir.path(), &table);
-    let tray = &shared.sensing.tray;
-    // A cell here senses what is typed here, so the line is held on
-    // this node as the machine asks.
-    tray.stand(&one(&["typed/kestrel"]), 1_000);
-    let taken = tray.found("typed", &[line(stays)], 2_000);
-    assert_eq!(
-        taken.map(|found| found.moved),
-        Ok(1),
-        "a line typed here is held for the cell here that senses it"
-    );
+    let shared = asked_by_its_link(dir.path());
+    for fence in ["fence", "none", "strict"] {
+        let answer = asks_of(&shared, "machines", &[LISTED], &json!({LISTED: fence}));
 
-    for fence in [None, Some("strict"), Some("fence"), Some("none")] {
-        let fences: Value = [stays, "typed/kestrel"]
-            .iter()
-            .filter_map(|unit| Some(((*unit).to_owned(), json!(fence?))))
-            .collect::<serde_json::Map<String, Value>>()
-            .into();
-        let (lines, shut) = asks_of_typed(&shared, &["typed/kestrel", stays], &fences);
+        let Ok(Response::MachineSensed { shut, .. }) = answer else {
+            panic!("a machine's ask is answered what it senses: {answer:?}");
+        };
         assert_eq!(
-            (lines, shut),
-            (
-                Vec::<Value>::new(),
-                vec!["typed/kestrel".to_owned(), stays.to_owned()]
-            ),
-            "what stays is shut to a room, by the word and by the unit beneath it, and \
-             nothing of it told, with the fence said as {fence:?}"
+            shut,
+            Vec::<String>::new(),
+            "the machines home lists, which no table names, are shut to no cell, and so to \
+             none said to run {fence}"
         );
     }
+    let wren = json!({"unit": format!("{LISTED}/wren"), "fields": {"reach": "ready"}});
+    let now = jiff::Timestamp::now().as_millisecond();
+    let said = (shared.sensing.tray).found("machines", std::slice::from_ref(&wren), now);
+    assert_eq!(
+        said.map(|found| found.moved),
+        Ok(1),
+        "a machine home lists is kept for the machine that asked of them"
+    );
 
-    // A node no cell senses anything on, asked by an agents' machine at the
-    // loosest fence of one unit that stays and one that doesn't.
-    let far = tempfile::tempdir().expect("a folder");
-    let shared = asked_under(far.path(), &table);
-    let fences = json!({stays: "none", held_open: "none"});
-    let (lines, shut) = asks_of_typed(&shared, &[stays, held_open], &fences);
+    let answer = asks_of(&shared, "machines", &[LISTED], &json!({LISTED: "fence"}));
+
+    let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
+        panic!("a machine's ask is answered what it senses: {answer:?}");
+    };
+    let told: Vec<(&Value, &Value)> = (lines.iter())
+        .map(|line| (&line["unit"], &line["fields"]["reach"]))
+        .collect();
     assert_eq!(
-        (lines, shut),
-        (Vec::<Value>::new(), vec![stays.to_owned()]),
-        "the word beside it, which the source leaves out of `stays`, is open to the room"
-    );
-    let taken = shared
-        .sensing
-        .tray
-        .found("typed", &[line(stays), line(held_open)], 3_000)
-        .expect("lines of the lines typed");
-    assert_eq!(
-        (taken.moved, taken.unwanted, taken.refused),
-        (1, 1, 0),
-        "and is kept for it as it is said, where what stays is kept for no room: a line \
-         of it no cell here senses is dropped, so this node's reader is never asked to \
-         read it for one"
-    );
-    let (lines, _) = asks_of_typed(&shared, &[stays, held_open], &fences);
-    assert_eq!(
-        lines,
-        [line(held_open)],
-        "so the room is told the one and never the other"
+        (told, shut),
+        (
+            vec![(&json!(format!("{LISTED}/wren")), &json!("ready"))],
+            Vec::<String>::new()
+        ),
+        "and a fenced cell's machine is told how that machine stands"
     );
 }

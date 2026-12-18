@@ -2,8 +2,8 @@
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
 // Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js,
-// SessionReturns.js, SessionStarts.js, StartRealm.js, WantMoves.js, WantRaisings.js and
-// WantTurns.js
+// SessionReturns.js, SessionStarts.js, StartHolder.js, StartRealm.js, WantMoves.js,
+// WantRaisings.js and WantTurns.js
 // beside this file and runs `qml -platform offscreen places.qml`. Each case
 // is one a boot or a dock can make: the same monitor on another connector,
 // a screen gone, and a place kept before screens were named by what they
@@ -19,6 +19,7 @@ import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
+import "StartHolder.js" as StartHolder
 import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "WantMoves.js" as WantMoves
@@ -1848,16 +1849,30 @@ QtObject {
         const belled = [piled("approval@pile", 7), piled("approval@pile", 9),
             piled("approval@pile", 8), piled("question@one", 3), piled("approval@new", 5),
             piled("question@one", null), { answers: null }]
-            .reduce((heard, one) => WantRaisings.wantBelled(heard, "live01", one), raisings);
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "live01", one, 123), raisings);
         expect("what went by the bell is kept as the highest raising of its want that did, "
             + "beside what was heard, and none is from beneath what was only heard",
             [belled, WantRaisings.wantBeneath(raisings, "LIVE01", piled("approval@pile", 8)),
                 WantRaisings.wantHeard(belled, "live01", piled("approval@pile", 12))[
                     "LIVE01 approval@pile"]],
-            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9 },
-                "LIVE01 question@one": { first: 3, newest: 3, belled: 3 },
-                "LIVE01 approval@new": { first: 5, newest: 5, belled: 5 } }, false,
-                { first: 6, newest: 12, belled: 9 }]);
+            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9, belledAt: 123 },
+                "LIVE01 question@one": { first: 3, newest: 3, belled: 3, belledAt: 123 },
+                "LIVE01 approval@new": { first: 5, newest: 5, belled: 5, belledAt: 123 } }, false,
+                { first: 6, newest: 12, belled: 9, belledAt: 123 }]);
+        const pile = `approval@${stamp}`;
+        const came = WantRaisings.wantBelled(floored, "live01", piled(pile, 6), 123);
+        const againBare = WantRaisings.wantBelled(came, "live01", piled(pile, 2006), 456);
+        const bare = answerless("approval", stamp);
+        expect("only a bare remainder of the same session, kind and start inherits the time "
+            + "a counted ask first came to the bell, even across a restart",
+            [WantRaisings.bareAfter(againBare, "live01",
+                answerless("approval", "2026-12-12T02:00:00.000-05:00")),
+                WantRaisings.bareAfter(floored, "LIVE01", bare),
+                WantRaisings.bareAfter(came, "OTHER1", bare),
+                WantRaisings.bareAfter(came, "LIVE01", answerless("question", stamp)),
+                WantRaisings.bareAfter(came, "LIVE01",
+                    Object.assign({}, bare, piled(pile, null)))],
+            [{ row: `LIVE01 ${pile}`, at: 123 }, null, null, null, null]);
         // An ask went by the bell itself where the highest raising of
         // its want that did is its own. Its names are let go while
         // another ask of its want stands over it, the daemon serving
@@ -1891,11 +1906,12 @@ QtObject {
             Object.assign(piled(want, raised), sum === null ? {} : { sum: sum });
         const sumsBelled = [summed(started, sameSum), summed(started + 1, other),
             summed(started - 1, sameSum), summed(started + 1, ""), summed(started + 1, null)]
-            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one), undefined);
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one, 456), undefined);
         expect("what went by the bell is kept by its sum too, at the highest count that sum "
             + "went by at, and an ask that says no sum keeps none",
             sumsBelled, { "NW0KRT approval@kept": { first: started, newest: started + 1,
-                belled: started + 1, rang: { [sameSum]: started, [other]: started + 1 } } });
+                belled: started + 1, belledAt: 456,
+                rang: { [sameSum]: started, [other]: started + 1 } } });
         const apart = 1000;
         const wentAt = started + 1;
         expect("an ask of a want that went by the bell, counted again as only a later start "
@@ -2084,21 +2100,23 @@ QtObject {
         // it stands at then, since its session says it again at a
         // start or raises it anew. One more to a want that waits is
         // counted with it, and the oldest go past the newest few.
-        const carried = { why: " it is moving ", open: false };
+        const gaveAt = "2026-12-17T10:00:00.000Z";
+        const carried = { why: " it is moving ", open: false, at: ` ${gaveAt} ` };
         const twiceHeard = [carried, { why: "", open: true }].reduce((turns, word) =>
             WantTurns.heard(turns, "nw0krt", "approval@kept", word), undefined);
         const manyHeard = Array.from({ length: 70 }, (_one, at) => `approval@${at}`)
             .reduce((turns, want) => WantTurns.heard(turns, "NW0KRT", want, carried), twiceHeard);
         expect("an answer turned back waits under its session and want with the why its "
-            + "session gave and whether the launcher said it, a second to that want counted "
-            + "with it; none waits for a want that names none or at no address, and the "
-            + "newest sixty-four wait",
+            + "session gave, whether the launcher said it and when he gave it, a second to "
+            + "that want counted with it; none waits for a want that names none or at no "
+            + "address, and the newest sixty-four wait",
             [twiceHeard, WantTurns.heard(twiceHeard, "NW0KRT", "", carried) === twiceHeard,
                 WantTurns.heard(undefined, "a/b", "approval@kept", carried),
                 Object.keys(manyHeard).length, manyHeard["NW0KRT approval@kept"],
                 manyHeard["NW0KRT approval@5"], manyHeard["NW0KRT approval@6"]],
-            [{ "NW0KRT approval@kept": { why: "", open: true, times: 2 } }, true, {}, 64,
-                undefined, undefined, { why: "it is moving", open: false, times: 1 }]);
+            [{ "NW0KRT approval@kept": { why: "", open: true, at: "", times: 2 } }, true, {},
+                64, undefined, undefined,
+                { why: "it is moving", open: false, at: gaveAt, times: 1 }]);
         expect("the answer turned back that waits for a thing is the one to its want, at "
             + "whatever count it stands, and none for another want, another session or a "
             + "thing that names no want; met, it waits no more",
@@ -2109,7 +2127,8 @@ QtObject {
                 .map(([turns, address, one]) => WantTurns.turnOf(turns, address, one))
                 .concat([WantTurns.without(twiceHeard, "nw0krt", summed(started, other)),
                     WantTurns.without(twiceHeard, "OTHER1", summed(started, other))]),
-            [{ why: "", open: true, times: 2 }, null, null, null, null, {}, twiceHeard]);
+            [{ why: "", open: true, at: "", times: 2 }, null, null, null, null, {},
+                twiceHeard]);
         // Its row is its session, its want and when it began, as the
         // file keeps it: raised anew under another start it is
         // another row.
@@ -2152,11 +2171,13 @@ QtObject {
                 WantTurns.visited(sumsBelled, "NW0KRT") === sumsBelled,
                 WantTurns.visited(undefined, "NW0KRT")],
             [undefined, wentAt, false, true, true, true, {}]);
-        // Once for the first of a row. A later one never rings; an ask
-        // the bell was asked for already has had its bell; one the
-        // launcher said at its foot, open then, or that the window
-        // with his keys shows, he has before him. The window is asked
-        // only where all else would ring, being a file's read.
+        // Once for each answer come back. One no newer than one weighed
+        // on its row never rings; an ask the bell was asked for already
+        // has had its bell; one the launcher said at its foot, open
+        // then, or that the window with his keys shows, he has before
+        // him. The window is asked only where all else would ring,
+        // being a file's read. One the daemon let go comes with no
+        // word of its session.
         let looked = 0;
         const shows = shown => () => {
             looked += 1;
@@ -2164,41 +2185,41 @@ QtObject {
         };
         const shut = { why: "", open: false, times: 1 };
         const open = { why: "", open: true, times: 1 };
-        expect("an answer turned back asks the bell once, where its row met none before, the "
-            + "bell was not asked for that raising, the launcher was shut and the window "
-            + "with his keys shows another; the window is looked at only then",
-            [[0, shut, false, shows(false)], [1, shut, false, shows(false)],
-                [0, shut, true, shows(false)], [0, open, false, shows(false)],
-                [0, shut, false, shows(true)], [2, open, true, shows(true)]]
-                .map(([times, turn, rang, shown]) => WantTurns.weighed(times, turn, rang, shown))
+        expect("an answer come back asks the bell once, where it is newer than each weighed "
+            + "on its row, the bell was not asked for that raising, the launcher was shut "
+            + "and the window with his keys shows another, with a word of its session or "
+            + "none; the window is looked at only then",
+            [[true, shut, false, shows(false)], [false, shut, false, shows(false)],
+                [true, shut, true, shows(false)], [true, open, false, shows(false)],
+                [true, shut, false, shows(true)], [false, open, true, shows(true)],
+                [true, null, false, shows(false)], [false, null, false, shows(true)]]
+                .map(([newer, turn, rang, shown]) => WantTurns.weighed(newer, turn, rang, shown))
                 .concat([looked]),
-            ["bell", "twice", "rang", "foot", "shown", "twice", 2]);
-        // The file's rows, read as it says them and no further.
-        expect("the rows kept are read as the file says them, each with a whole count above "
-            + "nothing, and none from a file that says anything else; a row met again "
-            + "counts on, and no row is kept for no row",
+            ["bell", "older", "rang", "foot", "shown", "older", "bell", "older", 3]);
+        // The file's names, read as it says them and no further.
+        expect("the names kept are read as the file says them, each with a whole mark above "
+            + "nothing, and none from a file that says anything else",
             [WantTurns.read('{"A b c":1,"D e f":3,"g":0,"h":"2","i":1.5,"j":-1}'),
                 WantTurns.read(""), WantTurns.read("[1]"), WantTurns.read("null"),
-                WantTurns.read('"A b c"'), WantTurns.again({ "A b c": 1 }, "A b c", 2),
-                WantTurns.again(undefined, "A b c", 1), WantTurns.again({ "A b c": 1 }, "", 1)],
-            [{ "A b c": 1, "D e f": 3 }, {}, {}, {}, {}, { "A b c": 3 }, { "A b c": 1 },
-                { "A b c": 1 }]);
+                WantTurns.read('"A b c"')],
+            [{ "A b c": 1, "D e f": 3 }, {}, {}, {}, {}]);
         // The journal's count, by which they are read from a desktop:
-        // each heard, each bell rung or held, and each past the first
-        // of its row.
-        const counts = [["bell", 1], ["twice", 1], ["bell", 3], ["twice", 2], ["foot", 1]]
+        // each heard, each bell rung or held, and each that rang for
+        // nothing, an older one or one that waited beside another.
+        const counts = [["bell", 1], ["older", 1], ["bell", 3], ["older", 2], ["foot", 1]]
             .reduce((so, [what, times]) => WantTurns.tallied(WantTurns.told(so), what, times),
                 WantTurns.none());
         const bells = ["rung", "held", "locked", "stilled", "hushed", "called", ""]
             .reduce((so, bell) => WantTurns.belled(so, bell), counts);
         const noneLet = { gone: 0, kindless: 0, again: 0, stood: 0 };
         expect("the journal counts each answer turned back, those the bell rang for, those "
-            + "it was held for and each past the first of its row",
+            + "it was held for and each that rang for nothing, being no newer than one "
+            + "weighed on its row or waiting with another for one ask",
             [counts, bells, WantTurns.countsSaid(bells)],
-            [Object.assign({ all: 5, rang: 0, held: 0, twice: 5 }, noneLet),
-                Object.assign({ all: 5, rang: 1, held: 5, twice: 5 }, noneLet),
+            [Object.assign({ all: 5, rang: 0, held: 0, back: 5 }, noneLet),
+                Object.assign({ all: 5, rang: 1, held: 5, back: 5 }, noneLet),
                 "sessions: answers turned back: 5; rang: 1; held and spent: 5; "
-                + "turned back twice: 5; let go: 0; no kind: 0; let go again: 0; "
+                + "turned back again: 5; let go: 0; no kind: 0; let go again: 0; "
                 + "let go before the shell began: 0"]);
         // An answer the agents daemon let go, as its record says it: told
         // by when he answered, a why and the why's kind in the daemon's
@@ -2230,18 +2251,45 @@ QtObject {
                 null, { at: "2026-12-17T10:00:00Z", why: agedWhy, by: "aged" }, null,
                 { at: "1797420000000", why: "", by: "aged" }, null]);
         const agedRow = `NW0KRT approval@kept ${asksFrom.since} 1797420000000`;
-        expect("each answer let go is kept by its row and when he gave it, none for a "
-            + "thing that stands for none or names no want, and kept as weighed once",
+        expect("each answer come back is kept by its row and when he gave it, none where "
+            + "either is not known, for a thing that stands for none or one that names no "
+            + "want, and kept as weighed once",
             [WantTurns.letRow("nw0krt", aged), WantTurns.letRow("NW0KRT", letBy("raised")),
-                WantTurns.letRow("a/b", aged),
+                WantTurns.letRow("a/b", aged), WantTurns.answerRow("A b c", gaveAt),
+                WantTurns.answerRow("", gaveAt), WantTurns.answerRow("A b c", ""),
                 WantTurns.weighedAt({ "A b c": 2 }, [agedRow, "", "A b c"]),
                 WantTurns.weighedAt(undefined, [])],
-            [agedRow, "", "", { "A b c": 1, [agedRow]: 1 }, {}]);
+            [agedRow, "", "", `A b c ${gaveAt}`, "", "", { "A b c": 1, [agedRow]: 1 }, {}]);
+        // A second answer to one row, come back in its turn, is news
+        // after a new act of his: it is told from one that comes late
+        // by when he gave it, against those the file keeps on that row
+        // alone, whichever told of each.
+        const keptOn = { "A b c": 2, "A b c 1797420000000": 1, "A b c 1797420000005": 1,
+            "A b cd 1797420000009": 1, "A b c 2026-12-16T10:00:00Z": 1,
+            "answers let go are weighed": 1 };
+        expect("an answer come back is newer than each one weighed on its row where he gave "
+            + "it after them all, by the daemon's count or a written time; one given "
+            + "before one of them, or at its moment, is not; one whose moment can't be "
+            + "read, or that says none, is taken as newer; and a row that holds none, or "
+            + "no file, holds none older",
+            [WantTurns.answerNewer(keptOn, "A b c", "1797420000006"),
+                WantTurns.answerNewer(keptOn, "A b c", 1797420000006),
+                WantTurns.answerNewer(keptOn, "A b c", "2026-12-17T10:00:00.007Z"),
+                WantTurns.answerNewer(keptOn, "A b c", "1797420000005"),
+                WantTurns.answerNewer(keptOn, "A b c", "1797420000003"),
+                WantTurns.answerNewer(keptOn, "A b c", "2026-12-16T09:59:59Z"),
+                WantTurns.answerNewer(keptOn, "A b c", "some day"),
+                WantTurns.answerNewer(keptOn, "A b c", ""),
+                WantTurns.answerNewer(keptOn, "A b c", undefined),
+                WantTurns.answerNewer(keptOn, "A b cd", "1797420000008"),
+                WantTurns.answerNewer(keptOn, "D e f", "1"),
+                WantTurns.answerNewer(undefined, "A b c", "1")],
+            [true, true, true, false, false, false, true, true, true, false, true, true]);
         // The file says once a shell weighs them, so a later shell tells
         // one let go while none stood from those the first one found.
         const weighs = WantTurns.begunWith({ "A b c": 2 }, [agedRow, ""]);
         const letRows = Array.from({ length: 300 }, (_, at) => `G ${at}`)
-            .reduce((rows, row) => WantTurns.again(rows, row, 1), weighs);
+            .reduce((rows, row) => WantTurns.weighedAt(rows, [row]), weighs);
         const keptOf = WantTurns.rowsKept(letRows, ["G 0"]);
         expect("the file says from the first shell that weighs answers let go that one "
             + "does, beside what stood then; a file that says nothing of it, or anything "
@@ -2273,18 +2321,18 @@ QtObject {
                 { met: true, pairs: { "A b c": 1 } },
                 { met: false, pairs: { "A b c": 1, "D e f": -2 } },
                 { met: false, pairs: {} }, { met: false, pairs: { "A b c": -1 } }]);
-        const letCounts = [["bell", "aged"], ["twice", "node"], ["shown", ""],
+        const letCounts = [["bell", "aged"], ["older", "node"], ["shown", ""],
             ["paired", "turned"], ["rang", "turned"]]
             .reduce((so, [what, by]) => WantTurns.letTallied(so, what, by), WantTurns.none());
         expect("the journal counts each answer let go that no word of its session told "
-            + "before, those of no kind, those past the first of their row and those "
-            + "that stood so as the shell began",
+            + "before, those of no kind, those no newer than one weighed on their row "
+            + "and those that stood so as the shell began",
             [letCounts, WantTurns.stoodSo(letCounts, 2), WantTurns.stoodSo(letCounts, 0)
                 === letCounts, WantTurns.countsSaid(WantTurns.stoodSo(letCounts, 2))],
-            [{ all: 0, rang: 0, held: 0, twice: 0, gone: 4, kindless: 1, again: 1, stood: 0 },
-                { all: 0, rang: 0, held: 0, twice: 0, gone: 4, kindless: 1, again: 1, stood: 2 },
+            [{ all: 0, rang: 0, held: 0, back: 0, gone: 4, kindless: 1, again: 1, stood: 0 },
+                { all: 0, rang: 0, held: 0, back: 0, gone: 4, kindless: 1, again: 1, stood: 2 },
                 true, "sessions: answers turned back: 0; rang: 0; held and spent: 0; "
-                + "turned back twice: 0; let go: 4; no kind: 1; let go again: 1; "
+                + "turned back again: 0; let go: 4; no kind: 1; let go again: 1; "
                 + "let go before the shell began: 2"]);
         const letOf = (what, by) => WantTurns.letSaid("NW0KRT",
             Object.assign(letBy(by), { wants: "approval" }), 80, what);
@@ -2293,13 +2341,13 @@ QtObject {
         expect("the journal says what came of each answer let go, by its session, the kind "
             + "of its ask and the kind of its why as the daemon words it, a kind that is "
             + "none of the daemon's said as none",
-            [letOf("bell", "aged"), letOf("twice", "node"),
+            [letOf("bell", "aged"), letOf("older", "node"),
                 letOf("shown", undefined), letOf("paired", "turned"),
                 letOf("no such", "a new\nword"),
                 WantTurns.weighedSaid("NW0KRT", { wants: "approval" }, 80, "paired")],
             [`${letLine("aged")}its ask stands again, so the want bell is asked for it once`,
-                `${letLine("node")}not the first answer to that ask to come back, so no want `
-                + "bell is asked",
+                `${letLine("node")}it is an older answer than one to that ask already come `
+                + "back, so no want bell is asked",
                 `${letLine("no kind")}the window with his keys shows it, so no want bell is `
                 + "asked",
                 `${letLine("turned")}its session's own word of it came before, so nothing `
@@ -2315,13 +2363,13 @@ QtObject {
             + "by its session: ";
         expect("the journal says what came of each answer turned back, by its session and "
             + "the kind of its ask, outside words kept in the line",
-            [turnedOf("bell"), turnedOf("twice"), turnedOf("rang"), turnedOf("foot"),
+            [turnedOf("bell"), turnedOf("older"), turnedOf("rang"), turnedOf("foot"),
                 turnedOf("shown"), turnedOf("no such"),
                 WantTurns.weighedSaid(outside, { wants: outside }, 80, "bell").includes("\n"),
                 WantTurns.weighedSaid("NW0KRT", {}, 80, "shown")],
             [`${turnedSaid}its ask stands again, so the want bell is asked for it once`,
-                `${turnedSaid}not the first answer to that ask it turned back, so no want `
-                + "bell is asked",
+                `${turnedSaid}it is an older answer than one to that ask already come back, `
+                + "so no want bell is asked",
                 `${turnedSaid}its ask, raised anew, came to the want bell by itself, so no `
                 + "second is asked",
                 `${turnedSaid}the launcher, open then, said so at its foot, so no want bell `
@@ -2736,6 +2784,20 @@ QtObject {
                 [`${offLine}${addresses.slice(0, 20).join(" ")}`],
                 [`${backLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
                     `${backLine}s-20 (2 of 2)`], []]);
+        // The watch of the asks he answered, refused: said for a refusal alone, the
+        // daemon's words quoted and kept on the line, its code where it gives none.
+        const unwatched = "sessions: the agents daemon refused the watch of the asks it holds "
+            + "an answer to, so until a daemon that serves it starts, an ask the person "
+            + "answered may wait on them again while its session has yet to take the answer: ";
+        const refusing = error => WantTurns.answersHeldUnwatched({ id: "all", error }, 80);
+        expect("a refused watch of the asks he answered is said, and no other telling",
+            [refusing({ code: "unknown-kind", message: outside }),
+                refusing({ code: "unknown-kind" }), refusing(null), refusing(undefined),
+                WantTurns.answersHeldUnwatched({ id: "hello" }, 80),
+                WantTurns.answersHeldUnwatched({ id: "all", records: [] }, 80),
+                WantTurns.answersHeldUnwatched({ id: 7, error: { code: "no" } }, 80),
+                WantTurns.answersHeldUnwatched(null, 80)],
+            [`${unwatched}${heldWord}`, `${unwatched}"unknown-kind"`, "", "", "", "", "", ""]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);
@@ -3799,6 +3861,45 @@ QtObject {
             [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--", "env",
                 "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", chose[0], "pi"],
                 ["mycelium", "--realm", "home", "start", "--", "env", chose[0], "pi"]]);
+        // A start on a hypha a session holds already starts none: the decider names that
+        // session on its last line, and its row is the one gone to (Sessions.qml's
+        // holderGoneTo). Any other line names nobody, so the start goes on as it was asked.
+        expect("the decider's last line names the session holding a hypha, running or parked,"
+            + " a dash for what it can't say",
+            ["held KELPAA tern s-1 live", "held REEFBB - s-2 parked", "held - skiff s-3 live"]
+                .map(last => StartHolder.said(last)),
+            [{ address: "KELPAA", machine: "tern", id: "s-1", parked: false },
+                { address: "REEFBB", machine: "", id: "s-2", parked: true },
+                { address: "", machine: "skiff", id: "s-3", parked: false }]);
+        expect("and any other line, or one out of that shape, names nobody",
+            ["hosted harbour-attended s-1", "opening harbour-attended", "", undefined,
+                "held KELPAA tern s-1", "held KELPAA tern s-1 asleep",
+                "held KELPAA  tern s-1 live", "held KELPAA tern s-1 live more",
+                "it is held KELPAA tern s-1 live"].map(last => StartHolder.said(last)),
+            [null, null, null, null, null, null, null, null, null]);
+        const holders = [{ address: "KELPAA", presence: { session: "s-1" } },
+            { address: "TWINCC", presence: { session: "s-4" } }];
+        const sleepers = [{ address: "REEFBB", presence: { session: "s-2" } },
+            { address: "TWINCC", presence: { session: "s-5" } }, { address: "BAREDD" }];
+        const among = held => StartHolder.among(holders, sleepers, Object.assign(
+            { address: "", machine: "", id: "", parked: false }, held));
+        expect("the row gone to is the one at the address named, one running before one parked"
+            + " whatever the decider said it was, and a parked one is the row woken first",
+            [among({ address: "KELPAA", id: "s-9" }), among({ address: "REEFBB", id: "s-9" }),
+                among({ address: "TWINCC", id: "s-5", parked: true })],
+            [{ session: holders[0], resting: null }, { session: sleepers[0], resting: sleepers[0] },
+                { session: holders[1], resting: null }]);
+        expect("one named by no address, or by one no row is at, is found by its session's id",
+            [among({ id: "s-1" }), among({ address: "GONEEE", id: "s-2" })],
+            [{ session: holders[0], resting: null },
+                { session: sleepers[0], resting: sleepers[0] }]);
+        expect("and one no row is, by address or id, or named by neither, is no row",
+            [among({ address: "GONEEE", id: "s-9" }), among({}), among({ id: "s-9" })],
+            [null, null, null]);
+        expect("who holds a hypha is asked of the decider alone, for a start on another machine",
+            StartHolder.asked(["node", "/a b/spawn-decide.ts"], "QEST-1"),
+            ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "node", "/a b/spawn-decide.ts",
+                "--holder"]);
         // Where two or more realms are linked a start's row draws the realm it starts in,
         // first in its note, and the start says he chose it only where the row he pressed
         // showed that realm there, as it was drawn (Sessions.qml's realmDrawn and chose).

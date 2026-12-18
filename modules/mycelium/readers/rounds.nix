@@ -1,8 +1,10 @@
 # The units that make a reader's rounds of one outside source, for every
 # source a reader reads (default.nix's changes, refs.nix's branch heads,
 # the calendar's meetings in ../../google/senses.nix): the rounds
-# themselves, the timer that starts them, and the unit that says the
-# reader off once they end for good. What differs between sources is said
+# themselves, the timer that starts them, the unit that says the
+# reader off once they end for good, and, for a source read from a
+# folder another program lays files in (runs.nix), the path unit that
+# starts a round as soon as that folder moves. What differs between sources is said
 # by their callers; how a round is run, stopped and said off is the same
 # for each, so it is written once here.
 {
@@ -37,6 +39,12 @@
   # When the timer starts a round, where not each `every` seconds
   # after the last one ended.
   schedule ? null,
+  # The folders whose moving starts a round at once, each by its whole
+  # path, for a source read from files another program lays: a cell is
+  # then told within seconds of a file landing, and the timer is only
+  # what finds one that landed while a round ran. None for a source
+  # read by asking.
+  moves ? [ ],
   # Whether the reader says itself the source's receptor once a round is
   # made. A source whose receptor a daemon already says, with what it
   # counts for the person, as google's says the calendar's, has a reader
@@ -82,6 +90,14 @@ let
   # at login by dropping a start. A round it fires as both stop is
   # refused, the unit being gone (`Requisite`).
   timed = lib.optionalAttrs says { PartOf = [ stands ]; };
+  # A round a folder's moving starts is short, and a road can lay
+  # several files inside a few seconds, each starting one. systemd
+  # counts a unit's starts and refuses the sixth inside ten seconds,
+  # and a path unit whose service is so refused fails and watches
+  # nothing more until the account's next login (systemd.path(5),
+  # `unit-start-limit-hit`), so the count is lifted for such rounds.
+  # What bounds them is that none starts while one runs.
+  unbounded = lib.optionalAttrs (moves != [ ]) { StartLimitIntervalSec = 0; };
   # A reader that says nothing of itself has no unit to say it off.
   said =
     units:
@@ -95,7 +111,8 @@ said {
     Unit = {
       Description = "Reads ${reads} this machine's cells sense";
     }
-    // ordered;
+    // ordered
+    // unbounded;
     Service = {
       Type = "oneshot";
       ExecStart = lib.escapeShellArgs (
@@ -193,5 +210,27 @@ said {
       else
         schedule;
     Install.WantedBy = [ "timers.target" ];
+  };
+}
+# A round as a folder moves: a file made, written, renamed or taken away
+# in it, or the folder itself made again, since systemd watches a path
+# by its name and lays its watch anew after each round (systemd.path(5)).
+# It watches nothing while a round runs, so what lands then waits for
+# the timer. A program that lays a file beside its name and then renames
+# it starts the round at the first of the two, and the round reads after
+# the second, the rename following at once. It goes with the unit that
+# says the reader off and is ordered after nothing, as the timer is and
+# for its reason.
+// lib.optionalAttrs (moves != [ ]) {
+  paths."sense-reader-${source}" = {
+    Unit = {
+      Description = "Reads ${readsShort} this machine's cells sense as soon as they move";
+    }
+    // timed;
+    Path = {
+      PathChanged = moves;
+      Unit = "sense-reader-${source}.service";
+    };
+    Install.WantedBy = [ "paths.target" ];
   };
 }

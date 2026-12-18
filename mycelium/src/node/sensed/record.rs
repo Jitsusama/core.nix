@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 use super::source::{shown, told_of};
 use super::whole::Beneath;
-use super::{Kept, MOST_TOLD};
+use super::{Kept, MOST_TOLD, fenced};
+use crate::declared::Kind;
 use crate::node::asker::Proof;
 use crate::sense::changes::Fields;
 use crate::sense::{Event, Refused, Sense, Unit};
@@ -55,10 +56,12 @@ pub(super) struct Record {
     roused: u64,
     told: BTreeMap<Unit, Told>,
     /// Each unit beneath its sense it was told nothing of as it was
-    /// taken, since the unit lay unsensed then: of each it is told
-    /// how it stands as a receptor next says it ([`Self::stood`]),
-    /// and of no other, so a record that stands again is told
-    /// nothing it wasn't told before.
+    /// taken, since the unit lay unsensed then, and each a line of
+    /// which was kept from its cell, held stricter than the line was
+    /// asked for ([`super::fenced`]): of each it is told how it
+    /// stands as a line its cell may be told next says it
+    /// ([`Self::stood`]), and of no other, so a record that stands
+    /// again is told nothing it wasn't told before.
     awaits: BTreeSet<Unit>,
     /// How far its cell's own session has read it since it last
     /// moved.
@@ -125,14 +128,15 @@ impl Record {
     /// A sense newly taken at `seq`, told how each of `units` beneath
     /// it stands `at` that time; but nothing of one that lay unsensed
     /// ([`super::unsensed`]), whose source may have moved since it
-    /// was read: that one it awaits, and is told of once a receptor
-    /// says it again ([`Self::stood`]). Of one that holds a name, as
-    /// `named` says, it is told only where it is the sense's very
-    /// unit.
+    /// was read, nor of one told only to cells held looser than its
+    /// cell's `fence` ([`super::fenced`]): that one it awaits, and is
+    /// told of once a line its cell may be told says it again
+    /// ([`Self::stood`]). Of one that holds a name, as `named` says,
+    /// it is told only where it is the sense's very unit.
     pub(super) fn taken(
         cell: &str,
         sense: &Sense,
-        units: &BTreeMap<Unit, Kept>,
+        (units, fence): (&BTreeMap<Unit, Kept>, Kind),
         seq: u64,
         at: &str,
         named: &dyn Fn(&Unit) -> bool,
@@ -152,7 +156,7 @@ impl Record {
             if !sense.unit().holds(unit) || (unit != sense.unit() && named(unit)) {
                 continue;
             }
-            if kept.unsensed {
+            if kept.unsensed || !fenced::tells(fence, kept.told_to) {
                 record.awaits.insert(unit.clone());
                 continue;
             }
@@ -178,9 +182,11 @@ impl Record {
     /// taken is told ([`Self::taken`]): where it awaits the unit,
     /// which it then does no longer, and its terms take what the
     /// unit holds. A receptor has then said again a unit that lay
-    /// unsensed as the sense was taken ([`super::unsensed`]). Whether
-    /// the record moved, which it then did at `seq`, and by a saying
-    /// that may wake its cell where it `rouses`.
+    /// unsensed as the sense was taken ([`super::unsensed`]), or a
+    /// line its cell may be told has said one kept from it
+    /// ([`Self::kept_from`]). Whether the record moved, which it then
+    /// did at `seq`, and by a saying that may wake its cell where it
+    /// `rouses`.
     pub(super) fn stood(
         &mut self,
         unit: &Unit,
@@ -208,6 +214,17 @@ impl Record {
             moved = true;
         }
         self.settled(moved, (own, ends), seq, rouses)
+    }
+
+    /// Has this record await `unit`, where its sense is of it or of
+    /// one above it: a line of it is kept from its cell, which is
+    /// held stricter than the line was asked for ([`super::fenced`]),
+    /// so it is told how the unit stands once a line its cell may
+    /// be told says it ([`Self::stood`]).
+    pub(super) fn kept_from(&mut self, unit: &Unit) {
+        if self.senses(unit) {
+            self.awaits.insert(unit.clone());
+        }
     }
 
     /// Ends the record as `ends` says where what it was told of is
@@ -462,7 +479,9 @@ impl Record {
 
     /// The record as its cell reads it, the sense going by `want`; or,
     /// where `proof` is only a name, as any reader may: a refusal then
-    /// says no row of the table its cell alone may read.
+    /// says no row of the table its cell alone may read. A refusal
+    /// of a sound sense whose unit is shut to its cell says `shut`:
+    /// it passes once the unit is open, so its cell keeps it said.
     pub(super) fn shown(&self, want: &str, proof: Proof) -> Value {
         let (state, why) = match (&self.stands, self.ended) {
             (Stands::Refused(refused), _) => {
@@ -485,7 +504,7 @@ impl Record {
                 })
             })
             .collect();
-        json!({
+        let mut shown = json!({
             "cell": self.cell,
             "want": want,
             "said": self.said,
@@ -493,7 +512,11 @@ impl Record {
             "why": why,
             "seq": self.seq,
             "told": told,
-        })
+        });
+        if matches!(&self.stands, Stands::Refused(refused) if refused.shut) {
+            shown["shut"] = json!(true);
+        }
+        shown
     }
 
     /// What rests of this record, the sense of `session` going by
@@ -652,6 +675,7 @@ fn standing(sense: &Sense, unit: &Unit, fields: &Fields) -> Option<Fields> {
         unit: Some(unit.clone()),
         changed: sense.fields().map(str::to_owned).collect(),
         fields: fields.clone(),
+        before: Fields::new(),
     };
     sense.takes(&stood).then(|| told_of(unit, fields, sense))
 }

@@ -462,7 +462,7 @@ const POINTS_TO =
 
 /**
  * Each change a line names only to point to, with the words that
- * point: at most one word between ("once both quay/world#32").
+ * point: at most one word between ("once both quay/wharf#32").
  */
 const POINTED_TO = new RegExp(
 	`((?<![\\w-])(?:${POINTS_TO})\\s+(?:[\\w'\u2019-]+\\s+)?)${CHANGE_NAME}(?:\\s*(?:,|and|or|&|\\+)\\s*${CHANGE_NAME})*`,
@@ -480,10 +480,10 @@ const NUMBER =
 	/(?<![\w/#-])#(\d+)\b(?!\s+(?:priority|reason|rule|goal|thing|concern|choice|pick|problem|cause|spot|place|item)\b)/g;
 
 /**
- * A word and a number with no owner before them: "world#32". On
- * 11 December the person was handed a line to type that ended "and
- * merge World#2716337", and it asked for no merge: the name was read
- * as no name, so the word stood before nothing it could be said of.
+ * A word and a number with no owner before them: "wharf#32". On
+ * 11 December a line handed to the person to type ended "and merge"
+ * and a repository's bare name with "#" and a number. It asked for no
+ * merge: the name was read as no name, so "merge" stood before nothing.
  * It names a change only where the word is the repository of the
  * change asked of; "PR#32" says a change by its number; and any
  * other word is left as the words it is ("as issue#40 says"), since

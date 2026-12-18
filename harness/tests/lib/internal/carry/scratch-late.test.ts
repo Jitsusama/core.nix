@@ -57,7 +57,10 @@ const LAID = {
 	bytes: 4,
 	stayed: [],
 	stayedNeeded: 1,
-	packed: { stayed: [{ path: ".env", why: "a hidden name", needed: true }] },
+	packed: {
+		stayed: [{ path: ".env", why: "a hidden name", needed: true, bytes: 8 }],
+		stayedNeededBytes: 8,
+	},
 };
 
 /**
@@ -265,6 +268,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 			unlaid: "its lead keeps them",
 			scratch: LAID,
 			scratchLate: iso(LANDED),
+			from: "kestrel",
 		});
 		expect(
 			recorded(room.scratch).scratchOwed,

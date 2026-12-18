@@ -19,6 +19,7 @@ import Quickshell.Io
 import QtQuick
 import "Kept.js" as Kept
 import "launcher/Drafts.js" as Drafts
+import "launcher/TalkSentOn.js" as TalkSentOn
 
 Scope {
     id: root
@@ -39,6 +40,13 @@ Scope {
     // Return sent `text` to `key`: kept until his talk says it was delivered.
     function sent(key, text) {
         state = Drafts.sent(state, key, text, Date.now());
+        write();
+    }
+
+    // Words Return sent to `key` went nowhere and stay in its field, which reads `text`
+    // with its caret at `caret`: kept as typed again, waiting on no talk.
+    function gaveBack(key, text, caret) {
+        state = Drafts.gaveBack(state, key, { text, caret }, Date.now());
         write();
     }
 
@@ -114,7 +122,21 @@ Scope {
         }
     }
 
-    Component.onCompleted: state = Drafts.read(file.text(), Date.now())
+    // His words kept from a refusal unheard (launcher/Now.qml's refusedKeep) are among
+    // the drafts, and go as any draft a week old does: each is said as it goes, since no
+    // answer of his let it go, and the file is written again at once, so the next start
+    // finds none to say twice.
+    Component.onCompleted: {
+        const text = file.text();
+        const now = Date.now();
+        state = Drafts.read(text, now);
+        const aged = Drafts.agedOut(text, now).map(key => TalkSentOn.keptAddress(key))
+            .filter(address => address !== "");
+        for (const address of aged)
+            console.info(TalkSentOn.agedSaid(address));
+        if (aged.length > 0)
+            settling.restart();
+    }
 
     // As the shell stops, what's still waiting, going or owed is written
     // before it goes.

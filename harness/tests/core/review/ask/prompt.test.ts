@@ -60,9 +60,9 @@ function proposal(over: Partial<Change> = {}): Change {
 	return {
 		ref: {
 			provider: "github",
-			repo: { key: "github:Harbour/world" },
+			repo: { key: "github:Harbour/wharf" },
 			id: "42",
-			label: "Harbour/world#42",
+			label: "Harbour/wharf#42",
 		},
 		title: "Close the handle",
 		body: "It leaked on the error path.",
@@ -410,9 +410,9 @@ describe("what an auditor is told", () => {
 				proposal: proposal(),
 				diff,
 				threads: "x",
-				stack: "world#41 then world#42",
+				stack: "wharf#41 then wharf#42",
 			}),
-		).toContain("world#41 then world#42");
+		).toContain("wharf#41 then wharf#42");
 	});
 
 	it("leaves the stack section out when there is none", () => {

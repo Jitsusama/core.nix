@@ -126,6 +126,11 @@ struct Kept {
     /// milliseconds since the epoch: none where only the machine that
     /// made this one has since the node began.
     here: Option<i64>,
+    /// How far it is told, by fence ([`fenced`]): to cells held no
+    /// stricter than this, the fence the machine that made this one
+    /// was asked of it for, and to every cell that senses it where
+    /// none, a reading made on this machine having said it.
+    told_to: fenced::Bound,
     /// Whether nothing here sensed it at some time since a receptor
     /// last said it, so it is told to nothing new until one says it
     /// again ([`unsensed`]).
@@ -176,6 +181,8 @@ struct Held {
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
+    /// The fence each cell is held to, as its senses last stood.
+    fences: fenced::Fences,
     /// What rested of the records a node before this one held, each
     /// until its sense is said again or it has waited long enough.
     again: again::Again,
@@ -221,10 +228,9 @@ pub(super) struct Tray {
     /// When the log last said, by the cell, that a read of it was
     /// kept from records of its own ([`Self::answered`]).
     said_held: Mutex<BTreeMap<String, i64>>,
-    /// The turn to say each cell and machine the node lists, with when
-    /// a saying for a place that began to sense last ended, in
-    /// milliseconds since the epoch.
-    kept_said: tokio::sync::Mutex<Option<i64>>,
+    /// The turn to say each cell and machine the node lists, with what
+    /// whoever holds it reads and keeps ([`kept_said::Turn`]).
+    kept_said: tokio::sync::Mutex<kept_said::Turn>,
     /// The machines whose moves named them since those were last
     /// said.
     named: Mutex<kept_said::Named>,
@@ -261,7 +267,11 @@ impl Tray {
     /// node read as it started: the first given stands. What rested
     /// of a source the table says was read by its shape alone and
     /// held apart, the table not yet known, so here it is kept where
-    /// this table would take it and let go where it wouldn't.
+    /// this table would take it and let go where it wouldn't. What
+    /// rested of a cell or a machine the node lists is kept under
+    /// any table, as its lines are taken under any
+    /// ([`crate::sense::kept::keeps`]), so a start tells no cell a
+    /// line of them that stands as it rested.
     pub(super) fn opened(&self, open: &Open) {
         {
             let mut table = self.open.write().unwrap_or_else(PoisonError::into_inner);
@@ -273,7 +283,10 @@ impl Tray {
         let mut held = self.lock();
         let unjudged = std::mem::take(&mut held.unjudged);
         let (rested, known) = (unjudged.len(), held.units.len());
-        let keeps = |(unit, kept): &(Unit, Kept)| open.sources().keeps(unit, &kept.fields);
+        let keeps = |(unit, kept): &(Unit, Kept)| {
+            let fields = &kept.fields;
+            open.sources().keeps(unit, fields) || crate::sense::kept::keeps(unit, fields)
+        };
         held.units.extend(unjudged.into_iter().filter(keeps));
         held.unrested |= held.units.len() != known + rested;
     }
@@ -349,6 +362,7 @@ impl Tray {
             units,
             unjudged,
             records,
+            fences,
             again,
             aside,
             gone,
@@ -358,6 +372,7 @@ impl Tray {
             ..
         } = &mut *held;
         machines.let_go();
+        *fences = fenced::Fences::of(cells);
         *unrested |= let_go(units, now) | again.let_go(now);
         gone.lapse(now);
         let before = (*seq, records.len(), again.len());
@@ -370,7 +385,7 @@ impl Tray {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
-                let (cell, sense) = (&cell.address, &wanted.sense);
+                let (cell, sense, fence) = (&cell.address, &wanted.sense, cell.fence);
                 let stands = (records.get(&key)).is_some_and(|it| aside::stands(it, cell, sense));
                 if !stands {
                     // What nothing sensed until this sense came is
@@ -405,8 +420,8 @@ impl Tray {
                     });
                     *seq += 1;
                     let newly = || {
-                        let record = Record::taken(cell, sense, units, *seq, &at, &named);
-                        let since = record.marked_since(before.as_ref());
+                        let new = Record::taken(cell, sense, (&*units, fence), *seq, &at, &named);
+                        let since = new.marked_since(before.as_ref());
                         since.marked_past(units, reached)
                     };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
@@ -683,10 +698,12 @@ mod again;
 mod answer;
 mod aside;
 mod asked;
+mod fenced;
 mod found;
 mod here;
 mod kept_said;
 mod lanes;
+mod machine_said;
 mod machines;
 mod moved;
 mod moves;
@@ -696,10 +713,14 @@ mod rest;
 mod resting;
 mod retaken;
 mod rolled;
+pub(super) mod senseable;
+pub(super) mod shut;
 mod source;
+mod staying;
 #[cfg(test)]
 mod tests;
 mod tied;
+mod unmet;
 mod unsensed;
 mod wait;
 mod whole;

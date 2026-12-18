@@ -11,10 +11,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::stream::{records, settled};
 use crate::todo::{ToDo, in_file};
 
+mod back;
+mod borne;
+mod clear;
 mod drawn;
 mod owed;
+mod owner;
 mod passed;
 mod said;
+mod turned;
 
 /// Who says the to-do a session elsewhere says in these cases.
 const SKIFF: &str = "SKIFF1/s-skiff";
@@ -53,6 +58,8 @@ fn saying(of: &str, raised: u64) -> Sayer {
         named: true,
         gone: false,
         said,
+        known: None,
+        since: String::new(),
     }
 }
 
@@ -66,6 +73,14 @@ fn afar_as(says: Sayer) -> Afar {
 /// The same, the far one by SKIFF's first saying of it.
 fn afar() -> Afar {
     afar_as(saying(SKIFF, 1))
+}
+
+/// The same once the session that says the far one has ended.
+fn ended() -> Afar {
+    afar_as(Sayer {
+        gone: true,
+        ..saying(SKIFF, 1)
+    })
 }
 
 /// A to-do's record as it is told before it is marked, with its two
@@ -121,6 +136,39 @@ fn asked(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -
     answered(acts, &ask)
 }
 
+/// Asks `act` of the far to-do SKIFF says, whose row shows `shown`, in
+/// each way it is refused, and fails where one is answered otherwise:
+/// the taking back of a put-off and of a clear are refused alike.
+fn refused_each_way(acts: &Arc<Acts>, act: &str, shown: &str) {
+    let stale = saying(SKIFF, 2).shown();
+    assert_eq!(
+        [
+            asked(acts, act, "Q:far", Some((OTHER, shown))),
+            asked(acts, act, "Q:far", Some((SKIFF, stale.as_str()))),
+            asked(acts, act, "Q:far", Some(("", shown))),
+            asked(acts, act, "Q:far", Some((SKIFF, ""))),
+            asked(acts, act, "Q:gone", Some((SKIFF, shown))),
+        ]
+        .map(|(_, code)| code),
+        ["changed", "changed", "bad-ask", "bad-ask", "unknown-item"].map(Value::from),
+        "{act} is refused for another session's to-do of that key, for a row that \
+         shows another saying, for naming its sayer or its row in no words, and \
+         for a to-do not told"
+    );
+}
+
+/// Why `acts` refuses the act `act` on `item`, named as [`asked`]
+/// names it, in the refusal's own words; empty where it is taken.
+fn why(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -> String {
+    let mut ask = json!({"ask": "act", "act": act, "item": item});
+    if let Some((of, said)) = named {
+        (ask["of"], ask["said"]) = (json!(of), json!(said));
+    }
+    let answer = acts.own()(&ask).unwrap_or_default();
+    let words = answer["error"]["message"].as_str();
+    words.unwrap_or_default().to_owned()
+}
+
 /// What `settled` has the to-do `key` of `todos` told of Joel's word.
 fn joels(todos: &[ToDo], settled: &Settled, key: &str) -> Value {
     let records = records(todos, &BTreeMap::new(), &[], settled, None);
@@ -132,6 +180,38 @@ fn joels(todos: &[ToDo], settled: &Settled, key: &str) -> Value {
 /// `afar` says who says each to-do a session elsewhere says.
 fn far(acts: &Acts, file: &Settled, afar: &Afar) -> Value {
     joels(&both(), &acts.word(file, afar), "to-do:Q:far")
+}
+
+/// What `path` holds, read as it is written.
+fn kept(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// His word in the file at `path`, as the to-dos are told it.
+fn filed(path: &Path) -> Settled {
+    settled(&fs::read_to_string(path).unwrap()).expect("Joel's word reads")
+}
+
+/// The three to-dos' records as `acts` tells them, with his word in
+/// `file`, by key.
+fn told_with(acts: &Acts, file: &Settled) -> BTreeMap<String, Value> {
+    told_of(acts, &both(), file, &afar())
+}
+
+/// The records of `todos` as `acts` tells them, with his word in
+/// `file` and `afar` saying which of them sessions elsewhere say, by
+/// key.
+fn told_of(acts: &Acts, todos: &[ToDo], file: &Settled, afar: &Afar) -> BTreeMap<String, Value> {
+    let word = acts.word(file, afar);
+    let mut told = records(todos, &BTreeMap::new(), &[], &word, None);
+    acts.tell(&mut told, afar);
+    let keyed = |record: Value| {
+        (
+            record["key"].as_str().unwrap_or_default().to_owned(),
+            record,
+        )
+    };
+    told.into_iter().map(keyed).collect()
 }
 
 #[test]

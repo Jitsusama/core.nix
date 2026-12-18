@@ -183,6 +183,21 @@ pub fn peek() -> Value {
     json!({"key": "verb:details", "step": "drawer"})
 }
 
+/// The row `row` as made, its drawer's first fact saying when after
+/// its words, where `at` is a time and it has such a fact: `{time}`
+/// where the shell words it, as a moment.
+#[must_use]
+pub fn timed(mut row: Value, at: Option<i64>) -> Value {
+    let fact = row.pointer_mut("/drawer/facts/0");
+    if let (Some(at), Some(fact)) = (at, fact) {
+        let said = fact["said"].as_str().unwrap_or_default().to_owned();
+        fact["said"] = json!(Spoken::dotted(&[said, "{time}".to_owned()]));
+        fact["at"] = json!(at);
+        fact["as"] = json!("moment");
+    }
+    row
+}
+
 /// A row being laid: its fields, set one at a time.
 #[derive(Debug, Clone)]
 pub struct Row(Map<String, Value>);
@@ -479,7 +494,7 @@ mod tests {
     #[test]
     fn a_figure_that_waits_says_the_mark_and_why_in_its_drawer() {
         let spoken = crate::spoken::spoken();
-        let why = "nothing reads it yet";
+        let why = "its machine's node is older than this figure";
         let row = waiting(
             &spoken,
             "machine/heron",

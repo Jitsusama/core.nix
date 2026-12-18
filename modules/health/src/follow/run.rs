@@ -16,9 +16,12 @@ use crate::lid::Looked;
 /// second, so an idle health wakes no more than once a second for it.
 pub(super) const STOP_HEARD_WITHIN: Duration = Duration::from_secs(1);
 
-// A stop heard no sooner than the stop's bound would end health unwritten.
+// A stop heard no sooner than the stop's bound would end health unwritten,
+// as would one whose followers' last lines were waited for past it; half
+// a second is left for the write.
 const _: () = assert!(
-    STOP_HEARD_WITHIN.as_millis() * 2 <= crate::signals::WRITES_WITHIN.as_millis(),
+    STOP_HEARD_WITHIN.as_millis() + crate::source::LAST_WORDS_WITHIN.as_millis() + 500
+        <= crate::signals::WRITES_WITHIN.as_millis(),
     "a stop could be heard too late to write the day within the stop's bound"
 );
 
@@ -41,7 +44,11 @@ const _: () = assert!(
 /// replay may be under way, and its day so far would be written over the
 /// whole one the last run kept, which the next start replays anyway. It
 /// waits for a line no longer than `STOP_HEARD_WITHIN` at a time, so a
-/// stop is heard however quiet the journals are.
+/// stop is heard however quiet the journals are. A stop past the first
+/// tick `hears_out` the followers before the day is written: where they
+/// were held asleep between beats, as a journal's are, the lines written
+/// since the last beat are said only as the stop ends them, and are
+/// taken once `hears_out` says they've all been sent on.
 ///
 /// A day that can't be written, as on a full disk, is said through `say`,
 /// and once written again through `notice`, as `Spell` decides. Health
@@ -61,6 +68,7 @@ pub(super) fn run(
     mut wait: impl FnMut(Duration),
     mut look: impl FnMut() -> Looked,
     stopped: impl Fn() -> bool,
+    mut hears_out: impl FnMut() -> bool,
     say: &dyn Fn(&str),
     notice: &dyn Fn(&str),
 ) -> io::Result<()> {
@@ -131,6 +139,12 @@ pub(super) fn run(
         // Only the days held are written, as the day so far may be only
         // the part of it the replay has sent yet.
         follower.changed = false;
+    } else if stopped() && hears_out() {
+        // A new day's line among them writes the old day; where that
+        // fails the day is held, and the write below says so.
+        for line in read.try_iter().flatten() {
+            let _ = follower.take(&line);
+        }
     }
     let written = spell.ending(follower.write(), &follower.into, notice);
     let lost = spell::losing(&follower.held);

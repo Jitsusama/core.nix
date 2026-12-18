@@ -47,13 +47,14 @@ const OFFER_PARAMETERS = Type.Object({
 	),
 	change: Type.Optional(
 		Type.String({
-			description: "The hosted change. Omit to act on the attached change.",
+			description:
+				"The hosted change: URL, short form, or a number alone, read in the checkout repo names or the session stands in. Omit to act on the attached change.",
 		}),
 	),
 	repo: Type.Optional(
 		Type.String({
 			description:
-				"Checkout path, for propose; for merge, where the repo's merge gate runs.",
+				"Checkout path, for propose; for merge, where the repo's merge gate runs; for a change named by number alone, where it is read.",
 		}),
 	),
 	base: Type.Optional(
@@ -145,6 +146,12 @@ const OFFER_PARAMETERS = Type.Object({
 		Type.String({
 			description:
 				"For merge: what undoes it, in one line, only where a revert of the merge is not the whole of it, as a migration to run back or a setting to put back. Left out, the merge works out the revert itself and keeps it with the landing.",
+		}),
+	),
+	wrong: Type.Optional(
+		Type.String({
+			description:
+				"For merge, which is refused without it unless handed: what is known wrong with what lands, worst first, in one line of at most 600 characters: what never ran on a real machine, what no check covers, what is left undone. Where nothing is, the one word none. The mesh's note of the landing says it to the repository's network with the commit and what undoes it, so write no landing line of your own after.",
 		}),
 	),
 	handed: Type.Optional(

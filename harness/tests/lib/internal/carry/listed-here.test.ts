@@ -12,7 +12,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { hostname } from "node:os";
+import { hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { listArrived } from "../../../../lib/internal/carry/listed-here.ts";
@@ -158,7 +158,7 @@ describe("the quest's record of a tree an arrival brought here", () => {
 
 	it("knows a tree named through a link by where it really stands", () => {
 		const stands = laidAt("trees", "w-app");
-		const named = join(laidAt("home"), "world");
+		const named = join(laidAt("home"), "wharf");
 		symlinkSync(join(stands, ".."), named);
 		const dir = questListing([
 			{ path: stands, providerId: "p", host: "kestrel" },
@@ -223,11 +223,12 @@ describe("the quest's record of a tree an arrival brought here", () => {
 			},
 		]);
 
-		// Only the last is read by the made-up home. A case's folders lie
-		// within this machine's own home where the temp folder does, as on
-		// a room, and a repository standing there would be looked for
-		// within the made-up one, where it isn't.
-		listArrived(dir, [came(app), came(other)]);
+		// Only the last is read by the made-up home, and the others by
+		// the account's own, which no test is given. A case's folders lie
+		// within the account's home where the temp folder does, as on a
+		// room, and a repository standing there would be looked for
+		// within a made-up one, where it isn't.
+		listArrived(dir, [came(app), came(other)], userInfo().homedir);
 		listArrived(dir, [came(within)], home);
 
 		const [here, elsewhere, inHome] = listed(dir).slice(3);

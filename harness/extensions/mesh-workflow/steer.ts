@@ -24,6 +24,7 @@ import {
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
+import { answerIn } from "../../lib/internal/session/given.ts";
 import { givenBy } from "../../lib/internal/session/given-by.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import {
@@ -34,7 +35,6 @@ import {
 	UNVOUCHED,
 } from "../../lib/internal/session/took.ts";
 import {
-	answerWant,
 	HOME_ASK_WANT,
 	SEEN,
 	sessionWants,
@@ -59,6 +59,7 @@ import {
 	type Taken,
 	takenSteers,
 } from "../../lib/mesh/steer.ts";
+import { keptSaid } from "../../lib/mesh/steer-kept.ts";
 import type { AsksSteered } from "../../lib/mesh/steer-vouch.ts";
 import {
 	FROM_MACHINE,
@@ -66,6 +67,7 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
+import { lookUntaken, takenOf, untakenAs } from "./peer/steer-cleared.ts";
 import {
 	type AskingsRead,
 	earlierFrame,
@@ -273,6 +275,8 @@ function isLauncherTalk(steer: Pick<Steer, "text" | "act" | "from">): boolean {
 export interface SteeredInto {
 	/** Whether a run is under way, which the steer is read into. */
 	readonly busy: boolean;
+	/** When the steer reached it, in ms, for an answer kept; now where none is said. */
+	readonly reached?: number;
 }
 
 /** What their words were written to, where its asking was over by then (`took.ts`, gone). */
@@ -320,7 +324,8 @@ const fromPage = (page: true | undefined): string =>
  * named no asking of a want that has said several say that instead.
  *
  * Words a page said are the person's too, and their frame says a
- * page said them and what that is worth.
+ * page said them and what that is worth. Words kept before they
+ * could be handed on say when they were given (steer-kept.ts).
  */
 export function steerText(
 	steer: Steer,
@@ -349,7 +354,7 @@ export function steerText(
 	const asked = into.busy
 		? `${answer}, or carry on if nothing is.`
 		: `${answer}.`;
-	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}`;
+	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}${keptSaid(steer, into.reached)}`;
 	if (wrote !== undefined && wrote.to.asking !== "again") {
 		const frame =
 			wrote.to.asking === "unshown"
@@ -466,7 +471,7 @@ export function answerSteered(
 		want !== undefined &&
 		given !== undefined &&
 		withSession(session, () =>
-			givenBy(steer, () => answerWant(want, given, undefined, raised)),
+			givenBy(steer, () => takenOf(want, given, raised)),
 		);
 	const approval = took !== true && want?.startsWith(APPROVAL) === true;
 	const asks =
@@ -484,9 +489,9 @@ export function answerSteered(
 	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
+	const said = untakenAs(given, UNTAKEN, !taken && took);
 	const anew =
-		asks && took === false && given !== undefined && "value" in given;
+		asks && took === false && given !== undefined && !("other" in given);
 	if (said) tell(...said);
 	else if (anew && !taken) tell(APPROVAL_ASKED_ANEW, ANSWER_ASKED_ANEW);
 	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
@@ -609,7 +614,8 @@ export function answerLookSteered(
 	say: (text: string) => void,
 	tell: (text: string, onHisList?: string) => void,
 ): boolean {
-	const { look: id, given, raised } = steer;
+	const { look: id, raised } = steer;
+	const given = answerIn(steer.given);
 	const look = looksIn(looks).find((one) => one.id === id);
 	const ours =
 		look !== undefined &&
@@ -655,7 +661,7 @@ export function answerLookSteered(
 		if (late) say(lateAnswerText(late, steer.from, steer.page));
 		const words = ours && waits && given !== undefined && "other" in given;
 		if (words) tell(LOOK_TAKES_CHOICES, ANSWER_TAKES_CHOICES);
-		else tell(LOOK_GONE);
+		else tell(...lookUntaken(steer.given, ours && waits, LOOK_GONE));
 		return late !== undefined;
 	}
 	say(lookAnswerText(answered, steer.from, steer.page));

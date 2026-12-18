@@ -24,6 +24,18 @@
  * second reply put every one the draft had, but 1 of 41 drafts that
  * closed on such a line lost its label.
  *
+ * Two things the words alone did not hold, in the first thirteen
+ * replies read again in a person's own sessions, on 18 December. A
+ * draft that closed `Needs you:` came back closing `Done:`, so a
+ * reply that closes on a line a harness reads is no longer read
+ * again: what such a line says is acted on, and a second reply may
+ * not be the one to change it. On the replays 26 of 140 drafts
+ * closed so, and held 3 of the 15 complaints the second replies
+ * headed off beyond their drafts. And one session, asked to write
+ * its reply again, went back to work: nine tool calls, a session
+ * started among them, before any reply. An ask nobody wrote may
+ * change words and nothing else, so no tool runs in its turn.
+ *
  * It has to be a turn of its own. The same ask said beforehand, as
  * guidance to draft in thought, reread and send the mended reply,
  * headed off no more than the guidance alone, though both models
@@ -49,6 +61,38 @@ export const REREAD_MIN_WORDS = 60;
 
 /** The lines a reply may close on that a harness reads, by how they open. */
 const CLOSING_MARKS = ["Needs you:", "Done:", "Blocked:", "Waiting:"];
+
+/**
+ * A line that opens with one of those marks, as any reader of them
+ * would take it: in either case, under a bullet or a quote, in bold.
+ */
+const MARKED = new RegExp(
+	`^(?:[-*>]\\s+)*[*_\`]*(?:${CLOSING_MARKS.map((mark) =>
+		mark.slice(0, -1).replace(" ", "\\s+"),
+	).join("|")})[*_\`]*:`,
+	"i",
+);
+
+/** Characters nobody sees, which a mark may hold and still be read. */
+const UNSEEN = /[\u00ad\u200b\u2060\ufeff]|\u200c|\u200d/g;
+
+/**
+ * How many of a reply's last paragraphs a mark is looked for in: more
+ * than any reader of one looks in, since the lines under a mark may
+ * each stand as a paragraph, and passing over a reply costs less than
+ * changing what it asks.
+ */
+const MARK_WITHIN = 6;
+
+/**
+ * What a tool call is refused with while a reply is written again: the
+ * turn changes words and nothing else.
+ */
+export const REREAD_WRITES_ONLY = [
+	"[The harness says, no person wrote this]",
+	"No tool runs in this turn: it is for writing your reply again from",
+	"what you already know. Write it now.",
+].join(" ");
 
 /** The ask, for a reader called `reader`. */
 export function rereadNote(reader: string): string {
@@ -78,9 +122,24 @@ export function replacesDraft(draft: string, second: string): boolean {
 	return wordsIn(second) * 2 >= wordsIn(draft);
 }
 
-/** Whether a reply is long enough to be read again. */
+/**
+ * Whether a reply is read again: one long enough, that closes on no
+ * line a harness reads.
+ */
 export function earnsReread(reply: string): boolean {
-	return wordsIn(reply) >= REREAD_MIN_WORDS;
+	return wordsIn(reply) >= REREAD_MIN_WORDS && !closesOnMark(reply);
+}
+
+/** Whether a line near a reply's end opens with a mark a harness reads. */
+export function closesOnMark(reply: string): boolean {
+	return reply
+		.replace(UNSEEN, "")
+		.split(/\n\s*\n/)
+		.filter((paragraph) => paragraph.trim() !== "")
+		.slice(-MARK_WITHIN)
+		.some((paragraph) =>
+			paragraph.split("\n").some((line) => MARKED.test(line.trim())),
+		);
 }
 
 /** How many words a text holds. */

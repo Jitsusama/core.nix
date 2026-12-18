@@ -72,6 +72,36 @@ describe("what a sense may say", () => {
 		expect(senseRefusal("changes/h/o-1/n_2.x")).toBeUndefined();
 	});
 
+	// A range is a value as any other here, since which fields hold a
+	// count or a time is the node's to judge; `into` is the sense's own
+	// term as `on` is, so what it names is checked here as the node does.
+	it("takes a range as a value, and an `into` whose fields each have a term", () => {
+		const disk = "disks/tern/root";
+		for (const range of ["70..", "..70", "50..70"]) {
+			expect(senseRefusal(`${disk} on=used used=${range}`)).toBeUndefined();
+		}
+		expect(
+			senseRefusal(`${ONE_CHANGE} updated=2026-12-04T19:00:00Z..`),
+		).toBeUndefined();
+		expect(senseRefusal(`${disk} into=used used=70..`)).toBeUndefined();
+		expect(senseRefusal(`${disk} used=70.. into=used`)).toBeUndefined();
+	});
+
+	it("refuses an `into` that names no field, or one with no term of its own", () => {
+		expect(senseRefusal(`${ONE_CHANGE} into=70.. failing=70..`)).toMatch(
+			/into names fields, each 1 to 16 lowercase letters/,
+		);
+		expect(senseRefusal(`${ONE_CHANGE} into=failing`)).toMatch(
+			/into names fields that each have a term of their own, and failing has none/,
+		);
+		expect(
+			senseRefusal(`${ONE_CHANGE} into=failing,pending failing=5..`),
+		).toMatch(/and pending has none/);
+		expect(senseRefusal(`${ONE_CHANGE} into=on on=state`)).toMatch(
+			/and on has none/,
+		);
+	});
+
 	it("refuses a value outside its letters, and a line past its bytes", () => {
 		expect(senseRefusal(`${ONE_CHANGE} state=open;rm`)).toMatch(/value/);
 		expect(senseRefusal(`${ONE_CHANGE} state=`)).toMatch(/value/);

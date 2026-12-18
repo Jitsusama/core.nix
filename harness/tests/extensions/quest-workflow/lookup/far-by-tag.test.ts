@@ -14,7 +14,7 @@ import {
 	locateFar,
 	readFar,
 	showFar,
-} from "../../../../extensions/quest-workflow/verbs/far.ts";
+} from "../../../../extensions/quest-workflow/verbs/far/far.ts";
 import { ok, refuse } from "../../../../lib/core/quest/verbs/shared.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import type { Hypha, HyphaRecord } from "../../../../lib/mesh/hyphae.ts";
@@ -147,7 +147,7 @@ describe("a far hypha asked for by a tag the session holds no long id for", () =
 		const answer = refused(
 			await readFar(
 				session,
-				{ action: "sessions", id: TAG },
+				{ action: "expand", id: TAG },
 				NONE,
 				ask,
 				undefined,

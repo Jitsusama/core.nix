@@ -22,6 +22,16 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "CopySign.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "launcher/Numbers.js"
+    "launcher/TalkTo.js"
+  ];
+  "CopySign.qml" = [
+    "CopySign.js"
+    "launcher/Shared.js"
+  ];
   "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
@@ -32,6 +42,7 @@
   "Drafts.qml" = [
     "Kept.js"
     "launcher/Drafts.js"
+    "launcher/TalkSentOn.js"
   ];
   "DrawerPage.js" = [ "Search.js" ];
   "DrawerValue.js" = [
@@ -50,6 +61,7 @@
     "pieces/Holding.js"
   ];
   "CallHeard.qml" = [ "NoticeLine.js" ];
+  "HeardOf.js" = [ "Viewers.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -104,6 +116,7 @@
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
+    "HeardOf.js"
     "Hearing.js"
     "HeldListing.js"
     "Kept.js"
@@ -116,6 +129,7 @@
     "SessionReturns.js"
     "SessionStarts.js"
     "SessionWindows.js"
+    "StartHolder.js"
     "StartRealm.js"
     "Viewers.js"
     "Waiting.js"
@@ -176,6 +190,11 @@
   ];
   "WaitingAfar.js" = [
     "Waiting.js"
+    "WaitingWord.js"
+  ];
+  "WaitingRises.js" = [
+    "Waiting.js"
+    "WaitingAfar.js"
     "WaitingWord.js"
   ];
   "WantMoves.js" = [
@@ -353,6 +372,7 @@
   ];
   "launcher/Machine.js" = [ "launcher/Numbers.js" ];
   "launcher/Machine.qml" = [
+    "HeardOf.js"
     "launcher/Holders.js"
     "launcher/HomeNetwork.js"
     "launcher/Interfaces.js"
@@ -429,6 +449,7 @@
     "launcher/Showing.js"
     "launcher/Sprouting.js"
     "launcher/TalkAnswers.js"
+    "launcher/TalkSentOn.js"
     "pieces/Holding.js"
   ];
   "launcher/NowGroups.js" = [ "launcher/Order.js" ];
@@ -545,6 +566,8 @@
     "Kept.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Sprouting.js"
+    "launcher/StartSaid.js"
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
@@ -559,7 +582,14 @@
     "launcher/Raised.js"
   ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
-  "launcher/TalkReceipts.js" = [ "launcher/TalkAnswers.js" ];
+  "launcher/TalkReceipts.js" = [
+    "launcher/TalkAnswers.js"
+    "launcher/TalkSentOn.js"
+  ];
+  "launcher/TalkSentOn.js" = [
+    "Told.js"
+    "launcher/TalkAnswers.js"
+  ];
   "launcher/Timers.qml" = [
     "Fuzzy.js"
     "launcher/KeysServed.js"

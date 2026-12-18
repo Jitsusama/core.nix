@@ -2,6 +2,14 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `asked.rs`: a message asked for by its id. One the listing kept
+  of the messages names nowhere, sent no earlier than that was
+  listed from, is answered as not here with no folder opened, while
+  the store's watch stands and the listing does, where `messages/`
+  was this account's alone when last opened and no copy kept while
+  it was closed stands. Every other ask opens the folder and reads
+  the message's file, or its copy. Its cases are in
+  `tests/asked.rs`.
 - `cases.rs`: what the store asks of the crate's own cases on every
   machine, where one machine's read alone would refuse them: a case
   that asks for the store's changes runs in a runtime, which a Mac's
@@ -12,6 +20,13 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   still known by who ran it. They are kept between asks as the
   machine rows are, so an ask opens only the files that moved; its
   cases are under `gone/tests/`.
+- `heard.rs`: the messages' copies as the store's watch hears them.
+  A watch made where `messages/` opens closed hears the folder that
+  keeps its copies too, and each event it tells brings the names
+  kept of them up to it (`../folder/copied.rs`), so a listing of the
+  messages and the judging of one by which names a copy is kept of
+  list the copies' folder once, not at every ask. Its cases are in
+  `tests/copied.rs`.
 - `held.rs`: the record of what was held back from a machine, read
   and written: the hour's file and the file of what is older. A file
   of what is older that can't be read is said by its name and takes
@@ -24,6 +39,15 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   moved since the whole this store wrote, or written whole where
   that can't be said, what is older first. Both are written whole
   as the machine's claim is taken and as it is let go.
+- `lagged.rs`: what a far session's machine last said of it that its
+  file doesn't hold yet. A word that moved only its `at` and what it
+  says of its run and of the work it shows is held in memory, read
+  in the file's place and the file touched; the file is written
+  whole as any other word moves, as its state moves to parked or
+  from it, and once it has been five minutes behind, at its
+  machine's next word or its link's next keep. The
+  one list of the words that may stand behind is here. Its cases are
+  in `tests/lagged.rs`.
 - `laid.rs`: messages where another account may write in `messages/`.
   What the node's account put is read from its own copy; a file with
   no copy is judged once, taken by a message's mark where it is the
@@ -46,7 +70,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   soon as the disk would; it is read from the disk again half a
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
-  missed something. With no watch standing nothing is kept.
+  missed something. With no watch standing nothing is kept. It
+  vouches too that a message it names nowhere isn't here
+  (`asked.rs`). It holds what keeps the names of the messages'
+  copies, which outlast a listing dropped (`heard.rs`).
 - `marked.rs`: the machines the store answers, which are what the
   machine rows say with the marks its node laid on each. A row is
   judged where it lies kept, by the node's word that its machine
@@ -101,12 +128,22 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `together.rs`: what moved in the claims folder since each record
   there was written whole, held by the node's own store and written
   out in one file, `moved.together`, once the oldest of it has
-  stood unwritten 30 seconds, as a claim is let go, and never where
+  stood unwritten 60 seconds, as a claim is let go, and never where
   nothing moved. Every reader lays what the file says of a record
   over the whole it follows; the node writes a machine's records
   whole, and says nothing more of them, as its claim is taken and
   as it is let go. The file is held to 384 KiB: past that, once it
   is written, the records of what is held back that it says most
   of are written whole, most first and each alone.
+- `vouched.rs`: a far session's file given a new time by this
+  store, as a link's keep gives each it carried every minute and a
+  far word that goes unwritten gives its own, and not opened again
+  for it. Where the file stands at the stamp the last look kept it
+  at, what is kept moves to its new time, the watch's word of that
+  time moves no generation, and the keep and the watch ask what is
+  kept which machine carries the session and whose process it
+  names; any other file given a time is told as a write is and
+  read by the next look and by the watch. Its cases are in
+  `tests/moved/retimed.rs` and `tests/moved/opened.rs`.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.

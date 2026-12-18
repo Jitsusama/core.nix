@@ -25,7 +25,7 @@ import {
 } from "../../../../lib/core/review/index.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
-const REPO = "github:Harbour/world";
+const REPO = "github:Harbour/wharf";
 
 /** How many remote branches a range asks about, as the gate has it. */
 const BRANCHES_ASKED = 300;
@@ -183,7 +183,7 @@ describe("holding a change until our own council has read it", () => {
 			"proposed",
 		);
 
-		expect(said).toContain("can't be read");
+		expect(said).toContain("holds its base and not its head");
 		expect(said).not.toContain("Run review_ask council");
 	});
 
@@ -1407,7 +1407,7 @@ describe("holding a change until our own council has read it", () => {
 			"marked ready",
 		);
 
-		expect(said).toContain("can't be read");
+		expect(said).toContain("holds its base and not its head");
 		expect(said).not.toContain("No council of ours");
 	});
 

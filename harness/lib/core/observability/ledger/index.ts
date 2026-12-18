@@ -25,6 +25,7 @@ export {
 	type LedgerPages,
 	type LedgerReader,
 	type LedgerTotal,
+	type MoveRead,
 	NUMBERED_SUFFIX,
 	numberLedger,
 	oldRows,

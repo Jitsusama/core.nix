@@ -94,7 +94,7 @@ fn an_alarm_says_its_answer_goes_to_cadence_s_keeper() {
     );
     assert!(
         asked.ends_with(
-            "Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its re, \
+            "Send it to CFHSBM, cadence's keeper, with re set: cadence reads it by its re, \
              whoever it goes to."
         ),
         "{asked}"

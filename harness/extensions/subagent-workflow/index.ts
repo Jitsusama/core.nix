@@ -67,6 +67,7 @@ import { createSupervisorRunPi } from "../../lib/subagent/runpi/supervisor.ts";
 import { asideFor } from "../../lib/ui/aside.ts";
 import { count } from "../../lib/ui/count.ts";
 import { drawInto } from "../../lib/ui/tool-call.ts";
+import { asStarted, fencedAsStarted, startedWith } from "./as-started.ts";
 import {
 	finishInBackground,
 	startedAnswer,
@@ -320,6 +321,9 @@ export default function subagentWorkflow(pi: ExtensionAPI) {
 				};
 			}
 			const sandbox = childSandbox();
+			// What this session's own command line named for it to load, where
+			// it loads nothing else: an unisolated child is started the same.
+			const own = startedWith(ctx.cwd);
 			// Every child loads this package's own files and the registered
 			// defaults outside the fence, and an unisolated one whatever the
 			// person's settings name. That matters wherever the children are
@@ -337,7 +341,10 @@ export default function subagentWorkflow(pi: ExtensionAPI) {
 			if (outside !== undefined) {
 				return {
 					content: [
-						{ type: "text" as const, text: `No subagent started: ${outside}` },
+						{
+							type: "text" as const,
+							text: `No subagent started: ${outside}${unisolated ? fencedAsStarted(own) : ""}`,
+						},
 					],
 					details: { ok: false },
 				};
@@ -358,7 +365,14 @@ export default function subagentWorkflow(pi: ExtensionAPI) {
 					details: { ok: false },
 				};
 			}
-			const assignments: FleetAssignment[] = fenced.jobs;
+			// An unfenced session started with only the extensions its command
+			// line named starts an unisolated child the same way, since the
+			// settings that child would read name none of them.
+			const assignments: FleetAssignment[] = asStarted(
+				fenced.jobs,
+				sandbox,
+				own,
+			);
 			// A strict session reads the run folders the ledger holds under
 			// its name, so a run id that writes another session's record over
 			// would hand it that session's reports, and run over its fleet.

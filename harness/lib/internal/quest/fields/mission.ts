@@ -16,9 +16,18 @@
  * all: each text is one line of at most 240 bytes, with no control
  * character and no credential, so a node never reads a cut purpose,
  * and a statement out of those bounds is refused to its writer with
- * the bound. One a hand wrote without who and when reads as none.
+ * the bound and how far past it the text runs. One a hand wrote
+ * without who and when reads as none.
+ *
+ * One text past the bound is kept: a sentence whose closing full stop
+ * alone is the byte past it, which is kept without that stop. Every
+ * word of it stands, and it is said between quotes wherever it is
+ * read. A writer measures a sentence by eye and the bound counts its
+ * stop: one on 18 December wrote an end of 240 characters and a full
+ * stop, and was refused for 241 bytes.
  */
 
+import { isPlainLine } from "../../plain-line.ts";
 import { scrubSecrets } from "../../secrets/secrets.ts";
 import { drawsAsNothing } from "../../unseen.ts";
 
@@ -69,9 +78,12 @@ const isControl = (point: number) =>
 
 /**
  * `said` on one line: each break and run of blanks one blank, every
- * other control character gone, nothing blank at either end.
+ * other control character gone, nothing blank at either end. A line
+ * of plain words is asked for first and answered as it came
+ * (plain-line.ts): it holds none of these.
  */
 function oneLine(said: string): string {
+	if (isPlainLine(said)) return said;
 	let line = "";
 	for (const mark of said.replace(/\s+/gu, " ")) {
 		if (!isControl(mark.codePointAt(0) ?? 0)) line += mark;
@@ -81,10 +93,14 @@ function oneLine(said: string): string {
 
 const bytesOf = (line: string) => Buffer.byteLength(line, "utf8");
 
+/** The full stop that closes a sentence, one byte of it. */
+const FULL_STOP = ".";
+
 /**
  * `said` as a statement keeps it, on one line with no control
  * character and no credential, or why it can't be kept. A credential
- * is said as its kind, and the line is measured as it is then kept.
+ * is said as its kind, and the line is measured as it is then kept:
+ * without its closing full stop, where that alone is past the bound.
  */
 export function missionLine(
 	said: string,
@@ -93,12 +109,15 @@ export function missionLine(
 	if (line === "") {
 		return { refused: "it says nothing; say it in one sentence" };
 	}
-	const bytes = bytesOf(line);
-	return bytes > MISSION_MOST_BYTES
-		? {
-				refused: `it is ${bytes} bytes on one line, and the most a node reads is ${MISSION_MOST_BYTES}; say it in one shorter sentence`,
-			}
-		: { line };
+	const past = bytesOf(line) - MISSION_MOST_BYTES;
+	if (past <= 0) return { line };
+	if (past === FULL_STOP.length && line.endsWith(FULL_STOP)) {
+		// A blank the stop stood after would leave the line no kept one.
+		return { line: line.slice(0, -FULL_STOP.length).trimEnd() };
+	}
+	return {
+		refused: `it is ${bytesOf(line)} bytes on one line, ${past} past the most a node reads, ${MISSION_MOST_BYTES}; say it in one shorter sentence`,
+	};
 }
 
 /** Whether `word` is one a standing cell stands as. */

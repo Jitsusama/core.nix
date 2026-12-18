@@ -313,13 +313,59 @@ fn a_kept_yes_says_both_mains_and_the_pages_and_one_let_go_says_why() {
     );
 }
 
+// As on 18 December: a yes said where the head landed at the figure
+// of repeated lines was found kept 59 seconds on, main having taken
+// nine more by other merges in no path of the head's, and nothing
+// counted again.
+#[test]
+fn a_yes_kept_past_a_move_of_main_is_counted_again_and_let_go_where_the_head_crosses() {
+    const AT: &str = "fedcba9876543210fedcba9876543210fedcba98";
+    const IS: &str = "aaaabbbbccccddddeeeeffff0000111122223333";
+    let past = Past {
+        at: AT.to_owned(),
+        pages: vec![],
+        files: names(&["modules/b.nix"]),
+    };
+    let asked = std::cell::Cell::new(0);
+    let by = |main: &str, says: fn(String) -> Counted| {
+        recounted(&past, "head", main, &|commit, main| {
+            asked.set(asked.get() + 1);
+            says(format!("{commit} at {main}"))
+        })
+    };
+    let got = [
+        by(AT, Counted::Crossed),
+        by(IS, Counted::Crossed),
+        by(IS, Counted::Stands),
+        by(IS, Counted::Unmade),
+    ];
+    assert_eq!(
+        (got, asked.get()),
+        (
+            [
+                Ok(None),
+                Err(format!("head at {IS}")),
+                Ok(Some(format!("head at {IS}"))),
+                Ok(Some(format!(
+                    "head at {IS}; the yes stands uncounted, and the run on the main that \
+                     holds the merge counts them"
+                ))),
+            ],
+            3
+        ),
+        "the held counts weren't made again for a kept yes exactly where main had moved \
+         since it was said, the head let go for a count it crosses, what a count that \
+         stands says said with the yes, and a count that couldn't be made said with the \
+         yes standing uncounted"
+    );
+}
+
 #[test]
 fn a_kept_yes_is_let_go_where_main_has_since_moved_one_of_merge_nets_own_lists() {
     let list = "a list merge-net judges a head by";
     let gate = "which says how a merge gate is asked";
     for (name, file, what) in [
         ("must", "tools/merge-net/must-run.txt", list),
-        ("side", "tools/merge-net/his-side.txt", list),
         (
             "out",
             "tools/merge-net/quarantine/vm-a.json",
@@ -334,6 +380,78 @@ fn a_kept_yes_is_let_go_where_main_has_since_moved_one_of_merge_nets_own_lists()
             Err(format!("main has since moved {file}, {what}")),
             "a head none of whose paths main moved kept its yes past a move of {file}, \
              or isn't told which list of merge-net's it was"
+        );
+    }
+}
+
+/// The list of the person's side, as a case's main keeps it.
+const SIDE: &str = "tools/merge-net/his-side.txt";
+
+/// What [`past`] answers of a head that moves `on_head`, whose main
+/// kept the list of the person's side as `then` when its yes was
+/// said and keeps it as `now`.
+fn past_a_list(name: &str, [then, now]: [&str; 2], on_head: &[&str]) -> Result<Past, String> {
+    let (repo, ..) = yes_then(name, &[], [&[], &[]], on_head);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let at = put(&repo, SIDE, then);
+    let is = put(&repo, SIDE, now);
+    let got = past(&repo, &head, &is, short(&at));
+    let _ = fs::remove_dir_all(&repo);
+    got
+}
+
+#[test]
+fn a_kept_yes_is_let_go_where_main_added_a_line_to_its_his_side_list_that_names_the_heads() {
+    let held = "modules/a.nix\n";
+    for (name, added, file) in [
+        ("side-file", "modules/b.nix", "modules/b.nix"),
+        ("side-folder", "harness/ask/ ~", "harness/ask/panel.ts"),
+    ] {
+        let now = format!("{held}{added}\n");
+        let got = past_a_list(name, [held, &now], &["docs/a.md", file]);
+        assert_eq!(
+            got,
+            Err(format!(
+                "main has since added a line to {SIDE} that names {file}, which the head \
+                 moves"
+            )),
+            "a head that moves {file} kept its yes past a main that has since listed it \
+             on the person's side by the line {added}, or isn't told the file"
+        );
+    }
+}
+
+#[test]
+fn a_kept_yes_stands_past_a_move_of_the_his_side_list_that_adds_no_line_naming_the_heads() {
+    let head = ["modules/b.nix", "harness/ask/tests/panel.test.ts"];
+    for (name, then, now) in [
+        // A line for a path the head doesn't move.
+        (
+            "side-apart",
+            "modules/a.nix\n",
+            "modules/a.nix\nmodules/c.nix\n",
+        ),
+        // A line that named the head's path, struck.
+        (
+            "side-struck",
+            "modules/a.nix\nmodules/b.nix\n",
+            "modules/a.nix\n",
+        ),
+        // A mark struck from a line that stood.
+        ("side-mark", "modules/b.nix ~\n", "modules/b.nix\n"),
+        // A folder, of which the head moves a test alone.
+        (
+            "side-test",
+            "modules/a.nix\n",
+            "modules/a.nix\nharness/ask/\n",
+        ),
+    ] {
+        assert_eq!(
+            past_a_list(name, [then, now], &head).map(|past| past.pages),
+            Ok(vec![]),
+            "a yes was let go for a move of the list of the person's side, from {then:?} \
+             to {now:?}, that added no line naming a path the head moves"
         );
     }
 }
@@ -404,7 +522,11 @@ fn a_kept_yes_stands_past_a_rule_main_moved_and_a_file_beside_one_of_its_lists()
 /// the checks left to the writers' gate.
 fn gates_parts() -> Vec<String> {
     let scripts = ["merge-gate", "writers-gate", "writers-gate-address"];
-    let rest = ["writers-gate-watched", "writers-gate-held"];
+    let rest = [
+        "writers-gate-watched",
+        "writers-gate-held",
+        "writers-gate-left",
+    ];
     let kept = |name: &&str| format!("mycelium/scripts/{name}.sh");
     let mut made_of: Vec<String> = scripts.iter().chain(&rest).map(kept).collect();
     made_of.push("mycelium/nix/counts.sh".to_owned());
@@ -418,8 +540,8 @@ fn a_kept_yes_of_a_mycelium_head_is_let_go_where_main_moved_what_its_gates_are_m
     let made_of = gates_parts();
     assert_eq!(
         made_of.len(),
-        7,
-        "the gates' parts aren't the seven the tree keeps"
+        8,
+        "the gates' parts aren't the eight the tree keeps"
     );
     for (nth, file) in made_of.iter().map(String::as_str).enumerate() {
         let on_head = heads[nth % heads.len()];

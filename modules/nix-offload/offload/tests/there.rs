@@ -4034,15 +4034,63 @@ fn it_says_what_it_takes_a_word_a_line() {
         "lent-only\nwaits-behind\n"
     );
     assert_eq!(takes(), every);
+    // A machine that sends its runs away says it holds sessions too:
+    // changed-checks refuses `--here` on the word alone, and such a
+    // machine is as full of them. A review round of ours over #15028
+    // found the word kept to machines that build for themselves, which
+    // let `--here` evaluate beside the sessions on every other.
+    let folder = config.path().join("nix-offload");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("holds-sessions"), "{}").unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}holds-sessions\n"),
+        "a machine that sends its runs away didn't say it holds sessions"
+    );
+    fs::remove_file(folder.join("holds-sessions")).unwrap();
+    // The home module's two files are links into one generation, and
+    // lead nowhere together once it is gone: read as a machine that
+    // builds nothing for itself, it still says it holds sessions.
+    for file in ["builds-itself", "holds-sessions"] {
+        std::os::unix::fs::symlink(folder.join("gone"), folder.join(file)).unwrap();
+    }
+    assert_eq!(
+        takes(),
+        format!("{every}holds-sessions\n"),
+        "a machine whose files lead nowhere didn't say it holds sessions"
+    );
+    for file in ["builds-itself", "holds-sessions"] {
+        fs::remove_file(folder.join(file)).unwrap();
+    }
     // #8091's second round, F42 and F63: changed-checks told a run this
     // machine turned away that `--here` runs it, having no way to know
     // the machine builds for itself. It's said here, last.
-    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
     fs::write(config.path().join("nix-offload/builds-itself"), "").unwrap();
     assert_eq!(
         takes(),
         format!("{every}builds-itself\n"),
         "a machine that builds for itself didn't say so"
+    );
+    // Nor could changed-checks know that a machine holds sessions, where
+    // a run asked `--here` would be evaluated beside them: said last,
+    // and only until the mark the machine's file names is there.
+    let mark = config.path().join("holds-none");
+    let file = serde_json::json!({ "unless": mark });
+    fs::write(
+        config.path().join("nix-offload/holds-sessions"),
+        file.to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\nholds-sessions\n"),
+        "a machine that holds sessions didn't say so"
+    );
+    fs::write(&mark, "").unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\n"),
+        "a machine whose mark is laid said it holds sessions"
     );
 }
 
@@ -4792,6 +4840,14 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
 #[path = "there/turn_back.rs"]
 mod turn_back;
 use turn_back::{WAITS_HERE, four_held_here};
+
+// A machine that holds sessions, which evaluates no run of its own.
+#[path = "there/sessions.rs"]
+mod sessions;
+
+// A build that would run beside them, held to the machine's load.
+#[path = "there/beside.rs"]
+mod beside;
 
 #[test]
 fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {
@@ -7778,6 +7834,23 @@ fn asked_to_build_here_when_idle_it_builds_here_only_while_this_machine_is_idle(
 
     let (built_here, _, said) = run("checks.x.vm-a", ("2.00", "4.50"));
     assert!(!built_here, "a VM test is never built here: {said}");
+
+    // On 18 December a machine a person sits at, which sends its builds
+    // away, had each check asked this way built on it while it was idle.
+    let away = folder.path().join("nix-offload/sends-away");
+    fs::write(&away, "{}").unwrap();
+    let (built_here, sent, said) = run("checks.x.a", ("2.00", "4.50"));
+    assert!(
+        sent && !built_here,
+        "idle, a machine that sends its builds away built here: {said}"
+    );
+    assert!(
+        said.contains(
+            "this machine sends its builds away, so --here-when-idle builds nothing here"
+        ),
+        "{said}"
+    );
+    fs::remove_file(&away).unwrap();
 
     // At 01:20 on 14 November one begun idle built here for 24 minutes as
     // a switch beside it took the load to 96.

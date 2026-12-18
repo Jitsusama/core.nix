@@ -139,8 +139,10 @@ in
       and a reader asks that realm's node each minute what its cells
       sense of them and hands the node what call-transcripts' daemon
       already holds of each: when a call started and ended, whether its
-      transcript and its summary stand, and which call was written down
-      or summed up last, never its title, a person or a word said on it.
+      transcript and its summary stand, which call was written down or
+      summed up last, and which sort of call each was (at a meeting of
+      the calendar, with a person on Tuple, or neither), never its
+      title, a person or a word said on it.
       None by default, and with none nothing is read for a cell.
 
       Every reading is of the person's own calls, so a unit
@@ -159,7 +161,7 @@ in
       jitsusama.mycelium.senses.sources = lib.mkIf senses {
         calls = {
           units = map (shape: [ [ senseWord ] ] ++ shape) said.units;
-          inherit (said) fields;
+          inherit (said) fields about means;
         };
       };
     })

@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
+use self::filing::Filing;
 use self::lines::Lines;
 use self::woken::Woken;
 use super::dial::{Dial, Lined, Program, Ssh, Way, runs::Dialled};
@@ -23,6 +24,7 @@ use crate::share::exchange::Places;
 
 #[cfg(test)]
 mod as_changed;
+mod filing;
 mod lines;
 mod woken;
 
@@ -54,15 +56,18 @@ pub struct Found<D> {
 
 /// How a found machine is named still: for good, as one named up front
 /// is, or by a file, which may take it out, ending its link, or change
-/// its text, which names again a machine its provider said is stopped.
+/// the note under its line, or its text where the line has none, which
+/// names again a machine its provider said is stopped. Beside it, the
+/// write at which the note under its line said its machine is stopped
+/// ([`Self::noted_stopped`]).
 #[derive(Debug, Clone)]
-pub struct Named(Option<watch::Receiver<Option<u64>>>);
+pub struct Named(Option<watch::Receiver<Option<u64>>>, Option<u64>);
 
 impl Named {
     /// A machine named for as long as the node runs.
     #[must_use]
     pub fn for_good() -> Self {
-        Self(None)
+        Self(None, None)
     }
 
     /// Whether a file names the machine, which may take it out again;
@@ -106,11 +111,29 @@ impl Named {
         }
     }
 
+    /// This, the note under its line saying its machine is stopped
+    /// as the write that names it now named it.
+    #[must_use]
+    pub fn said_stopped(mut self) -> Self {
+        self.1 = Some(self.write());
+        self
+    }
+
+    /// Whether the note under the machine's line says it is stopped:
+    /// it said so as the line was found ([`Self::said_stopped`]), and
+    /// nothing has named the line afresh since, which that note
+    /// saying anything else does. So a way noted stopped is dialled
+    /// by whatever names it afresh, and is noted so no longer.
+    #[must_use]
+    pub fn noted_stopped(&self) -> bool {
+        self.0.is_some() && self.1 == Some(self.write())
+    }
+
     /// What names the machine afresh, as a log says it.
     #[must_use]
     pub fn afresh_by(&self) -> &'static str {
         if self.0.is_some() {
-            "the text of the file that names it changes"
+            "the note under its line changes, or its file's text where the line has none"
         } else {
             "the node starts again"
         }
@@ -142,7 +165,7 @@ impl Naming {
 #[must_use]
 pub fn naming(write: u64) -> (Naming, Named) {
     let (naming, named) = watch::channel(Some(write));
-    (Naming(naming), Named(Some(named)))
+    (Naming(naming), Named(Some(named), None))
 }
 
 /// Machines named up front.
@@ -193,8 +216,8 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 pub struct Filed {
     /// The machines named up front.
     pub listed: Vec<Way>,
-    /// The file of more, where one is given.
-    pub file: Option<PathBuf>,
+    /// The files of more, read in the order given ([`follow`]).
+    pub file: Vec<PathBuf>,
     /// The files of more reached over SSH, where any are given.
     pub ssh_file: Option<SshFile>,
     /// How often the files are read again: [`READ_EVERY`], but where a
@@ -292,10 +315,10 @@ impl Filed {
             // The receiver is held right here, so the send can't fail.
             let _ = sender.send(Found { dial, named });
         }
-        if let Some(file) = self.file {
+        if !self.file.is_empty() {
             let sender = sender.clone();
             let dialled = dialled.clone();
-            follow(vec![file], Reading::Programs, self.every, dialled, sender);
+            follow(self.file, Reading::Programs, self.every, dialled, sender);
         }
         if let Some(ssh) = self.ssh_file {
             let reading = Reading::Ssh {
@@ -496,7 +519,7 @@ fn follow(
                         ended.insert(ends);
                     }
                 }
-                let (file, text) = (&mut files[at], taken.said);
+                let (file, text, mut noted) = (&mut files[at], taken.said, 0);
                 for dial in dials {
                     let (described, known) = (dial.describe(), dial.known());
                     if ended.contains(&known) || !dialled.takes(&dial, &file.file) {
@@ -515,14 +538,19 @@ fn follow(
                         }
                         dial @ Way::Program(_) => dial,
                     };
-                    let from = file.file.display();
-                    said!("the links file {from} names {described}, dialled now");
                     let named = file.filed.names(known);
+                    if named.noted_stopped() {
+                        noted += 1;
+                    } else {
+                        let from = file.file.display();
+                        said!("the links file {from} names {described}, dialled now");
+                    }
                     if sender.send(Found { dial, named }).is_err() {
                         // The node has stopped.
                         return;
                     }
                 }
+                filing::left_undialled(&file.file, noted);
             }
         }
     });
@@ -656,6 +684,12 @@ impl Followed {
         let still = taken.lines.iter().map(String::as_str);
         let still = still.chain(taken.unended.as_deref());
         self.named = still.filter_map(|line| reading.described(line)).collect();
+        // Only a file of `--via` lines has notes: the line under one of
+        // a file of SSH links may name its machine, and is no note.
+        if matches!(reading, Reading::Programs) {
+            self.filed
+                .noted(&taken.said, |line| reading.described(line));
+        }
         self.said.clone_from(&taken.said);
     }
 
@@ -971,82 +1005,6 @@ fn names_unended(said: &str, destination: &str) -> bool {
     begins.starts_with(whole) && cut.is_none_or(goes_on)
 }
 
-/// What names each machine a links file named, read after read.
-#[derive(Debug, Default)]
-struct Filing {
-    /// What names each line dialled from the file, by how it is known.
-    naming: HashMap<String, Naming>,
-    /// The lines dialled from the file that the last read didn't name.
-    missing: HashSet<String>,
-    /// What the file said at the last read.
-    said: Option<String>,
-    /// How many reads have found the file changed.
-    writes: u64,
-}
-
-impl Filing {
-    /// Takes a read of the file, `said`, which names `still`. Where the
-    /// file's text changed, each line it still has is named afresh, but
-    /// none it lacks, so a stopped machine's line taken out isn't dialled
-    /// again on its way out. A line no longer
-    /// there is answered, with what names its machine, for the caller
-    /// to unname or pass to another file, only once the read before
-    /// didn't name it either, since one read may have caught a write
-    /// part-way; what else changed between the two doesn't matter, so
-    /// a file a tool writes afresh each time still has its lines leave.
-    fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<(String, Naming)> {
-        let still: HashSet<String> = still.collect();
-        self.written(said, &still);
-        let absent: HashSet<String> = self
-            .naming
-            .keys()
-            .filter(|line| !still.contains(*line))
-            .cloned()
-            .collect();
-        let mut gone: Vec<String> = absent.intersection(&self.missing).cloned().collect();
-        gone.sort();
-        self.missing = absent;
-        let gone = gone.into_iter().filter_map(|line| {
-            self.missing.remove(&line);
-            let naming = self.naming.remove(&line)?;
-            Some((line, naming))
-        });
-        gone.collect()
-    }
-
-    /// Names afresh each line the file, which says `said` and names
-    /// `still`, still has, where its text changed since the last read.
-    fn written(&mut self, said: &str, still: &HashSet<String>) {
-        if self.said.as_deref() != Some(said) {
-            self.said = Some(said.to_owned());
-            self.writes += 1;
-            for (line, naming) in &self.naming {
-                if still.contains(line) {
-                    naming.afresh(self.writes);
-                }
-            }
-        }
-    }
-
-    /// Takes `line`, dialled for another file that names it no longer,
-    /// as this file's, with what names its machine, `naming`. This
-    /// file's writes count on from the write that names it, so the
-    /// next change of its text names the machine afresh.
-    fn takes(&mut self, line: String, naming: Naming) {
-        self.writes = self.writes.max(naming.write());
-        self.missing.remove(&line);
-        self.naming.insert(line, naming);
-    }
-
-    /// What names `line`, dialled now, as of the last read.
-    fn names(&mut self, line: String) -> Named {
-        let (naming, named) = naming(self.writes);
-        self.missing.remove(&line);
-        self.naming.insert(line, naming);
-        named
-    }
-}
-
 /// Why [`read`] refuses what isn't a plain file.
 const NOT_PLAIN: &str = "it isn't a plain file";
 
@@ -1229,7 +1187,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: Some(dir.path().join("vias")),
+            file: vec![dir.path().join("vias")],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1274,7 +1232,7 @@ mod tests {
         written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: Some(dir.path().join("vias")),
+            file: vec![dir.path().join("vias")],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1397,7 +1355,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: Some(file.clone()),
+            file: vec![file.clone()],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1522,7 +1480,7 @@ mod tests {
         written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: Some(file.clone()),
+            file: vec![file.clone()],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1552,7 +1510,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: None,
+            file: Vec::new(),
             ssh_file: None,
             every: READ_EVERY,
         }
@@ -1586,7 +1544,7 @@ mod tests {
         put(&ways, "mycelium@192.0.2.7\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![homes.clone(), ways.clone()],
                 options: Vec::new(),
@@ -1639,7 +1597,7 @@ mod tests {
         put(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![homes.clone(), lost.clone(), ways.clone()],
                 options: Vec::new(),
@@ -1686,7 +1644,7 @@ mod tests {
         );
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![dir.path().join("vias")],
                 options: vec!["IdentityFile=/k".to_owned()],
@@ -1719,7 +1677,7 @@ mod tests {
     fn ssh_filed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
         Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![dir.join("vias")],
                 options: Vec::new(),
@@ -1998,7 +1956,7 @@ mod tests {
         };
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: files.to_vec(),
                 options: Vec::new(),

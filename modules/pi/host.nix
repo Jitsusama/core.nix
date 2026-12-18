@@ -796,6 +796,21 @@ in
             type = lib.types.str;
             description = "Why it holds, as the host's journal says it, such as \"a meeting is near\".";
           };
+          holds = lib.mkOption {
+            type = lib.types.enum [
+              "every"
+              "code"
+            ];
+            default = "every";
+            description = ''
+              Which restarts it holds: `every` one, or with `code` only one
+              onto a new pi or harness, and none the host's heap asks for.
+              A host whose heap runs short drains itself until it restarts,
+              so say `code` for a reason that lasts hours, such as someone
+              being at the machine. A harness from before 18 December 2026
+              reads `code` as `every`.
+            '';
+          };
         };
       }
     );
@@ -806,6 +821,9 @@ in
       person's machines, which comes first. The host looks again each
       minute and says why it waits. Only a heap that has nearly run out
       restarts anyway, and a restart asked of systemd by hand never waits.
+      Where `jitsusama.pi.harnessSwap.away` names the shell's mark, a
+      restart onto other code waits for the person to leave too
+      (harness-swap/home.nix).
     '';
   };
 

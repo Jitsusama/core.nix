@@ -27,9 +27,9 @@ import { isOwner } from "../core/process/index.ts";
 import { hosted } from "../core/session/host.ts";
 import {
 	folderMirrors,
-	folderRead,
 	type Mirrored,
 } from "../internal/files/folder-mirror.ts";
+import { folderReads } from "../internal/files/folder-reads.ts";
 import type {
 	Feed,
 	FeedEvents,
@@ -914,15 +914,14 @@ export function createPresences(
 	options: Pick<WholeWritesOptions, "failed" | "write"> = {},
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
-	// Each file's parse, kept while the file is the one it was read from: a
-	// publish renames a new file in, so its inode says a change, and one whose
-	// time alone a node moved is answered unread. Every pi lists every presence at least once
-	// a minute (the minute's look, which the peer refresh, the live count and the
-	// steer wakes share), and a hundred parses each time were most of what an
-	// idle pi allocated. A host holds every conversation on one thread, so there
-	// they all read the folder's one mirror instead, refreshed off the thread,
-	// told a write again as it lands: a listing read while it waited lost it.
-	const direct = folderRead(dir, PRESENCE_FILES);
+	// Each file's parse, kept while the file is the one it was read from: a publish renames a new
+	// file in, so its inode says a change, and one whose time alone a node moved is answered unread.
+	// Every pi lists every presence at least once a minute (the minute's look, which the peer
+	// refresh, the live count and the steer wakes share), and a hundred parses each time were most of
+	// what an idle pi allocated; a folder's readers share its one read (folder-reads.ts). A host
+	// holds every conversation on one thread, so there all read the folder's one mirror, refreshed
+	// off the thread, told a write again as it lands: a listing read while it waited lost it.
+	const direct = asked(dir);
 	const offThread = (): boolean => !!hosted();
 	const folder = () => (offThread() ? mirrored(dir) : direct);
 	const onDisk = (path: string, text: string | null): void =>
@@ -1096,8 +1095,9 @@ function nodesPresenceFolder(): string | undefined {
 		: undefined;
 }
 
-/** Presence's mirror of each folder, one for each copy of this module. */
+/** Presence's mirror of each folder and its read as asked, one for each copy of this module. */
 const mirrored = folderMirrors(PRESENCE_FILES);
+const asked = folderReads(PRESENCE_FILES);
 
 /** A presence file the sweep judged unreadable, and its stat as judged. */
 interface Judged {
@@ -1332,20 +1332,30 @@ function presenceRead(value: unknown): Presence | undefined {
 	// #2803, A).
 	const elsewhere = typeof one.machine === "string" && one.machine !== "";
 	// A null host part says none, as it always has (F1 of the same round).
-	const hostUnread =
-		one.hosted !== undefined && one.hosted !== null && !hostedFrom(one.hosted);
+	const hosted = hostedFrom(one.hosted);
+	const hostUnread = one.hosted !== undefined && one.hosted !== null && !hosted;
 	if (hostUnread && !elsewhere) return undefined;
 	const said = (value: unknown): string | undefined =>
 		typeof value === "string" ? oneLine(value) : undefined;
 	const title = said(one.title);
 	const quest = said(one.quest);
 	const step = said(one.step);
+	const stops = stopsFrom(one.stops);
+	const wants = wantFrom(one.wants);
+	const heldAsks = heldAsksFrom(one.heldAsks);
+	const events = eventsFrom(one.events);
+	const trees = treesFrom(one.trees);
+	const landings = landingsFrom(one.landings);
+	const relayedFrom = said(one.relayedFrom) || undefined;
+	const wanting = standingFrom(one.wanting);
+	const moving = movingFrom(one.moving);
+	const moveOff = moveOffFrom(one.moveOff);
 	return {
 		session: one.session,
 		addresses,
 		groups: groupsShaped(one.groups),
 		...(strings(one.joined) ? { joined: groupsShaped(one.joined) } : {}),
-		...(stopsFrom(one.stops).length > 0 ? { stops: stopsFrom(one.stops) } : {}),
+		...(stops.length > 0 ? { stops } : {}),
 		worksOn: said(one.worksOn) ?? "",
 		owns: strings(one.owns) ? one.owns : [],
 		...(quest !== undefined ? { quest } : {}),
@@ -1355,31 +1365,24 @@ function presenceRead(value: unknown): Presence | undefined {
 		busy:
 			one.busy === true ||
 			(one.busy === undefined &&
-				typeof one.relayedFrom === "string" &&
-				oneLine(one.relayedFrom) !== "" &&
+				relayedFrom !== undefined &&
 				one.state === "busy"),
 		...(isPeerState(one.state) ? { state: one.state } : {}),
 		...pauseOf(one),
 		...(typeof one.since === "string" ? { since: one.since } : {}),
 		...changedOf(one.changed),
 		...(step !== undefined ? { step } : {}),
-		...(wantFrom(one.wants) ? { wants: wantFrom(one.wants) } : {}),
-		...(heldAsksFrom(one.heldAsks).length > 0
-			? { heldAsks: heldAsksFrom(one.heldAsks) }
-			: {}),
-		...(eventsFrom(one.events).length > 0
-			? { events: eventsFrom(one.events) }
-			: {}),
-		...(treesFrom(one.trees).length > 0 ? { trees: treesFrom(one.trees) } : {}),
+		...(wants ? { wants } : {}),
+		...(heldAsks.length > 0 ? { heldAsks } : {}),
+		...(events.length > 0 ? { events } : {}),
+		...(trees.length > 0 ? { trees } : {}),
 		...refusesReadIn(one),
-		...(landingsFrom(one.landings).length > 0
-			? { landings: landingsFrom(one.landings) }
-			: {}),
+		...(landings.length > 0 ? { landings } : {}),
 		...withdrawnFrom(one.landingsWithdrawn),
 		...(isOwner(one.owner) && !hostUnread
 			? { owner: keepTicks(one.owner) }
 			: {}),
-		...(hostedFrom(one.hosted) ? { hosted: hostedFrom(one.hosted) } : {}),
+		...(hosted ? { hosted } : {}),
 		...(title !== undefined ? { title } : {}),
 		...terminalSaid(one.terminal),
 		...rolesSaid(one),
@@ -1391,9 +1394,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			: {}),
 		// On one line before it is asked whether it says anything: one made
 		// only of breaks names no machine, and its record is no stub.
-		...(typeof one.relayedFrom === "string" && oneLine(one.relayedFrom) !== ""
-			? { relayedFrom: oneLine(one.relayedFrom) }
-			: {}),
+		...(relayedFrom !== undefined ? { relayedFrom } : {}),
 		...(isQuestInfo(one.questInfo) ? { questInfo: one.questInfo } : {}),
 		...(isDoing(one.doing) ? { doing: one.doing } : {}),
 		...missionKey(missionHeld(one.mission)),
@@ -1407,9 +1408,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...runSaid(one),
 		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
-		...(standingFrom(one.wanting).length > 0
-			? { wanting: standingFrom(one.wanting) }
-			: {}),
+		...(wanting.length > 0 ? { wanting } : {}),
 		...(isStepDetail(one.stepDetail) ? { stepDetail: one.stepDetail } : {}),
 		...(isUsage(one.usage) ? { usage: one.usage } : {}),
 		...(isSaidLoad(one.load) ? { load: one.load } : {}),
@@ -1424,8 +1423,8 @@ function presenceRead(value: unknown): Presence | undefined {
 		...toDosSaid(one.toDos),
 		...toDosHeldSaid(one.toDosHeld),
 		...codeSaid(one.code),
-		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
-		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
+		...(moving ? { moving } : {}),
+		...(moveOff ? { moveOff } : {}),
 		...(one.ownWindow === true ? { ownWindow: true as const } : {}),
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),

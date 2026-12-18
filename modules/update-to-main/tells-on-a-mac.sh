@@ -5,23 +5,26 @@
 # for a person and trying again passes nothing, and a banner keeps only
 # its opening; the follower's log keeps the whole why. A held file that
 # couldn't be read is told first that its holds are gone, since resuming
-# is then the last guard dropped. These openings are src/tell.rs's
+# is then the last guard dropped, and without sending them to the log,
+# whose refusal names only how to resume. These openings are src/tell.rs's
 # PAUSE_OPENINGS, and its tests hold them here. A Mac that has taken no
-# system built elsewhere for an hour is told how to update it by hand,
+# system built elsewhere for an hour is told what updates it meanwhile,
 # since the next one built is refused the same way (NOT_TAKEN_OPENING).
-# Anything else is said in a person's words instead.
+# Anything else is said in a person's words instead. None names a command
+# to type, since a notice has nowhere to type one, which src/tell.rs's
+# tests hold here too.
 case "$1" in
   "updates have been paused"*)
     title="This Mac's updates are paused"
-    body="Run update-to-main resume to let it update itself. Why is in Library/Logs/update-to-main-follows.log."
+    body="It updates itself again once they're resumed. Why is in Library/Logs/update-to-main-follows.log."
     ;;
   "updates are paused, since the file keeping what's held couldn't be read"*)
     title="This Mac's updates are paused"
-    body="Its held commits were lost with an unreadable file. Hold any again before update-to-main resume; Library/Logs/update-to-main-follows.log says more."
+    body="Its held commits were lost with an unreadable file. Hold any again before updates are resumed."
     ;;
   "this machine has taken no system built elsewhere for"*)
     title="This Mac hasn't updated in an hour"
-    body="Every system built for it elsewhere was refused. Run update-to-main ask to build main here; Library/Logs/update-to-main-follows.log says why."
+    body="Every system built for it elsewhere was refused. An update asked for on this Mac builds main here; Library/Logs/update-to-main-follows.log says why."
     ;;
   *)
     title="This Mac couldn't update"

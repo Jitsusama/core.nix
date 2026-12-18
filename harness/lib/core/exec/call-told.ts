@@ -2,7 +2,7 @@
  * Who hears what a command run for a call says of its waits.
  *
  * A command that waits its turn can stand quiet for half an hour, and a
- * tool call waiting on it reads as hung: on 20 November pushes of World
+ * tool call waiting on it reads as hung: on 20 November queued pushes
  * waited at the push gate with nothing said until they failed. The exec
  * that runs them is built once, long before any call, so the call's
  * listener can't reach it by argument; it travels with the call instead,

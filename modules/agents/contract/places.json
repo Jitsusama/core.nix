@@ -3990,20 +3990,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "$6.02",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Own",
-            "said": "the spend watch says its runs in words alone, so what is left as its own is no figure it gives yet"
-          }
-        ],
-        "title": "Its Own"
-      },
       "key": "row:cell/TIDE01:spend:own",
       "kind": "figure",
       "name": "Its Own",
@@ -4012,7 +4003,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "$6.02"
         }
       ]
     }
@@ -4023,11 +4014,24 @@
     "row": {
       "acts": [
         {
-          "copy": "councils $1.86",
+          "copy": "$1.86+",
           "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Its Runs",
+            "said": "councils $1.86+ · it went on at another machine: the runs it started there are recorded there alone · a run still going is in neither its runs nor its Today until its agents end"
+          }
+        ],
+        "title": "Its Runs"
+      },
       "key": "row:cell/TIDE01:spend:runs",
       "kind": "figure",
       "name": "Its Runs",
@@ -4036,7 +4040,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "councils $1.86"
+          "said": "$1.86+"
         }
       ]
     }
@@ -4095,7 +4099,7 @@
     "row": {
       "acts": [
         {
-          "copy": "about $0.16",
+          "copy": "$0.16",
           "key": "verb:copy"
         },
         {
@@ -4107,8 +4111,10 @@
       "drawer": {
         "facts": [
           {
+            "as": "moment",
+            "at": 1797248700000,
             "name": "A Turn",
-            "said": "its last answer at list price, as its harness counts it: no side call is in it"
+            "said": "its last answer at list price, as the spend watch's ledger holds it · {time}"
           }
         ],
         "title": "A Turn"
@@ -4121,7 +4127,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "about $0.16"
+          "said": "$0.16"
         }
       ]
     }
@@ -4189,6 +4195,10 @@
             "said": "1 open"
           },
           {
+            "name": "Spent a Landing",
+            "said": "about $30"
+          },
+          {
             "name": "Counted Over",
             "said": "the last seven days, as of 2026-12-14"
           }
@@ -4213,6 +4223,72 @@
         {
           "keep": 1,
           "said": "1 open"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01:spend:under-it",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "4 live · 1 merged, not live · 2 open",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Hyphae Under It",
+            "said": "3"
+          },
+          {
+            "name": "Live",
+            "said": "4 live"
+          },
+          {
+            "name": "Merged, Not Live",
+            "said": "1 merged, not live"
+          },
+          {
+            "name": "Open Changes",
+            "said": "2 open"
+          },
+          {
+            "name": "Spent Under It",
+            "said": "about $138"
+          },
+          {
+            "name": "Counted Over",
+            "said": "the last seven days, as of 2026-12-14"
+          }
+        ],
+        "title": "Under It"
+      },
+      "key": "row:cell/TIDE01:spend:under-it",
+      "kind": "figure",
+      "name": "Under It",
+      "order": 49152,
+      "parent": "row:cell/TIDE01:spend",
+      "place": "cell/TIDE01",
+      "side": [
+        {
+          "keep": 3,
+          "said": "4 live"
+        },
+        {
+          "keep": 2,
+          "said": "1 merged, not live"
+        },
+        {
+          "keep": 1,
+          "said": "2 open"
         }
       ]
     }
@@ -4258,7 +4334,7 @@
       "key": "row:cell/TIDE01:footprint",
       "kind": "part",
       "name": "Footprint",
-      "order": 49152,
+      "order": 50176,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4286,7 +4362,7 @@
       "key": "row:cell/TIDE01:footprint:processor",
       "kind": "figure",
       "name": "Processor",
-      "order": 50176,
+      "order": 51200,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4310,7 +4386,7 @@
       "key": "row:cell/TIDE01:footprint:memory",
       "kind": "figure",
       "name": "Memory",
-      "order": 51200,
+      "order": 52224,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4337,7 +4413,7 @@
       "key": "row:cell/TIDE01:footprint:processes",
       "kind": "figure",
       "name": "Processes",
-      "order": 53248,
+      "order": 54272,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4353,29 +4429,20 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "3.20 GB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Trees",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "Its Trees"
-      },
       "key": "row:cell/TIDE01:footprint:trees",
       "kind": "figure",
       "name": "Its Trees",
-      "order": 54272,
+      "order": 55296,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "3.20 GB"
         }
       ]
     }
@@ -4386,29 +4453,20 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "12.4 MB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Log",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "Its Log"
-      },
       "key": "row:cell/TIDE01:footprint:log",
       "kind": "figure",
       "name": "Its Log",
-      "order": 55296,
+      "order": 56320,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "12.4 MB"
         }
       ]
     }
@@ -4419,6 +4477,10 @@
     "row": {
       "acts": [
         {
+          "copy": "not counted",
+          "key": "verb:copy"
+        },
+        {
           "key": "verb:details",
           "step": "drawer"
         }
@@ -4428,7 +4490,7 @@
         "facts": [
           {
             "name": "Traffic",
-            "said": "nothing reads it yet"
+            "said": "nothing on its machine counts one cell's traffic apart"
           }
         ],
         "title": "Traffic"
@@ -4436,12 +4498,12 @@
       "key": "row:cell/TIDE01:footprint:traffic",
       "kind": "figure",
       "name": "Traffic",
-      "order": 56320,
+      "order": 57344,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "not counted"
         }
       ]
     }
@@ -4463,7 +4525,7 @@
       "key": "row:cell/TIDE01:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 57344,
+      "order": 58368,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4488,7 +4550,7 @@
       "key": "row:cell/TIDE01:address",
       "kind": "figure",
       "name": "Address",
-      "order": 58368,
+      "order": 59392,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4512,7 +4574,7 @@
       "key": "row:cell/TIDE01:quest-id",
       "kind": "figure",
       "name": "Hypha Id",
-      "order": 59392,
+      "order": 60416,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4536,7 +4598,7 @@
       "key": "row:cell/TIDE01:session",
       "kind": "figure",
       "name": "Session",
-      "order": 60416,
+      "order": 61440,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4560,7 +4622,7 @@
       "key": "row:cell/TIDE01:folder",
       "kind": "figure",
       "name": "Folder",
-      "order": 61440,
+      "order": 62464,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4589,7 +4651,7 @@
       "key": "row:cell/TIDE01:act:switch",
       "kind": "act",
       "name": "Go To",
-      "order": 62464,
+      "order": 63488,
       "place": "cell/TIDE01"
     }
   },
@@ -4612,7 +4674,7 @@
       "key": "row:cell/TIDE01:act:talk",
       "kind": "act",
       "name": "Talk",
-      "order": 63488,
+      "order": 64512,
       "place": "cell/TIDE01"
     }
   },
@@ -4636,7 +4698,7 @@
       "key": "row:cell/TIDE01:act:favourite",
       "kind": "act",
       "name": "Favourite",
-      "order": 64512,
+      "order": 65536,
       "place": "cell/TIDE01"
     }
   },
@@ -4656,7 +4718,7 @@
       "key": "row:cell/TIDE01:act:map",
       "kind": "act",
       "name": "Map",
-      "order": 65536,
+      "order": 66560,
       "place": "cell/TIDE01"
     }
   },
@@ -4679,7 +4741,7 @@
       "key": "row:cell/TIDE01:act:pause",
       "kind": "act",
       "name": "Pause",
-      "order": 66560,
+      "order": 67584,
       "place": "cell/TIDE01"
     }
   },
@@ -4704,7 +4766,7 @@
       "key": "row:cell/TIDE01:act:carry",
       "kind": "act",
       "name": "Carry Home",
-      "order": 67584,
+      "order": 68608,
       "place": "cell/TIDE01"
     }
   },
@@ -4727,7 +4789,7 @@
       "key": "row:cell/TIDE01:act:stop",
       "kind": "act",
       "name": "Stop",
-      "order": 68608,
+      "order": 69632,
       "place": "cell/TIDE01"
     }
   },
@@ -4745,7 +4807,7 @@
       "key": "row:cell/TIDE01:footprint:disk",
       "kind": "figure",
       "name": "Disk",
-      "order": 52224,
+      "order": 53248,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -5025,7 +5087,7 @@
             "warn": false
           },
           "name": "Spent Today",
-          "said": "$7.88 · councils $1.86"
+          "said": "$7.88 · councils $1.86+"
         },
         {
           "figure": {
@@ -5171,7 +5233,6 @@
         }
       ],
       "prose": true,
-      "reads": "talk-1797249000000",
       "title": "Kelp Count",
       "whole": true
     },
@@ -7322,20 +7383,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "work trees 820 GB · the store 290 GB · session logs 56.0 GB · the rest 74.0 GB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "What Holds Disk",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "What Holds Disk"
-      },
       "key": "row:machine/heron:footprint:holds",
       "kind": "figure",
       "name": "What Holds Disk",
@@ -7344,7 +7396,7 @@
       "place": "machine/heron",
       "side": [
         {
-          "said": "…"
+          "said": "work trees 820 GB · the store 290 GB · session logs 56.0 GB · the rest 74.0 GB"
         }
       ]
     }

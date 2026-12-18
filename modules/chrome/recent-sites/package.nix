@@ -13,16 +13,11 @@
 rustPlatform.buildRustPackage rec {
   pname = "chrome-recent-sites";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [
       ../session/Cargo.toml
-      ../session/src
       ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/chrome/recent-sites";

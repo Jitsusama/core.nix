@@ -33,6 +33,11 @@
  * call's answer, so neither the secret-scrub extension nor a host's tool
  * round sees it. It is scrubbed here as they would have scrubbed the
  * answer, read by the call's input, before anything says or keeps it.
+ *
+ * A call whose work stands at an approval panel is not hung, and its
+ * job says so: the work runs under a note of what it asks the person
+ * (lib/core/exec/call-asks.ts), which the line that says it moved and
+ * its job's state both read.
  */
 
 import { writeFileSync } from "node:fs";
@@ -43,6 +48,7 @@ import type {
 	AgentToolUpdateCallback,
 	EventBus,
 } from "@earendil-works/pi-coding-agent";
+import { type CallAsks, waitsOnApproval } from "../core/exec/call-asks.ts";
 import { withCallSignal } from "../core/exec/index.ts";
 import { sessionEnv } from "../core/session/index.ts";
 import { scrubSavedOutput } from "../internal/secrets/saved-output.ts";
@@ -227,9 +233,28 @@ function exitCodeOf(result: AgentToolResult<unknown>): number | undefined {
 export async function runOrHandOff<T>(
 	call: HandOff<T>,
 ): Promise<AgentToolResult<T | undefined>> {
+	// The call's progress reaches the turn that made it, and through it the
+	// session that turn served. What the work keeps for as long as its job
+	// runs holds the call without it, and the hand-off lets it go, lest a
+	// session switched away from in this process stay held, with every
+	// entry of its log, until the job ends.
+	const { onUpdate, ...kept } = call;
+	return await runHeld(kept, { onUpdate });
+}
+
+/** A call's progress to its turn, until the call is handed off. */
+interface Progress<T> {
+	onUpdate: AgentToolUpdateCallback<T> | undefined;
+}
+
+/** Run `call` as `runOrHandOff` says, its progress said through `progress`. */
+async function runHeld<T>(
+	call: Omit<HandOff<T>, "onUpdate">,
+	progress: Progress<T>,
+): Promise<AgentToolResult<T | undefined>> {
 	const host = call.nested ? undefined : findJobHost(call.bus);
 	const passThrough: AgentToolUpdateCallback<T> = (partial) =>
-		call.onUpdate?.(partial);
+		progress.onUpdate?.(partial);
 	if (!host) {
 		return await call.run(
 			call.signal ?? new AbortController().signal,
@@ -247,16 +272,20 @@ export async function runOrHandOff<T>(
 	let handedOff = false;
 	let latest = "";
 	let lastOutputAt = startedAt;
-	const running = withCallSignal(owned.signal, () =>
-		call.run(owned.signal, (partial) => {
-			const text = firstText(partial);
-			if (text !== latest) {
-				latest = text;
-				lastOutputAt = now();
-			}
-			// The call has returned once handed off; its row is not ours to draw.
-			if (!handedOff) call.onUpdate?.(partial);
-		}),
+	const asks: CallAsks = { standing: [] };
+	const running = withCallSignal(
+		owned.signal,
+		() =>
+			call.run(owned.signal, (partial) => {
+				const text = firstText(partial);
+				if (text !== latest) {
+					latest = text;
+					lastOutputAt = now();
+				}
+				// The call has returned once handed off; its row is not ours to draw.
+				progress.onUpdate?.(partial);
+			}),
+		asks,
 	);
 
 	const delay = call.background === true ? 0 : (call.afterMs ?? HAND_OFF_MS);
@@ -310,6 +339,7 @@ export async function runOrHandOff<T>(
 	}
 
 	handedOff = true;
+	progress.onUpdate = undefined;
 	call.signal?.removeEventListener("abort", followCall);
 	const carry = call.carryOf?.(owned.signal);
 	const job = host.start({
@@ -317,6 +347,7 @@ export async function runOrHandOff<T>(
 		label: call.label,
 		...(call.toolCallId !== undefined ? { toolCallId: call.toolCallId } : {}),
 		...(carry ? { carry } : {}),
+		waitsOn: () => waitsOnApproval(asks),
 		// Read as it is asked for, so what the jobs tool says is what the
 		// work has shown by then, scrubbed as the hand-off's own quote is.
 		...(call.shows === true
@@ -329,6 +360,7 @@ export async function runOrHandOff<T>(
 				}
 			: {}),
 	});
+	asks.job = { id: job.id, noun: call.noun };
 	if (job.signal.aborted) owned.abort(job.signal.reason);
 	else {
 		job.signal.addEventListener("abort", () => owned.abort(job.signal.reason), {
@@ -358,6 +390,7 @@ export async function runOrHandOff<T>(
 					afterMs: steered ? now() - startedAt : delay,
 					steered,
 					...(asked !== undefined ? { asked } : {}),
+					waits: waitsOnApproval(asks),
 					...shownSoFar(latest, call.input),
 					silentForMs: now() - lastOutputAt,
 				}),
@@ -526,13 +559,15 @@ export function withheldSummary(
 
 /** What the call answers once the work has moved to a job. */
 function handOffText<T>(
-	call: HandOff<T>,
+	call: Omit<HandOff<T>, "onUpdate">,
 	handed: {
 		jobId: string;
 		afterMs: number;
 		steered: boolean;
 		/** Why a call the work made asked it to move, when one did. */
 		asked?: string;
+		/** What its work waits on the person for, as its job's state says it. */
+		waits: string | undefined;
 		output: string;
 		withheld?: string;
 		silentForMs: number;
@@ -549,9 +584,16 @@ function handOffText<T>(
 				: `Still running after ${spoken(handed.afterMs)}, so ${moved}.`;
 	const lines = [
 		`${opening} Its result will arrive as a message of its own when it ends.`,
+	];
+	if (handed.waits !== undefined) {
+		lines.push(
+			`It ${handed.waits}, and goes on once they answer: it is not hung. Do not stop it to make its call again; stop it only where what it asks is no longer wanted.`,
+		);
+	}
+	lines.push(
 		"Carry on with work that does not depend on it. Until then, do not run it again, and do not run anything that needs its result or changes what it is working on.",
 		call.stopping(handed.jobId),
-	];
+	);
 	if (call.holds !== undefined) lines.push(call.holds);
 	if (call.shows === true) {
 		lines.push(

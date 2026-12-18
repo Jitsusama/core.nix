@@ -13,10 +13,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostRegistryDir } from "../../core/session/registry.ts";
 import { createPresences } from "../../mesh/presence.ts";
 import { everyRealmsDir, stateDir } from "../paths.ts";
 import { keptFolder } from "../shell/kept.ts";
 import { writeWhole } from "../write-whole.ts";
+import { begunFolder } from "./fence-begun.ts";
 import { censusHolds, fenceCensus, stageCensus } from "./fence-census.ts";
 import { censusText } from "./fence-census-text.ts";
 import {
@@ -125,6 +127,11 @@ export function censusHere(
 			createPresences(join(mesh, "presence")).all(),
 		),
 		stage: stageFolder(),
+		// Where each host says what its conversations' own tools hold them
+		// to, since its environment says nothing of them.
+		hosts: hostRegistryDir(),
+		// Where each start's beginning is listed, for the why of a none.
+		begun: begunFolder(),
 		ticksPerSecond: ticksPerSecond(),
 		home: homedir(),
 		...(process.env.XDG_RUNTIME_DIR

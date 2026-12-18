@@ -7,13 +7,16 @@
 //! kept only where a sense or a worker machine's ask is of that very
 //! unit, and told only to such a sense: a name may hold words, so the
 //! only one a cell is told is one it said, and neither a reader nor
-//! another cell says it one.
+//! another cell says it one. A line the machine that made this one
+//! told is told only to a cell held no stricter than the fence it
+//! was asked for ([`super::fenced`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
 use super::asked::Asking;
+use super::fenced::{self, Answered, Bound, Fences};
 use super::record::Record;
 use super::source::{Reads, counted};
 use super::unsensed::{self, Said};
@@ -33,7 +36,7 @@ const MOST_REFUSED: usize = 8;
 
 /// Whose word a saying is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Sayer {
+pub(super) enum Sayer<'a> {
     /// The node's own reader's, or the person's own login's: a move
     /// it makes may wake a parked cell it moves a record of.
     Own,
@@ -44,11 +47,14 @@ pub(super) enum Sayer {
     Lanes,
     /// The machine's that made this one, read there and asked of it
     /// over the link ([`super::here`]): the node's own word as
-    /// [`Self::Own`] is, and no reading made on this machine.
-    Maker,
+    /// [`Self::Own`] is, and no reading made on this machine. With
+    /// each unit it answered an ask of and the fence that was asked
+    /// for, which is as far as a line beneath it is told
+    /// ([`super::fenced`]).
+    Maker(&'a Answered),
 }
 
-impl Sayer {
+impl Sayer<'_> {
     /// Whether a move it makes may wake a parked cell: any but a
     /// lane's.
     fn wakes(self) -> bool {
@@ -59,7 +65,7 @@ impl Sayer {
     /// this one says it at `now` where it was `before`: now, but for
     /// the maker's word, which leaves it as it was.
     fn read_here(self, before: Option<i64>, now: i64) -> Option<i64> {
-        if self == Self::Maker {
+        if matches!(self, Self::Maker(_)) {
             before
         } else {
             Some(now)
@@ -78,7 +84,8 @@ pub(in crate::node) struct Found {
     pub unwanted: usize,
     /// Lines refused.
     pub refused: usize,
-    /// Why, for the first few of them, each said once.
+    /// Why, for the first few of them and of the fields left out of a
+    /// line that was kept, each said once.
     pub why: Vec<String>,
     /// The address of each cell a record of whose moved.
     pub fed: BTreeSet<String>,
@@ -87,8 +94,31 @@ pub(in crate::node) struct Found {
 impl Found {
     fn refuse(&mut self, why: String) {
         self.refused += 1;
+        self.say(why);
+    }
+
+    /// Says `why`, where it wasn't said and fewer than
+    /// [`MOST_REFUSED`] reasons were.
+    fn say(&mut self, why: String) {
         if self.why.len() < MOST_REFUSED && !self.why.contains(&why) {
             self.why.push(why);
+        }
+    }
+
+    /// What a line holds, as its source `read` it: each field it left
+    /// out said, or the line refused and nothing.
+    fn taken<Line>(&mut self, read: Result<(Line, Vec<String>), String>) -> Option<Line> {
+        match read {
+            Ok((line, left_out)) => {
+                for why in left_out {
+                    self.say(why);
+                }
+                Some(line)
+            }
+            Err(why) => {
+                self.refuse(why);
+                None
+            }
         }
     }
 }
@@ -161,20 +191,32 @@ fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit, whol
 /// took, and at the next where none took the move, which `seq` then
 /// is. Each is told by a saying that may wake its cell where it
 /// `wakes`. Of a unit that holds a name, `whole`, only a record of
-/// that very unit is told. The address of each cell so told.
+/// that very unit is told. Only a record whose cell is told as far
+/// as `told_to`, how far the unit is told with this move, by the
+/// fence `fences` says it is held to, is told; one held stricter
+/// awaits the unit, and one the unit was kept from as far as it
+/// `was` told is told how it stands, as one told nothing of a unit
+/// that lay unsensed is ([`super::fenced`]). The address of each
+/// cell so told.
 fn told_each(
-    records: &mut BTreeMap<(String, String), Record>,
+    (records, fences): (&mut BTreeMap<(String, String), Record>, &Fences),
     (unit, event, ends): (&Unit, &Event, bool),
+    (was, told_to): (Bound, Bound),
     (lay, whole): (bool, bool),
     (at, seq): (&str, &mut u64),
     wakes: bool,
 ) -> BTreeSet<String> {
     let (untold, mut fed) = (*seq, BTreeSet::new());
-    for record in records.values_mut() {
+    for ((session, _), record) in records.iter_mut() {
         if whole && !record.names(unit) {
             continue;
         }
-        let stood = lay && record.stood(unit, (&event.fields, ends), at, *seq + 1, wakes);
+        if !fences.tells(session, told_to) {
+            record.kept_from(unit);
+            continue;
+        }
+        let awaited = lay || !fences.tells(session, was);
+        let stood = awaited && record.stood(unit, (&event.fields, ends), at, *seq + 1, wakes);
         if stood || record.take(event, ends, at, *seq + 1, wakes) {
             *seq += 1;
             fed.insert(record.cell.clone());
@@ -208,13 +250,15 @@ impl Tray {
     /// that holds a name is kept only where a sense or a worker machine's
     /// ask is of that very unit, and told only to such a sense. A line
     /// that is none of the source's is refused whole and the rest are
-    /// still taken.
+    /// still taken; a field its source has none of is left out of a line
+    /// that is kept, and said as a reason is.
     /// Each record it moves is marked as moved by a saying that may
     /// wake its cell where `by` is the node's own or the person's, as
     /// is each that a lane's move it finds again moved ([`rouse_for`]).
     /// Each unit kept is marked as read on this machine as of `now`
     /// where `by` is no word of the machine that made this one
-    /// ([`Tray::said_here`]).
+    /// ([`Tray::said_here`]); where it is, each line is told only as
+    /// far as the fence it was asked for ([`super::fenced`]).
     ///
     /// # Errors
     ///
@@ -226,7 +270,7 @@ impl Tray {
         source: &str,
         lines: &[Value],
         now: i64,
-        by: Sayer,
+        by: Sayer<'_>,
     ) -> Result<Found, String> {
         let open = self.open();
         let reads = Reads::of(source, open.as_deref())?;
@@ -243,6 +287,7 @@ impl Tray {
             seq,
             units,
             records,
+            fences,
             machines,
             asking,
             unrested,
@@ -252,12 +297,8 @@ impl Tray {
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
         let (mut roused, mut asked, from, wakes) = (false, false, *seq, by.wakes());
         for line in lines {
-            let said = match reads.line(line) {
-                Ok(said) => said,
-                Err(why) => {
-                    found.refuse(why);
-                    continue;
-                }
+            let Some(said) = found.taken(reads.line(line)) else {
+                continue;
             };
             let whole = reads.named(&said.unit);
             if !wanted(records, (&*machines, &*asking), &said.unit, whole) {
@@ -267,8 +308,9 @@ impl Tray {
             let was = units.get(&said.unit);
             // Whether this is the first word of it since it lay unsensed.
             let lay = was.is_some_and(|kept| kept.unsensed);
-            let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
+            let event = Event::read(&said.unit, was.map(|kept| &kept.fields), &said.fields);
             let here = by.read_here(was.and_then(|kept| kept.here), now);
+            let bound = fenced::Line::of(by, &said.unit, was, &said.fields);
             let (was, behind) = (was.map(|kept| kept.ended), older(&said.fields, was));
             // A line that says no state leaves a change that ended as it
             // ended: only a state that goes on opens it again.
@@ -276,19 +318,22 @@ impl Tray {
             let ends = said.ends || (stateless && was == Some(true));
             // A read older than the one kept is from a copy behind the
             // last, and says again what was, not what moved.
-            if behind || (changed.is_empty() && was == Some(ends)) {
+            if behind || (event.changed.is_empty() && was == Some(ends)) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
                     (kept.said, kept.here) = (kept.said.again(now), here);
+                    kept.told_to = bound.leaves(!behind, lay);
                     *unrested = true;
                     if wakes && kept.lanes_alone {
                         kept.lanes_alone = false;
                         roused |= rouse_for(records, &said.unit, whole);
                     }
                     // Where it lay unsensed this is the reading its
-                    // new askers waited on.
-                    let unit = (&said.unit, kept);
-                    let fed = unsensed::said_anew(records, unit, (&at, &mut *seq), (wakes, whole));
+                    // new askers waited on, as it is where it is told
+                    // further than the unit was.
+                    let (told, unit) = ((&mut *records, &*fences), (&said.unit, kept));
+                    let counted = (&at[..], &mut *seq);
+                    let fed = unsensed::said_anew(told, unit, bound.was, counted, (wakes, whole));
                     found.fed.extend(fed);
                 }
                 continue;
@@ -310,15 +355,11 @@ impl Tray {
             room -= usize::from(was.is_none());
             found.moved += 1;
             asked |= asking.senses(&said.unit);
-            let event = Event {
-                unit: Some(said.unit.clone()),
-                changed,
-                fields,
-            };
-            let (moved, lay) = ((&said.unit, &event, ends), (lay, whole));
-            found
-                .fed
-                .extend(told_each(records, moved, lay, (&at, &mut *seq), wakes));
+            let told_to = bound.leaves(true, true);
+            let (told, moved) = ((&mut *records, &*fences), (&said.unit, &event, ends));
+            let (bounds, lay) = ((bound.was, told_to), (lay, whole));
+            let fed = told_each(told, moved, bounds, lay, (&at, &mut *seq), wakes);
+            found.fed.extend(fed);
             let kept = Kept {
                 fields: event.fields,
                 ended: ends,
@@ -326,6 +367,7 @@ impl Tray {
                 moved: *seq,
                 lanes_alone: by == Sayer::Lanes,
                 here,
+                told_to,
                 unsensed: false,
                 said_anew: 0,
             };

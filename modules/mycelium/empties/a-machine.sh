@@ -17,12 +17,9 @@
 # It judges the sessions of the machine left by that machine's own
 # node's word of them, asked through the node (`mycelium sessions
 # --on`), since a node is told another machine's sessions cut short.
-# Where that machine refuses or is out of reach it judges nothing and
-# ends 78. Where its node, or this machine's mycelium, is from before
-# that ask, the node of a machine nobody made judges by its own list,
-# which is told each whole, and a worker's node judges nothing: it
-# says which machine made the node's own and to run there, and ends
-# 78 (judges.sh).
+# Where that machine refuses or is out of reach, or its node or this
+# machine's mycelium is from before that ask, it judges nothing and
+# ends 78, on any node (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), waited
@@ -33,7 +30,8 @@
 # sixteen at the most, only where the machine left refuses it as one
 # that hasn't heard of that gift, and the list of sessions is read
 # each second for two minutes, then each five seconds, until it holds
-# the session on the landing machine and on no other. Where a folder
+# the session on the landing machine and on no other. The time spent
+# asking more carries counts towards the wait between reads. Where a folder
 # of arrivals is named, the arrival's file,
 # QUEST/outbox.from-MACHINE/SESSION.arrival.json, must then say it
 # came whole, in a file written since the carry was asked. The
@@ -52,7 +50,10 @@
 # so, or one whose scratch its file says wasn't laid where the session
 # landed, or says in a way that doesn't read, stops the asking: those
 # still out are read back, and the run says which session and ends 1,
-# so no more carries than are out at once are ever in doubt.
+# so no more carries than are out at once are ever in doubt. A
+# scratch not laid whose own archive the file names among what
+# stayed and may be needed stops nothing: the session came on ahead
+# of that archive, its own pi lays it, and its row is kept.
 #
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
@@ -217,7 +218,7 @@ OPTIONS
                      and under 60 each is asked once
   --at-once CARRIES  how many carries are out at once, 1
                      to 16; 4 unless said
-  --arrivals FOLDER  where each quest's scratch folder is
+  --arrivals FOLDER  where each hypha's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read
@@ -243,8 +244,9 @@ EXIT
   0     each session named was moved or passed over, and
         each is said
   1     a carry asked wasn't read back whole, or its
-        scratch wasn't laid where it landed; the run
-        stopped there and says which
+        scratch wasn't laid where it landed and its
+        archive isn't what stayed; the run stopped
+        there and says which
   64    asked wrongly: an unknown word, or no machines or
         sessions named
   69    the node's list of sessions or machines can't be
@@ -260,11 +262,9 @@ EXIT
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
   78    the machine left's own node can't be asked of its
-        sessions, and the line says why; or it, or this
-        machine's mycelium, is from before that ask and
-        the node asked is a worker's, which is told some
-        sessions cut short, and the line says where to
-        run: nothing is judged
+        sessions, or that node or the `mycelium` on the
+        run's path is from before that ask; the line
+        says which, and nothing is judged
 EOF
 }
 
@@ -483,8 +483,8 @@ if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77
 fi
-# Whose word that machine's sessions are judged by, or the run's end.
-asked_there "$machines"
+# That machine's own node answers of its sessions, or the run ends.
+asked_there
 lands_now
 if [[ "$taken" == unlisted ]]; then
 	unlisted=1

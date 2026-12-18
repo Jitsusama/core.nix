@@ -185,9 +185,16 @@ export function seatedIn(
  * This machine's way to settle more than worktrees: its sessions,
  * asked as {@link seatedIn} asks, and its way to shed, by its
  * scratches under `workspaces` and under the cache and its own state.
+ * `here` is the name its carries' done files lie under, where the
+ * settle found it by another than the hostname.
  */
-export function shedsHere(workspaces: string): {
+export function shedsHere(
+	workspaces: string,
+	here: string = thisMachine(),
+): {
 	readonly seated: (hypha: string, but: string) => string | undefined;
+	/** Whether a session is away on a carry from here it hasn't come back from. */
+	readonly away: (session: string) => boolean;
 	readonly temp: TempShed;
 } {
 	let logs: Map<string, string> | undefined;
@@ -199,7 +206,7 @@ export function shedsHere(workspaces: string): {
 		away: (session) => {
 			logs ??= indexSessionFiles(sessionsDir());
 			const log = logs.get(session);
-			const asked = { workspaces, session, here: thisMachine() };
+			const asked = { workspaces, session, here };
 			const now = Date.now();
 			return (
 				carriedAway(
@@ -211,6 +218,7 @@ export function shedsHere(workspaces: string): {
 	const temps = questTempsRoot();
 	return {
 		seated: (hypha, but) => seatedIn(sessionRegistryDir(), hypha, but, seats),
+		away: seats.away,
 		temp: {
 			roots: [workspaces, cacheWorkspacesRoot()],
 			...(temps === undefined ? {} : { temps }),
@@ -329,7 +337,7 @@ function othersIn(from: string, session: string): Handover[] {
  * on a Mac, whose processes are asked by working folder alone. A
  * temporary folder is used through open files more than stood in.
  */
-function openIn(folder: string, proc = "/proc"): number | undefined {
+export function openIn(folder: string, proc = "/proc"): number | undefined {
 	let pids: string[];
 	try {
 		pids = readdirSync(proc).filter((name) => /^\d+$/.test(name));

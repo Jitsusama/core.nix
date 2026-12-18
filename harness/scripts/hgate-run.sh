@@ -70,19 +70,11 @@
 # the rules alone (a README.md, a list under tests/package: the
 # result names each one passed so, `by-rules PATH`), and
 # scripts/both-moved-by-tests.txt gives one to the tests that reach
-# it (a file among the tests: `by-tests PATH`). Over the paths the
-# second names, once the rules have passed, the run runs in the
-# package
-#
-#   pnpm exec vitest related --run --project unit --project process \
-#     --reporter=default --reporter=json \
-#     --outputFile.json=OUT/related.json PATH...
-#
-# every test that imports one of them, and each of them that is a
-# test, what they said in out/related.log. It ends as they did where
-# one failed, 90 where they judged less than they were given (no
-# word of which ran, no test found, a test that ran no case, every
-# such path taken away by both), and its line is left only where
+# it (a file a test imports: `by-tests PATH`). Over the paths the
+# second names, once the rules have passed, the run runs every test
+# that reaches one, as said where it does, below. It ends as they
+# did where one failed, 90 where they judged less than they were
+# given, and its line is left only where
 # they passed, holding then a line before its last, `tests N rc=0`,
 # N being the test files that passed: the line's reader asks it
 # wherever a path both moved is the tests', so a run that ran none
@@ -751,8 +743,8 @@ if [[ -n $MERGED ]]; then
   { by_list "$T/listed" both-moved-by-rules.txt rules && alike "$T/both" "$T/listed" "$T/by-rules"; } || unread
   by_rules=("${paths[@]}")
   # A path both moved that main's second list names is its tests' to
-  # speak for: a file among the tests, which the tests that load it
-  # judge, and the run runs each of those over the join once the
+  # speak for: a file a test imports, judged by the tests that load
+  # it (its header says what that gives up), each run over the join once the
   # rules have passed there. A path the rules' list names is the
   # rules' all the same, and tests/package is given to no test: a
   # rule both moved is a judge two changes wrote. Any other path
@@ -998,11 +990,13 @@ fi
 # test, run by vitest over the same checkout, in the lanes the rules
 # run tests/package in and with no count of process files to run at
 # once, as they do. What decides is vitest's end. Its report of which
-# files ran is read too, since it ends 0 where it ran none: a run
-# that left no report, that found no test, in which a test it found
-# ran no case (a host's, which a merged run has no runtime for), or
-# that found no test in a path that is itself one (one of the
-# browser's lane), ends 90, having judged less than it was given.
+# files ran is read too, since it ends 0 where it ran none. A test
+# that ran no case, as a host's does with no runtime, main's
+# related-host.sh runs again on the hosts' where the room holds one
+# and writes into the report. A run that left no report, that found
+# no test, in which a test ran no case there either, or that found no
+# test in a path that is itself one (one of the browser's lane), ends
+# 90, having judged less than it was given.
 # A helper no test imports is not told from one a test does, where
 # both moved one of each: vitest says which files ran and not which
 # path led to each. The report is written beside the tree's own
@@ -1078,6 +1072,12 @@ if [[ -n $MERGED ]]; then
       worst=$?
       ending=$(clock)
       say "part related rc=$worst began $began ended $ending"
+      if [[ $worst == 0 && -s $gate/related-host.sh ]]; then
+        # Main's own gate file runs the host's tests among them that
+        # ran no case, and says in the result what it did.
+        (cd "./$PACKAGE" && HGATE_RUNTIME=$RUNTIME HGATE_RESULT=$R bash "$gate/related-host.sh" "$here/out/related.json") >> ../out/related.log 2>&1
+        worst=$?
+      fi
       passed=()
       failed=()
       unrun=()

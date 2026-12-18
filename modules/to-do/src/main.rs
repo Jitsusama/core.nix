@@ -26,7 +26,8 @@
 //! shell watching three folders; each look done with as For You's
 //! History lists it, a row ready to draw (history.rs); and each thing
 //! the mycelium's receptors caught and still keep, as a review asked
-//! of him (caught.rs).
+//! of him (caught.rs). No ask is taken from that socket before the
+//! first telling, so a watch never holds less than what stands.
 //!
 //! A session on another machine writes no file here, so what it has
 //! waiting on him it says in its presence, which the mycelium node
@@ -40,7 +41,10 @@
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
 //! SYSTEMCTL] [--node NODE [--far FAR]] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
-//! [--words WORDS] [--caught CAUGHT [--reviews-at PLACE]]]`. CAUGHT is
+//! [--words WORDS] [--rose ROSE] [--caught CAUGHT [--reviews-at PLACE]]]`. ROSE is
+//! the file it keeps why each to-do rose in, and which it has listed, so
+//! a start of the daemon is no rising; without it they are held in
+//! memory alone (rose.rs). CAUGHT is
 //! the folder the mycelium's receptors keep their items in, read and
 //! never written; PLACE is where a change of the reviews receptor's
 //! opens, `https://` and a host's name, none told as opening without it.
@@ -48,7 +52,9 @@
 //! there as `verdicts.json` beside VERDICTS, none kept without it.
 //! FAR is the file it keeps each to-do a session on another machine
 //! said in, so one stays listed while its session isn't heard; without
-//! it they are held in memory alone (far/kept.rs).
+//! it they are held in memory alone (far/kept.rs). His clears on such
+//! to-dos are kept beside it, as `cleared.json`, and none is taken
+//! without it (acts/clear.rs).
 //! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
 //! or clears it; SETTLED the file of Joel's word, which it writes as he
@@ -96,11 +102,13 @@ mod laid;
 mod looked;
 mod owed;
 mod pace;
+mod rose;
 mod sends;
 mod session;
 mod settle;
 mod sources;
 mod stream;
+mod tells;
 mod todo;
 mod verdicts;
 mod worded;
@@ -111,6 +119,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -162,6 +171,9 @@ enum Woken {
     /// on another machine says, since a session's presence is written
     /// every few seconds.
     Far(far::Heard),
+    /// What the node's watch of its talks said: read only for how a
+    /// session answered a done handed to it (acts/turned.rs).
+    Talked(serde_json::Value),
     Signal,
     Journal(String),
     Ran {
@@ -194,6 +206,8 @@ struct Paths {
     reviews_at: Option<String>,
     /// The file the to-dos said on other machines are kept in.
     far: Option<PathBuf>,
+    /// The file why each to-do rose is kept in, for the shell.
+    rose: Option<PathBuf>,
 }
 
 struct Daemon {
@@ -269,6 +283,14 @@ struct Daemon {
     caught: caught::Caught,
     /// What the shell is told, where a socket is served.
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
+    /// The shell's socket, until the first telling: no connection is
+    /// taken from it before the records stand, so a watch opened as
+    /// the daemon starts waits for them and is never answered with
+    /// none held, which a surface would take for every to-do rising.
+    listening: Option<UnixListener>,
+    /// Why each to-do told rose, and which are listed (rose.rs), where
+    /// a socket is served.
+    rose: Option<Arc<rose::Rose>>,
     /// The words each to-do is said in for For You, where it's given them.
     words: Option<words::Words>,
     /// When the journal was last told how many of his dones rest
@@ -824,6 +846,18 @@ impl Daemon {
         moved
     }
 
+    /// Takes an answer of the node's watch of its talks: each session's
+    /// word on a done handed to it, taken or turned back, which wakes
+    /// the loop itself where a row stands again by it.
+    fn heard_talks(&self, answer: &serde_json::Value) {
+        let Some((_, acts)) = &self.shared else {
+            return;
+        };
+        for (address, id, receipt) in acts::receipts(answer) {
+            acts.receipt(&address, &id, &receipt);
+        }
+    }
+
     /// Tells the journal what there is to tell of the to-dos said on
     /// other machines: what went wrong at warning, and each that came,
     /// is kept or went as news.
@@ -865,6 +899,7 @@ impl Daemon {
         // One that still rests is owed the session that has its
         // to-do's hypha loaded and says no such to-do (acts/passed.rs).
         acts.inherit(&afar);
+        acts.bear(&afar);
         acts.pass_on(&afar, self.far.holds());
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
@@ -882,7 +917,21 @@ impl Daemon {
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.tell(&mut records, &afar);
+        // After the telling, which forgets each mark whose to-do stands
+        // turned back no longer.
+        self.far.turned(&acts.turned());
+        // Last of all, so why a to-do rose is read from its record as
+        // it is told, his word and each mark on it.
+        if let Some(rose) = &self.rose {
+            let at = u64::try_from(now_ms()).unwrap_or_default();
+            for line in rose.stamp(&mut records, at) {
+                eprintln!("{line}");
+            }
+        }
         shared.change(records, sources);
+        if let Some(listener) = self.listening.take() {
+            serve::accept(Arc::clone(shared), listener);
+        }
         // Once the to-dos are told, so what rests is as that telling
         // left it.
         let at = now();
@@ -892,7 +941,7 @@ impl Daemon {
         {
             self.counted = Some(at);
             let now = u64::try_from(now_ms()).unwrap_or_default();
-            for line in acts.resting(&afar, now) {
+            for line in (acts.resting(&afar, now).into_iter()).chain(acts.awaiting(now)) {
                 eprintln!("{line}");
             }
         }
@@ -1102,14 +1151,29 @@ struct Sockets {
 /// Follows the realm's node at `node` for the to-dos sessions on other
 /// machines say (far.rs): its sessions, and its machines. Where the
 /// shell is served, his done on such a to-do is handed to its session
-/// through that node too (sends.rs).
-fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
+/// through that node too (sends.rs), and his clears on them are kept
+/// beside the file `paths` names for them, in one of the acts' own,
+/// read here so they stand before the first is told (acts/clear.rs).
+/// The owner of each to-do he cleared is told so through it
+/// (tells.rs).
+fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>, paths: &Paths) {
     if let Some(acts) = acts {
         acts.sending(sends::Sends::through(node.clone(), waking(tell)));
         acts.laying(laid::Lays::through(node.clone()));
+        acts.telling(tells::Tells::through(node.clone(), waking(tell)));
+        if let Some(kept) = &paths.far {
+            acts.clearing(kept.with_file_name("cleared.json"));
+        }
     }
+    // Its sessions are asked for only what is read of one here, so a
+    // session's every beat is a few bytes to read (far/read.rs).
     let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
-    watch::follow(node.clone(), "session", sessions, tell.clone());
+    watch::follow_asking(node.clone(), far::read::asked(), sessions, tell.clone());
+    // Its talks, where a session says how it took a done handed to it:
+    // followed only where his done is sent at all.
+    if acts.is_some() {
+        watch::follow(node.clone(), "talk", Woken::Talked, tell.clone());
+    }
     // Its machines are said whole once and then only as one comes,
     // goes or is named otherwise, which is all that says which of
     // them this one is: a machine's measures move each few seconds,
@@ -1124,6 +1188,22 @@ fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
 fn waking(tell: &Sender<Woken>) -> acts::Wake {
     let said = tell.clone();
     Box::new(move || drop(said.send(Woken::Said)))
+}
+
+/// What serves the shell: what it is told, what answers his word on
+/// it, why each to-do rose, and the socket it asks at.
+type Served = (Arc<Shared>, Arc<Acts>, Arc<rose::Rose>, UnixListener);
+
+/// What serves the shell at `socket`: what it is told, what answers
+/// his word on it, and why each to-do rose, which answers a rising
+/// noticed before every other ask of the daemon's own. The socket is
+/// held and nothing is taken from it yet: the first telling does that
+/// ([`Daemon::tell_shell`]).
+fn serving(socket: &Path, paths: &Paths, tell: &Sender<Woken>) -> io::Result<Served> {
+    let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(tell));
+    let rose = rose::Rose::keeping(paths.rose.clone(), waking(tell));
+    let shared = Shared::new(DOMAIN, rose.own(acts.own()));
+    Ok((shared, acts, rose, serve::listen(socket)?))
 }
 
 fn run(
@@ -1155,15 +1235,13 @@ fn run(
         .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
     let shells = shells.collect();
     let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
-    let shared = match sockets.socket {
-        Some(socket) => {
-            let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(&tell));
-            let shared = Shared::new(DOMAIN, acts.own());
-            serve::accept(Arc::clone(&shared), serve::listen(&socket)?);
-            Some((shared, acts))
-        }
+    let served = match &sockets.socket {
+        Some(socket) => Some(serving(socket, &paths, &tell)?),
         None => None,
     };
+    let rose = served.as_ref().map(|served| Arc::clone(&served.2));
+    let served = served.map(|(shared, acts, _, held)| ((shared, acts), held));
+    let (shared, listening) = served.unzip();
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);
@@ -1172,7 +1250,7 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        follow_node(node, &tell, shared.as_ref().map(|(_, acts)| acts));
+        follow_node(node, &tell, shared.as_ref().map(|(_, acts)| acts), &paths);
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
@@ -1201,7 +1279,7 @@ fn run(
     // His done on one of them is his word again before the first is
     // told, so a row he answered never comes back with a start.
     if let Some((_, acts)) = &shared {
-        acts.restore(&far.dones());
+        acts.restored(&far.dones(), far.marks());
     }
     let mut daemon = Daemon {
         paths,
@@ -1237,6 +1315,8 @@ fn run(
         history: history::History::default(),
         caught: heard,
         shared,
+        listening,
+        rose,
         words: vocabulary,
         counted: None,
     };
@@ -1317,7 +1397,7 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
                 other => other,
             };
             judge |= match &woke {
-                Woken::Said | Woken::Caught => false,
+                Woken::Said | Woken::Caught | Woken::Talked(_) => false,
                 Woken::Beside(folder) => daemon.waited.contains(folder),
                 _ => true,
             };
@@ -1327,6 +1407,10 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
                 Woken::Journal(line) => daemon.follower.read(&line),
                 Woken::Signal => true,
                 Woken::Changed | Woken::Said | Woken::Beside(_) | Woken::Caught | Woken::Far(_) => {
+                    false
+                }
+                Woken::Talked(answer) => {
+                    daemon.heard_talks(&answer);
                     false
                 }
                 Woken::Ran { key, check, run } => {
@@ -1403,6 +1487,10 @@ fn help() -> Help {
         )
         .option("--words WORDS", "the launcher's words, with --socket")
         .option(
+            "--rose ROSE",
+            "the file it keeps why each to-do rose in, with --socket",
+        )
+        .option(
             "--caught CAUGHT",
             "the folder the receptors keep their items in, with --socket",
         )
@@ -1436,6 +1524,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
+    let mut rose = None;
     let mut caught = None;
     let mut reviews_at = None;
     let mut follower = Some("update-to-main-follows".to_owned());
@@ -1465,6 +1554,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
+            "--rose" => rose = rest.next().map(PathBuf::from),
             "--caught" => caught = rest.next().map(PathBuf::from),
             "--reviews-at" => {
                 // Held here, so a row never opens at what is no page.
@@ -1500,6 +1590,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         looks: looks.filter(|_| socket.is_some()),
         settled: settled.filter(|_| socket.is_some()),
         words: words.filter(|_| socket.is_some()),
+        rose: rose.filter(|_| socket.is_some()),
         caught: caught.filter(|_| socket.is_some()),
         reviews_at: reviews_at.filter(|_| socket.is_some()),
         // What a session elsewhere said is heard only through a node.

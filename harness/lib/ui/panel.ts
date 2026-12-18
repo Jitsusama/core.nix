@@ -25,11 +25,13 @@ import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
 import { answering, neverAsked } from "./panel/panel-answered.ts";
+import { clearing } from "./panel/panel-cleared.ts";
 import {
 	gateRow,
 	type PromptRow,
 	pickedOf,
 	promptSaid,
+	stoodFirst,
 	UNTITLED_WANT,
 	type WordsRow,
 } from "./panel/panel-said.ts";
@@ -166,6 +168,7 @@ async function singleAsked(
 		wantAfter(),
 		undefined,
 		row.asked,
+		stoodFirst(config),
 	);
 }
 
@@ -175,7 +178,8 @@ async function singleAsked(
  * picked here: the prompt comes down and its record says where, and
  * `elsewhere` is told, for the entry that says the road. One `row`
  * reads as none of its own, or as given where it takes none, leaves
- * the prompt standing.
+ * the prompt standing. A clearing comes down by its asker's closer,
+ * where that names one (`panel/panel-cleared.ts`).
  */
 async function askedElsewhereToo(
 	ctx: ExtensionContext,
@@ -201,7 +205,9 @@ async function askedElsewhereToo(
 			...ask,
 			...(panel ? { panel } : {}),
 			take: (answer) => {
-				if (given) return GONE;
+				// Its asker's closer has it coming down, as one cleared is: a
+				// pick behind that answers a panel that is over.
+				if (given || config.closer?.signal.aborted) return GONE;
 				const result = picked(answer);
 				if (!result) return UNREAD;
 				if (!vouched()) return UNVOUCHED;
@@ -210,8 +216,10 @@ async function askedElsewhereToo(
 				away.abort();
 				return TAKEN;
 			},
+			...clearing(config.closer, () => given !== undefined),
 		},
 		asked,
+		stoodFirst(config),
 	);
 	return given ?? result;
 }

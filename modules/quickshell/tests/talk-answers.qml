@@ -8,12 +8,15 @@
 // and tests/lib/Expect.js beside this file and runs `qml -platform offscreen
 // talk-answers.qml`. Long because every case is built on the one want, its answers and the
 // answers given to it that the cases before it made, so each reads against what it follows.
+// Last, his own words refused for naming a want replaced, which one Return on their entry
+// sends on as a plain line and never twice (launcher/TalkSentOn.js).
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/AnswerIds.js" as AnswerIds
 import "launcher/ForYouAsks.js" as Asks
 import "launcher/TalkAnswers.js" as Answers
 import "launcher/TalkReceipts.js" as Receipts
+import "launcher/TalkSentOn.js" as SentOn
 
 QtObject {
     Component.onCompleted: {
@@ -567,18 +570,18 @@ QtObject {
             // so the foot says it as its receipt comes.
             const backsOf = (list, receipts) => Receipts.turnedBack(list,
                 Receipts.receipted(list, receipts, "x"));
-            Expect.same("an answer its session turned back is told once, by its want and"
-                + " its session's why, late where the node had spoken of it; none is told of"
-                + " one taken, one turned already or no answers at all",
+            Expect.same("an answer its session turned back is told once, by its want, when"
+                + " he gave it and its session's why, late where the node had spoken of it;"
+                + " none is told of one taken, one turned already or no answers at all",
                 [backsOf(both, untaken),
                     backsOf([Object.assign({}, named, { stage: "sent" })], untaken),
                     backsOf([Answers.put(named, false, "no")],
                         [{ id: named.talk, stage: "failed", why: 7 }]),
                     backsOf(both, [{ id: named.talk, stage: "taken", why: "" }]),
                     backsOf(turned, untaken), backsOf(undefined, untaken)],
-                [[{ want: named.want, gave: "nothing here waits", late: true }],
-                    [{ want: named.want, gave: "nothing here waits", late: false }],
-                    [{ want: named.want, gave: "", late: true }], [], [], []]);
+                [[{ want: named.want, at: named.at, gave: "nothing here waits", late: true }],
+                    [{ want: named.want, at: named.at, gave: "nothing here waits", late: false }],
+                    [{ want: named.want, at: named.at, gave: "", late: true }], [], [], []]);
             // The agents daemon takes only this shape as an answer's talk and refuses any
             // other (receipts.rs's is_answers), so a mint that parted from it would lose the
             // answer: two whole numbers written as themselves, at most 48 letters in all, a
@@ -945,6 +948,250 @@ QtObject {
                 "Skiff is answered only by you");
             Expect.same("as is one where it can't be told whose it is",
                 Answers.walkRefused(undefined, "{name}", "Skiff"), "Skiff");
+
+            // His own words to what a session asked, refused for naming a want it asks no
+            // more, stood in its Talk not delivered and he typed them again (DM2UB0's ruling
+            // of 2026-12-18): one Return on that entry sends them on as a plain line. They
+            // are kept as they went only where they are his words and no pick.
+            const own = "Partly, keep the old ones";
+            const ownSaid = SentOn.saidAs(Answers.said(own, at + 700, answers.want),
+                { want: answers.want, other: own });
+            const pickSaid = Answers.said("Partly", at + 800, answers.want);
+            Expect.same("his own words are kept as they went; a pick keeps none, nor words sent"
+                + " beside a choice's value, words that say nothing or what is no text",
+                [ownSaid.ownWords, SentOn.saidAs(pickSaid, { value: "partly" }) === pickSaid,
+                    SentOn.saidAs(pickSaid, { other: own, value: "partly" }) === pickSaid,
+                    SentOn.saidAs(pickSaid, { other: "  " }) === pickSaid,
+                    SentOn.saidAs(pickSaid, { other: 7 }) === pickSaid],
+                [own, true, true, true, true]);
+            // The mark, as the agents daemon says it inside its error (wants/gave_way.rs):
+            // the key hangs on that word alone, never on the code a refused pick bears too,
+            // nor on the sentence, and a word this shell doesn't know offers nothing.
+            const elseNow = "SKIFF asks something else now";
+            const refusedFor = by => ({ error: Object.assign({ code: "not-an-ask",
+                message: elseNow }, by === undefined ? {} : { refusedBy: by }) });
+            Expect.same("the kind of a refusal is its own word where this shell knows it, and"
+                + " none for the same code and sentence without it, a word it doesn't know, an"
+                + " empty one, what is no text, one said outside the error and no reply",
+                [refusedFor("replaced"), refusedFor(undefined), refusedFor("moved"),
+                    refusedFor(""), refusedFor(null), refusedFor(["replaced"]),
+                    { refusedBy: "replaced" }, null].map(reply => SentOn.refusedBy(reply)),
+                ["replaced", "", "", "", "", "", "", ""]);
+            Expect.same("what a reply made of an answer says that kind where it's known, and"
+                + " bears no word of it where it isn't",
+                [repliedAs(true, refusedFor("replaced")), repliedAs(true, refusedFor("moved")),
+                    repliedAs(true, refusedFor(undefined))],
+                [{ put: false, why: elseNow, unheard: false, held: false, refusedBy: "replaced" },
+                    { put: false, why: elseNow, unheard: false, held: false },
+                    { put: false, why: elseNow, unheard: false, held: false }]);
+            // Laid among its session's answers, such a refusal marks his own words to go on,
+            // and nothing else: not a pick, were it marked; not his words refused any other
+            // way; not ones its session said it took nothing of, which went as an answer.
+            const marked = repliedAs(true, refusedFor("replaced"));
+            const laidOf = (one, heard) => Receipts.toldOf([one], one, heard, "").kept[0];
+            const offered = laidOf(ownSaid, marked);
+            const untakenOwn = Object.assign({}, ownSaid, { stage: "failed", untaken: true,
+                why: "took nothing" });
+            Expect.same("his own words the daemon refused for naming a want replaced stand not"
+                + " delivered and offer their Return; a pick so refused offers none, nor his"
+                + " words refused with no such word, nor ones its session took nothing of",
+                [[offered.stage, offered.why, offered.goesOn, SentOn.offers(offered)],
+                    SentOn.offers(laidOf(pickSaid, marked)),
+                    SentOn.offers(laidOf(ownSaid, repliedAs(true, refusedFor(undefined)))),
+                    SentOn.offers(laidOf(ownSaid, unputSaid)),
+                    SentOn.offers(laidOf(untakenOwn, marked))],
+                [["failed", elseNow, true, true], false, false, false, false]);
+            // The shell's own refusal before anything went keeps an answer only where its
+            // ask was replaced (refusedKept), so it tells that reason from every other, and
+            // his own words refused so offer the same Return; a pick doesn't.
+            const ownPressed = Object.assign({}, ownSaid, { says: asksNow });
+            const offeredHere = SentOn.offeredHere(
+                Answers.refusedKept(ownPressed, true, heldTo, "it asked else"));
+            const pickHere = SentOn.offeredHere(
+                Answers.refusedKept(pressed, true, heldTo, "it asked else"));
+            Expect.same("his own words the shell refused for their ask having been replaced"
+                + " offer their Return, first among his answers and alone in offering; a pick"
+                + " refused so offers none; and a refusal that kept nothing still keeps none",
+                [offeredHere.map(each => SentOn.offers(each)),
+                    pickHere.map(each => SentOn.offers(each)),
+                    SentOn.offeredHere(Answers.refusedKept(ownPressed, false, heldTo, ""))],
+                [[true, false], [false, false], null]);
+            // What goes is the words alone, as a line typed in a Talk says them: it names no
+            // want, no raising, no value and no words of an answer, so it is never the
+            // answer to what its session asks now (VV0WMB's term of 2026-12-18).
+            Expect.same("the line his words go on as says them whole and nothing else",
+                [SentOn.lineOf(own), Object.keys(SentOn.lineOf(own))],
+                [{ text: own }, ["text"]]);
+            // His Return hands them on once: the entry bears the handing and offers nothing
+            // more, whatever comes of it, so a second Return finds nothing to send.
+            const handedAt = at + 5000;
+            const going = SentOn.handing([offered], offered, handedAt);
+            Expect.same("his Return hands on the words the shell holds of that send, whole, the"
+                + " entry being handed from then and offering nothing more; a second Return"
+                + " hands nothing, nor one on an answer that never offered",
+                [going.words, going.list[0].sentOn, SentOn.offers(going.list[0]),
+                    SentOn.handing(going.list, offered, handedAt + 1),
+                    SentOn.handing([laidOf(pickSaid, marked)], pickSaid, handedAt)],
+                [own, { stage: "handing", at: new Date(handedAt).toISOString() }, false,
+                    null, null]);
+            // What came of it, by the daemon's reply to the steer: put, not known, or
+            // refused with its error; none where no daemon was there.
+            const unsteered = { code: "unsteered", message: "SKIFF isn't parked on this machine" };
+            Expect.same("a handing ends sent where the node says it put it, not known where"
+                + " nothing says or the node never answered, and not sent with the error"
+                + " that refused it, or with none where no daemon was there",
+                [SentOn.endOf(true, { steered: { machine: "skiff" } }), SentOn.endOf(true, null),
+                    SentOn.endOf(true, { error: { code: "unanswered", message: "hung up" } }),
+                    SentOn.endOf(true, {}), SentOn.endOf(true, { error: unsteered }),
+                    SentOn.endOf(false, null)],
+                [{ stage: "sent" }, { stage: "unknown" }, { stage: "unknown" },
+                    { stage: "unknown" }, { stage: "unsent", error: unsteered },
+                    { stage: "unsent", error: null }]);
+            const sentOn = SentOn.handed(going.list, offered, { stage: "sent" });
+            const unknownOn = SentOn.handed(going.list, offered, { stage: "unknown" });
+            const unsentOn = SentOn.handed(going.list, offered,
+                { stage: "unsent", why: "isn't parked on this machine" });
+            Expect.same("its end is laid on the entry being handed, with when it was handed and"
+                + " a refusal's why; no later word moves one already said, and none offers"
+                + " its Return again",
+                [sentOn[0].sentOn, unknownOn[0].sentOn.stage, unsentOn[0].sentOn,
+                    SentOn.handed(sentOn, offered, { stage: "unsent", why: "late" }) === sentOn,
+                    [sentOn, unknownOn, unsentOn].map(list => SentOn.offers(list[0])
+                        || SentOn.handing(list, offered, handedAt + 9) !== null)],
+                [{ stage: "sent", at: new Date(handedAt).toISOString() }, "unknown",
+                    { stage: "unsent", at: new Date(handedAt).toISOString(),
+                        why: "isn't parked on this machine" }, true, [false, false, false]]);
+            // One not known is no end: its session's talks as the daemon serves them say
+            // whether the words arrived, and the entry follows them by itself.
+            const servedAs = (stage, since, said) => [{ id: "talk-1",
+                at: new Date(since).toISOString(), words: said, stage, reply: "",
+                why: stage === "failed" ? "its inbox was full" : "" }];
+            const cameSent = SentOn.arrived(unknownOn, servedAs("delivered", handedAt + 400, own));
+            const cameFailed = SentOn.arrived(unknownOn, servedAs("failed", handedAt + 400, own));
+            const cameOther = SentOn.arrived(unknownOn,
+                servedAs("delivered", handedAt + 400, "Partly"));
+            const cameEarlier = SentOn.arrived(unknownOn,
+                servedAs("delivered", handedAt - 60000, own));
+            Expect.same("one not known reads sent once its words stand among its session's"
+                + " talks served since it was handed, and not sent with that talk's why where"
+                + " it failed; other words, or the same served before, turn nothing, and one"
+                + " already said sent is moved by no talk",
+                [[cameSent.list[0].sentOn.stage, cameSent.turned],
+                    [cameFailed.list[0].sentOn.stage, cameFailed.list[0].sentOn.why,
+                        cameFailed.turned],
+                    [cameOther.list === unknownOn, cameOther.turned],
+                    [cameEarlier.list === unknownOn, cameEarlier.turned],
+                    SentOn.arrived(sentOn, servedAs("failed", handedAt + 400, own)).list
+                        === sentOn],
+                [["sent", [{ stage: "sent" }]],
+                    ["unsent", "its inbox was full",
+                        [{ stage: "unsent", why: "its inbox was full" }]],
+                    [true, []], [true, []], true]);
+            // How the entry reads, in words of this case's own; the clock is its handing's.
+            const onWords = { unsent: "not delivered", sendsOn: "Return here sends it on",
+                sendingOn: "sending it on", sentOn: "sent on {clock}",
+                handedOn: "handed on {clock} \u00b7 not known", notSentOn: "not sent on",
+                sessionEnded: "its session has ended" };
+            const clockOf = when => (when === new Date(handedAt).toISOString() ? "03:12" : "?");
+            const standsOf = (one, gone) => SentOn.standsOf(one, gone, onWords, clockOf);
+            Expect.same("the entry says not delivered, why, and that Return here sends it on;"
+                + " that its session has ended where it has, with no key; then being sent on,"
+                + " sent on and when, handed on with nothing known, or not sent on and why;"
+                + " and any other answer reads as ever",
+                [standsOf(offered, false), standsOf(offered, true),
+                    standsOf(SentOn.ended([offered], offered)[0], false),
+                    SentOn.offers(SentOn.ended([offered], offered)[0]),
+                    standsOf(going.list[0], false), standsOf(sentOn[0], false),
+                    standsOf(unknownOn[0], true), standsOf(unsentOn[0], false),
+                    standsOf(SentOn.handed(going.list, offered, { stage: "unsent" })[0], false),
+                    standsOf(laidOf(pickSaid, marked), false),
+                    standsOf(laidOf(ownSaid, unputSaid), false)],
+                [`not delivered \u00b7 ${elseNow} \u00b7 Return here sends it on`,
+                    `not delivered \u00b7 ${elseNow} \u00b7 its session has ended`,
+                    `not delivered \u00b7 ${elseNow} \u00b7 its session has ended`, false,
+                    "sending it on", "sent on 03:12", "handed on 03:12 \u00b7 not known",
+                    "not sent on \u00b7 isn't parked on this machine", "not sent on", null, null]);
+            // The journal's line of each end, the first the one the hour counts: none says
+            // his words, and a refusal's why comes quoted by whoever hands it.
+            Expect.same("the journal says once how his words went on, by how it ended",
+                ["sent", "unknown", "unsent"]
+                    .map(stage => SentOn.journalled("SKIFF1", stage, "\"why\"")),
+                ["launcher: his words to SKIFF1, not sent for another want, went on as a line"
+                    + " at his Return",
+                    "launcher: his words to SKIFF1, not sent for another want, were handed on"
+                    + " as a line at his Return, and nothing said whether they arrived",
+                    "launcher: his words to SKIFF1, not sent for another want, were not sent"
+                    + " on as a line at his Return: \"why\""]);
+
+            // His words refused where their session isn't heard have no Talk to stand in
+            // and the daemon keeps none of them: the shell keeps them beside the address,
+            // pins them to the first ask that isn't the one they were typed to, and that
+            // ask's row says them as an answer let go is said (DM2UB0, 2026-12-18).
+            const typedTo = "SKIFF1 question 2026-12-18T04:00:00Z";
+            const replacedBy = "SKIFF1 question 2026-12-18T04:05:00Z";
+            const keptAt = Date.parse("2026-12-18T04:06:00Z");
+            const keptNow = SentOn.keptUnheard("the port side", "SKIFF1 asks something else now",
+                keptAt, typedTo);
+            const pinned = SentOn.besideAsk(keptNow, replacedBy);
+            Expect.same("words refused unheard pin to the ask that replaced theirs, and no other",
+                [keptNow.on, SentOn.besideAsk(keptNow, typedTo) === keptNow,
+                    SentOn.besideAsk(keptNow, "") === keptNow, pinned.on,
+                    SentOn.besideAsk(pinned, "SKIFF1 question 2026-12-18T05:00:00Z") === pinned,
+                    SentOn.besideAsk(null, replacedBy), SentOn.besideAsk(undefined, replacedBy)],
+                [null, true, true, replacedBy, true, null, null]);
+            const nothingBefore = { side: "", whole: "", words: "", wordsCut: null,
+                sameAsk: false, turned: [], changed: { side: "", there: "", whole: "" } };
+            const onSaid = { answerRefused: "your answer could not be given: {why}",
+                answerRefusedWhole: "given {clock} \u00b7 could not be given: {why}" };
+            const rowSays = (kept, known) => SentOn.unheardBefore(nothingBefore, kept, known,
+                { said: onSaid, clock: at => `at ${new Date(at).toISOString().slice(11, 16)}` });
+            Expect.same("the row of the ask that replaced theirs says them whole, and why",
+                rowSays(pinned, replacedBy),
+                Object.assign({}, nothingBefore, {
+                    side: "your answer could not be given: SKIFF1 asks something else now",
+                    whole: "given at 04:06 \u00b7 could not be given: SKIFF1 asks something else"
+                        + " now",
+                    words: "the port side", wordsCut: false, sameAsk: false, turned: [],
+                    here: true }));
+            Expect.same("no other ask's row says them, nor one before they are pinned",
+                [rowSays(pinned, typedTo), rowSays(pinned, "SKIFF1 question 2026-12-18T05:00:00Z"),
+                    rowSays(keptNow, replacedBy), rowSays(null, replacedBy)]
+                    .map(before => before === nothingBefore),
+                [true, true, true, true]);
+            // Kept among his drafts under a key no field opens by, read back as written;
+            // what isn't one of these is no words of his.
+            Expect.same("kept words are read back from their draft as they were kept",
+                [SentOn.keptKey("skiff1"), SentOn.keptRead(SentOn.keptText(pinned)),
+                    SentOn.keptText(null), SentOn.keptRead(""), SentOn.keptRead("the port side"),
+                    SentOn.keptRead(JSON.stringify({ words: "", why: "", at: 1, typedTo: "",
+                        on: null })),
+                    SentOn.keptRead(JSON.stringify({ words: "w", why: "", typedTo: "",
+                        on: null }))],
+                ["refused-unheard:SKIFF1", pinned, "", null, null, null, null]);
+            // A second refusal while the first are kept: both, the earlier above the later
+            // on lines of their own, and all else the later's, pinned to nothing yet.
+            const laterNow = SentOn.keptUnheard("or the starboard", "why later", keptAt + 9,
+                typedTo);
+            Expect.same("words refused again are kept with the earlier, each on its own line",
+                [SentOn.keptWith(null, laterNow) === laterNow,
+                    SentOn.keptWith(undefined, laterNow) === laterNow,
+                    SentOn.keptWith(pinned, laterNow)],
+                [true, true, { words: "the port side\nor the starboard", why: "why later",
+                    at: keptAt + 9, typedTo: typedTo, on: null }]);
+            // A week passes over them as over every draft of his (Drafts.js): the shell's
+            // start finds the address of each by its key, and the journal counts it.
+            Expect.same("a draft's key names the address kept words stand beside, and no other",
+                [SentOn.keptAddress(SentOn.keptKey("skiff1")), SentOn.keptAddress("SKIFF1"),
+                    SentOn.keptAddress("verb:on:waiting:own:on:waiting:want:SKIFF1")],
+                ["SKIFF1", "", ""]);
+            Expect.same("the journal says kept words aged out with no answer, never the words",
+                SentOn.agedSaid("SKIFF1"),
+                "launcher: his words to SKIFF1, kept beside its row from a refusal unheard,"
+                    + " aged out at seven days with no answer given there");
+            Expect.same("the journal says his words were kept beside its row, never the words",
+                SentOn.keptSaid("SKIFF1"),
+                "launcher: his words to SKIFF1, refused unheard for another want, were kept"
+                    + " beside its row");
 
             // What the top rows' Talk to It does (Agents.qml's topTalk).
             Expect.same("on the void it opens the talk line",

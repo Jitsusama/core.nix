@@ -2,7 +2,8 @@
 # its node can't measure (`declares`), with the taints it refuses work by,
 # the fences its agents run in and the doors each opens, the machine it runs
 # within or that run within it, the program that proves a surface of the
-# person's, and the one-way flows text crosses between realms by. They
+# person's, the program that says where their keys go, and the one-way
+# flows text crosses between realms by. They
 # change only when what a machine can declare does, apart from how the
 # node is run.
 {
@@ -458,7 +459,7 @@ rec {
       # realm could give a machine fails here, rather than leaving the
       # carry refused with nothing said; a well-shaped name for a machine
       # that isn't there can't be caught here, since realms are read live.
-      # Every realm's node reads the one declaration, so a name holds in
+      # Every realm's node reads this of the declaration, so a name holds in
       # each realm with a machine of that name, and a mycelium older than
       # accepted doors ignores them, so the description says both.
       accepts = lib.mkOption {
@@ -529,13 +530,7 @@ rec {
             '';
           };
           program = lib.mkOption {
-            type =
-              lib.types.addCheck (lib.types.strMatching "/[^\n]*[^/\n]") (
-                program: !lib.hasPrefix "${builtins.storeDir}/" program
-              )
-              // {
-                description = "whole path on one line, ending with no slash and outside the store";
-              };
+            type = linked;
             example = "/etc/profiles/per-user/someone/bin/agents";
             description = ''
               The whole path of the program that unit runs, or of a link to
@@ -561,9 +556,59 @@ rec {
       both: the unit the kernel says its process runs in, whole, and the
       program the kernel says it runs, which must be where the program
       named here leads. It is written with what the
-      machine declares, so a machine declaring nothing says none. A Mac's
-      node proves no surface by it, and a mycelium from before it passes
-      it over.
+      machine declares, so a machine declaring nothing says none. On a
+      Mac the unit is launchd's label: the node holds whoever asks to
+      launchd itself having started that process under the label, and to
+      launchd's own word that the process runs under it. A mycelium from
+      before this option passes it over.
+    '';
+  };
+  # A program a node proves an asker by, as a path it reads where it
+  # leads at each proof: whole, on one line, ending with no slash, and
+  # outside the store, whose path changes at each switch under a node
+  # that still runs.
+  linked =
+    lib.types.addCheck (lib.types.strMatching "/[^\n]*[^/\n]") (
+      program: !lib.hasPrefix "${builtins.storeDir}/" program
+    )
+    // {
+      description = "whole path on one line, ending with no slash and outside the store";
+    };
+  # Beside `declares` as `provesSurfaces` is, and for the same reason. It
+  # names no unit: the program runs in whatever terminal the person
+  # opened it in, under no unit of its own.
+  provesKeys = lib.mkOption {
+    type = lib.types.nullOr (
+      lib.types.submodule {
+        options.program = lib.mkOption {
+          type = linked;
+          example = "/etc/profiles/per-user/someone/bin/portal";
+          description = ''
+            The whole path of the program that hands the person's keys on
+            to a cell's terminal, or of a link to it that only root
+            writes, such as the per-user profile's, which a switch moves
+            with the program. The node reads where it leads at each proof
+            and holds that against the program the kernel names, so name
+            no link an account could repoint, and no path in the store.
+          '';
+        };
+      }
+    );
+    default = null;
+    description = ''
+      The program whose word this machine's node takes that the person's
+      keys went to a cell, such as the portal: the node then keeps that
+      it saw them write to that cell, which lets an act held to their
+      line (`typedWithin`) run for it. Null names none, and then the node
+      takes that word from nobody. The node holds whoever says it to
+      being the person's own login, outside every session, and to running
+      the program named here, read where it leads. That holds against
+      habit and mistake alone: a process of the account that no fence
+      holds can start the program on a terminal it made and write keys to
+      it. It is written with what the machine declares, so a machine
+      declaring nothing says none. A Mac's node takes that word only
+      where it can tell which program a process runs, and a mycelium from
+      before this option passes it over.
     '';
   };
   # One machine within another, as either names it.

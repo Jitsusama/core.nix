@@ -9,8 +9,10 @@
 # It reads core's merges from a bare clone of its own in the same folder,
 # fetched each tick, the switches from update-to-main's journal, whoever asked,
 # the runs from nix-offload's record, the net's round from its state, and
-# from each realm's mycelium node, the other machines whose newest update
-# failed, so it needs no builder and holds nothing between ticks.
+# from its home realm's mycelium node, the other machines whose newest update
+# failed, so it needs no builder and holds nothing between ticks. A realm
+# the machine only also joins is never read: realms are kept apart, and
+# each is watched by cadence on a machine whose home it is (`realms` below).
 #
 # Given `revive.restart`, each tick first starts again every orchestrator
 # and every orchestrator's session whose pi died, in a terminal on the
@@ -34,7 +36,7 @@
 # reads its end. Nor is a service systemd-run started that still has its
 # default description, "[systemd-run] <command>", unless someone holds it
 # by an owner line or its name; a run given --description is told.
-# It tells the same way of each realm's other machine its node read ready
+# It tells the same way of its home realm's other machine its node read ready
 # within the hour before, with no battery and a session on it busy, and
 # has read unreachable for ten minutes since, with a desktop notice to
 # Joel, once, and again once it's back: its owner is the one `owners`
@@ -45,8 +47,8 @@
 # node lists it. With none ready, this machine may be the
 # one cut off, so nothing is told unless every network its node probes
 # for it reads reached and no two machines down were last heard within
-# minutes of each other; where it can't tell, as when a realm doesn't
-# answer, nothing new is told.
+# minutes of each other; where it can't tell, as when the realm's node
+# doesn't answer, nothing new is told.
 #
 # Each evening at 18:00, `cadence day` reads the day just ended (crashes,
 # failed units, out-of-memory kills, pressure, switches, each
@@ -198,19 +200,26 @@ let
       a
     ]) cfg.revive.skip
   );
-  # The realms this machine's mycelium nodes keep, where it has any, whose
-  # other machines' failed updates each tick says: on 15 November the work
-  # Mac's had failed for hours before Joel saw it idle.
+  # This machine's home realm, where it has one, whose other machines'
+  # failed updates each tick says: on 15 November the work Mac's had
+  # failed for hours before Joel saw it idle. A list, as the runs take
+  # a `--realm` for each, of one realm at most: a realm the machine only
+  # also joins (`alsoJoins`) is never handed. Realms are kept apart, and
+  # handed both, cadence said what it read of the other realm's machines
+  # and sessions into the home realm's mesh: on 18 December a session of
+  # one realm was asked of another realm's machine, which no session of
+  # its realm reaches, with its update's error. Each realm is watched by
+  # cadence on a machine whose home it is.
+  # `cadence-watches-its-home-realm-alone` holds it.
   realms = lib.optionals (options.jitsusama ? mycelium) (
     lib.optional (config.jitsusama.mycelium.realm != null) config.jitsusama.mycelium.realm
-    ++ lib.attrNames config.jitsusama.mycelium.alsoJoins
   );
   reading = lib.concatMap (realm: [
     "--realm"
     realm
   ]) realms;
   # The account's own programs, mycelium among them, for reviving and for
-  # asking a realm's node.
+  # asking the home realm's node.
   onProfile = reviving || realms != [ ];
   # No repository in cadence's state folder or above it is its clone's
   # to read. The tick and the hour name the clone as the repository
@@ -359,7 +368,7 @@ in
         the ledger keeps, which a peer's word, a hub round or a unit's
         name may have set, nor any other name a session goes by. An ask
         of the hour's has an owner line only where `owners` names its
-        key, so rank those by key, as `hour:<measure>`, and a quest's
+        key, so rank those by key, as `hour:<measure>`, and a hypha's
         work likewise, whoever holds it. The hour's red lines are said
         as one count, at the highest rank any of them takes, saying how
         many of the lines it counts are of it. A must a session filed
@@ -401,7 +410,7 @@ in
       example = "/home/me/.local/share/open-work-counts.json";
       description = ''
         The file its keeper writes the counts of open work into: the plan
-        items, and the person's asks, left open on quests no live session
+        items, and the person's asks, left open on hyphae no live session
         carries. The hourly card shows each as a line it never judges,
         and a third saying whether the counts were read. When the file
         is missing, torn, more than two hours old or names no count of
@@ -737,7 +746,7 @@ in
         );
         # git and journalctl, as the account has them; notify-send, for a
         # machine gone down; to revive, the terminal, shell and holder it
-        # starts a session with; and the node it asks about each realm's
+        # starts a session with; and the node it asks about its home realm's
         # machines.
         Environment = [
           "PATH=${
@@ -914,7 +923,7 @@ in
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes
         # first, for a checkout stock git refuses to open. The account's
-        # mycelium, last, says how crowded each realm's machines are, where
+        # mycelium, last, says how crowded the home realm's machines are, where
         # its sessions run and how its cells stand, and holds the map's
         # check, mycelium-map-check. nix-store lists the closure of the
         # build each service's unit names, to say whether the service runs
@@ -999,7 +1008,7 @@ in
       Unit.Description = "Samples the node's site every ten minutes";
       Timer = {
         # At eight past each ten minutes: off the tick every five minutes,
-        # which asks the node about each realm's machines, the path's
+        # which asks the node about its home realm's machines, the path's
         # samples on the tens and the hour's run at ten past, so a sample
         # rarely times the node under cadence's own load; a tick slow
         # under load past three minutes still meets one.

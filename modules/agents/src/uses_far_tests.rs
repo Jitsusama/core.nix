@@ -369,3 +369,39 @@ fn a_machine_is_asked_no_oftener_than_its_pace_though_what_shows_it_came_back() 
         .expect("the asker ends once its hearer has gone");
     let _ = std::fs::remove_file(socket);
 }
+
+#[test]
+fn the_journal_is_told_a_machines_first_answer_and_each_change_after_it() {
+    let (read, unread) = (
+        None,
+        Some("heron is reached by no link here now".to_owned()),
+    );
+    let line = |before: Option<&Option<String>>, why: &Option<String>| {
+        journalled("heron", before, why.as_deref())
+    };
+    assert_eq!(
+        line(None, &read).as_deref(),
+        Some("agents: what sessions use on heron is read"),
+        "a far node's first good answer is said once, the only proof of it at home"
+    );
+    assert_eq!(
+        line(Some(&read), &read),
+        None,
+        "and no answer like the last"
+    );
+    assert_eq!(
+        line(None, &unread).as_deref(),
+        Some("agents: what sessions use on heron is unread: heron is reached by no link here now"),
+        "a first ask that brought none says why"
+    );
+    assert_eq!(
+        line(Some(&unread), &unread),
+        None,
+        "once, while it stays so"
+    );
+    assert_eq!(
+        line(Some(&unread), &read).as_deref(),
+        Some("agents: what sessions use on heron is read again"),
+        "and one read after it wasn't says so"
+    );
+}

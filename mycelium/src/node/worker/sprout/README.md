@@ -17,16 +17,20 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `below.rs`: a lane begun below its asker's hold on this machine,
   answered the address its session is present as once one is, no
   later than a hundred seconds after its ask, and as it began where
-  none is by then.
-- `beside.rs`: where a sprout begins, here in a folder of its asker's
-  tree or with no repository, or on a machine beside this one, and
-  the fence it declares there.
+  none is by then; refused where its hold ended first and how reads.
+- `beside.rs`, `beside/`: where a sprout begins, here in a folder of
+  its asker's tree or with no repository, or on a machine beside
+  this one, and the fence it declares there.
 - `cut_here.rs`: a lane sprouted in a tree its asker's own machine
   cuts for a zone, which it names with that machine or with none:
   begun as one in a tree a machine beside cuts is, by the start's
   own cut; with no repository where the zone is the word for none;
   and refused, in a line that says what does begin, where the
   machine declares no way to cut a tree or a folder is named too.
+- `ended_first.rs`: a lane whose hold ended before a session of it
+  was present, below its asker's hold or on a machine beside, as
+  its asker is answered it: refused, saying how it ended, in the
+  words a person's sprout is, as the node comes to know the end.
 - `emptied.rs`: where a sprout asked on a cloud machine being
   emptied begins: a lane with no repository that names no machine
   on a cloud machine beside it, the one placement would choose now;
@@ -38,10 +42,11 @@ What `../sprout.rs` keeps apart from itself for its length:
   session, which the node keeps beside the held sessions as it is
   asked; the sweep that ends them; and the end of a lane held here
   for the cell that sprouted it.
-- `gives.rs`: the quest a sprout gives the worker machine beside
-  this one that its lane is asked of, on this machine's own word:
-  its asker's own quest and no other, within a carry's bounds, said
-  in the start so that machine's end of the link keeps it; and what
+- `gives.rs`: the hypha a sprout gives the worker machine beside
+  this one that its lane lands on, on this machine's own word,
+  where the sprout asks so: a ramus of the hypha its asker works
+  and no other, within a carry's bounds, said in the start so that
+  machine's end of the link keeps it, or nothing started; and what
   becomes of the gift once the start is answered, taken back where
   that end answers that nothing started.
 - `lanes.rs`: the lanes a cell sprouted, told to it from the book of
@@ -64,7 +69,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   one from a hold whose own tree its start cut begins in a tree cut
   of what its asker's tree is cut of, where the machine declares a
   way and the lane is not strict, and every other in its asker's
-  hold's folder.
+  hold's folder; but with no repository where the machine's
+  launcher begins none in that folder, the folder of a hold whose
+  tree its start cut or its sessions' home.
 - `repository.rs`: a lane sprouted in a tree cut of another
   repository, named as `<host>:<owner>/<repo>`: on this machine,
   where its folder spells one and its asker's tree holds nothing so

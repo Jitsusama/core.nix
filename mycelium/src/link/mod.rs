@@ -146,7 +146,7 @@ use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Fare, Reply, Response};
 use asks::asked_back::CarryingBack;
 use asks::asking::{Piece, asked_of};
-use asks::lends::{Lending, hand_of, handing_through, lends_to};
+use asks::lends::{Lending, hand_of, lends_to};
 use asks::older::cannot_carry;
 use asks::running::{Runs, know_how_it_runs, runs_asked_anew};
 pub(crate) use asks::senses::{SENSED_LONGEST, SENSED_MOST, SENSES_MOST};
@@ -975,7 +975,7 @@ impl Homed {
 /// quest while this end carried none with it.
 fn unheard_share(other: &str, say: &Say) -> String {
     let what = match say {
-        Say::Shares { .. } => "said which hyphae it shares",
+        Say::Shares { .. } | Say::Renamed { .. } => "said which hyphae it shares",
         Say::Holds { .. } => "said what it holds of a hypha",
         Say::Want { .. } | Say::Name { .. } => "asked for a file",
         Say::Piece { .. } | Say::File { .. } => "sent a file",
@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         routes: HashMap::new(),
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
-        starters_unkept: 0,
+        starters_unkept: presence::heard::vouched::Unkept::default(),
         sent: BTreeMap::new(),
         joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
@@ -1555,14 +1555,7 @@ async fn run_paced<S: Store>(
         end.watch_left(Vec::new(), waited);
         return result;
     }
-    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {
-        hands::Handing::start(
-            Arc::clone(lender),
-            (end.other.clone(), name_booked),
-            end.runs.saying.clone(),
-            end.worker,
-        )
-    });
+    let _handing = end.handings();
 
     let (mut keeping, mut looking) = paces();
     let mut queued = Waiting::default();
@@ -3135,10 +3128,10 @@ struct End<S: Store> {
     /// so where more sessions than that list such groups each is
     /// said again in its turn, and begins with the link.
     uncounted: listed::Said,
-    /// How many times this link kept no starter a worker named
-    /// ([`Self::starter_kept`]): the first is said and the rest are
-    /// counted alone, so the link says it once.
-    starters_unkept: u32,
+    /// The starters a worker named that this link kept none of
+    /// ([`Self::starter_kept`]): the first is said, so the link says
+    /// it once, and each is remembered to judge again.
+    starters_unkept: presence::heard::vouched::Unkept,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// What each holder here counts of the terminals joined to it, by
@@ -4095,7 +4088,7 @@ impl<S: Store> End<S> {
             asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
-            Frame::Sessions { ask } => self.sessions_here(ask),
+            of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
             Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -4227,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.as_ref()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on
@@ -4326,7 +4319,7 @@ impl<S: Store> End<S> {
             // uses and which sessions run here are said to a machine that is the one it says.
             // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. }
+            | Frame::Settle { .. } | Frame::JoinBack(_)
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -5034,8 +5027,8 @@ impl<S: Store> End<S> {
     /// program's way no make booked pin the first name said over
     /// them and nothing before it, so over either the far end's own
     /// hello chose the name (our council on a node's own voice,
-    /// 000015, 10 December 2026). It proves no sibling and lets in
-    /// nothing the far end asks.
+    /// 000015, 10 December 2026). It proves no sibling, and lets in of what
+    /// the far end asks a program's carry alone ([`Self::beside_by_its_name`]).
     fn held_to_its_name_ahead(&self) -> bool {
         if self.proven {
             return self.pinned == membership::Pinned::ByAHand
@@ -6024,52 +6017,6 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Keeps what an ask of this machine's node found of the return of
-    /// its held sessions and of the holds each stood in before, telling
-    /// once of each way it couldn't say until it says again, and sends
-    /// the presences of those it moved a word of. What the node last
-    /// said of a session stands while it can't say, and the line says
-    /// so: on a link its node has yet to answer that is nothing. A
-    /// word the node said that this end couldn't read, as a newer
-    /// node may say one, is said once while the link stands, by its
-    /// key and its session and never by what it said.
-    async fn learned_returns(
-        &mut self,
-        found: returns::Learned,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
-        match told {
-            Some(started::Told::Unasked(why)) => said!(
-                "{}'s node can't say how its held sessions return or the holds they stood in \
-                 before, so {} is told what it last said of each, where it said anything: {why}",
-                self.here,
-                self.other
-            ),
-            Some(started::Told::Again) => said!(
-                "{}'s node says again how its held sessions return and the holds they stood \
-                 in before, so {} is told what it says now",
-                self.here,
-                self.other
-            ),
-            None => {}
-        }
-        if let Some((session, word)) = self.returns.unread() {
-            said!(
-                "{}'s node says {word} of its held session {} in a shape this end can't \
-                 read, so {} is told what this end could read of it and no more: a node \
-                 newer than this end may say it so; said once while this link stands",
-                self.here,
-                id_said(&session),
-                self.other
-            );
-        }
-        if moved {
-            self.send_presence(writing).await?;
-        }
-        Ok(())
-    }
-
     /// Keeps what an ask of this machine's node found of who started its
     /// held sessions, telling once of each way it couldn't say until it
     /// says again, and sends the presences whose starter it named.
@@ -6206,14 +6153,12 @@ impl<S: Store> End<S> {
             started_by,
             held_before,
             returning,
+            started_on,
         } = presence
         else {
             return Ok(());
         };
-        let before = Before {
-            held_before,
-            returning,
-        };
+        let before = Before::heard(held_before, returning, started_on);
         let session = session.as_str();
         let routed = paced::routed(&body);
         let moved = self.routes.get(session) != Some(&routed);
@@ -6457,6 +6402,7 @@ impl<S: Store> End<S> {
     fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
         let started_by = held.and_then(|held| self.starters.of(held));
         let returned = held.and_then(|_| self.returns.of(session));
+        let started_on = self.returns.started_on.of(body);
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
@@ -6464,7 +6410,7 @@ impl<S: Store> End<S> {
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
             && before.started_by.as_deref() == started_by
-            && before.returned.as_ref() == returned
+            && (before.returned.as_ref(), &before.started_on.0) == (returned, &started_on)
             && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
@@ -7774,6 +7720,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_cores;
     mod beside_one_node;
     mod carried_first;
     mod catch_up_left;
@@ -7781,6 +7728,7 @@ mod tests {
     mod chemosense;
     mod entries;
     mod fed_runs;
+    mod first_named;
     mod got_said;
     mod guards_again;
     mod have_living;
@@ -8464,6 +8412,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let facts = linking(&kestrel, &["tern"]);
         let said = vec![facts.clone(), moved.clone()];
@@ -9315,7 +9264,7 @@ mod tests {
         let hands = Hands {
             lend: json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         };
         vec![
             steer_to(1),
@@ -9391,6 +9340,7 @@ mod tests {
                 started_by: None,
                 held_before: Vec::new(),
                 returning: None,
+                started_on: crate::wire::StartedOnSaid::default(),
             },
         ]
     }
@@ -9662,7 +9612,7 @@ mod tests {
         let handed = Frame::Hands(Hands {
             lend: json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         });
         for stops in [Frame::Unrun { ask: 4 }, Frame::Unlend { ask: 2 }] {
             for ahead in [steer_to(3), started.clone(), handed.clone()] {
@@ -9744,7 +9694,7 @@ mod tests {
                 // prints.
                 lend: json!({ "handed": key }),
                 key: crate::lend::Key(key.to_owned()),
-                feeds: Vec::new(),
+                ..Hands::taken_back()
             })
         };
         let started = Frame::Started {
@@ -11594,6 +11544,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
                 said("zz-marker"),
             ],
@@ -11640,6 +11591,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -16019,6 +15971,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let stub = |session: &str, addresses: &[&str], at: Value| {
             json!({
@@ -16660,7 +16613,7 @@ mod tests {
         // the catch-up its Have asks. Half an hour old, it is from before
         // how far the next link reaches back by a stamp, so only what
         // the last link kept brings it.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16740,7 +16693,7 @@ mod tests {
         // Proves a message held back for good, its peer living on another
         // machine, doesn't pull the link's mark back to when it was sent,
         // so the link never reads as down since then.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16766,7 +16719,7 @@ mod tests {
         // go as the link keeps what it holds, so a worker's link, which
         // holds back nearly every message, keeps an hour's, not a week's,
         // while one held within the hour stays kept for the next link.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let old = recent(2 * 3_600_000, "16V6F4", 0);
         said(&skiff, &old, "@20KSI7");
         let held = recent(1_800_000, "16V6F4", 1);
@@ -16840,7 +16793,7 @@ mod tests {
     #[tokio::test]
     async fn what_a_keep_sets_aside_past_the_hour_is_said() {
         let before = crate::lines::said().len();
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let older = recent(3 * 3_600_000, "16V6F4", 0);
         said(&skiff, &older, "@20KSI7");
         let old = recent(2 * 3_600_000, "16V6F4", 1);
@@ -17396,7 +17349,7 @@ mod tests {
         // its peer's machine has been out of reach ten minutes it goes
         // where it may be carried on, though nothing of kestrel's moved.
         // Half an hour old, it is from before the reach.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -17426,13 +17379,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
-        // Proves a message held back, then let go as its peer's presence
-        // comes, is still judged again by the next link, though sent long
-        // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it, even beside a later hold
-        // the record keeps, and though it was sent over an hour ago; and
-        // that a Have listing it takes it off what is kept.
-        let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        // Proves a message held back, then let go as its peer's presence comes, is still
+        // judged again by the next link, though sent long before the last word heard, since
+        // the link that sent it dropped and the far end's Have doesn't list it, even beside a
+        // later hold the record keeps, and though it was sent over an hour ago; and that a
+        // Have listing it takes it off what is kept. It is said once a first line is heard.
+        let (skiff, skiff_end, mut far_writing, mut lines) = makers::skiff_caught_up().await;
         skiff
             .put_presence(
                 "tern-1",
@@ -17839,6 +17791,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -18884,6 +18837,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(&mut far_writing, &opens_saying("tern", vec![own])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -19927,6 +19881,7 @@ mod tests {
             started_by: started_by.map(str::to_owned),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -20026,6 +19981,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -20234,37 +20190,6 @@ mod tests {
             .any(|presence| presence.body[mesh::STARTED_BY_AS] == "OAR001")
     }
 
-    // A node slow to say who started a held session holds back nothing on
-    // the link: its presence goes while the ask is out, and again with the
-    // starter once the node names one. On a paused clock, time moves only
-    // while nothing can run, so a link holding the presence back for the
-    // ask would wait out the whole of its answering time, and one that
-    // doesn't waits none.
-    #[tokio::test(start_paused = true)]
-    async fn a_held_sessions_presence_goes_before_its_node_names_its_starter_and_again_after() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let node = dir.path().join("node.sock");
-        let (naming, named_as) = watch::channel(Naming::Waiting);
-        let (holding, mut held) = mpsc::unbounded_channel();
-        naming_node(&node, named_as, holding);
-        let (skiff, _ends) = holding_kestrel(dir.path(), node);
-
-        held.recv().await.expect("the node hears the ask");
-        let asked_at = tokio::time::Instant::now();
-        until(&skiff, |store| !store.presences().is_empty()).await;
-        assert!(
-            asked_at.elapsed() < started::ANSWERED_WITHIN,
-            "the presence goes while the ask is out, not once it is given up on"
-        );
-        assert_eq!(
-            starter_kept(&skiff, "0e50"),
-            Value::Null,
-            "and before the node has said"
-        );
-        naming.send(Naming::Named).expect("the node is let answer");
-        until(&skiff, named).await;
-    }
-
     // A starter booked after the node's first answer is said by the next
     // minute's keep, though nothing of the presence changes to ask again.
     #[tokio::test(start_paused = true)]
@@ -20418,6 +20343,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -22024,7 +21950,7 @@ mod tests {
         let (mut starts, mut runs) = (Vec::new(), Vec::new());
         while let Ok(request) = heard.try_recv() {
             match request {
-                crate::wire::Request::Relayed { made, .. } => starts.push(made),
+                crate::wire::Request::Relayed(of) => starts.push(of.made),
                 crate::wire::Request::Run(run) => {
                     assert!(!run.proven, "what a far end says a link proved is dropped");
                     runs.push(run.made);
@@ -22268,12 +22194,12 @@ mod tests {
         let relayed = async {
             loop {
                 match heard.recv().await {
-                    Some(crate::wire::Request::Relayed {
+                    Some(crate::wire::Request::Relayed(crate::wire::RelayedStart {
                         from,
                         start,
                         proven,
                         ..
-                    }) => break (from, start, proven),
+                    })) => break (from, start, proven),
                     Some(_) => {}
                     None => panic!("its node is asked to start it"),
                 }
@@ -22369,8 +22295,7 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
-                request
+            if let crate::wire::Request::EndStart(_) | crate::wire::Request::EndOrphan(_) = request
             {
                 ended = Some(request);
             }
@@ -22419,11 +22344,11 @@ mod tests {
         );
         assert_eq!(
             ended,
-            Some(crate::wire::Request::EndStart {
+            Some(crate::wire::Request::EndStart(crate::wire::EndStartAsked {
                 held: "h-1".to_owned(),
                 from: "kestrel".to_owned(),
                 cell: "OSPREY".to_owned(),
-            })
+            }))
         );
         let (reply, ended) = a_starters_end_as_handed_on(realm("skiff")).await;
         assert_eq!(
@@ -22541,7 +22466,7 @@ mod tests {
         // what this is about.
         let mut taken = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::Take { .. } = request {
+            if let crate::wire::Request::Take(_) = request {
                 taken = Some(request);
             }
         }
@@ -22564,7 +22489,7 @@ mod tests {
         );
         assert_eq!(
             taken,
-            Some(crate::wire::Request::Take {
+            Some(crate::wire::Request::Take(crate::wire::TakeAsked {
                 machine: "kestrel".to_owned(),
                 kind: crate::take::Kind::Mycelium,
                 path: a_build().into(),
@@ -22572,7 +22497,7 @@ mod tests {
                 passed: false,
                 vouched: None,
                 onward: crate::take::Onward::No,
-            }),
+            })),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
         let (reply, taken) = a_take_as_handed_on(realm("kestrel"), a_take("tern")).await;
@@ -26698,6 +26623,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -30212,6 +30138,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -32075,6 +32002,7 @@ mod tests {
     // nothing; whether one is handed at all is weighed here instead.
     #[test]
     fn a_lend_is_handed_only_through_a_lender_to_an_end_that_takes_one() {
+        use asks::lends::handing_through;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let lending = Lending::By(Arc::new(handing_tern(dir.path())), true);
         let older = Hello {
@@ -32162,7 +32090,7 @@ mod tests {
         let hands = |which: &str| Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "agents"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         };
         handed_on.send_replace(Some(hands("older")));
         handed_on.send_replace(Some(Hands::taken_back()));
@@ -32225,7 +32153,7 @@ mod tests {
         let hands = Frame::Hands(Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "agents"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         });
         let said = Frame::Message {
             id: message.to_owned(),
@@ -32729,7 +32657,7 @@ mod tests {
                         return;
                     };
                     let machine = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Carry { machine, .. }) => machine,
+                        Ok(crate::wire::Request::Carry(carry)) => carry.machine,
                         Ok(crate::wire::Request::Hands { from, hands }) => {
                             let _ = telling.send((from, hands));
                             return;
@@ -40854,12 +40782,12 @@ mod tests {
     ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
         let (answers, heard) = a_made_heard(membership, shaped, declaring, also).await;
         let relayed = heard.into_iter().rev().find_map(|request| match request {
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from,
                 start,
                 proven,
                 ..
-            } => Some((from, start, proven)),
+            }) => Some((from, start, proven)),
             _ => None,
         });
         (answers, relayed)
@@ -41090,7 +41018,7 @@ mod tests {
         let ended = heard.into_iter().find(|request| {
             matches!(
                 request,
-                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+                crate::wire::Request::EndStart(_) | crate::wire::Request::EndOrphan(_)
             )
         });
         (answers.remove(&2).expect("its end is answered"), ended)
@@ -41112,11 +41040,11 @@ mod tests {
         };
         let starter = || hold::end::Asker::Starter("TERN01".to_owned());
         let handed_on: Reply = Err("it starts nothing".to_owned());
-        let to_the_node = Some(crate::wire::Request::EndStart {
+        let to_the_node = Some(crate::wire::Request::EndStart(crate::wire::EndStartAsked {
             held: "h-1".to_owned(),
             from: "tern".to_owned(),
             cell: "TERN01".to_owned(),
-        });
+        }));
         let refused: Reply = Err("skiff ends nothing for a worker".to_owned());
 
         let (reply, ended) =
@@ -41233,7 +41161,7 @@ mod tests {
         let (mut answers, heard) = a_made_heard(membership, shaped, declaring, vec![take]).await;
         let taken = heard
             .into_iter()
-            .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+            .find(|request| matches!(request, crate::wire::Request::Take(_)));
         (answers.remove(&2).expect("its take is answered"), taken)
     }
 
@@ -41253,7 +41181,7 @@ mod tests {
             far: "tern".to_owned(),
         };
         let handed_on: Reply = Err("it starts nothing".to_owned());
-        let to_the_node = Some(crate::wire::Request::Take {
+        let to_the_node = Some(crate::wire::Request::Take(crate::wire::TakeAsked {
             machine: "skiff".to_owned(),
             kind: Mycelium,
             path: a_build().into(),
@@ -41261,7 +41189,7 @@ mod tests {
             passed: true,
             vouched: Some(true),
             onward: crate::take::Onward::No,
-        });
+        }));
         let tern = ("tern", Mycelium);
 
         let (reply, taken) = a_take_asked_of_a_made(proven(), |end| end, (true, false), tern).await;
@@ -41343,7 +41271,7 @@ mod tests {
             .await;
             let taken = heard
                 .into_iter()
-                .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+                .find(|request| matches!(request, crate::wire::Request::Take(_)));
             assert_eq!(
                 (answers.remove(&2).expect("its take is answered"), taken),
                 (Err(unkeyed.to_owned()), None),
@@ -41918,15 +41846,12 @@ mod tests {
         };
         let mut preferring = packed(Some(GIVEN));
         preferring.work.prefers.push(crate::placement::Need::Cloud);
-        let mut tolerating = packed(Some(GIVEN));
-        tolerating.work.tolerates.push("disk-filling".to_owned());
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, if one did, \
                        whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
-        let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
-                       and tolerating nothing";
+        let prefers = "it prefers something of a machine: ask it again preferring nothing";
         let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
         let no_id = format!(
             "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
@@ -41963,7 +41888,6 @@ mod tests {
                 needs,
             ),
             (preferring, prefers),
-            (tolerating, prefers),
             (
                 Run {
                     folder: Some(PathBuf::from("work")),
@@ -42102,8 +42026,7 @@ mod tests {
             (needs_and_prefers, needs),
             (
                 prefers_and_folder,
-                "it prefers or tolerates something of a machine: ask it again preferring and \
-                 tolerating nothing",
+                "it prefers something of a machine: ask it again preferring nothing",
             ),
             (
                 folder_and_no_quest,
@@ -42687,7 +42610,7 @@ mod tests {
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         })
         .expect("skiff takes what it was handed");
         Arc::new(hand)
@@ -43185,7 +43108,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses(of) => of.source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -43331,14 +43254,14 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::MachineSenses {
+            let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: named,
                 source,
                 units,
                 after,
                 ask,
                 ..
-            } = told(&mut sensing.asks).await
+            }) = told(&mut sensing.asks).await
             else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
@@ -43386,11 +43309,10 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
-            let crate::wire::Request::MachineSenses { fences: heard, .. } =
-                told(&mut sensing.asks).await
-            else {
+            let crate::wire::Request::MachineSenses(heard) = told(&mut sensing.asks).await else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
+            let heard = heard.fences;
             let said = if handed {
                 fences.clone()
             } else {
@@ -43415,7 +43337,7 @@ mod tests {
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
         match told(&mut sensing.asks).await {
-            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            crate::wire::Request::MachineSenses(of) => of.fences,
             _ => panic!("{how:?}: skiff's node hears an ask of what a room senses"),
         }
     }
@@ -43465,11 +43387,11 @@ mod tests {
             let mut sensing = skiff_sensing_for(How::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::MachineSenses {
+                let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
-                } = told(&mut sensing.asks).await
+                }) = told(&mut sensing.asks).await
                 else {
                     panic!("link {link}: skiff's node hears an ask of what a room senses");
                 };
@@ -43569,11 +43491,10 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
-        else {
+        let crate::wire::Request::MachineSenses(of) = told(&mut sensing.asks).await else {
             panic!("skiff's node hears an ask of what a room senses");
         };
-        assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
+        assert_eq!(of.units.len(), SENSES_MOST, "the one let, whole");
         assert!(sensing.asks.try_recv().is_err(), "and no other");
     }
 
@@ -43675,7 +43596,7 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::MachineSenses {
+        let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
             machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
@@ -43683,7 +43604,7 @@ mod tests {
             ask: 4,
             opened: 0,
             fences: BTreeMap::new(),
-        };
+        });
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
         tokio::spawn(sensed_by_node(
@@ -43736,7 +43657,7 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::MachineSenses {
+            let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
@@ -43744,7 +43665,7 @@ mod tests {
                 ask: 4,
                 opened: 0,
                 fences: BTreeMap::new(),
-            };
+            });
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));
             assert_eq!(told(&mut answered).await, (4, passed));
@@ -43791,15 +43712,10 @@ mod tests {
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
                         // Who asked is held by `hyphae`'s own tests.
-                        Ok(crate::wire::Request::Hypha {
-                            quest, document, ..
-                        }) => {
-                            let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha {
-                                quest,
-                                document,
-                                asked_by: None,
-                            });
+                        Ok(crate::wire::Request::Hypha(mut of)) => {
+                            let record = json!({"id": of.quest});
+                            of.asked_by = None;
+                            let _ = heard.send(crate::wire::Request::Hypha(of));
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -43914,11 +43830,11 @@ mod tests {
         );
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: given.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
         );
@@ -44013,13 +43929,13 @@ mod tests {
             "an end that never said it reads a view is refused one, in words"
         );
         assert!(
-            matches!(&heard, crate::wire::Request::Hypha { document: None, .. }),
+            matches!(&heard, crate::wire::Request::Hypha(of) if of.document.is_none()),
             "and skiff's node hears only the ask that followed it: {heard:?}"
         );
 
         let (answer, heard) = answered_to("newer", realm("tern").hello(), Vec::new()).await;
         assert!(
-            matches!(&heard, crate::wire::Request::Hypha { document: Some(name), .. } if name == "open"),
+            matches!(&heard, crate::wire::Request::Hypha(of) if of.document.as_deref() == Some("open")),
             "an end that said so has its view asked of skiff's node: {heard:?}"
         );
         assert!(
@@ -44375,11 +44291,11 @@ mod tests {
         );
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: BOTH.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "skiff's node is asked for it"
         );
         // Every other is refused alike, whatever skiff holds of it, and
@@ -44411,11 +44327,11 @@ mod tests {
         assert!(matches!(answer, Some(Ok(Response::Hypha(_)))), "{answer:?}");
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: BOTH.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "and the next its node hears is the quest both were given again"
         );
     }
@@ -44849,11 +44765,11 @@ mod tests {
             "a quest skiff holds, which its maker said tern reaches: {answer:?}"
         );
         let asked = |quest: &str| {
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: quest.to_owned(),
                 document: None,
                 asked_by: None,
-            })
+            }))
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
         for (ask, quest, why) in [
@@ -47469,12 +47385,12 @@ mod tests {
         }
         let handed = std::iter::from_fn(|| link.handed.try_recv().ok())
             .map(|request| match request {
-                crate::wire::Request::Relayed {
+                crate::wire::Request::Relayed(crate::wire::RelayedStart {
                     from,
                     start,
                     proven,
                     ..
-                } => (from, start, proven),
+                }) => (from, start, proven),
                 other => panic!("skiff's node was asked {other:?}"),
             })
             .collect();
@@ -48379,7 +48295,7 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(relayed @ crate::wire::Request::Relayed { .. }) => {
+                        Ok(relayed @ crate::wire::Request::Relayed(_)) => {
                             let _ = heard.send(relayed);
                             Ok(Response::Started(Box::new(Started::held_on(
                                 "skiff".to_owned(),
@@ -48768,8 +48684,7 @@ mod tests {
                 let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
                     continue;
                 };
-                if let Ok(relayed @ crate::wire::Request::Relayed { .. }) =
-                    serde_json::from_str(&line)
+                if let Ok(relayed @ crate::wire::Request::Relayed(_)) = serde_json::from_str(&line)
                 {
                     let _ = heard.send(relayed);
                 }
@@ -49192,12 +49107,12 @@ mod tests {
             "the room tern's line reached is let ask it: {answers:?}"
         );
         let [
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from,
                 start,
                 proven,
                 made: as_maker,
-            },
+            }),
         ] = handed.as_slice()
         else {
             panic!("skiff's node is asked the one start: {handed:?}");
@@ -49251,12 +49166,12 @@ mod tests {
             "an end that answers gates lets a told arrival: {answers:?}"
         );
         let [
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 start,
                 proven,
                 made: as_maker,
                 ..
-            },
+            }),
         ] = handed.as_slice()
         else {
             panic!("skiff's node is asked the one start: {handed:?}");
@@ -49297,12 +49212,12 @@ mod tests {
         let mut relayed: Vec<_> = handed
             .into_iter()
             .map(|request| match request {
-                crate::wire::Request::Relayed {
+                crate::wire::Request::Relayed(crate::wire::RelayedStart {
                     from,
                     start,
                     proven,
                     ..
-                } => (from, start, proven),
+                }) => (from, start, proven),
                 other => panic!("skiff's node was asked {other:?}"),
             })
             .collect();
@@ -49538,12 +49453,12 @@ mod tests {
             let skiff = crate::placement::Need::Machine("skiff".to_owned());
             whole.work.needs.push(skiff);
             whole.may_cost = false;
-            let as_handed = crate::wire::Request::Relayed {
+            let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from: "tern".to_owned(),
                 start: whole,
                 proven: true,
                 made: false,
-            };
+            });
             assert_eq!(
                 handed,
                 vec![as_handed],
@@ -49610,12 +49525,12 @@ mod tests {
         let skiff = crate::placement::Need::Machine("skiff".to_owned());
         whole.work.needs.push(skiff);
         assert!(!whole.carries, "it bears no mark as the person's carry");
-        let as_handed = crate::wire::Request::Relayed {
+        let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             start: whole,
             proven: true,
             made: false,
-        };
+        });
         assert_eq!(
             handed,
             vec![as_handed],
@@ -49977,12 +49892,12 @@ mod tests {
         whole.work.needs.push(skiff);
         whole.may_cost = false;
         assert!(whole.carries, "it bears the mark of the person's carry");
-        let as_handed = crate::wire::Request::Relayed {
+        let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             start: whole,
             proven: true,
             made: false,
-        };
+        });
         assert_eq!(handed, vec![as_handed], "handed on whole, its mark with it");
         let logged = crate::lines::said();
         let let_in = "carry: let tern, a sibling room, ask the arrival of s1 in \
@@ -58685,7 +58600,7 @@ mod tests {
             a_machine_heard_keeping(skiff, keyed, |end| end, (opening, false), vec![take]).await;
         let reply = answers.remove(&2).expect("its take is answered");
         let taken = heard.into_iter().find_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(passed),
             _ => None,
         });
         (reply, taken)
@@ -59093,7 +59008,7 @@ mod tests {
         let (_, heard) =
             a_machine_heard_through(skiff, keyed, |end| end, (opening, false), takes).await;
         let told = heard.into_iter().filter_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(passed),
             _ => None,
         });
         told.collect()
@@ -59261,7 +59176,7 @@ mod tests {
             )),
             "refused as of an end that never said it made skiff, and told why it is"
         );
-        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take(_)));
         assert!(!taken, "and skiff's node is asked no take");
     }
 
@@ -59463,7 +59378,7 @@ mod tests {
         let (mut answers, heard) =
             a_machine_heard_through((true, kept), keyed, |end| end, (opening, false), said).await;
         let taken = heard.iter().find_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(*passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(*passed),
             _ => None,
         });
         let updated =
@@ -59532,7 +59447,7 @@ mod tests {
             )),
             "refused as any end no key proved"
         );
-        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take(_)));
         assert!(!taken, "and skiff's node is asked no take");
     }
 

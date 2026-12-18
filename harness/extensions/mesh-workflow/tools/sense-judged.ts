@@ -3,7 +3,7 @@
  *
  * A node judges a want at its next gathering, so its refusal came only
  * as a later wait's result, and a cell told its want was said took it
- * for taken (J181AW, 5161fc90: a World change wanted on 6 December
+ * for taken (J181AW, 5161fc90: one host's change wanted on 6 December
  * under a host the machine's table doesn't name, refused a minute on).
  * So the want's own answer waits here for the node's record of it.
  */

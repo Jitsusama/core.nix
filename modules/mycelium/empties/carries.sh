@@ -34,6 +34,11 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
+
+# The end of the last look in milliseconds, and the carries asked
+# since then, whose own waits began later.
+look_ended=""
+declare -A newly_out=()
 # The quests whose carry was asked with no gift: one that ended,
 # which this machine shares no longer (a-machine.sh). No arrival's
 # file comes here of such a quest, so its sessions are read back by
@@ -133,6 +138,7 @@ asks_carry() {
 # it was asked.
 goes_out() {
 	out+=("$1")
+	newly_out[$1]=1
 	out_address[$1]=$2 out_quest[$1]=$3 out_before[$1]=$4 out_began[$1]=$5
 	out_waited[$1]=0 out_bound[$1]=$within out_under[$1]=""
 	out_until[$1]="" out_said[$1]="" out_why[$1]=""
@@ -318,6 +324,27 @@ rests() {
 	fi
 }
 
+# Giving and asking more carries can take the whole time between
+# looks. Wait only what remains, or the full pace before the first
+# look and where the clock went back.
+wait_for_look() {
+	local pace=$1 spent=0 now left delay
+	if [[ -n "$look_ended" ]]; then
+		now=$(date -u +%s%3N)
+		spent=$((now - look_ended))
+	fi
+	if ((spent <= 0)); then
+		sleep "$pace"
+		newly_out=()
+	else
+		left=$((pace * 1000 - spent))
+		if ((left > 0)); then
+			printf -v delay '%d.%03d' "$((left / 1000))" "$((left % 1000))"
+			sleep "$delay"
+		fi
+	fi
+}
+
 # One look at each carry out, and at each kept for an order that
 # stands: after a second while one of those out has been looked at
 # for under two minutes, and after five else. The
@@ -329,12 +356,20 @@ looks() {
 	for id in "${out[@]+"${out[@]}"}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
-	sleep "$pace"
+	wait_for_look "$pace"
 	listed=$(listed sessions 2>/dev/null)
 	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
-		looks_at "$id" "$pace" "$listed"
+		# An early look can find a new carry home, but the time
+		# before it was asked cannot spend its bound.
+		if [[ -n "${newly_out[$id]-}" ]]; then
+			looks_at "$id" 0 "$listed"
+		else
+			looks_at "$id" "$pace" "$listed"
+		fi
 	done
+	newly_out=()
+	look_ended=$(date -u +%s%3N)
 }
 
 # One look at the carry of an id, a pace of seconds after its last,
@@ -391,6 +426,27 @@ looks_at() {
 	fi
 }
 
+# Sets `follows` where the lines of what stayed of a session's scratch
+# (`scratch_came`'s, from its third on) say the archive of that
+# scratch, by the session's id, is awaited, and empties it where they
+# don't; it is run on its own line, so a fault in it ends the run: its laying named it as
+# one that may be needed and that wasn't there. An arrival names it
+# so where the session came on ahead of the archive, and the
+# session's own pi lays it at a later look. One that landed and
+# wasn't laid is named with another why, and no pi reads that one
+# again by itself, so it follows nothing; nor does another session's
+# archive, a file a session named alike under a folder of its
+# scratch, or a scratch that went in parts, whose row no run ends.
+archive_follows() {
+	local line
+	follows=""
+	for line in "${@:2}"; do
+		if [[ "$line" == "awaited$tab$1.scratch.tar" ]]; then
+			follows=1
+		fi
+	done
+}
+
 # What comes of the carry of an id, looked at for the last time: where
 # its session stood by the list then and what it said of this carry.
 # One that refused is asked again as the run next goes round, however
@@ -398,11 +454,14 @@ looks_at() {
 # ordinary. One not read back on the landing machine, whose arrival's
 # file doesn't say it came whole, or whose scratch that file says
 # wasn't laid there or says in a way that doesn't read, stops the
-# run's asking. Any other moved.
+# run's asking. Any other moved, and so did one whose scratch isn't
+# laid there and whose arrival names that scratch's own archive
+# among what stayed (`archive_follows`): the row kept of the archive
+# bars the machine left until a run reads it laid (laid-late.sh).
 ends_one() {
 	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
-	local began=${out_began[$id]} under=${out_under[$id]} brought=()
+	local began=${out_began[$id]} under=${out_under[$id]} brought=() follows=""
 	if [[ -n "${out_why[$id]}" ]]; then
 		stands_no_more "$address" "$quest"
 	fi
@@ -447,7 +506,7 @@ ends_one() {
 	fi
 	whole="not read, since no folder of arrivals was named"
 	if [[ -n "${ungiven[$quest]-}" ]]; then
-		whole="none comes of a quest this machine shares no longer, so it is read back"
+		whole="none comes of a hypha this machine shares no longer, so it is read back"
 		whole+=" by the list alone"
 		brought=(ended)
 	elif [[ -n "$arrivals" ]]; then
@@ -463,10 +522,19 @@ ends_one() {
 		# quest's scratch too. One brought and not laid where the
 		# session landed, or said in a way that doesn't read, is a
 		# move not whole: the session stands there without its files.
+		# One that came on ahead of its archive is no such move: its
+		# own pi lays the archive once it lands, and stopping here
+		# would end an emptying at its first large scratch.
 		scratch=$(scratch_came "$quest" "$id")
 		mapfile -t brought <<<"$scratch"
+		if [[ "${brought[0]}" == unlaid ]]; then
+			archive_follows "$id" "${brought[@]:2}"
+			if [[ -n "$follows" ]]; then
+				brought[0]=follows
+			fi
+		fi
 		case "${brought[0]}" in
-		laid | unsaid) ;;
+		laid | unsaid | follows) ;;
 		unlaid)
 			say "STOPS: $address stands on $to after $took s, and its arrival's file says" \
 				"its scratch wasn't laid there (${brought[1]})"
@@ -511,6 +579,13 @@ ends_one() {
 		say "of $address's scratch ${brought[1]} came to $to"
 		stays "$address" "$quest" "${brought[@]:2}"
 		;;
+	follows)
+		awaited=$((awaited + 1))
+		say "of $address's scratch the archive is still to land on $to (${brought[1]} laid" \
+			"there): the session's pi lays it as a turn of the session next begins there," \
+			"and a later run here ends the row kept of it"
+		stays "$address" "$quest" "${brought[@]:2}"
+		;;
 	unsaid)
 		unsaid=$((unsaid + 1))
 		say "of $address's scratch its arrival's file says nothing"
@@ -519,7 +594,7 @@ ends_one() {
 	ended)
 		# Nothing of it is one that may be needed: a quest's end takes
 		# its scratch away where it ended, so none was there to stay.
-		say "of $address's scratch no row is kept: its quest ended, which takes its" \
+		say "of $address's scratch no row is kept: its hypha ended, which takes its" \
 			"scratch away where it ended"
 		;;
 	*)

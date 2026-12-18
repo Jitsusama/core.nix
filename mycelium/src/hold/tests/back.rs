@@ -25,9 +25,10 @@ async fn a_join_dialled_back_reaches_the_window_that_waits_by_its_token() {
     let token = waiting.token().to_owned();
     let (mut near, far) = tokio::io::duplex(1024);
     let (from_far, to_far) = tokio::io::split(far);
-    let carrying = back(dir.path(), &token, from_far, to_far);
+    let carrying = back(dir.path(), &token, "kestrel", from_far, to_far);
     let window = async {
-        let mut stream = waiting.joined(SOON).await.expect("it is joined back");
+        let joined = waiting.joined(SOON, "kestrel").await;
+        let mut stream = joined.expect("it is joined back");
         stream.write_all(b"typed").await.expect("the window types");
         let mut shown = [0; 5];
         stream.read_exact(&mut shown).await.expect("it is shown");
@@ -65,11 +66,15 @@ async fn a_token_is_of_one_use_and_dies_with_its_socket() {
     let mode = std::fs::metadata(&at).expect("its socket").permissions();
     assert_eq!(mode.mode() & 0o777, 0o600, "the account's alone");
 
-    let first = tokio::net::UnixStream::connect(&at);
-    let (stream, first) = tokio::join!(waiting.joined(SOON), first);
+    let first = async {
+        let mut first = tokio::net::UnixStream::connect(&at).await?;
+        first.write_all(b"kestrel\n").await.map(|()| first)
+    };
+    let (stream, first) = tokio::join!(waiting.joined(SOON, "kestrel"), first);
     assert!(stream.is_ok() && first.is_ok(), "joined back once");
     assert!(!at.exists(), "its socket is gone once it is joined");
-    let again = back(dir.path(), &token, tokio::io::empty(), tokio::io::sink()).await;
+    let (none, sink) = (tokio::io::empty(), tokio::io::sink());
+    let again = back(dir.path(), &token, "kestrel", none, sink).await;
     assert_eq!(
         again.map_err(|error| error.kind()),
         Err(io::ErrorKind::NotFound),
@@ -93,7 +98,7 @@ async fn a_window_waits_no_longer_than_its_bound() {
     let waiting = Awaited::bound(dir.path()).expect("a window waits");
     let at = socket(dir.path(), waiting.token());
 
-    let joined = waiting.joined(Duration::from_secs(20)).await;
+    let joined = waiting.joined(Duration::from_secs(20), "kestrel").await;
 
     assert_eq!(
         joined.map(|_| ()).map_err(|error| error.kind()),
@@ -116,7 +121,8 @@ async fn a_word_shaped_as_no_token_names_no_socket() {
         "0123456789abcde",
     ] {
         assert!(!is_a_token(word), "{word:?} is no token");
-        let carried = back(dir.path(), word, tokio::io::empty(), tokio::io::sink()).await;
+        let (none, sink) = (tokio::io::empty(), tokio::io::sink());
+        let carried = back(dir.path(), word, "kestrel", none, sink).await;
         assert_eq!(
             carried.map_err(|error| error.kind()),
             Err(io::ErrorKind::InvalidInput),
@@ -125,10 +131,88 @@ async fn a_word_shaped_as_no_token_names_no_socket() {
     }
     let unknown = "0123456789abcdef";
     assert!(is_a_token(unknown), "{unknown:?} is shaped as one");
-    let carried = back(dir.path(), unknown, tokio::io::empty(), tokio::io::sink()).await;
+    let (none, sink) = (tokio::io::empty(), tokio::io::sink());
+    let carried = back(dir.path(), unknown, "kestrel", none, sink).await;
     assert_eq!(
         carried.map_err(|error| error.kind()),
         Err(io::ErrorKind::NotFound),
         "and one no window waits by reaches nothing"
     );
+}
+
+// The token alone would let any machine whose key is pinned here
+// join in the dialler's place, once it learnt the token, and read
+// what is typed at the window. So the window keeps the name of the
+// machine it asked to dial back, and takes the stream of that
+// machine's key alone: another's is let go, and the window waits on.
+#[tokio::test]
+async fn a_window_takes_the_stream_of_the_machine_it_asked_alone() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let waiting = Awaited::bound(dir.path()).expect("a window waits");
+    let token = waiting.token().to_owned();
+    let (mut anothers, far) = tokio::io::duplex(1024);
+    let (from_far, to_far) = tokio::io::split(far);
+    let another = back(dir.path(), &token, "osprey", from_far, to_far);
+    let (mut diallers, far) = tokio::io::duplex(1024);
+    let (from_far, to_far) = tokio::io::split(far);
+    let dialler = async {
+        // Only once the other machine's was let go, so the window is
+        // seen to wait on past it.
+        let mut shown = Vec::new();
+        let ended = anothers.read_to_end(&mut shown).await;
+        let carried = back(dir.path(), &token, "kestrel", from_far, to_far).await;
+        (ended, shown, carried)
+    };
+    let window = async {
+        let joined = waiting.joined(SOON, "kestrel").await;
+        let mut stream = joined.expect("the dialler joins it back");
+        stream.write_all(b"typed").await.expect("the window types");
+    };
+    let read = async {
+        let mut typed = Vec::new();
+        let read = diallers.read_to_end(&mut typed).await;
+        (read, typed)
+    };
+    let all = async { tokio::join!(another, dialler, window, read) };
+    let (another, (ended, shown, carried), (), (read, typed)) =
+        tokio::time::timeout(SOON, all).await.expect("each ends");
+
+    assert!(
+        another.is_ok(),
+        "another's key is told nothing: {another:?}"
+    );
+    assert!(ended.is_ok() && shown.is_empty(), "and shown nothing");
+    assert!(carried.is_ok() && read.is_ok(), "the dialler's is carried");
+    assert_eq!(typed, b"typed", "and what is typed goes to it alone");
+}
+
+// A window killed outright never takes its socket away, and nothing
+// else did: the folder kept one for each. The next window to wait
+// takes away those nobody waits at, and leaves one that is waited at.
+// One bound this moment is left too, since its window may be about
+// to listen there.
+#[tokio::test]
+async fn a_window_that_waits_sweeps_the_sockets_no_window_waits_at() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let left = socket(dir.path(), "0123456789abcdef");
+    // Bound and let go with its file kept, as a kill leaves one.
+    drop(std::os::unix::net::UnixListener::bind(&left).expect("a socket"));
+    let other = dir.path().join("0123456789abcdef.sock");
+    drop(std::os::unix::net::UnixListener::bind(&other).expect("a socket"));
+    let waited = Awaited::bound(dir.path()).expect("a window waits");
+    let token = waited.token().to_owned();
+    let waited_at = socket(dir.path(), &token);
+    assert!(left.exists(), "one bound this moment is left");
+
+    let second = Awaited::bound_past(dir.path(), Duration::ZERO).expect("another waits");
+
+    assert!(!left.exists(), "the next window to wait sweeps it");
+    assert!(other.exists(), "what is no window's socket is left be");
+    assert!(waited_at.exists(), "a socket a window waits at is kept");
+    let (none, sink) = (tokio::io::empty(), tokio::io::sink());
+    let joining = back(dir.path(), &token, "kestrel", none, sink);
+    let (joined, carried) = tokio::join!(waited.joined(SOON, "kestrel"), joining);
+    assert!(joined.is_ok(), "and the sweep's look took no join of its");
+    assert!(carried.is_ok(), "{carried:?}");
+    drop(second);
 }

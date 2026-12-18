@@ -21,14 +21,14 @@
   host's name, in a word of its own, read as mycelium writes its file and never with a place
   of the file's own; and a repository's owner and name are held as the node holds each;
   and a to-do a session on another machine says in its presence is told beside the folder's,
-  laid and worded as one, only where it names the quest its session has loaded and among the
+  laid and worded as one, only where it names the hypha its session has loaded and among the
   first sixteen its presence says, the journal told once a run of a session saying more, by
   its address only where that has an address's shape, and of sixty-four sessions at most, 256
   listed in all, each session's first before any session's second and a key two say by the
   lower of its places, and the journal told once a run of more, each word of an item cut to
   the bound its harness says it in and a character a terminal is kept from then held as a
   control character is, one that says no title or one that draws nothing left out, and an id
-  or a quest that is no name naming nothing with the journal told once a run, a boot, a switch
+  or a hypha that is no name naming nothing with the journal told once a run, a boot, a switch
   or a sign-in it waits on judged as this machine gives it only where it says when it was
   raised and names this machine, as the node names the machine it says is here or, until it
   has, the machine of the first session here that names one, kept as they go, and a file, a
@@ -43,5 +43,9 @@
   node by its address and sent again by itself once refused, told no longer once a minute
   unsent with its record saying it is owed, sent no more once let go and those never sent
   before those refused, kept for a session that ended until it runs again, one said twice
-  heard from the session that still runs, and gone once unsaid
+  heard from the session that still runs, and gone once unsaid; and each to-do's record says
+  why it rose to wait on him while it does, a rising a surface says it noticed is spent, both
+  are kept through a start in a file of the daemon's, what a start alone makes of a to-do is
+  no rising, a watch opened before the first telling is answered only once the to-dos stand,
+  and the journal is told of each to-do of the folder's as it is listed and as it leaves
 ''

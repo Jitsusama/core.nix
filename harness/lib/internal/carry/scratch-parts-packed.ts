@@ -31,6 +31,14 @@
  * a part that can't be written) the one archive stands as it was
  * packed and its done file says why under `partsNot`.
  *
+ * One archive goes gzipped (scratch-gzipped.ts) on a third word,
+ * the harness's of the machine the session lands on that its
+ * arrival unzips one: the archive is gzipped beside itself where it
+ * was packed, the plain one taken away, and its done file names the
+ * gzipped file. Where it can't be gzipped the plain one goes as it
+ * was packed, which every machine lays. Parts go as they were
+ * written.
+ *
  * A file is read as one archive reads it, through no link and asked
  * where it lies, but a piece at a time, and its header says the size
  * it had when it was opened: one longer by the time it is read goes
@@ -55,6 +63,8 @@ import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import {
+	scratchAheadSaid,
+	scratchGzippedSaid,
 	scratchHiddenNamesSaid,
 	scratchPartsAwaitedSaid,
 	scratchPartsSaid,
@@ -67,12 +77,14 @@ import {
 	BOUNDS,
 	type Bounds,
 	BULK,
+	packedSaid,
 	type Stayed,
 	type StayedSaid,
-	saidOf,
+	type StayedWeighed,
 	WHY,
 } from "./scratch-goes.ts";
-import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
+import { blocksOf, type Going, saidAt, sizeOf } from "./scratch-going.ts";
+import { gzipFile, gzippedNameOf } from "./scratch-gzipped.ts";
 import {
 	liesAt,
 	packedBeside,
@@ -98,6 +110,25 @@ export interface Lays extends AlsoGoes {
 	 * scratch in parts; left out, or nothing, where it may not.
 	 */
 	readonly parts?: string | undefined;
+	/** Whether it unzips an archive that crossed gzipped. */
+	readonly gzipped?: boolean | undefined;
+	/**
+	 * The pass ahead its scratch follows, where one stands at the
+	 * machine it goes to and that machine places one
+	 * (scratch-ahead-packed.ts): the machine it leaves and the one it
+	 * goes to, by name, and the pass's number.
+	 */
+	readonly ahead?: AheadStands | undefined;
+}
+
+/** A pass ahead that stands at the machine a carry goes to. */
+export interface AheadStands {
+	/** The machine the carry leaves. */
+	readonly from: string;
+	/** The machine it goes to, where the pass stands. */
+	readonly to: string;
+	/** The number of the pass that stands there whole. */
+	readonly pass: number;
 }
 
 /** What of a carry the packing of its scratch reads. */
@@ -110,10 +141,12 @@ interface Leaving extends Lays {
 interface InOne extends ScratchPacked {
 	/** Why it went in no parts, where its carry might have packed some. */
 	readonly partsNot?: string;
+	/** Why it crossed plain, where the machine it leaves for unzips one. */
+	readonly gzippedNot?: string;
 }
 
 /** A done file's word of a scratch that went in parts. */
-interface InParts extends StayedSaid {
+interface InParts extends StayedSaid, StayedWeighed {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
@@ -126,7 +159,7 @@ interface Disk {
 }
 
 /** What the packing is held to; a test names its own. */
-interface Limits {
+export interface Limits {
 	/** The one archive's bounds. */
 	readonly one: Bounds;
 	/** The bounds a scratch that goes in parts is walked on. */
@@ -144,7 +177,7 @@ interface Limits {
  * a header can size (twelve octal digits, under 64 GiB), as many
  * entries as a walk weighs, and no bound on the bytes of all.
  */
-const WIDE: Bounds = {
+export const WIDE: Bounds = {
 	archiveBytes: Number.MAX_SAFE_INTEGER,
 	fileBytes: 8 ** 12 - 1,
 	entries: 500_000,
@@ -182,7 +215,8 @@ const PART_ENDS = ".tar";
 /** Why a file stays that ended before the size it was opened at. */
 const SHORTENED = "it was shortened while it was packed";
 
-const LIMITS: Limits = {
+/** What a carry's packing is held to. */
+export const LIMITS: Limits = {
 	one: BOUNDS,
 	wide: WIDE,
 	part: PART_BOUNDS,
@@ -198,16 +232,33 @@ const LIMITS: Limits = {
  * them once they land after its session started: a node sends them
  * behind the session, so a landing that reads its parts only as it
  * comes on would call each one missing. A hidden name below the
- * top: where that machine's own word says its arrival lays one. No
- * word stands in for another.
+ * top: where that machine's own word says its arrival lays one. Its
+ * one archive gzipped: where that word says its arrival unzips one.
+ * After a pass ahead: where its node's order numbers the pass that
+ * stands at that machine and the machine's own word says its
+ * arrival places one. No word stands in for another.
  */
 export function laysFor(going: GoingTo, machine: string): Lays {
 	const lays =
 		scratchPartsSaid(going.takes) && scratchPartsAwaitedSaid(going.takes);
+	const { to, ahead: pass } = going;
+	const places = pass !== undefined && scratchAheadSaid(going.takes);
 	return {
 		...(going.bulk === true && lays ? { parts: machine } : {}),
+		...(places ? { ahead: { from: machine, to, pass } } : {}),
 		...(scratchHiddenNamesSaid(going.takes) ? { hiddenGoes: true } : {}),
+		...(scratchGzippedSaid(going.takes) ? { gzipped: true } : {}),
 	};
+}
+
+/**
+ * Each name the archive of `session`'s scratch may stand under
+ * beside a done file: its own, and the one it crosses gzipped
+ * under. A carry that places either takes the other away.
+ */
+export function archivesOf(session: string): string[] {
+	const plain = scratchArchiveOf(session);
+	return [plain, gzippedNameOf(plain)];
 }
 
 /**
@@ -216,9 +267,47 @@ export function laysFor(going: GoingTo, machine: string): Lays {
  * `packedBeside`): in one archive, or, where something stayed for
  * its size and the carry may pack parts, whole in parts under the
  * scratch, with nothing to place. What its done file says of it, and
- * the archive's name where one is to be placed.
+ * the archive's name where one is to be placed: the name it crosses
+ * gzipped under, where the carry may gzip it. One that gzips no
+ * smaller, or whose gzipping fails, goes plain, and its done file
+ * says why under `gzippedNot`.
  */
 export async function packedWhole(
+	carrying: Leaving,
+	into: string,
+	trees: readonly [readonly string[], readonly string[]],
+	limits: Partial<Limits> = {},
+): Promise<
+	| { readonly said: InOne | InParts; readonly placed: readonly string[] }
+	| undefined
+> {
+	const packed = await packedPlain(carrying, into, trees, limits);
+	const [name] = packed?.placed ?? [];
+	if (packed === undefined || name === undefined || !carrying.gzipped) {
+		return packed;
+	}
+	const crosses = gzippedNameOf(name);
+	// It goes as it was packed: plain, which every machine lays.
+	const plain = async (gzippedNot: string) => {
+		await rm(join(into, crosses), { force: true }).catch(() => undefined);
+		return { ...packed, said: { ...packed.said, gzippedNot } };
+	};
+	try {
+		const wrote = await gzipFile(join(into, name), join(into, crosses));
+		// No smaller, it would cross no sooner and be unzipped for nothing.
+		if (wrote >= (await lstat(join(into, name))).size) {
+			return plain("it gzips no smaller");
+		}
+	} catch (error) {
+		return plain(`its gzipping failed: ${messageOf(error)}`);
+	}
+	// Unplaced, the plain one goes with the folder it was packed in.
+	await rm(join(into, name), { force: true }).catch(() => undefined);
+	return { said: { ...packed.said, file: crosses }, placed: [crosses] };
+}
+
+/** Packs as {@link packedWhole} does, every archive plain. */
+async function packedPlain(
 	carrying: Leaving,
 	into: string,
 	[went, left]: readonly [readonly string[], readonly string[]],
@@ -256,7 +345,7 @@ export async function packedWhole(
 		return { ...one, said: { ...one.said, partsNot: wrote } };
 	}
 	await rm(join(into, scratchArchiveOf(session)), { force: true });
-	return { said: { ...wrote, ...saidOf(plan.stayed) }, placed: [] };
+	return { said: { ...wrote, ...packedSaid(plan.stayed) }, placed: [] };
 }
 
 /**
@@ -290,7 +379,10 @@ function fitsOne(going: readonly Going[], bounds: Bounds): boolean {
  * or before the entry that would take it past its bytes, so a file
  * larger than a part lies alone in one.
  */
-function splitOf(going: readonly Going[], part: Limits["part"]): Going[][] {
+export function splitOf(
+	going: readonly Going[],
+	part: Limits["part"],
+): Going[][] {
 	const parts: Going[][] = [];
 	let bytes = END;
 	for (const one of going) {
@@ -317,7 +409,7 @@ function splitOf(going: readonly Going[], part: Limits["part"]): Going[][] {
  * its line, or a link where their folder is to lie. Makes the
  * folder where nothing refuses.
  */
-async function whyNoParts(
+export async function whyNoParts(
 	scratch: string,
 	machine: string,
 	split: readonly (readonly Going[])[],
@@ -354,11 +446,13 @@ async function diskAt(folder: string): Promise<Disk> {
 }
 
 /** Where a session's parts lie, and whose they are. */
-interface Names {
+export interface Names {
 	readonly folder: string;
 	readonly session: string;
 	/** The machine left, which the folder is named for. */
 	readonly machine: string;
+	/** The name of part `n`, where they are named as no carry's are. */
+	readonly part?: (n: number) => string;
 }
 
 /** Takes out each part of the session's own that lies in its folder. */
@@ -372,7 +466,7 @@ async function ownTakenOut({ folder, session }: Names): Promise<void> {
 }
 
 /** What was written of a scratch in parts. */
-interface Wrote {
+export interface Wrote {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
@@ -391,15 +485,18 @@ class Unwritten extends Error {}
 /**
  * Writes what `plan` says goes as the session's parts, an earlier
  * carry's taken out first, naming in `plan.stayed` each file that
- * can't be read or isn't what the walk found.
+ * can't be read or isn't what the walk found. Parts named as no
+ * carry's are, a pass ahead's, leave a carry's where they lie: a
+ * carry ordered while a pass still packs writes its own meanwhile,
+ * which its done file names.
  */
-async function written(
+export async function written(
 	names: Names,
 	plan: { readonly within: readonly Going[]; readonly stayed: Stayed[] },
 	scratch: string,
 	held: Limits,
 ): Promise<Wrote> {
-	await ownTakenOut(names);
+	if (names.part === undefined) await ownTakenOut(names);
 	const root = await realpath(scratch);
 	// By the disk's own name for it, which a part is asked of as it opens.
 	const folder = join(root, BULK, names.machine);
@@ -407,13 +504,14 @@ async function written(
 	let files = 0;
 	let bytes = 0;
 	for (const going of splitOf(plan.within, held.part)) {
-		const file = scratchPartOf(names.session, parts.length + 1);
+		const n = parts.length + 1;
+		const file = names.part?.(n) ?? scratchPartOf(names.session, n);
 		const part = await opened(join(folder, file));
 		try {
 			for (const one of going) {
 				const took = await added(part, one, root, held.wide);
 				if (typeof took === "string") {
-					plan.stayed.push({ path: saidAt(one), why: took });
+					plan.stayed.push({ path: saidAt(one), why: took, ...sizeOf(one) });
 				} else if (!one.folder) {
 					files += 1;
 					bytes += took;

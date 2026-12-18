@@ -16,6 +16,20 @@ The panels themselves are tracked by `lib/ui`'s panel registry,
 which is process-global, so this one handler closes the panels
 of every package carrying its own copy of the library.
 
+The approvals standing are kept just before they are closed
+(`lib/ui/panel/stood-at-end.ts`), so the record a cut-off
+session leaves says what its calls waited on whichever
+extension hears the end first, and forgotten as a session
+starts.
+
+A session's start also takes up what a panel left unanswered
+began in a process before it (`lib/guardian/unanswered.ts`): the
+session's file keeps it from the take-back until the person is
+seen, so a session started again on a new install refuses calls
+that need a yes as it did and says its mark again, under the
+start it had. It is read once the window is watched, since a
+start that could never see the person forgets it.
+
 ## The Hop Chord
 
 It also registers `Ctrl+Alt+N`, which walks the keyboard from

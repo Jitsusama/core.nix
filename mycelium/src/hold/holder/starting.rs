@@ -11,6 +11,15 @@ use super::super::{GONE_SAID, PARKED_SAID, REACHED_SAID, turn};
 use super::{Files, Holding, WINDOW_VARIABLES, Woke, agents, agents_proxy, began};
 use crate::hold;
 
+/// Why `folder` can't be entered, where that is why a program that was
+/// to start in it didn't, as the system's `error` of that start has it:
+/// only a failure of the kind the folder itself gives is laid to it.
+pub(super) fn entering(folder: &Path, error: &io::Error) -> Option<io::Error> {
+    // A folder is entered where what it holds can be looked up in it.
+    let entering = fs::metadata(folder.join(".")).err()?;
+    (entering.kind() == error.kind()).then_some(entering)
+}
+
 /// Why a program that was to start in `folder` didn't, by the system's
 /// `error`: where it is the folder that can't be entered, as a worker
 /// login's home can't by the account its node holds as, said as that,
@@ -18,16 +27,12 @@ use crate::hold;
 /// own words name neither. The folder is its asker's word, so it is
 /// said escaped and within quotes, in one line that ends in these
 /// words, and whoever reads it may stand on another machine or be
-/// starting a parked program again. Only a failure of the kind the
-/// folder itself gives is laid to it; any other is said as it was.
+/// starting a parked program again. Only a failure the folder gives
+/// is laid to it ([`entering`]); any other is said as it was.
 pub(super) fn not_started(folder: &Path, error: io::Error) -> io::Error {
-    // A folder is entered where what it holds can be looked up in it.
-    let Err(entering) = fs::metadata(folder.join(".")) else {
+    let Some(entering) = entering(folder, &error) else {
         return error;
     };
-    if entering.kind() != error.kind() {
-        return error;
-    }
     let folder = folder.display().to_string();
     io::Error::new(
         entering.kind(),
@@ -43,7 +48,9 @@ pub(super) fn not_started(folder: &Path, error: io::Error) -> io::Error {
 /// `through`, its holding's as they read for this start
 /// ([`hold::launcher::Launcher::through`]), told its wake, next-command
 /// and steers files, and whether nobody is sure to watch it, by what
-/// `woke` it if anything did.
+/// `woke` it if anything did. What `command` hands its session
+/// through `env` is set in the program's environment and named in no
+/// word it starts by ([`hold::hands`]).
 pub(super) fn starting(
     holding: &Holding<'_>,
     through: &[String],
@@ -55,7 +62,8 @@ pub(super) fn starting(
     // end in the person's login shell: a terminal's hold has none.
     let by_the_node = !holding.through.is_empty();
     let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
-    let words: Vec<&String> = through.iter().chain(command).collect();
+    let hands = hold::hands::apart(command);
+    let words: Vec<&String> = through.iter().chain(&hands.shown).collect();
     let Some((program, arguments)) = words.split_first() else {
         return Err(io::Error::other("there is nothing to start"));
     };
@@ -74,6 +82,8 @@ pub(super) fn starting(
     command
         .args(arguments)
         .envs(keeping_path(person, std::env::var("PATH").ok().as_deref()))
+        // After the person's, as `env` sets them over whatever it finds.
+        .envs(hands.handed.iter().map(|(name, value)| (name, value)))
         .env("MYCELIUM_REALM", holding.realm)
         .env(hold::HELD_SAID, holding.id)
         .env(hold::WAKE_SAID, &files.waking)

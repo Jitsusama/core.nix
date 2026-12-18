@@ -24,10 +24,18 @@
  * which a command can set itself. A fork of the keeper is judged, so a
  * command run in the keeper's subshell as builtins is seen.
  *
+ * A session its starter began with none, or began again with none, says
+ * that why beside it (fence-begun.ts): an agent's fresh start on the
+ * person's own machine is fenced by default, so each one that isn't
+ * shows whose word that was. It is judged as any other all the same.
+ *
  * A session running no command is judged by what its environment asks,
  * read through the stage's own rules (`fence-stage.ts`), with the fence
  * lifted as its pi lifts it from all but subagents (`fence-lifted.ts`),
- * and counted as claimed, not proven. A claim says what the next command would ask
+ * and counted as claimed, not proven. A host's conversation is judged
+ * by what its host's record says its own tools hold it to, never by the
+ * host's environment, which says nothing of any one of its sessions
+ * (`fence-census-hosted.ts`). A claim says what the next command would ask
  * for, never that the fence lays, so the census keeps when it last saw
  * each session's commands fenced, and a claimed session holds only when
  * that was within the last day. A process that leaves its command's
@@ -58,6 +66,8 @@ import { basename, join } from "node:path";
 import type { FenceKind, Presence } from "../../mesh/presence.ts";
 import { SANDBOX_NAMES, STRICT } from "../sandbox/sandbox.ts";
 import { KEEP_VARIABLE, KEEPING_STUB } from "../shell/kept.ts";
+import { begunAs } from "./fence-begun.ts";
+import { hostedAsks, idleHosted } from "./fence-census-hosted.ts";
 import {
 	childrenOf,
 	entriesOf,
@@ -71,10 +81,10 @@ import { FENCE_HIDDEN } from "./fence-hidden.ts";
 import { liftFence } from "./fence-lifted.ts";
 import {
 	askedSandbox,
-	everyoneJoinedAt,
 	inFirstStageUnder,
 	type LeftOut,
 	leftOutUnder,
+	startedSession,
 } from "./fence-stage.ts";
 import { sudoRelay } from "./fence-sudo.ts";
 
@@ -86,6 +96,17 @@ export interface CensusPlace {
 	readonly presences: readonly Presence[];
 	/** The fence's first stage's folder, as `fence-stage.ts` keeps it. */
 	readonly stage: string;
+	/**
+	 * Where each host keeps its record of its conversations
+	 * (`hostRegistryPath`); left out, no host's record is read, and its
+	 * idle conversations count unfenced.
+	 */
+	readonly hosts?: string;
+	/**
+	 * Where each start's beginning is listed (`fence-begun.ts`); left
+	 * out, no session is read as begun with none.
+	 */
+	readonly begun?: string;
 	/** Clock ticks per second, which a process's start is counted in. */
 	readonly ticksPerSecond: number;
 	/** The person's home folder, as every process names it. */
@@ -130,6 +151,8 @@ export interface CensusRow {
 	readonly why: string;
 	/** Its presence's claim, where the claim and its environment differ. */
 	readonly differs?: string;
+	/** Why its starter began it with no fence, and who that was, where one is listed. */
+	readonly none?: string;
 	/**
 	 * Why the fence's first stage leaves it out (`leftOutUnder`), or
 	 * nothing where the stage takes it or its environment asks a fence of
@@ -267,13 +290,6 @@ export function fenceCensus(place: CensusPlace): Census {
 			startingTicks: Number.isFinite(now)
 				? now - STARTING_SECONDS * place.ticksPerSecond
 				: undefined,
-			...(Number.isFinite(uptime) && running.startTicks !== undefined
-				? {
-						ownerStartedAt:
-							place.now -
-							(uptime - running.startTicks / place.ticksPerSecond) * 1000,
-					}
-				: {}),
 		});
 		if (row.judged === "proven") sightings[presence.session] = place.now;
 		rows.push(row);
@@ -308,29 +324,34 @@ interface Judging {
 	readonly place: CensusPlace;
 	/** A process begun after this many ticks since boot is still starting. */
 	readonly startingTicks?: number;
-	/** When the session's own process started, in ms, where it can be read. */
-	readonly ownerStartedAt?: number;
 }
 
 /** One session, judged by its commands, else by what it asks. */
 function judged(
 	presence: Presence,
 	owner: Process,
-	{ commands, children, place, startingTicks, ownerStartedAt }: Judging,
+	{ commands, children, place, startingTicks }: Judging,
 ): CensusRow {
+	// A host's conversation is read by its own record, and its host's
+	// environment never is: only a pi of its own shows what it asks.
+	const held = hostedAsks(presence, place);
 	const asks =
-		owner.env === undefined
+		held !== undefined || owner.env === undefined
 			? undefined
-			: askedOf(presence, owner.env, owner.argv, place, {
-					ownerStartedAt,
-					onTerminal: owner.tty !== undefined && owner.tty !== 0,
-				});
+			: askedOf(
+					owner.env,
+					owner.argv,
+					place,
+					owner.tty !== undefined && owner.tty !== 0,
+				);
+	const outside = held === undefined ? asks?.outside : held.outside;
 	const said = {
 		session: presence.session,
 		...(presence.addresses[0] ? { address: presence.addresses[0] } : {}),
 		...(presence.quest ? { quest: presence.quest } : {}),
 		...(presence.title ? { title: presence.title } : {}),
-		...(asks?.outside === undefined ? {} : { outside: asks.outside }),
+		...(outside === undefined ? {} : { outside }),
+		...noneOf(presence.session, place),
 		pid: owner.pid,
 		command: owner.name,
 	};
@@ -339,9 +360,14 @@ function judged(
 		.filter((end) => oldEnough(end, startingTicks));
 	// Only a session that asks the fence by name, on a machine where the
 	// road stands, has one for sudo: anywhere else its relay is a
-	// command like any other.
+	// command like any other. A host's record names the fence only for
+	// a conversation whose shell drew it.
+	const byName =
+		held === undefined
+			? asks?.kind === "fence" && !asks.unnamed
+			: held.recorded === "fence";
 	const road =
-		place.sudoAllowed === true && asks?.kind === "fence" && !asks.unnamed
+		place.sudoAllowed === true && byName
 			? new Set(commands.flatMap((command) => onSudosRoad(command, children)))
 			: new Set<number>();
 	const ends = running.filter((end) => !road.has(end.pid));
@@ -367,6 +393,9 @@ function judged(
 		};
 	}
 	const claim = presence.fence ?? "none";
+	if (held !== undefined) {
+		return { ...said, ...idleHosted(claim, held.recorded) };
+	}
 	if (asks === undefined) {
 		return {
 			...said,
@@ -375,12 +404,10 @@ function judged(
 		};
 	}
 	const { env, kind, lifted } = asks;
-	const hosted = presence.owner?.host !== undefined;
 	const differs =
 		claim === kind
 			? {}
 			: { differs: `its presence says ${claim}, its environment asks ${kind}` };
-	const where = hosted ? "its host's environment" : "its environment";
 	// An idle session whose next command would run as it is counts as
 	// unfenced: what copy guards against is that next command.
 	if (kind === "none") {
@@ -393,15 +420,23 @@ function judged(
 			...said,
 			...differs,
 			judged: "unfenced",
-			why: `${where} runs commands as they are${off}`,
+			why: `its environment runs commands as they are${off}`,
 		};
 	}
 	return {
 		...said,
 		...differs,
 		judged: "claimed",
-		why: `no command running; ${where} asks ${kind}`,
+		why: `no command running; its environment asks ${kind}`,
 	};
+}
+
+/** The why `session`'s starter began it with none by, where one is listed. */
+function noneOf(session: string, place: CensusPlace): { none?: string } {
+	const begun =
+		place.begun === undefined ? undefined : begunAs(session, place.begun);
+	if (begun?.fence !== "none") return {};
+	return { none: begun.by ? `${begun.why} (${begun.by})` : begun.why };
 }
 
 /** What a session's environment asks, read as its pi reads it. */
@@ -423,45 +458,34 @@ interface Asks {
 	readonly outside?: LeftOut;
 }
 
-/** What `presence`'s environment `started`, as its pi started, asks. */
+/**
+ * What the environment `started` of a pi of its own, as it started,
+ * asks. No host holds it, whatever PI_HOST_KEY its process inherited.
+ */
 function askedOf(
-	presence: Presence,
 	started: NodeJS.ProcessEnv,
 	argv: readonly string[],
 	place: CensusPlace,
-	{
-		ownerStartedAt,
-		onTerminal,
-	}: { ownerStartedAt: number | undefined; onTerminal: boolean },
+	onTerminal: boolean,
 ): Asks {
-	// A host's conversations share its environment, so each is named by
-	// its presence. A pi of its own read its stage under the session its
-	// own environment and arguments name, never one it resumed later
-	// (fence-stage.ts), so its environment is read as it stands.
-	const host = presence.owner?.host;
-	const env: NodeJS.ProcessEnv =
-		host === undefined
-			? { ...started }
-			: { ...started, PI_SESSION_ID: presence.session };
-	// The host a conversation runs in is the one its presence names, never
-	// a PI_HOST_KEY its process inherited. A host reads the stage as its
-	// conversations start, so one started before everyone joined, or whose
-	// start can't be read, is counted outside the fence: a census that
-	// can't tell calls a session unfenced rather than fenced. The stage
-	// still takes it, so it is judged, not left out.
-	const joined = everyoneJoinedAt(place.stage);
-	const startedIn =
-		joined !== undefined &&
-		ownerStartedAt !== undefined &&
-		ownerStartedAt > joined
-			? host
-			: undefined;
+	// It read its stage under the session its own environment and
+	// arguments name, never one it resumed later (fence-stage.ts), so
+	// its environment is read as it stands.
+	const env: NodeJS.ProcessEnv = { ...started };
 	// /proc shows the environment the pi started with, before it lifted
 	// the fence from itself (fence-lifted.ts), so the census lifts it too.
-	const lifted = liftFence(env);
-	const outside = leftOutUnder(env, argv, place.stage, host, onTerminal);
+	// A session listed as begun with none lifts a declared fence too.
+	const lifted = liftFence(
+		env,
+		undefined,
+		undefined,
+		(each) =>
+			place.begun !== undefined &&
+			begunAs(startedSession(each, argv), place.begun)?.fence === "none",
+	);
+	const outside = leftOutUnder(env, argv, place.stage, undefined, onTerminal);
 	const { name: asked, note } = askedSandbox(env, SANDBOX_NAMES, (each) =>
-		inFirstStageUnder(each, argv, place.stage, startedIn),
+		inFirstStageUnder(each, argv, place.stage, undefined),
 	);
 	const kind: FenceKind =
 		asked === STRICT ? "strict" : asked === undefined ? "none" : "fence";

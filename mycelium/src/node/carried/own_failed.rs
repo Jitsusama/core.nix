@@ -23,6 +23,9 @@ pub(in crate::node) struct OwnFailed {
     /// From when each the limits paced again is asked its start, as
     /// they said at its last refusal.
     paced: HashMap<String, jiff::Timestamp>,
+    /// Those this run kept as failed that a run before it told and
+    /// kept no end of.
+    unended: HashSet<String>,
 }
 
 impl OwnFailed {
@@ -55,6 +58,17 @@ impl OwnFailed {
             self.paced.remove(id);
         }
         past
+    }
+
+    /// Holds that this run kept `id` as failed, a carry a run before
+    /// it told and kept no end of.
+    pub(super) fn end(&mut self, id: &str) {
+        self.unended.insert(id.to_owned());
+    }
+
+    /// Whether this run kept `id` as failed so.
+    pub(super) fn ended(&self, id: &str) -> bool {
+        self.unended.contains(id)
     }
 
     /// How many are this run's own: what a case reads to see whether

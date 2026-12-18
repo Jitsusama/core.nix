@@ -94,6 +94,8 @@ export type HomePostRefusal =
 	| "again"
 	/** This road's approval of the pull stands. */
 	| "approved"
+	/** What that machine read of the person's say was too old to post by. */
+	| "old"
 	/** That machine was posting for others each time it was asked. */
 	| "busy"
 	/** The node began no post: home not reached, or no such act taken. */
@@ -188,6 +190,12 @@ function refused(page: string, ran: Ran, asks: number): HomePostRefused {
 			`The person's own machine posted nothing on ${page}: "${line}". ${none} An approval stays as it was given until the person is asked to review again, so leave it standing. Where the author must hear something of the new commits, set the verdict to comment and publish.`,
 		);
 	}
+	if (ran.code === ENDS.old) {
+		return new HomePostRefused(
+			"old",
+			`The person's own machine posted nothing on ${page}: "${line}". ${none} It reads what the person bid of a post before it reads the host, and posts by no read more than a few seconds old, since they may have declined since. Publish again: each ask has that machine read the person's say anew, and the draft is kept. Where it ends so again, that machine reads the host slower than it lets a read stand: ${TO_THE_STEWARD}`,
+		);
+	}
 	if (ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN)) {
 		return new HomePostRefused(
 			"busy",
@@ -226,10 +234,18 @@ export function postingHome(road: HomeRoad): PostsHome {
 		}
 		const words = ["act", HOME_ACT, "--on", home, "--input", "--", page];
 		const input = draftWritten(draft);
-		for (let asks = 1; ; asks++) {
+		let old = false;
+		for (let asks = 0; ; ) {
 			const ran = await road.acts(words, signal, input);
 			const posted = ran.code === 0 ? postedFrom(ran.stdout) : undefined;
 			if (posted !== undefined) return posted;
+			// That machine reads the person's say anew at each ask, so one
+			// read too old to post by is asked once more, at once.
+			if (ran.code === ENDS.old && !old) {
+				old = true;
+				continue;
+			}
+			asks += 1;
 			const busy = ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN);
 			if (!busy || asks >= ASKS_MOST) throw refused(page, ran, asks);
 			await pause(ASK_AGAIN_MS, signal);

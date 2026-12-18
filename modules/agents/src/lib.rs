@@ -50,6 +50,7 @@
 //! - `windows`: which kitty pane and window each session here is in.
 //! - `cells`: which live session each cell is now, for a look to go to.
 //! - `arrangement`: where each session's window sat, kept to put it back.
+//! - `arranged_from`: what that is kept from, so it's kept only as it moves.
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
@@ -62,6 +63,8 @@
 //!   its field, those still waiting in its inbox among them.
 //! - `carried`: what of core's, the harness's and mycelium's merges the
 //!   running system carries.
+//! - `back_to_try`: which landings came back to To Try once held off it,
+//!   each said once in the journal.
 //! - `kept_titles`: the title of a quest kept home, read from its README
 //!   here.
 //! - `realm`: the realm as one making reads it, each cell judged once.
@@ -72,7 +75,8 @@
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
-//! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
+//! - `cell_spend`: what one cell spent, the watch's word or its own floor, for its page and row.
+//! - `day_figures`: a cell's own, its runs and a turn, as the watch's book of today keeps them.
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
@@ -87,6 +91,7 @@
 //! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
 //! - `spend_book`: spend-watch's books as a sum reads them, and whom they name a cell by.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
+//! - `kinds`: the kinds of record a watch may name, which the daemon is known by.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
 //! - `spoken`: the launcher's words for the places below, by a thing's id.
@@ -108,7 +113,8 @@
 //! - `causes`: why Health can't say Spec or Asked For, for its drawer.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
-//! - `delivered`: what a cell's own quest delivered, on its page.
+//! - `delivered`: what a cell's own quest delivered, and the hyphae under it, on
+//!   its page.
 //! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
 //! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
@@ -121,9 +127,11 @@ pub mod acts;
 pub mod address;
 pub mod answered;
 pub mod approval;
+pub mod arranged_from;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
+pub mod back_to_try;
 pub mod beside;
 pub mod by_page;
 pub mod carried;
@@ -143,6 +151,7 @@ pub mod closed;
 pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
+pub mod day_figures;
 pub mod delivered;
 pub mod desk;
 pub mod drawer;
@@ -160,10 +169,12 @@ pub mod inputs;
 pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
+pub mod kinds;
 pub mod landed;
 pub mod last_spoke;
 pub mod lens;
 pub mod machine_page;
+pub mod machine_uses;
 pub mod machines_place;
 pub mod makings;
 pub mod measured;

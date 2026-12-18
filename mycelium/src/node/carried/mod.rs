@@ -13,6 +13,9 @@
 //!   beside it, owed the machine that made it past its day: which
 //!   that machine heard, and those laid apart for the end that tells
 //!   it, until it has heard them and a day after.
+//! - `timed.rs`: what a made machine's node tells of how long a
+//!   carry of its own took, once it has ended: the line its timings
+//!   keep of it, bounded.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -27,6 +30,8 @@
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
 //!   and told by the node started again.
+//! - `unended.rs`: a carry a stopped run of the node told and kept
+//!   no end of, kept as failed by the node started again.
 //! - `own_failed.rs`: the failed carries a run of the node holds in
 //!   memory: its own to tell of, and the minute of each the limits
 //!   paced again.
@@ -46,7 +51,7 @@
 //! - `told_beside.rs`: a carry a worker this node made told it of,
 //!   made to a worker beside it: the session on its quest the node
 //!   gives the worker it went to, each minute, by the marks.
-//! - `gave_beside.rs`: a quest a sprout of this node's gave the
+//! - `gave_beside.rs`: a hypha a sprout of this node's gave the
 //!   worker beside it, kept and told as a carry that left for it.
 //! - `sworn_beside.rs`: the same gift by the line a worker swore of
 //!   its carry, told by the worker it went to, where the one that
@@ -82,9 +87,11 @@ mod settle_asked;
 mod shared_from;
 mod stopped;
 mod sworn_beside;
+mod timed;
 pub(super) mod together;
 mod told;
 mod told_beside;
+mod unended;
 mod whys;
 
 /// What the node's one answer says of two asks answered elsewhere.

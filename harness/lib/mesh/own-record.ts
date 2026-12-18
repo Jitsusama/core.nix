@@ -201,6 +201,23 @@ function reachOf(
 }
 
 /**
+ * How far every landing of `quest` came against what `reach` keeps of
+ * the person's machines, by kind, as the record of what it proposed in
+ * `dir` keeps them: the count a window says beside how many are on
+ * trunk, so it is bounded by no mission's time. Every landing is not
+ * known where the record can't be read or no machine's point is kept.
+ */
+export function ownReach(
+	dir: string,
+	quest: string,
+	reach: ReachKept,
+): OwnReading["landed"] {
+	const changes = changesOf(dir, quest);
+	const machines = machinesKept(reach, trunksOf(changes));
+	return reachOf(changes, machines, undefined).landed;
+}
+
+/**
  * The trunk of each repository `quest` has a landing on, once each, as
  * the record of what it proposed in `dir` keeps them: what a host is
  * asked of a machine's build about (looks/trunk-held.ts). None where

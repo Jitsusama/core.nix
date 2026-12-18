@@ -339,6 +339,78 @@ def puppy_in_sight(said: str) -> bool:
     return step.get("play") == "puppy" and step.get("beat") in PUPPY[1:-1]
 
 
+def visiting(said: str) -> bool:
+    """Say whether a place is a step of the puppy's visit."""
+    return (playing(placed(said)) or {}).get("play") == "puppy"
+
+
+def came_in_sight(said: list[str]) -> bool | None:
+    """Say whether the lines since an ask show the puppy by the cat in sight, or None till they can.
+
+    False is a visit told as played with no step of it said in sight. Only a tell after the
+    visit's first step counts, since the play the ask's key ended can tell after the ask.
+    """
+    visit = [
+        (at, line[len(SITS) :])
+        for at, line in enumerate(said)
+        if line.startswith(SITS) and visiting(line[len(SITS) :])
+    ]
+    if any(puppy_in_sight(step) for _, step in visit):
+        return True
+    told = bool(visit) and any(line.startswith(PLAYED) for line in said[visit[0][0] :])
+    return False if told else None
+
+
+def test_a_visit_told_with_no_step_in_sight_is_known_from_one_yet_to_come() -> None:
+    """A visit drawn in one frame says its first beat alone, and is told from one still coming.
+
+    The wait on a visit in sight runs only on a real shell, so how it reads the lines is held
+    here on lines of its own.
+    """
+
+    def step(beat: str | None) -> str:
+        walk = {"beats": PUPPY, "beat": beat, "play": "puppy"} if beat else None
+        return f"{SITS}winit {json.dumps({'x': 933, 'walk': walk})} over {{}}"
+
+    told = f"{PLAYED}winit {json.dumps({'frames': 1, 'passed': PUPPY})}"
+    # The play the ask's key ended tells before the visit comes.
+    assert came_in_sight([step(None), told]) is None
+    assert came_in_sight([step(None), told, step("waits")]) is None
+    assert came_in_sight([step("waits"), told, step(None)]) is False
+    assert came_in_sight([step("watches"), told]) is False
+    assert came_in_sight([step("waits"), step("hops"), told]) is True
+
+
+def visited_in_sight(shell: Shell) -> int:
+    """Leave the keys and ask for a visit till the puppy stands by the cat in sight; its mark.
+
+    A stalled screen can draw a whole visit in one frame, which says its first beat alone: on
+    a builder at load 24 a visit of 22 s was, and the case waiting on a beat in sight waited
+    its 45 s out (2026-12-18). Such a visit left nothing he could see to cut, so it's asked
+    for again, as a thin play is, and a screen that drew none of them in sight fails as that.
+    """
+    for left in reversed(range(TRIED)):
+        asked = leaves_then_asks(shell, "puppy")
+        deadline = time.monotonic() + VISITS.total_seconds()
+        while (seen := came_in_sight(said := shell.said_since(asked)[0])) is None:
+            assert time.monotonic() < deadline, (
+                f"no visit came in sight nor ended in {VISITS}; what the cat did since the ask:"
+                f"\n{story(said)}\n{shell.tail()}"
+            )
+            time.sleep(POLL)
+        if seen:
+            return asked
+        if left:
+            warnings.warn(
+                f"the screen drew no step of a visit in sight, so it's asked for again: {said[-1]}",
+                stacklevel=1,
+            )
+    pytest.fail(
+        f"the screen drew no step of a visit with the puppy in sight in each of {TRIED} visits:"
+        f"\n{shell.tail()}"
+    )
+
+
 def in_order(seen: list[str], beats: list[str]) -> bool:
     """Say whether the beats seen, each once however many frames it held, come in order."""
     at = 0
@@ -831,14 +903,9 @@ def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
     asking niri for every tile (#6573's council, 2026-11-25).
     """
     sat, seat = sitting_over(shell, "a column a visit is cut short over")
-    asked = since = leaves_then_asks(shell, "puppy")
-
-    def visiting(said: str) -> bool:
-        return (playing(placed(said)) or {}).get("play") == "puppy"
-
     # Pressed once the puppy stands by the cat in plain sight, so it ends a visit he can see,
     # not one still behind the room's edge, where the puppy is drawn nowhere either way.
-    reported_since_ask(shell, puppy_in_sight, since, VISITS)
+    asked = visited_in_sight(shell)
     since = shell.mark()
     shell.send_key("F24")
     # How soon is a promise for a measure, not this gate (tests/README.md).
@@ -909,31 +976,43 @@ def side_by_side(
     second, _ = sitting_over(shell, titles[1])
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {first['id']}")
+    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
+    # A column opened before the one beside it took its half can scroll the strip, and niri's
+    # list of windows is refreshed with its loop, so where both rest is read till both are
+    # wholly on the screen.
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while True:
+        before, beside = layout_now(shell, first), layout_now(shell, second)
+        left, width = before["tile_pos_in_workspace_view"][0], before["tile_size"][0]
+        other, wide = beside["tile_pos_in_workspace_view"][0], beside["tile_size"][0]
+        if left >= 0 and other + wide <= across:
+            break
+        assert time.monotonic() < deadline, (
+            f"niri never laid both columns out on a screen {across} wide, the first at {left},"
+            f" the second at {other}, {wide} wide: the case's own"
+        )
+        time.sleep(POLL)
     seats: list[Json] = []
 
     def sits(said: str) -> bool:
         at = placed(said)
         if at is None or at.get("window") != first["id"] or walking(at):
             return False
+        # Only over its column where niri rests it: a loaded shell said its seat before it
+        # heard the strip scroll back, a screen's width to the left at -311, and the column's
+        # move was then judged from a seat the cat never kept (2026-12-18).
+        if not left <= at["x"] < left + width:
+            return False
         seats.append(at)
         return True
 
     shell.reported(SITS, sits, since)
-    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
-    before, beside = layout_now(shell, first), layout_now(shell, second)
-    left, width = before["tile_pos_in_workspace_view"][0], before["tile_size"][0]
-    other, wide = beside["tile_pos_in_workspace_view"][0], beside["tile_size"][0]
     column = before["pos_in_scrolling_layout"][0]
     assert beside["pos_in_scrolling_layout"][0] == column + 1, (
         f"niri put the second column at {beside['pos_in_scrolling_layout']}, not right of the"
         f" first at {before['pos_in_scrolling_layout']}: the case's own"
     )
     assert abs(wide - width) < 1, f"niri made the columns {width} and {wide} wide: the case's own"
-    assert left >= 0, f"niri laid the first column out off the screen at {left}: the case's own"
-    assert other + wide <= across, (
-        f"niri laid the second column out at {other}, {wide} wide, past a screen {across} wide:"
-        " the case's own"
-    )
     return first, second, seats[-1], before
 
 
@@ -963,8 +1042,7 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     the move scrolls the strip: only the column's move carries the cat's window.
     """
     first, second, seat, before = side_by_side(shell)
-    since = leaves_then_asks(shell, "puppy")
-    reported_since_ask(shell, puppy_in_sight, since, VISITS)
+    visited_in_sight(shell)
     # The keys must have moved the column before they rest on it, or the cat walks there, so the
     # rest is held: the case waits on niri's move and the cat's ride, never on time.
     with launcher_on_niri.cat_rests_held(shell):

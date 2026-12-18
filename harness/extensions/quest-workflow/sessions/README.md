@@ -28,6 +28,32 @@ of every session is here.
   room goes at that session's end for good and at the settle of its
   carry, as this machine reads itself for either
   (`lib/internal/room/lane-goes.ts` has the rule).
+- `lanes-swept.ts`: the machine's sweep over those folders, as this
+  machine reads itself for it: which sessions its records name for
+  each, how the node says each stands, who stands in one, and the
+  take of an ended session's (`lib/internal/room/lanes-pass.ts` has
+  the rule). A pass that takes holds a lock, so two never run at
+  once; a folder a mount lies in stays. One that holds more than a
+  capture keeps is set aside whole with a note and goes after seven
+  quiet days its machine's passes counted, unless a repository in it
+  holds work no remote has (`lib/internal/room/lane-aside.ts`); a
+  living session
+  gets it back, under the same lock, by the sweeper's
+  `--session-folders-back=NAME`, and is read from then on as a
+  session of that folder. `scripts/pi-sweep.ts` runs it.
+- `lanes-node.ts`: how the nodes are asked for that sweep, and the
+  bar their word is held to before it lets a folder go: the system's
+  own reader, sockets the tree sweep's check passes, and an end
+  counted only by the rules its node noted it by. It asks every
+  worker socket the machine laid and tells the reader each one's
+  realm where the environment names none, as a timer's run does
+  (`lib/mesh/nodes-asked.ts`).
+- `asker-at-birth.ts`: who a hypha says asked for it as it is made:
+  the person where the run that makes it is on a line of theirs,
+  else the hypha its session is on, whose work it then is and whose
+  session closes it on its own word; in a session on no hypha, the
+  person where a line of theirs stands in its log, else the cell
+  below.
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
@@ -39,10 +65,20 @@ of every session is here.
   the logs of the sessions its record lists, without the lines
   that only answered what a session asked them, which its Journey
   names as it closes.
+- `says-at-close.ts`: what a hypha's record says of whose it is as
+  it closes: one that names the person is read again by the log of
+  the session that made it, and closes as the work of the hypha
+  that session was on where it was made in a run no line of theirs
+  began, which its Journey then says.
+- `own-line-word.ts`: a session says its own word of the lines the
+  person typed in it (never, answered, unanswered) beside the README
+  of each hypha that lists it, as the word changes: what a close on
+  a machine that lacks its log reads in the log's place.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
   is read as the person's, and what a hypha that stays open with
   no row is told: one nobody is named for, and one they may have
-  written in a session of whose log this machine can't read.
+  written in a session of whose log this machine can't read, with
+  the machines that list that session, to ask the close on.
 - `held-by-id.ts`: a hypha closed by id, from a session that doesn't
   have it loaded, is held for their word as a close by its own
   session is, and not closed where another session holds its row.
@@ -52,9 +88,9 @@ of every session is here.
 - `answered-in-log.ts`: on a session with no window, a plain yes or
   no of theirs in its log answers the row that holds a close, where
   the session says they answered with `answered`.
-- `put-down.ts`: a session that puts a hypha down lowers the row it
-  raised for its close, and keeps their answer where they left it
-  open.
+- `put-down.ts`: a session that puts a hypha down is recorded on
+  none, lowers the row it raised for its close, and keeps their
+  answer where they left it open.
 - `split-at-birth.ts`: the cell the first hypha a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's
@@ -68,6 +104,9 @@ of every session is here.
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the hypha a session's start named, kept once for
   the life of its pi, which a spawn from inside a sandbox is held to.
+  As the start is read it moves how that start was begun, fenced by
+  default or with none, from the hypha's listing to the session's
+  own (`lib/internal/fence/fence-begun.ts`).
 - `living-hyphae.ts`: when each live hypha last had a living session
   on this machine, by every realm's records, and so which of them
   somebody still works on: the one reading the two rules below and
@@ -85,6 +124,40 @@ of every session is here.
   sealed it, for that look where a node says home ended one a worker
   machine still holds open: its status, and its Journey naming the
   scratch and trees that still stand here. It removes nothing.
+- `one-at-the-tip.ts`: `extend` and `inoculate` refuse to put a
+  second live session at a hypha's tip, read from its records and
+  from the cells present on the mesh, and say how a piece of its
+  work is started: a ramus, which from a room `mesh_sprout`
+  germinates by the piece's title. Where the session at the tip is
+  on another machine, the refusal names that machine and says to
+  ask again.
+- `ramus-asked.ts`: the ramus `mesh_sprout` asks for over the bus
+  for a piece it is given a title for: a live one of that title
+  under the session's hypha, else one germinated as the tool's own
+  `germinate` makes it; and a ramus it germinated so regressed
+  where no lane began for it and no session was recorded on it,
+  with no row raised for the person's word.
+- `at-the-tip.ts`: who is live at a hypha's tip, the one judge of
+  it: a record that reads live here, or a cell whose presence says
+  the hypha and whose machine or node says it is there. It loads no
+  pi and no verb, so the launcher's start reads a tip as a session
+  does (`../starts/hypha-holder.ts`).
+- How a retract frees a tip: `hypha retract` says the session left
+  in three records, each read by something. The hypha's own list
+  says the session detached (`../verbs/lifecycle.ts`), so its entry
+  there reads live no longer though its process runs. The session's
+  own record is moved off the hypha (`put-down.ts`), and the mesh
+  says a presence's hypha from that record, so its presence says
+  none: on its own machine at once, on another once that machine's
+  node has brought the presence, and a refusal read before then
+  names that machine and says to ask again. The session's log says
+  the hypha it left, so its later starts leave it down, though it
+  stands in the hypha's folder, until it extends the hypha again or
+  is inoculated for it. `at-the-tip.ts` then counts the session for
+  nothing. A session that detaches itself is recorded so too; one
+  whose hypha is sealed keeps its own record.
+- `presences-here.ts`: every presence this machine holds, listed
+  with no pi loaded, for that judge and for `../window-place.ts`.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its hypha left as it ended.
 - `left-close.ts`: what a close the person left is told, and the

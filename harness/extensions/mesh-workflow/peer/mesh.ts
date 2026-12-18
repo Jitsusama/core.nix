@@ -43,8 +43,10 @@ import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { createPresences } from "../../../lib/mesh/presence.ts";
+import type { QuietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
+import { isStopped } from "../../../lib/mesh/stop.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import type { WorkerLink } from "../../../lib/mesh/worker-link.ts";
@@ -103,6 +105,19 @@ export const LEFT_MS = FYI_MS;
 
 /** Why a stopped peer's message is a glance, whatever it was. */
 export const STOPPED = "from a peer this one stopped";
+
+/**
+ * Whether this peer has stopped whoever sent `message`, reading only
+ * the presence a stop of its own names, and none where it set no stop.
+ */
+export function hasStopped(
+	m: Pick<MeshState, "peer" | "presences">,
+	message: Pick<Message, "from">,
+): boolean {
+	return isStopped(message, m.peer?.stops ?? [], (session) =>
+		m.presences.of(session),
+	);
+}
 
 /** Where the mesh and the quest records live; the defaults are the machine's. */
 export interface MeshPaths extends QuestRecords {
@@ -309,6 +324,12 @@ export interface MeshState {
 	steering: Steering | undefined;
 	/** Where the steer inboxes are, once the mesh says. */
 	steerRoot: string | undefined;
+	/**
+	 * The steer inboxes this session remembers as holding nothing, for
+	 * its minute's look at parked peers' (lib/mesh/quiet-inboxes.ts);
+	 * none where it watches no steer inbox, or in a mesh made in part.
+	 */
+	readonly inboxes?: QuietInboxes;
 	/** The last restart in place asked of this session, if any. */
 	restartAsked: RestartAsk | undefined;
 	/**

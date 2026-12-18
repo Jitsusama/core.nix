@@ -98,15 +98,32 @@
  * holds it too. Only a heap that has nearly run out restarts anyway,
  * since the host would soon die mid-call regardless. A held restart
  * looks again each minute, never each second, as a probe takes seconds.
+ * A probe may hold only a restart onto other code, as one that says
+ * someone is at the machine does: it is not asked once the heap is past
+ * half, since a held restart past three-fifths keeps the host drained,
+ * and a person sits at a machine for hours where a call ends.
  *
  * The look and systemd's stop are not one step: something the person
  * starts between them, in the moment systemctl takes, is parked or ended
  * with the host as a logout would, and its conversation resumes after.
  *
- * Long because the install, the heap, its drain and the person's quiet
- * are each a reason to restart that the same one look weighs against
- * the same holds (turns, background work, screens, calls): split by
- * reason, each would decide alone what the others must let pass.
+ * A restart onto other host code also waits for a host that goes first,
+ * where the host is given one: the attended host for its realm's
+ * background host (came-back.ts). On 18 December both of a realm's
+ * hosts restarted onto a swapped harness in the same minutes, so the
+ * swap's reading of them could turn the install back only once the
+ * host the person watches had moved too. It is asked only where the
+ * install's move is why the host differs, never of a new unit alone,
+ * and not once the heap is past half: the host that goes first may be
+ * hours in coming back, or never come, and a restart held past
+ * three-fifths keeps this host drained. A held restart looks again
+ * each minute and says once what it asked and read, then each hour.
+ *
+ * Long because the install, the heap, its drain, the person's quiet
+ * and the host that goes first are each a reason to restart or to wait
+ * that the same one look weighs against the same holds (turns,
+ * background work, screens, calls): split by reason, each would decide
+ * alone what the others must let pass.
  */
 
 import {
@@ -115,7 +132,11 @@ import {
 	PerformanceObserver,
 } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
-import { quietFrom, RESTART_WAITS_ON_VARIABLE } from "./quiet.ts";
+import {
+	type AskedRestart,
+	quietFrom,
+	RESTART_WAITS_ON_VARIABLE,
+} from "./quiet.ts";
 import { hostRoot } from "./rollout.ts";
 import type { ServingHost } from "./serve.ts";
 import {
@@ -294,15 +315,24 @@ export interface RestartFacts {
 	draining?(): boolean | undefined;
 	/**
 	 * Why the person can't take a restart now, such as "a call is on", or
-	 * nothing when they can. A throw means it can't tell, which holds it.
+	 * nothing when they can, told whether the heap asks for the restart,
+	 * which some reasons don't hold. A throw means it can't tell, which
+	 * holds it.
 	 */
-	quiet?(): Promise<string | undefined>;
+	quiet?(restart: AskedRestart): Promise<string | undefined>;
 	/**
 	 * Whether the restart is past its ceiling and waits for a gap, so a
 	 * drain for it holds wakes no longer: said at each look that waits
 	 * for one, and not as the restart is asked or while the host stops.
 	 */
 	waitsForGap?(waiting: boolean): void;
+	/**
+	 * Why a restart onto other code must wait for a host that goes first,
+	 * such as "the background host has not yet come back on the new host
+	 * code", or nothing when it need not. Not asked of a restart the heap
+	 * asks for. A throw means it can't tell, which holds it.
+	 */
+	goesAfter?(): Promise<string | undefined>;
 	/**
 	 * Whether the host has begun stopping. Its parked conversations look
 	 * settled, but they parked mid-turn: on 13 November a stop for a throw
@@ -389,6 +419,9 @@ export function restartWhenSettled(
 	// Why a restart was last said to be held for the person, and when.
 	let saidQuiet: string | undefined;
 	let saidQuietAt: number | undefined;
+	// What the host that goes first was last said to hold a restart for, and when.
+	let saidAfter: string | undefined;
+	let saidAfterAt: number | undefined;
 	// Whether it last said it waits for a gap, so a minute's look says it no longer does.
 	let waiting = false;
 	let cancel = after(options.firstLookMs ?? FIRST_LOOK_MS, () => void look());
@@ -549,9 +582,11 @@ export function restartWhenSettled(
 	async function heldForThePerson(under: RestartRule): Promise<boolean> {
 		if (facts.quiet === undefined) return false;
 		if (under.rule === "heap" && under.pressure === "urgent") return false;
+		// Past half, the heap asks for it whatever else differs.
+		const heap = under.rule === "heap" || facts.heapRestarts?.() === true;
 		let why: string | undefined;
 		try {
-			why = await facts.quiet();
+			why = await facts.quiet({ heap });
 		} catch (error) {
 			why = `it can't tell whether a call is on or a meeting is near: ${String(error)}`;
 		}
@@ -567,6 +602,30 @@ export function restartWhenSettled(
 		}
 		saidQuiet = why;
 		if (why === undefined) saidQuietAt = undefined;
+		return why !== undefined;
+	}
+
+	// Whether a host that goes first holds a restart onto other code, said
+	// once for each thing it read and again each hour. The heap's restart
+	// waits for no other host: held past three-fifths it would keep this
+	// host drained for as long as the other took, which may be for good.
+	async function heldForAHostBefore(under: RestartRule): Promise<boolean> {
+		if (facts.goesAfter === undefined) return false;
+		if (under.rule === "heap" || facts.heapRestarts?.() === true) return false;
+		const why = await facts
+			.goesAfter()
+			.catch(
+				(error: unknown) =>
+					`it can't tell whether the host that goes first has come back on the new host code: ${String(error)}`,
+			);
+		const now = facts.now();
+		const due = saidAfterAt === undefined || now - saidAfterAt >= HELD_SAY_MS;
+		if (why !== undefined && (why !== saidAfter || due)) {
+			facts.report(`Restart held while ${why}`);
+			saidAfterAt = now;
+		}
+		saidAfter = why;
+		if (why === undefined) saidAfterAt = undefined;
 		return why !== undefined;
 	}
 
@@ -645,6 +704,8 @@ export function restartWhenSettled(
 			heldSaidAt = undefined;
 			saidQuiet = undefined;
 			saidQuietAt = undefined;
+			saidAfter = undefined;
+			saidAfterAt = undefined;
 			return "look";
 		}
 		differingSince ??= facts.now();
@@ -652,6 +713,8 @@ export function restartWhenSettled(
 		const under = mayRestart();
 		if (under === undefined) return looksForGap() ? "gap" : "look";
 		if (await heldForThePerson(under)) return "look";
+		if (stopped) return "look";
+		if (await heldForAHostBefore(under)) return "look";
 		if (stopped) return "look";
 		// The probes took seconds, in which a turn or a stop may have begun,
 		// so the rule is read again before acting on it.
@@ -698,7 +761,7 @@ export interface Following {
 	/** Whether the host drains now, whoever asked, or nothing when it can't tell (restartWhenSettled). */
 	draining?(): boolean | undefined;
 	/** Why the person can't take a restart now; the unit's probes by default (quiet.ts). */
-	readonly quiet?: () => Promise<string | undefined>;
+	readonly quiet?: (restart: AskedRestart) => Promise<string | undefined>;
 	report(error: unknown): void;
 	/** The version the host runs; its own package root by default. */
 	readonly root?: string;
@@ -713,6 +776,12 @@ export interface Following {
 	 * it again. A launchd job given none follows nothing.
 	 */
 	readonly exitToRestart?: () => Promise<void>;
+	/**
+	 * Why a restart onto the install's host code must wait for a host that
+	 * goes first, as the attended host's for its realm's background host
+	 * (came-back.ts); none by default, so the host waits for no other.
+	 */
+	readonly goesAfter?: () => Promise<string | undefined>;
 	/** How much heap the host uses; this process's as its last major collection left it by default. */
 	readonly heap?: () => HeapUse;
 	/** Passed on to restartWhenSettled, for tests. */
@@ -806,6 +875,9 @@ export async function followWhatStarts(
 	let decided: HeapUse | undefined;
 	// Why the host differs other than its heap, at the last look.
 	let otherwise: string | undefined;
+	// Whether the install's move was among those reasons, at the last look:
+	// only a restart onto other host code waits for a host that goes first.
+	let moved = false;
 	function pressure(): HeapPressure | undefined {
 		decided = heap();
 		const { usedBytes, limitBytes } = decided;
@@ -817,10 +889,13 @@ export async function followWhatStarts(
 	const settledMs = options.timing?.settledMs ?? SETTLED_MS;
 	const quiet =
 		options.quiet ?? quietFrom(process.env[RESTART_WAITS_ON_VARIABLE]);
+	const { goesAfter } = options;
 	const unfollow = restartWhenSettled(
 		{
 			differs: async () => {
-				otherwise = (await installMoved()) ?? (await supervisor.changed());
+				const install = await installMoved();
+				moved = install !== undefined;
+				otherwise = install ?? (await supervisor.changed());
 				return otherwise ?? heapPastShare(heap());
 			},
 			held: () => options.serving.held(),
@@ -833,6 +908,9 @@ export async function followWhatStarts(
 			pressure,
 			heapRestarts: () => heapPastShare(heap()) !== undefined,
 			...(quiet ? { quiet } : {}),
+			...(goesAfter
+				? { goesAfter: async () => (moved ? await goesAfter() : undefined) }
+				: {}),
 			stopping: () => options.serving.stopping(),
 			expect: (coming) => options.serving.restartComing(coming),
 			restart: async (why, under) => {

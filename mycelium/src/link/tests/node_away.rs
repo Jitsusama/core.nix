@@ -59,7 +59,7 @@ pub(super) fn node_that(
                     return;
                 };
                 let reply: Reply = match serde_json::from_str(&line) {
-                    Ok(crate::wire::Request::Relayed { .. }) => {
+                    Ok(crate::wire::Request::Relayed(_)) => {
                         let _ = heard.send(tokio::time::Instant::now());
                         if !answers {
                             return;
@@ -70,8 +70,8 @@ pub(super) fn node_that(
                             Vec::new(),
                         ))))
                     }
-                    Ok(crate::wire::Request::Carry { .. }) if carries => Ok(Response::Carrying),
-                    Ok(crate::wire::Request::Carry { .. }) => {
+                    Ok(crate::wire::Request::Carry(_)) if carries => Ok(Response::Carrying),
+                    Ok(crate::wire::Request::Carry(_)) => {
                         Err("this node lets no such end carry its asks".to_owned())
                     }
                     _ => Err(format!("not a request this node answers: {line}")),
@@ -695,7 +695,7 @@ async fn a_dialled_end_says_on_a_starts_frame_the_wait_its_node_handed_it() {
                 };
                 if !matches!(
                     serde_json::from_str(&line),
-                    Ok(crate::wire::Request::Carry { .. })
+                    Ok(crate::wire::Request::Carry(_))
                 ) {
                     return;
                 }

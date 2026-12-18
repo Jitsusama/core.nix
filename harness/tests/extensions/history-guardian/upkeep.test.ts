@@ -97,6 +97,40 @@ async function refused(
 	return undefined;
 }
 
+describe("the history a fetch leaves for every tree", () => {
+	it.each([
+		". $TMPDIR/env; cd $C; git fetch -q --depth 400 origin main 2>/dev/null; git log -1",
+		'git -C "$tree" fetch --depth=1 origin main',
+		"timeout 30 git fetch --shallow-since=yesterday",
+		"git fetch origin --shallow-exclude old",
+		"git pull --update-shallow",
+		"git submodule update --init --depth 1",
+		"(git fetch --depth=2 origin main)",
+		"git fetch-pack --depth=2 origin main",
+		"git fetch --deepen 5",
+		"git clone --depth=1 origin scratch",
+		"git clone --shallow-submodules origin scratch",
+		"git -c protocol.version=2 fetch '--depth=1' origin main",
+	])("refuses the whole line twice without asking: %s", async (command) => {
+		const first = await refused(command, tree);
+		expect(first).toContain("git fetch origin main");
+		expect(await refused(command, tree)).toBe(first);
+	});
+
+	it.each([
+		"git fetch --unshallow origin main",
+		"git fetch origin main && git log -1",
+		"git submodule update --init",
+		"git fetch -- origin --depth",
+		"git fetch origin main # --depth=4",
+		"git clone --reject-shallow origin scratch",
+		"git fetch origin main; git pack-objects --depth=50 pack",
+		"echo 'git fetch --depth 400 origin main'",
+	])("leaves %s alone", async (command) => {
+		expect(await refused(command, tree)).toBeUndefined();
+	});
+});
+
 const UPKEEP = [
 	"git gc",
 	"git gc --auto",

@@ -99,13 +99,16 @@
 //! bounded by that file, and what it can hold by the grammar.
 
 mod left_out;
+mod let_go;
 mod moved;
 mod parked;
 pub(super) mod rolled;
 mod rousing;
 mod sensed_by;
 mod shut;
+mod shut_rests;
 mod table;
+mod to_maker;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -127,6 +130,7 @@ use crate::store::{self, Store};
 use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
 use shut::shut;
+pub(super) use to_maker::ToMaker;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -461,21 +465,13 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         if open.opens(unit, fence.kind()) {
             match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
-                Some(why) => cell.refused.push(Refused {
-                    id: wanted.id,
-                    why,
-                    named: None,
-                }),
+                Some(why) => cell.refused.push(Refused::of_the_sense(wanted.id, why)),
             }
             continue;
         }
         let (why, named) = shut_to(unit, open, fence);
         let waits = matches!(fence, Fence::Unshown(known) if open.opens(unit, known));
-        let refused = Refused {
-            id: wanted.id,
-            why,
-            named,
-        };
+        let refused = Refused::of_a_shut_unit(wanted.id, why, named);
         if waits {
             cell.unshown.push(refused);
         } else {
@@ -581,16 +577,6 @@ pub(super) fn gathered(
     keyed(judged)
 }
 
-/// What an agents' machine asks its maker to read of one source for it
-/// ([`Sensing::asked_of_maker`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ToMaker {
-    /// Each unit, lowest first.
-    pub units: Vec<String>,
-    /// The fence each is asked at.
-    pub fences: BTreeMap<String, Kind>,
-}
-
 /// What the cells of this machine are taken to sense, as last gathered.
 pub(super) struct Sensing {
     /// The file the person's table of open units is read from.
@@ -629,9 +615,15 @@ pub(super) struct Sensing {
     /// maker shut it, with the strictest fence of those refused it.
     refused_last: Mutex<BTreeMap<String, Kind>>,
     /// Told as the machine that made this one says again that a unit kept
-    /// as shut is shut, so when it is next asked of again is read anew
-    /// ([`Self::shut_said_again`]).
+    /// as shut is shut, or as one a cell is refused is let go, so when
+    /// each is asked of again is read anew ([`Self::shut_said_again`]).
     shut_said: Notify,
+    /// Where what that machine shut rests, kept through a start, and
+    /// what last rested there.
+    shut_rests: shut_rests::Rests,
+    /// What is asked of the maker, as a gathering last told it
+    /// ([`Self::asked_moves`]).
+    asked: watch::Sender<BTreeMap<String, ToMaker>>,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -897,6 +889,8 @@ impl Sensing {
             shut_by_maker: Mutex::default(),
             refused_last: Mutex::default(),
             shut_said: Notify::new(),
+            shut_rests: shut_rests::Rests::default(),
+            asked: watch::Sender::new(BTreeMap::new()),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -927,10 +921,11 @@ impl Sensing {
         Arc::clone(&self.serves_more)
     }
 
-    /// As it is, its tray and the day's feedings taken up as they rested
-    /// in and beside `folder`, the receptors' folder, and kept there on.
+    /// As it is, its tray, the day's feedings and what its maker shut taken
+    /// up as they rested in and beside `folder`, the receptors' folder.
     pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
         ((self.tray, self.unrested), self.tied) = (Tray::at(folder), Tied::beside(folder));
+        self.shut_taken_up(folder);
         self
     }
 
@@ -963,52 +958,17 @@ impl Sensing {
         self.tell(moved, moved);
     }
 
-    /// What an agents' machine asks the machine that made it to read for
-    /// it, by source: each unit its cells sense, lowest first, with the
-    /// strictest fence of the cells that sense it, which is the
-    /// node's own judgement and never a cell's word. At most
-    /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
-    /// lowest, since that end takes no more in one ask. Beside them,
-    /// each unit asked of again ([`Self::asked_again`]), at the
-    /// strictest fence of the cells refused it.
-    pub(super) fn asked_of_maker(&self) -> BTreeMap<String, ToMaker> {
-        let mut fences: BTreeMap<Unit, Kind> = BTreeMap::new();
-        let mut ask = |unit: &Unit, at: Kind| {
-            let fence = fences.entry(unit.clone()).or_insert(at);
-            *fence = (*fence).max(at);
-        };
-        let held = self.lock();
-        for cell in held.cells.values() {
-            for wanted in &cell.taken {
-                ask(wanted.sense.unit(), cell.fence);
-            }
-        }
-        drop(held);
-        for (unit, fence) in self.asked_again() {
-            ask(&unit, fence);
-        }
-        let mut asked: BTreeMap<String, ToMaker> = BTreeMap::new();
-        for (unit, fence) in fences {
-            let to = asked.entry(unit.source().to_owned()).or_default();
-            if to.units.len() < crate::link::SENSES_MOST {
-                to.units.push(unit.to_string());
-                to.fences.insert(unit.to_string(), fence);
-            }
-        }
-        asked
-    }
-
     /// Keeps that `maker`, the machine that made this one, says each of
     /// `shut` is shut to a cell held as strictly as `fences` says it was
     /// asked at, so each cell here so held is refused it from the next
     /// gathering on ([`Self::refused_by_maker`]): whether that moved what
     /// is kept. Only a unit `fences` names, one this machine asked of, is
-    /// kept, at the loosest fence it was shut at, till a cell here comes to
-    /// sense it anew or that machine answers again after asks of it failed
-    /// or a new link reaches it ([`Self::let_go_of_maker`]), or answers an
-    /// ask of it without saying so ([`Self::opened_by_maker`]), as it is
+    /// kept, at the loosest fence it was shut at, till that machine answers
+    /// an ask of it without saying so ([`Self::opened_by_maker`]), as it is
     /// asked [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
-    /// ([`shut_due`]); one said again is kept as said now. At most
+    /// ([`shut_due`]) and at once as it is let go ([`let_go`]), which
+    /// forgets only one no cell is refused; one said again is kept as said
+    /// now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
     /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
@@ -1057,8 +1017,9 @@ impl Sensing {
     /// ([`Self::shut_by_maker`]), saying that machine and the fence. Its
     /// cell is told that a looser cell may sense it there, and nothing of
     /// any other unit. A unit a cell senses that it didn't at the last
-    /// gathering is let go of first, so it is asked of that machine again,
-    /// as often as cells here come to sense it. Anew is the gathering's
+    /// gathering is let go of first ([`let_go::let_go`]), so it is asked of
+    /// that machine again, as often as cells here come to sense it, and a
+    /// cell refused it then is refused it still. Anew is the gathering's
     /// word, not the cell's ask: a sense said all along is new where the
     /// last gathering took it from no cell, as where it found none sensing
     /// or no unit open.
@@ -1070,15 +1031,15 @@ impl Sensing {
                 units.map(|unit| (session.clone(), unit.to_string()))
             })
             .collect();
+        let before = self.refused_last();
         let mut last = (self.sensed_last)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        for (_, unit) in sensed.difference(&last) {
-            kept.remove(unit);
-        }
+        let anew = sensed.difference(&last).map(|(_, unit)| unit);
+        let stayed = let_go::let_go(&mut kept, &before, anew);
         *last = sensed;
         drop(last);
         let mut refused: BTreeMap<String, Kind> = BTreeMap::new();
@@ -1111,11 +1072,8 @@ impl Sensing {
                     Some((unit, why)) => {
                         let at = refused.entry(unit).or_insert(fence);
                         *at = (*at).max(fence);
-                        cell.refused.push(Refused {
-                            id: wanted.id,
-                            why,
-                            named: None,
-                        });
+                        cell.refused
+                            .push(Refused::of_a_shut_unit(wanted.id, why, None));
                     }
                     None => taken.push(wanted),
                 }
@@ -1124,30 +1082,22 @@ impl Sensing {
         }
         drop(kept);
         self.refused_last_are(refused);
-    }
-
-    /// Keeps `refused` as what cells were refused at the last
-    /// gathering as the machine that made this one shut it.
-    fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
-        *(self.refused_last)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = refused;
+        if stayed {
+            self.shut_said.notify_one();
+        }
     }
 
     /// Each unit a cell here was refused at the last gathering as the
     /// machine that made this one said it is shut
     /// ([`Self::refused_by_maker`]), where it last said so
     /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
-    /// ([`shut_due`]), with the strictest fence of
+    /// ([`shut_due`]), or it was let go since, with the strictest fence of
     /// the cells refused it: that machine is asked of each again, so
     /// one it opens since is told ([`Self::opened_by_maker`]). Its
     /// cells stay refused till then, so none is told twice.
     pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
         let now = tokio::time::Instant::now();
-        let refused = (self.refused_last)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let refused = self.refused_last();
         let kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
@@ -1160,8 +1110,8 @@ impl Sensing {
 
     /// Waits till the machine that made this one says again that a unit
     /// kept as shut is shut ([`Self::shut_by_maker`]), which moves when it
-    /// is next asked of again ([`Self::shut_asked_again_at`]) and wakes
-    /// nothing else.
+    /// is next asked of again ([`Self::shut_asked_again_at`]), or till one
+    /// a cell is refused is let go, to be asked of now ([`let_go`]).
     pub(super) async fn shut_said_again(&self) {
         self.shut_said.notified().await;
     }
@@ -1204,20 +1154,6 @@ impl Sensing {
                 kept.remove(unit);
             }
         }
-        was - kept.len()
-    }
-
-    /// Lets go of each unit `maker` was kept as saying is shut
-    /// ([`Self::shut_by_maker`]), as it answers again after asks of it
-    /// failed or a new link reaches it, since it may have read its
-    /// table anew as it started, or judge this machine's fences anew: how
-    /// many were let go, each to be asked of once more.
-    pub(super) fn let_go_of_maker(&self, maker: &str) -> usize {
-        let mut kept = (self.shut_by_maker)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let was = kept.len();
-        kept.retain(|_, held| held.maker != maker);
         was - kept.len()
     }
 
@@ -1327,6 +1263,7 @@ impl Sensing {
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
         self.tell(changed || machines_moved, counted || machines_moved);
+        self.tell_asked();
         lines
     }
 
@@ -1782,16 +1719,22 @@ mod tests {
     use std::os::unix::fs::PermissionsExt as _;
 
     use super::*;
-    use crate::link::membership::{Membership as _, Realm};
     use crate::node::asker::Proof;
     use crate::store::memory::Memory;
+    use sensing_node::{sensing_node, sensing_node_keeping};
 
+    mod asked_by;
     mod left_out;
+    mod let_go;
     mod looked_anew;
     mod looked_once;
     mod marked;
     mod parked;
+    mod parked_in_a_hold;
     mod sensed_by;
+    mod sensing_node;
+    mod shut_said;
+    mod started_again;
     mod table_again;
     mod waited;
     mod waits;
@@ -1972,37 +1915,6 @@ mod tests {
         own
     }
 
-    /// A node on skiff reading its table of open units from `dir`, and
-    /// looking at the processes and pi's logs that [`runs_pi`] writes
-    /// there: none, until it does.
-    fn sensing_node(dir: &Path) -> Shared<Memory> {
-        sensing_node_keeping(dir, None)
-    }
-
-    /// [`sensing_node`], judging the receptors of the folder `receptors`
-    /// where it names one.
-    fn sensing_node_keeping(dir: &Path, receptors: Option<PathBuf>) -> Shared<Memory> {
-        let mut given = crate::node::tests::bare(dir.join("steer"), None);
-        given.receptors = receptors;
-        given.senses = Some(table_in(dir));
-        given.runs.declarers = declarers();
-        given.processes = crate::node::Processes::Folder(dir.join("proc"));
-        given.logs = dir.join("logs");
-        given.hosts = dir.join("hosts");
-        given.parked = dir.join("parked");
-        let membership = Realm {
-            name: "work".to_owned(),
-            machine: "skiff".to_owned(),
-        };
-        let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
-        let node = (membership.hello(), dir.join("node"));
-        let mut shared = Shared::of(Memory::default(), node, given, to_dial).0;
-        // Kept under `dir`, which exists: a fence that rose and couldn't
-        // be kept would leave every cell's fence untold from then on.
-        shared.fences = Arc::new(crate::node::fences::Seen::at(dir.join("fences.json")));
-        shared
-    }
-
     #[test]
     fn only_a_cell_running_on_this_machine_is_gathered() {
         let sessions = [
@@ -2047,6 +1959,7 @@ mod tests {
                          that runs {fence} wants {SKIFF}/3"
                     ),
                     named: None,
+                    shut: true,
                 }],
                 "a unit shut to its fence is refused by its id, saying so"
             );
@@ -2545,6 +2458,7 @@ mod tests {
                      a cell whose fence can't be told wants {SKIFF}/3"
                 ),
                 named: None,
+                shut: true,
             }],
             "what the look alone shuts to a cell never looked at waits, with why it \
              would be refused"
@@ -4286,72 +4200,6 @@ mod tests {
     /// A unit a terminal of the person's own login runs in.
     const TERMINAL: &str = "app.slice/terminal.scope";
 
-    #[tokio::test]
-    async fn the_persons_own_login_reads_any_cells_tray_and_no_agent_does() {
-        use crate::wire::Response;
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut shared = sensing_node(dir.path());
-        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
-        assert_eq!(why, None, "the node's table is taken");
-        let (one, other) = ((58, 500), (62, 900));
-        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
-        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
-        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
-        let store = &shared.store;
-        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
-        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&skiff]), true);
-        shared.gather_senses_once(&open).await;
-        let said = |read: crate::wire::Reply| -> Vec<Value> {
-            let Ok(Response::Sensed(records)) = read else {
-                panic!("the person's own login reads a cell's tray: {read:?}");
-            };
-            records
-                .iter()
-                .map(|record| record["said"].clone())
-                .collect()
-        };
-        // A terminal of the person's, which is no session of any cell.
-        runs_in(dir.path(), 70, TERMINAL);
-        (shared.client, shared.client_started) = (Some(70), None);
-        assert_eq!(
-            said(shared.sensed("AAAAAA".to_owned(), 0).await),
-            [json!(tern)],
-            "the person looks at what a cell of this machine is told"
-        );
-        assert_eq!(
-            said(shared.sensed("BBBBBB".to_owned(), 0).await),
-            [json!(skiff)],
-            "each cell's by its address, of a unit open to some fences only too"
-        );
-        let read = shared.sensing.tray.seq();
-        assert_eq!(
-            said(shared.sensed("BBBBBB".to_owned(), read).await),
-            [json!(null); 0],
-            "after a count, as a cell reads its own"
-        );
-        let unheld = |read: crate::wire::Reply| match read {
-            Ok(Response::Unheld(why)) => why,
-            other => panic!("told it holds none: {other:?}"),
-        };
-        assert_eq!(
-            unheld(shared.sensed("CCCCCC".to_owned(), 0).await),
-            "no cell of this machine senses by that address: `mycelium --realm work cells --all` \
-             lists each cell by its address, and the same ask naming one of this machine's reads \
-             what it senses",
-            "the person naming an address no cell here senses by is told where they're listed"
-        );
-        // A unit an agent started lands among the agents' own.
-        runs_in(dir.path(), 71, "jobs.slice/jobs-work.slice/look.service");
-        (shared.client, shared.client_started) = (Some(71), None);
-        let agent = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
-        assert!(agent.contains("no session"), "{agent}");
-        // On a machine no person works on, every asker is an agent's.
-        shared.processes = Arc::new((*shared.processes).clone().unattended());
-        (shared.client, shared.client_started) = (Some(70), None);
-        let unattended = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
-        assert!(unattended.contains("no session"), "{unattended}");
-    }
-
     // Council 000001 of #934 (F1, F8): the person is told as a run's
     // asker is, fence marks and all. A fenced agent's command that
     // left its pi's line stands in the person's own unit below no pi,
@@ -5890,7 +5738,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shut_unit_is_let_go_as_a_cell_senses_it_anew_or_its_maker_answers_again() {
+    fn a_shut_unit_stays_shut_to_its_cells_as_one_senses_it_anew_or_its_maker_answers_again() {
         let sensing = Sensing::at(None);
         let twelve = format!("{TERN}/12");
         let strict = |address: &str| taken(address, &[&twelve], Kind::Strict);
@@ -5922,32 +5770,23 @@ mod tests {
         );
         assert_eq!(
             senses_it(&refused_by(&sensing, two())),
-            [true, true],
-            "a cell that comes to sense it lets it go, so it is asked of again"
-        );
-        assert!(
-            sensing.shut_by_maker("osprey", &shut, &fences),
-            "and kept again"
-        );
-        assert_eq!(
-            senses_it(&refused_by(&sensing, two())),
             [false, false],
-            "and both, sensing it still, are refused"
+            "a cell that comes to sense it is refused it too, as it is asked of again"
         );
         assert_eq!(
             sensing.let_go_of_maker("kestrel"),
             0,
-            "another maker answering again lets go of none"
+            "another maker answering again has none asked of again"
         );
         assert_eq!(
             sensing.let_go_of_maker("osprey"),
             1,
-            "its own maker answering again lets go of it"
+            "its own maker answering again has it asked of again"
         );
         assert_eq!(
             senses_it(&refused_by(&sensing, two())),
-            [true, true],
-            "so each cell senses it again"
+            [false, false],
+            "and each cell is refused it still, till its maker answers"
         );
     }
 
@@ -5985,6 +5824,10 @@ mod tests {
             cells["aaaaaa"].refused.len(),
             1,
             "and is refused the one it did, alone"
+        );
+        assert!(
+            refused_by(&sensing, BTreeMap::new()).is_empty(),
+            "a gathering that found no cell sensing, so none is refused it"
         );
         assert_eq!(
             sensing.let_go_of_maker("osprey"),

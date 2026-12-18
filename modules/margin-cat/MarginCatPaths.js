@@ -315,7 +315,7 @@ function walk(from, to, at) {
     if (there(from, to, at)) {
         return null;
     }
-    const way = Falls.finishes(closing(at), from);
+    const way = Falls.finishes(Falls.unlapped(closing(Object.assign({ seat: to }, at))), from);
     return Ways.timed(onward(way, to, way.at));
 }
 

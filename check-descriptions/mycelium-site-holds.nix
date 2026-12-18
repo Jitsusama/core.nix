@@ -72,7 +72,7 @@
   and a husk's too, as markup with every word made safe: its name, what it asks under it or that it
   is stuck, with since when said once, no such line where it asks nothing, then its ways out, what
   it is for and a row for each document it keeps, six and a count past seven, its steps a strip of
-  at most twenty bars and its count saying steps, never that it is done, both marked as its quest's
+  at most twenty bars and its count saying steps, never that it is done, both marked as its hypha's
   own words, and last, said aside, a line each for who made it, the two it talks with most and how
   many more, its maker named once, counted among those more or said as its maker where it is the
   one left, what its talk came to this hour, else today, else when it last heard, and its
@@ -125,5 +125,9 @@
   one, the view fitted to them with every one in sight at two desks and a phone's, no nearer
   than three steps by key and the whole web for none, the foot's words for it in place of the
   pairs, its address escaped whole and landed once the node has said its networks, and the
-  outline led by its cells with the rest standing back
+  outline led by its cells with the rest standing back; and the places lent to the marks of
+  an earlier moment the web holds none for: no mark the web holds moved, its own places as they
+  were once nothing is lent, no mark of a moment laid over another on a day that ended four
+  hundred cells, the ground by a busy cell lent again to one that stood at another time, and
+  none lent the ground of a husk the web holds now
 ''

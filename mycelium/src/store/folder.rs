@@ -21,6 +21,8 @@ use std::time::SystemTime;
 use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 
 mod closed;
+pub mod copied;
+mod retimed;
 
 /// The most a file of the mesh's is read to: a message or a presence is a
 /// few kilobytes, so one past this was put there to be read, not written by
@@ -247,6 +249,11 @@ impl Folder {
     /// Where the folder is closed, each copy kept of a file written
     /// here is a plain file of its name, whatever stands under it.
     pub fn names(&self) -> io::Result<Vec<(String, Kind)>> {
+        self.with_copies(self.standing()?, |_| true)
+    }
+
+    /// Each name standing in this very folder, whatever closes it.
+    fn standing(&self) -> io::Result<Vec<(String, Kind)>> {
         let mut names = Vec::new();
         for entry in rustix::fs::Dir::read_from(&self.0)? {
             let entry = entry?;
@@ -266,7 +273,7 @@ impl Folder {
             };
             names.push((name.to_owned(), kind));
         }
-        self.with_copies(names)
+        Ok(names)
     }
 
     /// What `name` in this folder is, looked at without following it; a

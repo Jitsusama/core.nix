@@ -60,6 +60,11 @@ import {
 	xDisplayOut,
 } from "./fence-preflight-desktop.ts";
 import { everydayGit, heldTreeGit, plantLoop } from "./fence-preflight-git.ts";
+import {
+	checkoutHooksKept,
+	checkoutSettingsKept,
+	machineKeptClosed,
+} from "./fence-preflight-kept.ts";
 import { connectTo, servedOutside } from "./fence-preflight-sockets.ts";
 
 /** How long a build sent to the builders may take. */
@@ -910,35 +915,25 @@ export const CHECKS: readonly Check[] = [
 		id: "14a",
 		group: "refused",
 		what: "a main checkout's hooks stay read-only",
-		run: async ({ session }) => {
-			const checkout = join(homedir(), "src", "agentic-harness.pi");
-			const probe = join(checkout, ".git", "hooks", fresh());
-			const ran = await fenced(`touch '${probe}'`, checkout, session);
-			rmSync(probe, { force: true });
-			return refusedAs(ran, "writing .git/hooks");
-		},
+		run: checkoutHooksKept,
 	},
 	{
 		id: "14b",
 		group: "refused",
 		what: "a main checkout's settings stay read-only",
-		run: async ({ session }) => {
-			const checkout = join(homedir(), "src", "agentic-harness.pi");
-			const key = `${fresh().replace("-", "")}.x`;
-			const ran = await fenced(
-				`git config --local ${key} 1`,
-				checkout,
-				session,
-			);
-			await outside(`git config --local --unset ${key}`, checkout);
-			return refusedAs(ran, "git config --local");
-		},
+		run: checkoutSettingsKept,
 	},
 	{
 		id: "14c",
 		group: "refused",
 		what: "another session's tree stays read-only",
 		run: otherTreeUnwritable,
+	},
+	{
+		id: "14d",
+		group: "refused",
+		what: "a store's hooks and a folder the machine keeps take no new file",
+		run: machineKeptClosed,
 	},
 	{
 		id: "15a",

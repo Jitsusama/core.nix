@@ -1,0 +1,7 @@
+{
+	"name": "HELD_FOR_MS",
+	"where": "lib/internal/carry/scratch-ahead-held.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How long a hold on a session's passes ahead may go unfreshened before another process takes it over as one a process that died left. One process at a time packs, lays or places a session's passes, and whoever comes second is refused at once and asks again. Its holder freshens it every two seconds from a thread of its own while it lives, however long its pass takes, so thirty freshenings missed is a process that died and no pack of gigabytes is taken from under the one still at it. Shorter, a holder kept off its thread by a loaded room would be taken for dead; longer, a session whose pass died would wait that long for its next."
+}

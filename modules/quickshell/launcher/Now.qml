@@ -57,6 +57,7 @@ import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
+import "TalkSentOn.js" as TalkSentOn
 import "../pieces/Holding.js" as Holding
 
 Provider {
@@ -71,6 +72,14 @@ Provider {
     // home: the rest of what's on each has a place of its own to be found
     // in, which is why the collection adds no row to a search.
     things: [waiting, location]
+    // Found by those words from home, For You is the first step the
+    // launcher holds, its row saying no source for it, so no step is Now's
+    // own. It's asked what it holds there as it is held under Now's own
+    // rows (Provider.qml's leadsBy): with For You's key no key held of
+    // Now's, nothing Now heard in such a For You was listed again or said
+    // to the launcher, and what he read moved only as the launcher showed
+    // again after an act of his (SJG6VB's run on niri, 2026-12-18).
+    leadsBy: "on:waitingOnYou"
 
     // What the thing is where the launcher has a row of its own for it, by
     // its mark, so one found in both is listed once (Rank.identity).
@@ -725,6 +734,19 @@ Provider {
                         said("day").replace("{day}", String(Moment.ordinal(now))))]
             ].map(group => group.filter(one => one !== null))
         };
+    }
+
+    // A step into the desktop's or Slack's list marks every notice he missed as seen, with
+    // no key or click of his on any of them. Each mark made so is said in the journal,
+    // by what was marked and what did it, so an hour counts them until its road is cut
+    // (O3RDTN's design, 2026-12-18: nothing is marked by where he rests); the others
+    // are the keys staying in a session's window (keysMoved's reader) and an answer
+    // shown under the field (Agents.qml's talking).
+    function noticesSteppedInto(key) {
+        if (Notices.missed > 0)
+            console.info("Now: marked seen with no key or click of his: "
+                + `${Presented.quoted(key)} by the step into its list`);
+        Notices.seen();
     }
 
     function waitingSaid(id, fill) {
@@ -1944,7 +1966,7 @@ Provider {
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
-                + ` quest ${JSON.stringify(one.quest ?? null)},`
+                + ` hypha ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
                 + ` ${moved ? "moved on" : "gone"}, heard by: ${heard}`);
@@ -2395,7 +2417,7 @@ Provider {
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
                 + ` address ${Presented.quoted(one.address ?? null)},`
-                + ` quest ${Presented.quoted(one.quest ?? null)}`);
+                + ` hypha ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers,
                 { [one.id]: keeping({ failed: "nobody" }) });
             return;
@@ -2708,6 +2730,12 @@ Provider {
     function lookRow(one, now) {
         const say = forYouSaid(now);
         const waits = one.state === "waiting";
+        // One raised as a want that asks, or names a whole file with no words, ends with
+        // Put It Off (inside); the rest of those only show him something and end as he
+        // opens them, which dd on one says (ForYouClears.js).
+        const putsOff = waits && one.want !== undefined
+            && (one.asks || one.whole && one.text === "");
+        const shown = one.want !== undefined && !putsOff;
         const choices = lookChoices(one, now);
         const opens = lookOpens(one);
         // answerLook refuses an answer from outside in its own words and
@@ -2781,9 +2809,8 @@ Provider {
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : [],
-            waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
-                ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
-                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
+            putsOff ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
+                ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
             Words.verb(opens)));
         const row = member(Object.assign({
             thing: true,
@@ -2797,7 +2824,7 @@ Provider {
             drawer: () => provider.lookDrawer(one),
             verbs: inside,
             targets: inside
-        }, returns));
+        }, shown ? { unended: "shown" } : {}, returns));
         return row;
     }
 
@@ -3670,7 +3697,11 @@ Provider {
                 goes: Letters.goesWith(want, Words.of("on:waiting:goWith").tells?.yes) });
         // What became of an answer he gave this very raising before (gaveBefore), or
         // nothing where the want says none. Nearly every want says none.
-        const before = gaveBefore(want);
+        // Where it takes an answer here, with his words refused unheard for the ask this
+        // one replaced, kept beside its address (refusedBefore).
+        const before = answers === null ? gaveBefore(want)
+            : refusedBefore(gaveBefore(want), session.address,
+                Sessions.wantKnown(session.address));
         const put = askAnswered(session.address);
         const afar = ForYouAsks.livesOn(want);
         wantsNow[session.address] = session;
@@ -4002,6 +4033,11 @@ Provider {
                         Words.of("verb:agent:talk").said?.unheardWhy ?? "",
                         { name: session().title ?? address }), ""]]);
             };
+            // His answer on the row that says words of his kept beside it (refusedBefore),
+            // laid in before him, lets them go, and nothing else does: no row that never
+            // said them drops them (DM2UB0, 2026-12-18, d0596317).
+            if (agents && before.here === true && Sprouting.fromJoel(provider.launcher ?? null))
+                provider.refusedNow(address, null);
             if (agents)
                 agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
                     Object.assign({ label, typed: label, answers },
@@ -4075,7 +4111,7 @@ Provider {
                                 : one.label
                         })), before.whole === "" ? []
                             : [fact("answeredBefore", before.whole)], before.turned,
-                        answers.own ? typedFact(before) : [],
+                        answers.own || before.here === true ? typedFact(before) : [],
                         before.changed.whole === "" ? []
                             : [fact("changedAfter", before.changed.whole)],
                         [fact("session", madeFrom.title)])
@@ -4217,8 +4253,9 @@ Provider {
     // be given in the daemon's own line (gaveBefore).
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        const before = gaveBefore(record);
-        return keptAlike(unheardKept, address, [JSON.stringify(record), before.whole],
+        const before = refusedBefore(gaveBefore(record), address, String(record.known ?? ""));
+        return keptAlike(unheardKept, address,
+            [JSON.stringify(record), before.whole, before.words],
             () => madeUnheardRow(record, address, before));
     }
     // What a row says of an answer he gave to the ask it shows, which never
@@ -4347,8 +4384,60 @@ Provider {
             return {};
         const said = Words.of("on:waiting").said ?? {};
         return { offered: () => before.words,
-            side: (before.wordsCut === false ? said.wordsLaid
+            side: (before.here === true ? said.wordsLaidEarlier
+                : before.wordsCut === false ? said.wordsLaid
                 : before.wordsCut === true ? said.wordsLaidCut : said.wordsLaidMaybe) ?? "" };
+    }
+    // His own words typed to a session not heard that the agents daemon refused for
+    // naming a want replaced, by its address in capitals (TalkSentOn.js's keptUnheard):
+    // they left his field at their Return, the daemon keeps nothing of them and no
+    // Talk shows them, so they were lost. Kept here, and among his drafts under a key
+    // no field opens by (Drafts.qml), so a shell started again holds them still, they
+    // are said on the row of the ask that replaced theirs as an answer the daemon let
+    // go is (refusedBefore), and no row sends them (DM2UB0, 2026-12-18). Words refused
+    // so again are kept with them, and only his answer on the row that says them lets
+    // them go. Null says the drafts were read and hold none. Plain, so holding it
+    // notifies nothing.
+    readonly property var refusedUnheard: ({})
+    function refusedKept(address) {
+        const to = String(address).toUpperCase();
+        const drafts = provider.launcher?.drafts ?? null;
+        if (refusedUnheard[to] === undefined && drafts !== null)
+            refusedUnheard[to] = TalkSentOn.keptRead(drafts.kept(TalkSentOn.keptKey(to)).text);
+        return refusedUnheard[to] ?? null;
+    }
+    // Those words of the session at `address` are now `kept`, null letting them go, as
+    // his answer on the row that says them does. Written once this turn has ended: a row
+    // made inside a binding reads the drafts, and writing them there would loop it.
+    function refusedKeep(address, kept) {
+        const to = String(address).toUpperCase();
+        if (refusedKept(to) === kept)
+            return;
+        refusedUnheard[to] = kept;
+        Qt.callLater(() => provider.launcher?.drafts?.typed(TalkSentOn.keptKey(to),
+            TalkSentOn.keptText(refusedUnheard[to] ?? null), 0));
+    }
+    // The same from an act of his, a refusal heard or his answer there, with For You asked
+    // again where it changed them: the row that says them is one already listed, which
+    // nothing else would have made anew.
+    function refusedNow(address, kept) {
+        if (refusedKept(address) === kept)
+            return;
+        refusedKeep(address, kept);
+        Qt.callLater(Hearing.putOff(forYouTold));
+    }
+    // What the row of the ask its record names `known`, of the session at `address`,
+    // says of an answer before (`before`, gaveBefore's), with those words where they
+    // are kept beside it: the first ask after the one they were typed to is the one
+    // that replaced it, and they are pinned to it as its row is made, so no later ask
+    // says them (TalkSentOn.js's besideAsk and unheardBefore).
+    function refusedBefore(before, address, known) {
+        const beside = TalkSentOn.besideAsk(refusedKept(address), known);
+        refusedKeep(address, beside);
+        return TalkSentOn.unheardBefore(before, beside, known, {
+            said: Words.of("on:waiting").said ?? {},
+            clock: at => forYouSaid(Date.now()).clock(at)
+        });
     }
     // The line of an ask's drawer that says his words of an answer let go, after
     // the line saying what became of it; none where he gave none.
@@ -4370,23 +4459,48 @@ Provider {
             : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
-        const heard = label => reply => {
+        // Words of his own typed here (`typed`) that the daemon refused for
+        // naming a want replaced (TalkSentOn.js's refusedBy) left his field at
+        // their Return, and this road keeps no Talk of them and offers no
+        // Return that sends them on: they are kept beside this address
+        // (refusedNow) before the foot says so, and said on the row of the
+        // ask that replaced theirs, which the foot points at where the daemon
+        // serves that ask by now, and else says they wait for (VV0WMB and
+        // Y2YBTS, 2026-12-18). The line he is still in is this row's, whose
+        // answer names the want replaced, so laid back in it they were
+        // refused again at every Return.
+        const heard = (label, typed) => reply => {
             const kept = reply?.kept !== undefined;
             const why = String(reply?.error?.message ?? "");
             const keeps = (wakes ? said.answerWakes : said.answerKept) ?? "";
+            if (typed !== undefined && TalkSentOn.refusedBy(reply) !== "") {
+                const beside = TalkSentOn.besideAsk(TalkSentOn.keptWith(
+                    provider.refusedKept(address), TalkSentOn.keptUnheard(typed, why,
+                        Date.now(), known)), Sessions.wantKnown(address));
+                provider.refusedNow(address, beside);
+                provider.launcher?.say([[filledIn((beside.on === null
+                    ? said.wordsKeptForNext : said.wordsKeptOnRow) ?? "", { why }), ""]],
+                    true);
+                console.info(TalkSentOn.keptSaid(address));
+                return;
+            }
             provider.launcher?.say([[kept ? filledIn(keeps, { label })
                 : why !== "" ? why : said.answerNotKept ?? "", ""]], !kept);
         };
         // His alone, as an answer to a session that is heard is (Agents.qml's
         // answerKept): a walk is told why, and nothing is kept of it.
-        const answer = (fields, label) => {
+        const answer = (fields, label, typed) => {
             if (!Sprouting.fromJoel(provider.launcher ?? null)) {
                 provider.launcher?.walkRefused?.(filledIn(
                     Words.of("verb:agent:talk").said?.answerWalked ?? "", { name: title }));
                 return;
             }
+            // His answer on the row that says words of his kept beside it lets them go,
+            // and no other row's does (answerRow's answer says why).
+            if (before.here === true)
+                provider.refusedNow(address, null);
             Sessions.answerUnheard(address,
-                Object.assign(TalkAnswers.naming(answers), fields), heard(label));
+                Object.assign(TalkAnswers.naming(answers), fields), heard(label, typed));
         };
         const of = { title: title, body: () => whole || asked, answer: answer };
         const choice = (one, at) => answerChoice(one, at, key, of);
@@ -4400,7 +4514,7 @@ Provider {
                 given: words => {
                     const text = words.trim();
                     if (text !== "")
-                        answer({ other: text }, text);
+                        answer({ other: text }, text, text);
                 }
             }, laidBefore(before)))] : [], [putOffWant(address, key, known)]);
         const row = member({
@@ -4422,7 +4536,7 @@ Provider {
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
                     })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
-                    before.turned, answers?.own ? typedFact(before) : [],
+                    before.turned, answers?.own || before.here === true ? typedFact(before) : [],
                     [fact("session", stands)])
             }),
             returns: null,
@@ -4684,6 +4798,9 @@ Provider {
             key: key,
             // Only to read, a session's, as :filter reads it.
             forYou: { kind: "read", source: "sessions" },
+            // Its own Return clears it and nothing here is an ending, so d
+            // says which key does (ForYouClears.js).
+            unended: "returned",
             name: one.name,
             glyph: Words.glyph("on:waiting:ungiven"),
             hue: "muted",
@@ -5184,6 +5301,11 @@ Provider {
                 return;
             const there = ForYouKeys.windowsOwner(
                 Sessions.running.concat(Sessions.parked), moved.left);
+            // No key or click of his on its row brings it back, so the journal says
+            // each (noticesSteppedInto's reason).
+            if (cells.includes(there) || putOff.includes(there))
+                console.info("Now: marked back with no key or click of his: "
+                    + `${Presented.quoted(there)} by the keys staying in its window`);
             if (cells.includes(there))
                 provider.cellVisited(there, moved.at);
             if (putOff.includes(there))
@@ -5820,8 +5942,9 @@ Provider {
     }
     // Where Joel stands, for Lately's rows: the sources of the rows he's
     // inside, and whether he's under Now's own rows but not in For You,
-    // which is the step after Now's own (Provider.qml's heldKeys), or Now's
-    // own step itself when he found For You by name from home (round 6,
+    // which is the step after Now's own (Provider.qml's heldKeys). Found
+    // by name from home, For You is the first step and none is Now's own
+    // (leadsBy), so he stands under none of Now's rows there (round 6,
     // F75).
     function latelySteps() {
         const steps = launcher?.held ?? [];
@@ -5829,7 +5952,7 @@ Provider {
         const forYou = step => String(step?.row?.key ?? "").startsWith("on:waitingOnYou");
         return {
             inside: steps.map(step => step.row?.forYou?.source),
-            underNow: nowAt >= 0 && !forYou(steps[nowAt]) && !forYou(steps[nowAt + 1])
+            underNow: nowAt >= 0 && !forYou(steps[nowAt + 1])
         };
     }
 
@@ -5916,7 +6039,8 @@ Provider {
         "on:waiting:screen"]
 
     // The notices moved, as `why` says. While one of Now's rows is held, and
-    // nothing below it, it's asked with For You's own, after the change
+    // nothing below it, For You found by its name among them (leadsBy), it's
+    // asked with For You's own, after the change
     // (forYouMoved): said outright there, a session's notice updated as its
     // work turned just after Return into For You was drawn as Return's act,
     // though no row For You showed had moved (seen on niri, 2026-11-18:
@@ -6081,7 +6205,7 @@ Provider {
             operands: () => provider.latelyOperands(from, row),
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => Notices.seen()),
+            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             // The desktop's lists the notices the screen shows, so the arrival
             // line steps aside while it's open (NoticeLine.js's up), each in
             // one place; Slack's, standing in while its daemon doesn't answer,
@@ -6126,7 +6250,7 @@ Provider {
             thing: true,
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => Notices.seen()),
+            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             gathers: true,
             run: () => provider.launcher?.enter(row)
         });
@@ -6281,20 +6405,14 @@ Provider {
     // Timed from the earliest line whose change it tells (Hearing.js).
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
 
+    // Asked with For You held however he came to it, under Now's own rows
+    // or as the first step, found by its name from home (leadsBy): the
+    // asking lists For You again, which is what tells each kind's row
+    // what it holds now (kindHolds), and says it changed only where what
+    // it holds reads otherwise.
     function forYouMoved() {
-        if (forYouLeads())
-            waitingRows();
         if (heldKeys().length > 0)
             changedTo(all);
-    }
-    // Whether For You is the step the launcher holds as Now's own, as when
-    // he found it by name from home (latelySteps): no row of Now's stands
-    // above it to be asked what it holds (changedTo asks only a row held
-    // below Now's own), so For You is listed again here, which is what
-    // tells each kind's row what it holds now (kindHolds).
-    function forYouLeads() {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
-        return steps.find(step => step.row?.from === provider)?.row?.key === "on:waitingOnYou";
     }
 
     // The words a filter's kinds and sources are said in, for its head.

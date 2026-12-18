@@ -27,7 +27,7 @@ use crate::follows::Followed;
 use crate::git;
 use crate::hosted;
 use crate::line::Line;
-use crate::tell::Telling;
+use crate::tell::{Given, Telling, Told};
 use crate::update::NEEDS_HOLD;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -172,14 +172,73 @@ pub fn kept_runs(file: &Path) -> Option<Runs> {
     serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
 }
 
-/// Keeps what the machine runs for the next follower, whole: written
-/// beside the file, then moved into place.
+/// Keeps what the machine runs for the next follower.
 pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
+    keep(file, runs)
+}
+
+/// Where a follower keeps the pause it told for the next one, and what
+/// that file holds, so it's written only when what was told changes.
+#[derive(Debug, Default)]
+struct ToldFile {
+    file: Option<PathBuf>,
+    holds: Option<Told>,
+    /// Whether the last write failed, so a file that can't be written is
+    /// said once, not at each look.
+    failing: bool,
+}
+
+impl ToldFile {
+    /// The file beside the one for what the machine runs (`runs_file`),
+    /// read: none told when it kept none or can't be read, which costs
+    /// one notice told again. With no such file nothing is kept.
+    fn beside(runs_file: Option<&Path>) -> Self {
+        let file = runs_file.map(|runs| runs.with_file_name("follower-told.json"));
+        // A file never written holds no pause told, and one that can't
+        // be read is taken so too, which tells a pause again at worst.
+        let read = |file: &Path| serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+        let holds = file.as_deref().and_then(read);
+        Self {
+            file,
+            holds,
+            failing: false,
+        }
+    }
+
+    /// The pause the file holds as told.
+    fn told(&self) -> Option<Told> {
+        self.holds.clone()
+    }
+
+    /// Keeps the pause `told`, or that none is, where the file holds
+    /// otherwise, and says why it couldn't, once while it can't. It's
+    /// tried again at each call until it's kept, since a pause the file
+    /// holds as told after it ended would hold off the notice of an
+    /// unreadable held file, which comes back as the same pause.
+    fn keep(&mut self, told: Option<Told>) -> Option<String> {
+        let file = self.file.as_deref()?;
+        if self.holds == told {
+            return None;
+        }
+        match keep(file, &told) {
+            Ok(()) => {
+                self.holds = told;
+                self.failing = false;
+                None
+            }
+            Err(why) => (!std::mem::replace(&mut self.failing, true)).then_some(why),
+        }
+    }
+}
+
+/// Keeps `what` in `file` for the next follower, whole: written beside
+/// the file, then moved into place.
+fn keep<T: Serialize>(file: &Path, what: &T) -> Result<(), String> {
     let named = |e: std::io::Error| format!("{}: {e}", file.display());
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder).map_err(named)?;
     }
-    let text = serde_json::to_string(runs).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string(what).map_err(|e| e.to_string())?;
     let making = file.with_extension("new");
     fs::write(&making, text)
         .and_then(|()| fs::rename(&making, file))
@@ -245,6 +304,8 @@ pub struct Follower {
     nobody_since: Option<Instant>,
     /// What the person is told of the machine not updating.
     telling: Telling,
+    /// Where the pause told is kept for the follower after this one.
+    told_file: ToldFile,
     /// The heads whose system built elsewhere was last had ahead, while a
     /// switch spaced the next ask, so it's had once and not at each look.
     built_ahead: Option<Followed>,
@@ -266,6 +327,29 @@ impl Follower {
             current: runs,
             ..Self::default()
         }
+    }
+
+    /// The same follower keeping the pause it tells beside `runs_file`,
+    /// and knowing the one the follower before it kept there.
+    #[must_use]
+    pub fn keeping_told(mut self, runs_file: Option<&Path>) -> Self {
+        self.told_file = ToldFile::beside(runs_file);
+        let told = self.told_file.told();
+        self.having_told(told)
+    }
+
+    /// The same follower knowing the pause the last one told, as it kept
+    /// it (`ToldFile`), so a pause that still stands isn't told as one
+    /// never told each time a switch, a login or a boot starts a follower.
+    #[must_use]
+    pub fn having_told(mut self, told: Option<Told>) -> Self {
+        self.telling = Telling::knowing(told);
+        self
+    }
+
+    /// The pause told, to keep for the next follower (`ToldFile`).
+    pub fn told_kept(&self) -> Option<Told> {
+        self.telling.kept()
     }
 
     /// Counts whether main is a host's, as the config read last says.
@@ -376,6 +460,31 @@ impl Follower {
         if self.switched.is_none_or(|switched| at > switched) {
             self.switched = Some(at);
         }
+    }
+
+    /// Counts when the machine last switched, as its system profile says
+    /// at `now`, whoever asked for it: as an instant, for the spacing
+    /// after a switch (`saw_switch`), and in seconds since 1970, for what
+    /// it tells of a pause (`crate::tell`), since a switch before this
+    /// boot is no instant. A switch someone asked for under a pause
+    /// starts the follower again, so the profile is what keeps a pause
+    /// not yet told from being told at each such switch. A rollback, and
+    /// the way back from a switch that failed, move the profile too and
+    /// count the same: someone was at the machine's updates inside the
+    /// day.
+    pub fn saw_profile(&mut self, profile: &Path, now: Instant) {
+        if let Some(at) = profile_changed(profile, now) {
+            self.saw_switch(at);
+        }
+        if let Some(wall) = switched_at(profile) {
+            self.saw_switched_at(wall);
+        }
+    }
+
+    /// Counts when the machine last switched, in seconds since 1970, as
+    /// `saw_profile` read it.
+    pub(crate) fn saw_switched_at(&mut self, wall: u64) {
+        self.telling.switched(wall);
     }
 
     /// Counts whether someone is at the machine at a look made at `at`.
@@ -553,9 +662,9 @@ impl Follower {
         self.telling.not_told(why, wall);
     }
 
-    /// Counts what `to_tell` gave as told.
+    /// Counts what `to_tell` gave as told by a command.
     pub fn told(&mut self) {
-        self.telling.told();
+        self.telling.told(true);
     }
 
     /// Why the machine can't update, once each time it stops being able
@@ -565,16 +674,19 @@ impl Follower {
     }
 
     /// Gives anything there is to tell at `wall` to `told`, which says
-    /// whether its notice could be given, and counts it so: the follower's
-    /// loop calls this each look, so a notice that failed is tried again
-    /// though nothing asks.
-    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> bool) {
+    /// how its notice was given, and counts it so: the follower's loop
+    /// calls this each look, so a notice that failed is tried again
+    /// though nothing asks. The pause told is then kept for the follower
+    /// after this one, which a switch may start at any look.
+    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> Given) {
         if let Some(why) = self.to_tell(wall) {
-            if told(&why) {
-                self.told();
-            } else {
-                self.not_told(&why, wall);
+            match told(&why) {
+                Given::Not => self.not_told(&why, wall),
+                given => self.telling.told(given == Given::ByCommand),
             }
+        }
+        if let Some(why) = self.told_file.keep(self.told_kept()) {
+            eprintln!("update-to-main: couldn't keep the pause it told: {why}");
         }
     }
 
@@ -713,6 +825,17 @@ impl Follower {
 pub fn profile_changed(profile: &Path, now: Instant) -> Option<Instant> {
     let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
     now.checked_sub(SystemTime::now().duration_since(made).ok()?)
+}
+
+/// When the system profile last changed, which every switch does, in
+/// seconds since 1970, so a follower knows it across a boot and a start
+/// of its own: none when it can't be read. One the clock says is yet to
+/// come is given as it is, for what reads it to pass over
+/// (`crate::tell`), since the clock may be put right while it stands.
+pub fn switched_at(profile: &Path) -> Option<u64> {
+    let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
+    let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs())
 }
 
 /// The update-to-main a follower started as `started` should start in its
@@ -2844,12 +2967,26 @@ pub(crate) mod tests {
         let profile = dir.path().join("system");
         let now = Instant::now();
         assert_eq!(profile_changed(&profile, now), None);
+        assert_eq!(switched_at(&profile), None);
         std::os::unix::fs::symlink("system-1-link", &profile).unwrap();
+        let switched = switched_at(&profile).expect("a profile just made");
+        assert!(
+            wall().abs_diff(switched) < 5,
+            "a profile made now switched at {switched}, and now is {}",
+            wall()
+        );
         let changed = profile_changed(&profile, now).expect("a profile just made");
         assert!(
             now.duration_since(changed) < Duration::from_secs(5),
             "a profile made now changed {:?} ago",
             now.duration_since(changed)
+        );
+        // A follower a switch started again waits out the switch's spacing.
+        let mut f = Follower::default();
+        f.saw_profile(&profile, now);
+        assert!(
+            !f.should_ask(&at("a"), "", now, EVERY),
+            "a follower asked at once though its profile says the machine just switched"
         );
     }
 
@@ -3275,6 +3412,73 @@ pub(crate) mod tests {
             kept_runs(&file),
             None,
             "a file it can't read counted as something"
+        );
+    }
+
+    #[test]
+    fn the_pause_told_is_kept_for_the_next_follower() {
+        let dir = tempfile::tempdir().unwrap();
+        let runs = dir.path().join("state/update-to-main/follower-runs.json");
+        let file = runs.with_file_name("follower-told.json");
+        let read = || ToldFile::beside(Some(&runs)).told();
+        assert_eq!(read(), None, "nothing kept read as a pause told");
+        let told = Told {
+            pause: crate::held::By {
+                uid: 1000,
+                at: 1_000,
+            },
+            at: 90_000,
+        };
+        let mut kept = ToldFile::beside(Some(&runs));
+        assert_eq!(
+            kept.keep(Some(told.clone())),
+            None,
+            "a pause told wasn't kept"
+        );
+        assert_eq!(
+            read(),
+            Some(told.clone()),
+            "the pause kept as told didn't read back"
+        );
+        // Kept once: what the file holds is left alone until it changes.
+        fs::remove_file(&file).unwrap();
+        kept.keep(Some(told.clone()));
+        assert!(!file.exists(), "a pause already kept was written again");
+        // A write that fails is said once and tried until it's kept, so
+        // a pause that ended doesn't stay kept as told.
+        let mut kept = ToldFile::beside(Some(&runs));
+        kept.keep(Some(told.clone()));
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(
+            kept.keep(None).is_some(),
+            "a pause that couldn't be kept as ended wasn't said"
+        );
+        assert_eq!(
+            kept.keep(None),
+            None,
+            "a file that can't be kept was said twice"
+        );
+        fs::remove_dir(&file).unwrap();
+        fs::write(&file, serde_json::to_string(&told).unwrap()).unwrap();
+        assert_eq!(
+            kept.keep(None),
+            None,
+            "none told wasn't kept once it could be"
+        );
+        assert_eq!(
+            read(),
+            None,
+            "a pause read back as told after none was kept"
+        );
+        fs::write(&file, "not json").unwrap();
+        assert_eq!(read(), None, "a file it can't read counted as a pause told");
+        // With no home there's no file, and nothing to say of it.
+        let mut nowhere = ToldFile::beside(None);
+        assert_eq!(
+            (nowhere.keep(Some(told)), nowhere.told()),
+            (None, None),
+            "a follower with nowhere to keep a pause told kept one"
         );
     }
 

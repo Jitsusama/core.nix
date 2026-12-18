@@ -112,6 +112,54 @@ pub fn more(page: &Value) -> Option<String> {
     })
 }
 
+/// The words for why a worker's node refused a view for want of a
+/// copy, by the word its page says each by; a why this build has no
+/// words for is said as the page gives it.
+const NO_COPY: [(&str, &str); 4] = [
+    ("askAgain", "told to ask again"),
+    ("askedLately", "none asked again so soon"),
+    ("noneAsked", "none to ask"),
+    ("noneHeld", "none asked held it"),
+];
+
+/// The sum of `counts`, an object of a count by each name, and what
+/// it is made of in brackets, each name said as `words` says it:
+/// nothing after a sum that is made of none.
+fn summed(counts: &Value, words: impl Fn(&str) -> String) -> (u64, String) {
+    let each = counts.as_object().into_iter().flatten();
+    let each = each.filter_map(|(name, count)| Some((words(name), count.as_u64()?)));
+    let (mut sum, mut made_of) = (0_u64, Vec::new());
+    for (name, count) in each {
+        sum = sum.saturating_add(count);
+        made_of.push(format!("{name} {count}"));
+    }
+    if made_of.is_empty() {
+        return (sum, String::new());
+    }
+    (sum, format!(" ({})", made_of.join(", ")))
+}
+
+/// What a `page` says its node counted since it began of the open
+/// views it read from a copy, the machine it hangs from having
+/// given no answer: how many and from which machines, and how many
+/// it refused for want of one and why, in one line. None where the
+/// page counts none, as a node from before the count says none.
+/// Each name is the node's word and is escaped.
+#[must_use]
+pub fn copies(page: &Value) -> Option<String> {
+    let (read, from) = summed(&page["copies"]["read"], controls_escaped);
+    let (refused, why) = summed(&page["copies"]["refused"], |why| {
+        let known = NO_COPY.iter().find(|(said, _)| *said == why);
+        known.map_or_else(|| controls_escaped(why), |(_, words)| (*words).to_owned())
+    });
+    (read > 0 || refused > 0).then(|| {
+        format!(
+            "Open views since the node began: {read} read from a copy{from}, {refused} \
+             refused for want of one{why}"
+        )
+    })
+}
+
 /// What is said of a `page` that lists no quest, from after the
 /// quest `after` where one was named.
 fn none_listed(after: Option<&str>) -> String {
@@ -132,11 +180,14 @@ fn none_listed(after: Option<&str>) -> String {
 /// how to ask on ([`more`]). Under them come the quests a worker's
 /// node read from other machines, where its page says any: a row
 /// each, opening with the machine it was last read from ([`rows`]).
+/// Last comes what the node counted of views read from a copy
+/// ([`copies`]), where its page says any.
 #[must_use]
 pub fn listed(page: &Value, after: Option<&str>) -> String {
     let (rows, read) = rows(page);
+    let copies = copies(page).map_or_else(String::new, |copies| format!("{copies}\n"));
     if rows.is_empty() && read.is_empty() {
-        return none_listed(after);
+        return none_listed(after) + &copies;
     }
     let mut drawn = String::new();
     columns(&mut drawn, &rows);
@@ -147,7 +198,7 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
         let _ = writeln!(drawn, "{READ_ELSEWHERE}");
         columns(&mut drawn, &read);
     }
-    drawn
+    drawn + &copies
 }
 
 /// What a `record` says of whether its node still shares the quest,
@@ -332,7 +383,7 @@ fn opened(answer: &Value) -> Result<String, String> {
         });
     }
     let mut drawn = match (from, answer["asked"].as_str()) {
-        // A copy, read of the one machine that keeps them where the
+        // A copy, read from another machine or from this one where the
         // machine the worker hangs from said nothing: said first, so
         // nobody reads it as the quest whole and as it stands now.
         (Some(from), Some(asked)) => {

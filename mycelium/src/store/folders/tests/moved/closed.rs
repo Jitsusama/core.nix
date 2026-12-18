@@ -24,9 +24,26 @@ use notify::{Event, EventKind};
 use serde_json::json;
 
 use super::super::super::{Folders, moves};
-use super::super::{lay, shared, write_over};
-use super::{holds, put, sessions, title, until, watched};
+use super::super::{lay, shared, store, write_over};
+use super::{put, sessions, title, until};
 use crate::store::{Changes, Store};
+
+/// A store whose changes are watched, with what keeps them coming.
+/// Each case that asks for one runs in a runtime: a Mac, where no
+/// process can be watched, judges the sessions from a task as a
+/// store's changes are read, and refuses the read where no runtime
+/// stands. Each takes `#[tokio::test]` as it stands, whose runtime
+/// has the one thread: with no case awaiting, that task is never
+/// run, so a Mac's case is told what a Linux's is, what the
+/// folder's watch tells. One given more threads would be told by
+/// that task as well. A case with no runtime is refused by the
+/// store's own read on every machine, since the gate that weighs a
+/// change is a Linux's, whose read would else let it by.
+pub(super) fn watched() -> (tempfile::TempDir, Folders, Changes) {
+    let (dir, store) = store();
+    let changes = store.changes().expect("the store tells its changes");
+    (dir, store, changes)
+}
 
 /// A store whose presence folder its group may write in, with its
 /// changes watched, what keeps them coming, the folder and the one
@@ -40,6 +57,11 @@ fn watched_shared() -> (tempfile::TempDir, Folders, Changes, PathBuf, PathBuf) {
 /// Gives `folder` the `mode`.
 fn set(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("its mode");
+}
+
+/// Whether `store`'s reading holds `session`.
+pub(super) fn holds(store: &Folders, session: &str) -> bool {
+    sessions(store).iter().any(|one| one == session)
 }
 
 // Its own fault: a closed folder taken as one no watch hears, so

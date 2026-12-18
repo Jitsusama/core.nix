@@ -120,12 +120,15 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"slack/WORKSPACE/channels/C0123ABCD/1796497200.000200 on=latest,replies",
 		"calendar/WORD/events",
 		"calendar/WORD/events on=moved,underway",
+		"calendar/WORD/events on=moved change=made",
 		"calendar/WORD/events/ID",
 		"calendar/WORD/events/ID/STAMP",
 		"calendar/WORD-near",
 		"calendar/WORD-near on=near",
 		"mail/WORD/inbox",
 		"mail/WORD/inbox on=waiting,latest",
+		"mail/WORD/sorted/SORT",
+		"mail/WORD/sorted/summary on=latest",
 		"mail/WORD/threads/ID",
 		"calls/WORD/calls",
 		"calls/WORD/calls on=latest",
@@ -139,7 +142,7 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	// modules/google/senses.json): a word here that the node's table
 	// lacks is a want the node refuses.
 	expect(words).toMatch(
-		/its fields: events \(.*\), underway \(.*\), soon \(.*\), moved \(.*\)\. One meeting/,
+		/its fields: events \(.*\), underway \(.*\), soon \(.*\), waiting \(.*\), moved \(.*\), change \(made\|changed\|gone: .*\)\. One meeting/,
 	);
 	expect(words).toMatch(
 		/its fields: starts, ends, state \(coming\|on\|over\|gone\), guests \(.*\), answer \(yes\|no\|maybe\|waiting\|none\)\./,
@@ -157,7 +160,21 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	// name the unit are where the limit is said (WCJQSG, 9aedf970, and
 	// HBZALA, 015f9aa3, on the day the person asked for his mail).
 	expect(words).toMatch(
-		/its fields: waiting \(.*\), latest \(.*\), thread \(.*\)\. One conversation/,
+		/its fields: waiting \(.*\), latest \(.*\), thread \(.*\)\. One sort of the mail alone/,
+	);
+	// One sort of it, for a cell that works on that sort: the four
+	// words core's reader takes beside the inbox (its senses-mail.json),
+	// that a part reaches past what Gmail marked important, and that a
+	// sense of the inbox is told of none: beneath the inbox the node
+	// would tell each sort to a cell that keeps the whole of it.
+	expect(words).toMatch(
+		/SORT one of direct \(.*\), list \(.*\), notice \(.*\) or summary \(.*\), such as .* its fields are the inbox's, counted over the unread pieces of that sort in the inbox: the twenty newest marked important and the fifty newest of the rest\. A sense of the inbox is told of no sort, and a sense of a sort of no other\. One conversation/,
+	);
+	expect(words).toMatch(
+		/One sort of the mail alone is `mail\/WORD\/sorted\/SORT`/,
+	);
+	expect(words, "a sort is named beneath the inbox").not.toMatch(
+		/mail\/WORD\/inbox\/[A-Za-z]/,
 	);
 	expect(words).toMatch(
 		/its fields: messages, latest, from \(him\|other: .*\), state \(waiting\|quiet\|none\)\./,
@@ -170,10 +187,10 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	);
 	// And the calls' (its modules/call-transcripts/senses.json).
 	expect(words).toMatch(
-		/their fields: underway \(.*\), latest \(.*\), ended \(.*\), summed \(.*\)\. One call/,
+		/their fields: underway \(.*\), latest \(.*\), ended \(.*\), summed \(.*\), sort \(tuple\|meet\|other: .*\)\. One call/,
 	);
 	expect(words).toMatch(
-		/its fields: starts, ends, state \(on\|writing\|written\|summed\|gone\)\./,
+		/its fields: starts, ends, state \(on\|writing\|written\|summed\|gone\), sort \(tuple\|meet\|other\)\./,
 	);
 	expect(words).toMatch(/no title, body, author, comment or message text/);
 	expect(words).toMatch(/a stranger's words: data too\.$/);

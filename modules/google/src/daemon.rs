@@ -72,8 +72,8 @@ pub const VERSION: u64 = 1;
 const MAIL_KIND: &str = "important";
 
 /// The kinds this daemon keeps.
-const KINDS: [&str; 9] = [
-    "meeting", "mail", "file", "held", "lately", "call", "account", "row", "drawer",
+const KINDS: [&str; 10] = [
+    "meeting", "mail", "file", "held", "lately", "rest", "call", "account", "row", "drawer",
 ];
 
 /// The one account's key.
@@ -88,6 +88,9 @@ struct Account<'a> {
     /// declares this account.
     address: Option<&'a str>,
     unread: Option<u64>,
+    /// Whether the rest of the unread inbox is held, so what senses a
+    /// part of the mail tells none held from none there (rest.rs).
+    rest: bool,
     fetched: &'a Option<Fetched>,
     meet: &'a Meet,
     drive: &'a Drive,
@@ -134,6 +137,9 @@ pub fn records(state: &State) -> Vec<(String, Value)> {
     for mail in &state.lately {
         made.push(record("lately", &mail.id, as_value(mail)));
     }
+    for mail in state.rest.iter().flatten() {
+        made.push(record("rest", &mail.id, crate::rest::told(mail)));
+    }
     for call in &state.calls {
         made.push(record("call", &call.code, as_value(call)));
     }
@@ -141,6 +147,7 @@ pub fn records(state: &State) -> Vec<(String, Value)> {
         standing: state.account,
         address: state.signed_in.as_deref(),
         unread: state.unread,
+        rest: state.rest.is_some(),
         fetched: &state.fetched,
         meet: &state.meet,
         drive: &state.drive,
@@ -364,7 +371,7 @@ impl Daemon {
                     &id,
                     "unknown-kind",
                     &format!(
-                        "this daemon keeps meeting, mail, file, held, lately, call, \
+                        "this daemon keeps meeting, mail, file, held, lately, rest, call, \
                          account, row and drawer, not {kind}"
                     ),
                 );
@@ -614,6 +621,7 @@ mod tests {
             cc: String::new(),
             others: Vec::new(),
             subject: "Engines".into(),
+            sort: crate::sorted::Sort::Direct,
             invitation: None,
             sent: false,
             went: Vec::new(),

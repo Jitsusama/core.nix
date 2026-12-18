@@ -340,6 +340,7 @@ impl<S: Store> End<S> {
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
             Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
+            Asked::JoinBack(join) => crate::link::asks::joins_back::asks(id, join),
             Asked::Sessions => sessions_here::asks(id),
             Asked::Settle { session, tree } => settle::asks(id, session, tree),
             Asked::Take(take) => self.take_of(id, take, false),

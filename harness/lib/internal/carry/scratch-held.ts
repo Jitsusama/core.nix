@@ -50,6 +50,7 @@ import {
 	readHeader,
 	type TarEntry,
 } from "./scratch-tar.ts";
+import { withPlain } from "./scratch-unzipped.ts";
 
 /**
  * The most files standing newer that a record names; an archive
@@ -93,7 +94,24 @@ export interface Holding {
 	readonly bytes?: number;
 	/** {@link FLUSH} unless a test names its own. */
 	readonly flush?: Flush;
+	/**
+	 * For the machine a scratch left (settle-scratch.ts), which asks
+	 * what of the scratch the archive holds a copy of: told how each
+	 * file and folder the archive holds stands, and one that is gone
+	 * is then no lack, since what is gone needs no copy. A file that
+	 * stands is told as it `stood` before its bytes were read, so a
+	 * writing of it since shows against that.
+	 */
+	readonly leftHere?: (entry: TarEntry, how: Stands, stood?: Stats) => void;
 }
+
+/**
+ * How what an entry names stands in the scratch: a folder as itself
+ * or gone; a file the same, newer where it differs and was written
+ * later, changed where it differs and wasn't, joined where an earlier
+ * entry stood as that very file, or gone.
+ */
+export type Stands = "same" | "newer" | "changed" | "joined" | "gone";
 
 /** An archive held against its scratch, each file it holds standing there. */
 export interface Held {
@@ -202,13 +220,15 @@ function ownFolder(folder: string, known: Map<string, boolean>): boolean {
  * as itself or gone; a file the same as `body`, newer where it
  * differs and was written later, changed where it differs and
  * wasn't, joined where an earlier entry stood as that very file, or
- * gone. A file that stands is flushed to the disk.
+ * gone. A file that stands is flushed to the disk, and `seen` as it
+ * stood before its bytes were read.
  */
 function standingAs(
 	looked: Looked,
 	entry: TarEntry,
 	body: Body,
-): "same" | "newer" | "changed" | "joined" | "gone" {
+	seen: (stood: Stats) => void,
+): Stands {
 	const { top, folders } = looked;
 	const names = entry.path.split("/");
 	if (names.some((name) => name === "" || name === "." || name === "..")) {
@@ -235,6 +255,7 @@ function standingAs(
 		// Newer as the laying says it: later than the second the entry names.
 		if (!same && !(stood.mtimeMs > entry.modified * 1000)) return "changed";
 		looked.flush.file(fd);
+		seen(stood);
 		return same ? "same" : "newer";
 	} finally {
 		closeSync(fd);
@@ -317,10 +338,14 @@ function heldAgainst(
 		const { entry } = read;
 		at += BLOCK;
 		if (at + entry.size > size) return { why: "it ends inside a file" };
-		const how = standingAs(looked, entry, { fd, at, size: entry.size });
+		const stood: Stats[] = [];
+		const body = { fd, at, size: entry.size };
+		const how = standingAs(looked, entry, body, (as) => stood.push(as));
 		at += entry.size + paddingAfter(entry.size);
+		holding.leftHere?.(entry, how, stood[0]);
 		if (how === "newer") newer.push(entry.path);
 		if (how === "same" || how === "newer") continue;
+		if (how === "gone" && holding.leftHere !== undefined) continue;
 		lacking[how].count += 1;
 		lacking[how].first ??= entry.path;
 	}
@@ -370,10 +395,16 @@ export function held(
 			};
 		}
 		const sha256 = sumOf(fd, stood.size);
-		const against = heldAgainst(fd, stood.size, holding);
+		const file = basename(holding.archive);
+		// Summed and looked at as it crossed, and held against the
+		// scratch as the plain archive it is (scratch-unzipped.ts).
+		const against = withPlain(
+			{ fd, size: stood.size },
+			{ name: file, scratch: holding.scratch, most: bounds.archiveBytes },
+			(plain) => heldAgainst(plain.fd, plain.size, holding),
+		);
 		if ("why" in against) return against;
 		if (!sameFile(stood, fstatSync(fd))) return { why: NOT_AS_READ };
-		const file = basename(holding.archive);
 		return {
 			archive: { file, bytes: stood.size, sha256 },
 			newer: against.newer,

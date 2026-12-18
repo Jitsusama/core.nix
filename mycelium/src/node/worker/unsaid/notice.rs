@@ -205,28 +205,58 @@ impl SessionStood<'_> {
     }
 
     /// What a cell is told of it as its hold parks with no word of
-    /// a park from it.
-    pub(super) fn parked(&self) -> String {
-        self.ended(
-            "its hold has parked with no word from it of a park, which a holder does to a \
-             program that quits unasked too often and this node can't tell from another \
-             park, so this node holds it as ended; a key in its window starts its hold's \
-             program again",
-        )
+    /// a park from it: that the node can't tell the park from
+    /// another, or, where the hold keeps what its holder couldn't
+    /// start, `tried` saying that ([`super::unstarted`]).
+    pub(super) fn parked(&self, tried: Option<&str>) -> String {
+        let Some((tried, held)) = tried.zip(stood::repeated(self.held)) else {
+            return self.ended(
+                "its hold has parked with no word from it of a park, which a holder does to \
+                 a program that quits unasked too often and this node can't tell from \
+                 another park, so this node holds it as ended; a key in its window starts \
+                 its hold's program again",
+            );
+        };
+        self.ended(&format!(
+            "its hold has parked with no word from it of a park, so this node holds it as \
+             ended; {tried}; `mycelium holds {held}` there says what it tried, and a key in \
+             its window tries that start again"
+        ))
     }
 
     /// What a cell is told of it as it is let go, `what` saying what
     /// became of it.
     fn ended(&self, what: &str) -> String {
+        let hung = self.closed.at.strftime("%Y-%m-%dT%H:%M:%SZ");
+        let what = format!("the program that said it hung up at {hung}, and {what}");
+        self.told(&what, false, |held, machine| {
+            format!(" `mycelium attach {held}` on {machine} shows what its hold holds.")
+        })
+    }
+
+    /// What a cell is told of it as its hold's holder couldn't start
+    /// a command and the session is not let go for it, `what` saying
+    /// which start and what its hold does ([`super::unstarted`]).
+    pub(super) fn unstarted(&self, what: &str, asked: bool) -> String {
+        self.told(what, asked, |held, machine| {
+            format!(" `mycelium holds {held}` on {machine} says what it tried.")
+        })
+    }
+
+    /// What a cell is told of it, `what` saying what the node found:
+    /// who and where it is, that the node did nothing by it, whose
+    /// words the notice repeats, and the `way` to more of its hold
+    /// there, given its id and its machine. Each way is a call
+    /// written out whole, so the table of calls reads which it is.
+    fn told(&self, what: &str, asked: bool, way: impl FnOnce(&str, &str) -> String) -> String {
         let machine = forage::one_line(self.machine);
         let held = stood::repeated(self.held);
         let address = self.last.map(|last| last.address.as_str());
         let mut text = format!(
-            "{} on {machine}, held {}, {}: the program that said it hung up at {}, and {what}",
+            "{} on {machine}, held {}, {}: {what}",
             (address.filter(|address| forage::is_address(address))).unwrap_or("A session"),
             held.unwrap_or(stood::NO_ID),
             self.titled(),
-            self.closed.at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         );
         if plain_id(self.session) {
             text.push_str("; its session is ");
@@ -238,12 +268,17 @@ impl SessionStood<'_> {
             ".\nThis node woke no program, started none and ended none by it, and says this \
              once.",
         );
-        self.whose(&mut text);
-        if let Some(held) = held {
-            let _ = write!(
-                text,
-                " `mycelium attach {held}` on {machine} shows what its hold holds."
+        if asked {
+            text.push_str(
+                " This node tells whoever asked a question it woke the hold for, the starter \
+                 and owner its book of starts names and, where it knows one, the session's \
+                 orchestrator. The address, title and orchestrator are the session's own words.",
             );
+        } else {
+            self.whose(&mut text);
+        }
+        if let Some(held) = held {
+            text.push_str(&way(held, &machine));
         }
         text
     }

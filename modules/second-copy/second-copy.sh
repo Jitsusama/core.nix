@@ -1,30 +1,72 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2310,SC2312 # a command read for what it says gives an empty answer where it fails, which the comparison after it refuses.
-# second-copy: keeps a sealed copy of the folders an account names on
-# another machine of its person's, reached over ssh, so what lives on this
-# machine alone outlasts its drive. home.nix says what a machine sets and
-# why; this says how a run goes.
+# second-copy: gives a sealed copy of the folders an account names to
+# another machine of its person's, its keeper, which asks for one over
+# ssh, so what lives on this machine alone outlasts its drive. This
+# machine dials nothing: sshd lets the keeper's key in pinned to `serve`,
+# which answers one ask and never a shell. home.nix says what a machine
+# sets and why, second-copy-keep.sh how the keeper goes; this says how an
+# ask is answered.
 #
-#   second-copy run SETTINGS [--full]   send a copy where one is owed
-#   second-copy status SETTINGS         what is kept there, and what was left out
+#   second-copy serve SETTINGS    answer the keeper's ask, which sshd
+#                                 hands on as SSH_ORIGINAL_COMMAND
+#   second-copy check SETTINGS    fail where an ask found something
+#                                 wrong, or the newest copy is stale
+#   second-copy status SETTINGS   what the keeper holds, what the newest
+#                                 copy carried and left out, and what a
+#                                 restore waits on
 #   second-copy restore SETTINGS PATH INTO
-#                                       read PATH back out of the newest copy
-#                                       holding it, into the new folder INTO
+#                                 ask for PATH out of the newest copy
+#                                 holding it, into the new folder INTO
 #
-# A copy is one stream, tar | zstd | age | ssh, so nothing of it, plain or
-# sealed, is written on this machine: only tar's list of what the last full
-# copy saw and the list of what is kept there. A full copy is followed by
-# differentials against it, each holding all that moved since that full, so
-# a restore reads the full and the newest differential and nothing between.
-# The far machine can't open what it holds unless a recipient's key is its
-# own, and can't forge one either where the settings name a signer: each
-# copy's name and sum are signed here, the signature is kept beside it, and
-# a restore unpacks nothing whose signature or sum is wrong.
+# The keeper asks four things, and nothing else is answered:
 #
-# It ends 0 when a copy landed or none was owed, 75 when it stood down (the
-# far machine silent, another run going, a call on), and 1 when something is
-# wrong: a kept copy changed or gone there, the bound reached, the roots
-# too large, or the newest copy stale with the far machine still silent.
+#   owed            its input says what it holds (`have NAME BYTES SHA256`
+#                   a line) and the room it has (`room BYTES`). The answer
+#                   is a line each: `kept NAME` for every copy this machine
+#                   counts there, `owed NAME` where a copy is due, `rest`
+#                   where one is due and this is no time for it, `wanted`
+#                   where a restore waits. A copy fetched since the last
+#                   ask is counted once the keeper says it holds it whole.
+#   fetch NAME      the copy `owed` named, as one stream on its output:
+#                   tar | zstd | age, so nothing of it, plain or sealed,
+#                   is written here.
+#   signature NAME  this machine's signature over that copy's name and sum.
+#   bring NAME      its input is a kept copy, read for the path a restore
+#                   here asked for; the answer is `restored`, `next` or
+#                   `none`. The copy lies sealed in the state folder
+#                   while it is read, and is opened only once its sum is
+#                   the one signed here.
+#
+# A full copy is followed by differentials against it, each holding all
+# that moved since that full, so a restore reads the full and the newest
+# differential and nothing between. The keeper can't open what it holds
+# unless a recipient's key is its own, and can't forge one: each copy's
+# name and sum are signed here, and neither the keeper nor a restore
+# takes a copy whose signature or sum is wrong. What the keeper says it
+# holds is set against this machine's own list at every ask, so a copy
+# changed or gone there fails `check` here. A machine that lost that
+# list, as one installed anew on another drive, counts none of what the
+# keeper holds, and those are then the only copies there are: it makes
+# none, so the keeper removes none, and `check` fails until the copies
+# are restored from or set aside by hand.
+#
+# A copy is made of roots: what the settings name, and by the plain rule
+# what lies at the top of the home. Each is weighed as tar would write
+# it, opening no file, and one past a root's bound is not carried whole:
+# a file is left out, and a folder is taken apart as far down as the
+# settings say, losing only the entries themselves past the bound. A
+# copy takes along the list of what it carried and left out, with the
+# bytes of each, which `status` says. The keeper is told no name of the
+# home: not of those, nor what tar couldn't read, nor a restore's. A
+# full is made anew where the roots are chosen otherwise than when the
+# last was made (chosen_by).
+#
+# serve ends 0 when it answered, 1 when something is wrong and 64 when
+# asked in words it doesn't take; check ends 1 while something is wrong.
+#
+# Long because it is one command's script, which its package reads
+# whole, and a quarter of its lines say why the lines beside them are so.
 
 shopt -s inherit_errexit
 
@@ -36,30 +78,32 @@ setting() { jq -r "$1" "${settings}"; }
 case "${1:-}" in
   -h | --help)
     cat <<'EOF'
-second-copy  keep a sealed copy of this machine's own files
-             on another machine
+second-copy  give a sealed copy of this machine's own
+             files to the machine that keeps it
 
-  The account's unit runs it each hour with its settings;
-  `systemctl --user cat second-copy` names them.
+  The keeper asks over ssh, and sshd answers with
+  `serve`; `systemctl --user cat second-copy` names the
+  settings.
 
 USAGE
-  second-copy run SETTINGS [--full]
+  second-copy serve SETTINGS
+  second-copy check SETTINGS
   second-copy status SETTINGS
   second-copy restore SETTINGS PATH INTO
 
 COMMANDS
-  run      send a copy where the newest is a day old
-  status   what is kept there, and what was left out
-  restore  read PATH out of the newest copy holding it,
-           into the new folder INTO
+  serve    answer the keeper's ask, as sshd runs it
+  check    fail where an ask found something wrong
+  status   what is kept, the roots the newest copy
+           carried and left out, and what is waited on
+  restore  ask for PATH out of the newest copy holding
+           it, into the new folder INTO
 
 EXIT
-  0   a copy landed, or none was owed
+  0   answered, or nothing is wrong
   1   a kept copy changed, a bound was reached, or the
       newest copy is stale
   64  asked with words it doesn't take
-  75  stood down: the other machine silent, a call on,
-      or another run going
 EOF
     exit 0
     ;;
@@ -69,47 +113,76 @@ esac
 verb=${1:-}
 settings=${2:-}
 if [[ -z ${verb} || ! -r ${settings} ]]; then
-  say "asked with no verb or no settings file it can read; ask as: second-copy run|status|restore SETTINGS"
+  say "asked with no verb or no settings file it can read; ask as: second-copy serve|check|status|restore SETTINGS"
   exit 64
 fi
 shift 2
 
+copy='[A-Za-z0-9._-]+\.tar\.zst\.age'
+ask=${SSH_ORIGINAL_COMMAND:-}
+if [[ ${verb} == serve ]]; then
+  if [[ ! ${ask} =~ ^(owed|(fetch|signature|bring)\ ${copy})$ ]]; then
+    say "asked for what it doesn't answer; the keeper asks owed, fetch NAME, signature NAME or bring NAME"
+    exit 64
+  fi
+  # An ask is answered in a unit of its own, under the bounds the settings
+  # name, and not in sshd's session, which has none: the person's apps
+  # come before a copy.
+  mapfile -t bounds < <(setting '.bounds[]')
+  if [[ -z ${SECOND_COPY_BOUNDED:-} ]] && ((${#bounds[@]} > 0)); then
+    exec systemd-run --user --quiet --collect --pipe --wait --unit="second-copy-serve-$$" \
+      --setenv=SECOND_COPY_BOUNDED=1 --setenv=SSH_ORIGINAL_COMMAND="${ask}" \
+      "${bounds[@]}" -- "$0" serve "${settings}"
+  fi
+fi
+
 home=$(setting .home)
 state=$(setting .state)
 machine=$(setting .machine)
-host=$(setting .to.host)
-folder=$(setting .to.folder)
-sum=$(setting .to.sum)
-mapfile -t ssh < <(setting '.ssh[]')
+keeper=$(setting .keeper)
 kept=${state}/kept.jsonl
-mkdir -p "${state}"
+pending=${state}/pending
+mkdir -p "${state}/signatures"
 [[ -e ${kept} ]] || : >"${kept}"
 work=$(mktemp -d)
 watching=
-# The watcher goes with the run however it ends, and so does its folder.
+brought=
+# The watcher goes with the run however it ends, and so do its folder and
+# the copy a restore had it bring.
 cleaned_up() {
   [[ -z ${watching} ]] || kill "${watching}" 2>/dev/null || true
+  [[ -z ${brought} ]] || rm -f "${brought}"
   rm -rf "${work}"
 }
 trap cleaned_up EXIT
 trap 'exit 1' TERM
 
-# One command on the far machine, in its account's home. The folder is
-# held to letters, digits, dots, dashes and slashes by home.nix, and each
-# name by the check below, so none needs quoting there.
-far() { "${ssh[@]}" "${host}" "$1"; }
-
-# Every line of the list of what is kept is in the shape a run writes,
-# before a word of it reaches the far machine's shell: whatever else can
-# write the state folder could otherwise have this run say its words there.
-if jq -e 'select((.name | test("^[A-Za-z0-9._-]+\\.tar\\.zst\\.age$") | not)
+# Every line of the list of what is kept is in the shape an ask writes,
+# before a word of it is answered with or compared: whatever else can
+# write the state folder could otherwise have this say its words. jq
+# ends 4 only where it read every line and found none out of shape: a
+# line it can't read at all, as one whose name is no string, ends it
+# otherwise, as a line it names does.
+unwritten=0
+jq -e --arg copy "^${copy}\\z" 'select((.name | test($copy) | not)
     or (.kind != "full" and .kind != "differential")
-    or (.sha256 | test("^[0-9a-f]{64}$") | not)
-    or (.bytes | type != "number") or (.at | type != "number"))' "${kept}" >/dev/null 2>&1 ||
-  ! jq -e . "${kept}" >/dev/null 2>&1 && [[ -s ${kept} ]]; then
-  say "${kept} holds a line no run of this wrote; nothing is asked of ${host} until it is put right or removed"
+    or (.sha256 | test("^[0-9a-f]{64}\\z") | not)
+    or (.bytes | type != "number") or (.at | type != "number")
+    or ([.rootMost // 0, .rootDepth // 0] | map(type) != ["number", "number"]))' "${kept}" >/dev/null 2>&1 || unwritten=$?
+if ((unwritten != 4)); then
+  say "${kept} holds a line no ask of this wrote; nothing is answered until it is put right or removed"
   exit 1
 fi
+
+# What is wrong, kept where check reads it: `kept` for what the keeper
+# holds, cleared by the next ask that finds it right, and `fetch` for a
+# copy that couldn't be made, cleared once one is kept. $3 goes to check
+# alone: the keeper hears what is said, and a home's paths stay here.
+wrong() {
+  say "$2"
+  echo "$2${3:+ $3}" >"${state}/wrong-$1"
+  exit 1
+}
 
 # What this run's group has written to the drive, by the kernel's count, or
 # nothing where the group keeps none, as in a build's sandbox.
@@ -136,51 +209,157 @@ watch_writes() {
   done
 }
 
-stand_down() {
-  local line
+# Says why this is no time for a copy, and ends 1 where it is one: a
+# command that says to stand down, one that must hold and doesn't, or
+# more copies begun in a day than the settings allow, since each reads
+# every root whoever asks.
+resting() {
+  local line begun
   local -a command
   while read -r line; do
     mapfile -t command < <(jq -r '.[]' <<<"${line}")
     if "${command[@]}" >/dev/null 2>&1; then
-      say "standing down, since '${command[*]}' says this is no time for a copy"
-      exit 75
+      echo "'${command[*]}' says this is no time for a copy"
+      return 0
     fi
   done < <(setting '.standDownWhile[] | @json')
-}
-
-# Each kept copy is still there, whole and as it was sent: its sum where
-# asked to read every byte, its size otherwise.
-check_kept() {
-  local how=$1 name bytes sha got
-  while read -r name bytes sha; do
-    if [[ ${how} == sums ]]; then
-      got=$(far "${sum} < ${folder}/${name}" </dev/null | cut -d' ' -f1) || got=
-      [[ ${got} == "${sha}" ]] && continue
-      say "${name} on ${host} no longer reads as it was sent (sum '${got}', sent as ${sha}): something there changed or removed it"
-    else
-      got=$(far "wc -c < ${folder}/${name}" </dev/null | tr -d ' ') || got=
-      [[ ${got} == "${bytes}" ]] && continue
-      say "${name} on ${host} is ${got:-gone}, sent as ${bytes} bytes: something there changed or removed it"
+  while read -r line; do
+    mapfile -t command < <(jq -r '.[]' <<<"${line}")
+    if ! "${command[@]}" >/dev/null 2>&1; then
+      echo "'${command[*]}' says a copy waits"
+      return 0
     fi
-    exit 1
-  done < <(jq -r '[.name, .bytes, .sha256] | @tsv' "${kept}" | tr '\t' ' ')
+  done < <(setting '.startOnlyWhile[] | @json')
+  begun=$(awk -v since="$(($(date +%s) - 86400))" '$1 > since' "${state}/begun" 2>/dev/null | wc -l)
+  if ((begun >= $(setting .fetchesMost))); then
+    echo "${begun} copies were begun in the last day, the most the settings allow"
+    return 0
+  fi
+  return 1
 }
 
 # What tar would write for a root, read without opening a file: tar reads
-# no contents for an archive that is /dev/null.
+# no contents for an archive that is /dev/null. In blocks of 512 bytes
+# and less the two that close every archive, so it is what the root adds
+# to a copy, and what the patterns leave out whole measures nothing. The
+# name is taken as it is spelled, a backslash in it being no escape.
+# Each name of a file linked twice is weighed as a file of its own, the
+# most tar writes for it, so the entries of a folder sum to the folder.
+# Where tar fails and weighs nothing, as on a folder it can't open or
+# one gone since it was listed, this says nothing and ends nothing: the
+# root is carried unweighed, and the copy's own tar fails on it. So it
+# is where tar's total can't be read, which tar is asked to say in the
+# words this reads whatever language the account speaks.
 measured() {
-  tar --create --file=/dev/null --totals --anchored \
-    --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1 |
-    sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p'
+  local said ended=0 written
+  said=$(LC_MESSAGES=C tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
+    --hard-dereference --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1) || ended=$?
+  written=$(sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p' <<<"${said}")
+  [[ -z ${written} ]] || ((ended > 1 && written <= 1024)) || echo "$((written - 1024))"
 }
 
-# The roots this run copies, NUL-ended in ${work}/roots, and their size in
-# ${work}/total. A root past its own bound is left out and said, in the
-# state folder too, where status reads it.
+# One root and its bytes, as the lists of what a copy carried and left
+# out keep it, for status and a refusal to say on a terminal: a name
+# holding a tab, the end of a line or another mark that is no letter is
+# listed with a ? for each, and the copy itself takes the name as it is.
+weighed() { printf '%s\t%s\n' "$1" "${2//[[:cntrl:]]/?}"; }
+
+# Such a list as it is said, a root a line, the largest first and the
+# first $2 of them where it is given. Each line is this shell's own: a
+# child's reaches the journal once the child is gone, which then can't
+# name its unit, and the unit's reader sees a heading with nothing under.
+named() {
+  local bytes root
+  while IFS=$'\t' read -r bytes root; do
+    echo "  ${root} (${bytes} bytes)"
+  done < <(sort -t $'\t' -k 1,1nr "$1" | head -n "${2:--0}")
+}
+
+# The bytes of such a list on its input, summed.
+summed() { awk -F '\t' '{ total += $1 } END { printf "%d\n", total }'; }
+
+# The list of what a copy carries as it is said: the top of a home can
+# hold more than a reader wants a line each of, so the 40 largest roots
+# are named and the rest counted and summed.
+carried() {
+  local roots most=40
+  roots=$(wc -l <"$1")
+  named "$1" "${most}"
+  if ((roots > most)); then
+    echo "  and $((roots - most)) smaller, of $(sort -t $'\t' -k 1,1nr "$1" | tail -n "+$((most + 1))" | summed) bytes between them"
+  fi
+}
+
+# Leaves the path $1 out of the copy, with its bytes $2: listed where
+# status reads it, and named, as it is spelled and from the home down,
+# where the copy's tar passes it by.
+left_out() {
+  weighed "$2" "$1" >>"${work}/left-out"
+  printf '%s\0' "$1" >>"${work}/past"
+}
+
+# Takes the folder $1 apart, which is past a root's bound and whose
+# entries are $2 folders below their root: each entry itself past the
+# bound is left out, a folder among them taken apart in its turn while
+# it is no further down than the settings say, and the bytes left out
+# are added to ${left}. A file is weighed by its length first, so that
+# only a folder, or a file near the bound, costs a tar of its own.
+apart() {
+  local folder=$1 down=$2 kind size entry bytes
+  while IFS=/ read -r -d '' kind size entry; do
+    [[ ${kind} == d ]] || ((size + 65536 > root_most)) || continue
+    bytes=$(measured "${folder}/${entry}")
+    ((bytes > root_most)) || continue
+    if [[ ${kind} == d ]] && ((down < root_depth)); then
+      apart "${folder}/${entry}" "$((down + 1))"
+    else
+      left_out "${folder}/${entry}" "${bytes}"
+      left=$((left + bytes))
+    fi
+  # What find says of an entry gone as it looked names the home, and the
+  # keeper reads all that is said here.
+  done < <(find "${home}/${folder}" -mindepth 1 -maxdepth 1 -printf '%y/%s/%f\0' 2>/dev/null)
+}
+
+# Weighs the root $1, from the home down, and lists it as carried or
+# left out. One past a root's bound is left out where it is a file, or
+# where the settings take no folder apart; a folder is otherwise taken
+# apart, and stays one root less what was left out of it. Tar is never
+# handed an entry of it by name: a file so named is in a differential
+# only where it changed since the full, and one that came to its place
+# unchanged, in a folder moved there, would be in neither copy.
+weigh() {
+  local root=$1 bytes left=0
+  bytes=$(measured "${root}")
+  # Nothing of it would be written: the patterns leave it out whole.
+  [[ ${bytes} != 0 ]] || return 0
+  [[ -n ${bytes} ]] || unweighed=$((unweighed + 1))
+  if ((bytes > root_most)); then
+    if ((root_depth == 0)) || [[ ! -d ${home}/${root} || -L ${home}/${root} ]]; then
+      left_out "${root}" "${bytes}"
+      return 0
+    fi
+    apart "${root}" 1
+  fi
+  printf '%s\0' "${root}" >>"${work}/roots"
+  weighed "$((bytes - left))" "${root}" >>"${work}/carried"
+  total=$((total + bytes - left))
+}
+
+# The roots a copy holds, NUL-ended in ${work}/roots, what is left out
+# from within them, NUL-ended in ${work}/past, and their size in
+# ${work}/total. ${work}/carried lists each root with the bytes of it
+# that are carried and ${work}/left-out what is left out, which the copy
+# takes along once it is made and status reads once it is counted. The
+# keeper, which may be unable to read the copy, is told how much was
+# left out and no name. A root is named without a slash at its end,
+# since what is left out within it is named from the root down as tar
+# names it, and a name with two slashes in it leaves nothing out.
 gather() {
-  local root entry bytes total=0 root_most
+  local root entry total=0 unweighed=0 root_most root_depth
   local -a candidates
   root_most=$(setting .rootMost)
+  root_depth=$(setting .rootDepth)
   setting '.without[]' >"${work}/without"
   mapfile -t candidates < <(setting '.roots[]')
   if [[ $(setting .plain) == true ]]; then
@@ -191,273 +370,472 @@ gather() {
     done
   fi
   : >"${work}/roots"
+  : >"${work}/past"
+  : >"${work}/carried"
   : >"${work}/left-out"
   for root in "${candidates[@]}"; do
-    [[ -e ${home}/${root} ]] || continue
-    bytes=$(measured "${root}")
-    bytes=${bytes:-0}
-    if ((bytes > root_most)); then
-      say "left out ${root}: ${bytes} bytes, past a root's bound of ${root_most}"
-      printf '%s\t%s\n' "${bytes}" "${root}" >>"${work}/left-out"
-      continue
-    fi
-    printf '%s\0' "${root}" >>"${work}/roots"
-    total=$((total + bytes))
+    root=${root%"${root##*[!/]}"}
+    [[ -n ${root} && -e ${home}/${root} ]] || continue
+    weigh "${root}"
   done
-  cp "${work}/left-out" "${state}/left-out"
+  if ((unweighed > 0)); then
+    say "${unweighed} roots couldn't be weighed, so they are carried with no bound held to them"
+  fi
+  if [[ -s ${work}/left-out ]]; then
+    say "left out $(wc -l <"${work}/left-out") entries past a root's bound of ${root_most}, $(summed <"${work}/left-out") bytes in all, which status on ${machine} names once ${keeper} holds the copy"
+  fi
   echo "${total}" >"${work}/total"
-}
-
-# Sends one copy named $1, with tar's list $2, as NAME.part there, and
-# leaves its sum in ${work}/sum once the far machine's own reading of it
-# agrees.
-send() {
-  local name=$1 list=$2 rate recipient got
-  local -a seal=(age --encrypt) pace=(cat) ended
-  while read -r recipient; do
-    seal+=(--recipient "${recipient}")
-  done < <(setting '.recipients[]')
-  rate=$(setting '.rate // empty')
-  [[ -z ${rate} ]] || pace=(pv --quiet --rate-limit "${rate}")
-  mkfifo "${work}/summed"
-  sha256sum <"${work}/summed" >"${work}/sum.out" &
-  local summing=$!
-  set +e
-  # Leaving out is by pattern from a root's own name down, which tar does
-  # unasked for what it leaves out; asking for patterns outright would make
-  # one of every root's name too, and tar then lists no folder it saw.
-  tar --create --file=- --listed-incremental="${list}" --anchored \
-    --exclude-from="${work}/without" --directory="${home}" \
-    --null --files-from="${work}/roots" 2>"${work}/tar.err" |
-    zstd -3 -T1 -q |
-    "${seal[@]}" |
-    "${pace[@]}" |
-    tee "${work}/summed" |
-    far "umask 077 && mkdir -p ${folder} && cat > ${folder}/${name}.part"
-  ended=("${PIPESTATUS[@]}")
-  set -e
-  wait "${summing}"
-  # tar ends 1 where a file changed while it was read, which a live home
-  # always has; the copy holds the file as it was read.
-  if ((ended[0] > 1)) || [[ ${ended[*]:1} != "0 0 0 0 0" ]]; then
-    say "the copy's stream failed (tar, zstd, age, pace, tee, ssh ended ${ended[*]}): $(tail -n 3 "${work}/tar.err" | tr '\n' ' ')"
-    far "rm -f ${folder}/${name}.part" </dev/null || true
-    exit 1
-  fi
-  cut -d' ' -f1 "${work}/sum.out" >"${work}/sum"
-  got=$(far "${sum} < ${folder}/${name}.part" </dev/null | cut -d' ' -f1)
-  if [[ ${got} != "$(<"${work}/sum")" ]]; then
-    say "${host} reads ${name} back as ${got}, sent as $(<"${work}/sum"); it is removed there and nothing older is"
-    far "rm -f ${folder}/${name}.part" </dev/null || true
-    exit 1
-  fi
 }
 
 # The line a signature is made over: the copy's name and its sum.
 signed_line() { printf 'second-copy %s %s\n' "$1" "$2"; }
 
-sign() {
-  local name=$1 sha=$2 key agent
-  key=$(setting '.sign.key // empty')
-  [[ -n ${key} ]] || return 0
-  agent=$(setting '.sign.agent // empty')
-  signed_line "${name}" "${sha}" |
-    SSH_AUTH_SOCK=${agent:-${SSH_AUTH_SOCK:-}} ssh-keygen -q -Y sign -f "${key}" -n second-copy |
-    far "cat > ${folder}/${name}.sig"
+# The agent holding the signing key, a name in the account's runtime
+# folder where the settings give no path.
+agent() {
+  local named
+  named=$(setting '.sign.agent // empty')
+  [[ -z ${named} || ${named} == /* ]] || named=${XDG_RUNTIME_DIR:-}/${named}
+  echo "${named:-${SSH_AUTH_SOCK:-}}"
 }
 
-how_to_open() {
-  far "cat > ${folder}/HOW-TO-OPEN.txt" <<EOF
-These are sealed copies of folders on ${machine}, kept here in case its
-drive is lost. This machine can't open them unless it holds a key they
-are sealed to. Each is tar, packed with zstd, sealed with age:
-
-  age --decrypt -i IDENTITY NAME | zstd -d | tar --extract --directory INTO
-
-A name ending -full holds everything; one ending -on-STAMP holds what
-moved since the full of that stamp, so unpack the full first and the
-newest -on- of its stamp over it, both with tar's --listed-incremental=/dev/null.
-NAME.sig is ${machine}'s signature over the line "second-copy NAME SHA256":
-check it with ssh-keygen -Y verify before trusting a copy, against the
-key ${machine}'s own configuration names as its signer, and never against
-one found in this folder, which whoever writes here could have laid.
-EOF
+# A word of the copy owed and not yet counted, or nothing where none is.
+of_pending() { [[ ! -s ${pending}.json ]] || jq -r "$1 // empty" "${pending}.json"; }
+forget_pending() {
+  rm -f "${pending}.json" "${pending}.sig" "${pending}.snar" "${pending}.carried" "${pending}.left-out"
 }
 
-run() {
-  local force=${1:-} now newest_at full_name full_at kind name list sha bytes used total most
-  exec 9>"${state}/lock"
-  if ! flock -n 9; then
-    say "another run holds ${state}/lock; nothing done"
-    exit 75
+# The copy fetched since the last ask is counted once the keeper says it
+# holds it as it was sent, and only then does anything older stop being
+# counted: after a full everything else, after a differential the ones
+# before it. One the keeper doesn't hold whole is forgotten, and the
+# next is made anew.
+count_pending() {
+  local name kind old keep='select(.kind == "full")'
+  name=$(of_pending .name)
+  [[ -n ${name} ]] || return 0
+  if [[ -z $(of_pending .sha256) ]] ||
+    ! grep -qxF "have ${name} $(of_pending .bytes) $(of_pending .sha256)" "${work}/holds"; then
+    forget_pending
+    return 0
   fi
-  stand_down
+  kind=$(of_pending .kind)
+  [[ ${kind} != full ]] || keep=empty
+  jq -c "${keep}" "${kept}" >"${work}/kept"
+  jq -c . "${pending}.json" >>"${work}/kept"
+  while read -r old; do
+    grep -qF "\"${old}\"" "${work}/kept" || rm -f "${state}/signatures/${old}.sig"
+  done < <(jq -r .name "${kept}")
+  [[ ! -e ${pending}.sig ]] || mv "${pending}.sig" "${state}/signatures/${name}.sig"
+  # What status says of the newest copy is this one's from here on, laid
+  # before the copy is listed, so a run stopped between the two lays
+  # them again. A copy an older second-copy made took no lists along,
+  # and the list that one laid as it gathered stays this copy's.
+  [[ ! -e ${pending}.carried ]] || mv "${pending}.carried" "${state}/carried"
+  [[ ! -e ${pending}.left-out ]] || mv "${pending}.left-out" "${state}/left-out"
+  cp "${work}/kept" "${kept}.new"
+  mv "${kept}.new" "${kept}"
+  # A full's list is laid once the full is listed, never before: a run
+  # stopped between the two lays it at the next ask, and one stopped the
+  # other way round, its copy then gone from the keeper, would build
+  # differentials on the older full with the newer one's list.
+  [[ ${kind} != full || ! -e ${pending}.snar ]] || mv "${pending}.snar" "${state}/full.snar"
+  forget_pending
+  rm -f "${state}/wrong-fetch"
+  say "${keeper} holds ${name}, a ${kind} copy, as it was sent"
+}
+
+# Each copy counted is still there as it was sent, by what the keeper
+# says of it: its size as it lies each hour, and its sum read anew
+# before a copy is fetched.
+check_kept() {
+  local name bytes sha held
+  while read -r name bytes sha; do
+    grep -qxF "have ${name} ${bytes} ${sha}" "${work}/holds" && continue
+    held=$(grep -F "have ${name} " "${work}/holds" | head -n 1 || true)
+    wrong kept "${name} on ${keeper} is no longer as it was sent (${bytes} bytes, sum ${sha}; it says '${held:-nothing of it}'): something there changed or removed it"
+  done < <(jq -r '[.name, .bytes, .sha256] | @tsv' "${kept}" | tr '\t' ' ')
+  rm -f "${state}/wrong-kept"
+}
+
+# Stops where the keeper holds copies and this machine counts none: its
+# list was lost, and a copy made now would have the keeper remove the
+# only ones that hold what was here before.
+check_lost() {
+  local held
+  held=$(grep -c '^have ' "${work}/holds" || true)
+  if [[ ! -s ${kept} ]] && ((held > 0)); then
+    wrong lost "${keeper} holds ${held} copies and this machine counts none of them: its list was lost, as on a machine installed anew, and those are the only copies of what was here before. Nothing is made, so nothing there is removed, until they are restored from or set aside there by hand"
+  fi
+  rm -f "${state}/wrong-lost"
+}
+
+# What chooses a copy's roots and what is left out of them, as one sum:
+# the settings that say so and the way this program reads them, counted
+# up by any change that has the same settings carry other files. A
+# differential holds a file only where tar finds it changed since the
+# full, or in a folder new since, so a file the settings newly bring
+# in, as one a pattern no longer leaves out or the files of a folder
+# newly taken apart, would be in neither copy while status said its
+# root was carried. A full made under another sum, or before a copy
+# kept one, is so replaced by a new full.
+chosen_by() {
+  jq -cS '{way: 1, roots, plain, leaveOut, without, rootMost, rootDepth}' "${settings}" |
+    sha256sum | cut -d' ' -f1
+}
+
+owed() {
+  local now newest_at full_name full_at kind name why chosen
+  # What the keeper says it holds, no more of it than a list is long, and
+  # every line in the shape it writes before one is compared.
+  head -c 65536 >"${work}/holds"
+  if grep -Evq "^(have ${copy} [0-9]+ [0-9a-f]{64}|room [0-9]+)$" "${work}/holds"; then
+    say "${keeper} said what it holds in a line that isn't one of its; nothing is answered"
+    exit 64
+  fi
+  count_pending
+  check_lost
+  check_kept
   now=$(date +%s)
+  echo "${now}" >"${state}/asked"
+  jq -r '"kept " + .name' "${kept}"
+  [[ ! -s ${state}/wanted.json ]] || echo wanted
   newest_at=$(jq -s 'map(.at) | max // 0' "${kept}")
-  if ! far true </dev/null 2>/dev/null; then
-    if ((newest_at > 0 && now - newest_at > $(setting .staleDays) * 86400)); then
-      say "${host} doesn't answer, and the newest copy there is $(((now - newest_at) / 86400)) days old"
-      exit 1
-    fi
-    say "${host} doesn't answer; nothing sent"
-    exit 75
+  if ((now - newest_at < $(setting .everyHours) * 3600)); then
+    return 0
   fi
-  if [[ ${force} != --full ]] && ((now - newest_at < $(setting .everyHours) * 3600)); then
-    check_kept sizes
-    say "the newest copy is $(((now - newest_at) / 3600)) hours old; none is owed"
-    exit 0
+  if why=$(resting); then
+    say "a copy is owed and waits: ${why}"
+    echo rest
+    return 0
   fi
-  check_kept sums
-  # Without the lock's descriptor, or its wait would hold the lock on
-  # past the run.
-  watch_writes 9>&- &
-  watching=$!
-
   full_name=$(jq -rs 'map(select(.kind == "full")) | last | .name // empty' "${kept}")
   full_at=$(jq -s 'map(select(.kind == "full")) | last | .at // 0' "${kept}")
+  chosen=$(chosen_by)
   kind=differential
-  if [[ ${force} == --full || -z ${full_name} || ! -e ${state}/full.snar ]] ||
+  if [[ -z ${full_name} || ! -e ${state}/full.snar ]] ||
     ((now - full_at > $(setting .fullEveryDays) * 86400)); then
     kind=full
+  elif [[ $(jq -rs 'map(select(.kind == "full")) | last | .chosen // empty' "${kept}") != "${chosen}" ]]; then
+    say "the roots are chosen otherwise than when ${full_name} was made, so a full copy is made anew"
+    kind=full
   fi
-
-  gather
-  total=$(<"${work}/total")
-  if ((total > $(setting .fullMost))); then
-    say "the roots hold ${total} bytes, past a full copy's bound of $(setting .fullMost); nothing sent. Each root's bytes: $(tr '\0' ' ' <"${work}/roots")"
-    exit 1
-  fi
-  most=$(setting .most)
-  used=$(far "du -sk ${folder} 2>/dev/null | cut -f1" </dev/null)
-  used=$((${used:-0} * 1024))
-  if ((used + total > most)); then
-    say "${host} holds ${used} bytes in ${folder} and this copy may add ${total}, past the bound of ${most}; nothing sent"
-    exit 1
-  fi
-
-  list=${work}/list.snar
   name=${machine}-$(date -u -d "@${now}" +%Y%m%dT%H%M%SZ)
   if [[ ${kind} == full ]]; then
     name=${name}-full.tar.zst.age
   else
-    # A copy of the full's list, so each differential holds all that moved
-    # since the full, and the full's own list stays as the full left it.
-    cp "${state}/full.snar" "${list}"
     local full_stamp=${full_name%-full.tar.zst.age}
     name=${name}-on-${full_stamp##*-}.tar.zst.age
   fi
-  send "${name}" "${list}"
-  sha=$(<"${work}/sum")
-  # Signed before it takes its name, so no copy is kept there unsigned.
-  if ! sign "${name}" "${sha}"; then
-    say "${name} couldn't be signed; it is removed on ${host} and nothing older is"
-    far "rm -f ${folder}/${name}.part ${folder}/${name}.sig" </dev/null || true
+  # With what chose its roots, and the bound and the depth they were
+  # weighed by, which status words what it left out with.
+  jq -cn --arg name "${name}" --arg kind "${kind}" --argjson at "${now}" --arg chosen "${chosen}" \
+    --argjson room "$(sed -n 's/^room //p' "${work}/holds" | head -n 1 | grep . || echo 0)" \
+    --argjson most "$(setting .rootMost)" --argjson depth "$(setting .rootDepth)" \
+    '{name: $name, kind: $kind, at: $at, room: $room, chosen: $chosen, rootMost: $most, rootDepth: $depth}' \
+    >"${pending}.json"
+  echo "owed ${name}"
+}
+
+# What tar couldn't read, of all it said in $1: the first three lines
+# that say so, since a live home has tar warn of files that changed
+# under it, and close on a line that names nothing. Its last three
+# lines where none says so in words this knows.
+unread() {
+  local lines
+  lines=$(grep -F ': Cannot ' "$1" || true)
+  [[ -n ${lines} ]] || lines=$(tail -n 3 "$1")
+  head -n 3 <<<"${lines}" | tr '\n' ' '
+}
+
+# Writes the copy owed to the output, sealed, and keeps its sum, its size
+# and its signature for the asks that follow. The keeper reads the sum
+# for itself and takes the copy only where the signature is over it.
+fetch() {
+  local name=$1 list=${work}/list.snar rate recipient total room sha bytes key written passed said
+  local -a seal=(age --encrypt) pace=(cat) past=() ended
+  if [[ $(of_pending .name) != "${name}" || -n $(of_pending .sha256) ]]; then
+    say "${name} is not the copy owed; ask owed again"
     exit 1
   fi
-  far "mv ${folder}/${name}.part ${folder}/${name}" </dev/null
-  bytes=$(far "wc -c < ${folder}/${name}" </dev/null | tr -d ' ')
-  how_to_open
-
-  # Only now, with the new copy read back equal, does anything older go:
-  # after a full everything else, after a differential the ones before it.
-  local keep='select(.kind == "full")'
-  if [[ ${kind} == full ]]; then
-    keep='empty'
-    cp "${list}" "${state}/full.snar"
+  # The roots are gathered now by the settings as they are now, and the
+  # copy was owed, as a full or on one, by the settings as they were.
+  if [[ $(of_pending .chosen) != "$(chosen_by)" ]]; then
+    forget_pending
+    say "the roots are chosen otherwise than when ${name} was owed; ask owed again"
+    exit 1
   fi
-  jq -c "${keep}" "${kept}" >"${work}/kept"
-  jq -cn --arg name "${name}" --arg kind "${kind}" --arg sha "${sha}" \
-    --argjson bytes "${bytes}" --argjson at "${now}" \
-    '{name: $name, kind: $kind, bytes: $bytes, sha256: $sha, at: $at}' >>"${work}/kept"
-  local old
-  while read -r old; do
-    grep -qF "\"${old}\"" "${work}/kept" && continue
-    far "rm -f ${folder}/${old} ${folder}/${old}.sig" </dev/null
-    say "removed ${old} on ${host}, which the new copy replaces"
-  done < <(jq -r .name "${kept}")
-  cp "${work}/kept" "${kept}.new"
-  mv "${kept}.new" "${kept}"
-  local written
+  date +%s >>"${state}/begun"
+  tail -n 64 "${state}/begun" >"${work}/begun"
+  cp "${work}/begun" "${state}/begun"
+  # Without the lock's descriptor, or its wait would hold the lock on
+  # past the run, and without the output, which is the copy's.
+  watch_writes 9>&- >/dev/null &
+  watching=$!
+  gather
+  total=$(<"${work}/total")
+  if ((total > $(setting .fullMost))); then
+    forget_pending
+    wrong fetch "the roots hold ${total} bytes, past a full copy's bound of $(setting .fullMost), so nothing is sent and no copy is made until they fit: raise fullMost, with the keeper's room for it, or say what need not be copied in leaveOut or without. second-copy check on ${machine} names the roots." \
+      "The roots, the largest first:$(carried "${work}/carried" | sed 's/^ //' | paste -sd, -)"
+  fi
+  room=$(of_pending .room)
+  if ((total > room)); then
+    forget_pending
+    wrong fetch "${keeper} has room for ${room} bytes and this copy may take ${total}; nothing sent"
+  fi
+  # A copy of the full's list, so each differential holds all that moved
+  # since the full, and the full's own list stays as the full left it.
+  [[ $(of_pending .kind) == full ]] || cp "${state}/full.snar" "${list}"
+  while read -r recipient; do
+    seal+=(--recipient "${recipient}")
+  done < <(setting '.recipients[]')
+  rate=$(setting '.rate // empty')
+  [[ -z ${rate} ]] || pace=(pv --quiet --rate-limit "${rate}")
+  while IFS= read -r -d '' passed; do
+    past+=("--exclude=${passed}")
+  done <"${work}/past"
+  mkfifo "${work}/summed" "${work}/counted"
+  sha256sum <"${work}/summed" >"${work}/sum.out" &
+  local summing=$!
+  wc -c <"${work}/counted" >"${work}/count.out" &
+  local counting=$!
+  set +e
+  # Leaving out is by pattern from a root's own name down, which tar does
+  # unasked for what it leaves out; asking for patterns outright would make
+  # one of every root's name too, and tar then lists no folder it saw.
+  # What is past a root's bound within a root is left out by its name as
+  # it is spelled, no mark in it a pattern's, and whatever lies under it:
+  # a word each, since tar reads a file of them by the line, which a
+  # name can hold the end of.
+  tar --create --file=- --listed-incremental="${list}" --anchored \
+    --exclude-from="${work}/without" --no-wildcards "${past[@]}" --directory="${home}" \
+    --null --files-from="${work}/roots" 2>"${work}/tar.err" |
+    zstd -3 -T1 -q |
+    "${seal[@]}" |
+    "${pace[@]}" |
+    tee "${work}/summed" "${work}/counted"
+  ended=("${PIPESTATUS[@]}")
+  set -e
+  wait "${summing}" "${counting}"
+  # tar ends 1 where a file changed while it was read, which a live home
+  # always has; the copy holds the file as it was read.
+  if ((ended[0] > 1)) || [[ ${ended[*]:1} != "0 0 0 0" ]]; then
+    forget_pending
+    said="the copy's stream failed (tar, zstd, age, pace, tee ended ${ended[*]}), so no copy is made"
+    # What tar says names paths of the home, so it is kept for check,
+    # where tar failed with the rest of the stream whole, and not said.
+    [[ ${ended[*]} != "2 0 0 0 0" ]] ||
+      wrong fetch "${said}; second-copy check on ${machine} says what tar couldn't read" \
+        "tar said: $(unread "${work}/tar.err")"
+    say "${said}"
+    exit 1
+  fi
+  sha=$(cut -d' ' -f1 "${work}/sum.out")
+  bytes=$(tr -d ' ' <"${work}/count.out")
+  key=$(setting .sign.key)
+  if ! signed_line "${name}" "${sha}" |
+    SSH_AUTH_SOCK=$(agent) ssh-keygen -q -Y sign -f "${key}" -n second-copy >"${pending}.sig"; then
+    forget_pending
+    wrong fetch "${name} couldn't be signed with ${key}, so ${keeper} keeps none of it"
+  fi
+  [[ $(of_pending .kind) != full ]] || cp "${list}" "${pending}.snar"
+  cp "${work}/carried" "${pending}.carried"
+  cp "${work}/left-out" "${pending}.left-out"
+  jq -c --arg sha "${sha}" --argjson bytes "${bytes}" '. + {sha256: $sha, bytes: $bytes} | del(.room)' \
+    "${pending}.json" >"${work}/pending"
+  cp "${work}/pending" "${pending}.json"
   written=$(wrote)
-  say "sent ${name} to ${host}: a ${kind} copy of ${bytes} bytes, read back equal; this run wrote ${written:-an uncounted number of} bytes to this drive"
+  say "sent ${name}: a $(of_pending .kind) copy of ${bytes} bytes; this run wrote ${written:-an uncounted number of} bytes to this drive"
+}
+
+signature() {
+  local name=$1
+  if [[ $(of_pending .name) == "${name}" && -s ${pending}.sig ]]; then
+    cat "${pending}.sig"
+  elif [[ -s ${state}/signatures/${name}.sig ]]; then
+    cat "${state}/signatures/${name}.sig"
+  else
+    say "no signature of ${name} is kept here"
+    exit 1
+  fi
+}
+
+# What a restore came to, where status reads it, and the ask is over.
+# The keeper hears $2, which names no path of the home.
+restored() {
+  jq -cn --arg said "$1" --argjson at "$(date +%s)" '{said: $said, at: $at}' >"${state}/restored.json"
+  rm -f "${state}/wanted.json"
+  say "$2"
+}
+
+# Unpacks the path $2 into the folder $3 out of the sealed copy in the
+# file $1.
+unpacked() {
+  local identity
+  local -a open=(age --decrypt)
+  while read -r identity; do
+    if [[ -r ${identity} ]]; then
+      open+=(--identity "${identity}")
+    fi
+  done < <(setting '.identities[]')
+  : >"${work}/age.err"
+  : >"${work}/tar.err"
+  "${open[@]}" <"$1" 2>"${work}/age.err" | zstd -dc 2>/dev/null |
+    tar --extract --file=- --no-unquote --directory="$3" -- "$2" 2>"${work}/tar.err"
+}
+
+# Reads the path a restore asked for out of the kept copy on the input,
+# once this machine's own signature is good over the sum it sent it with.
+# The copy is laid in the state folder first, a byte past its counted
+# length at most, and nothing opens or unpacks it until its sum is the
+# signed one: tar reads no stream this machine didn't make. It costs room
+# for one copy while a restore runs.
+bring() {
+  local name=$1 path into sha bytes
+  if [[ ! -s ${state}/wanted.json ]]; then
+    say "no restore waits here, so ${name} is not read"
+    exit 1
+  fi
+  path=$(jq -r .path "${state}/wanted.json")
+  into=$(jq -r .into "${state}/wanted.json")
+  sha=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .sha256 // empty' "${kept}")
+  bytes=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .bytes // 0' "${kept}")
+  brought=${state}/brought.part
+  rm -f "${brought}"
+  echo "second-copy $(setting .sign.signer)" >"${work}/signers"
+  rm -rf "${into}.part"
+  mkdir -p "${into}.part"
+  if [[ -z ${sha} ]]; then
+    say "${name} is no copy this machine counts on ${keeper}; nothing of it is unpacked"
+  elif ! signed_line "${name}" "${sha}" | ssh-keygen -q -Y verify -f "${work}/signers" \
+    -I second-copy -n second-copy -s "${state}/signatures/${name}.sig" >&2; then
+    say "${name} carries no good signature of ${machine}'s over its sum ${sha}; nothing of it is unpacked"
+  elif ! head -c "$((bytes + 1))" >"${brought}" ||
+    [[ $(sha256sum <"${brought}" | cut -d' ' -f1) != "${sha}" ]]; then
+    say "${name} as ${keeper} brought it is not as it was sent; nothing of it is opened"
+  elif ! unpacked "${brought}" "${path}" "${into}.part"; then
+    say "${name} doesn't both open and hold what the restore asked for"
+  elif [[ -e ${into} ]]; then
+    say "the folder the restore reads into is there now, so nothing is read over it"
+  else
+    mv "${into}.part" "${into}"
+    rm -f "${brought}"
+    restored "read ${path} out of ${name} into ${into}" "read what the restore asked for out of ${name}"
+    echo restored
+    return 0
+  fi
+  # Whatever of the copy is unread is read off, so the keeper's end
+  # closes on an answer and not on a broken stream.
+  cat >/dev/null || true
+  rm -rf "${into}.part"
+  rm -f "${brought}"
+  jq -c --arg name "${name}" '.tried += [$name] | .tried |= unique' "${state}/wanted.json" >"${work}/wanted"
+  cp "${work}/wanted" "${state}/wanted.json"
+  if [[ $(jq -rs --slurpfile wanted "${state}/wanted.json" \
+    'map(.name) - $wanted[0].tried | length' "${kept}") == 0 ]]; then
+    restored "no kept copy both opens and holds ${path}; nothing was read into ${into}. The last one tried said: $(tail -qn 1 "${work}/age.err" "${work}/tar.err" | tr '\n' ' ')" \
+      "no kept copy both opens and holds what the restore asked for"
+    echo none
+  else
+    echo next
+  fi
+}
+
+serve() {
+  exec 9>"${state}/lock"
+  if ! flock -w 30 9; then
+    say "another ask holds ${state}/lock; ask again"
+    exit 1
+  fi
+  case "${ask}" in
+    owed) owed ;;
+    fetch\ *) fetch "${ask#fetch }" ;;
+    signature\ *) signature "${ask#signature }" ;;
+    bring\ *) bring "${ask#bring }" ;;
+    *) exit 64 ;;
+  esac
+}
+
+# Fails while something is wrong, so the account's unit says it: what an
+# ask found, or a newest copy grown stale with the keeper not asking.
+check() {
+  local now newest_at found=0 file
+  for file in "${state}"/wrong-*; do
+    [[ -s ${file} ]] || continue
+    say "$(<"${file}")"
+    found=1
+  done
+  now=$(date +%s)
+  newest_at=$(jq -s 'map(.at) | max // 0' "${kept}")
+  if ((newest_at > 0 && now - newest_at > $(setting .staleDays) * 86400)); then
+    say "the newest copy on ${keeper} is $(((now - newest_at) / 86400)) days old, and it has fetched none since"
+    found=1
+  fi
+  ((found == 0)) || exit 1
+  status >&2
 }
 
 status() {
-  local now name kind bytes at
+  local now name kind bytes at most depth
   now=$(date +%s)
   if [[ ! -s ${kept} ]]; then
-    echo "No copy has been sent to ${host} yet."
+    echo "${keeper} has fetched no copy yet."
   fi
   while read -r name kind bytes at; do
-    echo "${kind} copy ${name} on ${host}: ${bytes} bytes, sent $(((now - at) / 3600)) hours ago"
+    echo "${kind} copy ${name} on ${keeper}: ${bytes} bytes, made $(((now - at) / 3600)) hours ago"
   done < <(jq -r '[.name, .kind, .bytes, .at] | @tsv' "${kept}" | tr '\t' ' ')
+  if [[ -s ${state}/asked ]]; then
+    echo "${keeper} last asked $(((now - $(<"${state}/asked")) / 60)) minutes ago."
+  fi
+  # Of the newest copy counted, and of what was whole in each root as it
+  # was made: a differential's own bytes are what moved since its full.
+  # What is left out is past a root's bound each, so few, and all of it
+  # is named, by the bound and the depth that copy was weighed by; one
+  # made before a copy kept those is worded without them.
+  if [[ -s ${state}/carried ]]; then
+    echo "The newest copy carried $(wc -l <"${state}/carried") roots of $(summed <"${state}/carried") bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:"
+    carried "${state}/carried"
+  fi
   if [[ -s ${state}/left-out ]]; then
-    echo "Left out of the last copy, each past a root's bound of $(setting .rootMost) bytes:"
-    sed 's/^\([0-9]*\)\t\(.*\)$/  \2 (\1 bytes)/' "${state}/left-out"
+    most=$(jq -rs 'last | .rootMost // empty' "${kept}")
+    depth=$(jq -rs 'last | .rootDepth // empty' "${kept}")
+    echo "Left out of the newest copy, each past a root's bound${most:+ of ${most} bytes}${depth:+; a folder past it is taken apart ${depth} deep and no further}:"
+    named "${state}/left-out"
+  fi
+  if [[ -s ${state}/wanted.json ]]; then
+    echo "A restore of $(jq -r .path "${state}/wanted.json") waits for ${keeper} to bring its copies."
+  elif [[ -s ${state}/restored.json ]]; then
+    echo "The last restore: $(jq -r .said "${state}/restored.json")."
   fi
 }
 
-# A kept copy's plain stream on stdout, once its signature is good over the
-# sum the far machine's bytes have; it fails where the bytes it then opened
-# had another sum, so whoever unpacked them throws that away.
-opened() {
-  local name=$1 sha signer identity summing
-  local -a open=(age --decrypt)
-  sha=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .sha256' "${kept}")
-  signer=$(setting '.sign.signer // empty')
-  if [[ -n ${signer} ]]; then
-    far "cat ${folder}/${name}.sig" </dev/null >"${work}/sig" || return 1
-    echo "second-copy ${signer}" >"${work}/signers"
-    sha=$(far "cat ${folder}/${name}" </dev/null | sha256sum | cut -d' ' -f1) || return 1
-    if ! signed_line "${name}" "${sha}" |
-      ssh-keygen -q -Y verify -f "${work}/signers" -I second-copy -n second-copy -s "${work}/sig" >&2; then
-      say "${name} on ${host} carries no good signature of ${machine}'s over its sum ${sha}; nothing of it is unpacked"
-      return 1
-    fi
-  fi
-  while read -r identity; do
-    [[ -r ${identity} ]] && open+=(--identity "${identity}")
-  done < <(setting '.identities[]')
-  rm -f "${work}/opened"
-  mkfifo "${work}/opened"
-  sha256sum <"${work}/opened" >"${work}/opened.sum" &
-  summing=$!
-  far "cat ${folder}/${name}" </dev/null | tee "${work}/opened" | "${open[@]}" | zstd -dc || {
-    wait "${summing}" || true
-    return 1
-  }
-  wait "${summing}" || return 1
-  if [[ $(cut -d' ' -f1 "${work}/opened.sum") != "${sha}" ]]; then
-    say "${name} on ${host} changed between its check and its opening; what was unpacked is thrown away"
-    return 1
-  fi
-}
-
+# This machine can't reach its copies, so a restore is asked for here and
+# read when the keeper next asks, which brings each kept copy, the newest
+# first, until one both opens and holds the path.
 restore() {
-  local path=${1:-} into=${2:-} name
-  if [[ -z ${path} || -z ${into} || -e ${into} ]]; then
-    say "restore takes a path as the copy holds it, from the home down, and a folder that isn't there yet to read it into"
+  local path=${1:-} into=${2:-}
+  if [[ -z ${path} || ${into} != /* || -e ${into} ]]; then
+    say "restore takes a path as the copy holds it, from the home down, and a folder that isn't there yet to read it into, from the root down"
     exit 64
   fi
-  while read -r name; do
-    mkdir -p "${into}"
-    if opened "${name}" |
-      tar --extract --file=- --directory="${into}" -- "${path}" 2>"${work}/tar.err"; then
-      say "read ${path} out of ${name} into ${into}"
-      return 0
-    fi
-    rm -rf "${into}"
-  done < <(jq -rs 'reverse | .[].name' "${kept}")
-  say "no kept copy both opens and holds ${path}: $(tail -n 1 "${work}/tar.err" 2>/dev/null || true)"
-  exit 1
+  if [[ ! -s ${kept} ]]; then
+    say "${keeper} has fetched no copy yet, so there is nothing to read ${path} out of"
+    exit 1
+  fi
+  jq -cn --arg path "${path}" --arg into "${into}" --argjson at "$(date +%s)" \
+    '{path: $path, into: $into, at: $at, tried: []}' >"${state}/wanted.json"
+  rm -f "${state}/restored.json"
+  echo "Asked: ${keeper} brings its copies when it next asks, within the hour, and ${path} is read into ${into} then. status says once it is."
 }
 
 case "${verb}" in
-  run) run "$@" ;;
+  serve) serve ;;
+  check) check ;;
   status) status ;;
   restore) restore "$@" ;;
   *)
-    say "'${verb}' is no verb of its; ask as: second-copy run|status|restore SETTINGS"
+    say "'${verb}' is no verb of its; ask as: second-copy serve|check|status|restore SETTINGS"
     exit 64
     ;;
 esac

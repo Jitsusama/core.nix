@@ -1033,3 +1033,60 @@ fn what_the_shell_kept_is_read_from_its_newest_folder() {
     );
     let _ = fs::remove_dir_all(&shells);
 }
+
+// A keep is skipped while nothing it's kept from moved (arranged_from.rs),
+// so what the clock alone brings is asked apart. Each case is held against
+// `let_go`, which changes those marks and nothing else.
+#[test]
+fn a_keep_is_owed_for_each_closed_mark_the_clock_alone_would_change() {
+    let closed_for = closed_for();
+    let at = 10 * closed_for;
+    let kept = |place: Value, portal: Value| {
+        Arrangement::of(&json!({"v": 1,
+            "boots": {"this-one": {"s-a": place}, "the-last": {"s-b": {"closed": 1}}},
+            "portals": {"this-one": [portal], "the-last": [{"closed": 1}]}}))
+    };
+    let open = || json!({"workspace": 1});
+    let marked = |closed: Value| json!({"workspace": 1, "closed": closed});
+    let cases = [
+        ("no mark", kept(open(), open()), false),
+        ("a place with none", kept(json!("unplaced"), open()), false),
+        (
+            "held yet",
+            kept(marked(json!(at - closed_for + 1)), open()),
+            false,
+        ),
+        (
+            "stamped now",
+            kept(marked(json!(at)), marked(json!(at))),
+            false,
+        ),
+        (
+            "run its course",
+            kept(marked(json!(at - closed_for)), open()),
+            true,
+        ),
+        (
+            "a portal's run its course",
+            kept(open(), marked(json!(at - closed_for))),
+            true,
+        ),
+        (
+            "ahead of the clock",
+            kept(marked(json!(at + 1)), open()),
+            true,
+        ),
+        ("no whole time", kept(marked(json!("then")), open()), true),
+        ("cleared by hand", kept(marked(Value::Null), open()), true),
+    ];
+    for (which, kept, owed) in cases {
+        assert_eq!(
+            (
+                kept.owes("this-one", at),
+                kept.let_go("this-one", at) != kept
+            ),
+            (owed, owed),
+            "{which}: owed, and changed by the clock alone"
+        );
+    }
+}

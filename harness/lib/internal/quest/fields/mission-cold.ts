@@ -76,8 +76,11 @@ const PATH = new RegExp(
 /** A link, which says where a thing is and is no path of a session's. */
 const LINK = /\bhttps?:\/\/\S+/u;
 
-/** A span of code, as markdown marks one. */
-const CODE = /`/u;
+/**
+ * A span of code, as markdown marks one: a mark alone is one too,
+ * since a text that holds any is said to hold code.
+ */
+const CODE = /`[^`]*`?/u;
 
 /** Each word of `text` that could be an address, as it is written. */
 const wordsOf = (text: string) => text.match(/\b[A-Za-z0-9]+\b/gu) ?? [];
@@ -85,29 +88,62 @@ const wordsOf = (text: string) => text.match(/\b[A-Za-z0-9]+\b/gu) ?? [];
 /** `text` with a blank where each match of `shape` stood. */
 const without = (text: string, shape: RegExp) => text.split(shape).join(" ");
 
+/** Every stretch of `text` that reads as `shape`, as it is written. */
+const eachOf = (text: string, shape: RegExp) =>
+	text.match(new RegExp(shape.source, `${shape.flags}g`)) ?? [];
+
+/**
+ * A path as a sentence names it: what stood before it to mark its
+ * start, and the full stop that closes the sentence, are no part.
+ */
+const pathNamed = (found: string) =>
+	found.replace(/^[\s(]/u, "").replace(/\.+$/u, "");
+
+/** The coined names of one kind a text holds, each as it is written. */
+export interface CoinedNames {
+	readonly kind: Coined;
+	readonly names: readonly string[];
+}
+
+/**
+ * The coined names `text` holds, by kind in the order above, each as
+ * the text writes it and once; none where it reads cold. `addresses`
+ * are the cells known by address, in capitals, which catches one
+ * written in letters alone. A refusal names them, since a cell told
+ * only the kind had to guess which word of its sentence was meant.
+ */
+export function coinedNames(
+	text: string,
+	addresses: ReadonlySet<string> = new Set(),
+): CoinedNames[] {
+	const known = wordsOf(text).filter(
+		(word) => isAddressShaped(word) && addresses.has(word.toUpperCase()),
+	);
+	// A link's parts read as a path's and its digits as an id's.
+	const plain = without(text, LINK);
+	const held: [Coined, readonly string[]][] = [
+		["document", eachOf(text, DOCUMENT)],
+		// A document's id ends in six capitals and digits, which is no address.
+		["address", [...known, ...eachOf(without(plain, DOCUMENT), MINTED)]],
+		["id", eachOf(plain, HEX_ID)],
+		["path", eachOf(plain, PATH).map(pathNamed)],
+		["code", eachOf(text, CODE)],
+	];
+	return held.flatMap(([kind, names]) =>
+		names.length === 0 ? [] : [{ kind, names: [...new Set(names)] }],
+	);
+}
+
 /**
  * The kinds of coined name `text` holds, each once, in the order
  * above; none where it reads cold. `addresses` are the cells known by
- * address, in capitals, which catches one written in letters alone.
+ * address, in capitals.
  */
 export function coinedIn(
 	text: string,
 	addresses: ReadonlySet<string> = new Set(),
 ): Coined[] {
-	const known = wordsOf(text).some(
-		(word) => isAddressShaped(word) && addresses.has(word.toUpperCase()),
-	);
-	// A link's parts read as a path's and its digits as an id's.
-	const plain = without(text, LINK);
-	const held: [Coined, boolean][] = [
-		["document", DOCUMENT.test(text)],
-		// A document's id ends in six capitals and digits, which is no address.
-		["address", known || MINTED.test(without(plain, DOCUMENT))],
-		["id", HEX_ID.test(plain)],
-		["path", PATH.test(plain)],
-		["code", CODE.test(text)],
-	];
-	return held.flatMap(([kind, holds]) => (holds ? [kind] : []));
+	return coinedNames(text, addresses).map(({ kind }) => kind);
 }
 
 /** The kinds of coined name each half of a mission holds. */
@@ -143,11 +179,42 @@ const COINED_SAID: Record<Coined, string> = {
 	code: "code",
 };
 
+/**
+ * What a cell is told as it is asked for a mission, so the first it
+ * states reads cold: told only once one held a coined name, 39 of
+ * the 365 missions live cells stated on 18 December held one, those
+ * new cells had stated minutes before among them.
+ */
+export const SAID_PLAINLY =
+	"say what a thing is, never its id, a cell's address, a path or code: a statement that holds one is refused";
+
+/**
+ * What a cell is told beside how it states its mission anew on a
+ * word, said after «that word as it was said». A word that changes a
+ * mission often names a cell by its address, and a cell that
+ * gave its new end in that word's own terms was refused it: four
+ * times in four sessions on one machine on 18 December, the day the
+ * refusal began, each a turn spent saying it again.
+ */
+export const NAMES_IN_REASON =
+	"a name that word holds (an id, a cell's address, a path, code) is kept in `reason` alone: `note` and `until` say what the thing is, or are refused";
+
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 
 /** The kinds `held`, as one phrase a cell reads: "a path and code". */
 export function coinedSaid(held: readonly Coined[]): string {
 	return SAID_TOGETHER.format(held.map((kind) => COINED_SAID[kind]));
+}
+
+/**
+ * The names `held`, as one phrase a cell reads, each kind with the
+ * names of it in brackets: "a cell's address (K3STR1) and code
+ * (`run`)".
+ */
+export function namesSaid(held: readonly CoinedNames[]): string {
+	return SAID_TOGETHER.format(
+		held.map(({ kind, names }) => `${COINED_SAID[kind]} (${names.join(", ")})`),
+	);
 }
 
 /**

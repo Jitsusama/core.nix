@@ -9,7 +9,10 @@ before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
 itself, no code asks for the hypha tool by the name it had, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
-SDKs stay out of it. That no file names what builds on the package (a
+SDKs stay out of it. Every Chrome the package starts keeps to the
+pipe, importing the web analysis starts no browser and loads no
+decoder, and the cutover's programs import none of pi's packages.
+That no file names what builds on the package (a
 machine, an employer, a machine repository or the work's own) is
 core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
 checks over this folder.
@@ -72,14 +75,27 @@ scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
 
-`the-tests-list-names-tests-alone.test.ts` holds
+`the-tests-list-names-what-a-test-imports.test.ts` holds
 `scripts/both-moved-by-tests.txt`, the paths a merged run passes on
 the word of the tests that reach them where main and a head both
-moved one, to files among the tests: each line opens with `tests/`,
-names nothing under `tests/package` and ends as a file a test can
-import ends, so the list can't hand a file of the source to tests
-that judge half of it. A list with no line passes. Its header says
-what it leaves to a reader, a file no test imports among them.
+moved one, to files a test loads by an import: each line opens with
+`tests/`, where it names nothing under `tests/package` and ends as
+a file a test can import ends, or with one of the source's two
+folders, `extensions/` and `lib/`, where it ends `.ts`, so the list
+can't hand the tests a script, a page or a module run by its path.
+The source stands there by a ruling the list's header tells, with
+what it gives up. A list with no line passes. Its header says what
+it leaves to a reader, a file no test imports among them.
+
+`a-test-reaches-every-source-file-with-code.test.ts` holds how many
+files of the source that list hands to tests none of which load
+them: every file under `extensions/` and `lib/` that declares a
+function, constant, class or enum is reached from a unit or process
+test by the walk a host's fingerprint uses
+(`scripts/host-reach.ts`), save the few it names, each an
+extension's entry or a module only an entry imports, which a merged
+run's rules load and nothing runs. A new such file fails it until a
+test imports the file or it is named with the rest.
 
 `hidden-declarations-are-kept-by-session.test.ts` holds a tool that
 hides a declaration to the names its session kept

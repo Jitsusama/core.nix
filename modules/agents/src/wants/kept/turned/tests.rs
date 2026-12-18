@@ -11,6 +11,8 @@ use super::super::{Gave, Heard, Kept};
 use crate::receipts;
 
 mod begun;
+mod parted;
+mod record;
 
 /// Two answers as the launcher names their talks.
 const FIRST: &str = "answer-1797336000001-1";
@@ -55,8 +57,9 @@ pub(super) fn making(
 /// That making with every address that asks nothing standing as
 /// `heard` says, as the loop makes one: the receipts read, the
 /// asks heard, the lines of what was read, then each keep ended
-/// that would be handed a further time.
-pub(super) fn making_as(
+/// that would be handed a further time. The cases of a yes that
+/// passes a gate (`passed/tests.rs`) make their rows by it too.
+pub(in crate::wants::kept) fn making_as(
     kept: &mut Kept,
     made: &[Value],
     talks: &[Value],

@@ -45,6 +45,10 @@ struct Sent {
     /// The to-do he said is done by it, by its key, where it said
     /// that of one.
     todo: Option<String>,
+    /// Whether it is a line he said (saying.rs) and no answer: its
+    /// session has it once the words were taken up, and ends its
+    /// turn on them whenever it does.
+    line: bool,
 }
 
 /// The answers the node handed on whose sessions haven't yet said
@@ -64,16 +68,37 @@ impl Followed {
         pick: bool,
         todo: Option<String>,
     ) {
-        if self.0.len() == MOST {
-            self.0.pop_front();
-        }
-        let sent = Sent {
+        self.keeps(Sent {
             talk,
             by,
             did,
             pick,
             todo,
-        };
+            line: false,
+        });
+    }
+
+    /// Follows the line of his that went with `talk` to the session
+    /// called `by`, which says that he `did` say it. It is told once
+    /// its session took the words up: an answer waits for its look
+    /// to be lowered, and a line has nothing to wait for but a turn
+    /// that may run an hour.
+    pub(super) fn follows_line(&mut self, talk: String, by: String, did: String) {
+        self.keeps(Sent {
+            talk,
+            by,
+            did,
+            pick: false,
+            todo: None,
+            line: true,
+        });
+    }
+
+    /// Keeps one more followed, the oldest giving way past the most.
+    fn keeps(&mut self, sent: Sent) {
+        if self.0.len() == MOST {
+            self.0.pop_front();
+        }
         self.0.push_back(sent);
     }
 
@@ -95,8 +120,9 @@ impl Followed {
             };
             let Sent { by, did, .. } = sent;
             match Became::of(record) {
-                Became::Sent | Became::TakenUp => return true,
-                Became::Answered => {
+                Became::Sent => return true,
+                Became::TakenUp if !sent.line => return true,
+                Became::TakenUp | Became::Answered => {
                     let told = format!("{by} is told you {did}");
                     made.took.push((telling(by, did), told));
                     made.done.extend(sent.todo.clone());
@@ -190,10 +216,13 @@ impl<Out: Write> Window<Out> {
         for by in &back {
             self.beheld.answers.gives_back(by);
         }
+        // Either is what became of his Done, and untaken no more.
         for turn in turned {
+            self.beheld.untaken.settled(&turn.key);
             self.beheld.turned.turns(turn);
         }
         for key in &done {
+            self.beheld.untaken.settled(key);
             self.beheld.turned.took(key);
         }
         if !refused.is_empty() {
@@ -319,6 +348,33 @@ mod tests {
         let failed = json!({"id": "t-1", "failed": {"at": "noon", "why": "late"}});
         let said = refused(&mut followed, &[failed]);
         assert_eq!(said, Vec::<String>::new(), "it was let go when taken");
+    }
+
+    #[test]
+    fn a_line_of_his_is_said_as_told_once_taken_up_which_no_answer_is() {
+        let mut followed = Followed::default();
+        let (by, did) = ("The Gate".to_owned(), "said \"mend it\"".to_owned());
+        followed.follows_line("l-1".to_owned(), by.clone(), did.clone());
+        followed.follows_line("l-2".to_owned(), by, did);
+        let sent = json!({"id": "l-1"});
+        let made = followed.became([("said:l-1", &sent)].into_iter());
+        assert_eq!(made, Made::default(), "one no session took up yet");
+        let taken_up = json!({"id": "l-1", "taken_up": "noon"});
+        let made = followed.became([("said:l-1", &taken_up)].into_iter());
+        let telling = "telling The Gate you said \"mend it\"".to_owned();
+        let told = "The Gate is told you said \"mend it\"".to_owned();
+        assert_eq!(made.took, [(telling, told)], "a line taken up");
+        // Let go there: the turn's own end is said by its record.
+        let failed = json!({"id": "l-1", "failed": {"at": "noon", "why": "late"}});
+        let said = refused(&mut followed, &[failed]);
+        assert_eq!(said, Vec::<String>::new(), "it was let go when taken up");
+        // One its session never took is refused in its words, and
+        // gives back no question, being a pick of none.
+        let failed = json!({"id": "l-2", "failed": {"at": "noon", "why": "held"}});
+        let made = followed.became([("said:l-2", &failed)].into_iter());
+        let line = "The Gate didn't take that you said \"mend it\": held";
+        assert_eq!(made.refused, [line], "a line refused");
+        assert_eq!(made.back, [""; 0], "a line gave a question back");
     }
 
     #[test]

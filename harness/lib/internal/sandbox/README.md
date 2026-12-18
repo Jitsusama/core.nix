@@ -23,7 +23,10 @@ sandbox its hour-long tokens.
   inside pi-fence's strict run is, which fences each command it runs
   once more without the machine's hidden rows, closed to it there.
   Of pi's state it reads the day's counts alone
-  (`../counts-folder.ts`).
+  (`../counts-folder.ts`). A folder it writes that holds a path the
+  machine's file keeps (`../fence/fence-machine-keeps.ts`) is written
+  only beside the way to it, since Landlock only grants; one that is
+  a kept path or lies in one is read and run, and not written.
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
@@ -38,11 +41,12 @@ sandbox its hour-long tokens.
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
   grants can hold credentials, with the rules git uses them under,
-  and that its commands reach no network where the grants close it.
+  and that its commands reach no network but a loopback of their own
+  where the grants close it.
 - **`machine-grants.ts`**: what a machine's owner adds to the strict
   profile, from `/etc/pi-sandbox/strict-grants.json`, honoured only
-  where nothing but root could have written it: how a World cloud
-  node lets its lanes reach World's disk, tokens, signing key and KVM.
+  where nothing but root could have written it: how a cloud
+  machine lets its lanes reach its disk, tokens, signing key and KVM.
   A session's launcher may name another of the machine's files in
   `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
   names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
@@ -50,10 +54,13 @@ sandbox its hour-long tokens.
   file that isn't there or can't be taken, grants nothing, never
   the machine's own file, and closes the network, which the file
   its launcher meant may have closed. A file that says `"network": false` closes the network to
-  every strict command under it: landrun is told of no network, so
-  Landlock refuses TCP, and the command runs in a network namespace
-  of its own, bubblewrap's, since a datagram leaves under Landlock
-  alone; with no bubblewrap no command runs. pi-fence's strict run
+  every strict command under it: the command runs in a network
+  namespace of its own, bubblewrap's, which holds a loopback and
+  nothing else, so it serves and dials itself, as a build's tests do,
+  and reaches nothing outside; with no bubblewrap no command runs,
+  since a datagram leaves under Landlock alone. Landlock lets TCP
+  through inside the namespace, and no such command is let through to
+  name lookups' socket, which leads out of it. pi-fence's strict run
   under such a file isn't let through to the node's worker socket
   either, which leads to the mesh and every machine on it; a strict
   session's own command never is, whatever the file says.

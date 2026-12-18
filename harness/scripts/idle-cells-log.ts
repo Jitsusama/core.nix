@@ -73,6 +73,8 @@ export interface Restart {
 	readonly laid: string;
 	readonly read: CacheRead;
 	readonly cost: number;
+	/** The session summed its context up since the call before: what it wrote is the summary. */
+	readonly compacted?: true;
 }
 
 /** One wake: the first model call after a rest, and the run it began. */
@@ -107,6 +109,11 @@ export interface Wake {
 	readonly actMs?: number;
 	/** Its first call was also the first after a restart onto a laid harness. */
 	readonly restarted?: true;
+	/**
+	 * The session summed its context up as it rested, so its first call
+	 * had the summary to write to the cache however short the rest.
+	 */
+	readonly compacted?: true;
 	/** Whether most of the first call's prompt was read from the cache. */
 	readonly warm: boolean;
 	/**
@@ -170,6 +177,7 @@ interface OpenWake {
 	restedMs: number | null;
 	parked: boolean;
 	restarted: boolean;
+	compacted: boolean;
 	waker: Waker;
 	warm: boolean;
 	short: boolean;
@@ -229,6 +237,8 @@ export class LogCount {
 	private wokeParkedAt: number | undefined;
 	/** The harness the session last started again on, until its next call. */
 	private restartedOnto: string | undefined;
+	/** The session summed its context up since its last call that sent a prompt. */
+	private compacted = false;
 	/** Its last write to the cache was kept five minutes only. */
 	private shortKept = false;
 	private open: OpenWake | undefined;
@@ -286,6 +296,8 @@ export class LogCount {
 			entry.customType === "reload-restarting"
 		) {
 			this.restartedOnto = laidBy(entry.data);
+		} else if (entry.type === "compaction") {
+			this.compacted = true;
 		}
 	}
 
@@ -370,6 +382,7 @@ export class LogCount {
 		if (!this.fresh(entry, ended)) {
 			this.came = [];
 			this.restartedOnto = undefined;
+			this.compacted = false;
 			this.wokeParkedAt = undefined;
 			return;
 		}
@@ -406,6 +419,7 @@ export class LogCount {
 					restedMs: gap ?? null,
 					parked: this.fromPark(waker),
 					restarted,
+					compacted: this.compacted && usage.sent,
 					waker,
 					warm: usage.warm,
 					short: this.shortKept,
@@ -426,12 +440,16 @@ export class LogCount {
 					laid: this.restartedOnto,
 					read: usage.read,
 					cost: usage.cost,
+					...(this.compacted ? { compacted: true as const } : {}),
 				});
 			}
 		}
 		// A call cut short before it sent a prompt says nothing of the
-		// cache, so the restart waits for the next one.
-		if (usage.sent) this.restartedOnto = undefined;
+		// cache, so the restart and the compaction wait for the next one.
+		if (usage.sent) {
+			this.restartedOnto = undefined;
+			this.compacted = false;
+		}
 		this.wokeParkedAt = undefined;
 		if (usage.short !== undefined) this.shortKept = usage.short;
 		if (this.open !== undefined) {
@@ -543,6 +561,7 @@ export class LogCount {
 			warm: wake.warm,
 			...(wake.short ? { short: true as const } : {}),
 			...(wake.restarted ? { restarted: true as const } : {}),
+			...(wake.compacted ? { compacted: true as const } : {}),
 			firstCost: wake.firstCost,
 			firstWrite: wake.firstWrite,
 			calls: wake.calls,

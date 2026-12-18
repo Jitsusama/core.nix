@@ -81,7 +81,7 @@ me to parse."
   page's text twin.
 - **Why it's there comes with it.** A look says what it is, why it matters
   to him now, what he's asked to do, or that nothing is and it's just to
-  see, and which quest it belongs to, so he can place it days later.
+  see, and which hypha it belongs to, so he can place it days later.
 
 ## The Quality Bar
 
@@ -774,7 +774,7 @@ that does. The kinds that follow from it:
 | palette | the launcher           | the accent                | centred on its screen, as far from the foot as from the top, Super+S's line in the same frame; its command line over a picture or a video low, a twelfth of the screen up, so what it acts on stays in view | large, monospace  | a command line over a list |
 | prompt  | polkit, the lock screen | the accent, the alert after a wrong answer | dead centre over windows; the lock screen and the greeter low, a twelfth of the screen up, so the picture's sky stays clear | large | a scrim stops what's behind it; who asks and why, in words, then the padlock beside the dots |
 | notice  | a notification         | the edge, the alert when critical; it never takes the keys | nowhere over his windows as it comes: a letter beside the cat where it wants him, and its row in the launcher; on a machine set to draw it (`notices.reach`), the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is, and what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens those on screen in the launcher, a row each, and with none there what needs him next, a letter at a time |
-| meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume |
+| meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on, a session's copy to the clipboard as it's made | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume; a copy's sign says which session copied and how many bytes, in one line and no bar, for four seconds, a frame above where a meter stands, taking no pointer |
 | map     | the keyboard's layout  | the edge                  | bottom centre         | body, monospace   | the keys where they sit, their layer named, following the board while typing carries on |
 
 **Floating surfaces** are the deepest colour at `floating.opacity`, cloudy
@@ -959,7 +959,7 @@ order, so every line still says one whole thing:
   while it fits, else under it, whole, breaking between words or at an
   identifier's marks; a label never wraps. A bit in the fold whose value
   holds a word too wide to sit beside its name stands under the name at
-  the full measure, so a quest's id is never broken (VKCF3Z, bfdad751).
+  the full measure, so a hypha's id is never broken (VKCF3Z, bfdad751).
   Its why and its body wrap as prose at the serif's measure, five lines
   at most, the rest in the fold. With the fold open, the prose keeps the
   whole lines that leave it room, and the last one's end fades over a
@@ -1581,7 +1581,7 @@ works the same way everywhere.
   unbroken, so nothing is found by letters scattered through it.
 - **One row a thing.** A thing found several ways is one row: a program and
   its windows are the program, saying how many, with its windows a step in;
-  a pi session's window, its quest and its Agents row are the session. A
+  a pi session's window, its hypha and its Agents row are the session. A
   window is found by its own title, and two titled alike say where each is.
   A desktop check types everything Joel has picked for, and fails on a thing
   listed twice.
@@ -1621,7 +1621,7 @@ works the same way everywhere.
   glossary replaces) still find it, never shown, and its note says "Once
   called Caffeinate." so the new name is learned as it's used. A word
   may mean its own thing in another context, the crumbs saying which. A
-  set is a plural noun ("Windows", "Quests"); an act is short, in
+  set is a plural noun ("Windows", "Hyphae"); an act is short, in
   Title Case, saying what it does ("Lock", "New Window", "Bring
   Here"), and a switch is named for what it is ("Keep Awake", "Read"),
   never for what it will do next. Implementation names are never shown or typed. An
@@ -1649,14 +1649,14 @@ works the same way everywhere.
   no such browser, it opens in the default one with the globe's mark,
   and the foot says nothing more; it's one act either way, never a
   second beside it doing the same (VKCF3Z, 2026-11-08).
-  A quest's Go To Its Session is the one that names where, as it pairs
+  A hypha's Go To Its Session is the one that names where, as it pairs
   with Start a Session.
   Ending the session asks once more, saying what it closes ("Reboot now,
   closing 14 windows").
 - **Things hold their parts.** A thing is one place for all of it, and
   what's part of it is inside: Agents holds the mycelium whole, as eight
   parts that never grow or change places (Cells, Networks, Machines, AI
-  Spend, Footprint, Health, Landed, Start New Work), and Quests, Runs
+  Spend, Footprint, Health, Landed, Start New Work), and Hyphae, Runs
   and the Queue are found from the cell, the spend or the check they
   belong to, and by typing; the Keyboard holds its layout and keys, the
   keyboards plugged in and every shortcut; Slack holds its theme, so
@@ -1824,7 +1824,7 @@ works the same way everywhere.
   the agents', the machine's for a machine and what is measured of one.
 - **Every figure is a door.** A row that names another thing goes to
   that thing in its own place, by Return or Tab, and Ctrl+O comes back:
-  a cell to its machine, its networks, its quest, its tree in Code and
+  a cell to its machine, its networks, its hypha, its tree in Code and
   its budget; a machine to the cells it holds and the networks it feeds;
   a budget to the cells that draw on it; a check of Health to the place
   that holds what it judges, which is why a check goes by that place's
@@ -1867,7 +1867,7 @@ works the same way everywhere.
   at?" 453 times in 12,166 lines of his own while nothing here read
   them, and a tool's name or a turn's seconds say how the machine ran,
   not where the work stands (Y2YBTS, 2026-12-10, on TCX6YP's count). What
-  its quest is about is the prose under them, with no name and without
+  its hypha is about is the prose under them, with no name and without
   the title the drawer already says, drawn whole with its title, as a
   landing asking Joel something is, since z a opens the fold rather than
   reading on: at 47 to 282 letters it is prose, not a fact, and as a fact
@@ -1875,18 +1875,18 @@ works the same way everywhere.
   runs past the card is its more line's. Where its record says a
   mission, what it is for is that prose in its place, the one line its
   cell or its starter wrote, and its row's note says the same line,
-  since what a quest is about is the same on every session of it; what
-  its quest is about is folded last then. The rest is folded
+  since what a hypha is about is the same on every session of it; what
+  its hypha is about is folded last then. The rest is folded
   under z a, in order: its Last Turn where its landing took its place,
   its step where what it says it does or what it needs him for took
   Doing's place, since the step is measured and its words may be hours
   old, the change it landed, with when, where its own words took Last
   Landing's place, so its ref is never lost,
   Model, Turns Today, Tokens, Cache, its Session, Context Rebuilt, what
-  it Hears, its Budget, its Quest, how that stands said only where it
+  it Hears, its Budget, its Hypha, how that stands said only where it
   isn't active,
   Its Own, and its Machine; one at the top, whose prose is what it
-  stands for, folds what its quest is about last, and says what it is
+  stands for, folds what its hypha is about last, and says what it is
   for on its row alone. A row's note says no title again either,
   and gives way at a whole word, never a letter and an ellipsis. Agents
   is a place with sources, as Passwords is (Joel, 2026-11-07: "password
@@ -2131,7 +2131,7 @@ works the same way everywhere.
   figure and its parts ("82 · blocks 2 sessions · waiting 2 h · due
   15:00"), so he sees why it's where it is; Takes, Waiting Since, Last
   Checked and Clears When; its source's own facts (a pull request's
-  checks and lines, a mail's sender and labels); its session, the quest
+  checks and lines, a mail's sender and labels); its session, the hypha
   being the eyebrow's; identifiers last. Every moment in it reads as
   When writes it, forward as back ("tomorrow 15:00"), one moment one
   way. Return on a look opens it in its own program, or, where it
@@ -2139,7 +2139,7 @@ works the same way everywhere.
   to-do it steps in, where the first act is where it's done: Go To its
   window when it names one, else Deal With It, bringing its session
   forward with a prompt filled in and never sent; then Mark It Done, Put
-  It Off and Open Its Quest (VKCF3Z, 2026-11-08).
+  It Off and Open Its Hypha (VKCF3Z, 2026-11-08).
 - **Ctrl+Y only completes.** It takes the grey completion the field shows,
   as his Neovim's completion menu takes its selection, and does nothing
   while none shows; Tab moves through the rows, as that menu's does, but
@@ -2181,7 +2181,7 @@ works the same way everywhere.
   it. A thing with one obvious act that does no harm does it: a program
   or a window is gone to, a mail or a file opens, a closed orchestrator
   carries on where it left off. Anything else goes in on Return, its
-  likeliest act first inside, so Return twice does it: a person, a quest,
+  likeliest act first inside, so Return twice does it: a person, a hypha,
   a device, a network, a setting, a place. A network's Return only shows
   it, since connecting to one lets go of another. Return never calls
   someone or starts something new by itself: a call in Tuple's Recent
@@ -2334,7 +2334,7 @@ works the same way everywhere.
   where the system runs WARP) and "uptime". The
   queue is Agents', beside the sessions whose heavy work it holds, and
   "queue" finds it: each job named in words, its time against its last
-  run or what it waits for, and its quest and memory below. The devices hold as much: "heat"
+  run or what it waits for, and its hypha and memory below. The devices hold as much: "heat"
   (each part against its critical point, the processor's Cores, the fans
   against what they're rated for, and how often it Throttled), Bluetooth
   (each device's Battery, Signal and Link Quality, Codec and Connection,
@@ -2520,7 +2520,7 @@ works the same way everywhere.
   with Ctrl+W l, in the card's place and at its width, as Vim's preview
   opens in the one window there is, never squeezed until a word breaks.
   It's out only while the selected row is a thing (a program, a session, a
-  quest, a mail, a meeting, a person, a file, a folder, a notice, a
+  hypha, a mail, a meeting, a person, a file, a folder, a notice, a
   window, a device, a network, a copy, a value with a history) or a
   place, whose drawer names what it holds, and the drawer holds
   something the row doesn't already say: facts, a picture,
@@ -2744,7 +2744,15 @@ works the same way everywhere.
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
-  or an item For You lists, and never while notices are held. Nor does it
+  or an item For You lists, and never while notices are held. A yes left
+  unanswered is taken back by its session, which then says a mark in its
+  place that asks nothing new: the mark keeps its session on his list
+  (`unanswered`) and makes no sound where the yes it stands for reached
+  this desktop before it, which is read from the asks kept, so a start
+  of the daemon between the two changes nothing. Where that yes never
+  reached here, the machine asleep or the session's out of reach for
+  its ten minutes, the mark is the first he hears of it and sounds
+  once, as any yes. Nor does the desktop
   sound while he's away (his words, 2026-12-10: "when i am away it
   should be silenced"), which two things say: his own word, from the
   one that he's leaving until the one that he's back, as the machine's

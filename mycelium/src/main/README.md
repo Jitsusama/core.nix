@@ -10,7 +10,8 @@ command or one thing several share, and a file a part reads better
 than fewer, longer ones.
 
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
-  or of the worker socket by a session that has no node's socket.
+  or of the worker socket by a session that has no node's socket,
+  with the one word it takes where one is typed.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -22,9 +23,13 @@ than fewer, longer ones.
   of its providers' programs, what they rent against the node's book.
 - `bulk_landing.rs`: the landing end of a bulk stream, as sshd starts
   it for a pinned key that asked `mycelium bulk`, landing where this
-  machine's node says it keeps its scratch.
+  machine's node says it keeps its scratch, and telling that node
+  as a session's last part lands.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
+- `sensing.rs`: `mycelium sensed` and `mycelium senseable`, what a
+  cell is told of what it senses and what may be sensed on this
+  machine, each asked of the node's own socket or the worker socket.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
@@ -56,8 +61,9 @@ than fewer, longer ones.
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
   what it serves: its probing, its ways, its counting of itself and,
-  built for x86_64 Linux with glibc, the allocator whose thread gives the
-  memory it frees back to its machine.
+  built for x86_64 Linux, with glibc or linked whole against musl, the
+  allocator whose thread gives the memory it frees back to its
+  machine, and which takes no lock for most of what a thread asks.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
   worker socket it was told, and the holder a node starts for a
@@ -67,13 +73,24 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `of_started.rs`: what a session on a worker machine asks of a
+  lane its cell sprouted, by the id its sprout was answered: its
+  end and its carry to another machine, each asked of the worker
+  socket its node named to it.
+- `opened_for.rs`: a session on another machine opened through this
+  one for a key a hand pinned, of a machine that didn't make this
+  one: only where this machine's node joins it by a provider's
+  program, and told in one sentence whatever keeps it back.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build; and the run of `mycelium follow` itself,
   with how one a session asked for ends.
 - `piped.rs`: `mycelium attach --piped`, the end at a hold of a join
   carried through a pipe for a terminal on another machine, and
-  `mycelium attach --back`, which joins back a window that waits.
+  `mycelium attach --back`, which joins back a window that waits,
+  and the window's own half: it waits by a token, asks its node to
+  have it joined back, and joins through the stream that comes,
+  again while the session is held.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.
@@ -91,23 +108,34 @@ than fewer, longer ones.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
+- `renaming.rs`: what `mycelium rename` takes, and how it asks the
+  node which machines and sessions there are before a hypha is
+  renamed.
 - `running.rs`: what `mycelium run` takes, a run asked at a
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
   it names, a run fed its asker's input (`--input`), and a
   stranger's run (`--stranger`), asked only where a machine says
-  the words one goes through; and a run asked of a node until a
-  machine takes it, asked of another where the one placed turned it
-  away, and how `mycelium run` ends where none ran it.
+  the words one goes through; which run a session asks of its
+  worker socket, and the cores and taints it says there; and a run
+  asked of a node until a machine takes it, asked of another where
+  the one placed turned it away, and how `mycelium run` ends where
+  none ran it.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
-- `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
-  how a share gives its quest.
+- `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
+  how a share gives its quest, how an unshare stops one, and how
+  long past its bound a share told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
+- `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
+  command says of a node from before a sprout asked it.
+- `sprout_refused.rs`: how `mycelium sprout` refuses what it never
+  asks a node, or asks no more of one: as a failure, its refusal
+  printed first as a socket answers one where JSON is asked for.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
@@ -135,6 +163,10 @@ than fewer, longer ones.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `unheld.rs`: what `mycelium holds ID` and `mycelium attach` say of
+  a hold that isn't held any more, how it ended and the last it
+  showed, and of the last start of its program that failed, which
+  `holds ID` says of a hold that stands too.
 - `worker_reads.rs`: which socket a read of the realm goes through
   where a session has no node socket of its own.
 - `timed.rs`: what `mycelium timings` takes and prints: how long

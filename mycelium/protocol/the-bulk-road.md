@@ -25,6 +25,10 @@ And one file more crosses here that is no session's part: the file
 an act hands its asker, which the node that ran the act sends ([A
 File an Act Hands](#a-file-an-act-hands)).
 
+Built as well is the word the landing end says to its machine's node
+as a session's last part lands, on which that node asks the
+session's lay (A Landing Told to Its Node).
+
 ### The Ask
 
 A machine asks a bulk stream as it asks a link: over SSH, by its
@@ -85,10 +89,12 @@ most. The sender says:
   for a file an act handed, which is no session's, `session` holds
   the name the act handed it by. `file` is the part's bare name,
   `<session>.scratch.<n>.tar`, `n` from 1 to 9999 with no leading
-  zero, or a handed file's `<name>.handed`; `bytes` is how many
-  bytes it holds and `sha256` their sum in lower-case hex; `sum` is
-  how many bytes all the session's parts hold together, and a handed
-  file's own `bytes`, since it is all there is.
+  zero, a pass ahead's `<session>.ahead.<pass>.<n>.tar`
+  ([A Pass Ahead](#a-pass-ahead)), or a handed file's
+  `<name>.handed`; `bytes` is how many bytes it holds and `sha256`
+  their sum in lower-case hex; `sum` is how many bytes all the
+  session's parts hold together, of a pass ahead all that pass's
+  parts, and a handed file's own `bytes`, since it is all there is.
 - `{"chunk": {"at", "bytes", "sha256"}}`, and after its newline that
   many raw bytes: the part's bytes from `at`, 4 MiB (4194304) at the
   most, with their own sum.
@@ -159,7 +165,9 @@ since they guard two things:
   if the bytes in use, `sum` and the largest part its done file names
   together pass 63 hundredths of the disk: the line the disk's keeper
   holds a machine under, so a carry never starts what would end past
-  it.
+  it. The first part of each pass ahead is judged so, by that pass's
+  `sum` and the largest part its ahead file names, where the machine
+  holds nothing of that pass.
 - **70 hundredths, at every part.** A disk can fill for other reasons
   after the first part was judged. A part is refused where the bytes
   in use and the bytes of it still to come would pass 70 hundredths:
@@ -199,8 +207,8 @@ lock in its node's own folder that goes with the process.
 A part staged or laid that nothing wrote to for a day is taken away
 as the next stream from its machine opens: what a carry that failed
 before its session started left behind. Only a file named as a part
-is, or as a handed file is, staged or laid, goes; whatever else lies
-in that folder is a session's own.
+is, a carry's or a pass ahead's, or as a handed file is, staged or
+laid, goes; whatever else lies in that folder is a session's own.
 
 ### The Sending End
 
@@ -318,19 +326,21 @@ same, to whichever machine a carry's mark names.
 ### A Send Asked of a Node
 
 A node sends a session's parts as it is asked at its socket, by two
-asks that say the same three names and no key more:
+asks that say the same three names and, of a pass ahead alone, which
+pass ([A Pass Ahead](#a-pass-ahead)), and no key more:
 
 | Asked | Answered |
 |---|---|
-| `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, the send taken: each part the session's done file names, in its order, `sent` 0 |
-| `{"BulkFared": {"quest", "session", "to"}}` | the same answer, each part as it fares now |
+| `{"BulkSend": {"quest", "session", "to", "pass"?}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, the send taken: each part the session's done file names, in its order, `sent` 0 |
+| `{"BulkFared": {"quest", "session", "to", "pass"?}}` | the same answer, each part as it fares now |
 
 `quest`, `session` and `to` are each a plain name: letters, digits,
 dashes, underscores and dots, beginning with a letter or a digit, 64
-bytes at the most. An ask that says another key, lacks one of the
-three, or names what is no plain name is refused whole. An answer
-says 9999 parts at the most, a part's `file` in 81 bytes at the most,
-and a `refused` in under 240 characters. A node from before the two
+bytes at the most, and `pass` a number from 1 to 9999. An ask that
+says another key, lacks one of the three, or names what is no plain
+name or no such number is refused whole. An answer says 9999 parts
+at the most, a part's `file` in 84 bytes at the most, and a
+`refused` in under 240 characters. A node from before the two
 asks answers each `not a request: unknown variant`, naming it.
 
 A send taken is answered at once and sent apart from whoever asked.
@@ -388,6 +398,67 @@ goes as the next stream from the sender opens (Staging and Going On),
 and a part laid is the arriving session's harness's from the moment
 it unpacks it.
 
+### A Pass Ahead
+
+A session's scratch crosses before any carry of the session is
+ordered, so the carry itself brings only what changed since: a pass
+at a time, each the parts its harness packed of what the pass before
+left out. No done file stands before a carry is ordered, and no
+carry's mark, so a pass crosses on two files of its own in the
+session's handover, which this road reads and never writes:
+
+- **The ahead file**, `<session>.ahead.json`, which the session's
+  harness writes as it packs a pass. It names its `session` as a
+  done file does, the pass it stands at in `ahead.pass`, and in
+  `scratch.parts` that pass's parts alone, each
+  `<session>.ahead.<pass>.<n>.tar`, the pass and `n` from 1 to 9999
+  with no leading zero. It is read through no link and no further
+  than 256 KiB.
+- **The mark of where a pass ahead is bound**,
+  `<session>.ahead.bound`: three lines, the session, the machine,
+  and the hash of the ahead file as it stands, no older than that
+  file. It lies in the handover, where the session's account writes
+  as it writes a carry's mark, so it binds as a carry's mark does
+  and no tighter. It is laid anew after each pass, since each pass
+  writes the ahead file again.
+
+A node sends a pass as it sends a carry's parts, by the same two
+asks with `pass` said. It takes the send only where the ahead file
+in its own machine's handover stands at that pass, names parts of
+that pass alone, and is bound by its mark to the machine asked; any
+other is refused in one sentence, the same whatever is unlike. So an
+ask reaches no machine the node itself did not bind the pass to. An
+ask that says no `pass` is a carry's, and neither answers for the
+other.
+
+A pass is a send of its own among those in hand, counted among its
+machine's `holds` as any is. It waits its turn to the machine behind
+the sends asked before it, so a carry ordered while a pass crosses
+is sent behind it, and no ask ends a send in hand. Once a pass is
+over the node answers for no pass of that session to that machine
+that was over before it, so a session sent ahead many times
+keeps one place among the 256.
+
+The landing end takes a part of a pass only where the ahead file it
+holds from the machine its key proved stands at the part's pass and
+names the part's `file` with the same `bytes` and `sha256`, among
+parts whose bytes add to the part's `sum`. A done file names no part
+of a pass, and an ahead file none of a carry. The part lies beside a
+carry's, at `<scratch>/<quest>/bulk/<machine>/<file>`, staged, hashed
+and moved in as one. Each pass is held to the disk's first line anew
+([The Disk](#the-disk)), whatever lies there of the pass before it:
+the passes lie side by side until the session's harness there has
+unpacked each and taken it away, which is that harness's to do as it
+is of a carry's parts. A part of a pass nothing wrote to for a day
+goes as a carry's does.
+
+A pass is never fetched: a fetch names a session, and is served its
+carry's parts alone.
+
+A landing end from before this takes no pass: it refuses its part as
+one no done file names. A node from before it reads no ask in one
+that says `pass`, and sends nothing.
+
 ### A File an Act Hands
 
 An act answers in what it writes, which crosses a link a line at a
@@ -442,6 +513,77 @@ is asked again.
 A landing end from before this takes no handed file: it refuses its
 part as one no done file names.
 
+### A Landing Told to Its Node
+
+The parts of a scratch cross after their session has started on the
+machine they go to, and that session's harness lays them as a turn
+of its own begins. A session at rest has no turn, so its parts would
+lie unlaid for as long as it rested. So the landing end says to its
+own machine's node, at its socket, that the last part landed:
+
+| Said | Answered |
+|---|---|
+| `{"BulkLanded": {"quest", "session", "from"}}` | `"Noted"`, the session's lay taken in hand; an `Err`, in The Node's Words, where the node asks none |
+
+The landing end says it each time a part comes to lie whole, landed
+over its stream or found laid by it, and every other part the done
+file names lies whole beside it. It says so once it has answered
+the part, whether or not that answer reached the end that sent, so a
+stream that ended there tells again as the next finds the part laid.
+The end that fetched tells the node of the machine it lands on the
+same way. `quest`, `session` and `from` are plain names as a send's
+are, `from` the name the handover is kept under, and a word that
+says another key, lacks one of the three, or names what is no plain
+name is refused whole.
+
+Nobody who says the word is believed. It tells the node when to
+look: the node reads the done file its own machine holds from `from`
+and the folder the parts lie in, each part a plain file of the bytes
+the done file names and none hashed again, and asks a lay only where
+it reads every part whole itself. What it asks is the harness's own
+lay of that session, `pi-carry lays --session ID`, as a laid run on
+its own machine ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)):
+for the session's hypha and vouched as that session; in the fence
+the session runs in there, and strictly fenced where the node lists
+no such session or can't read its fence; told where the hyphae's
+scratch lies (`PI_QUEST_WORKSPACES`) and the worker socket its
+sessions speak through (`MYCELIUM_WORKER_SOCKET`); and given a life
+of 600 s and 120 s more for each GiB of its parts, begun or whole,
+14400 s at the most. The run is laid under a word made of the parts
+the done file names, so a second telling of one landing lays no
+second run while the first's record is kept, and is answered
+`"Noted"` too.
+
+The node's log says what it read and that it asks the lay, then the
+laid run's name, then how that run ended and the last line it said.
+The end is said by the harness's codes: 0 laid, laid already, or no
+arrival of that session there; 75 not every part had landed as the
+lay read them; 1 not laid whole, or laid with its record unwritten;
+64 asked wrongly. A lay takes a part away as it lays it and keeps one
+it couldn't lay whole or take away, and a harness from before a lay
+said how it went ends 0 whatever it did. So a run that ended 0 is
+said as laid only where no part the done file names still lies where
+it landed; where one does, the log says how many and reads nothing
+more by it. The node keeps nothing of a lay but that run's own
+record, as any laid run's, and a node that stops says no end of a
+lay it was waiting on.
+
+The word costs nothing where it is lost. A node that is down, one
+from before the word, which answers `not a request: unknown
+variant`, and one that refuses it are each said in the landing end's
+log, and the stream goes on: the session's own turn lays its
+scratch, as under a node from before the word, and the harness
+keeps a lay a node asked and one a turn began apart. Nothing asks a
+lay by the clock, and no node asks one of a machine other than its
+own.
+
+The landing end waits for its node's answer before it reads the next
+line of its stream, and gives up on each write of the word and each
+read of the answer after 4 s. It says the word on a thread of its
+own, apart from the one that lands the stream; where it can start no
+such thread, or that thread stops before an answer is read, its log
+says so as it says a word no node took, and the stream goes on.
+
 ### The Refusals
 
 Each opens with the machine that refuses, ends on what mends it, and
@@ -453,6 +595,7 @@ two machines twice, each cut to 23.
 |---|---|
 | A line that is no line of a stream, or none in its place | `HERE reads no line of a bulk stream in that: a part or a chunk, one line of JSON under 1024 bytes; send a part's line first` |
 | A part no done file held names so | `HERE holds no done file from FROM naming FILE with those bytes and sums; carry again once its handover has crossed` |
+| A part of a pass ahead no ahead file held names so, at its pass | `HERE holds no ahead file from FROM naming FILE with those bytes and sums; send that pass again once its ahead file has crossed` |
 | A handed file no session awaits from its machine | `HERE takes no FILE from FROM: no session of that hypha awaits it; say it is awaited, in the hypha's scratch, and ask the act again` |
 | A handed file of more bytes than it is awaited at | `HERE takes no FILE: it holds BYTES bytes and is awaited at MOST at the most; await more and ask the act again` |
 | A fetch of parts no carry marked as going to its asker | `HERE holds no done file of its own naming parts of SESSION for a carry going to FROM; carry it to FROM from HERE and fetch again` |
@@ -497,8 +640,12 @@ with its machine and stays under the same 240 characters.
 |---|---|
 | An ask that names what is no plain name | ``HERE's node reads no send in that: `quest`, `session` and `to` are each a plain name of 64 bytes at most; ask again with the three as the carry names them`` |
 | A send no carry's mark names the machine for | `HERE sends no part of SESSION to TO: no carry of it here is marked as going there; carry it there, which marks it, and ask again` |
+| A pass ahead whose ahead file doesn't stand at it, bound to the machine | `HERE sends no pass ahead of SESSION to TO: no ahead file of it here stands at that pass, bound there; send it ahead again and ask again` |
 | A send past the most in hand | `HERE's node has 64 sends in hand, the most it takes at once; ask again once one of them is over` |
 | A file an act handed by a name still in hand for that hypha and machine | `HERE's node sends FILE to TO for that hypha already, so this one isn't sent; ask the act again once that send is over` |
 | A send that can't be counted among the machine's holds | `HERE couldn't count a send among what it holds (WHY), so it sends nothing that could be stopped under; see that folder's owner, group and mode on HERE and ask again` |
 | How a send fared that this run of the node never took | `HERE's node holds no send of SESSION to TO: none was asked since it started; ask the send again, which goes on from what is staged` |
 | A send asked of a node that shares no hyphae | `HERE's node shares no hyphae, so it keeps no scratch to send parts of; carry from a machine whose node shares them` |
+| A landing that names what is no plain name | ``HERE's node reads no landing in that: `quest`, `session` and `from` are each a plain name of 64 bytes at most; the session's own turn lays its scratch`` |
+| A landing said to a node that shares no hyphae | `HERE's node shares no hyphae, so it keeps no scratch a part could have landed in; ask the node of the machine the parts landed on` |
+| A landing the node reads no done file of with every part whole | `HERE holds no done file from FROM with every part of SESSION landed, so its node asks no lay; the session's own turn lays its scratch` |

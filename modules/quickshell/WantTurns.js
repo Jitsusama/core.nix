@@ -7,22 +7,27 @@
 // no sound and no notice (VV0WMB's ruling, 2026-12-17). It is told
 // from an ask a start says again by its session's own word of his
 // answer (the launcher's Agents.qml hears the receipt), never by its
-// words or its age. It rings once, for the first answer turned back
-// of that ask alone: a second is a fault to cure, counted and not
-// rung. What is kept of each such ask is its row, in a file of the
-// shell's own (Sessions.qml's turnRows), so a shell started again
-// rings for none a second time.
+// words or its age. It rings once for each answer of his turned back:
+// a second answer to the same ask, turned back in its turn, is news
+// after a new act of his and rings too, and one whose word comes
+// late, no newer than an answer weighed on its row, rings for nothing
+// (DM2UB0's word, 2026-12-18). What is kept is each such answer, by
+// its row and when he gave it, in a file of the shell's own
+// (Sessions.qml's turnRows), so a shell started again rings for none
+// a second time.
 //
 // The agents daemon lets an answer go too, one it kept for a session
 // that could not take it then: his yes grew old, the node refused it,
 // or its session, handed it at last, turned it back. The ask is then
 // served again as it was, saying when he answered and why the answer
 // could not be given, at the very raising that went by the bell: as
-// silent, and held on him the same. It rings once as an answer
-// turned back does, once for its row whichever of the two came
-// first, and is told by the daemon's own word for the why's kind,
-// never by its sentence (VV0WMB's ruling and DM2UB0's terms,
-// 2026-12-17).
+// silent, and held on him the same. It rings once for each answer of
+// his let go, and is told by the daemon's own word for the why's
+// kind, never by its sentence (VV0WMB's ruling and DM2UB0's terms,
+// 2026-12-17). A second answer to the same row, let go in its turn,
+// rings too: it is news after a new act of his, which he believes
+// given, and none comes without an answer of his before it (DM2UB0's
+// word, 2026-12-18).
 .pragma library
 .import "SessionLines.js" as SessionLines
 .import "Viewers.js" as Viewers
@@ -35,9 +40,10 @@ const HEARD = 64;
 // The answers turned back that wait for their ask (`turns`, by the
 // want each was to, under its session's address) with one more: to
 // the want `want` of the session at `address`, `word` holding the why
-// its session gave and whether the launcher was open as it was heard,
-// and so said it at its foot. One more to a want that waits already
-// is counted with it, under the newer word.
+// its session gave, whether the launcher was open as it was heard,
+// and so said it at its foot, and when he gave that answer (`at`).
+// One more to a want that waits already is counted with it, under
+// the newer word.
 function heard(turns, address, want, word) {
     const name = WantRaisings.wantOf(address, { answers: { want } });
     if (name === "") {
@@ -49,7 +55,7 @@ function heard(turns, address, want, word) {
         next[one] = turns[one];
     }
     next[name] = { why: String(word?.why ?? "").trim(), open: word?.open === true,
-        times: (turns?.[name]?.times ?? 0) + 1 };
+        at: String(word?.at ?? "").trim(), times: (turns?.[name]?.times ?? 0) + 1 };
     return next;
 }
 
@@ -156,22 +162,48 @@ function letGo(thing) {
         by: LET_GO.includes(by) ? by : "" };
 }
 
-// The name the file keeps one let go under, so each is weighed once
-// through the shell's starts: its row and when he gave that answer.
-// "" for a thing that stands for none, or names no want.
-function letRow(address, thing) {
-    const gone = letGo(thing);
-    const row = rowOf(address, thing);
-    return gone === null || row === "" ? "" : `${row} ${gone.at}`;
+// The name the file keeps an answer of his come back under, so each
+// is weighed once through the shell's starts: the row of its ask and
+// when he gave it. "" where either is not known.
+function answerRow(row, at) {
+    return row === "" || at === "" ? "" : `${row} ${at}`;
 }
 
-// The rows with each of `names` (letRow's) kept as weighed.
+// That name for the answer the daemon let go that `thing` stands
+// again for: "" for a thing that stands for none, or names no want.
+function letRow(address, thing) {
+    return answerRow(rowOf(address, thing), letGo(thing)?.at ?? "");
+}
+
+// The rows with each of `names` (answerRow's) kept as weighed.
 function weighedAt(rows, names) {
     const next = Object.assign({}, rows);
     for (const name of names.filter(one => one !== "")) {
         next[name] = 1;
     }
     return next;
+}
+
+// When he gave an answer, as a number its moments are told apart by:
+// the daemon's count of milliseconds, or the moment a written time
+// names. No number for one that says neither, or nothing at all.
+function moment(at) {
+    const said = String(at ?? "").trim();
+    const count = said === "" ? Number.NaN : Number(said);
+    return Number.isFinite(count) ? count : Date.parse(said);
+}
+
+// Whether the answer he gave at `at`, come back on `row`, is newer
+// than each one the file (`rows`) keeps as weighed on that row,
+// whatever came of it and whichever told of it, its session's word or
+// the daemon. One whose moment can't be read is taken as newer: he
+// hears of an answer that could not be given sooner than he is left
+// believing it was.
+function answerNewer(rows, row, at) {
+    const open = `${row} `;
+    const gave = moment(at);
+    return Object.keys(rows ?? {}).filter(name => name.startsWith(open))
+        .every(name => !(gave <= moment(name.slice(open.length))));
 }
 
 // The name the file keeps beside its rows once a shell that weighs
@@ -222,15 +254,17 @@ function paired(pairs, row, by) {
     return { met, pairs: next };
 }
 
-// What becomes of an answer turned back (`turn`) as its ask stands:
-// "twice" where its row met one before (`times`, the file's count),
-// "rang" where the bell was asked for this raising already (`rang`),
-// "foot" where the launcher was open and said it, "shown" where the
-// window with his keys shows its session (`shows`, asked only then,
-// being a file's read), and "bell" otherwise.
-function weighed(times, turn, rang, shows) {
-    if (times > 0) {
-        return "twice";
+// What becomes of an answer of his come back as its ask stands, one
+// its session turned back (`turn`, its word) or one the daemon let go
+// (no word): "older" where it is no newer than one weighed on its row
+// before (`newer`), which came late and he has heard past, "rang"
+// where the bell was asked for this raising already (`rang`), "foot"
+// where the launcher was open and said it, "shown" where the window
+// with his keys shows its session (`shows`, asked only then, being a
+// file's read), and "bell" otherwise.
+function weighed(newer, turn, rang, shows) {
+    if (!newer) {
+        return "older";
     }
     if (rang) {
         return "rang";
@@ -241,9 +275,11 @@ function weighed(times, turn, rang, shows) {
     return shows() ? "shown" : "bell";
 }
 
-// The rows the file holds, each with how many answers its session
-// turned back, as `text` says them: none for a file that says anything
-// else, and no row whose count is no whole number above nothing.
+// The names the file holds, as `text` says them: none for a file that
+// says anything else, and no name whose mark is no whole number above
+// nothing. A file of a shell before this one holds rows too, each
+// with how many answers its session turned back; they are read by
+// nothing and go as the gone names do.
 function read(text) {
     let said = null;
     try {
@@ -262,19 +298,15 @@ function read(text) {
     return rows;
 }
 
-// The rows with `by` more answers turned back on `row`.
-function again(rows, row, by) {
-    return row === "" ? rows ?? {}
-        : Object.assign({}, rows, { [row]: (rows?.[row] ?? 0) + by });
-}
-
 // The journal's counts of them since the shell began, none yet: the
 // answers turned back heard, the bells rung and held for either kind,
-// those turned back past a row's first, and of those the daemon let
-// go, how many were weighed, how many said no kind, how many were
-// past their row's first and how many stood so as the shell began.
+// those turned back that rang for nothing, being no newer than one
+// weighed on their row or waiting with another for one ask, and of
+// those the daemon let go, how many were weighed, how many said no
+// kind, how many came again no newer than one weighed on their row
+// and rang for nothing, and how many stood so as the shell began.
 function none() {
-    return { all: 0, rang: 0, held: 0, twice: 0, gone: 0, kindless: 0, again: 0, stood: 0 };
+    return { all: 0, rang: 0, held: 0, back: 0, gone: 0, kindless: 0, again: 0, stood: 0 };
 }
 
 // The counts with one more answer turned back heard.
@@ -283,10 +315,11 @@ function told(counts) {
 }
 
 // The counts once an ask met `times` of them and came to `what`
-// (weighed): each past the first of its row is one turned back twice.
+// (weighed): an older one, and each that waited beside the one
+// weighed, rang for nothing.
 function tallied(counts, what, times) {
-    const later = what === "twice" ? times : times - 1;
-    return Object.assign({}, counts, { twice: counts.twice + Math.max(0, later) });
+    const later = what === "older" ? times : times - 1;
+    return Object.assign({}, counts, { back: counts.back + Math.max(0, later) });
 }
 
 // The counts once the bell asked for one came to `bell` (SessionLines'
@@ -309,7 +342,7 @@ function letTallied(counts, what, by) {
     }
     return Object.assign({}, counts, { gone: counts.gone + 1,
         kindless: counts.kindless + (by === "" ? 1 : 0),
-        again: counts.again + (what === "twice" ? 1 : 0) });
+        again: counts.again + (what === "older" ? 1 : 0) });
 }
 
 // The counts with `many` more that stood let go as the shell began.
@@ -320,15 +353,21 @@ function stoodSo(counts, many) {
 // The journal's line of them, which is counted from it.
 function countsSaid(counts) {
     return `sessions: answers turned back: ${counts.all}; rang: ${counts.rang}; `
-        + `held and spent: ${counts.held}; turned back twice: ${counts.twice}; `
+        + `held and spent: ${counts.held}; turned back again: ${counts.back}; `
         + `let go: ${counts.gone}; no kind: ${counts.kindless}; `
         + `let go again: ${counts.again}; let go before the shell began: ${counts.stood}`;
 }
 
+// What the journal says of one come back that is no newer than one
+// weighed on its row, in the same words whichever told of either: its
+// session's word or the daemon (Y2YBTS's words, 2026-12-18).
+const OLDER = "it is an older answer than one to that ask already come back, "
+    + "so no want bell is asked";
+
 // What the journal says came of one, by what it was weighed as.
 const WEIGHED = {
     bell: "its ask stands again, so the want bell is asked for it once",
-    twice: "not the first answer to that ask it turned back, so no want bell is asked",
+    older: OLDER,
     rang: "its ask, raised anew, came to the want bell by itself, so no second is asked",
     foot: "the launcher, open then, said so at its foot, so no want bell is asked",
     shown: "the window with his keys shows it, so no want bell is asked",
@@ -338,7 +377,7 @@ const WEIGHED = {
 // And of one the daemon let go.
 const LET_WEIGHED = {
     bell: WEIGHED.bell,
-    twice: "not the first answer to that ask to come back, so no want bell is asked",
+    older: OLDER,
     shown: WEIGHED.shown,
     paired: "its session's own word of it came before, so nothing more is asked",
 };
@@ -380,4 +419,28 @@ function cardSaid(said, why) {
     const gave = String(why ?? "").trim();
     return gave === "" ? String(said?.askBack ?? "")
         : String(said?.askBackBecause ?? "").replace("{why}", () => gave);
+}
+
+// An answer the daemon keeps, neither turned back nor let go, leaves
+// its ask out of those waiting on him until its session takes it,
+// which the shell is told by a watch of its own (Sessions.qml's
+// answersHeld). This is the journal's line of that watch refused, as
+// a daemon from before the record refuses it: from then no ask is
+// left out for being answered, and nothing else would say why one
+// stood again as its machine came back. `answer` is what the watch
+// was told, and the line is "" for any telling but a refusal; the
+// daemon's own words are said quoted, its code where it gives none.
+// The watch is sent once a connection, so it is said once. Its
+// opening, to the first comma, is kept whole on one line here, so
+// what reads the journal for it can be given those words as they
+// stand.
+function answersHeldUnwatched(answer, shown) {
+    const error = answer?.id === "all" ? answer.error : undefined;
+    if (error === undefined || error === null) {
+        return "";
+    }
+    return "sessions: the agents daemon refused the watch of the asks it holds an answer to"
+        + ", so until a daemon that serves it starts, an ask the person answered may wait "
+        + "on them again while its session has yet to take the answer: "
+        + Viewers.wordsSaid(String(error.message || error.code || ""), shown);
 }

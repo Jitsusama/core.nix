@@ -22,25 +22,27 @@
  */
 
 import { mkdirSync, realpathSync } from "node:fs";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { reasonWords } from "../../core/exec/spawn.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
+import { lies } from "../sandbox/tree-git.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
 import { arrivalMemory, carryOf, holdArrived } from "./arrival-holds.ts";
 import { layBeside } from "./arrival-lays.ts";
 import { looksAgainIn } from "./arrival-looks.ts";
 import {
 	arriveTree,
-	CATCHING_UP,
 	ownInRoom,
 	secondsLeft,
 	type TreeLine,
 	type TreesArriving,
 	treesHere,
 } from "./arrive-tree.ts";
+import { CATCHING_UP } from "./catching-up.ts";
 import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
-import { notOwnEarlier, type Working } from "./earlier-tree.ts";
+import { cutTogether, madeBeside } from "./cut-beside.ts";
+import { notOwnEarlier } from "./earlier-tree.ts";
 import {
 	doneFileOf,
 	type HandedTree,
@@ -68,6 +70,7 @@ import {
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
 import { machinesTurns, TREES_AT_ONCE, type TreeTurn } from "./tree-turns.ts";
+import { besideWithAhead } from "./trees-ahead-mark.ts";
 import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
@@ -211,25 +214,10 @@ export interface Arriving extends Placing, TreesArriving {
 	 * line for it.
 	 */
 	readonly wantsLeft?: (why: string) => void;
-	/** Where the work tool cuts trees; its own folder unless a test names one. */
-	readonly trees?: string;
 	/** Makes each tree in this machine's turn (tree-turns.ts); a test gives one. */
 	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
-	/**
-	 * What works in a folder, asked before a returning session's earlier
-	 * tree on a room is put aside; what the machine says unless a test
-	 * says otherwise.
-	 */
-	readonly working?: Working;
-	/**
-	 * Whether a pi on this machine runs the arriving session by now,
-	 * asked before its earlier tree on a room is put aside, which then
-	 * stays. Left out, one counts as running, so a caller that never
-	 * says puts no tree aside, and never moves one from under its pi.
-	 */
-	readonly runsHere?: () => boolean;
 	/**
 	 * Hears of a tree for which a folder was moved, put aside or left
 	 * astray, as soon as its tree came and before the records are
@@ -324,10 +312,16 @@ async function arriveTimed(
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
-	// Trees made together ask the machine's store for a branch of
-	// origin in turn: two fetches of one name into it refuse.
+	// Trees made together ask the machine's store, or the checkout they
+	// are cut from, for a branch of origin in turn: two fetches of one
+	// name into it refuse.
 	const made = treesHere(arriving, handover.fence, holding, written);
 	const here = { home, trees, inTurn: inTurnByName(), ...made };
+	// Those cut as worktrees of a checkout go together too, each cut
+	// alone and given its commits and files beside the others.
+	const cut = await cutTogether(arriving.exec, handover.trees, here, from);
+	const gated = madeBeside(cut);
+	const beside = besideWithAhead(cut, handover.trees, here);
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
@@ -336,6 +330,7 @@ async function arriveTimed(
 		const line = await watch.step("tree", async () => {
 			const { stood, ...came } = await arriveTree(arriving.exec, tree, from, {
 				...here,
+				...gated(tree),
 				left: secondsLeft(arriving.clock, CATCHING_UP),
 				notOwn:
 					holding === undefined
@@ -351,7 +346,7 @@ async function arriveTimed(
 									builtOn,
 								),
 			});
-			if (came.earlier !== undefined || came.stranded !== undefined) {
+			if ((came.earlier ?? came.stranded ?? came.gaveWay) !== undefined) {
 				arriving.moved?.(came);
 			}
 			if (came.did === "refused") return came;
@@ -372,10 +367,13 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here, from),
+			together: ownInRoom(tree, here, from) || beside.has(tree),
+			// A room's shared trees stay eight together, however many are cut.
+			atMost: beside.has(tree) ? undefined : TREES_AT_ONCE,
 			work: () => turn(bring(tree)),
 		})),
-		TREES_AT_ONCE,
+		// Those cut ahead among them, each of which has its files already.
+		Math.max(TREES_AT_ONCE, beside.size),
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");
@@ -633,7 +631,7 @@ export function arrivalFolder(
 ): string {
 	const cwd = underHome(handover.cwd, home);
 	const brought = handover.trees.some((tree) =>
-		liesWithin(cwd, underHome(tree.path, home)),
+		lies(cwd, underHome(tree.path, home)),
 	);
 	return brought ? cwd : scratch;
 }
@@ -655,21 +653,11 @@ export function arrivedIn(
 	return arrivalFolder(handover, home, scratch);
 }
 
-/** Whether `path` is `folder` or lies beneath it. */
-function liesWithin(path: string, folder: string): boolean {
-	const inside = relative(folder, path);
-	return !(
-		inside === ".." ||
-		inside.startsWith(`..${sep}`) ||
-		isAbsolute(inside)
-	);
-}
-
 /**
  * The done file, once it and every file it names are here, or nothing
  * once the wait for them has passed; where the archive of its quest's
- * scratch is all it lacks, the done file still, a minute on or as
- * long as the pace the other files came at gives it. The done file
+ * scratch or a tree's other branches are all it lacks, the done file
+ * still, by {@link waitsUntil}'s rule for each. The done file
  * is given {@link ARRIVAL_WAIT_MS}. The other files it names are given
  * that at the least, and otherwise as long as {@link waitsUntil} gives
  * the bytes the done file says are still to come, counted from when

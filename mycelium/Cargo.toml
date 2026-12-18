@@ -37,8 +37,9 @@ terminal-kit = { git = "https://github.com/Jitsusama/core.nix", rev = "3b0729db8
 pty-process = { version = "0.5", features = ["async"] }
 # Whether a session's process still lives, the moment it ends, the
 # machine's name, a joined terminal's raw mode and size, how much a
-# connection's end holds unsent, and, for the networks test, the
-# processor time a thread took, without a C binding of our own.
+# connection's end holds unsent, and the processor time a thread
+# took, which a kind's rest is counted from and the networks test
+# reads, without a C binding of our own.
 rustix = { version = "1", features = [
   "event",
   "fs",
@@ -122,8 +123,9 @@ unicode-width = "=0.2.3"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
-# The command's allocator where it is built for x86_64 Linux with glibc,
-# whose own keeps what each thread freed for that thread to use again: a node
+# The command's allocator where it is built for x86_64 Linux, with glibc
+# or linked whole against musl, for a reason each. Glibc's own keeps
+# what each thread freed for that thread to use again: a node
 # copies megabytes on whichever thread a change to a shared hypha lands,
 # and the bench of what it shares (benches/shared) left it holding over
 # six times what it used at rest. jemalloc's own thread gives what was
@@ -134,13 +136,21 @@ libc = "0.2"
 # how many arenas, is told to the crate that builds it by a word
 # cargo puts in the build's environment (.cargo/config.toml), which
 # a build run from another folder isn't given: it keeps jemalloc's
-# own, and tests/freed.rs fails on it. A Mac's build and the static one keep
-# their system's: neither was measured. So does a build for aarch64,
+# own, and tests/freed.rs fails on it. Musl's own takes one lock for
+# every thread's every ask: the one thread of a node of 72 sessions
+# linked whole spent 46.5% of a profile's samples inside it and 16.2%
+# at that lock, and slept on it 2,100 times a second, 19,000 while the
+# node's other threads did their minute's work, and every line
+# crossing the node waited those sleeps out. jemalloc keeps each thread
+# what it asks for most, so most asks take no lock, and linked whole
+# it runs its thread and is built with the same words. A Mac's build
+# keeps its system's, which was not measured. So does a build for
+# aarch64,
 # where jemalloc takes its page size from the machine that builds it
 # and must be built for pages no smaller than those of the machine
 # that runs it: core's Apple laptops run 16K pages, and no build for
 # them was tried.
-[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))'.dependencies]
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", any(target_env = "gnu", target_env = "musl")))'.dependencies]
 tikv-jemallocator = { version = "0.8", features = ["background_threads"] }
 
 [dev-dependencies]

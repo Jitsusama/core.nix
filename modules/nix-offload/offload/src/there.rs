@@ -26,7 +26,9 @@
 //! machine for minutes, and a lender restarting is waited for too. Each
 //! wait says how long it may last. With no lender running, none being
 //! made, or none reached, it builds nothing and says so, unless `--here`
-//! asks it to build here.
+//! asks it to build here. On a machine that holds sessions `--here`
+//! builds only while its load is under half its processors, and
+//! otherwise nothing, saying where the build goes (`changed/sessions.rs`).
 //!
 //! `--apply` builds a Nix function applied to the one attribute, and
 //! `--out` copies its output back into a folder, as a VM test's pictures.
@@ -285,6 +287,21 @@ impl Asked {
     #[must_use]
     pub fn unsent_here(mut self) -> Asked {
         self.here.unsent = true;
+        self
+    }
+
+    /// As asked without `--here-when-idle`, saying so where it was given,
+    /// for a machine that sends its builds away (`away.rs`): an idle
+    /// minute there is no leave to build on it, and `--here` still is.
+    #[must_use]
+    pub fn never_idle_here(mut self) -> Asked {
+        if self.here.idle {
+            eprintln!(
+                "nix-offload: this machine sends its builds away, so --here-when-idle builds \
+                 nothing here; --here builds here what must touch this machine's hardware"
+            );
+            self.here.idle = false;
+        }
         self
     }
 
@@ -1464,8 +1481,7 @@ pub fn foreign(
 /// `--here`, and otherwise refused with the ways it could go.
 fn stays(asked: &Asked, nix: &str, why: &str) -> Ran {
     if asked.here.unsent {
-        eprintln!("nix-offload: {why}, so this builds here");
-        return here(asked, nix);
+        return here_beside(asked, nix, why);
     }
     eprintln!(
         "nix-offload: {why}, so no builder can build it; evaluate it here and give its \
@@ -2824,8 +2840,7 @@ pub const UNSENT: i32 = 75;
 /// loop that did asked 40 times in 12 minutes on 3 November.
 fn unsent(asked: &Asked, nix: &str, why: &str) -> Ran {
     if asked.here.unsent {
-        eprintln!("nix-offload: {why}, so this builds here");
-        return here(asked, nix);
+        return here_beside(asked, nix, why);
     }
     eprintln!(
         "nix-offload: {why}, so nothing was built; asking again at once finds none either, \
@@ -2911,6 +2926,30 @@ pub fn here_when_idle(
         );
     }
     ran
+}
+
+/// What `--here` asked for, built here for `why`, as [`here`] builds it,
+/// unless this machine holds sessions and is too busy to build beside
+/// them (`changed/sessions.rs`): then nothing is built, the build is
+/// told the machine, its load and where it goes, and it ends as one no
+/// builder took, to be asked again. The load is read here, as the
+/// build would start, and not when the run began: a run may wait an
+/// hour for a builder first.
+fn here_beside(asked: &Asked, nix: &str, why: &str) -> Ran {
+    match crate::changed::sessions::beside() {
+        None => eprintln!("nix-offload: {why}, so this builds here"),
+        Some(Ok(room)) => eprintln!("nix-offload: {why}, and {room}"),
+        Some(Err(full)) => {
+            eprintln!("nix-offload: {full}");
+            return Ran {
+                on: None,
+                status: UNSENT,
+                sent: None,
+                reached: false,
+            };
+        }
+    }
+    here(asked, nix)
 }
 
 fn here(asked: &Asked, nix: &str) -> Ran {
@@ -3409,6 +3448,12 @@ pub fn first() -> bool {
 /// builds for itself: a run it takes runs on that machine, in one of
 /// four turns, or is turned away with them held (`changed/turns.rs`).
 pub const BUILDS_ITSELF: &str = "builds-itself";
+
+/// The word `there --takes` adds, last, on a machine that holds
+/// sessions now, whether or not it builds for itself: no changed-checks
+/// run is evaluated on it, one asked `--here` among them
+/// (`changed/sessions.rs`).
+pub const HOLDS_SESSIONS: &str = "holds-sessions";
 
 /// The variable, with its value, that keeps a run to the lent builders, as
 /// `there --lent-only` sets it for everything the run starts.
@@ -11417,6 +11462,33 @@ mod tests {
             ran.status, 0,
             "a build that ended before busy was read was lost"
         );
+    }
+
+    #[test]
+    fn a_machine_that_sends_its_builds_away_builds_nothing_here_while_idle() {
+        // On 18 December a machine a person sits at, its lender gone, had
+        // every check asked this way built on it while it was idle.
+        let idle = || {
+            "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
+             full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                .to_owned()
+        };
+        let asked = asked(&words("--here-when-idle github:o/r/abc checks.x.a")).expect("asked");
+        let ran = here_when_idle(&asked, &idle, &[], "true").expect("an idle machine built it");
+        assert_eq!(ran.status, 0, "the build here, as asked, didn't pass");
+        let away = asked.never_idle_here();
+        assert!(
+            !away.builds_here(),
+            "a machine that sends its builds away could still build this here"
+        );
+        assert!(
+            here_when_idle(&away, &idle, &[], "/nonexistent/nix").is_none(),
+            "a machine that sends its builds away built here while idle"
+        );
+        let typed = super::asked(&words("--here github:o/r/abc checks.x.a"))
+            .expect("asked")
+            .never_idle_here();
+        assert!(typed.builds_here(), "a typed --here was taken away too");
     }
 
     #[test]

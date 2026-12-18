@@ -5,16 +5,17 @@
 // spans since, so neither holds anything while he looks at now. A moment
 // earlier is drawn of the reading as it stood then (past.ts), on the places
 // the web has now: no mark moves as the day is played, a cell that ended
-// since settled once beside who it talked with, for as long as the past is
-// shown. The reading drawn of a moment is the one the page held as he came
-// to it, so nothing moves under him there but what he moves; now is live
-// again the moment he is back on it.
+// since lent a place once, by who it talked with and clear of every mark
+// it is drawn with (lent.ts), for as long as the past is shown. The reading
+// drawn of a moment is the one the page held as he came to it, so nothing
+// moves under him there but what he moves; now is live again the moment he
+// is back on it.
 
 import { Day, type Moment, momentWords, stepped } from "./day.ts";
 import type { Now } from "./model.ts";
 import { readOnce } from "./once.ts";
-import { type Day as Told, pastOf, wholeDayOf } from "./past.ts";
-import { SPAN_MS, type Span, spansOf } from "./talked.ts";
+import { type Day as Told, endedOf, pastOf, wholeDayOf } from "./past.ts";
+import { type Lived, SPAN_MS, type Span, spansOf } from "./talked.ts";
 import { type Web, webOf } from "./web.ts";
 
 /** How long the day's talk as last read is taken as it stands, before the spans since are asked. */
@@ -30,9 +31,6 @@ const unreadWords = (why: string): string => `The day can't be played back: ${wh
 /** What the foot says as he comes back to now. */
 const NOW_AGAIN = "Now again.";
 
-/** What the foot says of a cell he would open at an earlier moment. */
-const PAST_OPENS_NONE = "A cell opens at now alone.";
-
 /** A reading and the web drawn of it. */
 interface Drawn {
   readonly now: Now;
@@ -43,6 +41,12 @@ interface Drawn {
 interface Parts {
   readonly scale: HTMLElement;
   readonly turn: HTMLElement;
+}
+
+/** Every mark the day's playing may draw, and when each cell ended since stood in it. */
+interface Whole {
+  readonly web: Web | undefined;
+  readonly stood: ReadonlyMap<string, Lived>;
 }
 
 /** What the playing asks of the page. */
@@ -72,7 +76,7 @@ class Playing {
   /** The reading held as he left now, which every earlier moment is drawn of until he is back. */
   #held: Drawn | undefined;
   /** Every mark the playing may draw, and the spans it was made of. */
-  #whole: { readonly spans: readonly Span[]; readonly web: Web | undefined } | undefined;
+  #whole: (Whole & { readonly spans: readonly Span[] }) | undefined;
   #spans: readonly Span[] | undefined;
   /** When the day's talk was last read, and whether a read is under way. */
   #read = 0;
@@ -130,19 +134,20 @@ class Playing {
   }
 
   /**
-   * Every mark the day's playing may draw, for the page to settle a place for each beside
-   * the web's own; none while now is shown, or the day isn't read yet.
+   * Every mark the day's playing may draw, for the page to lend a place to each beside
+   * the web's own, and when each that ended since stood; none while now is shown, or the
+   * day isn't read yet.
    */
-  get whole(): Web | undefined {
+  get whole(): Whole | undefined {
     const [spans, live] = [this.#spans, this.#held];
     if (this.#at === null || spans === undefined || live === undefined) {
       return undefined;
     }
     if (this.#whole?.spans !== spans) {
       const web = webOf(wholeDayOf(live.now, { spans, landed: this.#page.landed }));
-      this.#whole = { spans, web };
+      this.#whole = { spans, web, stood: endedOf(live.now, spans) };
     }
-    return this.#whole.web;
+    return this.#whole;
   }
 
   /** Shows the map as it stood at `at`, or now for none, reading the day where it must. */
@@ -224,4 +229,4 @@ class Playing {
 }
 
 export type { Drawn };
-export { PAST_OPENS_NONE, Playing };
+export { Playing };

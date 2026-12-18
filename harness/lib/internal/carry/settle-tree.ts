@@ -192,40 +192,48 @@ export async function lacking(
 const HANDS = 8;
 
 /**
- * What git is told before it checks out a tree made alone, so it
- * writes the files with several hands: {@link HANDS}, or half the
- * machine's `cores` where that is fewer, and nothing where that
- * leaves one. Nothing either where the tree's own settings, the
+ * What git is told before it checks out a tree made outside a room's
+ * shared trees, so it writes the files with several hands:
+ * {@link HANDS}, or its share of half the machine's `cores` where
+ * that is fewer, and nothing where that leaves one. Its share is all
+ * of them for a tree made alone, and one part in `sharing` for one
+ * of `sharing` trees cut from a checkout together (cut-beside.ts),
+ * which are never more than half the cores, so one arrival's trees
+ * never write with more hands than half the cores between them, and
+ * with one each where that is all there are: four trees of 22,000
+ * files cut together on a machine of 48 cores took 1.9 to 2.1 seconds with one hand each, 0.95 to 1.0
+ * with six, their share there, and 0.94 to 1.02 with eight (18
+ * December). Nothing either where the tree's own settings, the
  * person's among them, say how many, which is theirs to say. A git
  * too old to know the word writes the files one by one as before.
  *
- * Only for a tree made alone. A room's trees are made several
- * together, and the machine's turns count each as the one core a
+ * Not for a tree in a room's shared trees. Those are made several
+ * together too, and the machine's turns count each as the one core a
  * checkout keeps busy (tree-turns.ts), which eight hands a tree would
  * make eight.
  */
 export async function manyHands(
 	git: ViewGit,
 	cores: number = availableParallelism(),
+	sharing = 1,
 ): Promise<readonly string[]> {
 	if ((await git.said("config", "--get", "checkout.workers")) !== undefined) {
 		return [];
 	}
-	const hands = Math.min(HANDS, Math.floor(cores / 2));
+	const hands = Math.min(HANDS, Math.floor(cores / 2 / Math.max(1, sharing)));
 	return hands > 1 ? ["-c", `checkout.workers=${hands}`] : [];
 }
 
 /**
- * Checks the tree out on its branch at its head and gives it its
- * changes; answers why not, or nothing once it stands as carried. A
- * branch here holding commits the carried one lacks is never moved.
- * git is told `told` first, which is nothing unless said.
+ * The commit `tree`'s branch stands at here, where it holds commits
+ * the carried head lacks; nothing where there is no such branch here
+ * or the carried head has all of it. The carried head must be here,
+ * as it is once its commits were taken: asked of one that isn't, git
+ * can't say, which reads as lacking.
  */
-export async function standOnBranch(
+export async function aheadHere(
 	git: ViewGit,
-	tree: HandedTree,
-	from: string,
-	told: readonly string[] = [],
+	tree: Pick<HandedTree, "branch" | "head">,
 ): Promise<string | undefined> {
 	const local = await git.said(
 		"rev-parse",
@@ -233,11 +241,45 @@ export async function standOnBranch(
 		"-q",
 		`refs/heads/${tree.branch}`,
 	);
-	if (
-		local !== undefined &&
+	return local !== undefined &&
 		!(await git.ok("merge-base", "--is-ancestor", local, tree.head))
-	) {
-		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
+		? local
+		: undefined;
+}
+
+/**
+ * Checks the tree out on its branch at its head and gives it its
+ * changes; answers why not, or nothing once it stands as carried. A
+ * branch here holding commits the carried one lacks is never moved,
+ * save where `givesWay`, asked with the commit it stands at, answers
+ * no reason it stays: the arriving session's own, standing where it
+ * left it, with that commit kept under a name (left-here.ts), and
+ * still at that commit once asked. Left out, none is.
+ * git is told `told` first, which is nothing unless said.
+ */
+export async function standOnBranch(
+	git: ViewGit,
+	tree: HandedTree,
+	from: string,
+	told: readonly string[] = [],
+	givesWay?: (local: string) => Promise<string | undefined>,
+): Promise<string | undefined> {
+	const local = await aheadHere(git, tree);
+	if (local !== undefined) {
+		const stands = () =>
+			git.said("rev-parse", "--verify", "-q", `refs/heads/${tree.branch}`);
+		const lacks = `Its branch ${tree.branch} here has commits the carried one lacks`;
+		if (givesWay === undefined) return `${lacks}.`;
+		// Asked again once it may move: the commit kept is the one asked
+		// of, and a commit made on the branch meanwhile is under no name.
+		const stays =
+			(await givesWay(local)) ??
+			((await stands()) === local
+				? undefined
+				: "it moved while it was asked to give way");
+		if (stays !== undefined) {
+			return `${lacks}, and stays, since ${stays}: a carry to a machine that holds no such branch lands the tree.`;
+		}
 	}
 	const checkedOut = await git.run(
 		...told,
@@ -340,6 +382,27 @@ async function shownRemoved(
 }
 
 /**
+ * How the tree `git` reads stands against the carried one: elsewhere
+ * than on its branch at its head, or there, clean or with changes no
+ * commit has.
+ */
+export async function stoodAgainst(
+	git: ViewGit,
+	tree: Pick<HandedTree, "branch" | "head">,
+): Promise<"elsewhere" | "clean" | "changed"> {
+	if (
+		(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
+	) {
+		return "elsewhere";
+	}
+	if ((await git.said("rev-parse", "HEAD")) !== tree.head) return "elsewhere";
+	return (await git.said("status", "--porcelain", "--untracked-files=all")) ===
+		""
+		? "clean"
+		: "changed";
+}
+
+/**
  * Whether the tree already stands as carried: on its branch at its head,
  * with its changes in place, as arriving left it before.
  */
@@ -348,17 +411,11 @@ export async function standsAsCarried(
 	tree: HandedTree,
 	from: string,
 ): Promise<boolean> {
-	if (
-		(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
-	) {
-		return false;
-	}
-	if ((await git.said("rev-parse", "HEAD")) !== tree.head) return false;
-	const changed =
-		(await git.said("status", "--porcelain", "--untracked-files=all")) !== "";
-	if (tree.patch === undefined) return !changed;
+	const stood = await stoodAgainst(git, tree);
+	if (stood === "elsewhere") return false;
+	if (tree.patch === undefined) return stood === "clean";
 	return (
-		changed &&
+		stood === "changed" &&
 		git.ok("apply", "--binary", "--reverse", "--check", join(from, tree.patch))
 	);
 }

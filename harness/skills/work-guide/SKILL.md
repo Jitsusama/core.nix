@@ -100,9 +100,14 @@ settings name as homes of repositories, proven by its origin's URL
 and never by its folder's name. Where none is kept the ask is
 refused rather than cloned, and the refusal says the clone and the
 call that then works. That is deliberate: cloning
-World takes about ten minutes, and a dead end you can read beats a
+a heavy checkout takes ten minutes or more, and a dead end you can read beats a
 command that silently spends the afternoon. Pass `checkout:` when
 the repo lives somewhere else, or its key spells no remote.
+
+Never request shallow history, even in a worktree. A fetch
+with a depth limit hides older commits from every tree sharing
+the repository. Fetch the ref whole and limit what you read
+instead, with `git log -n 10` or `git show REF:path`.
 
 ## Reading Before Writing
 
@@ -223,9 +228,18 @@ work rebase tree:… onto:main
 replaying onto the wrong base rewrites every commit on the
 branch.
 
-Uncommitted work is refused rather than stashed. Git's own
-autostash would hide the problem, and moving somebody's
-changes is not a decision to take quietly.
+A change to a tracked file is refused rather than stashed. Git's
+own autostash would hide the problem, and moving somebody's
+changes is not a decision to take quietly: `record` it, then
+rebase again.
+
+Untracked files are left where they are, and the answer counts
+them. One is in the way only where the base holds something at
+it, under it or as a file over it, or a commit being replayed
+writes there: that one is refused by name, to be recorded or
+moved out of the tree. Nothing untracked is ever moved or
+removed for you. A file git ignores is another matter: git
+writes over one where the base or a commit holds its path.
 
 ### When It Halts
 
@@ -426,6 +440,17 @@ directory and git's bookkeeping for it and **leaves the branch
 exactly where it was**, so the commits stay reachable and
 cutting a tree at that branch again puts you back. Recoverable
 is what earns a verb the right to act.
+
+To take only some of the trees, pass `only` to `reclaim` with
+their exact paths from `tidy`. This limits both removals and
+moves aside. An empty list takes none. Naming a tree never
+overrides a reason to keep it. To ask about a heavy tree too,
+include it in `paths` as well: `paths` alone is not a limit.
+
+Both keep a tree a process works in or holds a file open in,
+or a session names as its folder, even when the broker has no
+record of it. If the machine can't say, both keep the trees
+and say how many. Reclaim checks again at each tree.
 
 It removes only what `tidy` offered, and the two ask one
 question so they cannot disagree. A tree the broker still holds

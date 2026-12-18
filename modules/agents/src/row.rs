@@ -20,6 +20,7 @@ use crate::said::{Said, fill};
 use crate::session::{self, Session};
 use crate::standing::{self, Stands};
 use crate::tree::{self, Laid, Member};
+use crate::wants::relayed;
 
 /// The vocabulary's words a row says: the agents' own, those for a
 /// session elsewhere (`agents:machine`) and those for what it wants
@@ -396,17 +397,21 @@ fn known_as(listed: Option<(String, String)>, keywords: &[&str]) -> String {
 /// What a session's row notes: the machine it's on where it isn't here,
 /// then its `note`, which one out of reach doesn't say but while it still
 /// `asks`, its want riding out its machine's redial (`Session::rides`).
+/// One this machine only hears of (wants/relayed.rs) says that it is
+/// acted on there, since its row offers no act that steers it
+/// (`standing::acts_afar`): a row short of Talk, Pause and Stop with
+/// nothing saying why reads as a broken one (DM2UB0, 2026-12-18). A
+/// vocabulary from before that word says the machine as any does.
 fn noted(session: Session, note: &str, asks: bool, words: &Words) -> String {
     let machine = [("machine", session.machine())];
+    let afar = relayed::on(session.presence()).is_some();
+    let there = Some(words.machine.word("afar")).filter(|said| afar && !said.is_empty());
     let place_said = if session.here() {
         String::new()
+    } else if !session.reachable() {
+        fill(words.machine.word("away"), &machine)
     } else {
-        fill(
-            words
-                .machine
-                .word(if session.reachable() { "on" } else { "away" }),
-            &machine,
-        )
+        fill(there.unwrap_or_else(|| words.machine.word("on")), &machine)
     };
     if session.reachable() || asks {
         joined(&[place_said.as_str(), note])
@@ -488,8 +493,15 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     .filter(|item| !item.said.is_empty())
     .collect();
     let placed = on_map(known.map, address);
-    let carries_home = carries_home(session, known.home);
-    let acts = standing::acts(stands, windowed, session.here(), placed.is_some());
+    // One this machine only hears of offers what goes from here and
+    // nothing that steers it, a carry of its quest among those.
+    let afar = relayed::on(presence).is_some();
+    let carries_home = carries_home(session, known.home).filter(|_| !afar);
+    let acts = if afar {
+        standing::acts_afar(windowed, placed.is_some())
+    } else {
+        standing::acts(stands, windowed, session.here(), placed.is_some())
+    };
     Row {
         key: format!("agent:{address}"),
         name: title,
@@ -511,7 +523,9 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         doing: doing_said,
         // One standing at the top is gone to to be told something, the
         // void above all, so Return talks to it however it stands.
-        returns: if at_top.is_some() {
+        returns: if afar {
+            standing::returns_afar(&acts)
+        } else if at_top.is_some() {
             "talk"
         } else {
             standing::returns(stands, windowed)
@@ -725,6 +739,18 @@ pub fn laid<'a>(sessions: &[Session<'a>], by: &Laying) -> (Vec<String>, HashSet<
         &mut found,
     );
     found
+}
+
+/// The key of each fold [`laid`] lays for `sessions`, and of no row
+/// beside them. Whether a session works or listens brings no row but
+/// a fold, so the weighing holds these against those laid before one
+/// said so (sources.rs's `weighed`).
+pub fn folds(sessions: &[Session], by: &Laying) -> Vec<String> {
+    let (rows, _) = laid(sessions, by);
+    let folds = rows
+        .into_iter()
+        .filter(|row| row.starts_with("agents:fold:"));
+    folds.collect()
 }
 
 fn keyed<'a>(
@@ -1630,6 +1656,65 @@ mod tests {
         assert_eq!(
             row.act("pause"),
             json!({"key": "verb:agent:pause", "ask": {"ask": "pause", "address": "P"}})
+        );
+    }
+
+    /// A session this machine only hears of, which its presence says
+    /// by the machine it was relayed from, offers Go To and its place
+    /// on the map and no act that steers it, whatever it does: the
+    /// node passes on to it only a pick of a shown choice, so its Talk
+    /// was a field whose words went nowhere and each other act a press
+    /// spent on a refusal. Return goes to it, or does nothing where no
+    /// window can be opened on it, and its note says it is acted on
+    /// where it lives. One the node links itself keeps every act.
+    #[test]
+    fn a_session_only_heard_of_offers_no_act_that_steers_it_and_says_where_it_is_acted_on() {
+        let mapped = Given {
+            map: Some("http://sites.localhost:8484/mycelium/"),
+            home: Some("osprey"),
+            ..given()
+        };
+        let mut far = working();
+        far["here"] = json!(false);
+        far["machine"] = json!("kestrel");
+        far["presence"]["questInfo"]["id"] = json!("QEST-20261115-HARBOR");
+        let linked = made(&far, Place::default(), &mapped);
+        assert_eq!(
+            (linked.acts.join(" "), linked.note.as_str()),
+            (
+                "switch talk map pause carry stop".to_owned(),
+                "on kestrel \u{b7} mends the reef"
+            ),
+            "a session of a machine linked from here lost an act or its note"
+        );
+        far["presence"]["relayedFrom"] = json!("kestrel");
+        for (busy, asks) in [(true, false), (false, false), (true, true)] {
+            far["presence"]["busy"] = json!(busy);
+            if asks {
+                far["presence"]["wants"] = json!({"kind": "question", "said": "Which tide?",
+                    "since": "2026-12-18T01:00:00.000Z", "forPerson": true,
+                    "ask": {"choices": [{"value": "neap"}], "raised": 1}});
+            }
+            let row = made(&far, Place::default(), &mapped);
+            assert_eq!(
+                (row.acts.join(" "), row.returns, row.carries_home.is_some()),
+                ("switch map".to_owned(), "switch", false),
+                "busy {busy}, asking {asks}: a session only heard of offers an act that \
+                 steers it, or its Return is no Go To"
+            );
+            assert!(
+                row.note.starts_with("on kestrel \u{b7} act on it there"),
+                "its note doesn't say it is acted on where it lives: {:?}",
+                row.note
+            );
+        }
+        assert_eq!(
+            (
+                standing::acts_afar(false, false),
+                standing::returns_afar(&[])
+            ),
+            (Vec::<&str>::new(), ""),
+            "one with no window to open and no map told offers an act, or a Return"
         );
     }
 

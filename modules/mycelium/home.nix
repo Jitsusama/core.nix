@@ -154,35 +154,49 @@ let
       "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
     else
       lib.getExe fenceRunPackage;
-  declaration = import ./declaration.nix {
-    inherit lib callIsOn;
-    # The system's, where this home is a machine's and is the account
-    # the machine lets do them: another account's node would be told of
-    # acts it is refused, and an account set up apart from any system
-    # has no root to ask.
-    acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
+  # What the machine declares, saying the acts given it.
+  declaring =
+    acts:
+    import ./declaration.nix {
+      inherit lib callIsOn acts;
+      # What the nodes start as, and what the link keys run: the build the
+      # system names for them (`linkEndFrom`) where one holds this home and
+      # names one, else core's own, which the account's path names first.
+      builds = [
+        nodeFrom
+        (
+          let
+            named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+          in
+          if named == null then mycelium else named
+        )
+      ];
+    } cfg;
+  # With the system's acts, where this home is a machine's and is the
+  # account the machine lets do them: another account's node would be
+  # told of acts it is refused, and an account set up apart from any
+  # system has no root to ask.
+  declaration = declaring (
+    lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
-    );
-    # What the nodes start as, and what the link keys run: the build the
-    # system names for them (`linkEndFrom`) where one holds this home and
-    # names one, else core's own, which the account's path names first.
-    builds = [
-      nodeFrom
-      (
-        let
-          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
-        in
-        if named == null then mycelium else named
-      )
+    )
+  );
+  # A realm's node reads the declaration from the store, where only root
+  # writes, never from the account's config folder: anything running as
+  # the account could repoint that link and widen how agents' commands
+  # run. The home realm's node alone reads the acts in it. A further
+  # realm's reads the same words with no act among them, so it answers
+  # an act's name as one the machine doesn't declare: told the acts, it
+  # would run one for a session of a realm whose text may not cross into
+  # the home one, and answer it what the act read there.
+  declaredArgs =
+    realm:
+    lib.optionals (cfg.declares != null) [
+      "--declared"
+      "${pkgs.writeText "mycelium-declared.json" (
+        if realm == cfg.realm then declaration else declaring { }
+      )}"
     ];
-  } cfg;
-  # The node reads the declaration from the store, where only root writes,
-  # never from the account's config folder: anything running as the account
-  # could repoint that link and widen how agents' commands run.
-  declaredArgs = lib.optionals (cfg.declares != null) [
-    "--declared"
-    "${pkgs.writeText "mycelium-declared.json" declaration}"
-  ];
   # The tools every machine of every realm has, whatever its own
   # configuration adds: what a session or run another machine starts here
   # reaches for. ssh stays the system's, which a Mac's keychain and enclave
@@ -387,6 +401,37 @@ let
     inherit config lib pkgs;
     inherit (readers) roundsIn;
   };
+  # How the runs kept for those cells ended, by the name each was laid
+  # under, and the reader that reads it from the folder a road lays
+  # them in, a round as soon as it moves (readers/runs.nix).
+  runs = import ./readers/runs.nix {
+    inherit
+      config
+      lib
+      pkgs
+      realms
+      ;
+    inherit (readers) rounds;
+    mycelium = nodeFrom;
+  };
+  # The readers of the sources a module says for itself, each made as
+  # the changes reader's rounds are (readers/said.nix).
+  saidReaders = import ./readers/said.nix {
+    inherit
+      config
+      lib
+      pkgs
+      realms
+      ;
+    inherit (readers) roundsIn host;
+    inherit (refs) readsNames;
+  };
+  # What the account's AI use has cost, in whole dollars, and the reader
+  # that reads it from what spend-watch keeps (readers/spend.nix).
+  spend = import ./readers/spend.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -444,7 +489,12 @@ let
   '';
   # What a machine may say of itself, and the flows between realms
   # (declares.nix).
-  inherit (import ./declares.nix { inherit lib isLinux name; }) declares flow provesSurfaces;
+  inherit (import ./declares.nix { inherit lib isLinux name; })
+    declares
+    flow
+    provesSurfaces
+    provesKeys
+    ;
   # The flows a realm's node keeps: each realm its text may cross into,
   # and each whose text it takes.
   flowsOf =
@@ -467,7 +517,7 @@ let
       "node"
     ]
     ++ apart
-    ++ declaredArgs
+    ++ declaredArgs realm
     ++ stimuliArgs
     ++ senses.args
     ++ flowsOf realm
@@ -589,9 +639,12 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
+  # The hyphae the account's configuration names by their ids, listed
+  # for a rename to read (harness/hyphae-named.nix).
+  hyphaeNamed = import ./harness/hyphae-named.nix { inherit config lib realms; };
   # Where the machine says its sessions' harness keeps its work
-  # (harness-state.nix).
-  harnessState = import ./harness-state.nix {
+  # (harness/state.nix).
+  harnessState = import ./harness/state.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -727,7 +780,14 @@ in
   imports = [
     ../mycelium-repositories/home.nix
     ../signing/home.nix
-    ./state-subvolume.nix
+    # The hour's runs that keep what they told in the nodes' state
+    # folder are named to its move, as its other writers are.
+    (import ./state-subvolume {
+      hourly = [
+        tells.unneeded.unit
+        tells.unlisted.unit
+      ];
+    })
     (lib.mkRemovedOptionModule
       [
         "jitsusama"
@@ -775,7 +835,10 @@ in
         Further realms this machine belongs to, by name, each run by a node
         of its own, with its own state, mesh, steer inboxes, socket and key,
         so no session or message crosses between realms. What the machine
-        declares of itself is the same in each.
+        declares of itself is the same in each, but for its acts
+        (`jitsusama.mycelium.acts`), which the home realm's node alone is
+        told: a further realm's node answers an act's name as one the
+        machine doesn't declare.
       '';
     };
     links = lib.mkOption {
@@ -899,7 +962,7 @@ in
               default = false;
               description = ''
                 Whether the node starts a cell for the desk where it
-                holds changes and none of its quest's cells runs, one
+                holds changes and none of its hypha's cells runs, one
                 ask in ten minutes at the most. A node from before
                 starts refuses a table naming it and says nothing at
                 all, so set it only once every node of this machine
@@ -911,8 +974,8 @@ in
       );
       default = [ ];
       description = ''
-        The person's desks: quests fed the reviews asked of the person on
-        changes no quest here claims, each on those a receptor says are
+        The person's desks: hyphae fed the reviews asked of the person on
+        changes no hypha here claims, each on those a receptor says are
         by an author it names and on no other. A receptor's word of an
         author proves none, as `by` says. The desks are the person's
         word alone, in the same store file as `stimuli`, so a desk is
@@ -1170,7 +1233,7 @@ in
         so it must fence its own commands, as pi does.
       '';
     };
-    inherit provesSurfaces;
+    inherit provesSurfaces provesKeys;
     # Internal, so no machine widens it; only a test sets it otherwise. An
     # agent asking as fenced runs strict, which is stricter than it needs,
     # never looser; a Mac runs its strict for either, which writes the
@@ -1230,7 +1293,13 @@ in
   // senses.options
   # Each reader's options are under `readers`, so they are merged
   # beneath it rather than one taking another's place.
-  // lib.recursiveUpdate (lib.recursiveUpdate readers.options refs.options) typed.options
+  // lib.foldl' lib.recursiveUpdate readers.options [
+    refs.options
+    typed.options
+    runs.options
+    saidReaders.options
+    spend.options
+  ]
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1242,6 +1311,7 @@ in
   // guards.options
   // pace.options
   // harnessState.options
+  // hyphaeNamed.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1255,6 +1325,10 @@ in
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
     { inherit (harnessState) warnings; }
+    {
+      inherit (hyphaeNamed) assertions;
+      xdg.configFile = hyphaeNamed.files;
+    }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
@@ -1263,6 +1337,10 @@ in
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
     { jitsusama.mycelium.stays = typed.stays; }
+    { inherit (runs) assertions warnings; }
+    { jitsusama.mycelium.senses.sources = runs.source; }
+    { inherit (spend) warnings; }
+    { jitsusama.mycelium.senses.sources = spend.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1276,6 +1354,16 @@ in
     })
     (lib.mkIf (isLinux && serving && typed.sensed) {
       systemd.user = typed.units;
+    })
+    (lib.mkIf (isLinux && serving && runs.sensed) {
+      systemd.user = runs.units;
+    })
+    { inherit (saidReaders) assertions warnings; }
+    (lib.mkIf (isLinux && serving) {
+      systemd.user = saidReaders.units;
+    })
+    (lib.mkIf (isLinux && serving && spend.sensed) {
+      systemd.user = spend.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
@@ -1497,9 +1585,9 @@ in
         }
       ];
       # Where the account's commands read it: XDG_CONFIG_HOME's, or
-      # ~/.config's. The node reads its own copy in the store
-      # (declaredArgs), and an end of a link another machine dials asks
-      # the node.
+      # ~/.config's. A node reads its own copy in the store
+      # (declaredArgs), a further realm's with no act in it, and an end
+      # of a link another machine dials asks the node.
       xdg.configFile."mycelium/declared.json".text = declaration;
     })
     (lib.mkIf serving {

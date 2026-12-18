@@ -22,6 +22,10 @@
 //! road, taken once the watch holds one more: the starts a reading
 //! between two looks begins come first ([`super::needs`]), and a
 //! look begins none while one of those is out.
+//!
+//! A machine outside the book that its provider started for the
+//! node is kept as a way to dial, so the node links with it as its
+//! start ends ([`super::dials`]).
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -37,8 +41,10 @@ use tokio::time::Instant;
 use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
-use super::armed::{ARMED, May, Outside};
+use super::armed::{ARMED, Mark, May, Outside};
+use super::dials;
 use super::left::{self, Leaving};
+use super::marked::Marking;
 use super::needs::{Asks, Need};
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
@@ -213,6 +219,9 @@ pub(super) enum By {
     /// holds it any more, the last having said this node made it
     /// ([`super::left`]).
     Left,
+    /// Its provider's, asked as the start was wanted: it bears the
+    /// mark root's file names ([`super::marked`]).
+    Mark,
 }
 
 impl By {
@@ -330,6 +339,16 @@ pub(super) struct Starting {
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,
+    /// How many machines root's file lets stand started for what
+    /// the placers' lists lack, as the last look read it.
+    pub(super) lists: Option<usize>,
+    /// Whether the last look's reading asked at once for what the
+    /// placers' lists lack: that look starts none itself.
+    pub(super) at_once: bool,
+    /// The mark root's file arms starts by, as the last look read
+    /// it, and what the node holds of those starts.
+    pub(super) mark: Option<Mark>,
+    pub(super) marking: Marking,
 }
 
 impl Starting {
@@ -425,7 +444,10 @@ pub(super) async fn stopped_now(folder: &Path, machine: &str) {
 
 impl<S: Store> Shared<S> {
     /// The start a look of an armed node begins, by its `line`, of
-    /// a machine it `may`: where its watch would start one and no
+    /// a machine it `may`: where its watch would start one, its
+    /// reading asks at once for nothing the placers' lists lack
+    /// (the readings between looks start for those, each counted
+    /// against what root's file lets stand) and no
     /// start ended well inside [`SETTLES_WITHIN`], the last machine
     /// it stopped that the arming file names still and that doesn't
     /// say itself now is asked started, or, where none of those may
@@ -442,8 +464,11 @@ impl<S: Store> Shared<S> {
         (asking, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
+        let armed = (may, starting.mark.is_some());
+        self.dials_none_stopped(armed, &starting.marking, folder)
+            .await;
         let wants = |would: &crate::balance::Would| would.act == Act::Start;
-        if !line.acts || !line.would.as_ref().is_some_and(wants) {
+        if !line.acts || !line.would.as_ref().is_some_and(wants) || starting.at_once {
             return;
         }
         let now = Instant::now();
@@ -478,6 +503,8 @@ impl<S: Store> Shared<S> {
                  of its records has held it for twenty minutes or more, and the last said \
                  this node made it"
             ),
+            // No look starts a machine by the mark: a reading at need does.
+            By::Mark => {}
         }
         let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
@@ -600,17 +627,33 @@ impl<S: Store> Shared<S> {
         ))
     }
 
+    /// How [`Self::starts_dialled`] ends, as the cases ask it.
+    #[cfg(test)]
+    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>, by: By) -> Begun {
+        self.starts_dialled(machine, outside, by).await.0
+    }
+
     /// Asks `machine`'s provider to start it again where it is this
     /// node's to start, `outside` being what the arming file says
     /// of one its book doesn't hold and `by` on whose word it is
     /// stopped. A make of the book is started by the asking every
     /// start of it shares ([`Self::started_again`]), so the node
-    /// dials it once it runs.
-    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>, by: By) -> Begun {
+    /// dials it once it runs. Of one outside the book that its
+    /// provider started it answers the way it is dialled by too,
+    /// where a line of a links file can say the way
+    /// ([`dials::way`]): nothing else names it to the node's
+    /// discovery as its start ends.
+    async fn starts_dialled(
+        &self,
+        machine: &str,
+        outside: Option<&Outside>,
+        by: By,
+    ) -> (Begun, Option<String>) {
         let how = match self.how_to_start(machine, outside, by).await {
             Ok(how) => how,
-            Err(why) => return Begun::NotOurs(why),
+            Err(why) => return (Begun::NotOurs(why), None),
         };
+        let mut way = None;
         let answer = match how {
             ToStart::Made(made, provider, asker) => {
                 let mut going = self.started_again(&made, provider, asker);
@@ -621,12 +664,13 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(|| Err("the node stopped as it was asked".to_owned()))
             }
             ToStart::Outside(provider, place, asker) => {
+                way = dials::way(&provider, &place);
                 made::start_again(&provider, &place, &asker).await
             }
         };
         match answer {
-            Ok(()) => Begun::Started,
-            Err(refused) => Begun::Refused(refused),
+            Ok(()) => (Begun::Started, way),
+            Err(refused) => (Begun::Refused(refused), None),
         }
     }
 
@@ -655,23 +699,26 @@ impl<S: Store> Shared<S> {
     /// One asking to start `machine`, begun by a reading between
     /// two looks: made and kept as a look's is, and laid in `asks`
     /// as it ends, out until its machine is weighed where it ended
-    /// well.
+    /// well, which it answers.
     pub(super) async fn asks_start_at_need(
         self,
         asked: (String, Option<Outside>, By),
         asks: Asks,
         folder: PathBuf,
-    ) {
+    ) -> bool {
         let machine = asked.0.clone();
         let (began, now) = self.start_kept(asked, Begun::said_at_need, folder).await;
         asks.end(&machine, now, began);
+        began
     }
 
     /// Asks a start of `machine` and keeps how it ended: its end
     /// told the node's log as `said` words it and kept as a line of
     /// the day's file in `folder`, and, where it ended well, the
-    /// machine kept as stopped no longer and the wait for its link
-    /// begun, which its filling follows ([`Self::fills_started`]).
+    /// machine kept as stopped no longer, the way to one outside
+    /// the book kept for the node's discovery ([`dials::keep`]) and
+    /// the wait for its link begun, which its filling follows
+    /// ([`Self::fills_started`]).
     /// How long it took is a line of the
     /// node's timings: kept here where its provider refused, and by
     /// a watch of the machine begun here where its provider started
@@ -685,8 +732,8 @@ impl<S: Store> Shared<S> {
     ) -> (bool, Instant) {
         let mut timed = Timed::asked(self.held_of(&machine).as_ref(), Instant::now());
         let since = Timestamp::now().as_millisecond();
-        let ended = self.starts(&machine, outside.as_ref(), by).await;
-        let now = Instant::now();
+        let (ended, way) = self.starts_dialled(&machine, outside.as_ref(), by).await;
+        let (now, second) = (Instant::now(), Timestamp::now().as_second());
         said!("{}", said(&ended, &machine));
         match &ended {
             Begun::Started => {
@@ -716,12 +763,13 @@ impl<S: Store> Shared<S> {
             tokio::spawn(fills);
         }
         let kept = tokio::task::spawn_blocking(move || {
+            let dialled = way.map_or(Ok(()), |way| dials::keep(&folder, &machine, &way, second));
             let forgot = if began {
                 forget_stopped(&folder, &[machine]).map(|_| ())
             } else {
                 Ok(())
             };
-            (keep_as(&folder, &at, &line), forgot)
+            (keep_as(&folder, &at, &line), dialled.and(forgot))
         })
         .await;
         match kept {

@@ -38,6 +38,9 @@ pub enum Response {
     /// id, as [`super::Request::StartedBy`] tells; one it says none of is
     /// left out.
     StartedBy(BTreeMap<String, String>),
+    /// What [`super::Request::StartedOn`] is answered, as
+    /// [`super::StartedOn`]'s note says.
+    StartedOn(BTreeMap<String, Vec<super::StartedOn>>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
     /// of on its machine, is left out ([`super::Request::Returns`]).
@@ -48,6 +51,13 @@ pub enum Response {
     /// What each session asked of uses, by its id; one its machine
     /// says none of is left out ([`super::Request::UsesOn`]).
     Uses(BTreeMap<String, crate::hold::uses::Uses>),
+    /// That a window is being joined back by a stream from `from`,
+    /// the one machine it takes a stream of
+    /// ([`super::Request::JoinBack`]).
+    JoiningBack {
+        /// The machine the stream comes from.
+        from: String,
+    },
     /// A machine's own sessions, as its node says them to another
     /// machine's ([`super::Request::SessionsOn`]).
     SessionsOn(OwnSessions),
@@ -125,9 +135,11 @@ pub enum Response {
     },
     /// The held session asked for, ended on `machine`.
     Ended {
-        /// The machine it was held on.
+        /// The machine it ended on: the one that was asked, which is
+        /// another than the one its start landed on where a carry
+        /// moved its session since.
         machine: String,
-        /// Its held id.
+        /// Its held id, as it was asked by.
         held: String,
         /// Whether it went within its grace or was killed.
         ending: crate::hold::end::Ending,
@@ -215,6 +227,9 @@ pub enum Response {
     Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The bearing the node keeps ([`super::Request::LayBearing`]), summed.
     Bearing(Box<Bearing>),
+    /// The session whose fence was asked lowered, and the lowering
+    /// the node keeps of it ([`super::Request::LowerFence`]).
+    FenceLowered(Box<super::FenceLowered>),
     /// The machines named for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -246,12 +261,15 @@ pub enum Response {
     WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
+    /// That keys went to the cell is kept, and when to say it next.
+    Keyed(marked::KeysKept),
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
     /// an arrival asked after began no session
-    /// ([`super::Request::Unbegun`]), or how holds ended on another machine
-    /// is kept ([`super::Request::EndedFrom`]).
+    /// ([`super::Request::Unbegun`]), how holds ended on another machine
+    /// is kept ([`super::Request::EndedFrom`]), or a landing's lay is
+    /// taken in hand ([`super::Request::BulkLanded`]).
     Noted,
     /// What became of the trees a carry left on the machine asked
     /// to let them go ([`super::Request::SettleAsked`]).
@@ -289,6 +307,12 @@ pub enum Response {
     /// What a cell is told of what it senses, a record a sense.
     #[serde(deserialize_with = "super::words::list")]
     Sensed(Vec<serde_json::Value>),
+    /// What may be sensed here by who asked
+    /// ([`Senseable`](super::Senseable)): the fence its units were
+    /// judged by, each source by name and, as `unmet`, what the
+    /// sessions there want and are refused, where any is.
+    #[serde(deserialize_with = "super::words::word")]
+    Senseable(serde_json::Value),
     /// What a machine is told of the units it said its cells sense,
     /// written in its older word, which every node reads.
     #[serde(rename = "RoomSensed", alias = "MachineSensed")]

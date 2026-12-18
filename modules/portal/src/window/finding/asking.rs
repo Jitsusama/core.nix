@@ -20,8 +20,12 @@
 //! and a Return that went in to the same answers would send a
 //! second pick. It is his again a minute on, where the node lists
 //! it still, since an answer may reach no session and no record
-//! say so; and at once where the pick that answered it went
-//! nowhere or was refused, which gives back no other session's.
+//! say so, and says then over all else that he answered it and
+//! when, the journal told once as he meets it, with the seconds
+//! since (journal/untaken.rs); and at once where the pick that
+//! answered it went
+//! nowhere or was refused, which gives back no other session's
+//! and says nothing of it: the line said why.
 //! And Return goes in only by what the node listed
 //! since he came to a list it keeps listed: lines an earlier list
 //! was told may be of a question asked no more.
@@ -36,6 +40,7 @@ use std::io::Write;
 
 use serde_json::Value;
 use terminal_kit::layout::cut;
+use terminal_kit::local::{self, Local};
 
 use super::super::Window;
 use super::pointing::PICKED;
@@ -67,12 +72,36 @@ struct Kept {
     by: String,
     /// When he answered it, in seconds since 1970.
     at: i64,
+    /// Whether the journal was told he met it again, untaken.
+    back: bool,
+}
+
+/// What a question says that he meets again after his answer,
+/// nothing become of that: when he answered it, as his machine's
+/// clock read it `at`, and no when where it read none.
+fn untaken(at: Option<Local>) -> String {
+    let at = at.map(|at| format!(" at {:02}:{:02}", at.hour, at.minute));
+    let at = at.unwrap_or_default();
+    format!("Answered{at}: its session has not taken it yet")
 }
 
 impl Kept {
     /// Whether it is kept still at `now`.
     fn stands(&self, now: i64) -> bool {
         now.saturating_sub(self.at) < KEPT
+    }
+
+    /// Whether it is of `asked`: a question as he read it, whole,
+    /// and a to-do as its session said it then, whatever its row
+    /// has come to say of his Dones since (turned.rs, untaken.rs),
+    /// which would else tell a to-do he said done twice from the
+    /// one he read. What names a to-do holds its key, and names no
+    /// question.
+    fn of(&self, asked: &Look) -> bool {
+        if asked.kind == Kind::ToDo {
+            return self.read.offers.names == asked.offers.names;
+        }
+        self.read == answer::read(asked)
     }
 }
 
@@ -87,28 +116,54 @@ impl Answers {
     /// own question or a to-do he said is done, which is listed
     /// no more while it is kept (levels.rs): a look's pick is
     /// answered among the looks, and nothing asks of one here.
-    /// Those kept their time are let go first, so none takes a
-    /// place it has no use of.
+    /// To-dos kept their time are let go first, having no more
+    /// use here (untaken.rs keeps them). A question kept its time
+    /// stays, to say it is back untaken where the node lists it
+    /// still, until he answers it again or the oldest gives way.
     pub(super) fn keeps(&mut self, asked: &Look, now: i64) {
         if !matches!(asked.kind, Kind::Asked | Kind::ToDo) {
             return;
         }
-        self.0.retain(|kept| kept.stands(now));
+        let read = answer::read(asked);
+        self.0.retain(|kept| match kept.read.kind {
+            Kind::ToDo => kept.stands(now),
+            _ => kept.read != read,
+        });
         if self.0.len() == MOST {
             self.0.remove(0);
         }
         self.0.push(Kept {
-            read: answer::read(asked),
+            read,
             by: asked.by.clone(),
             at: now,
+            back: false,
         });
+    }
+
+    /// When he answered `asked`, where it is a question kept past
+    /// its time at `now`: the node lists it still, so nothing has
+    /// become of his answer.
+    fn back(&self, asked: &Look, now: i64) -> Option<i64> {
+        let past = |kept: &&Kept| asked.kind == Kind::Asked && !kept.stands(now);
+        let kept = self.0.iter().filter(past).find(|kept| kept.of(asked));
+        kept.map(|kept| kept.at)
+    }
+
+    /// The seconds since his answer to `asked` at `now`, where it
+    /// is back so and the journal hasn't been told: told once for
+    /// each answer.
+    fn tells_back(&mut self, asked: &Look, now: i64) -> Option<i64> {
+        let at = self.back(asked, now)?;
+        let untold = |kept: &&mut Kept| !kept.back && kept.at == at && kept.of(asked);
+        let kept = self.0.iter_mut().find(untold)?;
+        kept.back = true;
+        Some(now.saturating_sub(at))
     }
 
     /// Whether `asked` is a question he answered, as he read it,
     /// and is kept so still at `now`.
     pub(super) fn holds(&self, asked: &Look, now: i64) -> bool {
-        let read = answer::read(asked);
-        let same = |kept: &&Kept| kept.read == read;
+        let same = |kept: &&Kept| kept.of(asked);
         self.0.iter().filter(same).any(|kept| kept.stands(now))
     }
 
@@ -200,7 +255,21 @@ impl<Out: Write> Window<Out> {
         let now = (self.clock)();
         let mut asked = looks::asked::among(sessions, now, by);
         asked.retain(|asked| !self.beheld.answers.holds(asked, now));
+        for asked in &mut asked {
+            let at = self.beheld.answers.back(asked, now);
+            asked.offers.back = at.map(|at| untaken(local::at(at)));
+        }
         asked
+    }
+
+    /// Tells the journal that `question`, whose answers he comes
+    /// to, is one he answered that nothing has become of: once for
+    /// each answer of his, with the seconds since.
+    fn tells_it_is_back(&mut self, question: &Look) {
+        let now = (self.clock)();
+        if let Some(seconds) = self.beheld.answers.tells_back(question, now) {
+            self.journal.answer_untaken(&question.by, seconds);
+        }
     }
 
     /// The one of those the cell at `address` asks.
@@ -230,6 +299,7 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec![none]);
             return;
         };
+        self.tells_it_is_back(&question);
         self.modes.relisted(String::new());
         self.finding.lists = Lists::Look;
         self.finding.look = Some(question);
@@ -249,6 +319,7 @@ impl<Out: Write> Window<Out> {
         let Some(question) = self.asked_by(said, &cell.address) else {
             return false;
         };
+        self.tells_it_is_back(&question);
         self.goes_in(Lists::Look, None);
         self.finding.look = Some(question);
         self.find();
@@ -332,9 +403,64 @@ mod tests {
         assert!(!held(&answers, 1), "the oldest was kept");
         assert!(held(&answers, 2), "the next oldest went");
         assert!(held(&answers, most + 1), "the newest went");
-        // One answered a minute on finds the places empty: those
-        // kept their time are let go as it is kept.
-        answers.keeps(&asked(1, NOW), NOW + 60);
-        assert_eq!(answers.0.len(), 1, "those kept their time stayed");
+        // A minute on they are kept still, each to say it is back
+        // untaken, and one answered then takes the oldest's place.
+        answers.keeps(&asked(most + 2, NOW), NOW + 60);
+        assert_eq!(answers.0.len(), MOST, "those kept their time went");
+        // A to-do kept its time is let go as the next is kept.
+        let mut answers = Answers::default();
+        let mut todo = asked(1, NOW);
+        todo.kind = Kind::ToDo;
+        answers.keeps(&todo, NOW);
+        answers.keeps(&asked(2, NOW), NOW + 60);
+        assert_eq!(answers.0.len(), 1, "a to-do kept its time stayed");
+    }
+
+    #[test]
+    fn a_question_listed_still_a_minute_after_his_answer_is_back_and_told_of_once() {
+        let mut answers = Answers::default();
+        answers.keeps(&asked(1, NOW), NOW);
+        let still = asked(1, NOW + 60);
+        assert_eq!(answers.back(&still, NOW + 59), None, "back while kept");
+        assert_eq!(
+            answers.back(&still, NOW + 60),
+            Some(NOW),
+            "when he answered"
+        );
+        assert_eq!(answers.back(&asked(2, NOW), NOW + 60), None, "raised again");
+        let mut todo = still.clone();
+        todo.kind = Kind::ToDo;
+        assert_eq!(answers.back(&todo, NOW + 60), None, "a to-do says its own");
+        // The journal is told once for each answer of his.
+        assert_eq!(answers.tells_back(&still, NOW + 59), None, "told too soon");
+        assert_eq!(answers.tells_back(&still, NOW + 75), Some(75));
+        assert_eq!(answers.tells_back(&still, NOW + 90), None, "told twice");
+        // What it says of that is no part of what he read: answered
+        // again it is kept in the first one's place, and told of anew.
+        let mut met = still.clone();
+        met.offers.back = Some(untaken(None));
+        let unclocked = "Answered: its session has not taken it yet";
+        assert_eq!(met.offers.back.as_deref(), Some(unclocked), "no when");
+        answers.keeps(&met, NOW + 100);
+        assert_eq!(answers.0.len(), 1, "the answer before it was kept too");
+        assert!(
+            answers.holds(&still, NOW + 159),
+            "answered again, his still"
+        );
+        assert_eq!(answers.tells_back(&still, NOW + 160), Some(60));
+        // One whose pick was refused is his again and says nothing.
+        answers.gives_back("The Mirror Builds");
+        assert_eq!(answers.back(&still, NOW + 200), None, "one given back");
+        let noon = Local {
+            year: 2026,
+            month: 12,
+            day: 14,
+            weekday: 1,
+            hour: 11,
+            minute: 51,
+            second: 7,
+        };
+        let clocked = "Answered at 11:51: its session has not taken it yet";
+        assert_eq!(untaken(Some(noon)), clocked, "when, by his clock");
     }
 }

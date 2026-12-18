@@ -7,6 +7,18 @@ use serde::{Deserialize, Serialize};
 
 /// A recall the end of a link asks its node for the machine at the
 /// link's other end, for [`super::Request::Recall`].
+///
+/// Search what this machine's sessions wrote, as the node of the
+/// linked machine `from` asks for the person, answered
+/// [`super::Response::Recalled`] by this machine's reader alone: a node
+/// asks no other machine on. Only the end of the link to `from`
+/// is to ask it. The request proves nothing of who asks, so a
+/// node answers it only where it keeps which machine made it and
+/// would take a start the same asker relayed in these words as
+/// that maker's ([`super::Request::Relayed`]). A machine that keeps no
+/// maker answers none, so no agents' machine is answered what the
+/// sessions of the person's own machine wrote. A variant of its own: a
+/// node too old to know it refuses it whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecallFor {
     /// The machine whose node asks.
@@ -98,6 +110,16 @@ fn an_asker<'de, D: serde::Deserializer<'de>>(said: D) -> Result<String, D::Erro
 }
 
 /// The entries asked of a session's log, for [`super::Request::Entries`].
+///
+/// Say the entries of the log a session writes, as the reader
+/// of the machine that runs it says them: this machine's, or
+/// that of another machine, asked over the link that reaches
+/// it. Answered [`super::Response::Entering`], which names
+/// that machine, and then an [`Entered`] a line until one ends
+/// it. Only the person's own login is answered. An asker that
+/// hangs up, or says anything more, ends the reader.
+/// A variant of its own: a node too old to know it refuses it
+/// whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entries {
     /// The session, by its id.

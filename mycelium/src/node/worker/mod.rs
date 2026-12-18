@@ -41,6 +41,11 @@ const SINCE_AT_MOST: usize = 1000;
 /// says is refused.
 const OPENS_WITH: &str = "a connection opens with a presence or a watch";
 
+/// What an ask that opens a connection of its own is told where it
+/// is asked after a presence: a sprout, what its starter asks of
+/// it, a lend, a run or a naming.
+const OWN_OPENS: &str = "a sprout, its end or carry, a lend, a run or naming opens a connection";
+
 /// What a presence says where this machine's node presents its
 /// session itself, as its own process's, so the presence goes when
 /// that process does: the node's word of each it keeps so, and no
@@ -311,7 +316,10 @@ async fn serve_session<S: Store>(
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::Tends(word)) => tends::keep(&shared, Some(client), word, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
-        Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
+        Ok(Asked::CarryStarted(asked)) => {
+            sprout::carried::carried(&shared, client, &asked, writing).await;
+        }
+        Ok(Asked::Run(asked)) => run::run(&shared, client, *asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
         Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,
@@ -334,6 +342,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
+        Ok(Asked::Senseable(asked)) => sensed::senseable(&asked, &shared, client, writing).await,
         Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
         Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
         Ok(
@@ -459,7 +468,8 @@ impl<S: Store> Present<'_, S> {
                         | Asked::ReceptorSays(_)
                         | Asked::Sensed(_)
                         | Asked::SensedWithin(_)
-                        | Asked::Sense { .. },
+                        | Asked::Sense { .. }
+                        | Asked::Senseable(_),
                     ) => Err("what cells sense is asked on a connection of its own".to_owned()),
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
@@ -469,13 +479,12 @@ impl<S: Store> Present<'_, S> {
                         Asked::Sprout(_)
                         | Asked::Regrow(_)
                         | Asked::EndStarted(_)
+                        | Asked::CarryStarted(_)
                         | Asked::Run(_)
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
-                    ) => Err(
-                        "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
-                    ),
+                    ) => Err(OWN_OPENS.to_owned()),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }
@@ -611,6 +620,7 @@ impl<S: Store> Present<'_, S> {
         // here, so its naming itself again before a look marks none.
         if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
             self.shared.in_holds.said(wake, &session, &body);
+            own::first::presented(self.shared, wake, (self.pid, self.started), &session);
         }
         if let Some(was) = was.filter(|was| was.session != session) {
             self.lets_go_of(&was.session);
@@ -716,6 +726,7 @@ mod went;
 use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
+pub(super) use own::first::laid_before;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::{end_asked, end_with_its_sprouts};

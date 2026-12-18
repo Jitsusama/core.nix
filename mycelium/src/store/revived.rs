@@ -16,10 +16,11 @@ use crate::facts::{ArrivalFence, Attended, Readiness, TakesHyph};
 /// the link dropped may be another run's, and a link's end measuring
 /// alone says neither, so a carry there is judged as to a node that
 /// doesn't tell, and a session it would have taken stays where it
-/// runs. Four more are its node's word alone and go with them: what
+/// runs. Five more are its node's word alone and go with them: what
 /// it ran for the machines beside it, which machine made it, the
-/// machines its own links stood with, and whether its build reads a
-/// hypha's id, which is left at no. The rest it said is kept, though
+/// machines its own links stood with, whether its build reads a
+/// hypha's id, which is left at no, and which node it takes as its
+/// emptier. The rest it said is kept, though
 /// as old: what it declares, without which no carry lands there at
 /// all, and whether it fences held starts, which an end measuring
 /// alone says by its build whatever its node does.
@@ -73,6 +74,11 @@ fn put_back(store: &impl Store, machine: &str, standing: bool) -> Revived {
     // before the drop would have a record renamed there to an id
     // the node that runs now, on an older build, passes over.
     said.takes_hyph = TakesHyph::Unread;
+    // And which node it takes as its emptier, which its node holds
+    // in memory: a name from before the drop would have that node
+    // move its sessions, and every other hold back, on the word of
+    // a run that may be gone.
+    said.emptied_by = None;
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,

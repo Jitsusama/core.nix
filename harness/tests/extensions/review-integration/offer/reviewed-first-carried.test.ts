@@ -1,6 +1,6 @@
 /**
  * Whether a council held on a hosted change carries across a rebase its
- * checkout keeps no reflog of, as World's checkout keeps none.
+ * checkout keeps no reflog of, as Wharf's checkout keeps none.
  */
 
 import { execFile } from "node:child_process";
@@ -22,7 +22,7 @@ import {
 } from "../../../../lib/core/review/index.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
-const REPO = "delta:quay/world";
+const REPO = "delta:quay/wharf";
 
 /** A day and an hour, past how long a council on a change carries. */
 const PAST_A_DAY_MS = 25 * 60 * 60 * 1000;
@@ -44,7 +44,7 @@ function hostedChange(id: string): ChangeRef {
 		provider: "delta",
 		repo: { key: REPO },
 		id,
-		label: `quay/world#${id}`,
+		label: `quay/wharf#${id}`,
 	};
 }
 
@@ -249,7 +249,7 @@ describe("carrying a council held on a change across a rebase no reflog recalls"
 		await councilOn(change, before);
 		const torn = join(mirroredRunsDir(), "aardvark");
 		mkdirSync(torn, { recursive: true });
-		writeFileSync(join(torn, "delta_delta_shop_world_2583568.json"), "{");
+		writeFileSync(join(torn, "delta_delta_shop_wharf_2583568.json"), "{");
 
 		expect(await councilFirst(exec, topic(), "ready")).toBeUndefined();
 	});

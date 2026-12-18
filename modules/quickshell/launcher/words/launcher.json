@@ -182,6 +182,18 @@
         "status-retired": "regressed",
         "unworked-written": "no session on it · last written {time}",
         "unworked-taken": "no session on it · taken up {time}",
+        "stands-waiting": "waiting {time}",
+        "stands-waiting-undated": "waiting",
+        "stands-parked": "parked",
+        "asked-person": "you",
+        "parts-open": "{count} open",
+        "parts-held": "{count} held up",
+        "parts-ended": "{count} ended",
+        "changes-merged": "{merged} of {proposed} merged",
+        "changes-behind": "{count} not on your machines yet",
+        "changes-reached-some": "{count} on your machines",
+        "changes-reached": "on your machines",
+        "changes-reached-all": "all on your machines",
         "unsearched": "open hyphae only: Hyphae isn't answering",
         "moved-landed": "landed: {words}",
         "moved-landed-more": "landed: {words}, and {more} more",
@@ -192,6 +204,13 @@
         "moved-taken": "taken on: {words}",
         "moved-taken-more": "taken on: {words}, and {more} more",
         "moved-next": "next due {time}"
+      },
+      "tells": {
+        "reads-waiting": "Waiting on: {words}.",
+        "reads-now": "Now: {words}.",
+        "reads-landed": "Landed: {words}.",
+        "reads-changes": "Changes: {words}.",
+        "reads-parts": "Parts: {words}."
       }
     },
     {

@@ -1888,7 +1888,7 @@ const UNBROUGHT: &str = " Nothing was started on tern, and HARBOR doesn't run ag
 /// Waits until skiff's record keeps that its node told of HARBOR's
 /// failed carry ordered at `began`, which a look that does more than
 /// tell keeps only once that is done.
-async fn told_of(skiff: &Shared<Memory>, began: jiff::Timestamp) {
+pub(super) async fn told_of(skiff: &Shared<Memory>, began: jiff::Timestamp) {
     while told_kept(skiff, began) == 0 {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }

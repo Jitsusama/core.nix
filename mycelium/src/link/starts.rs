@@ -32,8 +32,7 @@ use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
-    CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
-    View,
+    Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay, View,
 };
 
 pub mod chemosense;
@@ -156,10 +155,10 @@ pub struct Starting {
     /// start a worker may ask of it; none for a machine answering none,
     /// which refuses every worker's start.
     pub gates: Option<Arc<crate::gate::Gates>>,
-    /// Whether this machine's node is nobody's worker, so tells each link
-    /// it keeps of the sessions living through its others, each as a stub
-    /// of who it is: only a node's own links do, never one another machine
-    /// dialled.
+    /// Whether this machine's node is nobody's worker, so each link of its
+    /// machine tells of the sessions its other links reach, each as a stub
+    /// of who it is: a link the node keeps by the node's own word, and one
+    /// another machine dialled by what the node answers it (`Keeps`).
     pub relays: bool,
     /// Where such a node keeps what a worker tells it of the sessions
     /// living on a machine that worker links itself, for its list alone
@@ -247,6 +246,8 @@ pub(super) enum Asked {
     Stands { sessions: Vec<String> },
     /// Say what each of `sessions` uses there, by its id.
     Uses { sessions: Vec<String> },
+    /// Join back a window that waits here to a session it names.
+    JoinBack(crate::wire::JoinBack),
     /// Say its own sessions, as its node says them to another's.
     Sessions,
     /// Let go there the trees a carry left of `session`, which runs
@@ -652,8 +653,7 @@ impl Asks {
     /// does, and any ask waits for it only while a way may yet
     /// bring it ([`AtRest::may_bring`]): not once each way kept to
     /// the machine stands aside, which nothing this ask does
-    /// dials. No
-    /// other ask dials such a machine, a take passed on
+    /// dials. No other ask dials such a machine, a take passed on
     /// ([`Self::pass`]) no more than a lend, so nothing the node asks
     /// by itself dials one stopped on purpose.
     async fn dialled_first(&self, machine: &str, takes: bool) {
@@ -969,8 +969,7 @@ impl Asks {
     ///
     /// # Errors
     ///
-    /// When `machine` answered nothing, and whether it was asked
-    /// first.
+    /// When `machine` answered nothing, and whether it was asked first.
     pub async fn weigh(&self, machine: &str, start: Start) -> Result<Reply, Unsent> {
         let asked = Asked::Weigh {
             start: Box::new(start),
@@ -1033,12 +1032,12 @@ impl Asks {
         self.send(machine, asked, None).await
     }
 
-    /// Asks `machine`, a machine this machine made, to carry its one
-    /// session of `quest` to the machine `to` for `asked`, a program on
-    /// this machine and its reason, through the link reaching it: never as
-    /// the person's, so `checked` goes unsaid, and answered once that
-    /// machine's node has told its session or refused. It is asked once:
-    /// nothing here asks it again.
+    /// Asks `machine` to carry its sessions of `quest` to the machine
+    /// `to` for `asked`, a program on this machine and its reason or a
+    /// cell here that started their lane, through the link reaching it:
+    /// never as the person's, so `checked` goes unsaid, and answered once
+    /// that machine's node has told its session or refused. It is asked
+    /// once: nothing here asks it again.
     ///
     /// # Errors
     ///
@@ -1915,12 +1914,12 @@ pub(super) async fn answer(
 ) -> Result<Reply, NoNode> {
     start.work.needs.push(Need::Machine(here));
     start.may_cost = false;
-    let relayed = Request::Relayed {
+    let relayed = Request::Relayed(crate::wire::RelayedStart {
         from,
         start,
         proven,
         made,
-    };
+    });
     let asked = tokio::task::spawn_blocking(move || {
         let mut node = Client::connect(&node).map_err(|error| (false, error))?;
         node.ask(&relayed).map_err(|error| (true, error))
@@ -1944,7 +1943,7 @@ pub(super) struct NoNode(pub(super) String);
 /// to this machine's node at `node`, which ends it only where it booked
 /// that start as relayed from `from`.
 pub(super) async fn end_start(node: PathBuf, from: String, held: String, cell: String) -> Reply {
-    let ending = Request::EndStart { held, from, cell };
+    let ending = Request::EndStart(crate::wire::EndStartAsked { held, from, cell });
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {
         Ok(Ok(reply)) => reply,
@@ -1996,17 +1995,15 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
 }
 
 /// Hands the carry `asked`, which a program on the machine that made
-/// this one asks of its session ([`Request::CarryAsked`]), to this
-/// machine's node at `node`, which judges for itself who hands it, and
-/// answers as it does. A node that couldn't be reached told no session. One
-/// that was asked and went before it answered may have told its session, so
-/// that is said as unknown.
-pub(super) async fn carry_asked(node: PathBuf, asked: CarryAsked) -> Reply {
+/// this one asks of its session ([`Request::CarryAsked`]) or a lane's
+/// starter of its lane ([`Request::CarryStart`]), to this machine's node
+/// at `node`, which judges for itself who hands it, and answers as it
+/// does. A node that couldn't be reached told no session; one that went
+/// before it answered may have told its session, said as unknown.
+pub(super) async fn carry_asked(node: PathBuf, asked: Request) -> Reply {
     let put = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
-        client
-            .ask(&Request::CarryAsked(asked))
-            .map_err(|error| (true, error))
+        client.ask(&asked).map_err(|error| (true, error))
     })
     .await;
     match put {
@@ -2202,7 +2199,7 @@ pub(super) async fn take(
     let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
-        let take = Request::Take {
+        let take = Request::Take(crate::wire::TakeAsked {
             machine: here,
             kind: take.kind,
             path: take.path,
@@ -2210,7 +2207,7 @@ pub(super) async fn take(
             passed: passed.is_some(),
             vouched: passed.and_then(crate::take::Passed::vouched),
             onward: take.onward,
-        };
+        });
         client.ask(&take).map_err(|error| (true, error))
     })
     .await;

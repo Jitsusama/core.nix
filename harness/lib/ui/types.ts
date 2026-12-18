@@ -223,6 +223,14 @@ export interface PromptCloser {
 	 * (`panel/panel-standing.ts`).
 	 */
 	readonly listed?: boolean;
+	/**
+	 * Takes the prompt down as cleared by its person from away, who
+	 * gave no yes and no no, and answers whether that took it down: its
+	 * asker then tells its call so, and a gate's call is refused. A
+	 * prompt whose asker names none takes no clearing, and its row says
+	 * none (`panel/panel-cleared.ts`).
+	 */
+	readonly cleared?: () => boolean;
 	/** The guard whose gate asks, which the answer's entry is filed under. */
 	readonly guard?: string;
 	/**
@@ -231,6 +239,12 @@ export interface PromptCloser {
 	 * (`panel/panel-said.ts`).
 	 */
 	readonly atWindow?: boolean;
+	/**
+	 * When what it asks first stood, as an ISO time, where its session
+	 * was cut off with it unanswered and asks it again: said beside
+	 * the want's new start, so the ask is aged from its first.
+	 */
+	readonly firstSince?: string;
 }
 
 /** What an unanswered prompt is waiting for, and the line saying it. */

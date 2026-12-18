@@ -64,7 +64,8 @@ A `tree` or `snapshot` asked with a repo key alone, no `checkout`
 and no `remote`, is cut from the checkout the machine keeps of that
 repository, where the key spells its remote as `github:owner/repo`
 does. The checkout is looked for in the folders the machine's
-settings name as homes of repositories (`repository-homes.ts`): a
+settings name as homes of repositories
+(`lib/internal/room/repository-homes.ts`): a
 cloud machine's checkouts first, then the home folder's `src` and
 `world` and each home the person's settings name in
 `sections.fence.repositoryHomes`. It is taken as the repository's
@@ -117,6 +118,27 @@ before any moves: up to 50 are replayed, and the answer says so,
 and past 50 the rebase is refused, saying to name trunk.
 `restack` still replays each branch as git does; it isn't judged
 by trunk.
+
+A `rebase` is refused over a change to a tracked file, staged or
+not, and goes ahead past untracked paths the replay writes nowhere
+near, counting them in its answer. On 17 and 18 December it was
+refused over untracked paths five times in four sessions on one
+machine; the case read closely was a folder of test logs, which a
+replay of three commits would not have touched, and each session
+got past by moving its files somewhere git ignores. An untracked
+path is in the way only where the base holds something at it,
+under it or as a file over it, or a commit to be replayed writes
+there. That one is refused before anything moves, naming the path,
+what writes there and the step: record it, or move it out of the
+tree. Nothing untracked is moved, stashed or removed, and where git
+won't say what the replay writes the rebase is refused. A file git
+ignores is not untracked to git and is not read here: git writes
+over one where the base or a replayed commit holds its path, as it
+always has, so a folder git ignores is no safe place for a file
+worth keeping. A replay that halts says only how many untracked
+paths it left, since git may have stopped at one the check didn't
+foresee. `restack` and `sync` never read this check: git's own
+replay refuses a tracked change there, in its own words.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
@@ -221,7 +243,7 @@ them, and none read core.nix's test pyramid. So `tree` and
 rules after the tree, when pi loaded none from that repo at the
 session's start, once a repo a session. A repo is known by its git
 common directory, so every worktree of a checkout is one repo;
-rules pi loaded with the same text count as loaded too. A World
+rules pi loaded with the same text count as loaded too. A heavy
 tree's rules are read from its one checkout below, `src/`. Rules
 up to 16 KB are said whole, as pi would have put them in the
 system prompt; past that, as one repo's 422 KB file is, the answer
@@ -251,10 +273,10 @@ nobody's choice.
 ## Heavy Git Waits Its Turn
 
 The plain-git provider runs git itself rather than through the
-bash tool, so its pushes and fetches of World went past the
+bash tool, so its pushes and fetches of a heavy checkout went past the
 machine's queue: no walk's slot, no shared slice, and the LFS scan
 the queue leaves out of a push that holds no LFS file. From 5
-November to the morning of the 6th, 9 of its 16 pushes of World
+November to the morning of the 6th, 9 of its 16 pushes of a heavy checkout
 were stopped by its ten-minute clock, while the queue's that
 morning took a median of 29 seconds. Each command it runs is now read as the bash
 tool's would be, and one the queue takes runs as the queue's shell,
@@ -264,7 +286,7 @@ it did.
 
 The push runs through that same git. Until 20 November it ran on
 the ten-minute clock of its own, so it never reached the queue, and
-that clock counted the wait at World's push gate, a hook that holds
+that clock counted the wait at a heavy checkout's push gate, a hook that holds
 a push for up to 30 minutes while another runs. Five pushes queued
 at the gate behind one that hung for 25 minutes timed out before
 their turn came. A push the queue doesn't take now runs on a clock
@@ -272,7 +294,7 @@ that stands still from the gate's line saying it waits its turn to
 the line saying its turn came, with 35 minutes for all its waits
 together (`lib/core/exec/clock.ts`). Only a line that starts with
 the gate's name and says `this one waits its turn` holds it, so a
-remote's `remote: ` line holds none, and only a git run in a World
+remote's `remote: ` line holds none, and only a git run in a heavy checkout's
 tree is read for it, so another remote's ssh banner can't stretch a
 hung push's clock. While it waits, the call's row says so, and a
 clock that runs out says how long the push ran and how long it
@@ -289,7 +311,7 @@ A branch, push, rebase, resume, restack or sync still running after a
 minute moves to a job of kind `work`, as a long bash command does,
 since on 11 November 21 such calls held their turn, the longest 301
 seconds, while the person's typed lines waited. A branch joined them
-on 19 November, when its fetch of World's main held a turn for two
+on 19 November, when its fetch of a heavy checkout's main held a turn for two
 minutes. Its result arrives as a message
 of its own. A record never moves: its gate can wait on the person, and
 a panel left open behind a job would answer nobody.
@@ -322,7 +344,7 @@ that a force push moved off the ref's line, of a remote nothing was
 prefetched of, with an option other than `--quiet`, `--no-tags` or
 `--no-write-fetch-head`, or one whose move git refused. A tree, a
 branch, a rebase and a sync fetch through this git too, not only a
-snapshot. On 24 November two snapshots of World each fetched 5.4 GB at
+snapshot. On 24 November two snapshots of a heavy checkout each fetched 5.4 GB at
 once outside every turn. A checkout the section doesn't name fetches as
 it always did, since git's maintenance writes `refs/prefetch` in
 repositories nobody promises to keep fetched. The folder is matched as
@@ -576,7 +598,9 @@ answered, then laid in a bare store of the work tool's own, under
 `from-home/` in the work state folder, and the snapshot is cut from that
 store. The store is shallow at each commit laid: it holds trees to
 read and no history, so a worktree to work in is not cut from it. A
-commit the store holds already asks nothing. Git runs in that store
+commit the store holds already asks nothing. The fetch that lays one
+waits for the packing git starts as it ends, so a store said to hold
+a commit is one nothing still writes. Git runs in that store
 outside every fence, so it runs none of the store's hooks, and a
 store that holds a hook or a setting the work tool never wrote is
 refused, with the folder to remove. Where the file does not
@@ -650,6 +674,24 @@ whoever began the session there holds it. A session begun in the
 person's own checkout acts on that one by its path the same, as it
 could by raw git before.
 
+With `only`, `reclaim` intersects both lists of offers with the
+paths the caller names. An empty list takes nothing. The full
+list still decides which claims cover nested trees. A name not
+offered gets a reason, never an exception to a keep. The answer
+names each tree taken and, when any went, lists the paths git
+removed in `reclaimedPaths`. The separate `paths` still names
+heavy trees to ask, never which trees to take.
+
+A launcher can cut a tree without a broker record or a claim.
+So `tidy` and `reclaim` ask about the actual folders git would let
+go, together with those git won't read. A process working there
+or holding a file open there, or a session whose working folder
+lies there, keeps the tree. A partial process table or a failed
+reading keeps them all. Both answers count the trees kept for
+these reasons. Reclaim asks again at each removal or move, and
+a failed reading leaves the rest in place. That last check and
+git's removal are separate: a reader can still arrive between them.
+
 A claim may name a folder that holds its checkout rather than the
 checkout: a heavy tree is cut as a folder with its checkout in
 `src/`, the hypha lists the folder, and git lists the checkout. So
@@ -657,7 +699,7 @@ checkout: a heavy tree is cut as a folder with its checkout in
 folder that git lists as no tree of the repository, down to the first:
 a tree cut under one of those, or under a claimed checkout, is a tree
 of its own. On 4 December they compared path for path, and a reclaim
-took three live hyphae's World trees, clean and pushed, leaving their
+took three live hyphae's heavy trees, clean and pushed, leaving their
 sessions in empty folders. Git's list says which held paths are
 trees, never a `.git` on the disk, so a `git init` run in a held
 folder switches nothing off. A folder whose record names no owner
@@ -762,7 +804,7 @@ Known wrong: where no repository can be read, the dates alone
 decide (`unproven`), so a file written or changed in such a tree's
 first two minutes goes with it; and a checkout that took longer
 than two minutes has its later files moved out though they are its
-own, so a tree of World's size is mostly moved, not removed. A
+own, so a tree of a heavy checkout's size is mostly moved, not removed. A
 tree too large to read inside a run's five minutes is read again
 each time its turn comes, and stays.
 
@@ -931,7 +973,7 @@ link or a file on the way, or the trees' folder gone), how many
 
 Where it stops. Between a take and the end of its run the folder is
 not there, and a wake in those minutes fails as it did before. A
-cut by another provider, as World's, does not clear the folder; its
+cut by another provider, as a heavy checkout's, does not clear the folder; its
 file says to cut under another name or remove it first. A cut at
 the tree's path before its park is woken clears the file unread:
 the session then wakes in the tree cut there, and where its work
@@ -998,8 +1040,13 @@ carried to another machine, where it lives on though no process here
 is its own. The node is asked once a run, before any record's lock
 is taken, by its own reader over the folder of tree records: at the
 worker socket the machine lays for each realm's node, and where it
-lays none, at the node's own. A session the node says nothing of
-keeps a tree only where this machine's side of a hypha's handover
+lays none, at the node's own. Every worker socket laid is asked,
+whether or not the environment names its realm, and where it names
+none the reader is told the realm of the socket it is asked at
+(`lib/mesh/nodes-asked.ts`): a sweep the machine's timer runs is
+given no realm and no runtime folder, and one on a cloud machine
+read no node at any of 220 runs for it. A session the node says
+nothing of keeps a tree only where this machine's side of a hypha's handover
 holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that
@@ -1493,7 +1540,30 @@ it begins and every five seconds while it runs
 at its next tree, saying `stood down for a call the person is on`.
 Where the program can't be asked, or gives no answer in five
 seconds, the runner says so once a run and sweeps, and a session's
-sweep logs it as `callUnasked`.
+sweep logs it as `callUnasked`. A worker machine, where no person
+sits, with no such program says nothing of it and reads no call as
+on: one that names its node's worker socket, or whose disk is a
+cloud machine's, since a unit there names no socket
+(`nobodySitsHere`, in `sweep-call.ts`). On 18 December a cloud
+machine's unit said at every quarter hour's run that it swept
+through a call nobody could be on.
+
+A release that leaves its tree for a reason says so by `treeRefused`
+on what it throws (`saysTreeRefused`, in `lib/core/work/tree-ended.ts`):
+the tree is logged under `refused` with the reason, its removal's
+mark stays stopped as after any failed release, and the outside
+runner counts the call as answered, so its unit ends 0 and the
+provider is stamped. A release that throws with no such word, and
+without saying the tree stands, is one the provider couldn't make:
+the runner names the provider under `failedCalls` and ends 1. On
+18 December a cloud machine's unit stood failed at every run over
+three trees whose release said, in plain errors, that each held
+commits no remote had. A tree refused again for the reason it was
+refused the run before is said in one line of the journal with how
+many runs and since when, at most five by name, and named with its
+reason under `refusedAgain` on the log's line; the count is kept in
+`refused-again.json` beside the lock (`sweep-refused-again.ts`), and
+a tree whose release left it standing is counted with them.
 Every phase asks before each tree: the ended trees, those whose
 repository is gone, removals an earlier run was stopped in, the idle
 trees and the other providers'. So a run that has stood down, for a
@@ -1900,6 +1970,28 @@ a fence: that the earlier pi ended. The rule rests on a session's
 log being one pi's at a time; of two pis on one session in two
 fences, the later reads the earlier as ended.
 
+A release says «Released» only where the tree's folder is gone,
+which it looks at once the release has answered. On 18 December a
+release of a clean tree on a cloud machine said «Released» while
+its folder stood whole, 71 GB of it, and the disk gave nothing
+back: the provider's answer was taken on trust. Where a provider
+answers as done and the folder stands, the broker's release throws
+inside the removal (`lib/core/work/folder-stands.ts`), so the
+tree's records are put back as they stood and the session holds it
+still, the record being all a second release finds the tree by.
+The answer is then a refusal (`tools/release-stands.ts`): where
+the folder stands, what it holds at its top, and which provider to
+tell where a second release leaves it too; its details carry
+`stands`, `provider` and `held`. What the folder holds is one
+reading of one folder, never a walk, so no size is said: counting
+a standing tree reads its whole disk. Where another removal held
+the tree's record, a sweep's or another session's release, the
+provider is asked nothing and only the session's hold goes, which
+was said as «Released» too: it is now said as that, with `stands`
+in its details, while the folder stands. Left as they are: the
+sweep's own releases, which take a provider's answer as the tree
+gone.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -2090,7 +2182,7 @@ unit that sweeps a cloud machine holds none. The listing now starts
 the system's own `sh` (`listingShell`), so a sweep reads its trees
 whatever PATH its runner was given.
 
-A snapshot another provider cut, as World's are, goes from a session
+A snapshot another provider cut, as a heavy checkout's are, goes from a session
 still open too, once nobody has asked for it for a day: a session that
 stays open for weeks otherwise keeps every one it ever asked for (one
 held 2,100 of a Mac's 2,601 on 5 December, the disk 96% full). Only a
@@ -2228,7 +2320,7 @@ session, so no other session is handed it. One a live hypha lists
 stays for as long as the hypha is live, unless every record of it
 says it is a snapshot pinned to a commit: a snapshot is cut again for
 the asking, and a hypha lists every one a review round of its cut,
-which alone kept 131 of one machine's 140 World snapshots on 6
+which alone kept 131 of one machine's 140 snapshots of a heavy checkout on 6
 December. Such a one goes only once who works in it has been read
 again, and its hypha then lists it no more. A tree whose provider
 can't judge it is kept, and so is a shareable one asked for within a
@@ -2238,7 +2330,10 @@ while the session working on it stood in another folder.
 
 The hourly run ends with the stores it doesn't sweep as trees
 (`sweep-stores.ts`), at every run but one stood down for a quiet
-disk. First the host engine's folders: it marks each one no roster
+disk; `sweep-passes.ts` makes those passes in their order, each
+under a look for a call of its own, and the runner then makes the
+pass over the folders a start made sessions under a cloud machine's
+trees (`extensions/quest-workflow/sessions/lanes-swept.ts`). First the host engine's folders: it marks each one no roster
 holds with the moment it was first seen so, and removes the ones
 long let go, a bounded pass at a time
 (`lib/core/session/engine-pass.ts`). A pass frees two gibibytes at
@@ -2773,7 +2868,19 @@ git shows it removed rather than left out. One line each, `{"kind": "tree", "pat
 "branch", "did": "cloned" | "fetched" | "refused", "why"?}`. A
 folder with another origin or changes of its own, or a branch
 holding commits the carried one lacks, is refused, never written
-over; a tree that already stands as carried is left as it is. On a
+over; a tree that already stands as carried is left as it is. One
+such branch gives way: the arriving session's own, standing with
+nothing uncommitted at the commit the done file of its last leaving
+of this machine names, in a tree on that branch which the work
+tool's records say it alone holds and this carry never arrived in,
+the carry made since that leaving, no pi here running the session
+and nothing working in the tree. A branch that stays says which of
+these didn't hold. The commit it stood at is kept under a ref in
+`refs/pi-aside/`, which the sweep of kept work takes past its days
+where its git runs in that repository, and which goes sooner with a
+tree given back whole at its hypha's end. The line names that ref
+in `gaveWay` once the branch has moved, and the session is told of
+it as the tree comes. On a
 room, where a tree placed in the trees its sessions share is made
 from the room's store and never written into, the tree its session
 left at that place before, behind what it is carried back with,
@@ -3029,7 +3136,7 @@ and settles.
 ## What It Will Not Do
 
 **It will not clone.** A repo known only by remote is refused,
-with the missing checkout named. Cloning World takes ten minutes
+with the missing checkout named. Cloning a heavy checkout takes ten minutes
 and nobody asked for it, so a dead end that names its input beats
 a surprise that spends the time.
 

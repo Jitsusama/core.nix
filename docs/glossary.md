@@ -180,6 +180,7 @@ session's `seat`: prose and what is shown say machine and session.
 | ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
 | anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
 | leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| under | where a hypha sits beneath one other, as the daily measure counts it: the hypha leading it, else the hypha of the cell that asked for it, else the one its work split from, a tie making none; what is under a hypha is every hypha beneath it at every depth, its own work left out, said on a cell's page as Under It beside what its own hypha Delivered | child quests, descendants, subtree | `parent` and `under` in the measure's daily file, `agents:under-it` |
 | plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
 | research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
@@ -218,13 +219,14 @@ session's `seat`: prose and what is shown say machine and session.
 | Needs You For | what a session wants of Joel, said on it: an answer, a yes or an unblock | | `agents:wants` |
 | waiting mark | the person with a clock, in the alert's hue, that a session's row wears in place of its own mark while it waits on Joel, so a row cut narrow still says so | | `standing.rs`'s `glyph` and `hue`, `waitsOnJoel` |
 | put off | a want Joel set aside for an hour with Put It Off: it rings for nothing and leaves For You, and its session keeps the waiting mark in its own hue, lighting nothing above it, until the hour is up | | `putOff`, wants.rs's `PutOff` |
+| saved for later | a want Joel set aside with no hour: put off until he brings it back or it asks something new, whatever the clock says and however long its session is unheard; at most 64 at once, another being refused | | `later`, wants.rs's `NotNow` |
 | raising | one time a session asks Joel a thing: its harness counts each on, so an ask raised again is told from the one before it, from one raised over it and from one come up from beneath it, whatever the daemon names it | | `raised`, WantRaisings.js's `wantTold` |
 | turn | one round of a session's work, from the message or key that starts it to the answer it ends on | | `attention: "turn"`, for a mesh message that starts one at once |
 | peer | another session on the same machine, reached over the mesh | instance, swarm | |
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing but the one word an act may say it takes | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -237,14 +239,17 @@ session's `seat`: prose and what is shown say machine and session.
 | lately | the cells Joel last spoke to, went to or answered, newest first, twenty at most and none older than seven days | | the third group of `cells` |
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
+| its trees | what the work trees a cell's session holds take on disk, as its machine last measured them; a floor, said with a plus, where the measure was cut short | | `uses.trees` |
+| its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| what holds disk | the parts that hold a machine's disk, as its machine last measured them: work trees, session logs, the store and the rest; each measured part a floor, said with a plus, where the measure was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
 | reviews receptor | the receptor that keeps the changes whose review is asked of Joel on a host GitHub's receptor doesn't read; an item of its names an owner, a name and a number and never a host, so the account says where they open, and the launcher finds none of them where it says no place; For You is given none either way | | `reviews.items.json`, `jitsusama.to-do.reviewsAt` |
 | sense | what a cell asks to be told of something outside the mycelium, such as a change under review: it names units, and its node tells it what moved of them, so the cell holds no credential and reads nothing itself | | `mycelium sensed`, `jitsusama.mycelium.senses` |
-| unit | one thing a cell can sense, written `source/part/part`, such as a repository's changes as `changes/HOST/OWNER/NAME` and one of them as that with its number, or a repository's main branch as `refs/WORD/main` and a branch by its name as `refs/WORD/heads/NAME`, WORD being the word the machine names it by; naming a unit names everything beneath it, but for a unit holding a name a cell spelt, as a branch's is, which is told only to a sense of that very unit | | a sense's `unit`, `jitsusama.mycelium.readers.refs` |
-| reader | the program on a machine that reads an outside source for the cells that sense it: each round it asks every node what is wanted, runs the programs the machine names for each place the units are kept, hands the nodes what they found, and says to each how it stands as that source's receptor; Slack's is its daemon, which reads with the sign-in it already holds and hands on a stamp, a count and ids alone; a source no node knows by itself is said to it in the machine's table of senses, as the shapes its units take and the fields a reader may say of one | | `sense-reader`, `jitsusama.mycelium.readers`, `jitsusama.mycelium.senses.sources`, `jitsusama.slack.senseWorkspace`, `jitsusama.slack.senseTeam` |
+| unit | one thing a cell can sense, written `source/part/part`, such as a repository's changes as `changes/HOST/OWNER/NAME` and one of them as that with its number, or a repository's main branch as `refs/WORD/main` and a branch by its name as `refs/WORD/heads/NAME`, WORD being the word the machine names it by, or how a run kept for a cell ended as `runs/WORD/NAME`, WORD the word the machine names a run road by and NAME the name the run was laid under; naming a unit names everything beneath it, but for a unit holding a name a cell spelt, as a branch's or a run's is, which is told only to a sense of that very unit | | a sense's `unit`, `jitsusama.mycelium.readers.refs`, `jitsusama.mycelium.readers.runs` |
+| reader | the program on a machine that reads an outside source for the cells that sense it: each round it asks every node what is wanted, runs the programs the machine names for each place the units are kept, hands the nodes what they found, and says to each how it stands as that source's receptor; Slack's is its daemon, which reads with the sign-in it already holds and hands on a stamp, a count and ids alone; a source no node knows by itself is said to it in the machine's table of senses, as the shapes its units take and the fields a reader may say of one, once, by the module that reads it, and a machine this one made writes its own table from this one's, a unit that stays here opened to no strictly fenced cell there | | `sense-reader`, `jitsusama.mycelium.readers`, `jitsusama.mycelium.senses.sources`, `jitsusama.mycelium.madeSenses`, `jitsusama.slack.senseWorkspace`, `jitsusama.slack.senseTeam` |
 | tool gateway | a service outside the machine that offers another service's reads as tools, asked with a token lent to the machine; a reader's program asks one for what the machine can't read itself, as the changes of owners a machine names | | `CHANGES_GITHUB_GATEWAY` |
 | delegate | what a cell does when its purpose outgrows it but stays one aim: it keeps its identity and purpose, hands needs to other cells and judges the whole itself; a need goes first to the live cell already working on it, and only where none is in reach to a new cell on a ramus of its own, minted with its purpose line | | |
 | split | what a cell does when its purpose has become two aims: it ends as an ancestor, and each part goes to a new cell born of it, with its own purpose and networks | | |
@@ -274,6 +279,9 @@ session's `seat`: prose and what is shown say machine and session.
 | scratch folder | a hypha's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
+| package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| host generation | the number a harness version names for the pi host its conversations can run in: a move between two versions that name the same one goes in with the person at the machine, where its hosts wait for them to leave before they restart, and one across two waits for that itself | host epoch, protocol version | `harness/host/generation` |
+| turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
 | background work | a session's background commands, fleets and review rounds together | | `/jobs` |
@@ -450,6 +458,7 @@ screens themselves are the machine's, in Machine.
 | pile | the letters on the cat's ledge, fanned: the top one whole and nearest her, a sliver of each under it showing away from her | | `MarginCatLetters.js`'s `places` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her pile lies, the mailbag past it and the puppy on duty past that | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
+| copy sign | one line in a meter's frame, a frame above where a meter stands, shown for four seconds as a session copies to the clipboard through its node: the session's name and how many bytes, never the text; dropped, never held, while Joel is marked away, the screen is locked, a call is heard or the screen is shared | | `CopySign.qml`, `CopySignLine.qml`, `qs ipc call clipboard copied` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |
 | plate | a small page about one thing: its eyebrow, name, facts, preview and description | | |
@@ -483,7 +492,7 @@ screens themselves are the machine's, in Machine.
 | to propose | to offer an answer to an ask for Joel to confirm with his Return, which leaves the ask open where a plain reply, as omni's message new sends, would close it | answer for Joel | `omni ask answer`, mycelium's `send --proposes` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
 | to look at | a look For You holds in its row of them, one that neither blocks a session nor is due | | `for-you:kind:look` |
-| to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, its session withdraws it, or a day from when it landed | | |
+| to try | a landing whose line asks Joel to try something and whose session didn't say it only happened, kept in For You from when what its merge changed runs on the machine, the system for most and the harness his sessions run for a change to the harness, until he opens or clears it, its session withdraws it, or a day from when it landed | | |
 | to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
 | Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
 | What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date he set for it; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
@@ -555,7 +564,7 @@ off.
 | swap | memory set aside out of the way, compressed first, then in the swap file | swapfile | zswap |
 | memory pressure | how long programs are waiting for memory | | PSI |
 | memory standstill | how much of the busy processors' time stood still because every program on them was waiting for memory | | PSI's `full` |
-| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited and the programs whose memory grew | | the collector's `memory stalls in app.slice` |
+| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited, though its run ended or started again inside the stall, and the programs whose memory grew, the machine's told from the account's | | the collector's `memory stalls in app.slice` |
 | processor pressure | how long programs are waiting for the processor | | PSI's `cpu` |
 | disk pressure | how long programs are waiting for the disk, not how full it is | | PSI's `io` |
 | lag | how long the desktop takes to answer a key or a click, and what made it wait | slow, jank, stutter | `lag-watch` |
@@ -568,6 +577,7 @@ off.
 | compile cache | sccache's store of compiled crates, keyed by their inputs, which every worktree's cargo build reads before compiling one | build cache | `sccache`, `~/.cache/sccache` |
 | job | work Joel or an agent starts, run below the desktop so it gives way to it | | `jobs.slice` |
 | kind of work | what a job is, which says how much the machine favours it: what Joel waits on at a terminal, timed work or agents' work | job class | the slices `jobs-awaited`, `jobs-timed` and `jobs-work` |
+| piece of work | one unit held to a page cache of its own: of agents' work, a quest's slice, whole, or a scope or a service in no quest's; of the background slice, each unit | | jobs-sorter's `cache.rs`, `jitsusama.slices.workCache`, `jitsusama.slices.backgroundCache` |
 | shared work | a job other sessions wait on, such as a push holding one of a repository's walk slots, run beside jobs and ahead of it on the processor | | `shared.slice`, `SHARED_SLICE` |
 | backlog | the requests waiting on a disk at once, on average and at most, apart from the machine's queue | | the disk's queue depth |
 | speed | how fast a disk reads and writes now, in data and in requests a second, as the network's speed is for the connection | | the disk's `stat` |
@@ -577,7 +587,7 @@ off.
 | gate | a commit's changed checks run on a machine that keeps the pass a merge reads; a Mac, with no way to the builders, asks another machine for one through mycelium | gate run | `nix-offload ask`, `nix-offload answer` |
 | key gate | the places whose processes the TPM agent holding Joel's keys refuses, the agents' slices among them, read again at each connection; the agent's config and journal call it its gate, which never means a gate run there | | `modules/ssh-tpm-agent/gate.conf`, `SSH_TPM_AGENT_GATE` |
 | slice | a share of the machine's processor, memory and disk that a group of programs runs in | | a systemd `.slice` |
-| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice` |
+| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice`; what it takes is a machine record's `agents_slice` |
 | power profile | how hard the processor and firmware run: performance, balanced or power saver | thermal mode, platform profile | power-profiles-daemon |
 | chosen | of a setting's choices, the one it's at, whoever picked it: Joel, the charger or a profile | | |
 | in use | held by a program, as a camera Chrome has open or a microphone in a call | | |
@@ -694,6 +704,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | speed test | eero measuring the most the internet carries each way, from the gateway node | speedtest | `speedtest` |
 | traffic | how much data the machine's link, the home network, a node, a profile or a device moved | data usage | `usage`, `data_usage`, `wifi:carried` |
 | tally | the firewall's count of the machine's traffic by kind, each way: TCP, UDP, ICMP, other and forwarded, adding up to all a link carries, with what went through a VPN beside them | | `tally`, `/run/tally/counters.json` |
+| slice tally | the firewall's count of what each slice's programs sent and received, and each scope's or unit's in a slice, by the control group of each packet's socket: on a link that leaves the machine and, apart, here, on one that never does | | `slice-tally`, `/run/slice-tally/counters.json` |
 | read | one figure taken of a link at a moment, of those a spark draws, as WARP's Reads count and the internet's Last Read says when, apart from mail read | | `WarpSeen.js`'s samples |
 | profile | a group of devices eero lets through or holds off together | | `profiles` |
 | light | a node's status light, on or off and how bright | | eero's `led_on`, `led_brightness` |
@@ -715,6 +726,7 @@ now, and keep or stop keeping a folder.
 | disk guard | the program that keeps each filesystem from filling: one for the machine, one for the account | | `disk-guard system`, `disk-guard user` |
 | freeze | the disk guard stopping a program that fills a filesystem, until there's room | frozen | `SIGSTOP` |
 | thaw | letting a frozen program carry on | | `disk-guard thaw` |
+| ease | the account's disk guard looking every fifteen seconds where it looks every five, while every filesystem it watches is far from its first band | back off, slow down | `stepping::Eases` |
 | filling | the disk guard's first band, under a quarter free, when it starts taking room back | pressure | `filling` |
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |
@@ -724,6 +736,7 @@ now, and keep or stop keeping a folder.
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |
 | disk's account | where a filesystem's room is, as the disk guard says it: its size and free room as read from the disk at the ask, and what each class holds, what keeps the store and what it's held to from what both guards kept; said in full wherever a person's account on a machine could be meant | | `disk-guard account`; a record of kind `disk-account`, keyed `disk-account:<mount>`, which the `disk-account` daemon serves |
 | class | a named share of a disk's account, counted by what only it holds and what it shares: a kind of folder a machine declares, with who makes it and what for, or one of the two the disk guard names itself, swap files and what is in no class | | `account.classes`; `classes` in what `disk-guard account` answers |
+| part of a disk | which share of a machine's disk a class says it is, by one word its machine declares, so a reader that knows none of the machine's paths sums the classes by it; Omnipotus's part is another thing | | a class's `part`, `account.json` |
 | ledger | the disk guard's record of what held each filesystem over two days, so a holder says how much it grew | history | `ledger.json`, a holder's `grew` |
 | keep | Joel telling the disk guard never to clear a folder, with his reason | pin, protect, exclude | `disk-guard keeps` |
 | clear | the disk guard removing builds, caches and waste it may, as a band allows or at once when Joel asks | purge, wipe | `disk-guard clear` |
@@ -819,6 +832,7 @@ The words core.nix is built from. Never a launcher place.
 | terminal kit | the library every Rust command builds on for its shared flags, ink, layout, help, errors and exit codes | | `modules/terminal-kit/` |
 | subject hubs | the library cadence and pain-points read the mycelium's hubs through, each a subject's cells, and keep each need they put to one | | `modules/subject-hubs/` |
 | crate reach | which of core's Rust crates read which, by their manifests' paths, so merge-net and a gate's replay judge alike what main moved beside a change | | `modules/crate-reach/` |
+| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, or from the crate's own folder where it reads none, said once for every crate's package | | `modules/crate-source/` |
 | colour | what a colour means in the theme, such as the accent, apart from a screen's colours | colour role | `jitsusama.theme.colours`, a theme file's `[colours]` |
 | face | one of the theme's typefaces, named by its kind: mono, sans, serif or script | typeface | `jitsusama.theme.font` |
 | serif face | the theme's serif: italic, the desktop's voice, what the launcher says to Joel; upright, the words to read beside a mono name | voice face | `jitsusama.theme.font.serif`, `Theme.serif` |

@@ -25,7 +25,7 @@ import {
 	type TerminalDriver,
 } from "../../../../lib/terminal/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { createEnvGuard, freeTip } from "../_helpers.ts";
 
 let tmpRoot: string;
 let savedHome: string | undefined;
@@ -159,7 +159,9 @@ async function parkedUnderRunningHost(
 describe("spawn resume", () => {
 	it("resumes the idle session and announces its staleness", async () => {
 		const { state, id } = await questWithIdleSession();
-		// A different current session id, so the idle one is resumable.
+		// The spawner is no longer at its tip, so the idle one is taken up
+		// where it would otherwise be a second live session there.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,
@@ -293,6 +295,33 @@ describe("spawn resume", () => {
 		);
 	});
 
+	// It is reached, not started, so its kind chose nothing, and an
+	// answer that said nothing of it would leave that to be guessed.
+	it("says a kind of work chose no model for a session a host keeps", async () => {
+		const state = buildState();
+		const ctx = fakeCtx(tmpRoot, "spawner");
+		await handle(state, fakePi(), ctx, { action: "create", title: "Alpha" });
+		const kept = "01a1be5c-fff0-70a1-9301-f505d5634bf8";
+		await handle(state, fakePi(), ctx, {
+			action: "session-attach",
+			sessionId: kept,
+		});
+		writeLog(kept, 60 * 60 * 1000);
+		keepOnRoster("work-background", kept);
+
+		const result = await handle(state, fakePi(), ctx, {
+			action: "spawn-tab",
+			id: state.questId as string,
+			kind: "find",
+		});
+
+		expect(result).toMatchObject({ ok: true, details: { how: "hosted" } });
+		if (!result.ok) throw new Error("expected ok");
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: a session taken up again keeps the model it was started on.",
+		);
+	});
+
 	it("wakes a session its running host rested parked after its process ended, answering as for one open there", async () => {
 		// 1DZYLJ on 28 November: its child crashed, its host rested it
 		// parked, and a spawn refused it for four hours.
@@ -363,8 +392,29 @@ describe("spawn resume", () => {
 		}
 	});
 
+	// It holds answers on the model it was started on, so a role named
+	// now would move it under them.
+	it("resumes it on no role where the spawn says a kind of work, and says why", async () => {
+		const { state, id } = await questWithIdleSession();
+		// The spawner has left its tip, so the idle one is taken up.
+		freeTip(state.questDir, "spawner");
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
+			action: "spawn-tab",
+			id,
+			kind: "find",
+		});
+		expect(result).toMatchObject({ ok: true });
+		expect(spawned?.command).toBe("pi --session idle-1");
+		if (!result.ok) throw new Error("expected ok");
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: a session taken up again keeps the model it was started on.",
+		);
+	});
+
 	it("suppresses the resume note when an explicit command is given", async () => {
 		const { state, id } = await questWithIdleSession();
+		// A command that starts pi starts a session, so the tip is free.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,

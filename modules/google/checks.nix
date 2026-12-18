@@ -85,7 +85,8 @@ onLinux {
   # mail that wants Joel is told newest first, each asked for once and kept
   # while Gmail fails, mail marked read or archived takes one label off and
   # wants Joel no more, mail read here and marked unread again wants him
-  # again at once, the documents of each kind are told, Drive asked again
+  # again at once, the rest of the unread inbox is asked for only while
+  # it is wanted, the documents of each kind are told, Drive asked again
   # only after a while and kept while it fails, Drive's own places each
   # asked by its own search with every figure a row shows, told in Drive's
   # order with whether there's more, asked again with the documents, a
@@ -186,7 +187,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
         units = map (shape: [ [ "work" ] ] ++ shape) grammar.units ++ [ [ [ "work-near" ] ] ];
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       nearAlone = home {
         mycelium = opening [ "calendar/work-near" ];
@@ -316,7 +317,9 @@ onLinux {
           events = plain.count;
           underway = 0;
           soon = 1;
+          waiting = 2;
           moved = plain.time;
+          change = "made";
         })
         (said "events/ABC123DEG" (meeting "coming" "waiting"))
         (said "events/ABC123DEH" (meeting "on" "yes"))
@@ -346,6 +349,7 @@ onLinux {
         (one { starts = "planted words"; })
         (one { state = "planted"; })
         (one { answer = "planted words"; })
+        (one { change = "planted"; })
         (one { guests = "many"; })
         (nearSaid { near = "planted"; })
         (nearSaid { since = "planted words"; })
@@ -430,6 +434,20 @@ onLinux {
         mycelium = opening [ "calendar/work" ];
         google = declared;
       };
+      # One that names who sends a meeting's notes, sensing both.
+      noted = home {
+        mycelium = opening [
+          "calendar/work"
+          "mail/work"
+        ];
+        google = declared // {
+          summarySenders = [
+            "notes@meetings.example"
+            "more@meetings.example"
+          ];
+        };
+      };
+      told = of: at: (services at)."sense-reader-${of}".Service.Environment;
       strayed = home {
         mycelium = opening [
           "mail/work/threads"
@@ -446,7 +464,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
       said = {
         units = map (shape: [ [ "work" ] ] ++ shape) grammar.units;
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       round = (services sensing).sense-reader-mail;
       started = lib.splitString " " (toString round.Service.ExecStart);
@@ -479,6 +497,12 @@ onLinux {
         "its reader isn't told the account alone, or runs outside the daemons' slice" =
           round.Service.Environment == [ "MYCELIUM_ACCOUNT=someone@work.example" ]
           && round.Service.Slice == "background.slice";
+        "one naming who sends a meeting's notes doesn't tell the mail's reader them, or tells the calendar's" =
+          told "mail" noted == [
+            "MYCELIUM_ACCOUNT=someone@work.example"
+            "MYCELIUM_SUMMARY_SENDERS=notes@meetings.example,more@meetings.example"
+          ]
+          && told "calendar" noted == [ "MYCELIUM_ACCOUNT=someone@work.example" ];
         "its rounds don't come a minute after the last ended" =
           timer.Timer.OnUnitInactiveSec == "60s" && lib.elem "timers.target" timer.Install.WantedBy;
         "one opening units of the mail outside its word isn't warned of exactly those" =
@@ -495,7 +519,8 @@ onLinux {
   # The table a machine that senses the mail gives its node, handed to
   # the node of the mycelium locked here, started on it, with each line
   # as google-senses hands one (the inbox with mail waiting and with
-  # none, a conversation waiting, quiet and not held; src/sense/mail.rs)
+  # none, each sort of it as a unit beside the inbox, a conversation
+  # waiting, quiet and not held; src/sense/mail.rs)
   # and a line of every shape with every field senses-mail.json says,
   # plain and at the longest id and time and the largest count written
   # here, as the calendar's are handed above and for its reasons. A line
@@ -541,6 +566,17 @@ onLinux {
           waiting = 1;
           latest = plain.time;
         })
+        (said "sorted/direct" {
+          waiting = 1;
+          latest = plain.time;
+          thread = plain.id;
+        })
+        (said "sorted/list" { waiting = 0; })
+        (said "sorted/notice" { waiting = plain.count; })
+        (said "sorted/summary" {
+          waiting = 1;
+          latest = plain.time;
+        })
         (said "threads/19B2C3D4E5F60719" (conversation "waiting" "other"))
         (said "threads/19B2C3D4E5F6071A" (conversation "quiet" "him"))
         (said "threads/19B2C3D4E5F6071B" { state = "none"; })
@@ -557,6 +593,16 @@ onLinux {
         (builtins.toJSON {
           unit = "mail/work/senders/19B2C3D4E5F60718";
           fields.messages = 1;
+        })
+        (builtins.toJSON {
+          unit = "mail/work/sorted/planted";
+          fields.waiting = 1;
+        })
+        # A sort beneath the inbox, which the node would tell to each
+        # cell that keeps the whole inbox.
+        (builtins.toJSON {
+          unit = "mail/work/inbox/direct";
+          fields.waiting = 1;
         })
         (builtins.toJSON {
           unit = "mail/work/threads/19b2c3d4e5f60718";

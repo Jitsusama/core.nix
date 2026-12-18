@@ -63,7 +63,9 @@ const ONCE = expect.stringMatching(/^--once=sprout-\d+-[0-9a-f]{8}$/u);
  * Calls the tool itself with a `mycelium` on its path that answers
  * `stdout`, and gives back what it said and the arguments mycelium got.
  * The stand-in's folder is the whole path, so where it can't be run no
- * machine's own mycelium is asked to sprout in its place.
+ * machine's own mycelium is asked to sprout in its place. The call
+ * says a kind of work, as the tool has every call do: building,
+ * unless `params` say another.
  */
 async function called(
 	stdout: string,
@@ -82,7 +84,7 @@ async function called(
 	const started = await startSession();
 	const answer = await started.tools
 		.get("mesh_sprout")
-		?.execute("call-1", params, undefined, undefined, {
+		?.execute("call-1", { kind: "build", ...params }, undefined, undefined, {
 			cwd: bin,
 			...logged("sprout-seat"),
 			...more,
@@ -97,18 +99,27 @@ describe("mesh_sprout", () => {
 	// K205V7, 5 December: a sprout told in prose to load an existing
 	// quest left its seat asking home for a bare share by hand, which gave
 	// it the quest to read only. The node's sprout has no word for a
-	// quest, so the tool says which call does take one.
-	it("says it takes no hypha, and which call starts a session on one that exists", async () => {
+	// quest, so the tool says which call does take one. Since 18 December
+	// that one is a ramus germinated for the piece: seven lanes sent to
+	// their lead's hypha stood at one tip, and the person took a lane for
+	// the lead.
+	it("says it takes no hypha, and that a piece gets a ramus which hypha inoculate starts a session on", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs/,
+			/takes no hypha's id to work on\. For a piece of this hypha's own, germinate a ramus under it first \(kind ramus, a title naming the piece, a note saying what done is\), then use hypha inoculate with the ramus's id/,
 		);
-		expect(words).toMatch(/shares the hypha with that machine before/);
+		expect(words).toMatch(/shares the ramus with the machine it names before/);
+		// A sprout's start still joins a hypha that holds its link, so the
+		// words claim no more than the refusals of extend and inoculate.
 		expect(words).toMatch(
-			/makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't\./,
+			/makes its own top-level hypha, which records that it split from this cell; or, where a hypha that stands already holds the work's link, it joins that one, which doesn't\./,
+		);
+		expect(words).not.toMatch(/no session is started onto a hypha/u);
+		expect(words, "it offers no hypha to join beside its session").not.toMatch(
+			/beside whoever works there|name the (?:hypha|ramus) in the words/u,
 		);
 		expect(words, "no start asks the map a tie").not.toMatch(
 			/\bt(?:ie|ies|ied)\b/u,
@@ -117,13 +128,19 @@ describe("mesh_sprout", () => {
 
 	// A room's quest spawn starts nothing and its refusal sends the
 	// session here, so these words must not send it back (11 December).
-	it("says a session on a room sprouts all the same, naming its hypha in the words", async () => {
+	// A ramus germinated on a room is not on the machine its lane stands
+	// on, whose extend of it was refused (18 December), so the tool
+	// germinates it and its node gives it to that machine first.
+	it("says a session on a cloud machine sprouts the piece with its title, which germinates the ramus its session extends", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words\./,
+			/Where hypha inoculate starts nothing or is refused, as from a cloud machine, germinate none and sprout the piece with its title: the tool germinates the ramus under this hypha, its note the words, this session staying where it is, and the new session extends that ramus and makes no hypha, the machine it lands on being given the ramus first\./,
+		);
+		expect(words, "no road fails for it").toMatch(
+			/Where the ramus can't be given there, or this machine's mycelium or its node is from before a sprout asked so, the piece is asked again as a cell that makes a hypha of its own, the ramus is taken back, and the answer says so and why\./,
 		);
 	});
 
@@ -423,7 +440,7 @@ describe("mesh_sprout", () => {
 				answers: () => false,
 			}),
 		).toEqual({ use: under });
-		expect(args.slice(7)).toEqual(["--", "build the reef"]);
+		expect(args.slice(7)).toEqual(["--kind=build", "--", "build the reef"]);
 		expect(text).toMatch(/^Sprouted on skiff, held there as 221afaaf: /u);
 		expect(text).toContain(`Its address will be ${under.slice(-6)}, unless`);
 	});

@@ -58,11 +58,12 @@ import {
 import { ask, conflictedIn } from "./tree-git.ts";
 import { counted, trunkJudgedBy } from "./trunk-judged.ts";
 import { unattended } from "./unattended.ts";
+import { type LeftAlone, leftAlone, looseIn } from "./untracked.ts";
 
 /**
  * The flag every replay passes so git skips its search of the base for
  * commits that already carry the branch's patches. That search reads
- * every commit the base gained since the branch left it: in World, on 21
+ * every commit the base gained since the branch left it: in a heavy checkout, on 21
  * November, a two-commit rebase read 83 GB over 16 minutes before its
  * first pick, and with this flag it reached it in seconds.
  *
@@ -117,9 +118,10 @@ export type RebaseOutcome =
 			trunk?: TrunkLeft;
 			/** There was no trunk to judge by, so every commit was replayed. */
 			unjudged?: true;
-	  } & Settling)
+	  } & Settling &
+			LeftAlone)
 	| { kind: "already-there"; branch: string; onto: string }
-	| {
+	| ({
 			kind: "halted";
 			branch: string;
 			onto: string;
@@ -135,7 +137,7 @@ export type RebaseOutcome =
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
-	  }
+	  } & LeftAlone)
 	| { kind: "refused"; reason: string };
 
 /**
@@ -727,13 +729,33 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 		// directory pi happened to be started in. It answered "not rebasing" for
 		// a tree that was mid-rebase, which is the answer that makes resume and
 		// abandon refuse to work at the exact moment they are needed.
-		for (const what of ["rebase-merge", "rebase-apply"]) {
-			const said = await ask(exec, treePath, ["rev-parse", "--git-path", what]);
-			if (said === undefined) continue;
-			if (existsSync(isAbsolute(said) ? said : join(treePath, said)))
-				return true;
-		}
-		return false;
+		//
+		// Both asked of one git, a line each: a carry asks this of every
+		// tree a session holds before it may leave. A git that doesn't
+		// answer is asked once more, since no answer reads as no rebase
+		// and a resting session is asked this once before it leaves.
+		const both = [
+			"rev-parse",
+			"--git-path",
+			"rebase-merge",
+			"--git-path",
+			"rebase-apply",
+		];
+		const said =
+			(await ask(exec, treePath, both)) ?? (await ask(exec, treePath, both));
+		if (said === undefined) return false;
+		// Two paths under one git folder, so each is half the lines: that
+		// folder's own path may hold a line's end.
+		const lines = said.split("\n");
+		const half = Math.ceil(lines.length / 2);
+		const paths = [lines.slice(0, half), lines.slice(half)];
+		return paths
+			.map((path) => path.join("\n"))
+			.some(
+				(path) =>
+					path !== "" &&
+					existsSync(isAbsolute(path) ? path : join(treePath, path)),
+			);
 	}
 
 	/**
@@ -863,17 +885,10 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 				};
 			}
 
-			// Uncommitted work and a rebase do not mix, and git's own autostash
-			// would hide the problem rather than state it. A caller who wants
-			// the changes kept should commit them; one who does not should say
-			// so out loud.
-			const dirty = await ask(exec, treePath, ["status", "--porcelain"]);
-			if (dirty !== undefined) {
-				return {
-					kind: "refused",
-					reason: `This tree has uncommitted changes, and replaying would have to move them. Record them first, or set them aside deliberately.\n\n${dirty}`,
-				};
-			}
+			// A tracked change is refused here; what is untracked is judged once
+			// the commits to replay are known (see `untracked.ts`).
+			const loose = await looseIn(exec, treePath);
+			if (loose.kind === "refused") return loose;
 
 			// Named by its commit from here on, so a base that isn't one is said
 			// so, rather than read as trunk trouble further down, and a fetch
@@ -909,6 +924,9 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 
 			const cut = await trunkCut(exec, treePath, branch, onto, ontoAt, options);
 			if (cut.kind === "refused") return cut;
+			const from = cut.kind === "cut" ? cut.trunk : ontoAt;
+			const left = await leftAlone(exec, treePath, loose, ontoAt, from);
+			if (left.kind === "refused") return left;
 			// Merges aren't replayed, so they aren't counted; a count git can't
 			// give falls back to every commit above the base, never to none.
 			const before =
@@ -918,12 +936,14 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 						(Number.parseInt(above ?? "0", 10) || 0));
 			// What the answer says of trunk's commits left off, so a replay cut at
 			// trunk never reads as the plain one.
-			const trunk =
-				cut.kind === "cut"
+			const trunk = {
+				...left.said,
+				...(cut.kind === "cut"
 					? { trunk: { name: cut.name, left: cut.left } }
 					: cut.unjudged
 						? { unjudged: true as const }
-						: {};
+						: {}),
+			};
 			const replay = ["-C", treePath, "rebase", REAPPLY_CHERRY_PICKS];
 			replay.push(
 				...(cut.kind === "cut" ? ["--onto", ontoAt, cut.trunk] : [ontoAt]),

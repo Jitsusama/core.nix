@@ -11,7 +11,8 @@ const PAST_A_DRAW: Duration = rousing::DRAWN_WITHIN.saturating_add(GATHERED_EVER
 
 /// With [`PAST_A_DRAW`] before it, past the least time between two
 /// wakes of a cell, by one turn of the gathering.
-const PAST_WOKEN_APART: Duration = rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
+const PAST_WOKEN_APART_AFTER_A_DRAW: Duration =
+    rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
 
 /// Past the least time between two wakes and the longest draw, by one
 /// turn of the gathering.
@@ -67,7 +68,7 @@ fn parked_by_host(dir: &Path, address: &str, key: &str, said: &[&str]) -> (Value
 /// running under the pi host keyed `work-background` with no fence
 /// below it, gathered once and so judged unfenced. The node, its
 /// table and the two senses the cell says.
-async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
+pub(super) async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
     let shared = sensing_node(dir);
     let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
     assert_eq!(why, None, "the node's table is taken");
@@ -268,7 +269,7 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
         1,
         "no cell is woken twice in two minutes"
     );
-    tokio::time::sleep(PAST_WOKEN_APART).await;
+    tokio::time::sleep(PAST_WOKEN_APART_AFTER_A_DRAW).await;
     assert_eq!(
         asked(&shared).len(),
         2,

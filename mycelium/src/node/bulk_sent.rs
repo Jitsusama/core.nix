@@ -2,7 +2,10 @@
 //! carry asks this machine's node at its socket: the send taken and
 //! begun ([`crate::wire::Request::BulkSend`]), how each part fared
 //! ([`crate::wire::Request::BulkFared`]), and what dials each stream
-//! ([`Dialling`]).
+//! ([`Dialling`]). The parts of a pass ahead of any carry are asked
+//! and sent the same way, by an ask that says which pass. And, of
+//! parts that landed on this machine, their session's scratch laid
+//! as the last lands ([`landed`]).
 //!
 //! The carry's own process holds no way out and no turn among the
 //! node's dials, and its send must be counted among what this
@@ -12,7 +15,10 @@
 //! where the carry of that done file is marked as going, the word
 //! the share sends a worker its files on, so an ask here reaches no
 //! machine the handover was not bound for already
-//! ([`crate::bulk::sends`]).
+//! ([`crate::bulk::sends`]); a pass's are those the session's ahead
+//! file names, and go only where the mark beside it in the handover
+//! binds that file, as a carry's mark binds its done file
+//! ([`crate::bulk::ahead`]).
 //!
 //! A stream to a machine is asked over a way this node keeps whose
 //! machine said that name over it this run ([`given::Ways::bulk_to`]).
@@ -40,9 +46,15 @@ use crate::link::refused;
 use crate::store::Store;
 use crate::wire::{BulkAsked, BulkFared, Request, Response};
 
+#[path = "bulk_landed.rs"]
+mod landed;
+
 /// What the node's plain answer says of the two bulk asks, each
 /// answered where a request that waits is.
 pub(super) const ANSWERED_BY: &str = "a bulk ask is answered by `bulk_asked`";
+
+/// What it says of the word of a landing, answered there too.
+pub(super) const LANDED_BY: &str = "a landing's word is answered by `bulk_asked`";
 
 /// What dials a send's streams to one machine for this node.
 pub(super) struct Dialling {
@@ -105,13 +117,14 @@ fn held(flight: &Mutex<Flight>) -> MutexGuard<'_, Flight> {
 }
 
 impl<S: Store> Shared<S> {
-    /// Answers a bulk ask at this node's socket: a send taken, or
-    /// how the parts of one fared.
+    /// Answers a bulk ask at this node's socket: a send taken, how
+    /// the parts of one fared, or a landing's lay taken in hand.
     ///
     /// # Errors
     ///
     /// The words a send isn't taken in ([`crate::bulk::sends::Sends::take`]),
-    /// or that this node holds no send asked after.
+    /// that this node holds no send asked after, or that it asks no
+    /// lay in.
     pub(super) async fn bulk_asked(&self, asked: Request) -> Result<Response, String> {
         if let Request::BulkSend(of) | Request::BulkFared(of) = &asked
             && !of.bounded()
@@ -121,6 +134,7 @@ impl<S: Store> Shared<S> {
         let fared = match asked {
             Request::BulkSend(asked) => self.bulk_send(asked).await?,
             Request::BulkFared(asked) => self.bulk_fared(asked)?,
+            Request::BulkLanded(asked) => return self.bulk_landed(asked).await,
             other => return Err(format!("{other:?} is no bulk ask")),
         };
         let parts = fared.into_iter().map(Into::into).collect();
@@ -164,11 +178,12 @@ impl<S: Store> Shared<S> {
     }
 }
 
-/// The send `asked` names.
+/// The send `asked` names: a carry's, or the pass ahead it says.
 fn of(asked: BulkAsked) -> Of {
     Of {
         quest: asked.quest,
         session: asked.session,
         to: asked.to,
+        pass: asked.pass,
     }
 }

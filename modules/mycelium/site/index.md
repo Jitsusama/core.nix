@@ -9,7 +9,7 @@ on it acts on the network.
 
 - **A cell sits where its talk puts it.** Talk pulls two cells together,
   every cell pushes every other away, and nothing else places one: no
-  group, quest, machine or hub is drawn. The map is laid out whole once,
+  group, hypha, machine or hub is drawn. The map is laid out whole once,
   when the node has first said who talks with whom, and after that every
   cell keeps its place: one that comes is settled alone among the rest,
   one that ends frees its own, and a tie only changes its line. A reload
@@ -120,8 +120,10 @@ on it acts on the network.
   then the node doesn't keep: one that sent a message in those ten
   minutes is drawn at work, every other as waiting, and none as needing
   him; the foot still counts who needs him now. No mark moves as the
-  day is played. A cell is opened at now alone, the outline is of now,
-  and Escape or the scale's head comes back to it. The node folds the
+  day is played. A cell opened then says how it stood then, offering
+  no act, since what it is asked it does now; it stays open as the
+  day is played, until a moment it wasn't there. The outline is of
+  now, and Escape or the scale's head comes back to it. The node folds the
   day when it is first asked and keeps nothing after; a phone draws no
   scale.
 - **A cell opens where it lies.** The map goes in to it and the cells it
@@ -135,13 +137,13 @@ on it acts on the network.
   there opens that cell, and is cut at a word's end where its line is too
   short for it. The folder it works in is the quiet line under its
   repository, cut at its start where it is too long.
-- **What a cell is for** is the first sentence of its quest's Summary,
+- **What a cell is for** is the first sentence of its hypha's Summary,
   after its ways out, cut at two lines. **A plan it keeps** is a row: its
   title, a bar for each step, the ticked ones filled, and a count such as
-  `plan · 7 of 12 steps`. Both say what the quest wrote and no more: the
+  `plan · 7 of 12 steps`. Both say what the hypha wrote and no more: the
   count is of steps ticked, never that a plan is done. Research, briefs
   and reports are rows after the plans. Only a cell of this machine that
-  works on a quest has either; any other shows neither.
+  works on a hypha has either; any other shows neither.
 - **At the foot, one small line:** how many cells there are, how many
   pairs talk, how many need him, and when it was read, with what the
   page last said of an act in the pairs' place; reaching, until
@@ -247,8 +249,8 @@ and says so. What it draws holds:
 - `made`: the cell that made each cell, where the node's book of starts
   names one, its record says one asked for it, or its forage says what
   it split from.
-- `forages`: for each cell of this machine on a quest, the purpose its
-  quest states and each document it keeps: its kind, its title and how
+- `forages`: for each cell of this machine on a hypha, the purpose its
+  hypha states and each document it keeps: its kind, its title and how
   many of its steps are ticked. Nothing else of a forage reaches the page.
 - `fed`: which receptor fed which cell, each for ten minutes.
 - `waits`: each question one cell put to another that still waits on

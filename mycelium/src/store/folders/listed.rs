@@ -25,14 +25,29 @@
 //! and what is kept is dropped whole, never mended, where a
 //! message leaves the top, a day's folder is moved or gone, a
 //! tidy ran or a watch may have missed something.
+//!
+//! Where other accounts may write in `messages/` a listing names
+//! each copy this account keeps as well, and is judged by which
+//! names a copy is kept of. Those names are kept beside the listing
+//! ([`Listing::copies`]) and outlast it: they are read from the disk
+//! once and told of each copy kept or gone, by the folder that
+//! writes it and by the watch of the copies' folder ([`Copied`]),
+//! so neither a listing read anew nor the judging of one kept lists
+//! the copies again.
+//!
+//! What is kept answers an ask for one message too, where it names
+//! that message nowhere ([`Listing::lacks`]): the store then
+//! answers that none is here with no folder opened
+//! (`asked.rs` beside this).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::time::Instant;
 
 use super::{day_of, sent_since};
+use crate::store::folder::copied::Copied;
 
 /// How long a listing kept stands before the disk is read again:
 /// the longest a message that no watch told of, and the store
@@ -109,11 +124,18 @@ struct Held {
     told: Vec<(Option<String>, String)>,
 }
 
-/// The one listing of a store's messages, shared by its clones.
+/// The one listing of a store's messages, shared by its clones,
+/// and the names kept of the messages' copies.
 #[derive(Debug, Default)]
-pub(super) struct Listing(Mutex<Held>);
+pub(super) struct Listing(Mutex<Held>, Arc<Copied>);
 
 impl Listing {
+    /// What keeps the names of the messages' copies while a watch
+    /// hears their folder.
+    pub const fn copies(&self) -> &Arc<Copied> {
+        &self.1
+    }
+
     /// The messages sent at or after `since` as the listing kept
     /// names them at `now`, or none where none is kept, the one
     /// kept has stood [`STANDS`], or it was listed from a later
@@ -123,6 +145,24 @@ impl Listing {
         let kept = held.kept.as_ref()?;
         let stands = now.saturating_duration_since(kept.at) < STANDS;
         (stands && since >= kept.since).then(|| kept.read.since(since))
+    }
+
+    /// Whether the listing kept vouches at `now` that it holds no
+    /// message `id`: it stands, it was listed from no later than
+    /// `id` says it was sent, so it holds the top and that day's
+    /// folder whole, and it names `id` in neither nor in any other
+    /// day's. It vouches for nothing where none is kept, the one
+    /// kept has stood [`STANDS`], or `id` says no time or one from
+    /// before it was listed from.
+    pub fn lacks(&self, id: &str, now: Instant) -> bool {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(kept) = held.kept.as_ref() else {
+            return false;
+        };
+        let stands = now.saturating_duration_since(kept.at) < STANDS;
+        let named =
+            || kept.read.top.contains(id) || kept.read.days.values().any(|day| day.contains(id));
+        stands && sent_since(id, kept.since) && !named()
     }
 
     /// Notes that a listing is being read from disk, so what is told

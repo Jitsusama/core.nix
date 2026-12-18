@@ -14,7 +14,7 @@ import { createQuestState } from "../../../../../extensions/quest-workflow/state
 import {
 	type FarAsk,
 	showFar,
-} from "../../../../../extensions/quest-workflow/verbs/far.ts";
+} from "../../../../../extensions/quest-workflow/verbs/far/far.ts";
 import { refuse } from "../../../../../lib/core/quest/verbs/shared.ts";
 import { clearDiscoveryCache } from "../../../../../lib/internal/quest/discovery/discovery.ts";
 import {
@@ -102,7 +102,7 @@ const show = (
 	more: { readonly title?: string; readonly query?: string } = {},
 ) =>
 	showFar(session, { action: "show", id, ...more }, NONE, ask, undefined, () =>
-		Promise.resolve([QUEST]),
+		Promise.resolve([{ quest: QUEST, addresses: [], at: "" }]),
 	);
 
 describe("a document named beneath a hypha another machine keeps", () => {

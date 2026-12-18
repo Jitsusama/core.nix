@@ -86,19 +86,11 @@ let
   opened = lib.filter (lib.hasPrefix "refs/") (
     cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced
   );
-  # The file of a mycelium's source that reads a table's levels, and the
-  # line of it that reads one said as `name`, as a pattern the whole
-  # line matches, read as text as carry-guards.nix reads its guards.
-  levels = "src/sense/sources/mod.rs";
-  aName = "[[:space:]]*Value::String\\(kind\\) if kind == \"name\" => Some\\(Level::Name\\),.*";
-  # Whether the nodes read such a level. A source with no file to read
-  # reads none.
-  readsNames =
-    mycelium ? outPath
-    && builtins.pathExists "${mycelium}/${levels}"
-    && lib.any (line: builtins.match aName line != null) (
-      lib.splitString "\n" (builtins.readFile "${mycelium}/${levels}")
-    );
+  # Whether the nodes read a level said as `name`, and the file of
+  # their source that says so (names.nix).
+  names = import ./names.nix { inherit lib mycelium; };
+  inherit (names) levels;
+  readsNames = names.reads;
   # The most parts a branch's name is sensed by. With main and the most
   # refs a machine may name beside the branches, they are the eight
   # shapes of unit a table may say of one source.
@@ -199,8 +191,14 @@ in
         ) deepest
       );
       fields.head = "hex";
+      about = "The head of a ref of a repository the machine names by WORD: refs/WORD/main is its main, refs/WORD/heads/NAME a branch by its name, the name's slashes the unit's own, and refs/WORD/FIRST/SECOND a ref it keeps beside its branches.";
+      means.head = "The ref's commit in lowercase hex, forty zeros for a named branch the repository doesn't hold.";
     };
   };
+
+  # Whether the machine's nodes read a level said as `name`, for a
+  # module that says a source with one (said.nix).
+  inherit readsNames;
 
   # Whether a cell may sense a ref of a repository named here.
   sensed = words != [ ] && opened != [ ];

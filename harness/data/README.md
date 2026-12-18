@@ -48,8 +48,17 @@ outside it to read from the install, so the two can't drift.
   it in the `roles` section of the package's config.
   `tests/lib/roles/settled.test.ts` fails where the reader refuses the
   file, where it leaves a role out or a candidate without its effort,
-  where a role's first choice changes unsaid, and where a machine
-  with Anthropic's models alone can't resolve a role.
+  where a role's first choice changes unsaid, where a machine
+  with Anthropic's models alone can't resolve a role, and where one
+  with OpenAI's alone can't start finding on the row's second.
+  `find` names Opus 5.5 at high ahead of GPT-6.3 Astra at
+  high, since only a session on the Anthropic messages API is moved
+  up to what building runs on once its work turns to building
+  (`extensions/model-roles-workflow`, Roles as Models). `watch` names
+  Opus 5.5 at high and no second: it is the cheapest setting a
+  measure found to rest without a message its watch owed no more
+  often than the bar it was held to allowed, so a machine that can't
+  ask it watches on its default model.
 - `hypha-said.json`: the word the hypha tool says for each word a
   quest's record keeps, by `kind`, `priority`, `status` and a
   document's `stage`, read by `lib/core/quest/said.ts`. The record's

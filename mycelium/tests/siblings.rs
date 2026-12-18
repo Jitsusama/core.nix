@@ -83,6 +83,11 @@ fn presences(home: &Path) -> PathBuf {
 
 /// A node serving in `home` as kestrel, a worker.
 fn kestrel(home: &Path) -> Running {
+    kestrel_told(home, &[])
+}
+
+/// Kestrel's node ([`kestrel`]), started with `told` besides.
+fn kestrel_told(home: &Path, told: &[&str]) -> Running {
     a_worker(home);
     fs::DirBuilder::new()
         .recursive(true)
@@ -90,7 +95,7 @@ fn kestrel(home: &Path) -> Running {
         .create(home.join("r").join("mycelium"))
         .expect("its runtime folder is made");
     Running(
-        mycelium(home, &["node", "--machine", "kestrel"])
+        mycelium(home, &[&["node", "--machine", "kestrel"], told].concat())
             .current_dir(home)
             .stderr(Stdio::null())
             .spawn()
@@ -491,16 +496,15 @@ fn a_worker_machine_says_which_machines_tell_it_their_sessions_themselves() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let kept = presences(home);
-    let _node = kestrel(home);
+    // Another's worker, as the socket its sessions speak through says: an
+    // end of a node that is nobody's tells stubs, and says none it links.
+    let worker = home.join("r/worker.sock").display().to_string();
+    let own = rustix::process::getuid().as_raw().to_string();
+    let _node = kestrel_told(home, &["--worker-socket", &worker, "--worker-uid", &own]);
     let skiff = linked(home, "skiff");
     let mut osprey = linked(home, "osprey");
 
-    let frame = json!({"Presence": {
-        "session": session("osprey", 1),
-        "body": presence("osprey", 1),
-        "leases": [],
-    }});
-    osprey.say(&frame);
+    osprey.works_beside("osprey");
     made(
         home,
         &kept.join(format!("{}.json", session("osprey", 1))),

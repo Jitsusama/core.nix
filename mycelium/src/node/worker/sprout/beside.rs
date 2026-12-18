@@ -7,15 +7,18 @@
 //! answered once a session of it is present there ([`present`]), and
 //! ended there for its cell ([`ended`]). The wait ends nothing.
 
+pub(in crate::node::worker) mod carried;
+mod its_lane;
+mod moved_on;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, no_repository, shown_by, write};
+use super::super::super::{Shared, no_repository, write};
 use super::super::{Reply, Said, own, reads};
-use super::Sprouting;
+use super::{Sprouting, ended_first};
 use crate::declared::Kind;
 use crate::facts::{Attended, Machine};
 use crate::hold::end::{Asker, Ending};
@@ -24,6 +27,7 @@ use crate::placement::FenceKind;
 use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::{Response, Started};
+use its_lane::{Cell, Lane, Not};
 
 /// Where a sprout begins.
 pub(super) enum Begins {
@@ -606,12 +610,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// the old hold say its session came back, and a lane this node
 /// began again here as it did the cell is held to the hold the cell
 /// sprouted the same way ([`Shared::sprouted_whence`]). A lane held
-/// here ends as
-/// the node's own socket ends one for its starter, that lane and none
-/// with it ([`super::ends_with::for_its_starter`]): until 11 December
-/// 2026 it was refused, and ended only once its asker's hold had
-/// gone. One beside ends through the
-/// link reaching that room for the cell as the start's starter
+/// here ends as the node's own socket ends one for its starter, that
+/// lane and none with it ([`super::ends_with::for_its_starter`]). One
+/// beside ends through the link reaching that machine for the cell as
+/// the start's starter
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
@@ -629,7 +631,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// asked, plain and bounded as a refusal passed on is, and what the
 /// link to that room says where no answer came is said as this
 /// node's ([`crate::node::ended::Unended::to_a_session`]), the
-/// words the node's own socket answers a session in.
+/// words the node's own socket answers a session in. A lane a carry
+/// moved is asked to end where this node hears it stand now
+/// ([`moved_on::stands_now`]), and answered of the id asked and the
+/// machine it ended on.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -637,61 +642,16 @@ async fn end_started<S: Store>(
 ) -> Result<Ended, String> {
     let below = own::asker_hold(&shared.held, client, &shared.processes)?;
     let address = super::asking_in(shared, &below)?.address;
-    if held == below {
-        said!("{address} in {below} asked to end {held:?}, refused: its own hold");
-        return Err(format!(
-            "{held} is the hold this cell runs in, and no lane it sprouted, so this ask \
-             ends nothing: a cell ends its own hold with `mycelium holds self end`"
-        ));
-    }
-    // Read once: what it names this cell and what it names alone,
-    // below, are of one reading of the book.
-    let booked = shared.starts.starters();
-    let its = |on: &String| {
-        let whence = || shared.sprouted_whence(&booked, on, held, &address);
-        (booked.of(on, held)).is_some_and(|one| one.eq_ignore_ascii_case(&address))
-            && whence().is_some_and(|from| from == below || shared.came_back_from(&from, &below))
+    let cell = Cell {
+        below: &below,
+        address: &address,
     };
-    let landed = Some(held).filter(|id| super::is_an_id(id));
-    let Some(on) = landed
-        .and_then(|id| shared.starts.landed_on(id))
-        .filter(its)
-    else {
-        said!("{address} in {below} asked to end {held:?}, refused: no sprout of its");
-        return Err(format!(
-            "this node's book names no lane held as {held}, here or on a room beside {}, \
-             that {address} sprouted from {below}, so nothing is ended: a cell ends a \
-             lane it sprouted from the hold it still runs in with `mycelium holds <id> \
-             end`, the id its sprout was answered; any other hold isn't this cell's to \
-             end: tell your orchestrator, as a finding",
-            shared.machine
-        ));
-    };
-    // The book can't say which of two sessions in a hold its starter
-    // started, so a lane more than one session there claims, by what
-    // this node last heard of that room's sessions, is ended for no
-    // starter, as a hold held here is
-    // ([`crate::node::Shared::end`]): until 9 December 2026 the book
-    // was read here without that (G2E0EI, 30cc017b). Said to the
-    // cell whose lane it is, and to no other. Only the person ends
-    // it then, whom a room's cell doesn't reach, so the refusal
-    // names the person and the log says who asked and which sessions
-    // claim it (KP0L6A, f67a8843).
-    let sessions = shared.lock().state.sessions();
-    let alone = booked.but_shared(crate::node::claims(&sessions));
-    if alone.of(&on, held).is_none() {
-        said!(
-            "{address} in {below} asked to end {held} on {on}, refused: {}, so only the \
-             person ends it",
-            crate::node::claimants(&sessions, &on, held)
-        );
-        return Err(format!(
-            "{held} is held on {on}, and more than one session there claims it, so this \
-             node's book can't say which of them {address} started, and nothing is ended: \
-             only the person ends it, from a machine they work on"
-        ));
-    }
-    if on == shared.machine {
+    let Lane { on, moved, .. } = its_lane::judged(shared, cell, held).map_err(|not| {
+        let (logged, told) = not_ended(&not, cell, held, &shared.machine);
+        said!("{address} in {below} asked to end {logged}");
+        told
+    })?;
+    if on == shared.machine && moved.is_none() {
         let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
         let held = held.to_owned();
         return Ok(Ended {
@@ -700,9 +660,10 @@ async fn end_started<S: Store>(
             ending,
         });
     }
-    said!("{address} in {below} asks {on} to end {held}, whose start it is");
+    let (on, ends) = moved.unwrap_or_else(|| (on, held.to_owned()));
+    said!("{address} in {below} asks {on} to end {ends}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.ask_end(&on, held, by).await {
+    match shared.ask_end(&on, &ends, by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
@@ -711,11 +672,11 @@ async fn end_started<S: Store>(
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its machine answers of that hold. Its
             // word of another hold is noted of neither.
-            if !shared.lost.end_answered((&on, held), (&machine, &ended)) {
-                said!("{on} answered {address} in {below} of another hold than {held}, refused");
-                return Err(crate::node::ended::answered_another(&on, held));
+            if !shared.lost.end_answered((&on, &ends), (&machine, &ended)) {
+                said!("{on} answered {address} in {below} of another hold than {ends}, refused");
+                return Err(crate::node::ended::answered_another(&on, &ends));
             }
-            said!("{on} ended {held} for {address} in {below}, {ending:?}");
+            said!("{on} ended {ends} for {address} in {below}, {ending:?}");
             Ok(Ended {
                 machine: on,
                 held: held.to_owned(),
@@ -724,14 +685,51 @@ async fn end_started<S: Store>(
         }
         // Nothing else is answered as an end ([`Shared::ask_end`]).
         Ok(_) | Err(Unended::NoEnd) => {
-            said!("{on} answered the end of {held} for {address} with no end");
-            Err(Unended::NoEnd.to_a_session(&on, held))
+            said!("{on} answered the end of {ends} for {address} with no end");
+            Err(Unended::NoEnd.to_a_session(&on, &ends))
         }
         Err(why) => {
-            let told = why.to_a_session(&on, held);
-            said!("{on} didn't end {held} for {address}: {told}");
+            let told = why.to_a_session(&on, &ends);
+            said!("{on} didn't end {ends} for {address}: {told}");
             Err(told)
         }
+    }
+}
+
+/// What the log says after who asked to end `held`, and what `cell`
+/// is told, where the hold is no lane it ends ([`Not`]), on the
+/// machine `here`. A lane more than one session claims is ended for
+/// no starter, as a hold held here is: only the person ends it then,
+/// whom a worker's cell doesn't reach, so that refusal names the
+/// person and the log says which sessions claim it.
+fn not_ended(not: &Not, cell: Cell<'_>, held: &str, here: &str) -> (String, String) {
+    let Cell { below, address } = cell;
+    match not {
+        Not::Own => (
+            format!("{held:?}, refused: its own hold"),
+            format!(
+                "{held} is the hold this cell runs in, and no lane it sprouted, so this ask \
+                 ends nothing: a cell ends its own hold with `mycelium holds self end`"
+            ),
+        ),
+        Not::NoSprout => (
+            format!("{held:?}, refused: no sprout of its"),
+            format!(
+                "this node's book names no lane held as {held}, here or on a room beside \
+                 {here}, that {address} sprouted from {below}, so nothing is ended: a cell \
+                 ends a lane it sprouted from the hold it still runs in with `mycelium \
+                 holds <id> end`, the id its sprout was answered; any other hold isn't this \
+                 cell's to end: tell your orchestrator, as a finding"
+            ),
+        ),
+        Not::Claimed { on, claimants } => (
+            format!("{held} on {on}, refused: {claimants}, so only the person ends it"),
+            format!(
+                "{held} is held on {on}, and more than one session there claims it, so this \
+                 node's book can't say which of them {address} started, and nothing is \
+                 ended: only the person ends it, from a machine they work on"
+            ),
+        ),
     }
 }
 
@@ -752,7 +750,9 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 /// many and a link that may be down, and a node that merely can't see a
 /// lane must never end one that may live. An ask again under its name joins
 /// the start and waits again, and the cell ends it by the end the refusal
-/// names ([`ended`]).
+/// names ([`ended`]). One whose hold this node's book of starts comes to
+/// keep the end of first is refused then, saying how it ended and, where
+/// it was `named`, that its name stays held ([`ended_first`]).
 ///
 /// The answer says the address that session is present as, where the
 /// sessions listed show one alone in the lane's hold, busy or idle,
@@ -771,13 +771,16 @@ pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     mut started: Started,
+    named: bool,
 ) -> Result<Started, String> {
-    let shown = shared
-        .present_within(&shown_by(&started), PRESENT_WITHIN)
-        .await;
+    let shown = ended_first::present_before(shared, &started, PRESENT_WITHIN).await;
     if let Some(shown) = shown {
         started.address = shared.its_own(&started, shown);
         return Ok(started);
+    }
+    let waited = (PRESENT_WITHIN, named);
+    if let Some(why) = ended_first::refused(shared, address, &started, waited).await {
+        return Err(why);
     }
     let (on, held) = (&started.machine, &started.held);
     let shown = format!(

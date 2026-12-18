@@ -1,9 +1,10 @@
-//! What a worker machine's node keeps and tells of a quest a sprout
+//! What a worker machine's node keeps and tells of a hypha a sprout
 //! of its gave the worker machine beside it on this machine's own
-//! word (`gives.rs` of `crate::node::worker`'s sprout).
+//! word, as the sprout asked (`gives.rs` of `crate::node::worker`'s
+//! sprout).
 //!
-//! What a lane writes of such a quest where it began reaches the
-//! machine that made both only once that machine gives the quest
+//! What a lane writes of such a hypha where it began reaches the
+//! machine that made both only once that machine gives the hypha
 //! there, and it gives by the carries a worker machine it made tells
 //! it left it (`told_beside.rs`). A sprout carries no session, so it
 //! kept no such line and that machine heard nothing. Here the node
@@ -11,11 +12,12 @@
 //! carries and for the day a carry is told, and tells it among them
 //! as one that left this machine for the machine given: timed,
 //! named by the sprout's id under `sprout` where a carry's line
-//! names its session, and saying the quest and the two machines. A
+//! names its session, and saying the hypha and the two machines. A
 //! reader of carries that goes by a session reads nothing of it.
-//! The newest alone of each machine and quest is told, so a cell
-//! that sprouts many lanes of one quest crowds no carry out of what
-//! a node may tell at once.
+//! The newest alone of each machine and hypha is told, so a cell
+//! that sprouts many lanes of one hypha crowds no carry out of what
+//! a node may tell at once. A line a node from before this kept of
+//! its asker's own hypha is told the same.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -37,7 +39,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Keeps that the sprout `sprout` gave the machine `to` the
-    /// quest `quest` on this machine's own word, a gift that stands,
+    /// hypha `quest` on this machine's own word, a gift that stands,
     /// letting go of those kept over a day ago
     /// ([`kept::keep_asked`]), off the node's thread, since that
     /// waits on a lock and the disk; and tells of it with this
@@ -70,7 +72,7 @@ impl<S: Store> Shared<S> {
     /// which an arrival may be let by yet at `now`
     /// ([`Self::handed_yet`]), and the gifts its sprouts made
     /// ([`Self::keep_gave_beside`]), the newest alone of each
-    /// machine and quest.
+    /// machine and hypha.
     pub(in crate::node) fn told_beside_its_carries(&self, now: jiff::Timestamp) -> Vec<Value> {
         let mut told = self.handed_yet(now);
         told.extend(self.gave_beside_read());
@@ -79,7 +81,7 @@ impl<S: Store> Shared<S> {
 
     /// The gifts this node's sprouts made, as kept
     /// ([`Self::keep_gave_beside`]), the newest alone of each
-    /// machine and quest; none where their file can't be read, the
+    /// machine and hypha; none where their file can't be read, the
     /// log saying so once until it reads again.
     fn gave_beside_read(&self) -> Vec<Value> {
         let file = self.gave_beside();
@@ -105,8 +107,8 @@ impl<S: Store> Shared<S> {
 }
 
 /// Of `lines`, the gifts a node kept in the order its sprouts made
-/// them, the newest of each machine and quest, newest first: only a
-/// line that names a sprout and says its quest left `here`.
+/// them, the newest of each machine and hypha, newest first: only a
+/// line that names a sprout and says its hypha left `here`.
 fn newest_of_each(lines: Vec<Value>, here: &str) -> Vec<Value> {
     let mut told = BTreeSet::new();
     let newest = |line: &Value| {

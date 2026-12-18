@@ -38,7 +38,7 @@ use serde_json::Value;
 use super::super::Shared;
 use super::unsaid::{Became, Closed};
 use super::watch::Leaving;
-use super::{Holdings, Present, Processes};
+use super::{Holdings, Present};
 use crate::hold::Held;
 use crate::store::{Reading, Store};
 
@@ -83,7 +83,7 @@ pub(super) fn kept_for(wake: &str) -> PathBuf {
 /// Whether the presence `body` is one to keep for the parked hold
 /// `wake` wakes: its session's last word was that it parked, not that
 /// it ended, and the node named that hold as what wakes it.
-pub(super) fn says_parked(body: &Value, wake: &str) -> bool {
+pub(in crate::node) fn says_parked(body: &Value, wake: &str) -> bool {
     parked(body)
         && body.get("ended").is_none_or(Value::is_null)
         && body.get("wake").and_then(Value::as_str) == Some(wake)
@@ -171,7 +171,7 @@ pub(super) fn ending(held: &Path, one: &Held) -> bool {
 /// taken away, as a folder that holds something, or the mark can't
 /// be made after, as where another was laid there meanwhile, nothing
 /// is kept by it.
-fn mark_kept(mark: &Path, session: &str) -> std::io::Result<bool> {
+pub(super) fn mark_kept(mark: &Path, session: &str) -> std::io::Result<bool> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Write as _;
     let stood = match fs::remove_file(mark) {
@@ -308,7 +308,9 @@ impl Holdings {
     /// judge of what presents nothing count the holds nothing presented in
     /// and settle what it keeps ([`Self::sees_unnamed`], [`Self::settle`]),
     /// then weighs again each record only parked sessions raised
-    /// ([`Self::weighs_parked_again`]). One look is made at a time
+    /// ([`Self::weighs_parked_again`]). What a hold's holder couldn't
+    /// start is told once what the look lets go is
+    /// ([`Self::tell_unstarted`]). One look is made at a time
     /// ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         let looking = self.looking();
@@ -326,7 +328,9 @@ impl Holdings {
         if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
             self.let_go_stood(shared, standing);
         }
+        self.tell_unstarted(shared);
         self.regrows_still(shared);
+        super::own::first::looked(shared);
         self.settle(shared);
         self.weighs_parked_again(shared);
     }
@@ -484,13 +488,13 @@ impl<S: Store> Present<'_, S> {
     /// the node's own read failed, which its log then says. A
     /// process that took the number since is no end of this
     /// connection, so the hold it runs in is none of the connection's
-    /// to stand for, take over or end. Where the machine doesn't tell
-    /// when a process began, as on a Mac, the number is all there is,
-    /// and is taken at its word.
+    /// to stand for, take over or end. Where the machine tells neither
+    /// when a process began nor, as a Mac does, its own number for
+    /// it, the number it bears is taken at its word.
     pub(super) fn hold(&self) -> Option<String> {
         let shared = self.shared;
         let wake = super::own::wake_of(&shared.held, self.pid, &shared.processes)?;
-        if !matches!(shared.processes.kernel(), Processes::Folder(_)) {
+        if !crate::node::start_unread::tells_apart(&shared.processes) {
             return Some(wake);
         }
         let now = super::super::started_at(Some(self.pid), &shared.processes);

@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
+use notify::EventKind;
 use notify::event::ModifyKind;
-use notify::{EventKind, RecursiveMode};
 use rustix::fs::FlockOperation;
 use serde::Deserialize;
 use serde_json::Value;
@@ -45,10 +45,13 @@ use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod asked;
 mod cases;
 mod gone;
+mod heard;
 mod held;
 mod held_pair;
+mod lagged;
 mod laid;
 mod leaves;
 pub(super) mod links;
@@ -59,6 +62,7 @@ mod moved;
 pub(crate) mod plain;
 pub(crate) mod rows;
 pub(crate) mod together;
+mod vouched;
 
 use moved::{hears, moves};
 use plain::{plain_at, read_plain};
@@ -130,7 +134,7 @@ const KEPT: &str = ".asking";
 
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
-const TOLD: &str = ".carries";
+pub const TOLD: &str = ".carries";
 
 /// The field naming the machine a session runs on, written only on the
 /// presence of a session elsewhere.
@@ -256,16 +260,16 @@ pub struct Folders {
     /// reads the map as it stood and keeps what it read once it ends
     /// ([`moved`]), so a read beside it still finds every presence kept.
     kept: Arc<Mutex<Arc<BTreeMap<String, Kept>>>>,
-    /// The `at` each far session's machine last said to this store,
-    /// with that machine, by its file's name: a word that moved its
-    /// stamp alone is kept here, unwritten ([`TICKS_FOR`]), and read
-    /// over what the file holds where it is the later. Let go once a
-    /// scan reads no such file. A mark of out of reach writes the one
-    /// it is made over. A process that ends holding one unwritten
-    /// loses it, so the next reads that `at` as written, up to five
-    /// minutes early, until its machine says it again, which one out
-    /// of reach doesn't until it is back.
-    said: Arc<Mutex<BTreeMap<String, (String, Value)>>>,
+    /// What each far session's machine last said of it to this
+    /// store, by its file's name: a word that moved no more than may
+    /// stand behind in the file is kept here, unwritten ([`lagged`]),
+    /// and read in the file's place where it is the later. Let go
+    /// once a scan reads no such file. A mark of out of reach writes
+    /// the one it is made over. A process that ends holding one
+    /// unwritten loses it, so the next reads the file as written, up
+    /// to five minutes behind, until its machine says it again, which
+    /// one out of reach doesn't until it is back.
+    said: Arc<Mutex<BTreeMap<String, lagged::Said>>>,
     /// Whether this store writes each word of a far session whole
     /// ([`Self::writing_each`]).
     each: bool,
@@ -447,6 +451,8 @@ struct Counted {
     refusing_folder: std::sync::atomic::AtomicBool,
     /// Each listing of the messages kept.
     messages_listed: AtomicU64,
+    /// Each opening of a folder of the mesh's by its name.
+    opened: AtomicU64,
 }
 
 /// What the scans of the presence folder keep of where they fell short.
@@ -1071,7 +1077,7 @@ impl Folders {
     }
 
     /// This store as one that writes each word of a far session
-    /// whole, as every store but a node's own must ([`TICKS_FOR`]): a
+    /// whole, as every store but a node's own must ([`lagged`]): a
     /// dialled link's end and a command run in processes of their
     /// own, whose node reads each presence through another store,
     /// which holds nothing this one would keep unwritten.
@@ -1104,109 +1110,6 @@ impl Folders {
     pub fn told_copies_dial_in(mut self, name: Option<&str>) -> Self {
         self.copies_in = name.map(Arc::from);
         self
-    }
-
-    /// The `at` each far session's machine last said to this store.
-    fn said(&self) -> MutexGuard<'_, BTreeMap<String, (String, Value)>> {
-        // Each change to the map is whole whether or not its thread
-        // went on: an insert, a remove, a clear, or a keeping of names
-        // by a look in two maps, which can't stop part-way.
-        self.said.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Holds `said`, a machine and the `at` it said, of the presence
-    /// `file`, or none where `said` is none.
-    fn holds(&self, file: &str, said: Option<(String, Value)>) {
-        let mut held = self.said();
-        match said {
-            Some(said) => held.insert(file.to_owned(), said),
-            None => held.remove(file),
-        };
-    }
-
-    /// Begins a word of the presence `file` whose machine and `at` are
-    /// `now`, or none where none is to be held. An `at` later than the
-    /// one held is held only once the file has moved ([`Self::says`]),
-    /// so no reading made meanwhile takes an `at` that then isn't kept.
-    /// Any other, and none, is held from before the file moves, since
-    /// a reading only ever puts a held `at` over an earlier one.
-    fn saying(&self, file: &str, now: Option<(String, Value)>) -> Saying {
-        let before = self.said().get(file).cloned();
-        let later = match (&before, &now) {
-            (_, None) => false,
-            (None, Some(_)) => true,
-            (Some((_, was)), Some((_, at))) => matches!(
-                (time_of(Some(was)), time_of(Some(at))),
-                (Some(was), Some(at)) if at > was
-            ),
-        };
-        if !later {
-            self.holds(file, now.clone());
-        }
-        Saying { before, now, later }
-    }
-
-    /// Ends the word `saying` began of the presence `file`, whose file
-    /// `moved`, touched or written, or didn't: a later `at` is held
-    /// once it has, and what was held before goes back where it
-    /// hasn't, since the file then stands as it was.
-    fn says(&self, file: &str, saying: Saying, moved: bool) {
-        match (saying.later, moved) {
-            (true, true) => self.holds(file, saying.now),
-            (false, false) => self.holds(file, saying.before),
-            _ => {}
-        }
-    }
-
-    /// The `at` to put over `body`, read from the presence file `name`:
-    /// the one its machine last said to this store, where one is held
-    /// ([`TICKS_FOR`]) and is later than the file's. One held of a
-    /// machine whose word the file no longer is is let go.
-    fn said_over(&self, name: &str, body: &Value) -> Option<Value> {
-        let mut said = self.said();
-        let (machine, at) = said.get(name)?;
-        if body.get(MACHINE).and_then(Value::as_str) != Some(machine) {
-            said.remove(name);
-            return None;
-        }
-        let later = matches!(
-            (time_of(body.get("at")), time_of(Some(at))),
-            (Some(written), Some(said)) if said > written
-        );
-        later.then(|| at.clone())
-    }
-
-    /// What the last scan `kept` of the presence file `name`, where its
-    /// `stamp` stands, as its machine last said it: a stamp may stand
-    /// through a word that moved the `at` alone, where the file's time
-    /// is told coarsely.
-    fn kept_same(&self, kept: &BTreeMap<String, Kept>, name: &str, stamp: Stamp) -> Option<Kept> {
-        let same = kept.get(name).filter(|one| one.stamp == stamp)?;
-        Some(self.as_said(name, same.clone()))
-    }
-
-    /// `kept`, read from the presence file `name`, as its machine last
-    /// said it ([`Self::said_over`]).
-    fn as_said(&self, name: &str, mut kept: Kept) -> Kept {
-        if let Some(body) = kept.body.as_mut()
-            && let Some(at) = self.said_over(name, body)
-            && let Some(fields) = Arc::make_mut(body).as_object_mut()
-        {
-            fields.insert("at".to_owned(), at);
-        }
-        kept
-    }
-
-    /// The presence `file` as its machine last said it: what the file
-    /// holds, under the `at` said since ([`Self::said_over`]).
-    fn said_in(&self, presence: &Folder, file: &str) -> Option<Value> {
-        let mut body = asked_for(presence, file)?;
-        if let Some(at) = self.said_over(file, &body)
-            && let Some(fields) = body.as_object_mut()
-        {
-            fields.insert("at".to_owned(), at);
-        }
-        Some(body)
     }
 
     /// What the scans keep of where they fell short.
@@ -1661,6 +1564,8 @@ impl Folders {
     /// own while put aside, and put back with what it held, would be
     /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
+        #[cfg(test)]
+        (self.counted.opened).fetch_add(1, Ordering::Relaxed);
         self.asks_again();
         let root = Folder::open(&self.dir, &[])?;
         let folder = root.folder(name)?;
@@ -1730,7 +1635,8 @@ impl Folders {
             own
         };
         let strict = self.strict();
-        let closed = shared.closed_by(own, marked).strictest(strict);
+        let named = (kind == "messages").then(|| Arc::clone(self.listing.copies()));
+        let closed = (shared.closed_by(own, marked).strictest(strict)).named_by(named);
         // Each before any file there is judged by who may write it.
         // What other accounts laid goes first, so the marker of the
         // account's own with none of theirs says theirs were judged
@@ -1868,9 +1774,9 @@ fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
     let boot = boot_id();
     let owners = names
         .iter()
-        .filter_map(|name| read_in::<Facts>(&presence, name))
+        .filter_map(|name| store.facts_of(&presence, name))
         .filter(|facts| facts.machine.is_none())
-        .filter_map(|facts| facts.owner);
+        .filter_map(|facts| facts.owner.clone());
     for owner in owners {
         if owner.lives(boot.as_deref()) {
             ends.watch(owner.pid, || owner.lives(boot.as_deref()));
@@ -1886,7 +1792,8 @@ impl Folders {
     /// may take one between its listing and its opening; the
     /// messages folder itself is made as the store opens, so one
     /// that isn't there was taken away and is a fault. Always read
-    /// from the disk, whatever listing is kept ([`listed`]).
+    /// from the disk, whatever listing is kept ([`listed`]), but for
+    /// the names of the copies, read where they are kept ([`heard`]).
     fn listed_since(&self, since: i64) -> (Vec<String>, Option<io::Error>) {
         match self.read_since(since) {
             Ok((messages, read, fault)) => (self.taken_of(&messages, read.since(since)), fault),
@@ -1907,7 +1814,9 @@ impl Folders {
         // `since`'s day holds none that new.
         let earliest = day_of(since).unwrap_or_default();
         let messages = (self.folder("messages")).map_err(|error| fault_of("messages", &error))?;
-        let names = listed_or(messages.names(), "messages", &mut fault);
+        // Of the copies no file stands under, only those sent since.
+        let late = |name: &str| heard::sent_late(name, since);
+        let names = listed_or(messages.names_where(late), "messages", &mut fault);
         // A closed folder reads a message at the top or in its own
         // day's folder alone, so a file laid in another day's is none.
         let closed = messages.closed();
@@ -1933,22 +1842,6 @@ impl Folders {
         }
         read.top = records(names);
         Ok((messages, read, fault))
-    }
-
-    /// Those of `ids`, listed in `messages`, that are taken as
-    /// messages, in the order of their ids. Where the folder is
-    /// closed its listing holds each copy kept, whatever became of
-    /// its file, and a file refused is left out, as is one an end
-    /// from before wrote since the stricter close that isn't taken
-    /// as it is judged here: judged at each ask, of a listing kept
-    /// as of one read from the disk.
-    fn taken_of(&self, messages: &Folder, ids: Vec<String>) -> Vec<String> {
-        if !messages.closed() {
-            return ids;
-        }
-        let ids = ids.into_iter().collect();
-        let taken = self.unloose(messages, self.unrefused(messages, ids));
-        taken.into_iter().collect()
     }
 
     /// Whether this store's watch stands, so that it is told of each
@@ -2025,16 +1918,7 @@ impl Store for Folders {
     }
 
     fn message(&self, id: &str) -> Option<Value> {
-        let file = format!("{}.json", safe(id).ok()?);
-        let messages = self.folder("messages").ok()?;
-        if messages.closed() {
-            return self.taken(&messages, id, &file);
-        }
-        // A copy kept while the folder was closed goes before a file
-        // that may have been laid over its message then.
-        (self.lingering(&file))
-            .or_else(|| read_in(&messages, &file))
-            .or_else(|| read_in(&moved(&messages, id)?, &file))
+        self.message_asked(id)
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
@@ -2493,21 +2377,21 @@ impl Store for Folders {
         fields.remove(UNREACHABLE_SEEN);
         fields.remove(UNREACHABLE_SEEN_FOR);
         fields.insert(MACHINE.to_owned(), Value::String(machine.to_owned()));
-        // A stamp alone is kept unwritten and vouched for by the file's
-        // time, as a link does for one it carried; one that can't be
-        // is written. So is each where this store isn't the node's
-        // that reads the folder, and each in a closed folder,
-        // where a write also makes the copy this account reads and
-        // lays the file again under it.
+        // A word that moves no more than may stand behind in the file
+        // is kept unwritten and vouched for by the file's time, as a
+        // link does for one it carried ([`lagged`]); one that can't
+        // be is written. So is each where this store isn't the node's
+        // that reads the folder, and each in a closed folder, where a
+        // write also makes the copy this account reads and lays the
+        // file again under it.
         let keeps = !self.each && !presence.closed();
-        let at = body.get("at").filter(|_| keeps).cloned();
-        let saying = self.saying(&file, at.map(|at| (machine.to_owned(), at)));
+        let kept = kept.filter(|_| keeps);
+        let lacks = kept.and_then(|kept| self.lacks(&file, machine, &kept, &body));
+        let said = keeps.then(|| lagged::Said::of(machine, &body, lacks));
+        let saying = self.saying(&file, said.flatten());
         // Ahead of the write, so whoever its watch wakes reads both.
         self.stuck.say_far(session, machine, stuck);
-        if keeps
-            && kept.is_some_and(|kept| ticked(&kept, &body))
-            && presence.touch(&file, SystemTime::now()).is_ok()
-        {
+        if lacks.is_some() && self.retimes(&presence, &file, SystemTime::now()).is_ok() {
             self.says(&file, saying, true);
             self.wrote(&file);
             // No write follows for the watch to tell of.
@@ -2586,12 +2470,7 @@ impl Store for Folders {
     }
 
     fn keep_presence(&self, session: &str, machine: &str) -> io::Result<()> {
-        let Some((presence, file)) = self.carried(session, machine)? else {
-            return Ok(());
-        };
-        let touched = presence.touch(&file, SystemTime::now());
-        self.wrote(&file);
-        touched
+        self.keeps(session, machine)
     }
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
@@ -3193,32 +3072,24 @@ impl Folders {
             self.leases(),
             PathBuf::clone(&self.claims),
         ];
-        // With the copies' folder, last, where presence opens closed.
-        let heard = self.copies_to_hear();
-        let new = (folders.iter().chain(&heard))
-            .map(|folder| (folder.clone(), RecursiveMode::NonRecursive))
-            .collect::<Vec<_>>();
-        let answers = crate::watching::watch_all(&mut watcher, &[], &new);
-        let heard = answers.get(folders.len()) == Some(&true);
-        if let Some(at) = answers.iter().take(folders.len()).position(|took| !took) {
-            return Err(io::Error::other(format!(
-                "{} can't be watched",
-                folders[at].display()
-            )));
-        }
+        // With each copies' folder, where its own opens closed.
+        let [heard, named] = self.watches(&mut watcher, &folders)?;
         // Only now does a reading stand to be kept: this watch tells it
         // of every change to presence the node doesn't make itself,
-        // and of each to its copies where their folder took the watch.
-        let copies = heard.then(|| self.reading.watch_copies());
-        let watch = (self.reading.watch(), copies, self.leased.watch());
+        // and of each to its copies where their folder took the watch,
+        // as it tells the names kept of the messages' copies of theirs.
+        let copies = heard.map(|_| self.reading.watch_copies());
+        let named = named.map(|folder| self.listing.copies().hear(folder));
+        let watch = (self.reading.watch(), copies, named, self.leased.watch());
         // In this order, as a tuple drops: the watch stops standing
         // before its watcher goes, so nothing it would see is missed.
         Ok(Box::new((watch, watcher, ends)))
     }
 }
 
-/// Brings the `listing` kept of `messages`, the folder's top, up to
-/// `event` ([`listed`]), before any link is told of it: a record
+/// Brings the `listing` kept of `messages`, the folder's top, and
+/// the names kept of its copies ([`heard::hears`]) up to `event`
+/// ([`listed`]), before any link is told of it: a record
 /// there that is a plain file, looked at without following it, is
 /// added, so what is kept names it as a listing would. Anything
 /// else that may change what a listing reads drops what is kept,
@@ -3230,6 +3101,7 @@ impl Folders {
 /// writes it. A record that is no plain file, or can't be looked
 /// at, is left for the next listing from the disk to judge.
 fn lists(listing: &listed::Listing, messages: &Path, event: &notify::Result<notify::Event>) {
+    heard::hears(listing.copies(), event);
     let event = match event {
         Ok(event) if !event.need_rescan() => event,
         _ => return listing.drop_kept(),
@@ -3539,50 +3411,6 @@ fn write_in(folder: &Folder, name: &str, body: &Value) -> io::Result<()> {
     folder.write_whole(name, &bytes)
 }
 
-/// How long a far session's `at` may stand unwritten in its file while
-/// nothing else it says moves, in milliseconds. What reads this store
-/// while it runs reads the `at` last said all the same
-/// ([`Folders::said_over`]), so only a store whose process is the
-/// folder's reader keeps one unwritten: the node's own, never a
-/// dialled link's or a command's ([`Folders::writing_each`]). The
-/// file itself is read by the node's next run, until each machine
-/// says its sessions again, and by this machine's sessions, whose
-/// harness takes a starting session's last presence as its own
-/// restart, and keeps its address, within ten minutes of that
-/// presence's `at`: five leaves that reading half its room where the
-/// file is one kept here of the session elsewhere.
-const TICKS_FOR: i64 = 5 * 60 * 1000;
-
-/// The time `at`, a presence's stamp, says, where it reads as one.
-fn time_of(at: Option<&Value>) -> Option<jiff::Timestamp> {
-    at.and_then(Value::as_str)?.parse().ok()
-}
-
-/// Whether `said`, a far session's presence as it would be written,
-/// moves no more of `kept`, what its file holds, than its stamp: the
-/// same in every other word, with the same `at` or one no earlier than
-/// the file's and under [`TICKS_FOR`] after it. Where they differ and
-/// either reads as no time it is more, and is written. Of 992
-/// presences one machine's node wrote in a minute on 8 December, 464
-/// were the size they had been, as one whose stamp alone moved is.
-fn ticked(kept: &Value, said: &Value) -> bool {
-    let (Some(kept), Some(said)) = (kept.as_object(), said.as_object()) else {
-        return false;
-    };
-    let (was, now) = (kept.get("at"), said.get("at"));
-    let on = |was: jiff::Timestamp, now: jiff::Timestamp| {
-        now.as_millisecond().saturating_sub(was.as_millisecond())
-    };
-    let stamped = was == now
-        || matches!(
-            (time_of(was), time_of(now)),
-            (Some(was), Some(now)) if now >= was && on(was, now) < TICKS_FOR
-        );
-    stamped
-        && kept.len() == said.len()
-        && (said.iter()).all(|(word, says)| word == "at" || kept.get(word) == Some(says))
-}
-
 /// The most a presence another end says may be, as written, in bytes:
 /// a mebibyte, where one is a few kilobytes. It is far under what a
 /// file of the mesh's is read to, 8 MiB, so nothing the node writes
@@ -3647,15 +3475,6 @@ fn read_of(kept: &BTreeMap<String, Kept>) -> Vec<(Arc<Value>, Option<Arc<Facts>>
     kept.values()
         .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
         .collect()
-}
-
-/// A word of a far presence under way: the machine and `at` held of
-/// it `before`, those it says `now`, and whether its `at` is the
-/// `later` ([`Folders::saying`]).
-struct Saying {
-    before: Option<(String, Value)>,
-    now: Option<(String, Value)>,
-    later: bool,
 }
 
 /// Now, in milliseconds since the epoch.
@@ -4102,10 +3921,15 @@ fn stat(pid: i32) -> Option<Stat> {
 
 #[cfg(test)]
 mod tests {
+    use notify::RecursiveMode;
     use serde_json::json;
 
     use super::*;
 
+    mod asked;
+    #[cfg(target_os = "linux")]
+    mod copied;
+    pub(super) mod lagged;
     mod moved;
 
     /// How long a test waits for the system to tell of a change.
@@ -7933,31 +7757,31 @@ mod tests {
     // A far session's presence said again with its `at` alone moved is
     // vouched for by its file's time and not written: of 992 presences
     // one machine's node wrote in a minute on 8 December, 464 were the
-    // size they had been, as one whose stamp alone moved is. Anything
-    // else that moved is written whole, a word no longer said among
-    // it, as is an `at` five minutes on from the one written, one that
-    // went back, one that reads as no time, and one whose file can't
-    // be touched.
+    // size they had been, as one whose stamp alone moved is. A word a
+    // peer acts on that moved is written whole, one no longer said
+    // among them, as is an `at` five minutes on from the one written,
+    // one that went back, one that reads as no time, and one whose
+    // file can't be touched.
     #[test]
     fn a_far_presence_whose_stamp_alone_moved_is_vouched_for_unwritten() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let (_dir, store) = store();
-        let put = |at: &str, step: Option<&str>| {
+        let put = |at: &str, quest: Option<&str>| {
             let mut says = json!({"session": "there", "at": at});
-            if let Some(step) = step {
-                says["step"] = json!(step);
+            if let Some(quest) = quest {
+                says["quest"] = json!(quest);
             }
             store
                 .put_presence("there", "kestrel", &says)
                 .expect("its machine's word of it is kept");
         };
         let file = store.presence().join("there.json");
-        // The file as it stands: which it is, and its `at` and `step`.
+        // The file as it stands: which it is, and its `at` and `quest`.
         let written = || {
             let body = fs::read(&file).expect("its file is there");
             let body: Value = serde_json::from_slice(&body).expect("a presence");
             let which = fs::metadata(&file).expect("its file is there").ino();
-            (which, body["at"].clone(), body["step"].clone())
+            (which, body["at"].clone(), body["quest"].clone())
         };
         put("2026-12-08T11:00:00Z", Some("a"));
         let first = written();

@@ -45,6 +45,7 @@ import {
 	questWorkspace,
 } from "../../lib/core/internal/quest/workspace.ts";
 import { removeTreeOff } from "../../lib/internal/files/remove-tree.ts";
+import { isSealedStatus } from "../../lib/internal/quest/status.ts";
 import {
 	btrfsFolders,
 	makeWorkspace,
@@ -78,7 +79,9 @@ const JITI_FOLDER = "jiti";
  * low load, and about 25 s at CPU pressure 47%, on 30 October, when 35
  * quests' copies held 1,064 MB beside the shared 777 MB. A quest's own
  * copy is moved aside at once and removed in the background. A quest
- * whose cache can't be shared keeps its own, which jiti makes.
+ * whose cache can't be shared keeps its own, which jiti makes. The
+ * shared one is kept bounded by a pass of its own
+ * (lib/internal/fence/temp-code-aging.ts).
  */
 function shareJitiCache(tmp: string, shared: string): void {
 	const link = path.join(tmp, JITI_FOLDER);
@@ -286,6 +289,44 @@ export function questCommandEnvironment(
 				}
 			: {}),
 	};
+}
+
+/** The hypha a session has loaded, as far as its commands are told of it. */
+interface LoadedQuest {
+	readonly questId: string | null;
+	/** Its status as the session last read it; `concluded` or `retired` once ended. */
+	readonly questStatus?: string | null;
+}
+
+/**
+ * What the session's loaded hypha gives its commands as it stands: all
+ * of {@link questCommandEnvironment} while it lives, and its id alone
+ * once it has ended, laying it no scratch, temporary folder or link.
+ *
+ * A session runs on after it ends its own hypha, and its next command
+ * made the scratch and the temporary folder again, empty, seconds after
+ * the end had taken them. Its node asks for them to go once, as the
+ * hypha ends, so what was made after stood for good. Such a command's
+ * temporary files go where pi's own do.
+ */
+export function loadedQuestEnvironment(
+	loaded: LoadedQuest,
+	workspaceRoot: string,
+	linkRoot: string = shortLinkRoot(),
+	cacheRoot?: string,
+	tempsRoot?: string,
+): Record<string, string> | undefined {
+	const { questId } = loaded;
+	if (questId && isSealedStatus(loaded.questStatus ?? undefined)) {
+		return { [QUEST_ENV]: questId };
+	}
+	return questCommandEnvironment(
+		workspaceRoot,
+		questId,
+		linkRoot,
+		cacheRoot,
+		tempsRoot,
+	);
 }
 
 /**

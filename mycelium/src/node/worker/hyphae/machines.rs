@@ -363,7 +363,7 @@ pub(in super::super) struct Unanswered {
 
 impl Unanswered {
     /// No machine beside asked, nor passed over.
-    const NONE: Self = Self {
+    pub(super) const NONE: Self = Self {
         asked: 0,
         again: 0,
         unasked: 0,
@@ -594,7 +594,8 @@ fn lenders(
 
 /// The answer `machine` gave for `quest` in `said`, taken only as
 /// that quest's own, the one a tag names among them
-/// ([`tagged::names`]); else why it is none.
+/// ([`tagged::names`]) and the one whose record names the document
+/// it was asked by ([`tagged::id_answered`]); else why it is none.
 fn answered(
     machine: &str,
     quest: &str,
@@ -609,7 +610,9 @@ fn answered(
     // reader of the kind knows the record by.
     let key = answer.record.get("key").and_then(|key| key.as_str());
     let id = key.and_then(|key| key.strip_prefix(KIND)?.strip_prefix(':'));
-    if !id.is_some_and(|id| tagged::names(quest, id)) {
+    let by_document =
+        tagged::is_document(quest) && tagged::id_answered(quest, &answer.record).is_some();
+    if !id.is_some_and(|id| by_document || tagged::names(quest, id)) {
         return Err(format!("{machine} answered another hypha than was asked"));
     }
     Ok((machine.to_owned(), answer))

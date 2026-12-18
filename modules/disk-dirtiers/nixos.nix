@@ -18,6 +18,19 @@
 # read, and it ends by itself. While it isn't running, nothing is traced.
 # A count that fails leaves the file of the last that didn't, which says
 # when it was laid, so its reader tells an old count by that.
+#
+# No task's write dirties a block of a filesystem's index, though, and on
+# Btrfs that is most of the wear: on 18 December 2026 a laptop a week up had
+# 2.83 TB of 3.81 TB charged to the root cgroup itself, 74%, nearly all of
+# it the index's blocks, each copied before it is changed and written
+# twice. So a second tracer (index.bt) counts for the
+# same three minutes who made each block be copied: by tree, and by the
+# cgroup and command whose work it was, with the syncs and landed data that
+# cause it. It reads numbers the kernel keeps and, of a file synced, the
+# number of the folder it is in, which says whose writing asked for the
+# sync; no name, argument or content, as the first reads none. A kernel
+# that lacks one of its probes costs the file only that probe's counts, one
+# it can't trace at all only the index's, and the journal says which.
 { lib, pkgs, ... }:
 let
   # What the unit runs, as root (dirtiers-as-root.sh).
@@ -42,6 +55,7 @@ in
     startLimitBurst = 6;
     environment = {
       DIRTIED = "${./dirtied.bt}";
+      INDEX = "${./index.bt}";
       LAY = lib.getExe lay;
       # Three minutes: long enough that a build's or a session's bursts
       # show, and a twentieth of the hour.
@@ -61,8 +75,8 @@ in
       # neither a network nor anyone's home.
       PrivateNetwork = true;
       ProtectHome = true;
-      # The tracer and the walks of a cgroup tree as deep and as long of
-      # name as its accounts care to make it, held to what one count needs.
+      # The two tracers and the walks of a cgroup tree as deep and as long
+      # of name as its accounts care to make it, held to what one count needs.
       MemoryMax = "2G";
     };
   };

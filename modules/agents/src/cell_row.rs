@@ -25,6 +25,7 @@ use crate::row::{self, Place, Row};
 use crate::session::{self, Session};
 use crate::spoken::Spoken;
 use crate::standing::{self, Standing, Stands, Stuck};
+use crate::wants::relayed;
 
 /// Every act a cell's row may offer, in the order every kind keeps: its
 /// ask, then what leaves it as it is, what marks it, what holds it, and
@@ -385,10 +386,15 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 /// What a cell spent today, for its row's side to end with: how much,
 /// and spend-watch's own figure as the cell's page says its Today, at
 /// the lowest keep, so the money is the first to give way on a narrow
-/// row and how it stands the last. A row has no place kept for money:
-/// it says an amount only where its page's Today says one, read by the
-/// one function (`cell_spend.rs`), and ends with nothing wherever
-/// that says none, unread or nothing at all, and of a cell that ended.
+/// row and how it stands the last. Where the watch says nothing of the
+/// cell, as of one on a machine whose logs it isn't brought, that is
+/// the floor its own harness counts of its own calls, "about $6.42+",
+/// as its page's Today says it, which the costliest lens orders among
+/// the watch's figures by what it is a floor of. A row has no place
+/// kept for money: it says an amount only where its page's Today says
+/// one, read by the one function (`cell_spend.rs`'s `today`), and ends
+/// with nothing wherever that says none, unread or nothing at all, and
+/// of a cell that ended.
 /// A session only the day's book names is said with no amount to order
 /// by, so the costliest lens lists it after every cell with one, and
 /// ahead of those of whom nothing is read. The cell's drawer says its
@@ -401,7 +407,9 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     let spend = inputs.spend.as_ref();
     let short = cell_spend::short(spend, cell.session, realm.now_ms, "today");
     let who = cell_spend::Who::of(cell.session);
-    let (said, dollars) = cell_spend::amount(spend, inputs.sharing, who, short)?;
+    let own = cell_spend::Harness::of(cell.session, realm.now_ms);
+    let quiet = || realm.quiet(cell.session.id());
+    let (said, dollars) = cell_spend::today(spend, inputs.sharing, (who, short), own, quiet)?;
     Some((dollars, json!({"said": said, "keep": 1})))
 }
 
@@ -443,12 +451,18 @@ fn act(id: &str, old: &Row, address: &str, starred: bool) -> Value {
 /// the favourites always, so it has no star to give or take; and one
 /// ended is only read. One standing at the top is there to be spoken
 /// to, so its Talk comes ahead of its Go To and Return on it talks
-/// (B3QV1X's ruling, 2026-12-14).
+/// (B3QV1X's ruling, 2026-12-14). One this machine only hears of
+/// (wants/relayed.rs) is offered no Answer and no Park, as its session's
+/// row offers no act that steers it (`standing::acts_afar`): its
+/// Answer opened a field for words the node passes on to nobody, and
+/// what it asks is picked from on its row in For You.
 fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
     let address = cell.session.address();
+    let afar = relayed::on(cell.session.presence()).is_some();
     let offered = |id: &str| match (cell.stands, id) {
         (Standing::Ended, _) => matches!(id, "details" | "more"),
         (Standing::Unreachable, _) if REACH.contains(&id) => false,
+        (_, "answer" | "park") if afar => false,
         (_, "favourite") => cell.session.at_top().is_none(),
         // Offered only where it would park now and nothing in sight
         // refuses it: one busy parks only once its turn ends, one

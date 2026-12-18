@@ -65,13 +65,9 @@ to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session this node holds only as a relayed stub (`Presence`, see
 The Store) is listed too once its stub says `wants` or `looks`,
-and never before. Known wrong: no node as built lists one. The
-listing, the word a watch is given of such a row, and the passing
-on of a pick for one are switched off together, and stand so until
-a desk gives a row's choices back. It is listed as a session of
-the machine its `relayedFrom` names, never `here`, under the first
-name it lists that is an address or, where none is, its id. Its
-row says its
+and never before. It is listed as a session of the machine its
+`relayedFrom` names, never `here`, under the first name it lists
+that is an address or, where none is, its id. Its row says its
 `title`; its `state`, which is `unreachable` once the stub is
 marked out of reach, `ended` where it lives no more or says it
 parked, `busy` where it says so and `idle` otherwise; its
@@ -97,7 +93,9 @@ as its `attach` the words that open the session from a terminal
 here: `mycelium --realm REALM attach --on MACHINE ID --`, then the
 words this node's link says run a command on the machine whose
 node told the stub, asking it `mycelium --realm REALM attach --on
-MACHINE ID --through-here` ([A Held
+MACHINE ID`, as a link key pinned there reads it, where those
+words run SSH, and with `--through-here` after it where they run a
+provider's program ([A Held
 Session](../a-held-session.md#a-held-session)). It says no `attach`
 while no link of this node's reaches that machine, or where
 MACHINE is shaped as no machine's name, and neither where `joins`
@@ -683,7 +681,9 @@ leave out.
 A list read on a machine linked as a worker is thinner than the one
 its maker reads, and nothing on it says so. Such a machine is told
 most sessions of another machine as a stub (A Link), which holds no
-`mission`; it is told no `usage` of a session of the machine that
+`mission` where a node from before this cut it, where its quest is
+kept home or where it was passed on of a third machine's session; it
+is told no `usage` of a session of the machine that
 made it, stub or whole; and no link carries `made_by` or `asked_by`,
 which each node says of its own book of starts alone. So there a cell
 that says none of the four may have one all the same, and a reader
@@ -1428,6 +1428,65 @@ crate keeps them in `src/wire/uses.rs` alone, and a reader that
 matches them keeps a check that holds its copy to that file. A
 worker socket takes no such line, and no command asks it.
 
+A window is joined back by `{"JoinBack": {"machine", "held",
+"token"}}`, asked of a node at its own socket by a window on its
+machine that waits by `token` (`<token>.back`, A Held Session), for the
+session held as `held` on `machine`. A machine whose link another
+machine dialled dials nothing itself, so its node asks `machine`
+once over the link that reaches it (`JoinBack`, A Link), waiting
+thirty seconds, and answers `{"JoiningBack": {"from"}}`, `from` the
+machine it asked and never a word that machine said: the window
+takes the stream of that machine alone. The stream types into a
+session on another machine, so the node asks only for the person or
+an agent shown unfenced. It refuses, each in words that end on a way
+that works: words shaped as none of a machine's name, a hold's id
+and a token; its own machine, `<machine> is this machine, which joins
+what it holds itself`; a machine this node dials itself, `<machine>
+is dialled by this machine's own node`, which the window joins by the
+words `mycelium sessions` gives and is told nothing of; and one no
+link reaches. What the machine asked refuses is passed on as it
+said it, and `<machine>'s link here is too old to carry an ask to
+join a window back` and `<machine>'s mycelium is too old to join a
+window back` are this node's own word of a build from before this.
+A window joined so asks again when its stream ends, waiting between
+two asks as a join does between two tries: a second, twice as long
+after that each time up to thirty, each wait drawn from its half up,
+and a second again after a stream that held. It closes once the answer
+says
+`reads no session held as`, straight after the answering machine's
+name, after five streams in a row that ended as they began, or after
+ten minutes with nothing joined. The crate keeps these words in
+`src/wire/join_back.rs` alone. `mycelium attach --on MACHINE ID
+--joined-back` asks it first and joins as it does without that
+word where the node has it joined back by none; no other join
+asks it. The word is a row's, for a session on a machine that
+dialled this one's link: a node says it in the `attach` of a
+session held on a machine it keeps no link to in its own process
+(`attach`, The Socket).
+
+The same line with `from` said, the name of the machine the window
+waits on, is what the end of a link this node dialled hands it for a
+window at the link's far end (`JoinBack`, A Link). That end runs in
+the node's own process, so the node takes `from` of no other
+process: `<here> joins a window back only at the ask of a link it
+dialled, and a process at its socket asked`. It
+starts a stream only of a session it reads as held as `held` on
+`machine`, else `<here> reads no session held as <held> on <machine>
+now`, and only over a way it keeps whose far end a key proved under
+the window's machine's name, over SSH: a provider's program
+proves no name, so it carries no window's end. The stream is two
+commands the node starts with the output of each the other's input,
+through pipes it reads nothing of: on the window's machine, by this
+machine's link key, `mycelium attach --back <token>`; and beside the
+holder `mycelium attach --piped <held>`, here or on a machine this
+node dials. Its dial of the window's machine waits its turn among
+the node's dials, as a link's does (Retries). It answers
+`{"JoiningBack": {"from"}}` with its own name
+once both have started, carries thirty-two such streams at once and
+refuses one more, waits a minute for one command to go after the
+other has and stops it, and says in its log how long each
+lasted and what the window's way said as it ended.
+
 A machine's own sessions are asked of a node at its own socket by
 `{"SessionsOn": {"machine"}}` and answered `{"SessionsOn":
 [session]}`, 512 at most, or `{"SessionsOn": "older"}` where a
@@ -1800,9 +1859,19 @@ A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
 nothing while nothing changes; and no sooner than a second after its
 last send, so a reader too slow for it is sent the latest rather than a
-backlog. Every watch of a kind shares one reading of its records each
-second, so while they change steadily a change may reach a watch up to
-two seconds after it was made; a lone change still goes within a second.
+backlog. Every watch of a kind shares one reading of its records, made
+no sooner after the reading before it than a second or 1,500 times the
+processor time the middle one of the kind's last three readings took,
+whichever is longer, and four seconds at the most; a kind a watcher
+waits on before it acts, as an end of a link waits on `leaves` before
+it sends a line, rests a second and no longer, whatever its readings
+take. Once its kind's rest is over, a watch asks at the moment the
+daemon's watches next ask, a second later at the most. So while a kind
+changes steadily a change may reach a watch up to two seconds after it
+was made, or up to a second longer than its kind rests where that is
+longer, five seconds at the most; a lone change goes within a second
+once the kind's rest is over. A watch's first answer is its kind's
+newest reading, which may be as old as the kind rests.
 A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
@@ -1948,9 +2017,15 @@ machine `to`. An asker whose control group names no agents' unit is
 answered as if `why` were unsaid: the person's own login is carried for,
 and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
-both named in `agent-rooms` and neither is this machine; anything
+both named in `agent-rooms` and neither is this machine, or where
+the machine the quest's sessions run on names this node under
+`emptied_by` in its own record, measured inside 90 s (The Socket),
+and `to` is another machine than it and than this one; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. One thing else is carried: where the
+log says which of those failed. Asked of a machine that names this
+node, nothing is read here of what `to` was given: that machine
+carries only where its maker said `to` was given the quest. One
+thing else is carried: where the
 asker's unit is the one this machine declares as `leaves_by` (The
 Socket), the quest's sessions run on this machine and `to` is named
 in `agent-rooms`, this node tells the quest's one session and
@@ -2067,12 +2142,19 @@ again: the process had gone, or the node's own read failed, which
 its log says with the error as the connection is taken up, once an
 hour for each socket and error with how many more went unsaid; a
 node still short of files reads the next no better. A process's
-name fails no such read, whatever bytes it holds. Where the node
-reads no start, as on a Mac, the number is taken at its word. Where
+name fails no such read, whatever bytes it holds. A Mac's kernel
+tells no start of a process. There the node reads the number the
+kernel gave that process alone, as it takes the connection up and
+again once the asker is judged, and holds the asker to it as to a
+start. The process keeps that number through each program it takes
+up, and no other bears it while the machine runs. Where a kernel
+tells neither, the process's number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed
-by no session, is answered there as the person is, as its `carry`
-is; and a listing that told nothing refuses the person's own login
+by no session, is told from the person's only by the job it runs
+in (The Socket), and is answered as the person is where the kernel
+tells no job of the node's own process, as its `carry` is; and a
+listing that told nothing refuses the person's own login
 too, as of a `carry`, the refusal saying so and that asking again
 mends it where the listing that failed is the one read for a
 session's claim. `sessions` names 1 to 64 of them, each once, as
@@ -2151,8 +2233,10 @@ connection up, as the person's own `recall`'s must, and one that
 can't be is refused before any reader is run: in that recall's words
 for it, or, where no person works and it couldn't be as the asker
 was judged, in the one line above, since such a one speaks for no
-link there. Where the node reads no start, as on a Mac, and a person
-works, the number is taken at its word, as for that recall.
+link there. On a Mac the kernel's own number for the process stands
+in a start's place, as for that recall; where the node reads
+neither and a person works, the process's number is taken at its
+word.
 It is answered
 `{"Recalled": {"recalled", "unread", "unread_why"}}` by this machine's
 reader alone, in the shape and

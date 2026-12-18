@@ -57,6 +57,7 @@ let
   gateReads = [
     "scripts"
     "nix/counts.sh"
+    "nix/pages.sh"
   ];
   gateSource = pkgs.lib.fileset.toSource {
     root = tree;
@@ -111,7 +112,8 @@ let
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
         scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh \
         scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh \
-        scripts/writers-gate-stands-test.sh
+        scripts/writers-gate-stands-test.sh scripts/writers-gate-left.sh \
+        scripts/writers-gate-left-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -131,6 +133,7 @@ let
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-left-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
@@ -148,6 +151,7 @@ let
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-left-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
       bash scripts/head-keeps-counts-test.sh scripts/head-keeps-counts.sh nix/counts.sh
@@ -159,6 +163,7 @@ let
       done
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/writers-gate-left-test.sh scripts/writers-gate.sh
       if ! wait "$under_a_folder"; then
         echo "asked of a crate that lies under a folder of a larger repository, a suite failed:"
         cat "$TMPDIR/under-a-folder"
@@ -272,14 +277,22 @@ let
 
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
-    # only an agent's through nix-offload (cargo-for-agents-test.sh says each
-    # case).
+    # only an agent's through nix-offload, and sheds a build folder's stale
+    # incremental sessions after it, and passes a stop on to it
+    # (cargo-for-agents-test.sh says each case). On Linux the cases hold a
+    # session's lock with flock, as rustc does.
     agents-cargo-goes-through-nix-offload =
       let
         cargo = pkgs.writeShellScriptBin "cargo" ''printf '%s\n' cargo "$@"'';
         shim = pkgs.callPackage ./cargo-for-agents.nix { inherit cargo; };
       in
-      pkgs.runCommand "agents-cargo-goes-through-nix-offload" { nativeBuildInputs = [ pkgs.shellcheck ]; }
+      pkgs.runCommand "agents-cargo-goes-through-nix-offload"
+        {
+          nativeBuildInputs = [
+            pkgs.shellcheck
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.util-linux;
+        }
         ''
           shellcheck --enable=all ${./cargo-for-agents.sh} ${./cargo-for-agents-test.sh}
           bash ${./cargo-for-agents-test.sh} ${pkgs.lib.getExe shim} ${pkgs.lib.getExe cargo}
@@ -572,7 +585,7 @@ let
     # What the gate's scripts are asked of the whole tree, apart from
     # `merge-gate-holds` so that check is built from the cut source alone
     # and this one, which any change builds again, takes seconds. Two
-    # things. Every file under scripts, and nix/counts.sh, is in the cut,
+    # things. Every file under scripts, nix/counts.sh and nix/pages.sh is in the cut,
     # whatever `gateReads` has come to say, or a script the suites never
     # saw would pass as read. And the tree's own Rust is asked of
     # the red-first check's reader, under the host's awk and the
@@ -585,7 +598,7 @@ let
     # reader never saw would pass as read.
     merge-gate-fits-the-tree = inTree "merge-gate-fits-the-tree" [ pkgs.git ] ''
       ${inUtf8}
-      unread=$(find scripts nix/counts.sh \( -type f -o -type l \) |
+      unread=$(find scripts nix/counts.sh nix/pages.sh \( -type f -o -type l \) |
         while IFS= read -r file; do
           [[ -e ${gateSource}/$file ]] || echo "$file"
         done)
@@ -645,14 +658,14 @@ let
 
     # Long files, crowded folders and lints turned off only fall: each one
     # there before the rule waits in a list beside nix/counts.sh, which only
-    # shrinks, and merge-gate.sh runs main's copy of it over each head.
-    # The cases run under gawk and again under the one true awk, a Mac's
-    # own, since the gate runs the counts with whatever awk its host has;
-    # that awk is checked to answer first, so a broken link can't leave
-    # gawk to run them again.
+    # shrinks, and merge-gate.sh runs main's copy of it over each head, with main's nix/pages.sh,
+    # by which it holds the pages' time words and long lines to main's sums. The cases, the
+    # pages' reader's among them, run under gawk and again under the one true awk, a Mac's own,
+    # since the gate runs the counts with whatever awk its host has; that awk is checked to
+    # answer first, so a broken link can't leave gawk to run them again.
     counts-only-fall = inTree "counts-only-fall" [ pkgs.shellcheck pkgs.git ] ''
       ${inUtf8}
-      shellcheck --enable=all nix/counts.sh nix/counts-test.sh
+      shellcheck --enable=all --external-sources nix/counts*.sh nix/pages*.sh
       bash nix/counts.sh
       bash nix/counts-test.sh nix/counts.sh
       mkdir "$TMPDIR/bwk"

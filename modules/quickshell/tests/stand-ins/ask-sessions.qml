@@ -21,4 +21,8 @@ Singleton {
     function talk(address, words) {
         return true;
     }
+    // None of these lives on another machine (Sessions.qml's livesOn).
+    function livesOn(address) {
+        return "";
+    }
 }

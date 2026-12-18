@@ -1,16 +1,18 @@
 /**
  * A hypha another machine of the realm keeps, read on a machine that
  * names no worker socket: what `show` asks its node's own socket, what
- * the verbs that only read say of one, and that no verb that writes
- * asks a node at all.
+ * the verbs that only read say of one, `sessions` from the mesh's
+ * cells (verbs/far/cells.test.ts has each case), and that of the verbs that
+ * write only a close asks a node, to say where the hypha is kept.
  */
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
@@ -170,12 +172,28 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		);
 	});
 
-	it("says its node's words where no machine it asked holds the hypha", async () => {
+	it("shows a hypha asked for by its other id, which the machine that keeps it doesn't know it by", async () => {
+		const { asked, run } = await machine();
+		const renamed = "HYPH-20261122-1OGSE7";
+
+		const shown = succeeded(await run({ action: "show", id: renamed }));
+
+		expect(asked).toEqual([
+			{ Hypha: { quest: renamed, document: "README.md" } },
+			{ Hypha: { quest: QUEST, document: "README.md" } },
+		]);
+		expect(shown.message).toContain(`${QUEST}: Keep Every Cell Moving`);
+	});
+
+	it("says its node's words where no machine it asked holds the hypha by either of its ids", async () => {
 		const { asked, run } = await machine();
 
 		const answer = refused(await run({ action: "show", id: OTHER }));
 
-		expect(asked).toEqual([{ Hypha: { quest: OTHER, document: "README.md" } }]);
+		expect(asked).toEqual([
+			{ Hypha: { quest: OTHER, document: "README.md" } },
+			{ Hypha: { quest: "HYPH-20261101-ZZZZZZ", document: "README.md" } },
+		]);
 		expect(answer.guidance).toBe(
 			`⊘ This machine's files hold no ${OTHER}, and its node says: this node holds no such hypha`,
 		);
@@ -203,14 +221,42 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		);
 	});
 
-	it("refuses the sessions of such a hypha saying which machine keeps it and the call that reads it", async () => {
+	it("answers the sessions of such a hypha from the mesh, which shows no cell on it, saying which machine keeps it and the call that reads it", async () => {
 		const { asked, run } = await machine();
 
-		const answer = refused(await run({ action: "sessions", id: QUEST }));
+		const answer = succeeded(await run({ action: "sessions", id: QUEST }));
 
 		expect(asked).toEqual([{ Hypha: { quest: QUEST } }]);
-		expect(answer.guidance).toBe(
-			`⊘ ${QUEST} («Keep Every Cell Moving») is kept on osprey, and this machine's files hold no record of it, so its sessions aren't listed here. \`hypha show ${QUEST}\` reads its record and its README through this machine's node.`,
+		expect(answer.message).toBe(
+			`No cell the mesh shows says it extends ${QUEST} («Keep Every Cell Moving») now. It is kept on osprey, and this machine's files hold no record of it, so the sessions its README lists aren't read here. \`hypha show ${QUEST}\` reads its record and its README through this machine's node, and \`mesh_send\` to \`need\`, with what it is about, puts a need about its work to the network.`,
+		);
+	});
+
+	it("says the cell this machine's mesh shows extending such a hypha, by its address", async () => {
+		const { run } = await machine();
+		const presences = join(stateDir("mesh-workflow"), "presence");
+		mkdirSync(presences, { recursive: true });
+		writeFileSync(
+			join(presences, "session-on-osprey.json"),
+			JSON.stringify({
+				session: "session-on-osprey",
+				addresses: ["1OGSE7"],
+				groups: [],
+				quest: QUEST,
+				state: "parked",
+				busy: false,
+				machine: "osprey",
+				at: "2026-12-17T22:43:37.166Z",
+			}),
+		);
+
+		const answer = succeeded(await run({ action: "sessions", id: QUEST }));
+
+		expect(answer.message).toContain(
+			`${QUEST} («Keep Every Cell Moving») is kept on osprey, and this machine's files hold no record of it, so its sessions are said as the mesh shows them`,
+		);
+		expect(answer.message).toContain(
+			"- 1OGSE7, parked, on osprey, last heard 2026-12-17 22:43Z",
 		);
 	});
 
@@ -314,10 +360,10 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		const { asked, run } = await machine();
 		succeeded(await run({ action: "show", id: QUEST }));
 
-		const answer = refused(await run({ action: "sessions", id: "1OGSE7" }));
+		const answer = succeeded(await run({ action: "sessions", id: "1OGSE7" }));
 
 		expect(asked.at(-1)).toEqual({ Hypha: { quest: QUEST } });
-		expect(answer.guidance).toContain(`${QUEST} («Keep Every Cell Moving»)`);
+		expect(answer.message).toContain(`${QUEST} («Keep Every Cell Moving»)`);
 	});
 
 	it.each([
@@ -326,7 +372,6 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		["section", { action: "section", id: QUEST, title: "Summary", body: "x" }],
 		["retitle", { action: "retitle", id: QUEST, title: "Another" }],
 		["mission", { action: "mission", id: QUEST, note: "Mine.", until: "done" }],
-		["conclude", { action: "conclude", id: QUEST }],
 		["reparent", { action: "reparent", id: QUEST, leading: "null" }],
 	] as const)(
 		"asks its node nothing for %s, which writes",
@@ -338,6 +383,17 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 			expect(asked).toEqual([]);
 		},
 	);
+
+	it("asks its node of a close only where the hypha is kept, and says so", async () => {
+		const { asked, run } = await machine();
+
+		const answer = refused(await run({ action: "conclude", id: QUEST }));
+
+		expect(asked).toEqual([{ Hypha: { quest: QUEST } }]);
+		expect(answer.guidance).toContain(
+			`This machine's files hold no record of ${QUEST} («Keep Every Cell Moving»), which is kept on osprey, so nothing here closes it`,
+		);
+	});
 
 	/** What osprey's node answers of the hypha's `documents`, by name. */
 	const holding = (documents: Record<string, unknown>) => (ask: Asked) => ({
@@ -432,12 +488,12 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
 		const { run } = session();
 
-		const answer = refused(await run({ action: "sessions", id: QUEST }));
+		const answer = refused(await run({ action: "expand", id: QUEST }));
 
 		expect(asked).toEqual([{ Hyphae: { quest: QUEST } }]);
 		expect(own).toEqual([]);
 		expect(answer.guidance).toBe(
-			`⊘ ${QUEST} («Keep Every Cell Moving») is kept on osprey, and this room's files hold no record of it, so its sessions aren't listed here. \`hypha show ${QUEST}\` reads its record and its README through this room's node.`,
+			`⊘ ${QUEST} («Keep Every Cell Moving») is kept on osprey, and this room's files hold no record of it, so the hyphae under it aren't listed here. \`hypha show ${QUEST}\` reads its record and its README through this room's node.`,
 		);
 	});
 

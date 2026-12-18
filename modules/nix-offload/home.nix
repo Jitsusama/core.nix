@@ -552,7 +552,7 @@ in
       description = ''
         The mycelium machine `nix-offload ask` has gate this machine's
         commits, for a machine with no way to the builders of its own, such
-        as a Mac. It needs nothing else here: the quest is shared and the
+        as a Mac. It needs nothing else here: the hypha is shared and the
         gate started through mycelium, and the machine named answers with
         its own nix-offload.
       '';
@@ -586,6 +586,136 @@ in
         there runs as the account that asked, so set it only where every
         session is trusted with that account, never where a person's things
         rest.
+      '';
+    };
+
+    sendsAway = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            through = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+              description = ''
+                The program an agent's cargo is handed to while no lent builder
+                takes it (`run ORIGIN COMMIT FOLDER WORD...`): it runs the words,
+                the dev shell's cargo and what it was asked, in FOLDER of a
+                checkout of COMMIT fetched from ORIGIN on a machine elsewhere,
+                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back on
+                the stream they printed it to, says where the run went, and ends
+                as they did. Where they never ran it ends 75 if nothing took the
+                run and asking again may, 77 if it won't take the run as asked,
+                having said why, and 69 if it handed the run over and its end
+                never came home, each said apart to whoever asked. Those three
+                are its own to say, so for words that themselves ended 69, 75 or
+                77 it ends 1, saying the code they ended with. It's waited for 90
+                minutes at most, or the whole seconds `NIX_OFFLOAD_HANDED_LONGEST`
+                names, and then sent a termination; a hangup, an interrupt or a
+                termination sent to `nix-offload` is passed on to it as the signal
+                it was, since the run it started is its to stop. Told to stop
+                either way it has ten seconds to end and is then ended, the run
+                said as one that may still be going, as it is where the stop
+                itself ends the program. What it ends with once a stop was
+                passed on is said as its word on the stop, not the words' own
+                end. A caller that stops the whole group, as a terminal's
+                interrupt and pi's fence do, tells the program itself too: it
+                may hear one stop twice and must read the repeat as the same
+                stop, and such a caller may end both before the ten seconds
+                pass, with nothing said. A kill of `nix-offload` is never heard,
+                and leaves the program as it was. It's
+                handed only a commit a branch of the tree's origin holds, and
+                both are the tree's own word, read from its git folder: the
+                program holds the origin to a list of its own, and is handed it
+                with no password. Without one, what no lent builder takes is
+                refused.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[^\n]*";
+              default = "";
+              example = "start the work on a machine that builds for itself";
+              description = ''
+                What a refused run is told to do instead, which the machine names
+                since no code knows where else its work can run: a clause that
+                stands alone, said after what the run itself can put right.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      example = { };
+      description = ''
+        Set on a machine a person sits at, all of whose builds go elsewhere:
+        an agent's cargo that compiles, which a dev shell's cargo sends
+        through `nix-offload cargo`, then never runs on it. It goes to a lent
+        builder while one stands, else through the program named here, and is
+        otherwise refused, saying why, what puts it right and what `says`;
+        and `nix-offload there --here-when-idle` builds nothing here. Only
+        what a caller types still builds here, saying so: `there --here`, and
+        cargo with `NIX_OFFLOAD_CARGO=here`, for a build that must touch this
+        machine's hardware, which ends saying the processor seconds it took
+        and leaves a line in the state folder's
+        `nix-offload/typed-here.jsonl`. Null leaves the machine one that builds here what
+        no builder takes: on 18 December 2026 that was every agent's cargo on
+        a machine whose lender had been taken away, 495 processor seconds in
+        an hour beside the person's work. Never set beside `buildsItself`.
+      '';
+    };
+
+    holdsSessions = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            unless = lib.mkOption {
+              type = lib.types.listOf lib.types.path;
+              default = [ ];
+              example = [ "/run/kept-for-runs" ];
+              description = ''
+                Marks, each the path of a file whose being there says the
+                machine holds no session now, as whatever fills a machine with
+                sessions or keeps it for runs alone lays one: while any is there
+                the machine's runs are its own again. Name only paths the
+                sessions' account can see and can't write: a session that could
+                lay one would free the machine, and one it can't reach frees
+                nothing. None for a machine that always holds sessions.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[^\n]*";
+              default = "";
+              example = "push its commit and ask the machines kept for runs";
+              description = ''
+                What a run turned away is told to do instead, and a build not
+                made for the machine's load, which the machine names since no
+                code knows where else its runs go: a clause that stands alone,
+                said last. Empty tells it to push its commit and run it on a
+                machine that holds none.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      example = { };
+      description = ''
+        Set on a machine that holds sessions, each at work for a person, as
+        one in the cloud does though nobody sits at it: where it builds for
+        itself (`buildsItself`), `nix-offload there --changed` then evaluates
+        nothing there, whatever the run asks, and ends as a run nothing took,
+        saying that the machine holds sessions and what `says`, until a
+        mark `unless` names is there; and
+        `changed-checks --here` evaluates nothing there either. A pass kept
+        for the commit is still said again. A machine that sends its runs
+        away sends them as ever: there `--here` is refused all the same, and
+        a run no builder took is told what `says`. A build that would run
+        on the machine, asked `--here` or given it by `buildsItself`, runs
+        only while the load over the last minute is under half the
+        processors online, and otherwise builds nothing, ends 75 and is
+        told the load and what `says`. Null leaves the machine
+        one whose changed-checks runs evaluate beside whatever it holds, four
+        at once: on 18 December 2026 two of them took a machine holding 74
+        sessions to a load of 99.5, at 15.8 and 19.9 processors.
       '';
     };
 
@@ -633,6 +763,34 @@ in
       xdg.configFile."nix-offload/builds-itself".text = lib.optionalString (
         cfg.buildsItself != ""
       ) "${cfg.buildsItself}\n";
+    })
+    # Platform-free too, and JSON as `lending` is, since it holds a path
+    # beside words (offload/src/away.rs reads it).
+    (lib.mkIf (cfg.sendsAway != null) {
+      assertions = [
+        {
+          assertion = cfg.buildsItself == null;
+          message = "jitsusama.nix-offload.sendsAway is for a machine that builds none of an agent's work, so it can't be set beside jitsusama.nix-offload.buildsItself.";
+        }
+      ];
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/sends-away".text = builtins.toJSON {
+        through = if cfg.sendsAway.through == null then null else toString cfg.sendsAway.through;
+        inherit (cfg.sendsAway) says;
+      };
+    })
+    # Platform-free and JSON, as `sends-away` is (offload/src/changed/sessions.rs
+    # reads it).
+    (lib.mkIf (cfg.holdsSessions != null) {
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/holds-sessions".text =
+        let
+          inherit (cfg.holdsSessions) unless says;
+        in
+        builtins.toJSON {
+          unless = map toString unless;
+          inherit says;
+        };
     })
     (lib.mkIf (cfg.lendsAtMost != null) {
       assertions = [

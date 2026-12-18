@@ -174,6 +174,8 @@ export function answering(
 			...(inner.listed ? { listed: true } : {}),
 			...(inner.guard !== undefined ? { guard: inner.guard } : {}),
 			...(inner.atWindow ? { atWindow: true } : {}),
+			...(inner.cleared ? { cleared: inner.cleared } : {}),
+			...(inner.firstSince ? { firstSince: inner.firstSince } : {}),
 		},
 		elsewhere: () => {
 			away = true;

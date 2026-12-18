@@ -84,6 +84,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { sensesKeptNot } from "../../../lib/mesh/node-wakes.ts";
 import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import {
 	askedUnanswered,
@@ -529,15 +530,20 @@ export function onBus(m: MeshState, f: Handing) {
 		// cost, the clock parks none that holds a sense which moves while
 		// what it watches is open. One that moves only as a change ends
 		// wakes it once, for the word it rests on, and held sixteen of 47
-		// idle sessions awake on one machine. Its person's Park is theirs.
-		const sensed =
-			data.clockOnWorker === true
-				? m.peer.senses.find((sense) => !movesOnlyAsItEnds(sense.said))
-				: undefined;
-		if (sensed !== undefined) {
+		// idle sessions awake on one machine: it parks where its node says
+		// a build that keeps a parked session's senses, since an older one
+		// let them go and the change ended unheard. Its person's Park is
+		// theirs.
+		const senses = data.clockOnWorker === true ? m.peer.senses : [];
+		const moving = senses.find((sense) => !movesOnlyAsItEnds(sense.said));
+		const rests = moving === undefined ? senses[0] : undefined;
+		const unkept = rests === undefined ? undefined : sensesKeptNot(m.env);
+		if (moving !== undefined) {
 			data.refusals.push(
-				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
+				`it holds a sense (${moving.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
 			);
+		} else if (rests !== undefined && unkept !== undefined) {
+			data.refusals.push(`it holds a sense (${rests.said}), and ${unkept}`);
 		}
 		const self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const held = m.board

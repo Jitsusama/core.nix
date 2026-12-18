@@ -11,6 +11,7 @@ import "MarginCatFollows.js" as Follows
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRests.js" as Rests
 import "MarginCatRounds.js" as Rounds
 import "MarginCatTrots.js" as Trots
 
@@ -86,16 +87,16 @@ QtObject {
             Math.abs((at === 0 ? steps[0].x : steps[at - 1].x) - on.x)));
         const took = steps => Math.round(Trots.lasts(steps) / Trots.TICK);
         const both = { out: 0, back: 0 };
-        expect("hurrying, 300 pixels take him two and a half seconds and 700 four",
+        expect("hurrying, 300 pixels take him under three seconds and 700 under four and a half",
             [took(way(300, both)), took(way(700, both)), took(way(300)), took(way(700))],
-            [147, 237, 210, 360]);
+            [161, 253, 210, 360]);
         expect("told to trot all the way he never gallops, and trots her walk's pace",
             [[60, 300, 700].map(span => most(way(span, { out: span, back: 0 }))),
                 most(way(700, { out: 400, back: 0 })), most(way(700, both))],
-            [[2, 2, 2], 4, 8]);
+            [[2, 2, 2], 4, 7]);
         const near = way(700, both).filter(on => on.x < 46 + 64);
         expect("he's down to his trot 64 pixels short of his stop, and steps in to it briskly",
-            [most(near) <= 2, near.slice(-4).map(frames)], [true, [2, 2, 2, 3]]);
+            [most(near) <= 2, near.slice(-4).map(frames)], [true, [3, 3, 3, 4]]);
         // Her walk is 120 pixels a second: two of his a frame where a pixel of his is
         // one of the screen's, three where it's two thirds of one.
         const trails = pace => way(700, { out: 700, back: 0, pace });
@@ -117,7 +118,7 @@ QtObject {
             [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
                 desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
                 drawn(desk(1500))],
-            [10, 15, 267, 232, true, 6, 48]);
+            [8, 12, 291, 261, true, 6, 52]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -164,7 +165,7 @@ QtObject {
             + "run: each drawing of the turn a pixel on, and his trot whole from the first",
             Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
                 .map(on => [on.stands.puppy.x - 640, frames(on)]),
-            [[1, 4], [1, 5], [1, 4], [0, 3], [-2, 2]]);
+            [[1, 4], [1, 5], [1, 4], [0, 4], [-2, 3]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
                 Math.max(...way.filter(on => on.ends > sits).map(on => on.came)),
@@ -174,7 +175,7 @@ QtObject {
         expect("he's never within 62 pixels of her as she walks, and halts after she sits",
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
-            [true, true, 102]);
+            [true, true, 114]);
         // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
         const far = ran(packed(1, false), 400, 3333);
         const gone = went(far);
@@ -189,12 +190,12 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 122]);
+            [true, true, true, true, true, 130]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
         const bolts = Ledge.drawn(ran(packed(1, false), 0, 0)).map(on => on.stands)
-            .find(on => on.puppy.pose === Mail.DRAWN.gallops[1]);
+            .find(on => on.puppy.pose === Mail.DRAWN.canters[1]);
         const cut = [trots, bolts].map(on => Follows.stops(on, paced(packed(1, false).lies, {})));
         expect("her mind changed, his run is cut short where he is: stood, no wag, in sight",
             [cut.map(Ledge.beats), cut.map(all => all.steps.map(frames)),
@@ -214,7 +215,7 @@ QtObject {
                 waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 760)],
             [[4], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
-        Follows.watches(long, 76);
+        Rests.watches(long, 76);
         expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",
             [long.steps.map(frames), long.steps.map(shape)],
             [[24, 8, 8, 36], ["B", "Wag", "B", "B"]]);
@@ -272,21 +273,46 @@ QtObject {
             [low.length, Math.max(...low.map(high)), Follows.LEAPS.clear,
                 low.filter(on => /Tucked/.test(on.pose)).map(high)],
             [19, 10, 11, [10, 10, 10]]);
-        // She has sat by the time he's packed, and he gallops over the gap.
+        // She has sat by the time he's packed, and he meets the gap at his run: a hop
+        // with a squat a second from her was the stutter in the one place Joel looks
+        // (a real niri, 2026-12-18), so it's a bound in three, no stand either side.
         const fast = went(ran(packed(1, false), 0, 0));
         const flat = fast.filter(on => on.y > 0);
         const from = fast.indexOf(flat[0]);
         const gallop = Mail.DRAWN.gallops;
-        expect("at his gallop he jumps flatter and sooner, never slower than he ran",
+        expect("at his run he's over the gap flatter and sooner, never slower than he ran",
             [flat.length, Math.max(...flat.map(high)),
                 Math.min(...flat.map(on => on.came)) >= fast[from - 1].came - 1],
-            [16, 7, true]);
-        expect("no drawing is skipped: he takes off from his push or gather, down into his gather",
-            [[gallop[0], gallop[3]].indexOf(fast[from - 1].pose) >= 0,
-                fast[from + flat.length].pose,
-                [gallop[0], gallop[3]].indexOf(fast[from + flat.length + 1].pose) >= 0
-                || !/Bolting/.test(fast[from + flat.length + 1].pose)],
-            [true, "puppyPostingLanding", true]);
+            [11, 4, true]);
+        expect("no drawing is skipped: his push as long as his flight, down on his forelegs "
+            + "four frames, gathered and on, with no squat, jump or landing drawing",
+            [fast.slice(from - 2, from + flat.length + 9).map(on => on.pose.slice(-1)).join(""),
+                fast.slice(from - 2, from + flat.length + 9)
+                    .every(on => gallop.indexOf(on.pose) >= 0),
+                fast.some(on => /Landing|Leaping|Squatting/.test(on.pose))],
+            ["AAAAAAABBBBBBCCCCDDDDA", true, false]);
+        // A gap is under a stride of his gallop: he stood seven frames in his landing
+        // at each, stopped dead from his race (a real niri, 2026-12-18).
+        const strode = at => {
+            const all = Follows.jumps({ slow: 1, now: { puppy: { x: 1246 } },
+                screen: { top: 32 } }, Trots.way(1246, 46, Object.assign(Rounds.gaited(false),
+                { starts: true, stops: true, slowdown: 1, hurries: { out: 0, back: 0 } })),
+            [{ from: at, to: at + 32 }], false);
+            const up = all.filter(on => on.y > 0);
+            const lit = all.indexOf(up[0]);
+            const came = all.slice(lit - 1, lit + up.length + 7).map((on, nth, some) =>
+                (nth === 0 ? 0 : some[nth - 1].x - on.x)).slice(1);
+            return [all.slice(lit - 1, lit + up.length + 7).map(on => on.pose.slice(-1))
+                .join(""), Math.max(...up.map(on => on.y)), Math.min(...came),
+            all.some(on => /Landing/.test(on.pose))];
+        };
+        expect("at his race and his gallop he takes a gap in his stride: off his push, his "
+            + "flying drawing over it, down on his forelegs, gathered and on, no frame "
+            + "slower and no landing stood; at his run a bound in three; at his trot he "
+            + "hops it yet",
+            [strode(700), strode(330), strode(300), strode(90).slice(1)],
+            [["ABBBBBCCCDDDD", 4, 8, false], ["ABBBBCCCDDDA", 4, 6, false],
+                ["DAAAAAABBBBBBCCCCDDD", 4, 4, false], [10, 0, true]]);
         const bears = ran(packed(1, true), 544, 4533);
         const lifted = Ledge.drawn(bears).filter(on => (on.stands.puppy.lifted ?? 0) > 0);
         const top = lifted.find(on => on.stands.puppy.pose === "puppyBearingTucked");

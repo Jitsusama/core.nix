@@ -15,23 +15,8 @@ args@{
   ...
 }:
 let
-  # A runtime's proof as the harness's host-prove writes it, written without
-  # building anything, so reading it back needs no build at evaluation.
-  proofOf =
-    fields:
-    builtins.toFile "pi-host-proof.json" (
-      builtins.toJSON (
-        {
-          kind = "pi-host-runtime-proof";
-          version = 1;
-          harness = "0000000000000000000000000000000000000000";
-          files = 14;
-          cases = 71;
-          provenAt = "2026-11-10T11:00:00.000Z";
-        }
-        // fields
-      )
-    );
+  # A runtime's proof as the harness's host-prove writes it.
+  proofOf = import ./host-proof.nix;
   # What would run code as a host as its node starts, which its unit clears
   # and a realm may not give: written out rather than read from
   # host-launch.nix's list, and the unit must clear just these beside the TPM agent's

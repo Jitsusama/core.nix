@@ -80,6 +80,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Balance(_)
         | Action::Place { .. }
         | Action::Sensed(_)
+        | Action::Senseable(_)
         | Action::Machines { .. }
         | Action::Machine { name: Some(_) }
         | Action::Stood { .. }
@@ -167,6 +168,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Places { .. }
         | Action::Steer { .. }
         | Action::Orchestrates { .. }
+        | Action::Rename(_)
         | Action::Watch { .. } => Taken::Nodes,
         // A holder is what `holds add` starts below the session that
         // typed it, the worker socket's name in its environment: it
@@ -199,6 +201,7 @@ fn of_holds(holds: &Holds) -> Taken {
             | Tree::Held(_)
             | Tree::HoldsKept
             | Tree::End(..)
+            | Tree::Carry(_)
             | Tree::EndOwn
             | Tree::AgainOwn { .. }
             | Tree::ParkOwn

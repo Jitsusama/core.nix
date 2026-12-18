@@ -14,10 +14,15 @@ use super::weighed::{WEIGHED, handed, skiff_given_a_session, stopped as stops, w
 use super::*;
 use crate::share::exchange::AskedGiven;
 
+mod carried_unwhole;
 mod emptier_alone;
+// The carry a lane's starter asks, judged by the node's own book.
+mod for_its_starter;
+mod its_words_bound;
 mod order_stands;
 mod settle_asked;
 mod taken_back_by;
+mod timed_told;
 mod told_no_second;
 
 /// The unit the program that asks runs in, on kestrel.
@@ -185,7 +190,7 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
-    let unbelieved = "this asker isn't believed to hand on that machine's word";
+    let unbelieved = "this asker isn't believed to hand on either's word";
     // No process stands behind this ask, so it is judged an agent's.
     let nobody = answered(&machine, Ok(asks("tern"))).await;
     assert!(

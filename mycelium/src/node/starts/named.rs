@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use super::{Admitted, Book, Kept, Starts};
 use crate::declared::Kind;
+use crate::placement::FenceFrom;
 use crate::wire::By;
 
 #[cfg(test)]
@@ -182,7 +183,9 @@ impl Starters {
 /// relayed the start and is that machine's node's word, so this
 /// answers who is said and nothing else: it lists no cell's holds
 /// and is no [`Starters`], which alone say whose end, return or
-/// count a hold is.
+/// count a hold is. A carry's line keeps the cell said as the
+/// starter its session leaves with, and the start that lands that
+/// session names it among the [`Starters`] of the book it lands in.
 #[derive(Debug, Clone, Default)]
 pub struct Said(pub(super) Starters);
 
@@ -432,5 +435,31 @@ impl Starts {
             .filter(|one| landed(one) || brought(one))
             .map(Kept::began_in)
             .max()
+    }
+
+    /// The source of a fence somebody wrote down for `session`, where
+    /// a start the book holds that began a hold on `machine` and
+    /// brought the session in or back, or keeps it as one that named
+    /// its hold, declared one: a hypha's README, or else a source
+    /// this build doesn't know, which may be as much. A fence a
+    /// spawn named is none, since an asker's harness says so of the
+    /// one it lays by default too; and a start that failed or was
+    /// refused began no hold.
+    #[must_use]
+    pub fn fence_written_of(&self, machine: &str, session: &str) -> Option<FenceFrom> {
+        let its = |one: &&Kept| {
+            let said = [&one.carried, &one.resumes, &one.reopens];
+            let began = one.session.iter().any(|named| named == session);
+            let named = said
+                .into_iter()
+                .any(|named| named.as_deref() == Some(session));
+            one.machine.as_deref() == Some(machine) && one.held.is_some() && (began || named)
+        };
+        let written = |one: &Kept| match one.declared?.from {
+            from @ (FenceFrom::Quest | FenceFrom::Unknown) => Some(from),
+            FenceFrom::Spawn | FenceFrom::Default => None,
+        };
+        (self.lock().lines().filter(its).filter_map(written))
+            .max_by_key(|from| *from == FenceFrom::Quest)
     }
 }

@@ -93,7 +93,7 @@ impl Made {
     }
 
     /// A folder that refuses its opening with `error`.
-    fn refusing(&mut self, path: &str, error: i32) -> &mut Self {
+    pub(super) fn refusing(&mut self, path: &str, error: i32) -> &mut Self {
         self.entry(path, named(path, Kind::Folder, 0));
         self.folders.insert(PathBuf::from(path), Err(error));
         self

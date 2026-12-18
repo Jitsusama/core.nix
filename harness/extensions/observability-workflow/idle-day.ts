@@ -25,6 +25,17 @@
  * fails three times fails the same way a fourth. What a count prints
  * is kept beside the day (`<day>.log`), so one that failed says why.
  *
+ * A session keeps the harness it began on, and one with a command
+ * always out never begins again. So the day is counted by whichever
+ * harness the first session to end a run after midnight runs, and an
+ * older one writes none of the counts a newer close offers: on 17
+ * December 2026 three machines with 123 live sessions between them
+ * held no file of the day's asks, and nothing counted the day again.
+ * So a count says beside its sums which sections its close offered
+ * (`<day>.offered`), written or left out, and the day before today
+ * is counted again by a session whose harness offers one the sign
+ * doesn't name. Only that day: an older one keeps what it has.
+ *
  * At home nothing here runs: the timer counts there.
  */
 
@@ -98,6 +109,45 @@ export function countLog(path: string): string {
 	return path.replace(/\.json$/, ".log");
 }
 
+/**
+ * The sections a close offers where a run asked from another machine
+ * reads them, each written or left out by `idle-cells.ts --sums`;
+ * tests/scripts/idle-cells-day.test.ts holds the two equal.
+ */
+export const CLOSE_OFFERS: readonly string[] = [
+	"waits-on-one",
+	"asks-reached",
+	"asks-of-cells",
+];
+
+/** The sign beside the sums at `path` of the sections their count offered. */
+export function offeredSign(path: string): string {
+	return path.replace(/\.json$/, ".offered");
+}
+
+/**
+ * Say beside the sums at `path` which sections their count's close
+ * offered: those `said` names as written or as left out, a line each.
+ */
+export function sayOffered(path: string, said: string): void {
+	const offered = [...said.matchAll(/^- ([a-z-]+): (?:written|left out)/gm)];
+	writeFileSync(
+		offeredSign(path),
+		offered.map(([, section]) => `${section}\n`).join(""),
+	);
+}
+
+/** Whether the count of the sums at `path` offered every section a close offers. */
+function offeredAll(path: string): boolean {
+	try {
+		const said = new Set(readFileSync(offeredSign(path), "utf8").split("\n"));
+		return CLOSE_OFFERS.every((section) => said.has(section));
+	} catch {
+		// No sign: an older harness counted it, or its count died first.
+		return false;
+	}
+}
+
 /** How often the count a marker claims was started; none where it can't be read. */
 function startsSaid(marker: string): number {
 	try {
@@ -113,7 +163,8 @@ function startsSaid(marker: string): number {
  * The newest closed UTC day of the last {@link DAYS_BACK} before
  * `now` that `folder` holds no sums of and that isn't given up, or
  * nothing where each is counted. The day before `now` is left until
- * it has settled.
+ * it has settled, and is not counted while its sums stand with no
+ * sign that their close offered what a close offers.
  */
 export function dayToCount(now: number, folder: string): string | undefined {
 	const today = Math.floor(now / DAY_MS) * DAY_MS;
@@ -121,7 +172,9 @@ export function dayToCount(now: number, folder: string): string | undefined {
 	for (let back = settled ? 1 : 2; back <= DAYS_BACK; back += 1) {
 		const day = new Date(today - back * DAY_MS).toISOString().slice(0, 10);
 		const path = idleDayPath(day, folder);
-		if (writtenAt(path) !== undefined) continue;
+		const counted =
+			writtenAt(path) !== undefined && (back > 1 || offeredAll(path));
+		if (counted) continue;
 		if (startsSaid(countingMarker(path)) >= COUNT_STARTS_MOST) continue;
 		return day;
 	}

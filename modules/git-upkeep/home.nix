@@ -46,8 +46,10 @@
 # It may hold 2 GB before the kernel makes it give some back, 3 at most
 # and no swap, and reads no faster than the machine says from each disk
 # it names. git's gc over a backlog of 7.5 GB ran at that 2 GB for 320 s
-# by hand, so a store over 1 GiB gets git's fold of its small packs and
-# never its gc, and git is stopped in a repository once this job's own
+# by hand, so a store over 1 GiB is given git's geometric fold alone,
+# which leaves its large pack be only while that outweighs the small
+# ones and rewrites the whole store, as its gc does, once it doesn't;
+# and git is stopped in a repository once this job's own
 # memory pressure passes 1.00 (upkeep.sh says how). night-shift can lay
 # no read limit on a disk that isn't there and fails the try, so the
 # unit starts only where each disk named is: a stick or a test's VM that
@@ -70,7 +72,8 @@
 # build is (once-free.sh asks every twenty minutes until 05:49, nine
 # times, and a-build-is-on.sh says what a build is), asks both again
 # before git starts in each repository, and is stopped by TERM an hour
-# after it started, which it says in its line. A night the bars held
+# after it started, which it says in its line. A run a bar ends part
+# way is taken up again at the next of those tries. A night the bars held
 # is passed by, and says so, and so is one launchd starts over twenty
 # minutes late, as at the waking of a Mac that slept through 03:09. ~/Library/Logs/git-upkeep.log says how
 # each night went, a failed one in a line that opens «failed run:».

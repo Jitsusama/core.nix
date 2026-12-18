@@ -12,6 +12,9 @@ What `../facts.rs` keeps apart from itself for its length:
   fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
+- `agents_slice.rs`: what a machine's agents' slice takes, as its
+  kernel counts it of the group its account's service manager keeps
+  for agents and as another machine's node reads it.
 - `attended.rs`: whether a person works at a machine, as its node
   says it and as another machine's node reads it.
 - `booted.rs`: when a machine booted and what its network has
@@ -24,12 +27,26 @@ What `../facts.rs` keeps apart from itself for its length:
   reading of the harness's link is held to a second, as a work
   disk's is. The look a node makes as it starts at a link it was
   told is in the folder beside it (`built_from/README.md`).
+- `carried_unwhole.rs`: how many sessions a machine carried off
+  that no settling says whole elsewhere, as its own node says it,
+  and that a word that is no count is never read as a count of none.
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
+- `disk_uses.rs`: what holds a machine's disks, by part, as its
+  disk guard last counted them: how the file the guard keeps its
+  counts in is read, never a disk walked, how each part its classes
+  declare is summed, and how such a word another machine's node said
+  is read.
 - `hardware.rs`: what a machine is made of: its processor, its
   graphics and neural processors, and what it runs on, with how
   that last is read alone.
+- `how_busy.rs`: how busy a machine's processors are as it is
+  measured: the count its use is made from, kept between measures,
+  and which machine measured says it at all.
+- `io_full.rs`: the share of the last minute in which a machine's
+  disks held all its work at once, as it is measured: which groups
+  it is read from, and what the log is told where one says none.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
 - `kept_for.rs`: a reading kept for a span from when it ended, by
@@ -52,6 +69,11 @@ What `../facts.rs` keeps apart from itself for its length:
 - `runs_beside.rs`: the runs a machine takes for the machines beside
   it, as its node counts them and as another machine's node reads
   them.
+- `runs_listed.rs`: the machines a machine's placer lists to place
+  runs on and the one of them it lets go, as the file the placer
+  keeps beside the queue's record its node is told of says them,
+  when that file says nothing, and how another machine's node
+  reads such a word.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `sources.rs`: where a machine's facts are read from, beyond the

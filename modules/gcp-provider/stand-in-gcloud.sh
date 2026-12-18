@@ -7,7 +7,8 @@
 # which it refuses as over quota, or in $TAKEN, where it makes the VM and
 # then fails, as a create cut off by a timeout does, or in $SLOW, where it
 # makes the VM and ends 124, as one whose wait ran out while Compute
-# Engine still made it does; its insert, listed by `operations list`
+# Engine still made it does, and but for a VM its zone holds already,
+# which it refuses as existing; its insert, listed by `operations list`
 # for the zone, is said done by `operations describe`, its status and a
 # tab as gcloud says one with no error, unless its zone is named in
 # $LATE_RUNNING, where the first describe of it says it runs yet and
@@ -34,7 +35,7 @@
 # $LIST_REFUSED is set and any format but `value(name,status,id)`, and
 # ending 124 once it has said them while $LIST_CUT_OFF is set, as a list
 # that `timeout` cut off part-way does. Asked that list as list.sh asks
-# it, as JSON of each VM's name, status, machine type, provisioning,
+# it, as JSON of each VM's name, id, status, machine type, provisioning,
 # labels, times and disks, it says those of every VM here, a VM a zone:
 # the labels its create and each add-labels gave it, the time in its
 # name as when it was made, when it last started once it has been, when
@@ -80,7 +81,8 @@
 # first says on its error output that it acts as the agents' account,
 # as gcloud does on every call that acts as another, and then, of a VM
 # that isn't there, that it wasn't found, both in the words gcloud said
-# on 1 December 2026; or, while $DESCRIBE_REFUSED is set, that the
+# on 1 December 2026; or, while $DESCRIBE_REFUSED is set, or the first
+# time one is asked while $DESCRIBE_REFUSED_ONCE is, that the
 # account's token can't be had; or, while $ZONE_UNKNOWN is set, that its
 # zone wasn't found, in the words for a VM not found, which are nearer
 # a VM's than the `Unknown zone` gcloud says of one today; or, asked for
@@ -163,13 +165,20 @@
 # `disks list --filter=name=NAME` says the zone of a copy of that name,
 # refusing while $DISKS_LIST_REFUSED is set. A VM deleted lets go of
 # the copies attached to it. Of a VM's data disk, `disks describe` says
-# the snapshot it was made of, the one described or $FILLED_ID.
+# the snapshot it was made of, the one described or $FILLED_ID, and
+# asked for `value(sourceDiskId)`, of one stand-in-curl.sh cloned, the
+# id of the disk it is a clone of, or $CLONED_ID; a create asked to
+# attach a disk takes one cloned in its zone alone, one asked to fill
+# a disk under a name a clone holds in its zone is refused, as the
+# cloud makes no second disk of a name, and a VM deleted takes its
+# clone with it.
 # `snapshots describe`, asked in a project for the id and size alone,
 # says of any data- name the id 7716453201188226150 or $SNAPSHOT_ID,
 # failing when that's set empty, and a disk of $SNAPSHOT_GIB or 200 GB,
 # so only provider.sh's own reading refuses a name. A create copies
 # the end its place keeps to $ENDS_SEEN, once that's set, as the end
-# kept while Compute Engine makes the VM. For keep (keep.sh), each VM
+# kept while Compute Engine makes the VM, and what its place wrote
+# down as asked of the cloud to $ASKED_SEEN. For keep (keep.sh), each VM
 # keeps beside $CLOUD, in ${CLOUD}-beside, its machine type, whether it's
 # stopped and its provisioning, SPOT unless made STANDARD or until
 # `set-scheduling`, which only a
@@ -246,7 +255,7 @@ boot_of() {
 
 # What list.sh asks of every VM here, the one format but
 # `value(name,status,id)` that list is answered in.
-rented='json(name,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)'
+rented='json(name,id,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)'
 
 # The second $1 as Compute Engine says a time, with its offset.
 stamp() {
@@ -385,6 +394,13 @@ case "${1:-} ${2:-} ${3:-}" in
   elif [[ "${name}" = *-data ]]; then
     [[ -f "${CLOUD:?}/${name%-data}" ]] || exit 1
     grep -qx "${zone}" "${CLOUD}/${name%-data}" || exit 1
+    # A data disk that is a clone says the disk it was cloned of.
+    if [[ "${format}" = 'value(sourceDiskId)' ]]; then
+      [[ -f "${CLOUD}-beside/clones/${name}" ]] || exit 0
+      cloned=$(sed -n 2p "${CLOUD}-beside/clones/${name}")
+      printf '%s\n' "${CLONED_ID-${cloned}}"
+      exit 0
+    fi
     [[ "${format}" = 'value(sourceSnapshotId)' ]] || {
       printf 'stand-in gcloud: asked disks describe %s %s, which it never is\n' "${name}" "$*" >&2
       exit 2
@@ -594,6 +610,36 @@ create)
       "${zone}" >&2
     exit 1
   fi
+  # A disk a create is asked to attach is one stand-in-curl.sh cloned
+  # in the zone, or the create is refused as of a disk not found.
+  attached=$(flag disk "$@")
+  if [[ -n "${attached}" ]]; then
+    attached=${attached#name=}
+    attached=${attached%%,*}
+    cloned_in=$(sed -n 1p "${CLOUD:?}-beside/clones/${attached}" 2>/dev/null) || cloned_in=
+    if [[ "${cloned_in}" != "${zone}" ]]; then
+      printf "ERROR: (gcloud.compute.instances.create) The resource 'disks/%s' was not found in %s\n" \
+        "${attached}" "${zone}" >&2
+      exit 1
+    fi
+  fi
+  # A disk a create is asked to fill is no second of its name: one a
+  # clone holds in the zone is refused.
+  fills_as=$(flag create-disk "$@" | tr ',' '\n' | sed -n 's/^name=//p')
+  cloned_in=$(sed -n 1p "${CLOUD:?}-beside/clones/${fills_as:-none}" 2>/dev/null) || cloned_in=
+  if [[ -n "${fills_as}" && "${cloned_in}" = "${zone}" ]]; then
+    asked_of=$(flag project "$@")
+    printf "ERROR: (gcloud.compute.instances.create) The resource 'projects/%s/zones/%s/disks/%s' already exists\n" \
+      "${asked_of}" "${zone}" "${fills_as}" >&2
+    exit 1
+  fi
+  # A VM the zone holds already is no second one's name.
+  if grep -qsx -- "${zone}" "${CLOUD:?}/${name}"; then
+    asked_of=$(flag project "$@")
+    printf "ERROR: (gcloud.compute.instances.create) The resource 'projects/%s/zones/%s/instances/%s' already exists\n" \
+      "${asked_of}" "${zone}" "${name}" >&2
+    exit 1
+  fi
   wait_said create
   printf '%s\n' "${zone}" >>"${CLOUD:?}/${name}"
   mkdir -p "${CLOUD}-beside"
@@ -607,6 +653,9 @@ create)
     printf 'STANDARD\n' >"${CLOUD}-beside/${name}.model"
   if [[ -n "${ENDS_SEEN:-}" ]]; then
     cp "${XDG_STATE_HOME:?}/kept-apart/gcp-provider/places/${name}/ends" "${ENDS_SEEN}"
+  fi
+  if [[ -n "${ASKED_SEEN:-}" ]]; then
+    cp "${XDG_STATE_HOME:?}/kept-apart/gcp-provider/places/${name}/asked" "${ASKED_SEEN}"
   fi
   if [[ " ${TAKEN:-} " = *" ${zone} "* ]]; then
     printf 'ERROR: (gcloud.compute.instances.create) timed out waiting in %s\n' "${zone}" >&2
@@ -682,12 +731,15 @@ list)
       labels=$(tr '\n' ',' <"${beside}.labels")
       disks=$(tr '\n' ' ' <"${beside}.disks")
       while read -r zone; do
+        listed_id=${INSTANCE_ID:-}
+        [[ -n "${listed_id}" ]] || listed_id=$(instance_id "${vm}" "${zone}")
         jq -n --arg name "${vm}" --arg status "${status}" --arg zone "${zone}" \
           --arg type "$(<"${beside}.type")" --arg model "${model}" \
           --arg labels "${labels}" --arg made "${made_at}" \
           --arg started "${started}" --arg stopped "${stopped}" \
           --arg disks "${disks}" \
-          '{name: $name, status: $status,
+          --arg id "${listed_id}" \
+          '{name: $name, id: $id, status: $status,
             zone: "https://www.googleapis.com/compute/v1/projects/stand-in/zones/\($zone)",
             machineType: "https://www.googleapis.com/compute/v1/projects/stand-in/zones/\($zone)/machineTypes/\($type)",
             scheduling: {provisioningModel: $model},
@@ -752,7 +804,7 @@ delete)
     printf '%s\n' "${left}" >"${CLOUD}/${name}"
   else
     rm "${CLOUD}/${name}"
-    rm -f "${CLOUD}-beside/${name}.stopped"
+    rm -f "${CLOUD}-beside/${name}.stopped" "${CLOUD}-beside/clones/${name}-data"
     for mark in "${CLOUD}-beside"/attached/*; do
       holder=$(first_of "${mark}")
       [[ "${holder}" != "${name}" ]] || rm "${mark}"
@@ -856,6 +908,12 @@ describe)
     printf 'describe within\t%s\n' "${within%% gcloud *}" >>"${ASKED}"
     [[ /proc/self/fd/0 -ef /dev/null ]] || printf 'describe with input\n' >>"${ASKED}"
     [[ -z "${DESCRIBE_TIMED_OUT:-}" ]] || exit 124
+  fi
+  if [[ -n "${DESCRIBE_REFUSED_ONCE:-}" && ! -e "${CLOUD:?}-beside/describe-refused" ]]; then
+    mkdir -p "${CLOUD}-beside"
+    : >"${CLOUD}-beside/describe-refused"
+    printf 'ERROR: (gcloud.compute.instances.describe) There was a problem refreshing your current auth tokens\n' >&2
+    exit 1
   fi
   if [[ -n "${DESCRIBE_REFUSED:-}" || -e "${CLOUD:?}-beside/${name}.undescribed" ]]; then
     printf 'ERROR: (gcloud.compute.instances.describe) There was a problem refreshing your current auth tokens\n' >&2

@@ -29,6 +29,7 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         resized(expect);
+        takenIn(expect);
         closed(expect);
         cutShort(expect);
         ridden(expect);
@@ -122,11 +123,74 @@ QtObject {
         expect("the window over its own grown, heard alone and late, it rides flush, never in it",
             [0, 16, 64].map(t => [Paths.frame(alone, t).y, Paths.frame(alone, t).pose]),
             [0, 16, 64].map(t => [507 + 100 * MarginCat.slid(t + 63, spring), null]));
-        const narrowed = ided.map(tile => tile.column !== 2 ? tile
-            : Object.assign({}, tile, { width: 60 }));
-        const left = rideTo(narrowed, { x: 874, y: 507 });
-        expect("its column narrowed out from under it, it falls",
-            [left.beats[0].name, left.beats.some(beat => beat.name === "rides")], ["falls", false]);
+        // Its own window made narrower or wider where it is (his Super+R through a third, a
+        // half and two thirds), it keeps its share across it: sat at its middle it rides
+        // with the middle to its seat and walks nowhere, so the puppy's row rides with it
+        // (it walked to the new middle at each press, two and a half seconds, and the puppy
+        // packed, followed and laid out again; narrowed from under it, it fell).
+        const sized = width => ided.map(tile => tile.column !== 2 ? tile
+            : Object.assign({}, tile, { width }));
+        const at = (x, width, seat) => Paths.walk({ x, y: 507 }, { x: seat, y: 507 }, among({
+            hurried: true, cols: Paths.columns(sized(width), 0),
+            before: Paths.columns(ided, 0) }));
+        for (const [width, seat] of [[60, 874], [200, 944]]) {
+            const rode = at(1036, width, seat);
+            expect(`its window made ${width} wide under it, it rides its middle to its seat`,
+                [rode.beats.map(beat => beat.name), rode.beats[0].to],
+                [["rides", "lands"], { x: seat, y: 507 }]);
+        }
+        const off = at(940, 60, 874);
+        expect("off its seat it keeps its share across its narrowed window, and walks the rest",
+            [off.beats.map(beat => beat.name), off.beats[0].to],
+            [["rides", "goes", "lands"], { x: 859, y: 507 }]);
+    }
+
+    // Its window taken into the column beside it, under that column's window (Joel,
+    // 2026-12-16 06:19Z: "instead of staying fixed on the window it is perched on"): it
+    // rides its window's top across and down to its new row on niri's spring, as it does
+    // put out of a column, never left in the air to fall and walk after it. Told that
+    // its window came from the screen's foot, where niri parks it a word first, it knew
+    // no top under it and fell (MarginCatTiles.js's before).
+    function takenIn(expect) {
+        const { among } = world();
+        const beside = { id: 1, left: 16, top: 16, width: 400, height: 768, column: 0 };
+        const hers = { id: 2, left: 432, top: 16, width: 400, height: 768, column: 1 };
+        const stacked = [Object.assign({}, beside, { height: 376 }),
+            Object.assign({}, hers, { left: 16, top: 408, height: 376, column: 0 })];
+        const walked = (from, now) => Paths.walk({ x: 732, y: 7 }, { x: 400, y: 399 }, among({
+            hurried: true, cols: Paths.columns(now ?? stacked, 0),
+            before: Paths.columns(from, 0) }));
+        const rode = walked([beside, hers]);
+        expect("its window taken into the column beside it, it rides with it to its new row",
+            [rode.beats[0].name, rode.beats[0].to, rode.beats.some(beat => beat.name === "falls")],
+            ["rides", { x: 316, y: 399 }, false]);
+        const fell = walked([beside, Object.assign({}, hers, { top: 800 })]);
+        expect("told its window came from the screen's foot, it knows no top under it and falls",
+            fell.beats[0].name, "falls");
+        // Wanting every tile, the shell hears its window's row a word before the window over
+        // it shrunk, which so lies over its place: no row of a column lies over the next,
+        // so that word is no window's face in its way (a real niri at a sixteenth,
+        // 2026-12-18: it rode nothing, stood in the air and climbed down after its window).
+        const early = walked([beside, hers], [beside, stacked[1]]);
+        const names = way => way.beats.map(beat => beat.name);
+        expect("the window over its row not told shrunk yet, it rides with its own all the same",
+            [names(early), early.beats[0].to], [names(rode), { x: 316, y: 399 }]);
+        // Its window wider than the column that takes it, it keeps its share across its
+        // window: sat at its middle it rides to its seat at the middle of the narrower top
+        // and walks nowhere after (his laptop's sizes, a window two thirds across taken
+        // into a third: it rode nothing, grabbed the column's corner as its window left
+        // and climbed down the side; and where it did ride it walked to its seat after, so
+        // the puppy packed and followed). Off its seat it's set down as far across, a
+        // quarter here, and walks the rest.
+        const wide = Object.assign({}, hers, { width: 900 });
+        const taken = from => Paths.walk({ x: from, y: 7 }, { x: 212, y: 399 }, among({
+            hurried: true, cols: Paths.columns(stacked, 0),
+            before: Paths.columns([beside, wide], 0) }));
+        expect("sat at the middle of a wider window taken in, it rides to its seat and no further",
+            [names(taken(878)), taken(878).beats[0].to], [["rides", "lands"], { x: 212, y: 399 }]);
+        expect("off its seat it keeps its share across its window, and walks the rest",
+            [names(taken(653)), taken(653).beats[0].to],
+            [["rides", "goes", "lands"], { x: 112, y: 399 }]);
     }
 
     // A row of its column closed under it, and the window over it grown

@@ -18,8 +18,9 @@
 //! are held to the bounds its harness says them in ([`worded`]), since
 //! they are its session's own, and one that says no title is passed
 //! over, as For You lists none. What is bounded is what is laid: each
-//! session's record is held as the node says it, which is the node's to
-//! bound, a mebibyte a presence. Both quests are that session's own word,
+//! session's record is held cut to what is read of it here (read.rs),
+//! its to-dos as the node says them, which is the node's to bound, a
+//! mebibyte a presence. Both quests are that session's own word,
 //! so this holds one presence to one quest at a time, the one Agents shows for it, and proves
 //! nothing of a session that says another's quest as the one it has
 //! loaded: only the folder's keys are safe from one.
@@ -68,11 +69,17 @@ use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{blanked, spaced};
 
-use crate::acts::{Answered, Holds};
+use crate::acts::{Answered, Holds, Turned};
 use crate::todo::{self, Signal, ToDo, signal_of};
 
 mod holds;
 mod kept;
+pub mod read;
+
+// How the journal names a to-do and its session, and how a book is
+// read and written whole, for the book of risings too (rose.rs), so
+// one reader counts the folder's lines with these.
+pub(crate) use kept::{FILE_MOST, NAMELESS, session, text_of, to_do, written};
 
 /// What an item says as a waiting file's item does, each laid as
 /// [`worded`] holds it; nothing else it says is read. `said` counts how often its session
@@ -164,6 +171,10 @@ pub struct Said {
     /// Which session has each hypha loaded, as the sessions last said
     /// it (holds.rs).
     holds: Holds,
+    /// How often the to-dos were read again of the sessions held, for
+    /// a case to count.
+    #[cfg(test)]
+    weighings: u64,
 }
 
 impl Said {
@@ -195,18 +206,20 @@ impl Said {
 
     /// Takes an answer of the node's watch, and says whether the to-dos
     /// read otherwise by it. A session's presence is written every few
-    /// seconds, and the node says the session again each time: one that
-    /// only says sessions again is taken and weighed no further, and one
-    /// that moves a session is judged for only where a to-do reads
-    /// otherwise. A session said again is weighed all the same where a
-    /// to-do kept waits on it to say its to-dos once more (kept.rs).
+    /// seconds, and the node says the session again each time: the
+    /// answer is cut to what is read of a session here (read.rs), so
+    /// one that moves nothing read, as a session said again, turning or
+    /// spending does, is weighed no further, and one that moves a
+    /// session is judged for only where a to-do reads otherwise. A
+    /// session said again is weighed all the same where a to-do kept
+    /// waits on it to say its to-dos once more (kept.rs).
     pub fn heard(&mut self, answer: &Value) -> bool {
         let changed = answer.get("changed").and_then(Value::as_array);
         let keys = changed.into_iter().flatten();
         let keys = keys.filter_map(|one| one.get("key")?.as_str());
         let spoke: BTreeSet<String> = keys.map(str::to_owned).collect();
         self.whole |= answer.get("records").is_some_and(Value::is_array);
-        let moved = self.sessions.took_moving(answer);
+        let moved = !self.sessions.took(&read::of(answer)).is_empty();
         let read = (moved || self.kept.awaits(&spoke)) && self.weighed(&spoke);
         // Weighed first, so a to-do whose session ended by this answer
         // is among those whose hypha is asked after.
@@ -291,6 +304,10 @@ impl Said {
     /// the sessions the answer weighed for says changed. Those kept
     /// that no session says are listed with those said (kept.rs).
     fn weighed(&mut self, spoke: &BTreeSet<String>) -> bool {
+        #[cfg(test)]
+        {
+            self.weighings += 1;
+        }
         let held: Vec<(&str, &Value)> = self.sessions.records().collect();
         let sessions: Vec<&Value> = held.iter().map(|(_, one)| *one).collect();
         if self.home.is_none() {
@@ -340,7 +357,7 @@ impl Said {
             });
         }
         let heard = kept::Heard {
-            sessions: &held,
+            sessions: &kept::Sessions::of(&held),
             spoke,
             whole: self.whole,
             unlisted: &unlisted,
@@ -368,6 +385,17 @@ impl Said {
     /// Each done of his kept from before the daemon started.
     pub fn dones(&self) -> Vec<Answered> {
         self.kept.dones()
+    }
+
+    /// Keeps `marks`, each of these to-dos whose session turned his
+    /// done back, beside its to-do (kept/turned.rs).
+    pub fn turned(&mut self, marks: &[Turned]) {
+        self.kept.turned(marks);
+    }
+
+    /// Each such mark kept from before the daemon started.
+    pub fn marks(&self) -> Vec<Turned> {
+        self.kept.marks()
     }
 
     /// What there is to tell the journal since this was last asked: a

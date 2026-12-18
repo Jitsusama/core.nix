@@ -653,6 +653,7 @@ describe("a wait a move carries", () => {
 		expect(work).toEqual({
 			kind: "mesh-sense-wait",
 			until: Date.parse("2026-12-04T23:42:00.000Z"),
+			asked: 120,
 			cell: peer.signature,
 			seen: { [FIRST]: "7/taken/0/0/" },
 			own: [FIRST],

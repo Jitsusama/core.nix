@@ -1,7 +1,7 @@
 /**
  * Work others wait on, run in the machine's shared slice.
  *
- * A walk of World's objects holds one of two slots every session's
+ * A walk of a heavy checkout's objects holds one of two slots every session's
  * pushes and fetches wait for, yet it ran in the queue's own slice,
  * whose disk weight is the lowest on the machine, so a push of one
  * commit could take most of an hour while ten walks waited behind it.
@@ -66,7 +66,7 @@ export const SLICE_GIVEN_UP =
  *
  * systemd-run expands each `${...}` in a command's words itself unless
  * told not to, so the command's own shell never saw them: a fenced
- * fetch of World's main lost the fence's `"${__pi_env[@]}"` that way
+ * fetch of a heavy checkout's main lost the fence's `"${__pi_env[@]}"` that way
  * and never ran (ISXEG8, 15 November). It is told not to, which systemd
  * has understood since version 254.
  *

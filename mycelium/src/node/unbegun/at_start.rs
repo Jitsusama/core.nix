@@ -27,6 +27,13 @@
 //! that a carry was asked after with none to reach it. Woken, it
 //! asks after the carries it was woken for and no other, one of a
 //! machine, so a machine is asked no more than the looks ask it.
+//!
+//! It is woken too as this node keeps a carry failed at its answer
+//! step whose own wait was told, by the machine it went to, that an
+//! arrival began no session there ([`Shared::ask_unbegun_arisen`]).
+//! That carry's failed line says the failure arose there, and its
+//! session runs on neither machine, so the node asks that machine
+//! after it then and not at its next look.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -36,7 +43,7 @@ use std::time::Duration;
 
 use super::super::Shared;
 use super::Asking;
-use crate::carry::{Step, kept, through};
+use crate::carry::{Arose, Step, kept, through};
 use crate::link::starts::START_ANSWERED_WITHIN;
 use crate::store::Store;
 
@@ -284,6 +291,33 @@ impl<S: Store> Shared<S> {
             });
             watching.abort_handle()
         });
+    }
+
+    /// Has the asking woken for each carry `kept` names, kept just
+    /// now as failed at `step`, and asks after them
+    /// ([`Self::ask_unbegun_woken`]), where `step` is the answer
+    /// step and the carry's own failed line said the failure `arose`
+    /// where it went: its wait was told by that machine's node that
+    /// an arrival began no session, so a session of it runs on
+    /// neither machine. What the carry heard starts nothing here:
+    /// the node asks that machine itself, as a look would, and
+    /// brings a session back on the yes it gives that ask alone
+    /// ([`Self::asked_unbegun`]). A carry failed any other way waits
+    /// for its look, as nothing says its session runs nowhere.
+    pub(in crate::node) fn ask_unbegun_arisen(
+        &self,
+        kept: &[String],
+        step: Option<&str>,
+        arose: Option<Arose>,
+    ) {
+        if step != Some(Step::Answer.name()) || arose != Some(Arose::There) || kept.is_empty() {
+            return;
+        }
+        self.unbegun_woken();
+        (self.unbegun.woken.woke.lock())
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(kept.iter().cloned());
+        self.ask_unbegun_woken();
     }
 
     /// Asks after the carries the asking was woken for, those of

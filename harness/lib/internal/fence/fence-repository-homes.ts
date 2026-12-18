@@ -29,6 +29,25 @@
  * identity through that; a process that read good settings keeps
  * binding what they named while the file doesn't parse.
  *
+ * On a worker machine, which names its node's worker socket, two reads
+ * doubt no home. One that refuses a home only because its own install
+ * holds or lies in it says where that process's code lies, nothing of
+ * the folder, so it keeps no bind itself and writes no record: a test
+ * run from a hypha's tree, cut under its repository in a room's named
+ * home, doubted that home for every session there, and every landing
+ * after cloned its tree whole (DIUDU9 c28c9d63). And a read that keeps
+ * a home takes it as it then stands, whatever its record said. No
+ * person is there to remove a record, and a session that asks for no
+ * fence there runs its commands outside any, so they write a named
+ * home's repositories at any time and a doubt guards nothing. At home
+ * both doubt as before: a pi installed in a home lets its own fenced
+ * commands write there, which only the doubt tells every other pi.
+ *
+ * A process the test runner started writes a record only in the run's
+ * temp folder, and says so where it wrote none: a test that reads the
+ * account's own home folder is no pi the person runs, and what it
+ * found says nothing of the machine's homes (`keptFromTestRun`).
+ *
  * Not closed: a fenced command already running when a home is first
  * named, or one from a session on code before named homes, never had
  * it bound, and the record can't tell. Name a home before starting the
@@ -52,7 +71,10 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { workerSocket } from "../../mesh/worker-socket.ts";
+import { thisMachine } from "../machine/machine.ts";
 import { cacheDir, stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { packageRoot } from "./package-root.ts";
@@ -80,6 +102,11 @@ const RECORDS = [
 export interface NamedHomes {
 	readonly homes: readonly string[];
 	readonly refused: readonly string[];
+	/**
+	 * Those refused only because this process's own install holds or
+	 * lies in them, which another process may keep.
+	 */
+	readonly installed: readonly string[];
 }
 
 /** What the disk says of a path, as the judge needs it. */
@@ -184,11 +211,15 @@ function pisOwnFolders(): string[] {
 	);
 }
 
-/** Why `path` can't be a repository home here, or nothing where it can. */
+/**
+ * Why `path` can't be a repository home here, or nothing where it can;
+ * with no `install`, why it can't be one for a process installed
+ * anywhere.
+ */
 function refusal(
 	path: unknown,
 	home: string,
-	install: string,
+	install: string | undefined,
 	own: readonly string[],
 	disk: NamedHomeDisk,
 ): string | undefined {
@@ -201,7 +232,10 @@ function refusal(
 	if (homes.some((each) => within(path, each) || within(each, path))) {
 		return `${path} is the home folder, in it or above it, which the fence lays itself`;
 	}
-	if (within(path, install) || within(install, path)) {
+	if (
+		install !== undefined &&
+		(within(path, install) || within(install, path))
+	) {
 		return `${path} holds or lies in the harness's own install`;
 	}
 	const mine = own.find((each) => within(path, each) || within(each, path));
@@ -238,18 +272,28 @@ export function readNamedHomes(
 ): NamedHomes {
 	const homes: string[] = [];
 	const refused: string[] = [];
+	const installed: string[] = [];
 	for (const path of named(home) ?? []) {
 		const why =
 			platform === "linux"
 				? (refusal(path, home, install, own, disk) ??
 					madeOrWhyNot(path, home, install, own, disk))
 				: `${String(path)} is outside the home folder, which only Linux's fence keeps read-only`;
-		if (why) refused.push(why);
-		else if (typeof path === "string" && !homes.includes(path)) {
+		if (why) {
+			refused.push(why);
+			if (
+				typeof path === "string" &&
+				platform === "linux" &&
+				disk.kind(path) === "folder" &&
+				refusal(path, home, undefined, own, disk) === undefined
+			) {
+				installed.push(path);
+			}
+		} else if (typeof path === "string" && !homes.includes(path)) {
 			homes.push(path);
 		}
 	}
-	return { homes, refused };
+	return { homes, refused, installed };
 }
 
 /**
@@ -303,6 +347,42 @@ function recorded(home: string, top: string): string | null | undefined {
 	}
 }
 
+/** What the test runner sets in each process of a run, and those they start. */
+const TEST_RUN = "VITEST";
+
+/** The temp folder a run was given, as the one place it is. */
+function runsTemp(): string {
+	try {
+		return realpathSync(tmpdir());
+	} catch {
+		// A temp folder pi can't follow is taken as it is spelled.
+		return tmpdir();
+	}
+}
+
+/**
+ * Whether `record` is kept from this process, saying so once: the test
+ * runner started it, and the record lies outside the run's temp folder,
+ * as the machine's own does. A test run from a hypha's tree, cut under
+ * its repository in a named home, read the account's own home folder,
+ * refused the home for where its install lay and wrote that it found
+ * no folder there: no tree could be cut from that checkout until the
+ * record was moved aside by hand. With no record written the run
+ * trusts no repository in that home, and every other process reads the
+ * record as it stood.
+ */
+function keptFromTestRun(record: string): boolean {
+	if (!process.env[TEST_RUN]) return false;
+	const temp = runsTemp();
+	if (within(record, temp)) return false;
+	const words = `On ${thisMachine()}, pi wrote no record of a repository home at ${record}: the test runner started this process, and the record lies outside the run's temp folder, ${temp}, so it may be the machine's own. Give the test a home folder in that temp folder, as tests/setup/xdg-sandbox.ts gives every test of the suite, and run it again.`;
+	if (!SAID.has(words)) {
+		SAID.add(words);
+		process.emitWarning(words);
+	}
+	return true;
+}
+
 /**
  * Write down `seen` as the folder `top` first was, unless a record is
  * there already, which then stands: whole or not at all, since another
@@ -310,6 +390,7 @@ function recorded(home: string, top: string): string | null | undefined {
  */
 function recordFirst(home: string, top: string, seen: string | null): void {
 	const record = recordOf(home, top);
+	if (keptFromTestRun(record)) return;
 	const draft = `${record}.${process.pid}.${Date.now()}`;
 	try {
 		mkdirSync(dirname(record), { recursive: true });
@@ -332,22 +413,24 @@ function recordFirst(home: string, top: string, seen: string | null): void {
 }
 
 /**
- * Write down that pi found no folder it could keep at `top`, over any
- * record there: whole or not at all, since another process may be
- * reading it at once.
+ * Write down `seen` as the folder at `top`, over any record there:
+ * `null` where pi found none it could keep, which doubts it, or the
+ * folder a worker machine's read takes as it stands. Whole or not at
+ * all, since another process may be reading it at once.
  */
-function recordDoubt(home: string, top: string): void {
+function recordOver(home: string, top: string, seen: string | null): void {
 	const record = recordOf(home, top);
+	if (keptFromTestRun(record)) return;
 	const draft = `${record}.${process.pid}.${Date.now()}`;
 	try {
 		writeFileSync(
 			draft,
-			`${JSON.stringify({ home: top, folder: null, at: new Date().toISOString() })}\n`,
+			`${JSON.stringify({ home: top, folder: seen, at: new Date().toISOString() })}\n`,
 			{ flag: "wx" },
 		);
 		renameSync(draft, record);
 	} catch {
-		// pi can't write its state, so it can't doubt the home either; the
+		// pi can't write its state, so the record stands as it was; the
 		// draft is taken away below where it was written.
 	}
 	try {
@@ -386,7 +469,7 @@ function doubtUnbound(home: string, kept: readonly string[]): void {
 			continue;
 		}
 		if (recordOf(home, record.home) !== join(folder, file)) continue;
-		recordDoubt(home, record.home);
+		recordOver(home, record.home, null);
 	}
 }
 
@@ -409,7 +492,10 @@ interface Read {
 
 const READ = new Map<string, Read>();
 
-/** What has been said of a refused home, so each is said once a process. */
+/**
+ * What has been said of a refused home, or of a record a test run was
+ * kept from, so each is said once a process.
+ */
 const SAID = new Set<string>();
 
 /** The home folder as one place, however it is spelled. */
@@ -438,7 +524,10 @@ function currentRead(home: string): Read {
 		READ.set(home, kept);
 		return kept;
 	}
-	const { homes, refused } = readNamedHomes(home);
+	const { homes, refused, installed } = readNamedHomes(home);
+	// At home a pi installed in a home lets its own fenced commands write
+	// there, so its read doubts the home as any other refusal does.
+	const spared = workerSocket() === undefined ? [] : installed;
 	for (const why of refused) {
 		if (SAID.has(why)) continue;
 		SAID.add(why);
@@ -446,10 +535,12 @@ function currentRead(home: string): Read {
 	}
 	for (const path of naming ?? []) {
 		if (typeof path !== "string" || !isAbsolute(path)) continue;
+		// Where this process's code lies says nothing of the folder there.
+		if (spared.includes(path)) continue;
 		const kept = homes.includes(path) ? LIVE.identity(path) : undefined;
 		recordFirst(home, path, kept ?? null);
 	}
-	doubtUnbound(home, homes);
+	doubtUnbound(home, [...homes, ...spared]);
 	const read = { stamp, homes };
 	READ.set(home, read);
 	return read;
@@ -484,7 +575,9 @@ export function remakeNamedHomes(
  * Whether the named home `top` is still the folder pi first found
  * there, as pi's record says, which alone the git guard trusts: one
  * made again since, put in its place, or turned up where pi found none,
- * may hold what a command wrote while it was unbound.
+ * may hold what a command wrote while it was unbound. On a worker
+ * machine a home this read keeps is recorded again as the folder that
+ * stands there, and so holds.
  */
 export function namedHomeHolds(
 	home: string,
@@ -493,22 +586,32 @@ export function namedHomeHolds(
 ): boolean {
 	const one = oneHome(home);
 	if (!currentRead(one).homes.includes(top)) return false;
+	const stands = disk.identity(top);
 	// A record the person took away, having checked the folder, is written
 	// again as the folder now stands; no command can take one away.
 	if (recorded(one, top) === undefined) {
-		recordFirst(one, top, disk.identity(top) ?? null);
+		recordFirst(one, top, stands ?? null);
 	}
-	const first = recorded(one, top);
-	return typeof first === "string" && disk.identity(top) === first;
+	// A worker machine has no person to take a record away, and guards
+	// nothing by a doubt, so the folder this read keeps is recorded over it.
+	if (
+		stands !== undefined &&
+		recorded(one, top) !== stands &&
+		workerSocket() !== undefined
+	) {
+		recordOver(one, top, stands);
+	}
+	return stands !== undefined && recorded(one, top) === stands;
 }
 
 /**
- * Why the named home `top` is trusted no more, with what the person can
- * do about it, or nothing where it is trusted or no named home.
+ * Why the named home `top` is trusted no more on this machine, with
+ * what a session can do meanwhile and what the person can do about it,
+ * or nothing where it is trusted or no named home.
  */
 export function namedHomeDoubt(home: string, top: string): string | undefined {
 	const one = oneHome(home);
 	if (!currentRead(one).homes.includes(top)) return undefined;
 	if (namedHomeHolds(home, top)) return undefined;
-	return `${top} is not the folder pi first found there (made again, replaced, or turned up where pi found none), so git outside the fence trusts no repository in it; once you have checked what it holds, remove ${recordOf(one, top)} and pi takes it as it then stands`;
+	return `On ${thisMachine()}, ${top} is not the folder pi first found there (made again, replaced, or turned up where pi found none), or a pi read kept no bind for it, so git outside the fence trusts no repository in it. Cut the tree from a checkout under ~/src meanwhile (\`work tree\`), and ask the person to check what ${top} holds: once they remove ${recordOf(one, top)}, pi takes the folder as it then stands`;
 }

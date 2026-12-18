@@ -25,7 +25,9 @@
 //! a hold behind. A worker that hangs from a machine asks that machine for
 //! a view even of a quest its own index holds: that machine holds the quest
 //! whole and knows who works on it, where a worker's copy may be old and
-//! its node knows only its own sessions. What it answers isn't remembered
+//! its node knows only its own sessions. Where that machine gives no
+//! answer the view is read from a copy, and says so (`view_of_a_copy`).
+//! What is answered isn't remembered
 //! as a quest read elsewhere ([`read_from`]): a reader that walks every
 //! quest's view would turn out what the machine's sessions read by name.
 //!
@@ -114,6 +116,7 @@ use crate::wire::{Document, Hypha, OPEN, View};
 pub(super) mod chemosense;
 pub(super) mod machines;
 pub(super) mod own_socket;
+mod view_of_a_copy;
 
 use machines::{
     NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, rounded, unnamed, view_or_copy, views,
@@ -134,20 +137,23 @@ pub(super) const LISTED_BYTES: usize = 1024 * 1024;
 /// each record as the daemon interface lists it, the first by id,
 /// how many `more` follow the last of them, and on the first page
 /// each quest this node read `elsewhere`, as `{"from", "record"}`,
-/// left out where there is none.
+/// and the views it read from `copies` and refused for want of one,
+/// each left out where there is none.
 #[derive(Debug, Serialize)]
 pub(super) struct Page {
     records: Vec<crate::daemon::Record>,
     more: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     elsewhere: Vec<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copies: Option<Value>,
 }
 
 /// One quest's record, as the worker socket says it, and the
 /// document asked for of it, if one was: sent whole, or kept and
 /// why. Where another machine answered it, `from` is that machine,
 /// by the name the link that answered knows it by. Where that is a
-/// view read of a machine's copy ([`view_or_copy`]), `asked` is the
+/// view read from a copy ([`view_or_copy`], `view_of_a_copy`), `asked` is the
 /// machine this node hangs from, which gave no answer, and `asOf`
 /// when the copy's record says the newest of its documents changed
 /// there ([`as_of`]); neither is said of anything else.
@@ -349,7 +355,7 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
     if let Some(lender) = shared
         .lends_from
         .clone()
-        .filter(|_| ledger::is_quest(quest) || tagged::is_tag(quest))
+        .filter(|_| ledger::is_quest(quest) || tagged::is_tag_or_document(quest))
     {
         return elsewhere(shared, (&lender, by.into()), quest, Some(OPEN)).await;
     }
@@ -390,10 +396,10 @@ enum Hung {
 /// folder out for a fault of the disk under it: nothing then says
 /// whether this node holds the quest, so no machine is asked for it.
 async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hung>, String> {
-    // A word shaped as no quest's id, and as no tag one ends in,
-    // is one no machine reaches anything by, so none hears it:
-    // this node refuses it as it always did.
-    if !ledger::is_quest(quest) && !tagged::is_tag(quest) {
+    // A word shaped as no quest's id, as no tag one ends in and
+    // as no document's id, is one no machine reaches anything by,
+    // so none hears it: this node refuses it as it always did.
+    if !ledger::is_quest(quest) && !tagged::is_tag_or_document(quest) {
         return Ok(None);
     }
     let hung = match shared.lends_from.clone() {
@@ -494,11 +500,11 @@ async fn elsewhere<S: Store>(
     // starts; a machine that keeps copies is asked a view alone.
     let held = AskedFor { by: &by, reader };
     let whole = (quest, document, held);
-    // A view is asked of the lender, and of no machine beside it but
-    // the one a line here says keeps copies of the quests shared
-    // with it, where the lender is asked nothing or says nothing:
-    // any other holds a copy nothing says is kept, and each knows
-    // only its own sessions.
+    // A view is asked of the lender, which holds the quest whole.
+    // Where it is asked nothing or says nothing, the one machine a
+    // line here says keeps copies of the quests shared with it is
+    // asked, and no other; where no line says so of any, a copy is
+    // read as `view_of_a_copy` says.
     let keepers = if viewed {
         shared.asks.keepers(lender)
     } else {
@@ -525,6 +531,8 @@ async fn elsewhere<S: Store>(
             Ok(word) => word,
             Err(why) => Err(format!("{why}{COPIES_OF_MANY}")),
         }
+    } else if viewed {
+        view_of_a_copy::view_or_a_copy(shared, lender, asked).await
     } else if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
@@ -743,17 +751,19 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     shared.hyphae.told_of(&session_in(held), &read);
     // What this node read of other machines' quests, on the first
     // page alone: few and short ([`Hyphae::elsewhere`]), and none
-    // the index has come to hold since.
-    let elsewhere = if after.is_some() {
-        Vec::new()
+    // the index has come to hold since. Its counts of copies too.
+    let (elsewhere, copies) = if after.is_some() {
+        (Vec::new(), None)
     } else {
         let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
-        shared.hyphae.elsewhere.listed(held)
+        let elsewhere = shared.hyphae.elsewhere.listed(held);
+        (elsewhere, shared.hyphae.copies.said())
     };
     Ok(Said::Hyphae(Page {
         records,
         more,
         elsewhere,
+        copies,
     }))
 }
 

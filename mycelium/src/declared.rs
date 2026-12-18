@@ -36,6 +36,7 @@ mod lends;
 mod raw;
 mod rules_told;
 mod seal;
+mod starts_carried;
 mod surfaces;
 mod takes_bulk;
 mod trees;
@@ -48,15 +49,16 @@ pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub use kind::Kind;
-pub use launchers::{launcher_beside, launcher_stranger};
+pub use launchers::{Opens, launcher_and_tree, launcher_beside, launcher_stranger, sparing};
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
-pub use surfaces::ProvesSurfaces;
-use surfaces::proves_or_none;
+pub use starts_carried::StartsCarried;
+pub use surfaces::{ProvesKeys, ProvesSurfaces};
+use surfaces::{keys_or_none, proves_or_none};
 pub use takes_bulk::{TakesBulk, takes_bulk};
-pub use trees::Trees;
 use trees::trees_or_none;
+pub use trees::{TreeProgram, Trees};
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
@@ -93,45 +95,6 @@ impl<'de> Deserialize<'de> for Kept {
         Ok(match said {
             serde_json::Value::Bool(false) | serde_json::Value::Null => Self::No,
             _ => Self::Yes,
-        })
-    }
-}
-
-/// Whether a carried session starts on a machine a provider's link
-/// lent. Said as `true`; nothing is said of one where none does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum StartsCarried {
-    /// None does, as on one that says nothing of it.
-    #[default]
-    No,
-    /// One does: its launcher makes a carry's arrival a session.
-    Yes,
-}
-
-impl StartsCarried {
-    /// Whether none does, as on one that says nothing of it, so
-    /// nothing is said of it.
-    #[must_use]
-    pub fn is_none(&self) -> bool {
-        *self == Self::No
-    }
-}
-
-impl Serialize for StartsCarried {
-    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-        to.serialize_bool(*self == Self::Yes)
-    }
-}
-
-/// Started in no shape but `true`: a word this build doesn't read, as
-/// a later build may write, starts none, since read as starting it is
-/// a session carried to where it ends and starts nowhere.
-impl<'de> Deserialize<'de> for StartsCarried {
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
-        Ok(match said {
-            serde_json::Value::Bool(true) => Self::Yes,
-            _ => Self::No,
         })
     }
 }
@@ -382,6 +345,15 @@ pub struct Declared {
         deserialize_with = "proves_or_none"
     )]
     pub proves_surfaces: Option<ProvesSurfaces>,
+    /// What a node here takes the person's keys as handed to a cell
+    /// by ([`ProvesKeys`]); none where it declares none, and where it
+    /// says so in a shape this build doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "keys_or_none"
+    )]
+    pub proves_keys: Option<ProvesKeys>,
     /// The one unit whose asking carries a session off this machine
     /// to a machine made for agents, by its own name, the last part
     /// of its path below the person's service manager; none where it
@@ -837,6 +809,10 @@ pub struct Doors {
     /// unfit ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runs_beside: Option<Vec<String>>,
+    /// What opens the one word `runs_beside`'s launcher takes for a
+    /// run's cores ([`Opens`]); none where it takes no such word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_beside_cores: Option<Opens>,
     /// The words a stranger's run is put after to run in this fence
     /// there, held to all `runs` is and read of the strict fence
     /// alone; none where the machine runs no stranger's code
@@ -1443,23 +1419,6 @@ pub fn unrunnable(runs: &[String]) -> Option<Unrunnable> {
 fn spares_a_tree(word: &str) -> bool {
     let name = word.split('=').next().unwrap_or(word);
     word.starts_with(SHARED_TREE) || (name.len() > "--s".len() && SHARED_TREE.starts_with(name))
-}
-
-/// `launcher`, words [`launcher`] gave, asking the fence to spare the work
-/// tree its run stands in: `--shared-tree` before the `--` that ends them.
-/// The node asks it only of a run it found, itself, in a tree of a quest
-/// shared with the machine that asks. The `--` that ends them is the
-/// fence's where the fence's program comes last, as every launcher core
-/// declares; where another follows it, that one is told the option, and
-/// either refuses it, running nothing, or spares nothing. Words with no
-/// `--` are left as they are, sparing nothing, though [`launcher`] gives
-/// none such.
-#[must_use]
-pub fn sparing(mut launcher: Vec<String>) -> Vec<String> {
-    if let Some(end) = launcher.iter().rposition(|word| word == "--") {
-        launcher.insert(end, SHARED_TREE.to_owned());
-    }
-    launcher
 }
 
 /// What a node says as it starts: the file it reads this machine's

@@ -19,7 +19,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { treeDir } from "../../../extensions/work-integration/broker.ts";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
-import { seesEveryProcess } from "../../../lib/core/work/busy-among.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { GUARD_WORDS, strandedDir } from "../../../lib/core/work/stranded.ts";
 import { gitRules } from "../../../lib/internal/sandbox/sandbox.ts";
@@ -30,6 +29,7 @@ import {
 } from "../../../lib/internal/work-records.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { snapshotAt } from "../../core/work/support/emptied-snapshot.ts";
+import { idleMachine } from "../../core/work/support/idle-machine.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import {
 	checkout,
@@ -66,19 +66,14 @@ function strandedTree(name: string, ageMs: number): string {
 /** An hour, well past the grace a cut in progress is given. */
 const AN_HOUR = 60 * 60 * 1000;
 
-/**
- * Whether this machine can say what works in a folder. Where it can't,
- * every stranded tree is rightly kept, so the cases that free one only
- * run where the kernel names every process's folders.
- */
-const machineCanSay = (await seesEveryProcess()) && existsSync("/proc/1");
-
 let elsewhere = "";
 afterEach(() => {
 	if (elsewhere !== "") disposeRepo(elsewhere);
 	elsewhere = "";
 	vi.unstubAllEnvs();
 });
+
+idleMachine();
 
 describe("tidy", () => {
 	it("says nothing has been spent when nothing has", async () => {
@@ -96,48 +91,42 @@ describe("tidy", () => {
 		});
 	});
 
-	it.runIf(machineCanSay)(
-		"names a tree the guard won't run git in, in words of its own",
-		async () => {
-			// Cut for real from a repository outside every home the fence
-			// keeps, which the guard refuses wherever the broker cuts trees.
-			elsewhere = await freshRepo("survey-elsewhere");
-			const path = join(cutTreeDir(), "snapshot-refused");
-			await git(elsewhere, "worktree", "add", "-q", "--detach", path);
-			const at = (Date.now() - AN_HOUR) / 1000;
-			utimesSync(join(path, ".git"), at, at);
+	it("names a tree the guard won't run git in, in words of its own", async () => {
+		// Cut for real from a repository outside every home the fence
+		// keeps, which the guard refuses wherever the broker cuts trees.
+		elsewhere = await freshRepo("survey-elsewhere");
+		const path = join(cutTreeDir(), "snapshot-refused");
+		await git(elsewhere, "worktree", "add", "-q", "--detach", path);
+		const at = (Date.now() - AN_HOUR) / 1000;
+		utimesSync(join(path, ".git"), at, at);
 
-			const answer = await work({ action: "tidy", tree: checkout() });
+		const answer = await work({ action: "tidy", tree: checkout() });
 
-			expect(answer.text).toContain(
-				`${displayPath(path)}, a tree nothing holds that git won't read: ${GUARD_WORDS}`,
-			);
-			expect(answer.text, "the guard's own words aren't said").not.toContain(
-				"read-only",
-			);
-			expect(answer.details).toMatchObject({ stranded: 1 });
-		},
-	);
+		expect(answer.text).toContain(
+			`${displayPath(path)}, a tree nothing holds that git won't read: ${GUARD_WORDS}`,
+		);
+		expect(answer.text, "the guard's own words aren't said").not.toContain(
+			"read-only",
+		);
+		expect(answer.details).toMatchObject({ stranded: 1 });
+	});
 
-	it.runIf(machineCanSay)(
-		"names a tree git won't read apart from the checkout's, and leaves it",
-		async () => {
-			const path = strandedTree("snapshot-stranded", AN_HOUR);
-			const named = displayPath(checkout());
-			const answer = await work({ action: "tidy", tree: checkout() });
-			expect(answer.text).toContain(
-				`${GLYPH.clean} Nothing in ${named} has been spent yet, against main.`,
-			);
-			expect(answer.text).toContain(
-				`${GLYPH.named} 1 tree git won't read can be set aside where the broker cuts them.`,
-			);
-			expect(answer.text).toContain(
-				`${displayPath(path)}, a tree nothing holds that git won't read: the git folder`,
-			);
-			expect(answer.details).toMatchObject({ reclaimable: 0, stranded: 1 });
-			expect(existsSync(path), "tidy moves nothing").toBe(true);
-		},
-	);
+	it("names a tree git won't read apart from the checkout's, and leaves it", async () => {
+		const path = strandedTree("snapshot-stranded", AN_HOUR);
+		const named = displayPath(checkout());
+		const answer = await work({ action: "tidy", tree: checkout() });
+		expect(answer.text).toContain(
+			`${GLYPH.clean} Nothing in ${named} has been spent yet, against main.`,
+		);
+		expect(answer.text).toContain(
+			`${GLYPH.named} 1 tree git won't read can be set aside where the broker cuts them.`,
+		);
+		expect(answer.text).toContain(
+			`${displayPath(path)}, a tree nothing holds that git won't read: the git folder`,
+		);
+		expect(answer.details).toMatchObject({ reclaimable: 0, stranded: 1 });
+		expect(existsSync(path), "tidy moves nothing").toBe(true);
+	});
 
 	it("names a merged branch that can go, and leaves it", async () => {
 		await git(checkout(), "branch", "done");
@@ -184,7 +173,7 @@ describe("tidy", () => {
 		const asking = async (): Promise<string> => {
 			const began = Date.now();
 			let reads = 0;
-			vi.spyOn(Date, "now").mockImplementation(() => {
+			const clock = vi.spyOn(Date, "now").mockImplementation(() => {
 				if (new Error("who reads").stack?.includes("tools/survey.ts")) {
 					reads += 1;
 				}
@@ -193,7 +182,7 @@ describe("tidy", () => {
 			try {
 				return (await work({ action: "tidy", tree: checkout() })).text;
 			} finally {
-				vi.restoreAllMocks();
+				clock.mockRestore();
 			}
 		};
 		const reached = (text: string): string[] =>
@@ -222,6 +211,63 @@ describe("tidy", () => {
 });
 
 describe("reclaim", () => {
+	it("takes only named offers, including among trees git won't read", async () => {
+		const spare = await spareTree();
+		const left = join(scratchDir(), "left");
+		const dirty = join(scratchDir(), "dirty");
+		for (const path of [left, dirty])
+			await git(checkout(), "worktree", "add", "-q", "--detach", path);
+		writeFileSync(join(dirty, "untracked"), "work");
+		const aside = strandedTree("snapshot-aside", AN_HOUR);
+		const stays = strandedTree("snapshot-stays", AN_HOUR);
+		const unknown = join(left, "sub");
+		const answer = await work({
+			action: "reclaim",
+			tree: checkout(),
+			only: [
+				displayPath(spare),
+				dirty,
+				checkout(),
+				unknown,
+				displayPath(aside),
+			],
+		});
+		expect(answer.details).toMatchObject({
+			reclaimed: 1,
+			setAside: 1,
+			reclaimedPaths: [spare],
+		});
+		expect(answer.text).toContain(
+			`${displayPath(dirty)}: it has uncommitted changes`,
+		);
+		expect(answer.text).toContain(
+			`${displayPath(checkout())}: it is the checkout`,
+		);
+		expect(answer.text).toContain(`${displayPath(unknown)}: the survey`);
+		for (const path of [left, dirty, stays])
+			expect(existsSync(path), `${path} was not both offered and named`).toBe(
+				true,
+			);
+		for (const path of [spare, aside]) {
+			expect(existsSync(path), `${path} was offered and named`).toBe(false);
+			expect(answer.text).toContain(displayPath(path));
+		}
+	});
+
+	it("takes nothing when only is empty", async () => {
+		const spare = await spareTree();
+		const stranded = strandedTree("snapshot-stays", AN_HOUR);
+		const answer = await work({
+			action: "reclaim",
+			tree: checkout(),
+			only: [],
+		});
+		expect(answer.details).toMatchObject({ reclaimed: 0, setAside: 0 });
+		expect(existsSync(spare), "the spare tree was not named").toBe(true);
+		expect(existsSync(stranded), "the stranded tree was not named").toBe(true);
+		expect(answer.text).toContain("no trees were named");
+	});
+
 	it("says no tree is going spare when none is", async () => {
 		const named = displayPath(checkout());
 		const answer = await work({ action: "reclaim", tree: checkout() });
@@ -262,37 +308,39 @@ describe("reclaim", () => {
 
 		expect(ended.length, "the cut recorded its owner").toBe(1);
 		expect(tidy.details).toMatchObject({ reclaimable: 1 });
-		expect(reclaim.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(reclaim.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [path],
+		});
 		expect(existsSync(path), `${path} is taken back`).toBe(false);
 	});
 
-	it.runIf(machineCanSay)(
-		"sets a tree git won't read aside whole, and tidy then counts it",
-		async () => {
-			const path = strandedTree("snapshot-stranded", AN_HOUR);
-			const answer = await work({ action: "reclaim", tree: checkout() });
-			expect(answer.text).toContain(
-				`${GLYPH.named} Set aside 1 tree git won't read where the broker cuts them.`,
-			);
-			expect(answer.text, "none is counted as the checkout's").not.toContain(
-				"Took back",
-			);
-			expect(answer.details).toEqual({ ok: true, reclaimed: 0, setAside: 1 });
-			expect(existsSync(path), "its name is free to cut again").toBe(false);
-			const into = strandedDir(cutTreeDir());
-			const [aside] = readdirSync(into);
-			expect(aside).toMatch(/^snapshot-stranded-[0-9a-f]{8}$/);
-			expect(
-				readFileSync(join(into, aside ?? "", "notes.md"), "utf8"),
-				"every file it held goes with it",
-			).toBe("written by a reader\n");
+	it("sets a tree git won't read aside whole, and tidy then counts it", async () => {
+		const path = strandedTree("snapshot-stranded", AN_HOUR);
+		const answer = await work({ action: "reclaim", tree: checkout() });
+		expect(answer.text).toContain(
+			`${GLYPH.named} Set aside 1 tree git won't read where the broker cuts them.`,
+		);
+		expect(answer.text, "none is counted as the checkout's").not.toContain(
+			"Took back",
+		);
+		expect(answer.details).toEqual({ ok: true, reclaimed: 0, setAside: 1 });
+		expect(existsSync(path), "its name is free to cut again").toBe(false);
+		const into = strandedDir(cutTreeDir());
+		const [aside] = readdirSync(into);
+		expect(aside).toMatch(/^snapshot-stranded-[0-9a-f]{8}$/);
+		expect(
+			readFileSync(join(into, aside ?? "", "notes.md"), "utf8"),
+			"every file it held goes with it",
+		).toBe("written by a reader\n");
 
-			const tidy = await work({ action: "tidy", tree: checkout() });
-			expect(tidy.text).toContain(
-				`1 tree set aside earlier wait in ${displayPath(into)}.`,
-			);
-		},
-	);
+		const tidy = await work({ action: "tidy", tree: checkout() });
+		expect(tidy.text).toContain(
+			`1 tree set aside earlier wait in ${displayPath(into)}.`,
+		);
+	});
 
 	it("keeps a tree git won't read that a quest claims, naming it nowhere", async () => {
 		// A claim outranks everything, so the tree is never offered: not
@@ -340,32 +388,29 @@ describe("reclaim", () => {
 		expect(existsSync(path), "it stays where it was").toBe(true);
 	});
 
-	it.runIf(machineCanSay)(
-		"keeps a tree the checkout's own entry names, asked from it or a tree it holds, and keeps that entry's lock",
-		async () => {
-			// Once the clone has moved, the tree's `.git` names a folder that
-			// is gone, and only the clone's own entry still names it. Git
-			// lists the tree for that entry, locked or not, which is what
-			// keeps it: reclaim leaves every tree git lists to git, and the
-			// lock a later cut must meet is left as it was.
-			const path = strandedTree("snapshot-locked", AN_HOUR);
-			const entry = join(checkout(), ".git", "worktrees", "snapshot-locked");
-			mkdirSync(entry, { recursive: true });
-			writeFileSync(join(entry, "gitdir"), `${join(path, ".git")}\n`);
-			writeFileSync(join(entry, "locked"), "on a drive away\n");
+	it("keeps a tree the checkout's own entry names, asked from it or a tree it holds, and keeps that entry's lock", async () => {
+		// Once the clone has moved, the tree's `.git` names a folder that
+		// is gone, and only the clone's own entry still names it. Git
+		// lists the tree for that entry, locked or not, which is what
+		// keeps it: reclaim leaves every tree git lists to git, and the
+		// lock a later cut must meet is left as it was.
+		const path = strandedTree("snapshot-locked", AN_HOUR);
+		const entry = join(checkout(), ".git", "worktrees", "snapshot-locked");
+		mkdirSync(entry, { recursive: true });
+		writeFileSync(join(entry, "gitdir"), `${join(path, ".git")}\n`);
+		writeFileSync(join(entry, "locked"), "on a drive away\n");
 
-			const fromCheckout = await work({ action: "reclaim", tree: checkout() });
-			await cut("topic");
-			const fromHeld = await work({ action: "reclaim" });
+		const fromCheckout = await work({ action: "reclaim", tree: checkout() });
+		await cut("topic");
+		const fromHeld = await work({ action: "reclaim" });
 
-			expect(fromCheckout.details).toMatchObject({ setAside: 0 });
-			expect(fromHeld.details, "from the one tree held").toMatchObject({
-				setAside: 0,
-			});
-			expect(existsSync(path), "it stays where it was").toBe(true);
-			expect(existsSync(join(entry, "locked")), "its lock stays").toBe(true);
-		},
-	);
+		expect(fromCheckout.details).toMatchObject({ setAside: 0 });
+		expect(fromHeld.details, "from the one tree held").toMatchObject({
+			setAside: 0,
+		});
+		expect(existsSync(path), "it stays where it was").toBe(true);
+		expect(existsSync(join(entry, "locked")), "its lock stays").toBe(true);
+	});
 
 	it("keeps the checkout inside a folder a quest claims, saying something holds it", async () => {
 		// A Wharf tree is a folder holding its checkout in `src/`: a quest
@@ -394,6 +439,7 @@ describe("reclaim", () => {
 			ok: true,
 			reclaimed: 1,
 			setAside: 0,
+			reclaimedPaths: [beside],
 		});
 		expect(existsSync(inside), "it stays where it was").toBe(true);
 		expect(existsSync(beside), "a folder named alike holds nothing").toBe(
@@ -402,7 +448,7 @@ describe("reclaim", () => {
 	});
 
 	it("keeps it though something named .git stands in the claimed folder", async () => {
-		// A `git init` run in a World folder, the reflex answer to "not a
+		// A `git init` run in a Wharf folder, the reflex answer to "not a
 		// git repository", leaves one. Git's list says what is a tree.
 		const folder = join(scratchDir(), "quest-tree");
 		const inside = join(folder, "src");
@@ -433,7 +479,14 @@ describe("reclaim", () => {
 
 		const reclaim = await work({ action: "reclaim", tree: checkout() });
 
-		expect(reclaim.details).toEqual({ ok: true, reclaimed: 2, setAside: 0 });
+		expect(reclaim.details).toEqual({
+			ok: true,
+			reclaimed: 2,
+			setAside: 0,
+			reclaimedPaths: expect.arrayContaining([nested, under]),
+		});
+		for (const path of [nested, under])
+			expect(reclaim.text).toContain(displayPath(path));
 		expect(existsSync(nested), "under the claimed checkout, gone").toBe(false);
 		expect(existsSync(under), "under the folder's checkout, gone").toBe(false);
 	});
@@ -500,7 +553,12 @@ describe("reclaim", () => {
 			`   ${GLYPH.named} ${displayPath(spare)}, spare kept`,
 		);
 		expect(answer.text).toContain("Every branch kept is still where it was.");
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [spare],
+		});
 		expect(existsSync(spare), "the tree is gone").toBe(false);
 		expect(await git(checkout(), "branch", "--list", "spare")).toContain(
 			"spare",

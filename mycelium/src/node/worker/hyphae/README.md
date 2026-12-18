@@ -32,3 +32,10 @@ What `../hyphae.rs` keeps apart from itself:
   the machines beside it asked by the round a worker socket's
   reader has asked; every other asker is answered by the node's own
   store alone.
+- `view_of_a_copy.rs`: a quest's open view where the machine the
+  node hangs from gives it no answer and no link says its machine
+  keeps copies: read of this machine's own copy where its index
+  holds the quest, else of the machines beside as a record is, and
+  how long that machine, asked and silent, is waited on first. Each
+  view read so, and each refused for want of a copy, is counted for
+  the node's list.

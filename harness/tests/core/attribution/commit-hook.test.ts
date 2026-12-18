@@ -301,6 +301,25 @@ describe("installCommitHook", () => {
 		expect(log).not.toContain("Co-Authored-By");
 	});
 
+	it("leaves a trailer the message already holds as the only one", () => {
+		const repo = initRepo();
+		installCommitHook(repo, OPTIONS);
+		writeFileSync(join(repo, "f.txt"), "hi");
+		execFileSync("git", ["-C", repo, "add", "."]);
+
+		// Written by hand, in another case than the hook's own.
+		const written = TRAILER.replace("Co-Authored-By", "Co-authored-by");
+		execFileSync("git", ["-C", repo, "commit", "-F", "-"], {
+			env: { ...process.env, TEST_CO_AUTHOR: TRAILER },
+			input: `feat: thing\n\nWhy.\n\n${written}\n`,
+		});
+
+		const log = execFileSync("git", ["-C", repo, "log", "-1", "--pretty=%B"], {
+			encoding: "utf8",
+		});
+		expect(log).toBe(`feat: thing\n\nWhy.\n\n${written}\n\n`);
+	});
+
 	it("refuses to install when a custom core.hooksPath is configured", () => {
 		const repo = initRepo();
 		execFileSync("git", ["-C", repo, "config", "core.hooksPath", ".husky"]);

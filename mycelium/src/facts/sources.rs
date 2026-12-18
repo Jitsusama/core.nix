@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::work_disk::WITHIN;
-use super::{SystemFiles, TakesHyph, found_here};
+use super::{SystemFiles, TakesHyph};
 use crate::place;
 
 /// Where a machine's facts are read from, beyond the machine itself.
@@ -26,6 +26,9 @@ pub struct Sources {
     pub found_queue: Option<PathBuf>,
     /// Its disk guard's status, if it keeps one anywhere.
     pub disk_guard: Option<PathBuf>,
+    /// The file its machine's disk guard keeps its counts of each
+    /// disk in, for any account to read, if one is looked for.
+    pub disk_account: Option<PathBuf>,
     /// What its configuration declares, or none where nothing it declares
     /// is to be trusted, so its facts say only what is measured.
     pub declared: Option<PathBuf>,
@@ -68,12 +71,23 @@ pub struct Sources {
     pub takes_hyph: TakesHyph,
 }
 
+/// The file a machine's disk guard keeps its counts in: in the
+/// guard's own folder of where its system keeps a service's state.
+fn disk_account() -> PathBuf {
+    let state = if std::env::consts::OS == "macos" {
+        "/var/db"
+    } else {
+        "/var/lib"
+    };
+    Path::new(state).join("disk-guard").join("account.json")
+}
+
 impl Sources {
     /// Where this machine's account keeps each. A machine measured in
     /// this crate's own tests looks for no record in its data home: one
     /// a door keeps on the machine building the tests would say that
     /// machine's runs for every node such a test starts, so such a test
-    /// looks only where it has its thread look ([`super::find_at`]). A test
+    /// looks only where it has its thread look ([`find_at`]). A test
     /// outside the crate gives what it starts a data home of its own.
     #[must_use]
     pub fn here() -> Self {
@@ -83,6 +97,7 @@ impl Sources {
             told_queue: None,
             found_queue: found_here(),
             disk_guard: place::disk_guard(),
+            disk_account: Some(disk_account()),
             declared: Some(place::declared()),
             reached: place::reached(),
             updated: place::updated(),
@@ -144,6 +159,7 @@ impl Sources {
             told_queue: None,
             found_queue: None,
             disk_guard: None,
+            disk_account: None,
             declared: None,
             reached: "/nowhere".into(),
             updated: "/nowhere".into(),
@@ -166,4 +182,51 @@ impl Sources {
             ..Self::nowhere()
         }
     }
+}
+
+/// Has every [`Sources::here`] made on this thread look for the
+/// queue's record another account keeps at `found`, as a node's data
+/// home would hold it, for as long as what it answers is kept. The
+/// crate's own tests otherwise look for none, since the data home they
+/// run in is whoever builds them's.
+#[cfg(test)]
+#[must_use = "the thread looks there only while this is kept"]
+pub(crate) fn find_at(found: PathBuf) -> Looking {
+    FOUND_AT.set(Some(found));
+    Looking
+}
+
+/// A test's thread looking for a record found where the test said
+/// ([`find_at`]), until this is dropped: a thread that runs a test
+/// after it looks for none again.
+#[cfg(test)]
+pub(crate) struct Looking;
+
+#[cfg(test)]
+impl Drop for Looking {
+    fn drop(&mut self) {
+        FOUND_AT.set(None);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where a test has this thread look for a record found.
+    static FOUND_AT: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Where [`Sources::here`] looks for a record found: in the data home
+/// ([`crate::place::found_queue`]).
+#[cfg(not(test))]
+fn found_here() -> Option<PathBuf> {
+    place::found_queue()
+}
+
+/// Where [`Sources::here`] looks for a record found in the crate's own
+/// tests: only where one had its thread look ([`find_at`]), since the
+/// data home they run in is whoever builds them's.
+#[cfg(test)]
+fn found_here() -> Option<PathBuf> {
+    FOUND_AT.with_borrow(Clone::clone)
 }

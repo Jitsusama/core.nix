@@ -11,8 +11,8 @@
  * A table gives each role its candidates in order, each a provider, a
  * model id and an effort after a colon:
  *
- *     { "table": { "find": ["openai/gpt-6.3-astra:high",
- *                           "anthropic/claude-opus-5-5:high"] } }
+ *     { "table": { "find": ["anthropic/claude-opus-5-5:high",
+ *                           "openai/gpt-6.3-astra:high"] } }
  *
  * The first whose model the session can ask is taken. A role with no
  * candidate the session can ask, or one the table leaves out, resolves
@@ -25,6 +25,13 @@ import { isThinkingLevel, type ThinkingLevel } from "../thinking/index.ts";
 
 /** The provider a role is listed under, as a model's name: `role/find`. */
 export const ROLE_PROVIDER = "role";
+
+/**
+ * The entry a session's log keeps of the role it was started under:
+ * written once, before its first request, by whoever moved it onto
+ * what the role runs on. Its `role` is the role's name.
+ */
+export const ROLE_ENTRY = "started-on-role";
 
 /** The roles, and the work each is for. */
 export const WORK_ROLES = {

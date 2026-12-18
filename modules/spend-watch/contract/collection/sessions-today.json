@@ -1,0 +1,79 @@
+{
+  "sessions": {
+    "01a1271f-aaaa": "$20",
+    "01a1271f-owed": "$4.00",
+    "01a1271f-runs": "$4.00",
+    "01a1271f-swrm": "$5.00",
+    "01a1271f-teal": "$6.00"
+  },
+  "sessionsToday": {
+    "01a1271f-aaaa": {
+      "graph": {
+        "shape": "spark",
+        "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.975]
+      },
+      "rebuilt": "",
+      "runs": {
+        "dollars": 9.5,
+        "estimated": false,
+        "said": "$9.50",
+        "kinds": {
+          "councils": { "dollars": 7.0, "estimated": false, "said": "$7.00" },
+          "fleets": { "dollars": 2.5, "estimated": false, "said": "$2.50" }
+        }
+      },
+      "own": { "dollars": 10.25, "estimated": false, "floor": false, "said": "$10" },
+      "turn": { "at": "2026-10-14T14:15:00Z", "list": 0.25, "said": "$0.25" }
+    },
+    "01a1271f-owed": {
+      "graph": {
+        "shape": "spark",
+        "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.0]
+      },
+      "rebuilt": "",
+      "runs": { "dollars": 0.0, "estimated": false, "said": "", "kinds": {} },
+      "own": { "dollars": 4.0, "estimated": false, "floor": true, "said": "$4.00+" },
+      "turn": { "at": "2026-10-14T13:30:00Z", "list": 4.0, "said": "$4.00" }
+    },
+    "01a1271f-runs": {
+      "graph": {
+        "shape": "spark",
+        "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4]
+      },
+      "rebuilt": "",
+      "runs": {
+        "dollars": 4.0,
+        "estimated": false,
+        "said": "$4.00",
+        "kinds": {
+          "councils": { "dollars": 4.0, "estimated": false, "said": "$4.00" }
+        }
+      },
+      "own": { "dollars": 0.0, "estimated": false, "floor": false, "said": "" }
+    },
+    "01a1271f-swrm": {
+      "graph": {
+        "shape": "spark",
+        "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0]
+      },
+      "rebuilt": "",
+      "runs": { "dollars": 0.0, "estimated": false, "said": "", "kinds": {} },
+      "own": { "dollars": 5.0, "estimated": false, "floor": false, "said": "$5.00" },
+      "turn": { "at": "2026-10-14T13:30:00Z", "list": 5.0, "said": "$5.00" }
+    },
+    "01a1271f-teal": {
+      "graph": {
+        "shape": "spark",
+        "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.6, 0.0]
+      },
+      "rebuilt": "",
+      "own": { "dollars": 6.0, "estimated": false, "floor": false, "said": "$6.00" },
+      "turn": { "at": "2026-10-14T13:30:00Z", "list": 6.0, "said": "$6.00" }
+    }
+  },
+  "helpers": {
+    "01a1271f-aaaa": [{ "on": "councils", "spent": "$7.00" }, { "on": "fleets", "spent": "$2.50" }],
+    "01a1271f-runs": [{ "on": "councils", "spent": "$4.00" }],
+    "01a1271f-swrm": [{ "on": "swarms", "spent": "$5.00" }]
+  }
+}

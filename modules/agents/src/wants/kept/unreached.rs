@@ -45,7 +45,8 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use super::{
-    BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, own_words, quoted, raised, said_why,
+    BACK_FOR_MS, HELD_AT_MOST_MS, Kept, Out, Reach, Stood, capitals, let_go, own_words, quoted,
+    raised, said_why,
 };
 
 /// How a yes kept for reach ended: its session heard, raising no
@@ -180,14 +181,18 @@ impl Stood {
     /// another session began under its address, which the loop says
     /// of the address (`anew`) or the keep found (`Kept::begun`), it
     /// stands `BACK_FOR_MS` from then, kept as an unheard session's
-    /// is, and goes saying so. One that is with the node stands
-    /// until the node says how its handing went (`with_the_node`).
+    /// is, and for as long past that as that session is starting or
+    /// in a run, to the end an ask held so has (held.rs): the gate is
+    /// raised again only once its session reaches it, and the yes
+    /// waits no longer than its row would. It goes saying so. One
+    /// that is with the node stands until the node says how its
+    /// handing went (`with_the_node`).
     pub(super) fn yes_unasked(&mut self, anew: bool, now_ms: i64) -> Option<String> {
         if anew {
             self.awaits_another(now_ms);
         }
         let how = match self.waits_another() {
-            Some(began) if now_ms - began < BACK_FOR_MS => {
+            Some(began) if now_ms - began < BACK_FOR_MS || self.hold.turns_on(began, now_ms) => {
                 self.unheard = true;
                 return None;
             }
@@ -197,6 +202,26 @@ impl Stood {
             None => NO_MORE,
         };
         Some(self.yes_let_go(how, now_ms) + &self.unborne())
+    }
+
+    /// Whether that yes waits on another session begun under its
+    /// address that is starting or in a run (`yes_unasked`).
+    pub(super) fn yes_waits_a_run(&self) -> bool {
+        self.waits_another().is_some() && self.hold.turning()
+    }
+
+    /// When that yes, waiting on another session begun under its
+    /// address, goes at the latest, for the rows to be made again
+    /// then with nothing heard (`Stood::due`); none where it waits
+    /// on none.
+    pub(super) fn yes_waits_until(&self) -> Option<i64> {
+        let began = self.waits_another()?;
+        let most = if self.hold.turning() {
+            HELD_AT_MOST_MS
+        } else {
+            BACK_FOR_MS
+        };
+        Some(began + most)
     }
 
     /// Whether that yes is with the node at `now_ms`, how its
@@ -261,8 +286,13 @@ impl Stood {
     /// Puts his answer the node took back as owed: its session went
     /// unheard, or ended and another began, before anything says it
     /// read it. That the node took it is marked, so a yes kept for
-    /// reach let go later is never said never given.
+    /// reach let go later is never said never given. Not so a yes
+    /// to a gate its session said it read, which is spent and owed
+    /// nobody again (passed.rs).
     pub(super) fn owed_again(&mut self) {
+        if self.spent() {
+            return;
+        }
         if std::mem::take(&mut self.taken) && self.askers.2 == Went::Never {
             self.askers.2 = Went::Before;
         }
@@ -1211,6 +1241,56 @@ mod tests {
         assert!(
             past[0].contains("another session began under its address"),
             "the line doesn't say another session began: {past:?}"
+        );
+    }
+
+    /// His yes waits on past the thirty seconds while the session
+    /// begun under its address is starting or in a run, since that
+    /// session raises the gate again only once it reaches it: to that
+    /// session's first rest, and five minutes from when it was first
+    /// heard at the longest, the rows due again then. It waits no
+    /// longer than its row would, the hold lets go no yes sooner
+    /// than it went before, and a yes that waits so is handed nobody
+    /// as words, which would be a leave no gate checked.
+    #[test]
+    fn a_yes_kept_for_reach_waits_while_the_session_begun_anew_is_in_a_run() {
+        let skiff = ["SKIFF".to_owned()];
+        let (mut kept, _) = yes_kept_for_reach();
+        kept.runs(&skiff, &skiff);
+        let first = kept.heard(&[], |_| Heard::Anew, NOON + 3_000);
+        let past = kept.heard(&[], |_| Heard::Without, NOON + 33_000);
+        let due = kept.wait(NOON + 33_000);
+        let handed = kept.to_give(NOON + 33_000).len();
+        kept.runs(&[], &[]);
+        let rests = kept.heard(&[], |_| Heard::Without, NOON + 60_000);
+        assert_eq!(
+            (first, past, (due, handed), rests.len()),
+            (
+                Vec::new(),
+                Vec::new(),
+                (Some(Duration::from_secs(270)), 0),
+                1
+            ),
+            "his yes, the session begun under its address in a run, as (the lines as that \
+             session is first heard, the lines thirty seconds on, (how long until the rows \
+             are due, how many answers are handed the node then), how many lines as that \
+             session rests): {rests:?}"
+        );
+        assert!(
+            rests[0].contains("another session began under its address"),
+            "the line doesn't say another session began: {rests:?}"
+        );
+        let (mut long, _) = yes_kept_for_reach();
+        long.runs(&skiff, &skiff);
+        let _ = long.heard(&[], |_| Heard::Anew, NOON + 3_000);
+        let ends = NOON + 3_000 + HELD_AT_MOST_MS;
+        let within = long.heard(&[], |_| Heard::Without, ends - 1);
+        let gone = long.heard(&[], |_| Heard::Without, ends);
+        assert_eq!(
+            (within, gone.len()),
+            (Vec::new(), 1),
+            "his yes, that session in a run still five minutes on, as (the lines a \
+             millisecond short of that, how many lines then): {gone:?}"
         );
     }
 

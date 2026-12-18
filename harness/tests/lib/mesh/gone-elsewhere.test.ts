@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	GONE_FOR_MS,
+	goneAsLastSaid,
 	goneElsewhere,
 	goneSince,
 	nodeClaims,
@@ -24,6 +25,55 @@ afterEach(() => {
 function goneOn(link: string, sessions: Record<string, unknown>) {
 	writeFileSync(join(claims, `${link}.gone`), JSON.stringify(sessions));
 }
+
+describe("goneAsLastSaid", () => {
+	it("says what the session's last presence said beside where it lived", () => {
+		goneOn("room-a", {
+			s1: {
+				at: 100,
+				presence: {
+					addresses: ["OISYM9", "84FECD08"],
+					machine: "room-a",
+					ended: "2026-12-17T09:40:00.000Z",
+					unreachableSince: 90,
+					startedByAs: "XP2B6K",
+				},
+			},
+		});
+
+		expect(goneAsLastSaid("OISYM9", claims)).toEqual({
+			machine: "room-a",
+			at: 100,
+			last: {
+				session: "s1",
+				addresses: ["OISYM9", "84FECD08"],
+				ended: "2026-12-17T09:40:00.000Z",
+				unreachableSince: 90,
+				startedBy: "XP2B6K",
+			},
+		});
+	});
+
+	it("leaves out an end no clock reads, a mark that is no number and a starter that is no cell", () => {
+		goneOn("room-a", {
+			s1: {
+				at: 100,
+				presence: {
+					addresses: ["OISYM9"],
+					ended: "soon",
+					unreachableSince: "90",
+					startedByAs: "person",
+				},
+			},
+		});
+
+		expect(goneAsLastSaid("OISYM9", claims)?.last).toEqual({
+			session: "s1",
+			addresses: ["OISYM9"],
+		});
+		expect(goneAsLastSaid("NOPE00", claims)).toBeUndefined();
+	});
+});
 
 describe("goneElsewhere", () => {
 	it("names where the latest session that went by an address lived", () => {
@@ -89,6 +139,27 @@ describe("goneElsewhere", () => {
 			machine: "room-b",
 			at: 2,
 		});
+	});
+
+	// The node lays a session let go at the file's end, each beginning a
+	// line of its own, so a write cut short tears only the last line.
+	it("says the sessions whole before the tear of a file whose last write was cut short", () => {
+		const whole = (at: number, address: string) =>
+			JSON.stringify({ at, presence: { addresses: [address] } });
+		writeFileSync(
+			join(claims, "room-a.gone"),
+			`{"s1":${whole(1, "OISYM9")},\n"s2":${whole(2, "HBZALA")},\n"s3":{"at":3,"presence":{"addresses":["XP2B6K"`,
+		);
+
+		expect(goneElsewhere("OISYM9", claims)).toEqual({
+			machine: "room-a",
+			at: 1,
+		});
+		expect(goneElsewhere("HBZALA", claims)).toEqual({
+			machine: "room-a",
+			at: 2,
+		});
+		expect(goneElsewhere("XP2B6K", claims)).toBeUndefined();
 	});
 
 	// A session says in its presence that its work is being carried, and

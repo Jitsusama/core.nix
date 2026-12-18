@@ -152,7 +152,7 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
     );
     assert!(
         tells[0].text.contains(
-            "Answer this with re, saying which. Send it to CGFUHT, cadence's keeper, with re \
+            "Answer this with re, saying which. Send it to CFHSBM, cadence's keeper, with re \
              set: cadence reads it by its re, whoever it goes to."
         ),
         "its answer doesn't go to cadence's keeper: {}",
@@ -471,7 +471,7 @@ fn one_no_orchestrator_leads_is_asked_to_step_or_stop_and_promised_no_line() {
          whose hypha a live session on another machine carries on an anastomosis beneath it, is \
          spared a wake. An answer's words change none of these, so a \
          park said only in words rests nothing. Answer this with re, saying which. Send it to \
-         CGFUHT, cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. No \
+         CFHSBM, cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. No \
          one else hears of this session idle: what it does with this is all that moves it."
     );
     let stepless = Quiet {
@@ -991,7 +991,7 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
          hypha a live session on another machine carries on an anastomosis beneath it, is spared a \
          wake, though its orchestrator still hears of each at two hours. An answer's words change \
          none of these, so a park said only in words rests nothing. Answer this with re, saying \
-         which. Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its re, \
+         which. Send it to CFHSBM, cadence's keeper, with re set: cadence reads it by its re, \
          whoever it goes to. VP50PC hears of it at two hours idle."
     );
     assert!(

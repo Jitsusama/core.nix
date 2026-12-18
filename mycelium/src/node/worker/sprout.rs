@@ -30,6 +30,7 @@ mod beside;
 mod cut_here;
 mod early;
 mod emptied;
+mod ended_first;
 mod ends_with;
 mod gives;
 mod lanes;
@@ -45,7 +46,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fs, io};
 
-use super::super::{Shared, Vouched};
+use super::super::{Shared, Vouched, at_home};
 use super::own;
 use crate::hold::is_an_id;
 use crate::lines::RefusalLine;
@@ -55,7 +56,7 @@ use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{lane, stood, told_apart};
-pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
+pub(super) use beside::{Asks, EndStarted, Ended, carried, ended, lacking, said_looser};
 use beside::{Begins, fenced_as};
 pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
@@ -63,14 +64,14 @@ use within::{asks_none, folder_within};
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected ([`own::asker_hold`]),
-/// in the strict fence on this machine, or the agent
-/// fence where it is a worker and the hold is one the node says is looser
-/// than strict ([`fenced_as`]), through the node's own start, so its
-/// limits, the person's stop and the machine's most sessions hold it as
-/// they hold any agent's start; or why not, in one line. It waits for no
-/// room: one refused now is refused. A lane begun here is answered once a
-/// session of it is present, with that session's address, or with none
-/// where none is present by the time its answer must leave
+/// in the strict fence on this machine, or the agent fence where it is a
+/// worker and the hold is one the node says is looser than strict
+/// ([`fenced_as`]), through the node's own start, so its limits, the person's
+/// stop and the machine's most sessions hold it as they hold any agent's
+/// start; or why not, in one line. It waits for no room: one refused now is
+/// refused. A lane begun here is answered once a session of it is present,
+/// with that session's address, or with none where none is present by the time
+/// its answer must leave; one whose hold ended first is refused, saying how
 /// ([`below::present`]). Its start says how the asking hold stood and what
 /// was said typed ([`stood`]), and its seed holds the models its asker said
 /// the person named and its kind of work. One that names no quest to work,
@@ -84,18 +85,20 @@ use within::{asks_none, folder_within};
 /// this one's holds, and answered once a session of it is present there, or
 /// refused naming it, ended by nothing ([`beside::present`]). One that names
 /// the machine that made this one is asked of it so too, strict and with no
-/// repository ([`maker`]). One of its asker's quest on a worker machine
-/// beside this one gives that machine the quest first, on this machine's
-/// word ([`gives`]). With the lane it says the fence it declared for the
-/// lane's start.
+/// repository ([`maker`]). One that names a hypha a session this node
+/// holds extends, its asker's own among them, starts nothing
+/// ([`Shared::lane_extended`]). One that asks it has the machine its lane
+/// lands on given the hypha it names first, or starts nothing ([`gives`]).
+/// With the lane it says the fence it declared and if it has no repository.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: &Sprouting,
-) -> Result<(Started, crate::placement::FenceKind), String> {
-    let taken_up = tokio::time::Instant::now();
+) -> Result<(Started, (crate::placement::FenceKind, bool)), String> {
+    let (taken_up, by_name) = (tokio::time::Instant::now(), asked.once.is_some());
     // Held to what a sprout may say before its asker's hold is read.
     let (words, names) = early::judged(asked, (&shared.realm, &shared.machine))?;
+    shared.lane_extended(names.1, asked.once.as_deref())?;
     let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
@@ -159,15 +162,15 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
-    let gift = gives::gift(shared, &session, names.1, &mut start).await;
-    let began = match node.started(start, 0).await {
+    let gift = gives::gift(shared, &session, (asked, names.1), &mut start).await?;
+    let began = match node.started(start, 0).await.map_err(at_home::a_sprouts) {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
-                Ok(below::present(shared, &session.address, *started, taken_up).await)
+                below::present(shared, &session.address, *started, (taken_up, by_name)).await
             } else {
-                beside::present(shared, &session.address, *started).await
+                beside::present(shared, &session.address, *started, by_name).await
             }
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
@@ -176,7 +179,8 @@ pub(super) async fn sprout<S: Store>(
             Err(why)
         }
     };
-    gift.settled(shared, began).await.map(|lane| (lane, fence))
+    let began = gift.settled(shared, began).await;
+    began.map(|lane| (lane, (fence, own)))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:

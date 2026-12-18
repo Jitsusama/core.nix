@@ -1,14 +1,16 @@
 /**
- * A hypha a cell asked for is held as the person's where a line of
- * their own stands in the log of any session on it, and not only in
- * the log of the session that closes it.
+ * A hypha a cell asked for is held as the person's by the newest line
+ * they typed in a session on it only where that line has no finished
+ * reply, whether the session is the one that closes it or another:
+ * one that has is delivered, and the work is its asker's.
  *
  * A hypha's record names its asker for good, so the closing session's
- * log was read for a line of theirs as it closed. Work they took up
- * by writing in another session on the hypha still closed on a
- * session's word: the closing session's own log held no line of
- * theirs. A session on the hypha whose log is not on this machine
- * can't be read, and what can't be read is held as theirs.
+ * log was read for a line of theirs as it closed, and then the logs
+ * of its other sessions, which were read without how each reply
+ * ended: any line of their own in one held the close, answered or
+ * not (VV0WMB's ruling b20f55a8 cut that to its true part). A
+ * session on the hypha whose log is not on this machine can't be
+ * read, and what can't be read stays open with no row.
  */
 
 import {
@@ -31,6 +33,7 @@ import {
 	ROLLOVER_RECORD,
 	sessionFileName,
 } from "../../../../lib/internal/session/rollover.ts";
+import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { steerFrom } from "../../../../lib/mesh/steer.ts";
 import { steerJudged } from "../../../../lib/mesh/steer-vouch.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
@@ -104,6 +107,7 @@ async function aCellsHypha() {
 					? { role: "user", content: line }
 					: {
 							role: "assistant",
+							stopReason: "stop",
 							content: [{ type: "text", text: line.replied }],
 						};
 			log.appendMessage({
@@ -169,6 +173,7 @@ const said = (content: string | Replied, at: number) =>
 				? { role: "user", content, timestamp: at }
 				: {
 						role: "assistant",
+						stopReason: "stop",
 						content: [{ type: "text", text: content.replied }],
 						timestamp: at,
 					},
@@ -191,7 +196,7 @@ function logged(lines: readonly (string | Replied)[], id: string = ANOTHER) {
 }
 
 describe("a cell's hypha the person wrote in another session of", () => {
-	it("is held for their word at a retire, which says they wrote in its session", async () => {
+	it("is held for their word at a retire, which names that session and says their newest line there has no finished reply", async () => {
 		const { state, row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		logged([HARNESS_SAID, THEIRS]);
@@ -200,11 +205,57 @@ describe("a cell's hypha the person wrote in another session of", () => {
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
 		expect(state.questStatus).not.toBe("retired");
-		expect(refused(held).guidance).toContain(
-			"The person wrote in the session of",
+		const told = refused(held).guidance;
+		expect(told).toContain(
+			"The newest line the person typed in the session of the hypha Calm Water has no finished reply: its run failed, was cut short or never began",
 		);
+		expect(told).toContain(`that session is ${sessionAddress(ANOTHER)}`);
 		expect(row()?.said).toContain("Held for your word");
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain(
+			`since the newest line you typed in its session got no finished reply: the session ${sessionAddress(ANOTHER)}`,
+		);
+	});
+
+	// What is theirs in a cell's session is the line, and it is
+	// delivered once the run it began ends on a finished reply.
+	it("retires on the session's word where the newest line they typed in the other session had its finished reply", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([HARNESS_SAID, THEIRS, { replied: "Mended." }]);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a delivered line").toBeUndefined();
+	});
+
+	// A reply that called a tool ends no run: the line is read on to
+	// the reply that did.
+	it("is held where the run their newest line there began called a tool and then failed", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		appendFileSync(
+			logged([THEIRS]),
+			[
+				{
+					stopReason: "toolUse",
+					content: [{ type: "toolCall", name: "bash" }],
+				},
+				{ stopReason: "error", content: [] },
+			]
+				.map((reply) =>
+					JSON.stringify({
+						type: "message",
+						message: { role: "assistant", ...reply },
+					}),
+				)
+				.join("\n"),
+		);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	it("is held for their word at a conclude with an item of its plan unchecked", async () => {
@@ -226,7 +277,7 @@ describe("a cell's hypha the person wrote in another session of", () => {
 
 		expect(held.ok, "it concluded on the session's word").toBe(false);
 		expect(state.questStatus).not.toBe("concluded");
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	it("is held where the other session is one another machine keeps beside the README", async () => {
@@ -237,13 +288,14 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	// A session that rolled over is the same session under a new log,
-	// which holds none of their words and says the log it left did.
-	it("is held where the other session's log rolled from one they wrote in", async () => {
-		const { row, readme, retire } = await aCellsHypha();
+	// which holds none of their words: it is read as the closing
+	// session's own is, by the lines typed in it.
+	it("retires on the session's word where the other session's log rolled from one they wrote in and holds no line typed since", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		appendFileSync(
 			logged([HARNESS_SAID]),
@@ -258,10 +310,10 @@ describe("a cell's hypha the person wrote in another session of", () => {
 			})}\n`,
 		);
 
-		const held = await retire();
+		succeeded(await retire());
 
-		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a rolled log").toBeUndefined();
 	});
 
 	// A log is read a piece at a time, and what a model said is passed
@@ -282,7 +334,7 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	// A log read once is not read again while it has not grown, so one
@@ -299,7 +351,7 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		const held = await after.retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(after.row()?.asked).toContain("since you wrote in its session");
+		expect(after.row()?.asked).toContain("got no finished reply");
 	});
 
 	// With a node to ask of a start, a log that keeps no start says
@@ -319,7 +371,7 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		appendFileSync(log, said(THEIRS, 1));
 
 		expect((await again.retire()).ok, "it was retired").toBe(false);
-		expect(again.row()?.asked).toContain("since you wrote in its session");
+		expect(again.row()?.asked).toContain("got no finished reply");
 	});
 
 	// A page proves no key of theirs, so its line lets nothing go in
@@ -333,7 +385,7 @@ describe("a cell's hypha the person wrote in another session of", () => {
 
 		expect(held.ok, "it was retired over a page's line").toBe(false);
 		expect(state.questStatus).not.toBe("retired");
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 });
 
@@ -394,33 +446,25 @@ describe("a cell's hypha with another session the person wrote nothing in", () =
 	});
 });
 
-// A pick, or a plain yes or no to what a session asked, takes nothing
-// up; any other words after an ask are their writing and hold the
-// close on a row that says so (VV0WMB's ruling, 17 December).
-describe("a cell's hypha whose other session the person only answered", () => {
-	it.each(["yes, do it", "no, leave it"])(
-		"retires on the session's word where their one line there is «%s» to what it asked, and its Journey says the line left out",
+// What a line of theirs said, an answer or more, is not what holds
+// the close of a cell's hypha: whether it had its finished reply is.
+describe("a cell's hypha whose other session the person answered", () => {
+	it.each(["yes, do it", "no, leave it", "the near one"])(
+		"retires on the session's word where their one line there is «%s» to what it asked and had its finished reply, and its Journey says no line left out",
 		async (answer) => {
 			const { state, row, readme, retire } = await aCellsHypha();
 			alsoOn(readme);
-			logged([HARNESS_SAID, ASKED_THEM, answer]);
+			logged([HARNESS_SAID, ASKED_THEM, answer, { replied: "Mended." }]);
 
 			succeeded(await retire());
 
 			expect(state.questStatus).toBe("retired");
 			expect(row(), "a row was raised on an answer").toBeUndefined();
-			const journey = journeyOf(dirname(readme));
-			expect(journey).toContain(
-				"with 1 of the person's lines left out as answers to what a session asked",
-			);
-			expect(journey).toContain(
-				`to what it asked in session ${ANOTHER}, at 2026-12-17T21:10:02Z`,
-			);
-			expect(journey, "the Journey holds their words").not.toContain(answer);
+			expect(journeyOf(dirname(readme))).not.toContain("left out as answers");
 		},
 	);
 
-	it("is held on a row by other words there after it asked, which says so and the second of the line, never its words", async () => {
+	it("is held on a row by an answer there that has no finished reply, which never shows its words", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		logged([HARNESS_SAID, ASKED_THEM, "the near one"]);
@@ -428,15 +472,13 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		const held = await retire();
 
 		expect(refused(held).guidance).toContain(
-			"The person wrote in the session of the hypha Calm Water after it asked them something, in a line written at 2026-12-17T21:10:02Z",
+			"The newest line the person typed in the session of the hypha Calm Water has no finished reply",
 		);
-		expect(row()?.asked).toContain(
-			"since you wrote in its session after it asked you something, at 2026-12-17T21:10:02Z",
-		);
+		expect(row()?.asked).toContain("got no finished reply");
 		expect(row()?.asked, "the row shows their words").not.toContain("near");
 	});
 
-	it("is held as one they wrote in by a plain yes there that no ask stood before", async () => {
+	it("is held by a plain yes there that no ask stood before and that has no finished reply", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		logged([{ replied: "I could mend the far gate too." }, "yes, do it"]);
@@ -444,13 +486,12 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
-		expect(row()?.asked).not.toContain("after it asked");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
-	it("retires on the session's word where their one line in the session that closes it is a plain yes to what it asked", async () => {
+	it("retires on the session's word where their one line in the session that closes it is a plain yes that had its finished reply", async () => {
 		const { state, row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([ASKED_THEM, "yes"]);
+		closingSaid([ASKED_THEM, "yes", { replied: "Mended." }]);
 
 		succeeded(await retire());
 
@@ -458,24 +499,32 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		expect(row(), "a row was raised on an answer").toBeUndefined();
 	});
 
-	it("is held by other words in the session that closes it after it asked", async () => {
-		const { row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([ASKED_THEM, "the near one"]);
+	// A line of theirs in a session a cell asked for is not their ask of
+	// its work: it is delivered once its run ends on a finished reply.
+	it("retires on the session's word where a line of theirs in the session that closes it had its finished reply", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([THEIRS, { replied: "Mended." }]);
 
-		const held = await retire();
+		succeeded(await retire());
 
-		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("after it asked you something, at ");
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a delivered line").toBeUndefined();
 	});
 
-	it("is held by a line of theirs in the session that closes it, no ask standing", async () => {
-		const { row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([{ replied: "The gate is green." }, THEIRS]);
+	it("is held where the newest line they typed in the session that closes it has no finished reply, and says so", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([THEIRS, { replied: "Mended." }, "and the near one"]);
 
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(state.questStatus).not.toBe("retired");
+		expect(refused(held).guidance).toContain(
+			"The newest line the person typed in the session of",
+		);
+		expect(row()?.asked).toContain(
+			"since the newest line you typed in its session got no finished reply",
+		);
 	});
 
 	it("is held by a line of theirs that follows their answer", async () => {
@@ -486,7 +535,7 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	it("is held by a line of theirs once the session said nothing needs them", async () => {
@@ -497,7 +546,7 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 });
 
@@ -549,7 +598,7 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		expect(row(), "a row was raised on a maybe").toBeUndefined();
 	});
 
-	it("says they wrote in its session where another session's log holds a line of theirs", async () => {
+	it("is held on a row where another session's log can be read and its newest line of theirs has no finished reply", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme, "1f0b62d3-88bb-4d2e-8e4f-6c7a3b2d9f15");
 		alsoOn(readme);
@@ -558,7 +607,7 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 });
 
@@ -592,9 +641,9 @@ describe("a cell's hypha closed by id from a session that is not on it", () => {
 		expect(held.ok, "it was retired on the session's word").toBe(false);
 		expect(status()).toBe("active");
 		expect(refused(held).guidance).toContain(
-			"The person wrote in the session of",
+			"The newest line the person typed in the session of",
 		);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	it("stays open with no row where a session its record lists has no log on this machine", async () => {

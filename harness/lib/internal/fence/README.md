@@ -56,10 +56,30 @@ would miss what another binds over it.
   runtime folder that the fence's root empties, or else a folder of
   pi's state the fence holds read-only, so no fenced command can plant
   code that node runs outside the fence.
-- **`compile-cache-sweep.ts`**: removes what node's cache in the
-  runtime folder holds that nothing read or wrote for a day, at most
-  once an hour, since each install adds a set of entries and that
-  folder is memory.
+- **`compile-cache-sweep.ts`**: keeps node's cache in the login's
+  runtime folder bounded, since that folder is memory every session
+  shares and nothing can write there once it is full: each install
+  adds a set of entries, and on a machine that is itself the fence so
+  does every node a session's command runs, for each file of each
+  tree. The rule: an entry neither read nor written for a day goes;
+  while the entries hold more than an eighth of that memory, or more
+  than 2 GiB, the least lately read or written go first until they
+  hold no more, but never one read or written within the hour; and a
+  version's folder whose every entry went as unused, or that stood
+  empty and unchanged for a day, goes whole. Only a plain file in the
+  cache's folder or a version's is taken: no link is followed or
+  removed, no folder below a version's entered, and a cache that is
+  a link or another account's is left whole. A miss costs a compile,
+  never a start. One pass runs on a machine at a time, by a hold in
+  the folder (which a folder with no room for it is walked without),
+  an hour after the last began, 500,000 entries or 4 GiB
+  at the most, in a process of its own that a session starts as a
+  run of its ends (`scripts/age-compiled-code.ts`), on a machine
+  with a pi host or without: no start walks the cache.
+- **`compiled-code.ts`**: the caches of compiled code this machine's
+  pis share, the temporary folder's and the runtime folder's, each
+  with its pass, so the session that starts the passes and the
+  program that runs them look at the same folders.
 - **`compile-cache-aging.ts`**: removes what node's cache in pi's
   state holds that nothing read or wrote for a week, and a version's
   folder left empty and unchanged that long, at most once a day, or
@@ -68,6 +88,22 @@ would miss what another binds over it.
   and waits for none of it, since that folder is disk and has held
   four hundred thousand entries; starts that come together in one
   process share one pass, and it never rejects.
+- **`temp-code-aging.ts`**: keeps the compiled code pis share in the
+  temporary folder's `jiti` bounded, which jiti only ever adds to and
+  every tree and install of the harness adds a few thousand files to.
+  The rule: a file neither read nor written for a week goes, and
+  while the files hold more than 2 GiB on the disk the least lately
+  read or written go first until they hold no more, but never one
+  read or written within the hour, so a miss costs a compile and
+  never a file a pi is writing. Only a plain file named as jiti
+  names one is taken: no link is followed or removed, no folder
+  entered, and a cache that is a link or another account's is left
+  whole. One pass runs on a machine at a time, by a hold in the
+  folder, an hour after the last began, 20,000 files or 256 MiB at
+  the most, in a process of its own that a session starts as a run
+  of its ends (`scripts/age-compiled-code.ts`), by the pass both
+  caches share (`files/least-used.ts`). node's folder there is
+  left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
   made outside and bound over the person's, so a fenced `dev up` can
@@ -186,7 +222,32 @@ would miss what another binds over it.
   clipboard door outside rather than a display.
 - **`fence-lifted.ts`**: the fence lifted from every session but a
   fleet's subagents until it relands, since the default from 13
-  November stayed in each running pi's own environment.
+  November stayed in each running pi's own environment. A declared
+  fence is lifted too from a session its starter listed as begun
+  with none.
+- **`fence-begun.ts`**: how a session an agent started on the
+  person's own machine was begun, listed under pi's state by its
+  hypha until it stands and by its session after: in the fence by
+  default, with who started it, or with none and its starter's why.
+  It holds what a fenced session there is refused, as each tool that
+  starts one says it, and what a refusal ends on in a session begun
+  fenced by default: its starter's address, how that cell begins
+  it again with none, and what brings back what its node refuses a
+  session it saw fenced (the node lowering the fence it kept, asked
+  by `lib/mesh/fence-lowering.ts`). A hypha's listing speaks only for the start it
+  was written for, within minutes of it, and the next start there
+  that says no none takes it off, so a none said once lifts no fence
+  declared later. The session's own start moves its listing under
+  its id, by the hypha it was handed to load
+  (`extensions/quest-workflow/lifecycle.ts`), which a host's
+  conversation has as a hint and never in its environment; a refusal
+  reads its way back by the session's id as it is said.
+- **`fence-begun-again.ts`**: what a start that begins an ended
+  session again with none does about the fence its node kept for it:
+  the listings read first and put back where the node refuses to
+  lower it, so nothing is lifted over a no, and what the start's
+  answer says of a lowering made, of a node older than the ask, of
+  none asked, and of a session a host or a holder still has.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
@@ -248,7 +309,17 @@ would miss what another binds over it.
   this machine's sessions alone: a presence that names an owner on
   another machine is left out and counted, whatever fence it names,
   unless that owner is shown to run on this boot, which is then
-  judged as a session here.
+  judged as a session here. A pi of its own is read by its
+  environment; a host's conversation never is (`fence-census-hosted.ts`).
+- **`fence-census-hosted.ts`**: a host's conversation that runs no
+  command, judged by its own fence: claimed where its host's record
+  (`lib/core/session/registry.ts`) names the fence its shell and file
+  guard told, unfenced where the record says its commands run as they
+  are, names no fence for it or can't be read. A host lays the fence
+  round each command inside a process that asks none for itself, so
+  its environment says nothing of any one conversation. The stage is
+  read by the conversation's own id and the host its presence names,
+  so one begun with no fence is left out with its why.
 - **`fence-census-text.ts`**: the census as a person reads it, its
   counts first and then a line for each session not proven and each
   kind of presence left out.
@@ -273,6 +344,11 @@ would miss what another binds over it.
 - **`fence-preflight-git.ts`**: the checks of git in a fenced
   worktree: its everyday work still goes, and git outside never sees a
   name planted in the shared git folder.
+- **`fence-preflight-kept.ts`**: the checks that what makes git run
+  code stays read-only: a main checkout's hooks and settings, and the
+  hooks of each store and each folder kept whole that the machine's
+  file names, a new file tried in each, and one that isn't there said
+  apart as bound nothing over.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -306,8 +382,9 @@ would miss what another binds over it.
   `.config` leads when it is a link out of the home folder, or where
   a link in the home's `.config` leads. pi reads the commands a push
   runs from its folder there, git outside the fence its settings
-  from its own and nix its plugins from its own, so those three are
-  made before the fence, kept read-only at their real paths as the
+  from its own, nix its plugins from its own and the fence's default
+  the machine's declaration from the node's (`mycelium`), so those
+  four are made before the fence, kept read-only at their real paths as the
   home's `.config` is, and the folders above them pinned, which a
   command inside can then neither move nor remove ("Device or
   resource busy"): ask for that outside the fence. The rest of such
@@ -337,7 +414,12 @@ would miss what another binds over it.
   never the disk, the home folder, the harness's install, pi's own
   cache or state folder, or a link. The git guard trusts a home only
   while it is the folder pi's record, written by the first pi to read
-  it, says it first was.
+  it, says it first was. On a worker machine, where no person is
+  there to remove a record, a process that refuses a home only
+  because its own install holds or lies in it writes no record of
+  it, and a read that keeps a home records it again as it stands. A
+  process the test runner started writes a record only in the run's
+  temp folder, and says where it wrote none.
 - **`fence-seed.ts`**: those own homes seeded from what the person's
   programs already downloaded (cargo's crates, index and git clones),
   copied one way by reflink, again at most every ten minutes.
@@ -360,6 +442,66 @@ would miss what another binds over it.
   door the fence lays or keeps out, and a folder under `/run` that is
   root's alone, in no runtime folder or home; one wrong entry refuses
   the file, and a folder that isn't there is skipped unsaid.
+- **`fence-machine-keeps.ts`**: what a machine keeps read-only to
+  every fenced command though it lies where commands write, read from
+  `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
+  whose settings, hooks and `info` are kept while their objects, refs
+  and logs stay as they were, single files, and folders kept whole;
+  an entry the fence can't keep is left out and said while the rest
+  stand, a store's missing code is made empty before a command could
+  make it, and a place that hands no keeps is read the machine's. A
+  folder kept whole is for one whose names are themselves trusted,
+  as a folder of links to the programs an account runs, where a link
+  can't be named as a file and a file not there yet binds nothing:
+
+  ```json
+  { "folders": ["/srv/tideline/views"] }
+  ```
+
+  The agent fence binds it read-only last of what it binds, so no
+  writable bind inside it opens it again, and pins the folders above
+  it; strict writes nothing in it, and pi's file tools are refused
+  all it holds, there yet or not. One that isn't there is made empty
+  first where the folder that holds it stands, since a command
+  would else make it filled as it likes and every later fence would
+  keep that; the folder above it is the machine's to make, so until
+  that stands such a folder binds nothing. A folder that holds the
+  folder a session works in keeps that too, and its commands then
+  write nothing there, at strict reading and running it still. No
+  entry may lie in `/run`, where the fence covers folders after its
+  grants and a keep would bring them back. Not held: a session with
+  no fence laid; the same folder by another name the machine's mount
+  table gives its disk; and a kept folder the machine swaps whole for
+  another, which loses its bind in every fence laid before, so the
+  machine changes one in place. A harness older than the key reads a
+  file that names it as of another shape and keeps nothing, saying
+  so: name `folders` only once every pi on the machine reads it. A
+  Mac's profile is read from the same mounts, which no test here
+  runs with a keep.
+- **`fence-kept-git.ts`**: what the agent fence lays in each of those
+  git folders besides, so no command makes a `commondir` there that
+  sends git outside to settings of its own: the top bound read-only,
+  what a commit and a fetch write and its `worktrees` bound back, and
+  each worktree's `commondir`, `gitdir` and `config.worktree`
+  read-only with its folder pinned. A writer of a session on such a
+  machine reads there what that costs a fenced git: in a kept store's
+  own top `HEAD`, `index`, `packed-refs`, `FETCH_HEAD` and `shallow`
+  are refused, so a commit in its main checkout and a fetch run in the
+  store itself fail (run them from a worktree); deleting any branch
+  or tag, packed or not, and packing refs fail (the work tool does
+  them); no fenced git tidies such a store, `git gc` dying on
+  `gc.pid.lock` while the fetch that set it off still ends 0;
+  removing a worktree that was already there takes its files and
+  fails on its git folder, and moving one moves the tree and fails to
+  write where it went, until a `git worktree repair` outside (give a
+  tree back through the work tool). Where a node starts a whole pi
+  inside one fence, the work tool's git is inside it and refused the
+  same. A store with more than 500 worktrees has `worktrees`
+  read-only whole.
+- **`fence-git-code.ts`**: a git folder's entries by what they are to
+  the fence: those that make git run code, kept read-only, those a
+  commit writes, bound back writable in a repository kept whole, and
+  those of a worktree's own git folder that send git elsewhere.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so
@@ -396,7 +538,15 @@ would miss what another binds over it.
   keeps, the fence where the first stage takes it, and none otherwise.
   A fresh session starts with `PI_SANDBOX` set to a declared fence,
   or to strict under a strict parent; any other sets none, so the
-  stage decides as before.
+  stage decides as before. One start is declared for: a fresh pi a
+  spawn starts on the person's own machine declares the fence,
+  unless its starter says none and why, which is refused from inside
+  a sandbox and over a fence its hypha declares. A machine that says
+  pi fences itself is left as it was.
+- **`fence-machine-says.ts`**: what this machine says of itself that
+  the default reads, from the declaration laid under the account's
+  config folder: whether pi fences itself there, where a node refuses
+  a pi started in the fence by name.
 - **`fence-log.ts`**: the line each sandbox refusal in pi's own
   process leaves in the system's log under `pi-fence`, naming the
   tool, sandbox and session but never what was asked for.

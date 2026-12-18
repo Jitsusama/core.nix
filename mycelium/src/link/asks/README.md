@@ -55,12 +55,22 @@ folder for each thing asked.
   each piece without waiting on it, and how a piece out of turn stops
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
+- `from_beside.rs`: a carry asked by a machine beside this one, a
+  program's or that of the cell that started the lane. When a
+  worker's end lets each through to be judged, what holds such a
+  machine to its name, and the handing of a starter's to this
+  machine's node as an ask of its own.
 - `given.rs`: a lane a worker machine beside this one sprouts here,
   of a quest its node says it gives this machine on its own word.
   When such a lane starts as any start of a machine beside does,
   when this end first keeps that it holds the quest on that
   machine's word, with no handover marked as taken, and the one
   sentence that refuses it, why going to the log alone.
+- `joins_back.rs`: a window joined back, both halves. A machine's
+  node asks it of the machine that dialled their link; and the end
+  that dialled hands the other end's ask to its own node, naming
+  that end as the window's machine, for no worker and only by words
+  shaped as a machine's name, a hold's id and a window's token.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
@@ -161,15 +171,20 @@ folder for each thing asked.
   `steers.rs` in the folder above until it moves in.
 - `told_home.rs`: what a machine tells the machine that made it of
   the carries that left it, and what that machine's end keeps of
-  them: only over a link whose far name a make of its own node
-  booked, and only lines that name that machine as where their
-  session left. Which worker's telling is dropped is here too,
-  and the carries a made machine's node owes that machine past
-  their day, told after the day's and kept as told for its node.
+  them: only over a link whose far end its own node held to its
+  name before its hello, by a make's booking or by a dial at a
+  place that is the name, and only lines that name that machine as
+  where their session left. Which worker's telling is dropped is
+  here too, and the carries a made machine's node owes that
+  machine past their day, told after the day's and kept as told
+  for its node.
 - `sworn.rs`: the carries a worker swears to, as a link says them:
   the key the machine that made a worker says it, the lines a worker
   swears to the worker beside it, and those that worker tells the
-  machine that made it, each said once and again as it changes.
+  machine that made it, each said once and again as it changes. A
+  key is said, and a telling kept, only for a worker that machine
+  held to its name before its hello, by a make's booking or by a
+  dial at a place that is the name.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

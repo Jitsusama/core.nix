@@ -12,6 +12,7 @@ import {
 	type NodeReads,
 	nodeSaid,
 	type SaidOf,
+	sayAsker,
 } from "../../../../../lib/core/review/posting/home/node-said.ts";
 import type {
 	Arranged,
@@ -137,12 +138,38 @@ describe("the person's say at their own machine's node", () => {
 		).toBeUndefined();
 	});
 
-	it("reads nothing where no node lists their biddings, lest an unheard decline be passed", async () => {
+	it("reads nothing where no node lists their biddings, lest an unheard decline be passed, and says it was not heard", async () => {
 		const reads: NodeReads = {
 			bidding: async () => ({ heard: false }),
 			arrangement: async () => arrangement(),
 		};
 
-		expect(await nodeSaid(reads, OF)).toBeUndefined();
+		expect(await nodeSaid(reads, OF)).toEqual({ says: "unheard" });
 	});
+
+	it("is not heard where the program has neither files laid nor a socket to ask", async () => {
+		expect(await sayAsker(undefined, undefined)(OF)).toEqual({
+			says: "unheard",
+		});
+	});
+
+	it("asks the socket's readers where no files are laid, and the files alone where they are", async () => {
+		const declined = node(bid("decline")).reads;
+		const laid = () => ({ reads: node().reads });
+
+		expect(await sayAsker(undefined, declined)(OF)).toMatchObject({
+			says: "hold",
+		});
+		expect(await sayAsker(laid, declined)(OF)).toBeUndefined();
+	});
+
+	it.each([
+		[{ why: "a file did not read" }, "unread", "a file did not read"],
+		[{ old: "read too long before" }, "old", "read too long before"],
+	] as const)(
+		"says so where the files laid say nothing to post by",
+		async (read, says, why) => {
+			expect(await sayAsker(() => read, undefined)(OF)).toEqual({ says, why });
+		},
+	);
 });

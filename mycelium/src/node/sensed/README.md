@@ -19,6 +19,12 @@ read a cell's records. Each module beside it keeps one part apart:
   line for each cell and machine it lists, as either moves and each
   minute, reading only what moved: no machine at a session's move,
   and the one machine a move names.
+- `machine_said.rs`: what a machine's line says beside its reach and
+  its sessions, from the record the node keeps of it: the commits
+  its system and its harness were built from, its last update, its
+  node's build and start, and each disk's hundredths in use, by
+  fives that move only a whole step from the one last said, which
+  a node that starts again reads from the line that rested.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
@@ -37,12 +43,26 @@ read a cell's records. Each module beside it keeps one part apart:
 - `rekeyed.rs`: records found under a key no sense stands at now.
 - `rolled.rs`: what a session that went left, kept a minute for the
   session whose log rolled over from it.
+- `senseable.rs`: what may be sensed here, answered to whoever
+  asks, with the rows of the table open to the fence it is judged by.
+- `unmet.rs`: what the sessions here want and are refused, read from
+  the refused records and each session's presence as that is asked.
 - `machines.rs`: what a room is told of the units its own cells sense.
+- `staying.rs`: a unit its source says stays here, as a worker
+  machine asks of it: open by its fence, each line of it judged.
+- `fenced.rs`: how far what a unit holds is told where the machine
+  that made this one read it: to cells held no stricter than the
+  fence its line was asked for, a stricter cell's sense awaiting the
+  unit until a line its cell may be told says it.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
   feeds, and in `tied/kept.rs` how many feedings each receptor
   counted in the day, kept through a start.
+- `shut.rs`: the file each unit the machine that made this one shut
+  to a cell here rests in through a start, `sensed/shut.json` beside
+  the receptors' folder, mode 0600: who shut it, at which fence and
+  to how strict a cell. Written as it moves, with no wait on the disk.
 - `here.rs`: which units held a reading made on this machine said,
   and when, apart from what the machine that made this one told.
 

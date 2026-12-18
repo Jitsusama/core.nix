@@ -67,6 +67,105 @@ onLinux {
         && (file { buildsItself = "the second gate's machine"; }).text == "the second gate's machine\n"
       );
 
+  # A machine declared to send its builds away has the file nix-offload
+  # reads for it, naming the program a run is handed to and what a refused
+  # one is told, by the names offload/src/away.rs reads, and one that
+  # declares nothing has none: with a name moved on either side, the
+  # machine would build here again and say nothing. A machine can't say
+  # both that it sends its builds away and that it builds for itself,
+  # which a gate would read as leave to build on the machine a person
+  # sits at.
+  nix-offload-sends-away-is-declared =
+    let
+      home =
+        settings:
+        account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.nix-offload ];
+              jitsusama.nix-offload = settings;
+            };
+          }
+        ]);
+      file = settings: (home settings).xdg.configFile."nix-offload/sends-away" or null;
+      refused =
+        settings:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "can't be set beside" check.message
+        ) (home settings).assertions;
+      said = settings: builtins.fromJSON (file { sendsAway = settings; }).text;
+      named = {
+        through = "/run/a/hand-over";
+        says = "start the work elsewhere";
+      };
+    in
+    holds "nix-offload-sends-away-is-declared"
+      (
+        "a machine declared to send its builds away has no file saying so, or the file doesn't "
+        + "name its program and its words as `through` and `says`, or a machine that declares "
+        + "nothing has the file, or one that says it builds for itself too isn't refused."
+      )
+      (
+        file { } == null
+        &&
+          said { } == {
+            through = null;
+            says = "";
+          }
+        && said named == named
+        && !refused { sendsAway = { }; }
+        && refused {
+          sendsAway = { };
+          buildsItself = "";
+        }
+      );
+
+  # A machine declared to hold sessions has the file nix-offload reads for
+  # it, naming the marks that say it holds none now and what a run turned
+  # away is told, by the names offload/src/changed/sessions.rs reads, and
+  # one that declares nothing has none: with a name moved on either side,
+  # a run would be evaluated beside the sessions again and say nothing.
+  nix-offload-holds-sessions-is-declared =
+    let
+      said =
+        settings:
+        (account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.nix-offload ];
+              jitsusama.nix-offload = settings;
+            };
+          }
+        ])).xdg.configFile."nix-offload/holds-sessions".text or null;
+      named = {
+        unless = [
+          "/run/kept-for-runs"
+          "/run/lent-for-builds"
+        ];
+        says = "ask the machines kept for runs";
+      };
+    in
+    holds "nix-offload-holds-sessions-is-declared"
+      (
+        "a machine declared to hold sessions has no file saying so, or the file doesn't name "
+        + "its marks and its words as `unless` and `says`, or a machine that declares nothing "
+        + "has the file."
+      )
+      (
+        said { } == null
+        &&
+          builtins.fromJSON (said {
+            holdsSessions = { };
+          }) == {
+            unless = [ ];
+            says = "";
+          }
+        &&
+          builtins.fromJSON (said {
+            holdsSessions = named;
+          }) == named
+      );
+
   # With `lines` set, root's Nix reads its builders only from the folder
   # their own account writes, the service runs as that account with its
   # settings, and the lender's account needn't be trusted; unset, root

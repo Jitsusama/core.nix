@@ -139,7 +139,8 @@ impl fmt::Debug for Part {
 }
 
 /// A part drawn afresh, evenly from nothing up to one.
-fn afresh() -> f64 {
+#[must_use]
+pub fn afresh() -> f64 {
     // Each `RandomState` is seeded afresh, so its hash of nothing is a
     // number nobody chose.
     let draw = RandomState::new().hash_one(()) >> 32;
@@ -205,6 +206,8 @@ struct Paced {
     asked_starts: VecDeque<Instant>,
     /// How many ways the node keeps.
     ways: usize,
+    /// Which of them wait the least for their first minute.
+    lately: way::Lately,
     /// The last count of this machine's moves any way asked after,
     /// and whether it opened a spread.
     opened: Option<(u64, bool)>,
@@ -461,11 +464,12 @@ impl Budget {
     }
 
     /// Counts a way the node keeps, until what is returned is
-    /// dropped.
+    /// dropped: one a links file's read numbered `write` named,
+    /// counted from one, or none.
     #[must_use]
-    pub fn way(&self) -> Way {
+    pub fn way(&self, write: u64) -> Way {
         self.paced().ways += 1;
-        Way(self.clone())
+        Way::kept(self.clone(), write)
     }
 
     /// The wait a way to `machine` has before it is dialled again,
@@ -728,6 +732,8 @@ impl Flight {
     /// ([`UNHEARD_MOST`]), nor as one out unheard ([`ALIVE_MOST`]).
     pub fn stands(&mut self) {
         if self.heard() {
+            let now = Instant::now();
+            self.budget.paced().lately.stands(&self.machine, now);
             self.budget.0.stood.send_modify(|stood| *stood += 1);
         }
     }
@@ -765,16 +771,10 @@ impl Drop for Flight {
     }
 }
 
-/// A way the node keeps, counted until it is dropped.
-#[derive(Debug)]
-pub struct Way(Budget);
-
-impl Drop for Way {
-    fn drop(&mut self) {
-        let mut paced = self.0.paced();
-        paced.ways = paced.ways.saturating_sub(1);
-    }
-}
-
 #[cfg(test)]
 mod answered;
+#[cfg(test)]
+mod started;
+mod way;
+
+pub use way::{NAMED_FOR, NAMED_MOST, Way};

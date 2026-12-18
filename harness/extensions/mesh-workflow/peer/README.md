@@ -29,16 +29,34 @@ add a level every import then names.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `no-turn.ts`: a steer's words that ask no turn, handed over with
+  none, kept for the start after a process that ended holding them,
+  and each said heard once a model call has read it.
+- `fill-prompt.ts`: a steer's fill, the person's words put in the
+  prompt unsent.
 - `steer-counts.ts`: what the session's log counts of an answer
   from outside: the ask their words went on to, and an answer that
   named none.
+- `to-do-cleared.ts`: what the session is told in words of an
+  answer to a to-do that settled nothing: their clear on one, which
+  is no done, and their done on one nothing here holds.
 - `steer-unshown.ts`: what the session reads over their words that
   named no ask, where its question has said more than one, and over
   their words written to an ask that gave way.
+- `steer-kept-told.ts`: what the session is told where an ask of
+  its own took an answer kept before it could be handed on, and no
+  line of the person's came with it, unless the take's own line said
+  it.
 - `again.ts`: an ask from outside that the session begin again,
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `bearing-heard.ts`: keeping a bearing a message lays in a group
+  the peer hears, listing the peers only once a laying asks whether
+  another's keeper stands.
+- `elsewhere.ts`: what a landing is to the other peers here: a
+  file its name gives to nobody here, passed by unread, and the
+  parked peer a message carried in wakes.
 - `vouched.ts`: what the machine's node vouches for of the messages
   heard, settled before any is routed: a receptor's signal, the
   node's own question, and a line that a session elsewhere holds
@@ -105,6 +123,9 @@ add a level every import then names.
   once for the job in an hour, saying how a wait is said so a
   carry takes it: only the session knows whether the command just
   waits.
+- `refusal-written.ts`: where a session's refusal of an ordered
+  carry is written for its node to read, in its hypha's handover
+  for this machine.
 - `order-stands.ts`: how an ordered carry that says how long it
   stands is kept through its refusal, looked at again at each tick
   of the looks' clock, and let go at its time or once withdrawn.

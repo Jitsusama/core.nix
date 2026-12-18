@@ -38,6 +38,11 @@
 //! sent none of those either, so none is served to one: three dones
 //! handed a session would else take the place of how an answer of
 //! his to an ask of it went.
+//!
+//! A portal names the talk of an approval's answer its key gave by
+//! the same shape, counted from two to the fortieth by its process
+//! (modules/portal's src/looks/answer/keyed.rs), and follows that
+//! talk itself from the node; it is served to no shell either.
 
 use std::collections::HashMap;
 
@@ -117,6 +122,14 @@ pub fn minted(at_ms: i64) -> String {
 /// daemon's nor the to-do daemon's.
 fn is_a_shells(id: &str) -> bool {
     sent(id).1 < SHELLS_UNDER
+}
+
+/// When the person gave the answer whose talk is `id`, by its
+/// shell's clock as it minted that id. None for a talk of a
+/// daemon's minting, which names the moment of a handing.
+pub fn answered_at(id: &str) -> Option<i64> {
+    let at = is_a_shells(id).then(|| sent(id).0)?;
+    i64::try_from(at).ok().filter(|at| *at > 0)
 }
 
 /// How one answer went, as its session said it on its talk's lines.

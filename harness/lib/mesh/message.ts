@@ -13,6 +13,8 @@
 import { hosted } from "../core/session/host.ts";
 import { inOwnPidNamespace } from "../internal/process/pid-namespace.ts";
 import { ALL, hears, homeOf, saidGroups } from "./group.ts";
+import { shortOf } from "./hearers.ts";
+import { nodeOf } from "./node-name.ts";
 import { type Omni, omniFrom } from "./omni.ts";
 
 /**
@@ -106,6 +108,16 @@ export interface Message {
 	 */
 	readonly saidByNode?: true;
 	/**
+	 * The label of the program its machine's node said it for: a program
+	 * that is no session has no name a machine takes a line under, so its
+	 * node says the line under its own and writes the label beside it, a
+	 * key only a node writes (mycelium's protocol/the-socket.md). Read
+	 * only beside a node's name and as a label is shaped
+	 * ({@link programOf}); what a line says of itself in its words never
+	 * makes it one.
+	 */
+	readonly program?: string;
+	/**
 	 * What of the person's it bears, said by its sender to narrow where
 	 * it may go: a node that reads it asks its judge of what leaves a
 	 * machine before it carries the message over a link, and one from
@@ -115,6 +127,44 @@ export interface Message {
 	 * to lay.
 	 */
 	readonly bears?: Bears;
+}
+
+/** What a program's label is: 1 to 32 of `a` to `z`, `0` to `9` and `-`, as a node takes one. */
+const PROGRAM_LABEL = /^[a-z0-9-]{1,32}$/u;
+
+/** The program a machine's node said a line for. */
+export interface Program {
+	readonly label: string;
+	/**
+	 * Its machine, by the name a session reads everywhere else: a node
+	 * writes each `-` of its machine's name as `_` in its own, so each
+	 * `_` there is turned back, the way `namesNodeOf` (node-word.ts)
+	 * holds the two spellings to be one name. A message carries its
+	 * machine nowhere else.
+	 */
+	readonly machine: string;
+}
+
+/**
+ * The program `message` was said for, where a machine's node said it
+ * for one: its `from` reads as a node's name and a label stands beside
+ * it under `program`, the two together and nothing else, as mycelium's
+ * protocol tells such a line. The mark is the wire's, so it is as good
+ * as the road the line came by: a node writes it on the lines it says
+ * and refuses it of a worker's, and a file laid in the mesh's folder by
+ * the account's own hand can carry it, as it can carry any peer's name.
+ * It gains such a line only what a peer's has, an answer.
+ */
+export function programOf(
+	message: Pick<Message, "from" | "program">,
+): Program | undefined {
+	const machine = nodeOf(message.from)?.replace(/_/gu, "-");
+	const label = message.program;
+	return machine !== undefined &&
+		typeof label === "string" &&
+		PROGRAM_LABEL.test(label)
+		? { label, machine }
+		: undefined;
 }
 
 /** That a message bears a line the person typed, whole. */
@@ -220,6 +270,10 @@ export function messageFrom(value: unknown): Message | undefined {
 		typeof one.pid === "number";
 	if (!valid) return undefined;
 	const omni = omniFrom(one.omni);
+	const program = programOf({
+		from: one.from as string,
+		...(typeof one.program === "string" ? { program: one.program } : {}),
+	});
 	return {
 		v: typeof one.v === "number" ? one.v : ENVELOPE,
 		id: one.id as string,
@@ -246,15 +300,17 @@ export function messageFrom(value: unknown): Message | undefined {
 			: {}),
 		...(omni !== undefined ? { omni } : {}),
 		...(one.bears === BEARS_TYPED_LINE ? { bears: BEARS_TYPED_LINE } : {}),
+		...(program !== undefined ? { program: program.label } : {}),
 	};
 }
 
 /**
- * The short form of a message's id, its last part, which a peer may
- * write instead of the whole id when it answers or replaces one.
+ * The short form of a message's id, which a peer may write instead of
+ * the whole id when it answers or replaces one: its last part, less
+ * any hearers that part names (hearers.ts).
  */
 export function shortId(message: Pick<Message, "id">): string {
-	return message.id.slice(message.id.lastIndexOf("-") + 1);
+	return shortOf(message.id);
 }
 
 /** An intent as written, or an fyi when it is none this version knows. */
@@ -411,9 +467,18 @@ export function heading(message: Message): string {
 	return `${clock(message)} [${shortId(message)}] ${message.intent} from ${sender(message)} to ${saidGroups(message.to)}`;
 }
 
-/** Who sent a message, with the realm it crossed from when it did. */
-export function sender(message: Pick<Message, "from" | "fromRealm">): string {
-	return message.fromRealm
-		? `${message.from} in the ${message.fromRealm} realm`
-		: message.from;
+/**
+ * Who sent a message, with the realm it crossed from when it did. One
+ * a machine's node said for a program is said as that program's, since
+ * the node's name beside it says only whose machine it runs on.
+ */
+export function sender(
+	message: Pick<Message, "from" | "fromRealm" | "program">,
+): string {
+	const program = programOf(message);
+	const from =
+		program === undefined
+			? message.from
+			: `the program ${program.label} on ${program.machine}`;
+	return message.fromRealm ? `${from} in the ${message.fromRealm} realm` : from;
 }

@@ -20,7 +20,7 @@ export interface RepoMapping {
 	 * Matched as a substring against the checkout path and
 	 * each of its remote URLs. Substring rather than a
 	 * pattern because the thing people have to hand is a repo
-	 * name, and `Harbour/world` should just work.
+	 * name, and `Harbour/wharf` should just work.
 	 */
 	match: string;
 	/**
@@ -93,6 +93,14 @@ export interface ReviewConfig {
 	 * lists; none where left out.
 	 */
 	roundsFrom?: string[];
+	/**
+	 * What this machine's host program does with a mutation
+	 * (`review.hostMutations`): `refused` where the program that
+	 * reaches a code host is kept from sending one, so an act only a
+	 * mutation does is refused here before it is tried
+	 * (`providers/host-writes.ts`). Left out, the program takes them.
+	 */
+	hostMutations?: "refused";
 }
 
 /** What parsing the section produced, and anything wrong with it. */
@@ -274,10 +282,27 @@ function readRoundsFrom(value: unknown, problems: string[]): string[] {
 	return [];
 }
 
-/** The list of authors whose changes are posted on, as the section says it. */
+/**
+ * What the section says its machine's host program does with a
+ * mutation: `refused`, or nothing where it says nothing. Any other
+ * word is said and read as nothing, since an act refused for a word
+ * misspelt is work lost that the host would have taken.
+ */
+function readHostMutations(
+	value: unknown,
+	problems: string[],
+): "refused" | undefined {
+	if (value === undefined || value === "refused") return value;
+	problems.push(
+		'review.hostMutations should be "refused", or left out where the host program takes mutations.',
+	);
+	return undefined;
+}
+
 /** The keys an entry of the posting list takes. */
 const ENTRY_KEYS = ["author", "repos", "paths", "whenAsked"];
 
+/** The list of authors whose changes are posted on, as the section says it. */
 function readPosting(value: unknown, problems: string[]): ListedAuthor[] {
 	if (value === undefined) return [];
 	if (!isRecord(value)) {
@@ -383,6 +408,7 @@ export function parseReviewSection(section: unknown): LoadedReviewConfig {
 	const ownAccounts = readOwnAccounts(section.posting, problems);
 	const own = readOwn(section.own, problems);
 	const roundsFrom = readRoundsFrom(section.roundsFrom, problems);
+	const hostMutations = readHostMutations(section.hostMutations, problems);
 	return {
 		config: {
 			...(repos.length > 0 ? { repos } : {}),
@@ -391,6 +417,7 @@ export function parseReviewSection(section: unknown): LoadedReviewConfig {
 			...(ownAccounts.length > 0 ? { ownAccounts } : {}),
 			...(own.length > 0 ? { own } : {}),
 			...(roundsFrom.length > 0 ? { roundsFrom } : {}),
+			...(hostMutations === undefined ? {} : { hostMutations }),
 		},
 		problems,
 	};

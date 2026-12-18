@@ -68,6 +68,11 @@ watch() {
 # name from what the test program is handed, and becomes the test
 # program with the home changed. With no setpriv it keeps that and
 # runs nothing. A Mac has no such bar, and the home alone changes.
+# The kernel's word is a line of /proc/self/status, read up to five
+# times: on 18 December 2026 one program of 142 on a loaded machine
+# read none, was kept as `unread`, and the step was red as if it
+# ran unbarred, every test green. A program that needed a second
+# read keeps how many it took in a line of its own.
 runner() {
   mkdir -p "$1" || return 1
   {
@@ -78,9 +83,13 @@ bar=none
 if [[ ${1-} == --barred ]]; then
   shift
   bar=unread
-  while read -r key value _; do
-    [[ ${key} != NoNewPrivs: ]] || bar=${value}
-  done < /proc/self/status
+  for reads in 1 2 3 4 5; do
+    while read -r key value _; do
+      [[ ${key} != NoNewPrivs: ]] || bar=${value}
+    done < /proc/self/status
+    [[ ${bar} == unread ]] || break
+  done
+  ((reads == 1)) || echo "read ${reads} times ${1##*/}" >> "${stood}"
 elif [[ ${OSTYPE} == linux* ]]; then
   if ! command -v setpriv > /dev/null; then
     echo "lacks setpriv" >> "${stood}"
@@ -106,20 +115,31 @@ RUNNER
 # case that awaits a temporary folder's path as it is named, where
 # the code says it as it leads, is red here, and not first on a
 # machine that hands its sessions a linked one. The link's name is
-# short, since a case's socket lies under it. The log says the link
-# and where it leads, so a step that ran under none is seen.
+# short, since a case's socket lies under it, and so is where it
+# leads, since the code binds a socket where its folder leads: a
+# path binds within 103 bytes on a Mac, the step's link takes 8 of
+# them, the dev shell's and a case's own under it 28, and a case's
+# socket lies some 24 below its own, which leaves the folder handed
+# 43. One that leads further, as a link a session is handed does to
+# a folder deep in its account's, would leave cases no head moved
+# red for the machine alone, so the step's folder and link are then
+# made under /tmp, and under the one handed only where /tmp takes
+# none. The log says the link and where it leads, and why it lies
+# under /tmp where it does, so a step that ran under none is seen.
 # Each test program of the step runs through `runner` above, named to
 # cargo for each machine the crate's flake builds on: cargo and the
 # dev shell keep this machine's home, which their caches lie under.
 # The step's line in the log says how many programs ran so, and the
 # step is red by a line that opens `BUILT IS RED` where the home
 # stands on this machine, where no setpriv was found, where a
-# program ran unbarred, or where fewer ran so than said a result:
+# program could not read whether it was barred, where one ran
+# unbarred, or where fewer ran so than said a result:
 # a cargo that took its runner by another name ran them as they were.
 # A result said after `running 0 tests` is counted as no program's:
 # rustdoc says one where the doc tests hold no test, and runs none.
 tests() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow led tmp=${TMPDIR:-/tmp}
+  local within place leads far room=43
   local home=/homeless-shelter by=${out}/${name}.by stood=${out}/${name}.stood runs ran said
   shift 2
   rm -rf "${out}/${name}.silent" "${out}/${name}.threads" "${stood}" "${by}"
@@ -135,8 +155,26 @@ tests() {
   fi
   runs=writers-gate-as-built
   runner "${by}" "${home}" 2>> "${out}/said.tmp" || runs="no-runner-could-be-written-under-${name}"
-  if led=$(mktemp -d "${tmp}/wgXXXX" 2>> "${out}/said.tmp") &&
-    ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
+  leads=$(cd "${tmp}" 2>> "${out}/said.tmp" && pwd -P) || leads=${tmp}
+  far=$(printf %s "${leads}" | wc -c) || far=0
+  far=$((far))
+  within=("${tmp}")
+  if ((far > room)); then
+    within=(/tmp "${tmp}")
+    echo "the folder for temporary files the step ${name} was handed, ${tmp}, leads to" \
+      "${leads}, ${far} bytes where a case's socket still binds under one of ${room}, so the" \
+      "step's own is made under /tmp, or under the one handed where /tmp takes none" >> "${L}"
+  fi
+  led=
+  for place in "${within[@]}"; do
+    if led=$(mktemp -d "${place}/wgXXXX" 2>> "${out}/said.tmp") &&
+      ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
+      break
+    fi
+    [[ -z ${led} ]] || rm -rf "${led}"
+    led=
+  done
+  if [[ -n ${led} ]]; then
     tmp=${led}l
     echo "the step ${name} runs with the folder for temporary files a link, ${tmp}, which" \
       "leads to ${led}" >> "${L}"
@@ -184,7 +222,16 @@ tests() {
         "util-linux, which has it: make the head again on main, or lay util-linux on ${here}," \
         "and ask this run again." >> "${L}"
       code=1
-    elif [[ ${OSTYPE} == linux* ]] && grep -v '^ran barred 1 ' "${stood}" > /dev/null 2>&1; then
+    elif [[ ${OSTYPE} == linux* ]] && grep -q '^ran barred unread ' "${stood}" 2> /dev/null; then
+      echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
+        "and read no NoNewPrivs line in /proc/self/status in five reads, so whether the" \
+        "kernel barred it from gaining privileges, as a build of the tests under nix bars" \
+        "each, is not known. That is ${here}'s and no fault of the head: ask this run again." \
+        "What each program stood as is kept in ${stood}: say it, with that file and the" \
+        "machine's load, to whoever keeps main's merge rules." >> "${L}"
+      code=1
+    elif [[ ${OSTYPE} == linux* ]] &&
+      grep -Eq '^ran barred ([^1]|1[^ ])' "${stood}" 2> /dev/null; then
       echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
         "and the kernel said it was not barred from gaining privileges, as a build of the" \
         "tests under nix bars each, so a case green here judges nothing of such a build. What" \

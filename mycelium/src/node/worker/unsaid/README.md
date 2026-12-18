@@ -25,6 +25,13 @@ What `../unsaid.rs` keeps apart from itself:
   the program is starting nothing, and the one ask it makes; a
   program that works, or that the kernel says nothing of, is
   regrown by no node.
+- `unstarted.rs`: what a hold's holder couldn't start, told once,
+  including to those whose questions woke a hold that stays parked.
+  In the notice of a session let go as its hold parks, and in a
+  notice of its own of a hold that fell back and runs, that stays
+  parked or that the node reads no session of; the node's mark
+  beside the hold that it told, and the five minutes between two
+  tellings of one hold.
 - `web.rs`: a session's own web, read as it is judged not
   presenting. The living sessions it started, those that name it as
   orchestrator and those of its quest: who hears of it, and what

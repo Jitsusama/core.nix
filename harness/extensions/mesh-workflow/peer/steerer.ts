@@ -77,13 +77,15 @@ import {
 	TO_DO_ANSWER_LOST,
 	TO_DO_UNWRITTEN,
 	toDoGone,
-	unheldAnswer,
-	unheldText,
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
+import { fillPrompt } from "./fill-prompt.ts";
 import type { MeshState } from "./mesh.ts";
+import { createNoTurn } from "./no-turn.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
+import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
+import { toldInWords } from "./to-do-cleared.ts";
 import { noteToSession } from "./waits.ts";
 
 /**
@@ -102,24 +104,6 @@ export const HELD_TALK = "mesh-held-talk";
 
 /** What pi-carry's word of an arrival is handed over as, with no turn. */
 const ARRIVAL_WORD = "mesh-arrival-word";
-
-/**
- * Put the person's words in the prompt, unsent, for them to read and
- * send: what a to-do's drawer fills when it brings this session forward.
- * A prompt they were already typing in is left as it is, and the words
- * shown beside it, so nothing of theirs is lost.
- */
-function fillPrompt(ctx: ExtensionContext | undefined, text: string): void {
-	if (!ctx?.hasUI) return;
-	if (ctx.ui.getEditorText().trim() === "") {
-		ctx.ui.setEditorText(text);
-		return;
-	}
-	ctx.ui.notify(
-		`Your prompt already has words in it, so this was left out of it: ${text}`,
-		"info",
-	);
-}
 
 /**
  * How the id of an approval want opens. A look stands as one
@@ -171,7 +155,7 @@ function answersLook(
 function isOwnAnswer(one: Steer): boolean {
 	const { given } = one;
 	if (given === undefined || !isFromPerson(one.from)) return false;
-	return "other" in given || given.value !== SEEN;
+	return "other" in given || ("value" in given && given.value !== SEEN);
 }
 
 /** Steering for this peer, from the person's inboxes. */
@@ -199,6 +183,8 @@ export function createSteerer(m: MeshState) {
 	 */
 	let starting = false;
 	let answering: (() => void) | undefined;
+	/** Words that ask no turn, handed over with none (no-turn.ts). */
+	const noTurn = createNoTurn(m);
 	/** Stop answering, so a reload's next steerer answers alone. */
 	const stopAnswering = () => {
 		answering?.();
@@ -355,6 +341,7 @@ export function createSteerer(m: MeshState) {
 		});
 		// Counted where no ask took it for a why the log keeps a count of.
 		countUntaken(m.pi, one, why);
+		keptPickTold(m, one, taken && !asLine);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
@@ -405,11 +392,11 @@ export function createSteerer(m: MeshState) {
 			try {
 				taken = waiting !== undefined && answerToDo(waiting, one);
 				// Their done on one nothing here holds is read by the session
-				// that has its hypha loaded, in words, where it settles nothing.
-				const unheld =
-					taken || !waiting ? undefined : unheldAnswer(waiting, one);
-				if (unheld !== undefined) {
-					noteToSession(m, unheldText(unheld), at.isIdle?.() ?? false);
+				// that has its hypha loaded, in words, where it settles nothing;
+				// so is their clear on a to-do, which settles none.
+				const words = taken || !waiting ? undefined : toldInWords(waiting, one);
+				if (words !== undefined) {
+					noteToSession(m, words, at.isIdle?.() ?? false);
 					taken = true;
 				}
 				// Said now and not at the clock's next tick, so no reader lists
@@ -588,6 +575,8 @@ export function createSteerer(m: MeshState) {
 		left = Promise.resolve();
 		putBack = undefined;
 		m.pausing.ahead(false);
+		// What a process before this one ended holding, before any look.
+		noTurn.handKept();
 		if (root === undefined) {
 			// No inbox holds a word for it, so whoever waits on its first
 			// read waits on nothing.
@@ -602,7 +591,7 @@ export function createSteerer(m: MeshState) {
 			asks: steerAsks(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
-				// carries it, an orchestrator or this machine's node, not proof
+				// carries it, the session itself or this machine's node, not proof
 				// of who wrote it (lib/mesh/steer.ts).
 				// A carry is judged by what the last one latched, and one that
 				// never left lets that go only as its mark is looked at: so it
@@ -653,6 +642,12 @@ export function createSteerer(m: MeshState) {
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {
 					takeAgain(m, one);
+					return;
+				}
+				// Words that ask no turn say nothing of the person, lift no
+				// pause and start no run: they are read with the next call.
+				if (one.noTurn) {
+					noTurn.hand(one, inbox);
 					return;
 				}
 				// A resume, a talk or typing says the person is at the desk; a
@@ -790,7 +785,10 @@ export function createSteerer(m: MeshState) {
 	 */
 	const pauseLeft = (): Promise<void> => left;
 
-	return { steered, answerFromAway, steer, pauseLeft };
+	// Each turn's end, for the words it read that asked no turn.
+	const wordsHeard = noTurn.hear;
+
+	return { steered, answerFromAway, steer, pauseLeft, wordsHeard };
 }
 
 /** What createSteerer gives the modules after it. */

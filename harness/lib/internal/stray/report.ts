@@ -29,8 +29,15 @@ const LINE_MAX = 160;
 /** How pi's event bus opens what it says of a handler that threw. */
 const BUS_ERROR = /^Event handler error \(([^)]+)\):\s*/;
 
-/** A frame's path, with or without a `file://` in front. */
-const FRAME_PATH = /(?:file:\/\/)?(\/[^\s():]+):\d+:\d+/g;
+/**
+ * A frame's path, with or without a `file://` in front. It opens the
+ * frame's place, after a space or a bracket: a frame of node's own,
+ * `node:internal/console/constructor:384:26`, holds a slash further in
+ * and names no file, and read as one it was the writer of everything
+ * that reached the console through node's own code, `console.table`
+ * among it.
+ */
+const FRAME_PATH = /(?:file:\/\/|(?<=^|[\s(]))(\/[^\s():]+):\d+:\d+/gm;
 
 /** Frames that belong to pi or node rather than to whoever wrote. */
 const MESSENGERS = [

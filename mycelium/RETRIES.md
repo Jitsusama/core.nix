@@ -71,7 +71,35 @@ it to its sshd inside about two seconds.
    dialled every 31 s as a mean, about twice as often as its waits said
    (council 000041). The
    wait after is doubled from the whole and never from the part drawn.
-   No two loops share a fixed tick.
+   No two loops share a fixed tick. One exception: a way a links file
+   names at a read after that file's first, as a machine just started is
+   named to a node that runs, waits the 2 s whole and no more before
+   each dial for its first minute (`NAMED_FOR`), or until its link
+   stands where that is sooner, and its waits start doubling from the
+   2 s only as that minute ends. An attempt that is out as the machine's
+   sshd first listens reaches it, and one that falls in a wait does not:
+   home's login came 12.3 s after sshd listened where a drawn wait of
+   9.3 s lay across that moment. Four ways at the most wait so at one
+   time (`NAMED_MOST`): four dialled each 2 s are the two starts a
+   second a node makes in all, and the busiest minute of a day named
+   three at home; a fifth waits as any way does. A way a file's first
+   read names has no such minute, so a node's start hurries nobody. A
+   way the node keeps anew as its machine's rest ends has such a minute
+   too, but only where the file that names it named it afresh since
+   the node started, by the note under its line changing or, where its
+   line has none, by any change to the file's text: it is a machine
+   being woken, and no other rest's
+   end has one. A way no links file names has none, as the way to a
+   machine the node made itself, and neither has a way named by the
+   first read of a file that was not there as the node began, though the
+   node ran by then: every read of that file after names as any does.
+   A machine the node is told is started begins the same minute for
+   each way to it, counted from that word and among the same four,
+   whatever named the way: a machine stopped and started again is
+   named by no change of a file, and its way waits ten minutes
+   between dials by then. The word tells a way waiting out a drawn
+   wait as an ask at a window does, whatever was dialled early for
+   such an ask before.
 3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the
    way as maybe back and each waiter is given a slot across a window
    sized by how many wait (count over the rate): each takes its turn
@@ -518,7 +546,7 @@ A node that carried a session on, and kept the carry as failed at its
 answer step or its start step, asks the node of the machine the carry
 went to whether the arrival began no session there (`Unbegun`), at its
 own look at its carries: each minute, and as a session is seen to move;
-and between two looks as items 8 and 9 say. It dials
+and between two looks as items 8, 9 and 10 say. It dials
 nothing, so it takes no turn of the budget (§4): the ask rides the link
 that stands, under that link's own wait for an answer, and where no link
 stands nothing is asked and nothing is dialled for it. The numbers are
@@ -555,19 +583,31 @@ in `src/node/unbegun.rs`.
    machine, and the rest at the looks after. So a take of every worker
    machine at once has each worker machine ask after what it left, four
    asks at the most.
-6. A CARRY STILL WAITING ASKS TOO, ONCE AS ITS WAIT RUNS OUT. A carry
-   the node carries on, whose five minutes to see its starts run end
-   with a start unseen, asks the same node the same thing of each such
-   start whose pi hasn't ended there, by the session and the hold its
-   start was answered with. Where that node answers no because a hold of
-   its own that runs is that arrival's or names the session, the arrival
-   still runs, and the five minutes begin again; any other answer, a
-   yes, a parked hold, a refusal, a node too old for the ask, no link or
-   no answer, leaves the carry to fail as it did. It asks at no other
-   time, so a start costs its far end one ask in five minutes and 48 in
-   the four hours the wait may last (§1, the row of a carry waiting to
-   see its sessions run); a node that has stopped asks none, and a
-   command's own carry, which has no link to ask by, asks none.
+6. A CARRY STILL WAITING ASKS TOO, EACH TEN SECONDS OF ITS WAIT AND
+   AS IT RUNS OUT. A carry the node carries on, in its five minutes to
+   see its starts run, asks the same node the same thing of each start
+   unseen whose pi hasn't ended there, by the session and the hold its
+   start was answered with: no sooner than 10 s (`ASKED_EVERY`, in
+   `src/carry/answer.rs`) after the wait began or the last such ask
+   was answered, and once more as the wait runs out. A yes ends the
+   wait at once and fails the carry, its line saying the failure arose
+   where it went (item 10): an arrival that refuses what it was
+   handed ends within seconds, and its session runs on neither
+   machine until its carry fails. Where, as the wait runs out, that
+   node answers no because a hold of its own that runs is that
+   arrival's or names the session, the arrival still runs, and the
+   five minutes begin again; any other answer then, a parked hold, a
+   refusal, a node too old for the ask, no link or no answer, leaves
+   the carry to fail as it did, and while the wait goes on each of
+   those changes nothing. So a start unseen costs its far end 30 asks
+   in five minutes and 1,440 in the four hours the wait may last (§1,
+   the row of a carry waiting to see its sessions run). A FAR END
+   THAT IS SLOW WIDENS IT: the ten seconds are counted from its
+   answer, so one that takes the link's whole wait to answer is asked
+   no oftener than each 40 s. No jitter: nothing is dialled, and each
+   carry counts from when its own wait began. A node that has stopped
+   asks none, and a command's own carry, which has no link to ask by,
+   asks none.
 7. A CARRY THAT ENDS AN ARRIVAL ASKS ONE END A RUN-OUT. Where the
    machine it went to is asked each start first and has not said it
    holds a start's done file, the carry of item 6 asks that machine,
@@ -605,6 +645,16 @@ in `src/node/unbegun.rs`.
    carries it was woken for and no other, one of a machine and four
    at the most (item 1): a link that comes back costs its far end
    one ask, and another carry that went there waits for its look.
+10. A CARRY WHOSE OWN WAIT HEARD A YES IS ASKED AFTER AS ITS FAILURE
+    IS KEPT, by no look and no dial. What a carry hears starts
+    nothing: its failed line says the failure arose where it went,
+    and the node asks that machine itself, once, as it keeps that
+    line, where the looks would ask a minute on at the most. The
+    asking is woken for the carries kept so and no other, one of a
+    machine and four at the most (item 1), and where a look's asks
+    are out still they are asked after as those come in. Not
+    answered yes, the carry waits as any does (item 2). So such a
+    carry costs its far end one ask sooner, and none more.
 
 Red cases, in `src/node/tests/unbegun.rs`: a carry answered no is asked
 after by no look right after, nor short of its minute, nor then short of
@@ -622,7 +672,13 @@ a machine says no of an arrival whose start is in hand there. In
 waited for afresh each time its wait runs out, and asked after by the
 hold its start was answered with; one that runs past four hours fails
 its carry; a start whose pi ended there, and a carry whose node
-stopped, ask after none. In `src/carry/tests/arrival_ended.rs`: an
+stopped, ask after none; a start unseen is asked after each ten
+seconds of its wait, and one whose arrival is said to have begun no
+session fails its carry then, as arisen where it went, though another
+still arrives; an ask as the wait goes on that isn't answered yes
+changes nothing. In `src/node/tests/unbegun/still_arriving.rs`: a
+carry whose failure arose where it went is asked after as it is
+kept, by no look. In `src/carry/tests/arrival_ended.rs`: an
 arrival with no done file to begin from is ended once as its wait runs
 out, and its carry fails saying so; one that wasn't ended is waited
 for afresh; one whose done file is held, of which what is held can't

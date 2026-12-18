@@ -8,6 +8,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	roomTreesSaid,
+	scratchAheadSaid,
+	scratchGzippedSaid,
 	scratchHiddenNamesSaid,
 	sessionParentSaid,
 	takesKept,
@@ -28,8 +30,43 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true}',
 		);
+	});
+
+	// A pi-carry from before the key lays a carry's one archive as the
+	// scratch whole, so a leaving side brings only what changed since
+	// a pass sent ahead where the arrival said it places one.
+	it("says an arrival places a scratch sent ahead, on any disk, which a leaving side reads only said so", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(said.map(scratchAheadSaid)).toEqual([true, true]);
+		const others = [
+			undefined,
+			"",
+			"unsaid",
+			'{"takes":1,"scratchParts":true,"scratchGzipped":true}',
+			'{"takes":1,"scratchAhead":1}',
+			'{"takes":2,"scratchAhead":true}',
+		];
+		expect(others.map(scratchAheadSaid)).toEqual(others.map(() => false));
+	});
+
+	// A pi-carry from before the key reads a gzipped archive's name as
+	// no archive's, so a leaving side gzips one only said so.
+	it("says an arrival unzips a scratch's archive that crossed gzipped, on any disk, which a leaving side reads only said so", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(said.map(scratchGzippedSaid)).toEqual([true, true]);
+		const others = [
+			undefined,
+			"",
+			"unsaid",
+			'{"takes":1,"scratchParts":true,"scratchHiddenNames":true}',
+			'{"takes":1,"scratchGzipped":"yes"}',
+			'{"takes":2,"scratchGzipped":true}',
+		];
+		expect(others.map(scratchGzippedSaid)).toEqual(others.map(() => false));
 	});
 
 	// A pi-carry from before the key ends its laying at the first hidden
@@ -83,7 +120,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true}';
 		expect(takesSaid(diskOf("/wharf", "/wharf/trees")), "no store").toBe(none);
 		expect(
 			takesSaid(diskOf("/wharf/wharf.git/objects", "/wharf/trees")),

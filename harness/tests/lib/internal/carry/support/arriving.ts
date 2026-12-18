@@ -4,7 +4,7 @@
  * its handover, and the arrival that takes it up.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, vi } from "vitest";
 import type { Exec } from "../../../../../lib/core/exec/index.ts";
@@ -38,6 +38,31 @@ export const QUEST = "QEST-20261107-CARRY1";
 /** The session carried. */
 export const SESSION = "01a19111-arrive";
 
+/**
+ * Carries the session from `home`, where it holds `tree`, into `into`:
+ * what a machine writes of a session's leaving, its done file with it.
+ */
+export async function leavesFrom(
+	made: string[],
+	home: string,
+	tree: string,
+	into: string,
+): Promise<void> {
+	const file = join(folder(made, "sessions"), `2026-11-07_${SESSION}.jsonl`);
+	writeFileSync(
+		file,
+		`${JSON.stringify({ type: "session", id: SESSION, cwd: tree })}\n`,
+	);
+	await carryAway({
+		exec,
+		into,
+		home,
+		quest: QUEST,
+		session: { id: SESSION, cwd: tree, file },
+		trees: [tree],
+	});
+}
+
 /** A clock that moves only as it is slept on, calling `at` each time. */
 export function fakeClock(at: (now: number) => void = () => {}): Clock {
 	let now = 0;
@@ -48,6 +73,17 @@ export function fakeClock(at: (now: number) => void = () => {}): Clock {
 			at(now);
 		},
 	};
+}
+
+/**
+ * Holds `names` back from the handover at `from`, as a slow share
+ * holds a file still crossing; answers what lands one beside its
+ * done file.
+ */
+export function heldBack(from: string, names: readonly string[]) {
+	const away = (name: string) => join(from, "..", name);
+	for (const name of names) renameSync(join(from, name), away(name));
+	return (name: string) => renameSync(away(name), join(from, name));
 }
 
 /**
@@ -131,6 +167,8 @@ export function arrivals(made: string[]) {
 	 * branch with a commit no remote has, a change, a file never added
 	 * and a session file, put in a handover folder. The session ran in
 	 * the tree, or in the folder `ranIn` names under the leaving home.
+	 * A case that names its own handover folder carries into one an
+	 * earlier carry here left.
 	 */
 	async function carried(
 		ranIn?: string,
@@ -142,8 +180,10 @@ export function arrivals(made: string[]) {
 			| "above"
 			| "scratch"
 			| "parts"
+			| "gzipped"
+			| "ahead"
 			| "rolls"
-		> = {},
+		> & { readonly into?: string } = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
 		const origin = await bareOrigin(made);
@@ -164,7 +204,8 @@ export function arrivals(made: string[]) {
 			sessionFile,
 			`${JSON.stringify({ type: "session", id: SESSION, cwd })}\n${'{"type":"message"}\n'.repeat(500)}`,
 		);
-		const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
+		const from =
+			moved.into ?? join(folder(made, "scratch"), QUEST, "handover", "kestrel");
 		await carryAway({
 			exec,
 			into: from,
@@ -207,8 +248,8 @@ export function arrivals(made: string[]) {
 	/**
 	 * Arrives on a machine whose home is `home`, keeping every line said
 	 * and how long each step took, running its commands through `through`,
-	 * with the unzip limit, stop signal, session store or asking after
-	 * its pi that `given` names.
+	 * with the unzip limit, stop signal, session store, asking after
+	 * its pi or place its trees are made in that `given` names.
 	 */
 	async function arriveAt(
 		home: string,
@@ -233,6 +274,8 @@ export function arrivals(made: string[]) {
 				| "parentCame"
 				| "treesLeft"
 				| "fenceFor"
+				| "trees"
+				| "records"
 			>
 		> = {},
 		through: Exec = exec,

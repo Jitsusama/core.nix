@@ -8,7 +8,8 @@ use serde_json::json;
 use super::super::{MEASURES, Regret, judge};
 use super::{placed, reading};
 use crate::balance::Reading;
-use crate::placements::Record;
+use crate::placement::Need;
+use crate::placements::{Log, Record};
 
 /// `record` with what each of its machines met of the work's
 /// preferences kept as placing keeps it: `met` for each machine in
@@ -150,5 +151,37 @@ fn the_measures_are_named_anew_since_a_preference_is_judged_by_which_were_met() 
     assert_eq!(
         MEASURES, "hindsight/3",
         "what is counted changed, so the measures are named anew, hindsight/3"
+    );
+}
+
+// The placements' log keeps of work that names its machine what was
+// read of that machine alone, yet of a start how every machine was
+// judged: a machine a start's record doesn't judge could have taken
+// it, so a line without skiff's judgement would regret kestrel.
+#[test]
+fn a_start_kept_naming_its_machine_regrets_no_machine_that_could_not_take_it() {
+    let mut made = placed(
+        "2026-11-16T03:00:00Z",
+        "kestrel",
+        &[("kestrel", 1.0), ("skiff", 9.0)],
+    );
+    made.work.needs = vec![Need::Machine("kestrel".to_owned())];
+    made.decision.judged[1].qualifies = false;
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let day = jiff::civil::date(2026, 11, 16);
+    Log::at(folder.path().to_owned())
+        .keep_each(&made, day)
+        .expect("kept");
+    let (kept, _) = crate::placements::read(folder.path(), day).expect("the log reads");
+    let as_made = judge(std::slice::from_ref(&made), &a_minute_on());
+    assert_eq!(
+        (as_made.judged, as_made.regrets.len()),
+        (1, 0),
+        "as it was made it is judged, and skiff, which is not the machine named, is no regret"
+    );
+    assert_eq!(
+        judge(&kept, &a_minute_on()),
+        as_made,
+        "read back from its line hindsight says of it what it said of it as made"
     );
 }

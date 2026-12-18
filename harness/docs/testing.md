@@ -75,6 +75,18 @@ check to run before a merge. A new file counts only once git knows it
 lockfile, the vitest config or a setup file reaches every test, so it
 runs them all.
 
+A test holds work to its input, never to a bound in seconds on time
+it measured. The gate runs on lent rooms under whatever load they
+carry, and four of them in turn failed one such bound with no fault
+in the code. Where a count can say it (the calls made, the steps
+taken, the characters written) the test counts, as
+`tests/core/internal/guardian/cloud-scripts-far.test.ts` does.
+Where only time can, `timesLonger` in `tests/core/support/grows.ts` times
+as much input in small pieces and in one large one, in the same run
+and on the process's own processor time, and says how many times
+longer the large one took. A case that waits on a real program's end
+waits with `until` from `tests/support/until.ts`.
+
 A test that runs a shell script reaches it by path, which the graph
 doesn't follow, so it also imports each script it runs
 (`import "../../scripts/merge-gate.sh"`); the loader in
@@ -324,7 +336,13 @@ Errors outside any test, which vitest's report doesn't hold, are
 counted in the first run with the test files vitest says they came
 from, and one that raised any runs those files again alone (every test,
 where vitest names no file) and fails if they come again, unless the
-same run at the base raises them as well. Then it runs `scripts/host-gate.sh`: a change that touches nothing a host runs
+same run at the base raises them as well. Then it runs `scripts/host-gate.sh`, which first refuses a change to the seam
+between a host and the conversations it holds (`lib/core/session/host.ts`
+and the host service's `protocol.ts`, `child-requests.ts` and
+`child-watch.ts`) until `host/generation` names a number higher than
+main's, since a host keeps its own code for hours while its
+conversations follow the install and only that number makes a swap
+wait for the host. After that, a change that touches nothing a host runs
 (`host/`, `lib/ui/`, `lib/core/session/`, `lib/core/viewer/`,
 `tests/host/`, the host scripts, `package.json`, the lockfile and the
 vitest config, every extension, since a host loads every one and its
@@ -513,8 +531,16 @@ list unread. Git must still join the two, and the result
 names each path passed so on a line opening `by-rules `.
 
 A path both moved is passed over too where main's second list,
-`scripts/both-moved-by-tests.txt`, names it: a file among the tests
-that a test loads by an import, a helper or a test itself. The list
+`scripts/both-moved-by-tests.txt`, names it: a file that a test
+loads by an import, which is a helper or a test itself among the
+tests, and a `.ts` file of the source's two folders, `extensions/`
+and `lib/`. The source stands there by a ruling the list's header
+tells, and what it gives up is a fault only a host's test or the
+browser's would find by reaching the file without importing it, as
+one that starts pi does: a merged run runs neither, so the next
+whole run on main finds it, and the header says what follows the
+first such red. The package's scripts and the source's other
+modules stay out, being run by their paths. The list
 is read as the first is, and gives nothing a path the first names
 or one under `tests/package`. Once the rules have passed, the run
 runs over the join every test that reaches such a path, and the path
@@ -525,21 +551,29 @@ fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no
 test, where it ended 0 and its report names a file that failed,
-where a test it found ran no case (`related-unrun `: a
-host's, which a merged run has no runtime for), where a path
+where a test it found ran no case (`related-unrun `), where a path
 both moved is itself a test it didn't find (`by-tests-unreached `:
 one of the browser's lane, or one named `.test.` under an ending
 neither lane takes), and where both took every such path
-away. Each of those leaves no line, and the
+away. A host's test runs no case in those lanes, which have no
+runtime, so main's `scripts/related-host.sh` runs each file that
+ran none again on the hosts' runtime, as the host gate runs
+`test:host` on a room, and writes what it did there into the
+report: such a file is unrun only where the room holds no runtime
+or no mycelium, or it ran no case there either. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
-moved, where the run ends 96. So a helper that a host's test
-reaches never passes this way. Where the tests passed, the line
+moved, where the run ends 96. Where the tests passed, the line
 holds one more before its last, `tests N rc=0`, N being the test
 files that passed, and a gate that reads the line asks it wherever
 a path both moved is the tests': a run that ran none lets no such
 head by. Where both moved two helpers and
 only one is imported by a test, the run doesn't tell them apart:
-vitest says which tests ran, and not which path led to each.
+vitest says which tests ran, and not which path led to each. In the
+source a rule of the package counts the files that could pass so,
+`tests/package/code/a-test-reaches-every-source-file-with-code.test.ts`:
+it names each file with code that no unit or process test reaches,
+an extension's entry or a module only one imports, which the merged
+rules load and nothing runs, and fails where another comes.
 
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head

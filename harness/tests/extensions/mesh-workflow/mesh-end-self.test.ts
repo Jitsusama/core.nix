@@ -31,6 +31,7 @@ import {
 	fromElsewhere,
 	onQuest,
 	ownPresence,
+	send,
 	sentOut,
 	session,
 	startSession,
@@ -120,7 +121,7 @@ const rows = () =>
  * the record then saying the cell that sprouted it.
  */
 async function heldThenSplit() {
-	onQuest();
+	onQuest(false);
 	const started = await ending(await node([asker], []));
 	await started.end({ undelivered: "The ferry timetable page is not live." });
 	const readme = join(fixture.paths.quests, QUEST, "README.md");
@@ -199,7 +200,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("lays one row for the person's say where no cell is live on its mission, and puts nothing yet", async () => {
-		onQuest();
+		onQuest(false);
 		const { end, fire, quits } = await ending();
 
 		expect(await end()).toContain("`undelivered`");
@@ -228,7 +229,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("takes a cell above whose process is gone as no cell live on its mission", async () => {
-		onQuest();
+		onQuest(false);
 		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"], { gone: true });
 		const { end } = await ending();
 
@@ -237,8 +238,23 @@ describe("a session ending itself over the mesh", () => {
 		expect(sentOut().filter((one) => isRemainsSaid(one.text))).toEqual([]);
 	});
 
-	it("takes only the person's own answer to the row as their say", async () => {
+	// Their say stays on the hypha that leads it.
+	it("lays no row for the person where another hypha leads its own, whose record names no asker", async () => {
 		onQuest();
+		const { end, quits } = await ending();
+
+		const said = await end();
+
+		expect(said).toMatch(
+			/^Nothing ended: its remains could not be put to the network as a need/u,
+		);
+		expect(said).not.toContain("`undelivered`");
+		expect(rows()).toEqual([]);
+		expect(quits).toEqual([]);
+	});
+
+	it("takes only the person's own answer to the row as their say", async () => {
+		onQuest(false);
 		// A node that knows this cell alone: its need is asked, and lost.
 		const { end, wait, fire, quits } = await ending(await node([asker], []));
 		const folder = fixture.paths.waiting ?? "";
@@ -300,8 +316,35 @@ describe("a session ending itself over the mesh", () => {
 		expect(journey()).toContain("The east route is unchecked.");
 	});
 
-	it("takes back the row it laid once its hypha's record says the cell its work split from", async () => {
-		const { end, fire, quits } = await heldThenSplit();
+	it("holds on its row where only its hypha's record has come to say a cell asked, and says the road left to it", async () => {
+		const { end, quits } = await heldThenSplit();
+
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(said).toContain(
+			"this machine has no node to say who asked this session's start, and the cell its record names has not said yes by address",
+		);
+		expect(said, "the road that is its own to take").toContain(
+			"put it to that cell as a question, to its address alone",
+		);
+		expect(rows(), "its row stands").toEqual([ROW]);
+		expect(quits).toEqual([]);
+		expect(journey()).not.toContain("took back the row");
+	});
+
+	it("takes back the row it laid once the cell its hypha's record names says yes by address", async () => {
+		const { end, fire, quits, tools } = await heldThenSplit();
+		cellIn("session-h", "HARBR1", ["#quest/harbr1"]);
+		await send(tools, "HARBR1", "question", "Did you ask for this work?");
+		const put = sentOut().find((one) => one.text.startsWith("Did you ask"));
+		fromElsewhere({
+			from: "HARBR1",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			text: "Yes: the ferry timetable was my ask.",
+			re: put?.id ?? "",
+		});
 		// Another cell ending on the same hypha laid a row of its own.
 		const folder = fixture.paths.waiting ?? "";
 		const [own] = waitingOf(folder, QUEST);
@@ -316,7 +359,18 @@ describe("a session ending itself over the mesh", () => {
 		expect(rows(), "only its own row is in its reach").toEqual([
 			"ends-unfinished-other1",
 		]);
-		expect(said).toContain("closes once this turn ends");
+		// Its end goes by the cell's road: its remains to the cell that asked.
+		expect(said).toContain("its remains are put to HARBR1");
+		const remains = sentOut().find((one) => isRemainsSaid(one.text));
+		fromElsewhere({
+			from: "HARBR1",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			text: "Taken.",
+			re: remains?.id ?? "",
+		});
+		const last = await end({ undone: ["The east route is unchecked."] });
+		expect(last).toContain("closes once this turn ends");
 		await fire("agent_end");
 		await expect.poll(() => quits.length).toBe(1);
 		expect(fallow().at(-1)).toMatchObject({
@@ -425,7 +479,7 @@ describe("a session ending itself over the mesh", () => {
 
 describe("the to-dos a session's last presence says it still holds", () => {
 	it("lack the row the person's yes settled, which it held while it waited on them", async () => {
-		onQuest();
+		onQuest(false);
 		const { end, fire, quits } = await ending(await node([asker], []));
 		const folder = fixture.paths.waiting ?? "";
 		await end({ undelivered: "The ferry timetable page is not live." });

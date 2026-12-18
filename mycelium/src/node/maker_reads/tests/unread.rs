@@ -38,7 +38,7 @@ const EVERY: u32 = 60;
 
 /// Skiff's node in `dir`, a worker machine that reads wren for itself
 /// as the machine that made it.
-fn made_by_wren(dir: &Path) -> Shared<Memory> {
+pub(super) fn made_by_wren(dir: &Path) -> Shared<Memory> {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("its state is made");
     fs::write(state.join("made-by"), "wren").expect("its maker is kept");
@@ -66,8 +66,8 @@ fn made_by_wren(dir: &Path) -> Shared<Memory> {
     skiff
 }
 
-/// Has the cell AAAAAA of `skiff` sense each of `units`.
-fn senses(skiff: &Shared<Memory>, units: &[&str]) {
+/// The cell at `address` as one that senses each of `units`.
+pub(super) fn cell(address: &str, units: &[&str]) -> Cell {
     let wanting: Vec<Value> = units
         .iter()
         .enumerate()
@@ -75,17 +75,21 @@ fn senses(skiff: &Shared<Memory>, units: &[&str]) {
         .collect();
     let asked = crate::sense::asked(&json!({"wanting": wanting}));
     assert_eq!(asked.taken.len(), units.len(), "each sense is sound");
-    let cell = Cell {
-        address: "AAAAAA".to_owned(),
+    Cell {
+        address: address.to_owned(),
         taken: asked.taken,
         ..Cell::default()
-    };
-    let now = jiff::Timestamp::now().as_millisecond();
-    let _ = (skiff.sensing).keep(BTreeMap::from([("aaaaaa".to_owned(), cell)]), now);
+    }
+}
+
+/// Has the cell AAAAAA of `skiff` sense each of `units`.
+fn senses(skiff: &Shared<Memory>, units: &[&str]) {
+    let cells = BTreeMap::from([("aaaaaa".to_owned(), cell("AAAAAA", units))]);
+    let _ = (skiff.sensing).keep(cells, jiff::Timestamp::now().as_millisecond());
 }
 
 /// A line of what the change `unit` holds.
-fn line(unit: &str) -> Value {
+pub(super) fn line(unit: &str) -> Value {
     json!({"unit": unit, "fields": {"draft": "yes"}})
 }
 
@@ -236,7 +240,8 @@ async fn a_unit_only_the_maker_told_is_asked_of_the_maker_still() {
     senses(&skiff, &[READ, REFUSED]);
     reader_says(&skiff, READ).await;
     receptor_stands(&skiff, State::Reading, 0);
-    let told = skiff.take_from_maker("changes", vec![line(REFUSED)]);
+    let asked = BTreeMap::from([(REFUSED.to_owned(), Kind::Strict)]);
+    let told = skiff.take_from_maker("changes", vec![line(REFUSED)], &asked);
     told.await.expect("what wren read is taken");
     assert_eq!(
         asked_of_wren(&skiff),

@@ -593,11 +593,17 @@ fn check_command(command: &[String]) -> Result<(), String> {
 /// a budget on a class the account doesn't declare, or on each folder
 /// of one that counts none apart, a root two classes declare, and a
 /// kind of the store's holders that would hold nothing or can't be
-/// told apart.
+/// told apart; and a share of stall to rest at that is no share.
 fn plain_classes(account: &Counting) -> Result<(), String> {
     let Counting {
         classes, budgets, ..
     } = account;
+    // No share of a minute is none of it, less, or more than all of
+    // it: at none a count would rest for ever.
+    let stalled = account.rests_while_stalled;
+    if stalled.is_some_and(|share| share.is_nan() || share <= 0.0 || share > 100.0) {
+        return Err("account.rests_while_stalled is not over 0 and at most 100".to_owned());
+    }
     account.store.check()?;
     // A budget on a class renamed or dropped would hold nothing, with
     // nothing saying so. The count's own rows are held as classes are.
@@ -631,6 +637,12 @@ fn plain_classes(account: &Counting) -> Result<(), String> {
             (format!("what the class {name:?} is for"), &class.what_for),
         ] {
             crate::accounting::told_whole(&what, word)?;
+        }
+        if !class.part.bytes().all(|letter| letter.is_ascii_lowercase()) {
+            return Err(format!(
+                "the part of the class {name:?}, {:?}, isn't one word of the letters a to z",
+                class.part
+            ));
         }
         if let Some(root) = class.roots.iter().find(|root| !plain_absolute(root)) {
             return Err(format!("{} is not a plain absolute path", root.display()));
@@ -906,6 +918,12 @@ pub struct Class {
     pub made_by: String,
     #[serde(default, rename = "for")]
     pub what_for: String,
+    /// Which part of the machine's disk it is, where the machine says:
+    /// one word of the letters a to z, as `trees` or `store`, kept
+    /// beside its bytes for a reader that sums the classes by part and
+    /// knows none of their paths.
+    #[serde(default)]
+    pub part: String,
 }
 
 /// How the machine's guard counts its Btrfs disks for their account.
@@ -940,6 +958,31 @@ pub struct Counting {
     /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
+    /// Files another program holds locked while a count must read
+    /// nothing, as a machine that runs work for others keeps one
+    /// locked for each run in hand; a folder named stands for every
+    /// file straight in it. A count, by night or by hand, rests where
+    /// it is while any is locked and goes on from there, for as long
+    /// as the lock is held and no longer: the kernel lets a lock go
+    /// with its last holder. Read from the kernel's list of locks, on
+    /// Linux, so the count opens none of them and takes no lock.
+    /// Whoever may read one, or make a file in a folder named, can
+    /// hold every count so, and with it the locks a count keeps while
+    /// it rests, since reading a file is enough to lock it: name only
+    /// files and folders closed to every account not trusted with
+    /// that.
+    #[serde(default)]
+    pub rests_while_locked: Vec<PathBuf>,
+    /// The share of the last minute, in hundredths, that all the
+    /// machine's work stood waiting on a disk at or past which a
+    /// count reads nothing, by the kernel's own word
+    /// (`/proc/pressure/io`, on Linux): a count alone on a quiet
+    /// machine is most of that share itself, so it holds the figure
+    /// about there, for a machine that judges by it whether it has
+    /// room for more work. Over none and at most a hundred; a count
+    /// rests for no stall unless its machine names one.
+    #[serde(default)]
+    pub rests_while_stalled: Option<f64>,
     /// Whether a disk that keeps no trees a count can read, as any
     /// that isn't Btrfs, is counted by night too, by a walk of each
     /// class's roots on it. Off unless its machine asks: a walk lists
@@ -1008,6 +1051,8 @@ impl Default for Counting {
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
+            rests_while_locked: Vec::new(),
+            rests_while_stalled: None,
             walks: false,
             chunks_short: None,
         }
@@ -1213,6 +1258,7 @@ impl Config {
             .chain(&nix.profiles)
             .chain(roots)
             .chain(&rendered.writer_holds)
+            .chain(&rendered.account.rests_while_locked)
             .chain(&rendered.calls_heard)
             .chain(&rendered.account.reads_lock)
             .chain(short.into_iter().flat_map(|short| [&short.file, &short.of]))

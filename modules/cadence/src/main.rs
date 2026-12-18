@@ -126,16 +126,19 @@ const FROM: &str = "CADENCE";
 /// answer goes to cadence's keeper, `KEEPER`. Cadence reads each by its
 /// re from what the session sends, whoever it goes to: an alarm's ends
 /// its watch, and a wake's counts as answered in collaboration.
-const ANSWERS_GO: &str = "Send it to CGFUHT, cadence's keeper, with re set: cadence reads \
+const ANSWERS_GO: &str = "Send it to CFHSBM, cadence's keeper, with re set: cadence reads \
                           it by its re, whoever it goes to.";
 /// Who keeps cadence: answers for its own measures and those no owner
 /// takes, hears the cells' cause lines, and is asked when the loop's red
-/// lines don't fall. 1JQPPC kept it until its session ended; WCJQSG gave it
-/// to CGFUHT on 28 November (4de8e8f7).
-const KEEPER: &str = "CGFUHT";
-/// The keeper before, whose address cells still send their cause lines
-/// to, so those are heard as the keeper's own.
-const KEEPER_BEFORE: &str = "1JQPPC";
+/// lines don't fall. Named here alone, so an address that moves is
+/// changed in one place: the hour's own two went on naming holders
+/// before. 1JQPPC kept it until its session ended; WCJQSG gave it to
+/// CGFUHT on 28 November (4de8e8f7), whose ramus CFHSBM keeps it since
+/// 18 December (CFHSBM 713eda93).
+const KEEPER: &str = "CFHSBM";
+/// The keepers before, whose addresses cells still send their cause
+/// lines to, so those are heard as the keeper's own.
+const KEEPERS_BEFORE: [&str; 2] = ["1JQPPC", "CGFUHT"];
 /// Core's repository, which cadence keeps a bare clone of to read merges.
 const CORE: &str = "https://github.com/Jitsusama/core.nix";
 /// How far back the records are read, so the hour and the six hours a
@@ -926,6 +929,7 @@ fn gather(
         landings,
         follower,
         failing_elsewhere: elsewhere::failing_in(machines),
+        listed_elsewhere: down::listed(&args.realms, machines),
         runs: records::parse_runs(
             &fs::read_to_string(state_home.join("nix-offload/there.jsonl")).unwrap_or_default(),
             now - DAY,

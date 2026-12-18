@@ -18,12 +18,13 @@ import { bearingsIn } from "../../../lib/mesh/bearing.ts";
 import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
-import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
+import { goneAsLastSaid } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
 import {
 	type OneWordPassed,
+	onlyByTwoWords,
 	pastOneWord,
 } from "../../../lib/mesh/need-one-word.ts";
 import { passingBy } from "../../../lib/mesh/need-passes-by.ts";
@@ -46,6 +47,7 @@ import { needSentOn } from "../tools/need-sent-on.ts";
 import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
 import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
+import { openAddressRoad } from "./address-road.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
@@ -99,25 +101,37 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					need: async (asked, live, stopped, rest) => {
-						// Past the cells at rest, then past a cell one word many
-						// cells work on found, which the answer names to its asker.
+					need: async (asked, live, stopped, rest, alone) => {
+						// Past the cells at rest, then, once a cell one word alone
+						// found turned it away, past every cell on one word of it,
+						// then past a cell one word many cells work on found,
+						// which the answer names to its asker.
 						let oneWord: OneWordPassed | undefined;
+						let lone: readonly string[] | undefined;
 						const found = await needAt(nodeSocket(m.env), asked, {
 							live,
 							stopped,
 							over: (reach, ties) => {
-								const past = pastOneWord(
-									asked,
-									passingBy(asked, reach, ties, rest),
-								);
+								const rested = passingBy(asked, reach, ties, rest);
+								const byTwo =
+									alone === undefined
+										? undefined
+										: onlyByTwoWords(asked, rested);
+								lone = byTwo?.alone;
+								const past = pastOneWord(asked, byTwo?.reach ?? rested);
 								oneWord = past.passed;
 								return past.reach;
 							},
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						});
-						return found && oneWord ? { ...found, oneWord } : found;
+						return (
+							found && {
+								...found,
+								...(oneWord ? { oneWord } : {}),
+								...(lone ? { lone } : {}),
+							}
+						);
 					},
 					needKept: (record) => keepNeedOnce(m.paths.mesh, record),
 					// A worker's node knows which cell asks, and a node's own is told
@@ -139,7 +153,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					nodeWordServed: nodeWordServed(m),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
-						return claims ? goneElsewhere(address, claims) : undefined;
+						return claims ? goneAsLastSaid(address, claims) : undefined;
 					},
 					machineStands: (machine, withinMs) =>
 						machineStandsAt(
@@ -287,4 +301,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 		(end) => m.atLoadEnd.push(end),
 	);
 	openNeedRoad(m.pi, local);
+	openAddressRoad(m.pi, local);
 }

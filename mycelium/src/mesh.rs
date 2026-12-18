@@ -24,7 +24,7 @@ pub mod mission;
 mod omni;
 pub mod words;
 
-pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS};
+pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS, STARTED_ON_AS};
 
 pub use bears::{Bears, bears};
 pub use crossed::crossed;
@@ -307,10 +307,10 @@ pub fn message(body: &Value) -> Option<Message> {
     }
     // Only an answer ends a hold, as the harness reads it.
     let ends_hold = sent.ends_hold && sent.re.is_some();
-    let mut rest = body.as_object().cloned().unwrap_or_default();
-    for read in READ {
-        rest.remove(*read);
-    }
+    let unread = |(name, _): &(&String, &Value)| !READ.contains(&name.as_str());
+    let said = |(name, word): (&String, &Value)| (name.clone(), word.clone());
+    let rest = body.as_object().into_iter().flatten();
+    let rest = rest.filter(unread).map(said).collect();
     Some(Message {
         id: sent.id,
         at: sent.at,

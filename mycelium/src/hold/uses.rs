@@ -6,7 +6,10 @@
 //! time, its memory now and at its most, the bytes it read and wrote
 //! and its processes. A list of the sessions says those counts of
 //! each session of this machine a hold of its own keeps, so whatever
-//! weighs one session against another has a figure to weigh by.
+//! weighs one session against another has a figure to weigh by. The
+//! kernel counts nothing of a scope's network: what a list says of
+//! that is what the machine's firewall counted of the scope, where
+//! it counts ([`traffic`]).
 //!
 //! The scope is read from the holder's own control group, as the
 //! kernel says it in the holder's `cgroup` file, and taken only where
@@ -31,6 +34,16 @@
 //! node holds, whose every change is told on each watch and over
 //! each link: a figure that moves at each reading would make every
 //! session's record change each time it was read.
+//!
+//! Beside the scope's counts a reading says the bytes its session's
+//! own log holds on the machine's disk ([`log`]), read with the
+//! scope and kept as long; and a list says what the session's work
+//! trees hold there ([`trees`]), read of its disk guard's counts
+//! and kept by a clock of its own.
+
+mod log;
+pub mod traffic;
+pub mod trees;
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -42,6 +55,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Held;
 use crate::record::Session;
+use traffic::{Tally, Traffic};
 
 /// How long a reading of a hold's scope is kept: a list asked inside
 /// it says that reading again, so a hold's files are read at most
@@ -86,6 +100,34 @@ pub struct Uses {
     /// How many processes run in the scope itself.
     #[serde(default)]
     pub processes: Option<u64>,
+    /// The bytes its session's own log file holds, or none where
+    /// the node finds no one log of that session.
+    #[serde(default)]
+    pub log_bytes: Option<u64>,
+    /// What its session's work trees hold on the machine's disk, or
+    /// none where its disk guard keeps no count of trees.
+    #[serde(default)]
+    pub trees: Option<trees::Trees>,
+    /// What the machine's firewall counted of the scope's traffic,
+    /// which runs from a `since` of its own; none where
+    /// `traffic_unsaid` says why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traffic: Option<Traffic>,
+    /// Why no `traffic` is said, in one of [`traffic`]'s four words;
+    /// none beside a `traffic`, and from a node from before the key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traffic_unsaid: Option<String>,
+}
+
+/// Where a laying looks for a session's log.
+#[derive(Debug, Clone, Copy)]
+pub struct Logged<'a> {
+    /// The folder pi keeps each session's log in, as the account
+    /// this machine's sessions run as has it.
+    pub logs: &'a Path,
+    /// That account's home, which a session saying it began in a
+    /// folder `~/` names began under; none where it isn't known.
+    pub home: Option<&'a Path>,
 }
 
 impl Uses {
@@ -111,6 +153,9 @@ struct Kept {
     /// What it said, or none where the hold was found in no scope of
     /// its own.
     uses: Option<Box<Uses>>,
+    /// The log found to be its session's, looked at again at each
+    /// reading and looked for only where it is that log no more.
+    log: Option<PathBuf>,
 }
 
 /// What is kept of each hold read, by its folder of holds and its id.
@@ -127,13 +172,24 @@ static KEPT: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, Kept>>>> =
 /// counting the joining program and not the session's; and so is one
 /// whose hold is found in no scope of its own. What is kept of a
 /// hold that is held no more goes with it.
-pub fn lay(sessions: &mut [Session], machine: &str, dir: &Path, held: &[Held], procs: &Path) {
+///
+/// Each reading made says the bytes of its session's log, found as
+/// `logged` says where ([`log`]).
+pub fn lay(
+    sessions: &mut [Session],
+    machine: &str,
+    (dir, held): (&Path, &[Held]),
+    procs: &Path,
+    logged: Logged<'_>,
+) {
     let mut folders = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
     let kept = folders.entry(dir.to_owned()).or_default();
     kept.retain(|id, _| held.iter().any(|one| one.id == *id));
     let now = Instant::now();
-    // Read once a laying, and only where a hold is read.
+    // Each read once a laying, and only where a hold is read.
     let mut mounted_at = None;
+    let mut logs = log::Logs::of(logged);
+    let mut tally = None;
     for session in sessions {
         if session.machine != machine || session.host.is_some() {
             continue;
@@ -150,24 +206,42 @@ pub fn lay(sessions: &mut [Session], machine: &str, dir: &Path, held: &[Held], p
             continue;
         }
         let root = mounted_at.get_or_insert_with(|| mounted(procs));
-        let uses = (root.as_deref())
-            .and_then(|root| read(root, procs, holding))
+        let tally = tally.get_or_insert_with(|| Tally::read(procs, jiff::Timestamp::now()));
+        let mut uses = (root.as_deref())
+            .and_then(|root| read(root, procs, holding, tally))
             .map(Box::new);
+        // The log found for this hold before is its session's still
+        // while it is a file; only a hold in a scope is looked for.
+        let before = (kept.get(&holding.id))
+            .filter(|kept| kept.since == holding.since)
+            .and_then(|kept| kept.log.clone());
+        let mut log = None;
+        if let Some(uses) = &mut uses {
+            log = (before.filter(|log| log::bytes(log).is_some())).or_else(|| logs.found(session));
+            uses.log_bytes = log.as_deref().and_then(log::bytes);
+        }
         session.uses.clone_from(&uses);
         let reading = Kept {
             since: holding.since.clone(),
             read: now,
             uses,
+            log,
         };
         kept.insert(holding.id.clone(), reading);
     }
 }
 
 /// What the scope of `held` uses now, counted under `root`, where
-/// control groups are mounted; none where `held` runs in no scope of
-/// its own ([`scope_of`]).
-fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
-    let scope = root.join(scope_of(procs, held)?);
+/// control groups are mounted, and what `tally` holds of its
+/// traffic; none where `held` runs in no scope of its own
+/// ([`scope_of`]).
+fn read(root: &Path, procs: &Path, held: &Held, tally: &Tally) -> Option<Uses> {
+    let group = scope_of(procs, held)?;
+    let (traffic, traffic_unsaid) = match tally.of(&group) {
+        Ok(counted) => (Some(counted), None),
+        Err(why) => (None, Some(why.to_owned())),
+    };
+    let scope = root.join(group);
     let counted = |name: &str| said(&scope.join(name), COUNT_MOST);
     let whole = |name: &str| -> Option<u64> { counted(name)?.trim().parse().ok() };
     let used = counted("cpu.stat").and_then(|stat| {
@@ -188,6 +262,10 @@ fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
         read_bytes: io.as_deref().and_then(|io| summed(io, "rbytes=")),
         written_bytes: io.as_deref().and_then(|io| summed(io, "wbytes=")),
         processes,
+        log_bytes: None,
+        trees: None,
+        traffic,
+        traffic_unsaid,
     })
 }
 

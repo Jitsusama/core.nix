@@ -1,0 +1,5 @@
+started none on QEST-HELD-LIVE: LIVEAA holds it, so it is gone to
+started none on QEST-HELD-AWAY: AWAYBB holds it, so it is gone to
+started none on QEST-HELD-NAP: NAPPCC holds it, parked, so it is woken and gone to
+started none on QEST-HELD-GONE: the harness says a session holds it, and none listed here is that one: "GONEEE lighthouse s-gone"
+started none on QEST-HELD-ADRIFT: the harness says a session holds it, and none listed here is that one: "GONEFF s-adrift"

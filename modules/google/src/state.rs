@@ -37,6 +37,10 @@ pub struct State {
     pub finished: Vec<Mail>,
     /// How many in the inbox are unread, or none until Gmail says.
     pub unread: Option<u64>,
+    /// The unread mail in the inbox Gmail didn't mark important, newest
+    /// first, held only while a cell senses one sort of the mail, and
+    /// none while none does (rest.rs).
+    pub rest: Option<Vec<Mail>>,
     /// The documents Joel looked at lately, each kind's last first.
     pub documents: Vec<Document>,
     /// The meetings held in the month before today, by start, which a

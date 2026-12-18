@@ -33,9 +33,11 @@ mod paging;
 mod pointing;
 mod rejoined;
 mod rows;
+mod saying;
 mod sprouting;
 mod taken;
 mod turned;
+mod untaken;
 
 pub(super) use pointing::Beheld;
 pub(super) use rejoined::Rejoins;
@@ -576,7 +578,7 @@ impl<Out: Write> Window<Out> {
             .iter()
             .filter(|cell| cell.address != self.cell.address)
             .filter(|cell| !self.passed.contains(&cell.address))
-            .filter(|cell| !self.only_shows(&cell.address))
+            .filter(|cell| !self.passed_by(&cell.address))
             .collect();
         // From the cell it last couldn't open, as the node names it
         // now, while he has done nothing else since; else the cell

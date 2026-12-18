@@ -38,7 +38,7 @@ const ELLIPSIS_RULE =
  *
  * This list is the enforced half of a bound pair: the prose-standard
  * skill carries the same table for a human to read, and
- * tests/lib/prose/spelling-binding.test.ts asserts the two are
+ * tests/package/words/spelling-pairs-match-the-skill.test.ts asserts the two are
  * identical, so neither can drift from the other. To change what
  * the gate flags, change the skill and this list together.
  *

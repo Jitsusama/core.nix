@@ -54,6 +54,25 @@ function sent(state, key, text, now) {
     return { drafts, sending };
 }
 
+// The state once words Return sent to `key` went nowhere and are laid back in
+// the field as it read, `field.text` with its caret at `field.caret`: they are
+// what's being typed again, and wait on no talk, which would never come to say
+// they were delivered. Only the newest words waiting that are the field's own
+// go; any sent before them wait on. As words for a session this machine only
+// hears of are laid back (HeardOf.js).
+function gaveBack(state, key, field, now) {
+    const waiting = state.sending[key] ?? [];
+    const at = waiting.map(one => one.text).lastIndexOf(field.text.trim());
+    const sending = Object.assign({}, state.sending);
+    if (at !== -1) {
+        sending[key] = waiting.filter((_one, index) => index !== at);
+    }
+    if ((sending[key] ?? []).length === 0) {
+        delete sending[key];
+    }
+    return typed({ drafts: state.drafts, sending }, key, field, now);
+}
+
 // The state once the talks say what reached each address (Orchestrators'
 // talks, by address in upper case, each { words, stage }): words sent
 // that a talk delivered, or anything after delivery, go. A talk that
@@ -73,6 +92,22 @@ function settled(state, talks) {
         }
     }
     return changed ? { drafts: state.drafts, sending } : state;
+}
+
+// The keys of the drafts written in `text` that are a week old or older, which read
+// leaves out: what one of them kept is gone with it, so whoever must say that reads
+// them here (Drafts.qml), and none for a file that's missing or isn't one written here.
+function agedOut(text, now) {
+    let written = null;
+    try {
+        written = JSON.parse(text || "{}");
+    } catch (_error) {
+        return [];
+    }
+    return Object.entries(written?.drafts ?? {})
+        .filter(([_key, draft]) => typeof draft?.text === "string"
+            && !(now - Number(draft.at) < keptFor))
+        .map(([key]) => key);
 }
 
 // The state from what was written, keeping only what's under a week old;

@@ -14,7 +14,10 @@
 //! ([`unread`]), so one its reader refuses stays its maker's to read.
 //!
 //! One ask at a time a source, each unit at the strictest fence of
-//! the cells here that sense it, as this node judged them. That end
+//! the cells here that sense it, as this node judged them. What that
+//! end answers is told no cell held stricter than the fence it was
+//! asked for, which waits on an answer at its own
+//! ([`super::sensed::Tray::told_by_maker`]). That end
 //! holds an ask until something moves, and the link paces one ask of
 //! a source a minute after the last; an ask that fails is asked again
 //! after a wait of its own, drawn from half to the whole of a minute
@@ -22,7 +25,10 @@
 //! asked ever more slowly. A source cells here sense nothing of any
 //! more is asked of once of none of its units, so that end lets go
 //! of what it kept for this machine then, not once its ask lapses. As
-//! what cells sense here moves, or a receptor here comes or goes or
+//! what cells sense here moves, or the fence a unit is asked at
+//! does, as where a stricter cell comes to sense what a looser one
+//! senses ([`super::sensing::Sensing::asked_moves`]), or a receptor
+//! here comes or goes or
 //! comes to read other units than it did, judged as it says how it
 //! stands, each source's ask is made again from the count 0, so a cell that
 //! comes to sense a unit is told what it holds; one made again while
@@ -43,7 +49,11 @@
 //! asked of again too as a new link reaches that end: where every
 //! unit of a source is shut no ask of it stands to fail, so an end
 //! that started again, and may judge this machine's fences anew, is known
-//! by its link alone. And each one a cell here is refused is asked of again
+//! by its link alone. One a cell here is refused is asked of at once
+//! then, with no gathering, and its cells stay refused till the answer:
+//! a reason to ask is no word that it is open
+//! ([`super::sensing::Sensing::let_go_of_maker`]). And each one a cell
+//! here is refused is asked of again
 //! ten to fifteen minutes after that end last said it is shut, drawn once a
 //! word so agents' machines it refused together ask apart, since its table,
 //! or its judgement of this machine's fences, may move without its starting
@@ -62,6 +72,7 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::sensing::{LONGEST_WHY, ToMaker, cut};
+use crate::declared::Kind;
 use crate::sense::{Unit, kept};
 use crate::store::Store;
 use crate::wire::Response;
@@ -95,20 +106,25 @@ struct Asking {
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Asks the machine that made this one to read what cells here
     /// sense, a task a source, until the node ends; each made again
-    /// as what it is asked of moves, and as a unit of its source
+    /// as what it is asked of moves, a unit or the fence one is asked
+    /// at ([`super::sensing::Sensing::asked_moves`]), and as a unit of its source
     /// comes to be asked of again though its ask reads the same
     /// ([`super::sensing::Sensing::asked_again`]), since the task
-    /// stopped asking of it as it was said to be shut. Where this node reads no machine
+    /// stopped asking of it as it was said to be shut: as its time
+    /// comes, and as it is let go while a cell is refused it, which
+    /// [`super::sensing::Sensing::shut_said_again`] tells. Where this node reads no machine
     /// as its maker, as at the machine the person works at, nothing
     /// is asked.
     pub(super) async fn read_through_maker(self) {
         let mut told = self.sensing.told();
+        let mut moved = self.sensing.asked_moves();
         let mut receptors = self.said.receptors.subscribe();
         let mut links = Some(self.asks.taken_moved());
         let mut linked = self.makers_link();
         let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
         let failing = Failing::default();
         let mut again = false;
+        self.let_go_of_makers_before();
         loop {
             let wanted = self.asked_of_maker();
             let due: BTreeSet<String> = if again {
@@ -151,8 +167,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             again = false;
             tokio::select! {
                 () = until(self.sensing.shut_asked_again_at()) => again = true,
-                () = self.sensing.shut_said_again() => {}
+                () = self.sensing.shut_said_again() => again = true,
                 gone = told.changed() => if gone.is_err() { break },
+                gone = moved.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
                 gone = taken(&mut links) => {
                     if gone {
@@ -177,6 +194,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .filter(|(machine, _)| *machine == maker)
             .map(|(_, link)| link)
             .next()
+    }
+
+    /// Forgets what rested here as shut by a machine that is this
+    /// one's maker no more
+    /// ([`super::sensing::Sensing::shut_by_maker_alone`]), as what asks
+    /// the maker starts: no answer of the maker read now would open it.
+    fn let_go_of_makers_before(&self) {
+        let maker = self.reads_its_maker().ok();
+        let let_go = self.sensing.shut_by_maker_alone(maker.as_deref());
+        if let_go > 0 {
+            said!(
+                "mycelium: {let_go} units rested as shut by a machine that isn't the one that \
+                 made this room now, so each is forgotten and cells here sense it once more"
+            );
+            self.said.sessions_said();
+        }
     }
 
     /// Lets go of each unit the machine that made this one said is
@@ -264,7 +297,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         );
                         self.said.sessions_said();
                     }
-                    match self.take_from_maker(&source, lines).await {
+                    match self.take_from_maker(&source, lines, &fences).await {
                         Ok(()) => {
                             if failed > 0 {
                                 said!(
@@ -313,8 +346,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Lets go of each unit `maker` said is shut, as it answers again
     /// after asks of it failed or a new link reaches it, which
-    /// `again` says, waking the gathering so each is asked of once
-    /// more.
+    /// `again` says, waking the gathering so each no cell is refused
+    /// is asked of once more as cells sense it; one a cell is refused
+    /// is asked of by [`Self::read_through_maker`] at once.
     fn shut_let_go(&self, maker: &str, again: &str) {
         let let_go = self.sensing.let_go_of_maker(maker);
         if let_go > 0 {
@@ -329,15 +363,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Takes `lines`, what the machine that made this one read of
     /// `source` for it, as [`super::sensed::Tray::found`] does but as
     /// no reading made here ([`super::sensed::Tray::told_by_maker`]),
-    /// on a thread of its own, telling each cell fed.
-    async fn take_from_maker(&self, source: &str, lines: Vec<Value>) -> Result<(), String> {
+    /// on a thread of its own, telling each cell fed: none held
+    /// stricter than the fence `asked` says a line's unit, or one
+    /// above it, was asked at and answered.
+    async fn take_from_maker(
+        &self,
+        source: &str,
+        lines: Vec<Value>,
+        asked: &BTreeMap<String, Kind>,
+    ) -> Result<(), String> {
         if lines.is_empty() {
             return Ok(());
         }
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
-        let of = source.to_owned();
-        let taking = move || sensing.tray.told_by_maker(&of, &lines, now);
+        let (of, asked) = (source.to_owned(), asked.clone());
+        let taking = move || sensing.tray.told_by_maker(&of, &lines, now, &asked);
         let found = tokio::task::spawn_blocking(taking)
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
@@ -453,6 +494,10 @@ mod tests {
     use crate::node::tests::holding_skiff;
     use crate::store::memory::Memory;
 
+    // What a cell is told of a line asked for a looser one.
+    mod fenced;
+    // What it asks again of a unit kept as shut and let go.
+    mod kept_shut;
     // What it asks of a source its own receptor reads.
     mod unread;
 

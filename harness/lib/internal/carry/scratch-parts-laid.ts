@@ -32,10 +32,20 @@
  * a scratch and its parts never stand on the disk whole together:
  * the room a landing needs is the scratch and one part. The machine
  * it left takes its own copy away once this one holds every part,
- * so a part here is the only copy of what it holds. Each file laid
- * from one is therefore flushed to the disk before it takes its
- * name, and how far the laying came is written down, flushed too,
- * before the part goes (scratch-parts-record.ts). An arrival asked
+ * so a part here is the only copy of what it holds. The disk the
+ * scratch lies on is therefore synced once a part is laid to its
+ * end (disk-synced.ts), and how far the laying came is written
+ * down, flushed too, before the part goes (scratch-parts-record.ts).
+ * Until that sync a file laid from the part may stand under its
+ * name with less than its bytes if the power fails, and the part
+ * still stands: the arrival asked again lays it over such a file,
+ * which bears the time the part gave it and so is no newer; a file
+ * dated ahead of this clock is never laid over, so that one is
+ * flushed before it takes its name. Where a machine can't sync one
+ * disk, or a sync fails, the part it failed after is laid again and
+ * each after it laid, a file at a time: each file is then flushed
+ * before it takes its name, and one standing that holds what comes
+ * is flushed where it stands. An arrival asked
  * again, after one that ended whole or one that was cut short,
  * takes the laying up from there: it lays no part twice and says
  * what the whole of it came to, never that a scratch didn't come
@@ -71,9 +81,11 @@ import {
 import { basename, dirname, join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
+import { diskSynced, type Synced } from "./disk-synced.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, BULK, type Stayed, saidOf } from "./scratch-goes.ts";
 import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
+import type { Stands } from "./scratch-laid-stands.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
 	type Remembered,
@@ -90,6 +102,16 @@ export interface PartsLaying {
 	readonly from: string;
 	/** The quest's scratch folder here. */
 	readonly scratch: string;
+	/**
+	 * The folder they are laid into, where that is not the scratch
+	 * itself: a pass ahead's own (scratch-ahead-laid.ts), whose files
+	 * whoever lays it flushes to the disk once, after them all, since
+	 * a pass cut short is sent again; where it says `synced` is false,
+	 * no sync is there to do that, and each file is flushed as it is
+	 * laid. A file that differs from the one standing there is laid
+	 * over it whatever their times (scratch-laid.ts's `own`).
+	 */
+	readonly into?: string;
 	/** This machine's clock, in milliseconds. */
 	readonly now: number;
 	/** A part's entries; {@link PART_BOUNDS}' unless a test names its own. */
@@ -100,6 +122,11 @@ export interface PartsLaying {
 	 * the parts it laid gone.
 	 */
 	readonly record?: Remembered;
+	/**
+	 * Syncs the disk the scratch lies on whole, or false where none
+	 * does and each file is flushed; the system's own left out.
+	 */
+	readonly synced?: Synced | false;
 }
 
 /** The parts' folder held open, and how it is gone by. */
@@ -198,11 +225,55 @@ export function partsBeside(
  */
 export function layParts(laying: PartsLaying): ScratchLaid {
 	const stood = stoodIn(laying.record, laying.parts);
+	// A pass ahead's files are flushed by whoever lays it, after them all.
+	const synced =
+		laying.into === undefined
+			? (laying.synced ?? diskSynced()) || undefined
+			: undefined;
+	const hand = handOn(laying, stood.stands, synced);
+	const kept = [...stood.kept];
+	let ended: Stayed | undefined;
+	try {
+		ended = endedIn(laying, stood.next, hand, kept);
+	} catch (error) {
+		const why = `its parts couldn't be laid (${messageOf(error)})`;
+		ended = { path: "./", why };
+	}
+	const said = hand.into.said(ended === undefined ? [] : [ended], kept);
+	// What wasn't laid is in the parts that stay here, where any came.
+	return ended === undefined || ended.why === NO_FOLDER
+		? said
+		: { ...said, partsHere: true };
+}
+
+/** The scratch as parts are laid into it, and how each is made sure of. */
+interface Hand {
+	/** The scratch laid into: another from the part a sync fails after. */
+	into: ReturnType<typeof layingInto>;
+	/** Syncs the scratch's disk after a part; none where each file is flushed. */
+	synced: Synced | undefined;
+}
+
+/**
+ * The scratch of `laying` to lay parts into from where `from` says
+ * an earlier laying stood, each part made sure of by `synced`, or
+ * each file flushed as it is laid where there is none. Where they
+ * are laid into a folder of a pass ahead's own, no part is synced,
+ * and each file is flushed only where the laying says no sync is.
+ */
+function handOn(
+	laying: PartsLaying,
+	from: Stands | undefined,
+	synced: Synced | undefined,
+): Hand {
+	const own = laying.into !== undefined;
+	const flushed = own ? laying.synced === false : synced === undefined;
 	const into = layingInto(
 		{
-			scratch: laying.scratch,
+			scratch: laying.into ?? laying.scratch,
 			now: laying.now,
-			durable: true,
+			...(flushed && { durable: true as const }),
+			...(own && { own: true as const }),
 			bounds: {
 				...BOUNDS,
 				archiveBytes: Number.POSITIVE_INFINITY,
@@ -210,21 +281,9 @@ export function layParts(laying: PartsLaying): ScratchLaid {
 				entries: laying.bounds?.entries ?? PART_BOUNDS.entries,
 			},
 		},
-		stood.stands,
+		from,
 	);
-	const kept = [...stood.kept];
-	let ended: Stayed | undefined;
-	try {
-		ended = endedIn(laying, stood.next, into, kept);
-	} catch (error) {
-		const why = `its parts couldn't be laid (${messageOf(error)})`;
-		ended = { path: "./", why };
-	}
-	const said = into.said(ended === undefined ? [] : [ended], kept);
-	// What wasn't laid is in the parts that stay here, where any came.
-	return ended === undefined || ended.why === NO_FOLDER
-		? said
-		: { ...said, partsHere: true };
+	return { into, synced };
 }
 
 /**
@@ -235,7 +294,7 @@ export function layParts(laying: PartsLaying): ScratchLaid {
 function endedIn(
 	laying: PartsLaying,
 	next: number,
-	into: ReturnType<typeof layingInto>,
+	hand: Hand,
 	kept: Stayed[],
 ): Stayed | undefined {
 	const folder = heldFolder(laying);
@@ -248,7 +307,7 @@ function endedIn(
 		goneAgain(folder, laying.parts.slice(0, next), kept);
 		const summed = summedIn(folder, rest);
 		if (Array.isArray(summed)) {
-			return laidFrom(folder, { laying, next, into, kept, summed });
+			return laidFrom(folder, { laying, next, hand, kept, summed });
 		}
 		const before =
 			next === 0
@@ -402,7 +461,7 @@ interface Under {
 	readonly laying: PartsLaying;
 	/** How many parts an earlier laying laid. */
 	readonly next: number;
-	readonly into: ReturnType<typeof layingInto>;
+	readonly hand: Hand;
 	/** Each part that is laid and stays, added to as one does. */
 	readonly kept: Stayed[];
 	/** What each part still to lay was counted over. */
@@ -410,19 +469,27 @@ interface Under {
 }
 
 /**
- * Lays each part still to lay in turn as one scratch, writes down
- * that it is laid and takes it away; answers the first that isn't
- * laid to its end, which stays with each after it, or nothing.
+ * Lays each part still to lay in turn as one scratch, makes sure
+ * the disk holds it, writes down that it is laid and takes it away;
+ * answers the first that isn't laid to its end, which stays with
+ * each after it, or nothing.
  */
 function laidFrom(folder: Folder, under: Under): Stayed | undefined {
-	const { laying, next, into, kept, summed } = under;
+	const { laying, next, hand, kept, summed } = under;
 	for (const [at, part] of laying.parts.slice(next).entries()) {
 		const path = folder.said(part);
-		const stayed = into.stands().stayed.length;
-		const ended = laidAs(folder, part, summed[at], into);
+		const before = hand.into.stands();
+		let ended = laidAs(folder, part, summed[at], hand.into);
+		if (ended === undefined && hand.synced?.(laying.scratch) === false) {
+			// What stands of the part is laid over a file at a time: each
+			// file holds its bytes already, and is flushed where it stands.
+			hand.into.said([]);
+			Object.assign(hand, handOn(laying, before, undefined));
+			ended = laidAs(folder, part, summed[at], hand.into);
+		}
 		if (ended !== undefined) return { path, why: ended };
-		const stands = into.stands();
-		const holds = stands.stayed.length > stayed;
+		const stands = hand.into.stands();
+		const holds = stands.stayed.length > before.stayed.length;
 		const also = { path, needed: false, bytes: part.bytes };
 		if (holds) kept.push({ ...also, why: HOLDS_WHAT_STAYED });
 		const written = () =>

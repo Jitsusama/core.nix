@@ -40,7 +40,28 @@ ask. An ask raised over it is a want begun anew, with a start and an
 `id` of its own, and the answer is said again as it was once that
 ask ends; a session that asks anything else says that one first. An
 older harness, and a session reloaded onto this code and not yet
-restarted, says an answer with no `answer`. Each kind stands until it is
+restarted, says an answer with no `answer`.
+
+`unanswered`, present only as `true` and only on an `approval`
+that offers no `ask`, says the panel this want stood for went
+unanswered and was taken back: it marks the session and asks
+nothing new. Its session refuses calls that need a yes until the
+person is seen there, so a launcher lists the session as wanting
+them and rings nothing for the mark. It comes up under the `id`
+and `since` the panel's ask was said under and says no count,
+and it ends once the person is seen. A session started again in
+another process says it again under that `id` and `since`, read
+from the session's file of kept rows, so a harness laid afresh
+takes no mark off their list. It ends too as a run of its session
+ends that leaves no ask of the person standing, and is said again
+under that `id` and `since` at the next call the session refuses
+for nobody being there. An older harness, and a
+session reloaded onto this code and not yet restarted, says such
+a mark with no `unanswered`, as any approval; a reader that names
+an ask by its want and its count together then takes it under
+another name than the panel's.
+
+Each kind stands until it is
 settled, and while more than one stands, presence holds the
 one that has stood longest. The field is absent when nothing
 waits. The desktop reads it to mark a session that wants Joel, and
@@ -93,7 +114,9 @@ held while away,
 a run ended blocked, or a reply marked `Needs you:`. A
 want is never read back from a presence file, only heard from
 the process that raised it, so a session restarted waits on
-nothing. The mesh listens from the moment it loads and holds
+nothing but what its own file keeps and its start says again: a
+row held for the person's word, and the mark of a panel left
+unanswered. The mesh listens from the moment it loads and holds
 what it heard until its peer is made, since a reload with a
 panel still open says its wants again as the session starts.
 
@@ -164,7 +187,13 @@ repository's network: `agentic-harness.pi#920` goes to
 is, the `person` line and the `url`, signed by the session that
 merged it ([`landing-notes.ts`](../landing-notes.ts)). A merge that
 said its change alters nothing the person meets keeps no line, and
-its note says "For the person: nothing." in the line's place. The sessions working in that
+its note says "For the person: nothing." in the line's place. The
+note then says what the merge said of its own landing, a sentence
+each where it said one: "Merged as" the first twelve characters of
+the `commit`, "Undo:" its `undo` and "Known wrong:" its `wrong`,
+so no writer says them in a line of its own beside the note. A
+merge the mesh found says none of the three, and a hypha kept home
+none of its session's words. The sessions working in that
 repository are the ones who rebase over it, so they hear it,
 rather than an orchestrator above them all; the person reads it
 in the launcher's Landed. A ref already in presence tells nobody

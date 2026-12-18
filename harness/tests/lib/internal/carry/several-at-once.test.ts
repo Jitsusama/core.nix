@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	aloneOrBeside,
 	inTurnByName,
 	oneAfterAnother,
 	type Piece,
@@ -22,6 +23,8 @@ interface Held {
 /** How a piece is shaped; one left bare goes with any. */
 interface Shape {
 	readonly together?: boolean;
+	/** How many of those that name a number go at once. */
+	readonly atMost?: number;
 }
 
 /** Resolves once everything the last end set off has run. */
@@ -47,6 +50,7 @@ function doing(shapes: readonly Shape[], most: number, deafAt?: number) {
 		return {
 			piece: {
 				together: shape.together ?? true,
+				atMost: shape.atMost,
 				work: () => {
 					began.push(index);
 					return ended;
@@ -94,6 +98,51 @@ describe("pieces of work done several at a time", () => {
 		expect(work.began, "begun once one ended").toEqual([0, 1, 2]);
 
 		await work.end(0);
+		await work.end(2);
+		await work.end(3);
+		await work.done;
+		expect(work.began).toEqual([0, 1, 2, 3]);
+	});
+
+	it("starts no more of those held to fewer than they name, and those after that name none", async () => {
+		const few = { atMost: 2 };
+		const work = doing([few, few, few, {}, few, {}], 5);
+		await settled();
+		expect(work.began, "begun at first").toEqual([0, 1, 3, 5]);
+
+		await work.end(3);
+		expect(work.began, "begun once one that names none ended").toEqual([
+			0, 1, 3, 5,
+		]);
+
+		await work.end(0);
+		expect(work.began, "begun once one held to fewer ended").toEqual([
+			0, 1, 3, 5, 2,
+		]);
+
+		for (const index of [1, 2, 5]) await work.end(index);
+		await work.end(4);
+		await work.done;
+		expect(work.heard.map((line) => line.split(" ")[0])).toEqual([
+			"0",
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+		]);
+	});
+
+	it("starts none past one that goes alone, though a piece held to fewer waits before it", async () => {
+		const few = { atMost: 1 };
+		const work = doing([few, few, { together: false }, {}], 4);
+		await settled();
+		expect(work.began, "begun at first").toEqual([0]);
+
+		await work.end(0);
+		await work.end(1);
+		expect(work.began, "begun once those before it ended").toEqual([0, 1, 2]);
+
 		await work.end(2);
 		await work.end(3);
 		await work.done;
@@ -224,6 +273,116 @@ describe("work done one after another", () => {
 		await expect(first).rejects.toThrow("the first failed");
 		await expect(second).resolves.toBe("second");
 		expect(went).toEqual(["first began", "second began"]);
+	});
+});
+
+/**
+ * Work asked of one gate, alone or beside, each piece ended by the
+ * test: which began, in the order they did.
+ */
+function gated() {
+	const gate = aloneOrBeside();
+	const began: string[] = [];
+	const ends = new Map<string, () => void>();
+	const fails = new Map<string, () => void>();
+	const ask = (how: "alone" | "beside", name: string) =>
+		gate[how](
+			() =>
+				new Promise<string>((resolve, reject) => {
+					began.push(name);
+					ends.set(name, () => resolve(name));
+					fails.set(name, () => reject(new Error(`${name} threw`)));
+				}),
+		);
+	const end = async (name: string) => {
+		ends.get(name)?.();
+		await settled();
+	};
+	const fail = async (name: string) => {
+		fails.get(name)?.();
+		await settled();
+	};
+	return { began, ask, end, fail };
+}
+
+describe("work done alone or beside", () => {
+	it("does work asked beside while other such work goes", async () => {
+		const { began, ask, end } = gated();
+		const both = [ask("beside", "a"), ask("beside", "b")];
+		await settled();
+		expect(began).toEqual(["a", "b"]);
+		await end("b");
+		await end("a");
+		expect(await Promise.all(both)).toEqual(["a", "b"]);
+	});
+
+	it("does work asked alone once all that goes has ended, one at a time", async () => {
+		const { began, ask, end } = gated();
+		const all = [
+			ask("beside", "a"),
+			ask("beside", "b"),
+			ask("alone", "c"),
+			ask("alone", "d"),
+		];
+		await settled();
+		await end("a");
+		expect(began, "with one beside still going").toEqual(["a", "b"]);
+		await end("b");
+		expect(began, "the first asked alone, alone").toEqual(["a", "b", "c"]);
+		await end("c");
+		expect(began).toEqual(["a", "b", "c", "d"]);
+		await end("d");
+		expect(await Promise.all(all)).toEqual(["a", "b", "c", "d"]);
+	});
+
+	it("holds work asked beside until every one asked alone before it has ended", async () => {
+		const { began, ask, end } = gated();
+		void ask("alone", "cut one");
+		void ask("alone", "cut two");
+		void ask("beside", "settle one");
+		await settled();
+		expect(began).toEqual(["cut one"]);
+		await end("cut one");
+		// Asked after the first ended and before the second: it still waits.
+		void ask("beside", "settle two");
+		await settled();
+		expect(began).toEqual(["cut one", "cut two"]);
+		await end("cut two");
+		expect(began, "both beside, once no cut goes or waits").toEqual([
+			"cut one",
+			"cut two",
+			"settle one",
+			"settle two",
+		]);
+	});
+
+	it("starts nothing asked later ahead of work that waits alone", async () => {
+		const { began, ask, end } = gated();
+		void ask("beside", "a");
+		void ask("alone", "b");
+		void ask("beside", "c");
+		await settled();
+		expect(began, "the one asked beside last waits its turn").toEqual(["a"]);
+		await end("a");
+		await end("b");
+		expect(began).toEqual(["a", "b", "c"]);
+	});
+
+	it("goes on once work throws, which answers as it would by itself", async () => {
+		const { began, ask, end, fail } = gated();
+		const first = expect(ask("alone", "a")).rejects.toThrow("a threw");
+		const second = expect(ask("beside", "b")).rejects.toThrow("b threw");
+		await settled();
+		await fail("a");
+		await first;
+		expect(began).toEqual(["a", "b"]);
+		await fail("b");
+		await second;
+		const third = ask("alone", "c");
+		await settled();
+		expect(began, "the gate is free again").toEqual(["a", "b", "c"]);
+		await end("c");
+		expect(await third).toBe("c");
 	});
 });
 

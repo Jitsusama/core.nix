@@ -18,9 +18,12 @@ use daemon_serve::watch::Held;
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::changes::Changes;
 use crate::holder::Holder;
 use crate::order;
+use crate::parts::{self, Part, Parts};
 use crate::quest::{self, Quest};
+use crate::stands::{self, Mission};
 use crate::words::Words;
 
 /// The launcher's place the rows are in.
@@ -52,13 +55,22 @@ fn every<'a>(inputs: &Inputs<'a>) -> Vec<Quest<'a>> {
         .collect()
 }
 
+/// What stands beside a quest's own record in its row: which quest each
+/// is a part of, and any quest's record by its id.
+pub struct Beside<'a, 'b> {
+    pub parts: &'b Parts,
+    pub find: &'b dyn Fn(&str) -> Option<Quest<'a>>,
+}
+
+/// Whether an open quest's flow is held: by a wait its cell names, by
+/// its cell parked, or by no cell working on it at all.
+fn flow_held(quest: Quest, holder: Option<&Holder>, words: &Words) -> bool {
+    let waits = holder.and_then(|holder| stands::side(&holder.stands, holder.parked, words));
+    waits.is_some() || quest.unworked().is_some()
+}
+
 /// A quest's row in the launcher's form, not yet given its `order`.
-fn row(
-    quest: Quest,
-    holder: Option<&Holder>,
-    named: &BTreeMap<&str, &str>,
-    inputs: &Inputs,
-) -> Value {
+fn row(quest: Quest, holder: Option<&Holder>, beside: &Beside, inputs: &Inputs) -> Value {
     let open = quest.open();
     let touched = quest::moment(quest.updated());
     let said = |words: &str| (!words.is_empty()).then(|| json!({ "said": words }));
@@ -87,10 +99,57 @@ fn row(
         touched.map(|ms| time::at(ms, Form::Day))
     };
     let address = holder.and_then(|holder| said(holder.address.as_str()));
-    let side: Vec<Value> = [kind, when, address].into_iter().flatten().collect();
-    let parent = named
-        .get(quest.parent())
-        .map(|name| json!({"id": quest.parent(), "name": name}));
+    // Where it stands, as the session holding it says, and what it is
+    // for: that session's word of its mission before the record's own,
+    // which is all one no session is on has. Only an open one stands
+    // anywhere; one ended reads its summary, as it did.
+    let standing = holder.filter(|_| open);
+    let stood = standing.map(|holder| &holder.stands);
+    let own = Mission::of(quest.0).filter(|_| open);
+    let mission = stood
+        .and_then(|stood| stood.mission.as_ref())
+        .or(own.as_ref());
+    let held_up =
+        standing.and_then(|holder| stands::side(&holder.stands, holder.parked, inputs.words));
+    let side: Vec<Value> = [kind, when, held_up, address]
+        .into_iter()
+        .flatten()
+        .collect();
+    let named = |id: &str| {
+        let found = (beside.find)(id)?;
+        Some(json!({"id": found.id(), "name": found.name()}))
+    };
+    let parent = named(quest.parent());
+    // Who asked for it, a cell by its quest: the one this is a part of.
+    let asked = parts::asked(quest, |_| beside.parts.above(quest.id()).and_then(named));
+    // Its parts, each with whether its flow is held, where it is open.
+    let under = beside.parts.under(quest.id()).iter().filter(|_| open);
+    let under: Vec<Part> = under
+        .filter_map(|id| {
+            let part = (beside.find)(id)?;
+            let held_up = flow_held(part, inputs.holders.get(part.id()), inputs.words);
+            Some(Part {
+                id: part.id(),
+                held_up,
+            })
+        })
+        .collect();
+    // How many of its parts ended, and how far its changes came, which
+    // only an open one's record lists.
+    let ended = if open {
+        beside.parts.ended(quest.id())
+    } else {
+        0
+    };
+    let changes = Changes::of(quest.0).filter(|_| open);
+    let own = stands::reads(mission, stood, quest.summary(), inputs.words);
+    let of_changes = changes.map_or_else(String::new, |changes| changes.reads(inputs.words));
+    let of_parts = parts::reads(&under, ended, inputs.words);
+    let reads = [own, of_changes, of_parts]
+        .into_iter()
+        .filter(|said| !said.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     let session = holder.map(|holder| json!({"address": holder.address, "parked": holder.parked}));
     let held = json!({
         "id": quest.id(), "kind": quest.kind(), "status": quest.status(),
@@ -98,12 +157,15 @@ fn row(
         "folder": quest.folder(inputs.home), "open": open,
         "also": format!("{} {} {kind_said}", quest.id(), quest.kind()),
         "session": session, "parent": parent,
+        "stands": stands::held(mission, stood),
+        "changes": changes.map(|changes| changes.said(inputs.words)),
+        "asked": asked, "parts": parts::held(&under, ended),
     });
     json!({
         "key": format!("row:{PLACE}:{}", quest.id()), "thing": format!("quest:{}", quest.id()),
         "place": PLACE, "kind": "quest", "name": quest.name(), "glyph": quest.glyph(),
-        "hue": "program", "side": side, "note": quest.id(), "reads": quest.summary(),
-        "unfinished": open, "held": held,
+        "hue": "program", "side": side, "note": quest.id(),
+        "reads": reads, "unfinished": open, "held": held,
     })
 }
 
@@ -130,41 +192,45 @@ fn summary(quests: &[Quest], words: &Words) -> String {
 }
 
 /// One making: the rows served, the open quests', and those of the ended
-/// ones, each in Quests' order, and the summary's words.
+/// ones, each in Quests' order, the summary's words, and which quest
+/// each is a part of, for a row made alone after it.
 #[derive(Debug, Default)]
 pub struct Made {
     pub open: Vec<Value>,
     pub ended: Vec<Value>,
     pub said: String,
+    pub parts: Parts,
 }
 
 /// Every row in Quests' order, open before ended, and the summary's words.
 pub fn made(inputs: &Inputs) -> Made {
     let quests = every(inputs);
-    let named: BTreeMap<&str, &str> = quests
-        .iter()
-        .map(|quest| (quest.id(), quest.name()))
-        .collect();
-    let (open, ended) = order::sorted(&quests)
+    let by_id: BTreeMap<&str, Quest> = quests.iter().map(|quest| (quest.id(), *quest)).collect();
+    let sorted = order::sorted(&quests);
+    let parts = Parts::of(&sorted);
+    let find = |id: &str| by_id.get(id).copied();
+    let beside = Beside {
+        parts: &parts,
+        find: &find,
+    };
+    let (open, ended) = sorted
         .into_iter()
-        .map(|quest| row(quest, inputs.holders.get(quest.id()), &named, inputs))
+        .map(|quest| row(quest, inputs.holders.get(quest.id()), &beside, inputs))
         .partition(|row| row["unfinished"] == true);
     Made {
         open,
         ended,
         said: summary(&quests, inputs.words),
+        parts,
     }
 }
 
 /// One quest's row made alone, as [`made`] makes it and without its
-/// `order`, for a making in which only its holder moved: `parent` is the
-/// quest its record names as its parent, where there is one.
-pub fn row_alone(quest: Quest, parent: Option<Quest>, inputs: &Inputs) -> Value {
-    let named: BTreeMap<&str, &str> = parent
-        .map(|parent| (parent.id(), parent.name()))
-        .into_iter()
-        .collect();
-    row(quest, inputs.holders.get(quest.id()), &named, inputs)
+/// `order`, for a making in which only a holder moved, its own or a
+/// part's: `beside` is the parts as the rows last made whole had them,
+/// and how each quest's record is found.
+pub fn row_alone(quest: Quest, beside: &Beside, inputs: &Inputs) -> Value {
+    row(quest, inputs.holders.get(quest.id()), beside, inputs)
 }
 
 /// The record saying how many quests are open, served beside the rows.
@@ -214,6 +280,120 @@ mod tests {
             home: "/home/joel",
             words: &words,
         })
+    }
+
+    #[test]
+    fn an_open_row_says_how_far_its_changes_came_as_its_record_lists_them() {
+        let changes = json!({"proposed": 4, "onMain": 3,
+            "reached": 1, "notReached": 2, "notKnown": 0});
+        let open = [
+            quest(
+                "QEST-1-MERGED",
+                &json!({"status": "active", "summary": "What he asked for.",
+                    "changes": changes}),
+            ),
+            quest("QEST-2-NOTHING", &json!({"status": "active"})),
+        ];
+        let ended = [quest(
+            "QEST-3-SEALED",
+            &json!({"status": "concluded", "changes": changes}),
+        )];
+        let (rows, _) = making(&open, &ended, &[]);
+        let row = |id: &str| {
+            let key = format!("row:quests:{id}");
+            rows.iter().find(|row| row["key"] == key.as_str())
+        };
+        let merged = row("QEST-1-MERGED").expect("its row");
+        assert_eq!(
+            merged["held"]["changes"], "3 of 4 merged, 2 not on your machines yet",
+            "what the drawer says of them"
+        );
+        assert_eq!(
+            merged["reads"],
+            "What he asked for. Changes: 3 of 4 merged, 2 not on your machines yet.",
+            "read after what it says of itself"
+        );
+        let nothing = row("QEST-2-NOTHING").expect("its row");
+        assert_eq!(
+            nothing["held"]["changes"],
+            Value::Null,
+            "one that proposed none says nothing of them"
+        );
+        let sealed = row("QEST-3-SEALED").expect("its row");
+        assert_eq!(
+            sealed["held"]["changes"],
+            Value::Null,
+            "nor does one that ended, whose row says when"
+        );
+    }
+
+    #[test]
+    fn a_row_lists_its_parts_those_held_up_first_and_says_who_asked_for_it() {
+        let open = [
+            quest(
+                "QEST-1-ASKED0",
+                &json!({"status": "active", "priority": "driving", "asker": "person",
+                    "summary": "What he asked for."}),
+            ),
+            quest(
+                "QEST-2-RAMUS0",
+                &json!({"quest.kind": "subquest", "parent": "QEST-1-ASKED0",
+                    "status": "active", "priority": "active", "asker": "person"}),
+            ),
+            quest(
+                "QEST-3-SPROUT",
+                &json!({"status": "active", "priority": "queued", "asker": "ASKED0"}),
+            ),
+            quest(
+                "QEST-4-NOBODY",
+                &json!({"status": "active", "priority": "queued", "asker": "ASKED0",
+                    "leftBehind": {"written": "2026-12-17T05:00:00Z"}}),
+            ),
+        ];
+        let ended = [quest(
+            "QEST-5-SEALED",
+            &json!({"status": "concluded", "asker": "ASKED0"}),
+        )];
+        let sessions = [
+            json!({"key": "session:R", "standing": "running",
+                "presence": {"addresses": ["R"], "quest": "QEST-2-RAMUS0"}}),
+            json!({"key": "session:S", "standing": "parked",
+                "presence": {"addresses": ["S"], "quest": "QEST-3-SPROUT"}}),
+        ];
+        let (rows, _) = making(&open, &ended, &sessions);
+        let asked = &rows[0];
+        assert_eq!(
+            asked["held"]["parts"],
+            json!({"parts": ["QEST-3-SPROUT", "QEST-4-NOBODY", "QEST-2-RAMUS0"],
+                "more": 0, "ended": 1}),
+            "one whose cell is parked and one no cell is on, before one at work"
+        );
+        assert_eq!(
+            asked["reads"], "What he asked for. Parts: 3 open, 2 held up, 1 ended.",
+            "after what it reads of itself, the one sealed counted and not listed"
+        );
+        assert_eq!(asked["held"]["asked"], json!({"person": true}));
+        let sprout = rows
+            .iter()
+            .find(|row| row["key"] == "row:quests:QEST-3-SPROUT");
+        let sprout = sprout.expect("the sprout's row");
+        assert_eq!(
+            sprout["held"]["asked"],
+            json!({"id": "QEST-1-ASKED0", "name": "Title QEST-1-ASKED0"}),
+            "the quest whose cell asked for it"
+        );
+        assert_eq!(
+            sprout["held"]["parts"],
+            json!({"parts": [], "more": 0, "ended": 0})
+        );
+        let sealed = rows
+            .iter()
+            .find(|row| row["key"] == "row:quests:QEST-5-SEALED");
+        assert_eq!(
+            sealed.expect("the sealed one's row")["held"]["asked"]["id"],
+            "QEST-1-ASKED0",
+            "one ended still says who asked for it"
+        );
     }
 
     #[test]
@@ -288,6 +468,80 @@ mod tests {
         assert_eq!(rows[1]["held"]["touched"], rows[1]["side"][0]["at"]);
         assert_eq!(rows[1]["glyph"], "done");
         assert_eq!(rows[1]["unfinished"], false);
+    }
+
+    #[test]
+    fn an_open_row_says_what_it_is_for_and_where_its_session_says_it_stands() {
+        let mission = |purpose: &str| json!({"purpose": purpose, "end": {"when": "it reads"}});
+        let open = [
+            quest(
+                "HELD",
+                &json!({"status": "active", "priority": "driving", "summary": "A BRIEF.",
+                    "mission": mission("The record's word")}),
+            ),
+            quest(
+                "ALONE",
+                &json!({"status": "active", "priority": "active", "summary": "A BRIEF.",
+                    "mission": mission("Nobody is on it")}),
+            ),
+            quest(
+                "BARE",
+                &json!({"status": "active", "priority": "queued", "summary": "Its summary."}),
+            ),
+        ];
+        let ended = [quest(
+            "DONE",
+            &json!({"status": "concluded", "summary": "What it was.",
+                "mission": mission("Over")}),
+        )];
+        let sessions = [
+            json!({"key": "session:S", "standing": "parked",
+                "mission": mission("Its session's word"),
+                "presence": {"addresses": ["S"], "quest": "HELD",
+                    "strip": {"now": {"text": "Building the row", "at": "2026-12-18T05:00:00Z"},
+                        "waitingOn": {"text": "the gate", "at": "2026-12-18T05:10:00Z"}}}}),
+            json!({"key": "session:D", "standing": "parked",
+                "presence": {"addresses": ["D"], "quest": "DONE",
+                    "strip": {"now": {"text": "Closing", "at": "2026-12-18T05:00:00Z"}}}}),
+        ];
+        let (rows, _) = making(&open, &ended, &sessions);
+        let waited = quest::moment("2026-12-18T05:10:00Z");
+        assert_eq!(
+            rows[0]["reads"], "Its session's word. Waiting on: the gate. Now: Building the row.",
+            "its session's mission before its record's, then its strip"
+        );
+        assert_eq!(
+            rows[0]["side"],
+            json!([{"said": "apical"},
+                {"at": waited, "as": "ago", "said": "waiting {time}"}, {"said": "S"}]),
+            "that it waits, and since when, before who holds it"
+        );
+        assert_eq!(rows[0]["held"]["stands"]["doneWhen"], "it reads");
+        assert_eq!(
+            rows[0]["held"]["stands"]["waiting"],
+            json!({"text": "the gate", "at": waited})
+        );
+        assert_eq!(
+            rows[1]["reads"], "Nobody is on it.",
+            "one no session is on still says what it is for"
+        );
+        assert_eq!(rows[1]["side"], json!([{"said": "vegetative"}]));
+        assert_eq!(rows[1]["held"]["stands"]["now"], Value::Null);
+        assert_eq!(
+            rows[2]["reads"], "Its summary.",
+            "one stating none, as before"
+        );
+        assert_eq!(rows[3]["key"], "row:quests:DONE");
+        assert_eq!(
+            rows[3]["reads"], "What it was.",
+            "one ended stands nowhere, whatever a session still says"
+        );
+        assert_eq!(
+            rows[3]["side"].as_array().map(Vec::len),
+            Some(1),
+            "its session alone"
+        );
+        assert_eq!(rows[3]["held"]["stands"]["purpose"], Value::Null);
     }
 
     #[test]

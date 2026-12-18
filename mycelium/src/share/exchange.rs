@@ -48,12 +48,15 @@ use crate::record::Intent;
 use crate::wire::Draft;
 
 mod above_kept;
+mod asked_apart;
 mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
+mod bound_ahead;
 pub mod carried_beside;
 mod carry_named;
+mod caught_up;
 mod emptied;
 mod ended_carried;
 mod ended_given;
@@ -73,6 +76,8 @@ mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
+#[path = "renamed/exchanged.rs"]
+mod renamed;
 mod rests;
 mod said_over;
 mod scratch_swept;
@@ -84,6 +89,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use begun_listed::{BegunListed, TookUp};
+pub use bound_ahead::{AHEAD, AHEAD_LARGEST, BOUND};
 use carry_named::names_read;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
@@ -268,7 +274,7 @@ impl Places {
         let until = Instant::now() + gifts_wait();
         loop {
             match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
-                Ok(()) => return Ok(Gifts(lock)),
+                Ok(()) => return Ok(Gifts::held(lock, &self.state)),
                 Err(rustix::io::Errno::WOULDBLOCK) if Instant::now() < until => {
                     std::thread::sleep(GIFTS_LOOKED_AT);
                 }
@@ -342,7 +348,7 @@ impl Places {
     pub fn given(&self, worker: &str, id: &str) -> bool {
         #[cfg(test)]
         GIVEN_ASKED.with_borrow_mut(|asked| asked.push(id.to_owned()));
-        is_quest(id) && self.given_to(worker).join(id).exists()
+        is_quest(id) && self.gift_stands(worker, id)
     }
 
     /// Whether worker `worker` holds quest `id` by a person's word:
@@ -1788,7 +1794,7 @@ impl Places {
     pub fn knows(&self, worker: &str, id: &str) -> bool {
         let mark = fs::read(self.state.join("begun").join(worker).join(id)).ok();
         self.ledgers().shares(id)
-            || self.record(id).exists()
+            || self.recorded(id)
             || mark.as_deref().is_some_and(|mark| mark == TAKEN_UP)
             || (mark.is_none() && self.given(worker, id))
     }
@@ -2383,7 +2389,7 @@ impl Places {
         let record = plain::folder(&self.record(at))
             .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
         let readme = plain::text_in(&record, "README.md", README_MOST)?;
-        Ok(readme.as_deref().and_then(parent))
+        Ok(readme.as_deref().and_then(|readme| self.above_of(readme)))
     }
 
     /// Whether quest `id`'s handover may go with it at a session's ask
@@ -2593,7 +2599,7 @@ impl Places {
     /// can't.
     pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
         let readme = readme_at(&self.record(id).join("README.md"))?;
-        Ok(readme.as_deref().and_then(parent))
+        Ok(readme.as_deref().and_then(|readme| self.above_of(readme)))
     }
 
     /// Whether `id` may be above `quest`, as their READMEs' `parent`s say:
@@ -2614,7 +2620,7 @@ impl Places {
             let Some(readme) = read else {
                 return shared.contains(&at);
             };
-            let Some(parent) = parent(&readme).filter(|parent| is_quest(parent)) else {
+            let Some(parent) = self.above_of(&readme).filter(|parent| is_quest(parent)) else {
                 return false;
             };
             if parent == id {
@@ -2639,7 +2645,7 @@ impl Places {
             }
             shorts.push(at.rsplit('-').next()?.to_lowercase());
             let readme = readme_at(&self.quests.join(&at).join("README.md")).ok()??;
-            quest = parent(&readme);
+            quest = self.above_of(&readme);
         }
         shorts.reverse();
         Group::new(format!("quest.{}", shorts.join("."))).ok()
@@ -2751,7 +2757,7 @@ fn gifts_held_still() -> String {
 /// process started while the gifts were held keeps a copy of it
 /// until it runs its own program, and under load that outlasted the
 /// hold by longer than an arrival waited.
-struct Gifts(fs::File);
+struct Gifts(fs::File, super::moved::Writing);
 
 impl Drop for Gifts {
     fn drop(&mut self) {
@@ -3162,6 +3168,13 @@ pub enum Say {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<u32>,
     },
+    /// A hypha renamed, said ahead of the id it is given.
+    Renamed {
+        /// The id it is given.
+        quest: String,
+        /// The id it had.
+        was: String,
+    },
 }
 
 impl Say {
@@ -3169,7 +3182,7 @@ impl Say {
     /// speaks of every quest.
     pub(crate) fn quest(&self) -> Option<&str> {
         match self {
-            Self::Shares { .. } => None,
+            Self::Shares { .. } | Self::Renamed { .. } => None,
             Self::Holds { quest, .. }
             | Self::Want { quest, .. }
             | Self::Name { quest, .. }
@@ -3439,11 +3452,11 @@ pub struct Exchange {
     findings: Vec<Draft>,
     /// The large files crossing from the other end, a piece at a time.
     pieces: Pieces,
-    /// What an earlier link left staged of files this one hasn't asked
-    /// yet: the hash each is staged under, by the file's name
-    /// ([`Pieces::name_of`]). One the other end still says under that
-    /// hash is asked on from where it stopped ([`Self::ask_more`]).
-    left: BTreeMap<String, String>,
+    /// What this link keeps of files it hasn't asked yet, by each one's
+    /// name ([`held_already::Left`]): the hash an earlier link left it
+    /// staged under, asked on from where it stopped ([`Self::ask_more`]),
+    /// and the hash the machine that made this one named it under.
+    left: held_already::Left,
     /// The shared scratch folders, watched so a look walks only those that
     /// changed.
     watch: Watch,
@@ -4467,6 +4480,8 @@ struct Beside {
     direct: BTreeMap<String, bool>,
     /// Whether the log was told that word can't be read.
     unread: bool,
+    /// The sessions' ahead files it said it holds ([`bound_ahead`]).
+    ahead: bound_ahead::Heard,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
@@ -4605,7 +4620,7 @@ impl Exchange {
             deleted_whole: SentDeleted::at_the_word_of(&other),
             // Boxed, so the talk a link holds is no larger for it.
             no_body: Box::new(SentNoBody::by(&other)),
-            left: pieces.left_or_none(STAGED_FOR, &other),
+            left: pieces.left_or_none(STAGED_FOR, &other).into(),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -5560,6 +5575,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.serves_above(id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// The quests this machine shares that are said and served to the
@@ -5583,6 +5599,7 @@ impl Exchange {
         let listed = listed.map(|mut given| {
             given.extend(self.untaken.above.iter().cloned());
             given.extend(self.named_beside());
+            given.extend(self.named_ahead());
             given
         });
         let Some(given) = listed else {
@@ -5906,7 +5923,7 @@ impl Exchange {
                     quest, file, state, ..
                 } => over(quest, file, state),
                 // None of these says what a file holds.
-                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } => {}
+                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } | Say::Renamed { .. } => {}
             }
         }
         says
@@ -5923,6 +5940,7 @@ impl Exchange {
         if self.left.get(&staged) != theirs.hash.as_ref() {
             self.left.remove(&staged);
         }
+        self.named_as(id, &key, theirs);
         self.to_want.entry(id.to_owned()).or_default().insert(key);
     }
 
@@ -6578,17 +6596,7 @@ impl Exchange {
             self.hold_journey(id, &looked.ledger, &files);
         }
         self.sent_before(id, &looked.ledger, &files);
-        if !looked.ledger.would_read_by(&self.other, &files) {
-            return Ok(());
-        }
-        // A worker says so once a file as it takes a quest, so what
-        // it holds is written soon and not at each word.
-        let mut held = looked.to_change();
-        let again = held.ledger.read_again(&self.other, &files);
-        if held.ledger.read_by(&self.other, files) {
-            held.keep_soon(again)?;
-        }
-        Ok(())
+        self.keeps_read(id, looked, files)
     }
 
     /// Keeps this end's journey of quest `id` as the worker given it to
@@ -7174,6 +7182,7 @@ impl Exchange {
         self.read_beside();
         turns.extend(self.hear_marked_since());
         turns.extend(self.hear_record_kept());
+        turns.extend(self.ahead_looked_whole());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
@@ -8068,6 +8077,7 @@ impl Exchange {
         let mut says = Vec::new();
         let named_alone = std::mem::take(&mut self.named_alone);
         let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
+        says.extend(self.renames_owed(&shares));
         if unnamed || shares != self.told || reached != self.reached || self.known.owed() {
             says.push(shares_said(&shares, &reached, self.known.says()));
         }
@@ -8110,7 +8120,7 @@ impl Exchange {
     /// are passed by no longer is found first ([`Self::reads_again`]),
     /// so one named by its id alone until now is new to this look.
     fn served_watching(&mut self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
-        let quests = self.served(ledgers)?;
+        let quests = self.unrenamed(self.served(ledgers)?);
         self.reads_again(ledgers, &quests);
         let withheld = self.above_withheld();
         let mut new = Vec::new();
@@ -9436,39 +9446,7 @@ impl Exchange {
     /// which `why` says. What the other end said it holds of one a
     /// person stopped here is kept on ([`Exchange::stopped_holds`]).
     fn stopped(&mut self, id: &str, why: &str) {
-        self.unsaid.remove(id);
-        if let Some(keeper) = self.untaken.keeper.as_mut() {
-            keeper.late.remove(id);
-        }
-        self.too_large.remove(id);
-        self.handed.remove(id);
-        self.spent_owed.remove(id);
-        self.spent_told.remove(id);
-        self.sent_here.remove(id);
-        self.by_name.remove(id);
-        self.looked_at.remove(id);
-        self.held_back.remove(id);
-        self.refused.remove(id);
-        self.refused_holds.remove(id);
-        self.ungiven_holds.remove(id);
-        self.untaken.read_holds.remove(id);
-        self.untaken.mark.waited.remove(id);
-        self.owed.retain(|say| say.quest() != Some(id));
-        self.to_want.remove(id);
-        self.wanted.retain(|(quest, _), _| quest != id);
-        self.unanswered.retain(|(quest, _)| quest != id);
-        self.forgets_places(id);
-        self.untrue.retain(|(quest, _), _| quest != id);
-        self.no_body.unasked.retain(|(quest, _), _| quest != id);
-        self.told_untrue.retain(|(quest, _)| quest != id);
-        self.beside_as.retain(|(quest, _), _| quest != id);
-        self.apart_beside.remove(id);
-        self.unseen_said.remove(id);
-        self.readme_ended.remove(id);
-        self.stands_over.retain(|(quest, _), _| quest != id);
-        self.settled.remove(id);
-        self.held_journeys.remove(id);
-        self.watch.forget(id);
+        self.forgets(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
         // After the stop's own line, and before what was refused of
@@ -9566,13 +9544,8 @@ impl Exchange {
     /// what this end says back before any of it leaves
     /// ([`Self::outbound`]), for a look that says it with the rest.
     fn heard(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        let say = if self.sibling() {
-            match self.heard_of_sibling(say) {
-                Some(say) => say,
-                None => return Ok(Vec::new()),
-            }
-        } else {
-            say
+        let Some(say) = self.heard_beside(say) else {
+            return Ok(Vec::new());
         };
         let first = self.first_answer(&say);
         let mut says = self.answer(say)?;
@@ -9590,11 +9563,7 @@ impl Exchange {
     /// this once, as it leaves.
     fn outbound(&mut self, says: Vec<Say>) -> Vec<Say> {
         let says = self.over_theirs(says);
-        let says = if self.sibling() {
-            self.said_to_sibling(says)
-        } else {
-            says
-        };
+        let says = self.said_beside(says);
         for say in &says {
             if let Say::Want { quest, file, .. } = say {
                 self.leaves((quest.clone(), file.clone()));
@@ -9796,7 +9765,7 @@ impl Exchange {
                 self.refuse_stray(Stray::Asked, quest);
                 None
             }
-            Say::Piece { .. } | Say::File { .. } | Say::Name { .. } => None,
+            Say::Piece { .. } | Say::File { .. } | Say::Name { .. } | Say::Renamed { .. } => None,
         }
     }
 
@@ -10125,7 +10094,11 @@ impl Exchange {
             {
                 Some(say)
             }
-            Say::Piece { .. } | Say::File { .. } | Say::Want { .. } | Say::Name { .. } => None,
+            Say::Piece { .. }
+            | Say::File { .. }
+            | Say::Want { .. }
+            | Say::Name { .. }
+            | Say::Renamed { .. } => None,
         };
         says.into_iter().filter_map(said).collect()
     }
@@ -10241,6 +10214,7 @@ impl Exchange {
                 body,
                 mode,
             } => self.file(&quest, &file, &state, body.as_deref(), mode),
+            Say::Renamed { quest, was } => Ok(self.hear_renamed(&quest, &was)),
         }
     }
 
@@ -10396,7 +10370,7 @@ impl Exchange {
         if ledgers.shares(id) {
             return self.takes_shared(id);
         }
-        if self.places.ended(id) && self.ended_stays(id, files) {
+        if self.places.twinned(id) || self.places.ended(id) && self.ended_stays(id, files) {
             return Ok(false);
         }
         let above = self
@@ -10425,7 +10399,10 @@ impl Exchange {
         // by name holds it from before the ledger it starts from is
         // kept until a person's stop is lifted after, is that share's:
         // taken up over it, this machine's record would wait to move
-        // aside.
+        // aside. One renamed meanwhile is taken up under neither id.
+        if self.places.twinned(id) {
+            return Ok(false);
+        }
         if ledgers.shares(id) {
             return Ok(true);
         }
@@ -11300,6 +11277,7 @@ impl Exchange {
     /// every other link here, as it finds the quest shared no longer.
     fn asks_none(&mut self, id: &str) {
         self.to_want.remove(id);
+        self.left.forget(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
         self.forgets_places(id);
@@ -11368,9 +11346,10 @@ impl Exchange {
             return Vec::new();
         };
         let now = Instant::now();
-        let mut wants = Vec::new();
+        let maker = self.made == Made::ByTheOther;
+        let (mut wants, mut turns) = (Vec::new(), self.left.turns(&self.places, id, maker));
         while asked + wants.len() < ASKED_AT_ONCE {
-            let Some(key) = next_asked(queued, carried < HANDOVER_AT_ONCE) else {
+            let Some((key, staged)) = turns.next_of(queued, carried < HANDOVER_AT_ONCE) else {
                 break;
             };
             carried += usize::from(in_handover(&key));
@@ -11385,7 +11364,6 @@ impl Exchange {
             // staged gone or grown, is passed over, and its ask
             // lapses.
             let file = (id.to_owned(), key.clone());
-            let staged = self.left.remove(&Pieces::name_of(id, &key));
             let staged = staged.and_then(|hash| self.pieces.staged_to(id, &key, &hash));
             let at = staged.filter(|staged| *staged > 0).unwrap_or(0);
             if at == 0 {
@@ -11412,7 +11390,7 @@ impl Exchange {
         if queued.is_empty() {
             self.to_want.remove(id);
         }
-        wants
+        turns.said_after(wants)
     }
 
     /// Gives up the turn of each file asked of the other end that went
@@ -11727,11 +11705,11 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        // A copy sent is marked once a file, so it waits for another line.
+        // A copy sent is marked once a file, so it is written soon, not now.
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_sent_soon(held.ledger.sent_again(&self.other, key))?;
+            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
@@ -13290,41 +13268,6 @@ fn in_handover(key: &str) -> bool {
 /// record's files waited behind all of it, for which the first cut
 /// of this order was taken back the day it landed, 7 December 2026.
 const HANDOVER_AT_ONCE: usize = ASKED_AT_ONCE / 2;
-
-/// Takes the next of `queued` to ask of the other end: the quest's
-/// README; then, where `handover` says fewer of its handover's files
-/// are asked than go ahead of the rest ([`HANDOVER_AT_ONCE`]), a
-/// file of its handover ([`in_handover`]) and, with none, the first
-/// by name; otherwise the first by name that is none of the
-/// handover's and, with none, the handover's next, so no turn
-/// stands free while a file waits. Asked by name alone, a quest's
-/// record and each scratch folder named before its handover went
-/// ahead of what a session carried here waits on: on 7 December 2026
-/// the first file of such a session's landed three minutes after its
-/// start. The README stays first, since a session that starts loads
-/// its quest by it.
-fn next_asked(queued: &mut BTreeSet<String>, handover: bool) -> Option<String> {
-    if queued.remove(README) {
-        return Some(README.to_owned());
-    }
-    let from = format!("scratch/{HANDOVER}/");
-    // The first key past every one under the handover: `0` follows `/`.
-    let past = format!("scratch/{HANDOVER}0");
-    let carried = queued.range(from..).next();
-    let carried = carried.filter(|key| in_handover(key));
-    let others = || {
-        let before = queued.first().filter(|key| !in_handover(key));
-        before.or_else(|| queued.range(past..).next())
-    };
-    let next = if handover {
-        carried.or_else(others)
-    } else {
-        others().or(carried)
-    };
-    let key = next.cloned()?;
-    queued.remove(&key);
-    Some(key)
-}
 
 /// How many bytes a piece sent as `body`, in base64, holds: to the
 /// byte, where [`sent_len`] may say two more.
@@ -15277,7 +15220,9 @@ mod tests {
     use rustix::io::Errno;
 
     mod above_named;
+    mod asked_apart;
     mod beside_record;
+    mod bound_ahead;
     mod emptied_then_written;
     mod ended_carried;
     mod ended_given;
@@ -15285,6 +15230,7 @@ mod tests {
     mod ended_unread;
     mod failed_named;
     mod gift_named_next;
+    mod gift_written;
     mod given_read_once;
     mod held_already;
     mod known_there;
@@ -15297,6 +15243,7 @@ mod tests {
     mod readme_refused;
     mod refused_once;
     mod removed_there;
+    mod renamed;
     mod reopened_files;
     mod reopened_here;
     mod rests;
@@ -15308,6 +15255,7 @@ mod tests {
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
+    mod word_held_back;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or
@@ -18731,23 +18679,19 @@ mod tests {
     #[test]
     fn an_ask_keeps_its_turn_while_the_other_end_still_answers() {
         const SMALL: &str = "QEST-20261122-WRENAA";
-        const LARGE: &str = "record/attachments/0-large.bin";
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         skiff.write("README.md", "# Many\n");
         for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The large file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let heavy = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        let heavy = heavy.as_str();
+        let at = heavy.strip_prefix("record/").expect("of the record");
         let large = vec![b'l'; usize::try_from(2 * PIECE).expect("two pieces fit")];
-        fs::write(
-            skiff
-                .places
-                .quests
-                .join(QUEST)
-                .join("attachments/0-large.bin"),
-            large,
-        )
-        .expect("a large file written");
+        fs::write(skiff.places.quests.join(QUEST).join(at), large).expect("a large file written");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -18761,7 +18705,7 @@ mod tests {
         // Skiff answers one of them, late but within the wait.
         let first = wants
             .iter()
-            .position(|say| matches!(say, Say::Want { file, .. } if file != LARGE))
+            .position(|say| matches!(say, Say::Want { file, .. } if file != heavy))
             .expect("a file asked");
         for answer in near.hear(wants.remove(first)).expect("skiff hears") {
             far.hear(answer).expect("kestrel hears");
@@ -18777,7 +18721,7 @@ mod tests {
         let since = Instant::now();
         let large = wants
             .iter()
-            .position(|say| matches!(say, Say::Want { file, .. } if file == LARGE))
+            .position(|say| matches!(say, Say::Want { file, .. } if file == heavy))
             .expect("the large file asked");
         for answer in near.hear(wants.remove(large)).expect("skiff hears") {
             far.hear(answer).expect("kestrel hears");
@@ -18815,12 +18759,12 @@ mod tests {
         // turn taken: it waits for one, and counts as an answer still.
         assert!(
             far.unanswered
-                .contains(&(QUEST.to_owned(), LARGE.to_owned()))
+                .contains(&(QUEST.to_owned(), heavy.to_owned()))
         );
         let since = far.wanted.values().copied().max().expect("asked");
         let piece = Say::Want {
             quest: QUEST.to_owned(),
-            file: LARGE.to_owned(),
+            file: heavy.to_owned(),
             at: Some(0),
         };
         for answer in near.hear(piece).expect("skiff hears") {
@@ -18884,10 +18828,11 @@ mod tests {
             ASKED_AT_ONCE + 1,
             "what was let go waits for the next Holds, as an unanswered ask always has"
         );
+        let notes = (0..20).map(|n| format!("attachments/{n:02}.md"));
         assert_eq!(
-            kestrel.read("attachments/19.md").as_deref(),
-            Some("note 19\n"),
-            "each one taken asked the next, to the last"
+            notes.filter(|note| kestrel.read(note).is_some()).count(),
+            20 - (ASKED_AT_ONCE - 1),
+            "each one taken asked the next, to the last of those not let go"
         );
     }
 
@@ -19546,13 +19491,16 @@ mod tests {
     fn a_late_piece_waits_for_a_turn_when_none_is_free() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(2 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link asks first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::asked_first("skiff", notes);
+        let big = key.strip_prefix("record/").expect("of the record");
+        skiff.write(big, &"x".repeat(length));
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -19560,7 +19508,6 @@ mod tests {
         for say in near.look().expect("skiff looks") {
             wants.extend(far.hear(say).expect("kestrel hears"));
         }
-        let key = format!("record/{big}");
         let want = wants
             .into_iter()
             .find(|say| matches!(say, Say::Want { file, .. } if *file == key))
@@ -22201,9 +22148,11 @@ mod tests {
                 mode: None,
             })
             .expect("an answer taken");
+        let waiting = (7..15).map(|n| format!("record/attachments/b{n:02}.md"));
+        let next_up = held_already::asked_first("tern", waiting);
         assert_eq!(
             asked(&next),
-            [(QUEST, "record/attachments/b07.md")],
+            [(QUEST, next_up.as_str())],
             "the answered file's turn goes to the next waiting"
         );
         assert!(
@@ -22338,13 +22287,18 @@ mod tests {
     fn a_first_piece_passes_over_an_ask_and_a_file_begun_keeps_its_turn() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(4 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        skiff.write(
+            key.strip_prefix("record/").expect("of the record"),
+            &"x".repeat(length),
+        );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -22354,7 +22308,6 @@ mod tests {
         }
         wants.retain(|say| matches!(say, Say::Want { .. }));
         let asked = wanted_of(wants.clone());
-        let key = format!("record/{big}");
         let at = asked.iter().position(|file| *file == key);
         let at = at.expect("the big file is among the first asked");
         assert!(
@@ -22464,13 +22417,18 @@ mod tests {
     fn a_large_file_among_many_keeps_one_piece_asked() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(4 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        skiff.write(
+            key.strip_prefix("record/").expect("of the record"),
+            &"x".repeat(length),
+        );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -22479,7 +22437,6 @@ mod tests {
             wants.extend(far.hear(say).expect("kestrel hears"));
         }
         assert_eq!(far.asked_of(QUEST), ASKED_AT_ONCE, "every turn is asked");
-        let key = format!("record/{big}");
         // Answered in the order asked, as an end answers them: what was
         // asked before the big file is answered before it, its turn
         // going to the quest's next.
@@ -22971,22 +22928,36 @@ mod tests {
         let folder = kestrel.places.state.join("pieces").join("skiff");
         fs::create_dir_all(&folder).expect("made");
         let piece = usize::try_from(PIECE).expect("a piece fits");
-        let key = |name: &str| format!("record/attachments/{name}");
-        for name in ["7.bin", "8.bin"] {
-            let staged = format!("{}-{hash}", Pieces::name_of(QUEST, &key(name)));
+        let key = |name: &&str| format!("record/attachments/{name}");
+        // Left staged are the two of them this link asks last.
+        let turns = held_already::asked_in_turn("skiff", names.iter().map(key));
+        let (first, last) = turns.split_at(7);
+        for key in last {
+            let staged = format!("{}-{hash}", Pieces::name_of(QUEST, key));
             fs::write(folder.join(staged), &whole[..piece]).expect("staged");
         }
+        let bare = |key: &String| key.strip_prefix("record/attachments/").map(str::to_owned);
+        let mut first: Vec<String> = first.iter().filter_map(bare).collect();
+        let mut last: Vec<String> = last.iter().filter_map(bare).collect();
+        first.sort();
+        last.sort();
+        let [begun, on] = last.as_slice() else {
+            panic!("two wait: {last:?}");
+        };
 
         let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
         assert_eq!(
             asked_from(&asks),
-            names[..7].iter().map(|name| (*name, 0)).collect::<Vec<_>>(),
+            first
+                .iter()
+                .map(|name| (name.as_str(), 0))
+                .collect::<Vec<_>>(),
             "they and the README take the quest's turns, and the two left staged wait"
         );
         let start = near
             .hear(Say::Want {
                 quest: QUEST.to_owned(),
-                file: key("7.bin"),
+                file: format!("record/attachments/{begun}"),
                 at: Some(0),
             })
             .expect("skiff sends its first piece");
@@ -23000,7 +22971,7 @@ mod tests {
         let next = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert_eq!(
             asked_from(&next),
-            [("7.bin", 0), ("8.bin", PIECE)],
+            [(begun.as_str(), 0), (on.as_str(), PIECE)],
             "in its turn, the one begun on this link is asked from its start"
         );
     }
@@ -38316,14 +38287,15 @@ mod tests {
         let quest = QUEST.to_owned();
         near.hear(Say::Holds { quest, files })
             .expect("skiff hears what tern holds");
-        // The first eight asks lapse, the first of them late-0's, and
-        // the other eight take their turns.
+        // The first eight asks lapse, among them the one this link
+        // asks first, and the other eight take their turns.
+        let late = held_already::asked_first("tern", (0..2 * ASKED_AT_ONCE).map(name));
         let next = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert_eq!(next.len(), ASKED_AT_ONCE, "the rest are asked: {next:?}");
         let sent = |near: &mut Exchange, at: usize| {
             near.hear(Say::Piece {
                 quest: QUEST.to_owned(),
-                file: name(0),
+                file: late.clone(),
                 state: holding(&body),
                 at: u64::try_from(at).expect("fits"),
                 len: 2 * PIECE,
@@ -38342,14 +38314,14 @@ mod tests {
         );
         assert!(
             said.iter()
-                .any(|line| line.contains("late-0.bin") && line.contains("waits its turn")),
+                .any(|line| line.contains(&late) && line.contains("waits its turn")),
             "but as one whose ask waits its turn: {said:?}"
         );
         let again = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert!(
             matches!(
                 &again[..],
-                [Say::Want { file, at: Some(0), .. }] if *file == name(0)
+                [Say::Want { file, at: Some(0), .. }] if *file == late
             ),
             "and it is asked again from its start in its turn: {again:?}"
         );
@@ -44218,7 +44190,7 @@ mod tests {
                 | Say::Name { quest, file } => {
                     named.insert((quest.clone(), file.clone()));
                 }
-                Say::Shares { .. } => {}
+                Say::Shares { .. } | Say::Renamed { .. } => {}
             }
         }
         named

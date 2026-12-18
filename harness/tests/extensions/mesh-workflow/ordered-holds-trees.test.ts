@@ -22,7 +22,43 @@ import { createBoard } from "../../../lib/mesh/lease.ts";
 const reading = vi.hoisted(() => ({
 	throws: undefined as Error | undefined,
 	trees: undefined as string[] | undefined,
+	/** Whether this machine reads as a room. */
+	room: false,
+	/** The gits out now, and the most there were at once. */
+	out: 0,
+	most: 0,
 }));
+vi.mock("../../../lib/internal/room/place.ts", async (importOriginal) => {
+	const place =
+		await importOriginal<
+			typeof import("../../../lib/internal/room/place.ts")
+		>();
+	const at = "/skiff/trees";
+	const room = { trees: at, store: at, making: at, aside: at };
+	return {
+		...place,
+		roomShared: () => (reading.room ? room : place.roomShared()),
+	};
+});
+vi.mock("../../../lib/core/exec/index.ts", async (importOriginal) => {
+	const execs =
+		await importOriginal<typeof import("../../../lib/core/exec/index.ts")>();
+	return {
+		...execs,
+		spawnExec: (): ReturnType<typeof execs.spawnExec> => {
+			const run = execs.spawnExec();
+			return async (...args) => {
+				reading.out += 1;
+				reading.most = Math.max(reading.most, reading.out);
+				try {
+					return await run(...args);
+				} finally {
+					reading.out -= 1;
+				}
+			};
+		},
+	};
+});
 vi.mock("../../../lib/internal/work-records.ts", async (importOriginal) => {
 	const records =
 		await importOriginal<
@@ -131,6 +167,43 @@ describe("a session whose trees can't be told", () => {
 			reading.trees = undefined;
 		}
 	});
+
+	/** Twelve trees, the fourth, eighth and twelfth with a rebase halted. */
+	const twelve = () => {
+		const trees = Array.from({ length: 12 }, gitTree);
+		for (const at of [3, 7, 11]) {
+			mkdirSync(join(trees[at] ?? "", ".git", "rebase-apply"));
+		}
+		return trees;
+	};
+
+	// What is said is still the first of them as they were given.
+	it("looks at its trees several at a time on a room, and names the first given with a rebase halted", async () => {
+		const trees = twelve();
+		reading.trees = trees;
+		reading.room = true;
+		reading.most = 0;
+		try {
+			expect(await holds()).toBe(`a rebase is halted part-way in ${trees[3]}`);
+			expect(reading.most, "the most gits out at once").toBeGreaterThan(1);
+		} finally {
+			reading.trees = undefined;
+			reading.room = false;
+		}
+	});
+
+	// A person's machine is given no more gits at once for a carry.
+	it("looks at each alone off a room, up to the first with a rebase halted", async () => {
+		const trees = twelve();
+		reading.trees = trees;
+		reading.most = 0;
+		try {
+			expect(await holds()).toBe(`a rebase is halted part-way in ${trees[3]}`);
+			expect(reading.most, "the most gits out at once").toBe(1);
+		} finally {
+			reading.trees = undefined;
+		}
+	});
 });
 
 describe("a session holding a tree a room doesn't take", () => {
@@ -188,14 +261,14 @@ describe("a session holding a tree a room doesn't take", () => {
 	// where that word says its pi-carry makes one.
 	it("is held for a tree bound for the room's shared trees where the order holds the room's word and it says nothing, and goes where it says so or no word came", async () => {
 		const home = mkdtempSync(join(tmpdir(), "ordered-trees-home-"));
-		const tree = join(home, "world", "trees", "app", "src");
+		const tree = join(home, "wharf", "trees", "app", "src");
 		mkdirSync(tree, { recursive: true });
 		execFileSync("git", ["init", "-q", tree]);
 		vi.stubEnv("HOME", home);
 		reading.trees = [tree];
 		try {
 			expect(await holds(ROOM, "unsaid"), "a room that says nothing").toBe(
-				`it holds ~/world/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
+				`it holds ~/wharf/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
 			);
 			expect(
 				await holds(ROOM, '{"takes":1,"roomTrees":true}'),

@@ -8,10 +8,11 @@ use super::super::{
     AND_HERE, LAUNCHER_REFUSED, MADE_ANSWERED_WITHIN, NO_AGENT_HELD, NO_AGENT_LAUNCHER,
     NO_HOME_TO_START, NO_LAUNCHER_APART, Reopenings, STARTS_NO_SESSIONS, Shared, TREES_ALONE,
     UNFENCED_APART, at_home, before_its_wait, coming_back_here, cut, declaring_at_least, ended,
-    fence_of, held_already, held_or_run, held_within, hung_up, kept_fence, moved_on, needs_here,
+    fence_of, held_already, held_within, hung_up, kept_fence, moved_on, needs_here,
     needs_its_folder, no_repository, none_joined_lands_here, relayed_within, says_it_fell_home,
     starts_in, starts_the_agent,
 };
+use super::screened::held_or_run;
 use crate::hold;
 use crate::hold::start;
 use crate::store::Store;
@@ -354,7 +355,9 @@ impl<S: Store> Shared<S> {
         // (D53A5A27). A machine declaring none for it, where sessions run
         // apart, refuses it below rather than start it as its own account.
         // A start held strict, as a lane sprouted there is, goes within its
-        // launcher just so.
+        // launcher just so. On a Mac pi lifts the agent fence it is told,
+        // so placement sends such a Mac no start in that fence that pi
+        // would begin alone here ([`super::screened`]).
         let pi_fences_itself = declared
             .as_ref()
             .is_some_and(|declared| declared.pi_fences_itself);
@@ -445,6 +448,13 @@ impl<S: Store> Shared<S> {
         let launching = (within, launched, theirs.1);
         let (within, tree, own) =
             cut::within_as_declared(declared.as_ref(), (&asked, nowhere), launching, named);
+        // Its holder reads the launcher anew as each start begins, and
+        // that launcher takes the words that cut a tree, or make a
+        // folder of its own, only where they name the program it
+        // declares itself: so the holder is told which word that is,
+        // to read it with the launcher ([`hold::launcher`]).
+        let made = (tree.as_ref(), own.is_some());
+        let follows = follows.map(|read| cut::of::told(read, declared.as_ref(), &within, made));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -459,7 +469,8 @@ impl<S: Store> Shared<S> {
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
         let within = hold::launcher::Launched { within, follows };
-        let told = (within, self.tells_its_realm(asked.command));
+        let command = super::super::worker::laid_before(self, asked.command);
+        let told = (within, self.tells_its_realm(command));
         let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
@@ -525,7 +536,7 @@ impl<S: Store> Shared<S> {
 /// no pi and began nothing, and a pi begun there couldn't reach its
 /// own state. Every other machine judges a sprout's command as it
 /// stands, so it begins within its launcher there.
-fn judged_by(command: &[String], pi_fences_itself: bool) -> Cow<'_, [String]> {
+pub(super) fn judged_by(command: &[String], pi_fences_itself: bool) -> Cow<'_, [String]> {
     if pi_fences_itself && crate::sprout::is_a_sprouts(command) {
         Cow::Owned(vec!["pi".to_owned()])
     } else {

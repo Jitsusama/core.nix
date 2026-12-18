@@ -154,7 +154,7 @@ export function refuseSkippedPushHooks(
 		return refusalUnder(
 			GUARDS.worldPushHooks.name,
 			reason ? { block: true, reason } : undefined,
-			"World push without its hooks",
+			"A heavy checkout's push without its hooks",
 		);
 	});
 }
@@ -430,7 +430,7 @@ function linuxMachine(
 			cgroupOf,
 			ownedPeakOf: (cgroup, shell) => ownedMemoryPeakOf(cgroup, shell),
 			commandsIn: (cgroup) => commandsIn(cgroup),
-			// Where World's push gate keeps its line: its own runtime folder,
+			// Where a heavy checkout's push gate keeps its line: its own runtime folder,
 			// as an unfenced shell's gate reads it.
 			gateLine: () => gateLineIn(process.env.XDG_RUNTIME_DIR),
 			startedBy: (pid, shell) => startedBy(pid, shell),

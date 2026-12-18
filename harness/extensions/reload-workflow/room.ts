@@ -28,7 +28,9 @@
  * A start that came back on another harness than the one laid is not
  * asked for again: the entry it left names what was laid, and a seat
  * that finds the same still laid and still not running stays as it is,
- * or it would start again every look.
+ * or it would start again every look. A node paces a machine's seats
+ * under a lay, and a seat it refuses so asks again in a minute or, the
+ * lay stopped, no more until another harness is laid (its-turn.ts).
  *
  * An ordered carry can't wait out a seat's place in the spread, and a
  * seat on a harness its node left long ago may lack what its carry
@@ -120,6 +122,7 @@ import {
 	launcherReadFrom,
 	launcherSays,
 } from "../../lib/internal/reload/launcher-says.ts";
+import type { LayMark } from "../../lib/internal/reload/lay-mark.ts";
 import type { Loaded } from "../../lib/internal/reload/loaded.ts";
 import {
 	lastReloadAt,
@@ -134,6 +137,7 @@ import {
 	offerStartAgain,
 	withdrawStartAgain,
 } from "../../lib/internal/reload/start-again.ts";
+import { keepStartAsked } from "../../lib/internal/reload/start-asked.ts";
 import {
 	heldByRun,
 	jobsOut,
@@ -166,11 +170,11 @@ import { type Asked, answersAsks, type Refused } from "./asked-again.ts";
 import { LOADED } from "./code-said.ts";
 import { type Follower, isSubagent, WAITING_ENTRY } from "./follow.ts";
 import { HELD_MS } from "./held.ts";
+import { turnUnder } from "./its-turn.ts";
 import {
 	askedMends,
 	type Check,
 	type Keeps,
-	REFUSED,
 	roadsOf,
 	type Stands,
 	telling,
@@ -432,8 +436,8 @@ export function followLaid(
 	let heardFor: string | undefined;
 	// When the first harness it lacks was laid, as its looks saw it.
 	const lacked = lackedBy(() => laidAt(link));
-	// Not asked again before this, after a refusal that may pass.
-	let retryAt = 0;
+	// When it asks next after a refusal, by its node's mark (its-turn.ts).
+	const turn = turnUnder(now, heldMs);
 	let asking = false;
 	// This pi is on its way out.
 	let done = false;
@@ -565,7 +569,7 @@ export function followLaid(
 				);
 				return unlogged;
 			}
-			const refused = (why: string): string => {
+			const refused = (why: string, lay?: LayMark): string => {
 				if (fromBeforeAgain(why)) {
 					olderFor = laid;
 					sayWhy(
@@ -579,12 +583,10 @@ export function followLaid(
 				// A node from before a start could name a tree refuses that
 				// start alone: one for a harness laid is asked as before.
 				if (onto?.tree !== undefined && fromBeforeTree(why)) return wont;
-				retryAt = now() + heldMs;
-				sayWhy(
-					`another harness is laid, and ${wont}`,
-					{ laid },
-					{ why: REFUSED, passing: true },
-				);
+				// Only a start that names no tree is paced, and so marked.
+				const paced = onto?.tree === undefined ? lay : undefined;
+				const keeps = turn.refused(laid, paced);
+				sayWhy(`another harness is laid, and ${wont}`, { laid }, keeps);
 				return wont;
 			};
 			// A naming can only be asked for where it can be taken back, so
@@ -619,7 +621,7 @@ export function followLaid(
 			let goes = false;
 			try {
 				const answered = await ask(socket, command);
-				if (!answered.ok) return refused(answered.why);
+				if (!answered.ok) return refused(answered.why, answered.lay);
 				granted = answered;
 				clear = false;
 				// What began while the node was asked goes on: the naming is
@@ -637,7 +639,7 @@ export function followLaid(
 				const misses = startMisses(sessionFile, startReads, afresh);
 				if (misses !== undefined) {
 					clear = (await takeBack(socket)).ok;
-					retryAt = now() + heldMs;
+					turn.hold();
 					sayWhy(
 						`another harness is laid, and ${misses}, so it keeps the code it runs`,
 						{ laid, lies: sessionFile, reads: startReads },
@@ -651,7 +653,7 @@ export function followLaid(
 				const nowhere = folderMisses(runsIn, { removed: sitsRemoved });
 				if (nowhere !== undefined) {
 					clear = (await takeBack(socket)).ok;
-					retryAt = now() + heldMs;
+					turn.hold();
 					sayWhy(
 						`another harness is laid, and ${nowhere}, so it keeps the code it runs`,
 						{ laid, folder: runsIn },
@@ -664,7 +666,7 @@ export function followLaid(
 				const moved = treeMoved(runsIn, env, saysAt);
 				if (moved !== undefined) {
 					clear = (await takeBack(socket)).ok;
-					retryAt = now() + heldMs;
+					turn.hold();
 					sayWhy(
 						`another harness is laid, and ${moved}, so it keeps the code it runs`,
 						{ laid, folder: runsIn },
@@ -687,7 +689,7 @@ export function followLaid(
 				);
 				if (elsewhere !== undefined) {
 					clear = (await takeBack(socket)).ok;
-					retryAt = now() + heldMs;
+					turn.hold();
 					sayWhy(
 						`another harness is laid, and ${elsewhere}, so it keeps the code it runs`,
 						{ laid, folder: runsIn },
@@ -744,7 +746,7 @@ export function followLaid(
 				restart.restarting = false;
 				pi.events.emit(PARK_UNDONE, { session });
 				asks?.stayed();
-				retryAt = now() + heldMs;
+				turn.hold();
 				void takeBack(socket).then((back) => {
 					clear = back.ok;
 				});
@@ -845,6 +847,7 @@ export function followLaid(
 		ahead = false,
 	): { laid?: string; why?: string } => {
 		const laid = laidElsewhere(running().root, link);
+		turn.names(laid ?? running().root);
 		if (laid === undefined) {
 			if (!asked) {
 				heardAt = undefined;
@@ -911,13 +914,12 @@ export function followLaid(
 			stop();
 			return { laid, why: GONE };
 		}
-		// Asked again once a refusal that may pass has had its time.
-		return now() < retryAt
-			? {
-					laid,
-					why: `it was kept from starting again less than ${heldMs / 1000} s ago`,
-				}
-			: { laid };
+		// Not asked for a lay its node stopped, and asked again once a
+		// refusal that may pass has had its time.
+		const stopped = turn.stopped(laid);
+		if (stopped !== undefined) return keeps(stopped.why, {}, stopped);
+		const why = turn.heldOff();
+		return why === undefined ? { laid } : { laid, why };
 	};
 
 	// Whether the seat, at rest, leaves the harness laid for now
@@ -959,35 +961,30 @@ export function followLaid(
 	// the harness laid, which waits for the run that asked to end. It is
 	// the session's order, as an ordered carry is its person's, so no
 	// window is waited for; and it is tried once, the session told why
-	// where it stays, since it ended its run to be started again.
-	let wanted: Onto | undefined;
+	// where it stays, since it ended its run to be started again. It is
+	// made `ahead` of a job's result, kept unsent from that run's end,
+	// and away mode holds its send-back while it waits (start-asked.ts).
+	const wanted = keepStartAsked<Onto>({
+		underWay,
+		leaving: () => leaving,
+		stayed: (asked, why) => answer(ontoStayed(asked, why)),
+		make: (asked) =>
+			startAgain(asked.tree ?? laidNow(link) ?? running().root, {
+				own: false,
+				quiet: true,
+				ahead: true,
+				onto: asked,
+			}),
+	});
 	const onto = (asked: Onto): string | undefined => {
 		if (asked.tree !== undefined && !launcherSays(TAKES_TREE, env, saysAt)) {
 			return TAKES_UNSAID;
 		}
-		const kept = lasting();
+		const treeless = asked.tree === undefined;
+		const kept = lasting() ?? (treeless ? turn.stopped(startsOn()) : undefined);
 		if (kept !== undefined) return kept.why;
-		wanted = asked;
+		wanted.ask(asked);
 		return undefined;
-	};
-	const drop = (): boolean => {
-		const waited = wanted !== undefined;
-		wanted = undefined;
-		return waited;
-	};
-	const startOnto = async (asked: Onto): Promise<void> => {
-		const on = asked.tree ?? laidNow(link) ?? running().root;
-		const stayed = await startAgain(on, {
-			own: false,
-			quiet: true,
-			onto: asked,
-		});
-		if (stayed === undefined) return;
-		try {
-			answer(ontoStayed(asked, stayed));
-		} catch {
-			// A stale runtime has nobody to tell.
-		}
 	};
 
 	const consider = (settled = false) => {
@@ -995,19 +992,16 @@ export function followLaid(
 		// spread, and a start it makes takes up a harness laid as well.
 		asks?.consider(settled);
 		if (asking || done) return;
-		if (settled && wanted !== undefined) {
-			const asked = wanted;
-			wanted = undefined;
-			void startOnto(asked);
-			return;
-		}
+		if (settled && wanted.runEnded()) return;
 		// Kept, it is looked at again at the next look, or as the run ends.
 		const { laid, why } = judge(settled);
 		if (laid === undefined || why !== undefined) return;
 		// A seat at rest leaves a lay until it has made a run or its hour
 		// is up, and an idle one waits its place in the spread; one whose
-		// run has just ended goes now, since runs end at their own times.
-		if (!settled && (rests(laid) || (heardAt ?? now()) + place > now())) return;
+		// run has just ended goes now, since runs end at their own times,
+		// and so does one its node had wait its turn, which asked already.
+		const placed = () => rests(laid) || (heardAt ?? now()) + place > now();
+		if (!settled && !turn.waited(laid) && placed()) return;
 		void startAgain(laid);
 	};
 
@@ -1030,10 +1024,11 @@ export function followLaid(
 	// would lose, and the session goes now, as at a run's end. The
 	// result is kept back while its node is asked and once it is on its
 	// way out. A try that didn't go lets the results of the next looks
-	// be said, or one would wait on a try made over and over.
+	// be said, or one would wait on a try made over and over. A start
+	// its session asked for takes the moment too, from its run's end.
 	let aheadStayedAt: number | undefined;
 	const aheadOfResult = (): boolean => {
-		if (asking || done) return true;
+		if (asking || done || wanted.waits()) return true;
 		const since = now() - (aheadStayedAt ?? Number.NaN);
 		if (since >= 0 && since < AHEAD_AGAIN_MS) return false;
 		const { laid, why } = judge(false, false, true, true);
@@ -1053,7 +1048,7 @@ export function followLaid(
 			return { why: OLDER, mends: askedMends("node") };
 		}
 		const kept = lasting();
-		if (kept === undefined) return undefined;
+		if (kept === undefined) return turn.refuses(startsOn());
 		return {
 			why: kept.read === undefined ? kept.why : `${kept.why}: ${kept.read}`,
 			mends: askedMends(kept.check),
@@ -1071,11 +1066,7 @@ export function followLaid(
 		folder: () => ctx.cwd,
 		refuses,
 		holds: (settled, own) =>
-			held(settled, false, false, true) ??
-			watched(own) ??
-			(now() < retryAt
-				? `it was kept from starting again less than ${heldMs / 1000} s ago`
-				: undefined),
+			held(settled, false, false, true) ?? watched(own) ?? turn.heldOff(),
 		go: (own, askedBy) => startAgain(startsOn(), { own, quiet: true, askedBy }),
 		busy: () => asking || done,
 		out: () => {
@@ -1097,6 +1088,7 @@ export function followLaid(
 	sessionCell<Unwatch>(ROOM_CELL, ctx).set(() => {
 		stop();
 		unanswer();
+		wanted.forget();
 		withdrawStartAgain(ctx);
 		withdrawBeginAgain(ctx);
 	});
@@ -1108,7 +1100,13 @@ export function followLaid(
 		if (laid === undefined) return undefined;
 		return why === undefined ? { laid } : { laid, why };
 	};
-	return { consider, leaving: () => leaving, atRunsEnd, onto, drop };
+	return {
+		consider,
+		leaving: () => leaving,
+		atRunsEnd,
+		onto,
+		drop: wanted.drop,
+	};
 }
 
 /** The harness the node's `link` leads to now, where it leads to one. */

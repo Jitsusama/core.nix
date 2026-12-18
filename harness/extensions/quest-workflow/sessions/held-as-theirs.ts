@@ -49,6 +49,25 @@ export function heldByLine(
 }
 
 /**
+ * Why a hypha a cell asked for is held as the person's by another of
+ * its sessions than the one that closes it, `session` by its address:
+ * the newest line they typed there has no finished reply. The refusal
+ * and the row open as for the closing session's own line, and name
+ * the session, so they know where the line is.
+ */
+export function unansweredIn(session: string): HeldAsTheirs {
+	const own = HELD_AS_THEIRS.unanswered;
+	return {
+		opens: (named) =>
+			`${own.opens(named)}; that session is ${session}, another than the one that closes it`,
+		since: `${own.since}: the session ${session}`,
+	};
+}
+
+/** Machines said as a choice of one. */
+const SAID_EITHER = new Intl.ListFormat("en", { type: "disjunction" });
+
+/**
  * How nobody's hypha is named to the session that would close it:
  * `named` stays open, with no row. With `onIt` false no node was asked.
  */
@@ -70,13 +89,25 @@ export function namesNobody(
  * rung them for 1 of 85 open hyphae cells asked for on one worker
  * machine, over a log nobody there could read, and a maybe is no
  * reason to ask them (VV0WMB's ruling that day). The log's reader is
- * the machine that keeps it, so the close is asked there.
+ * the machine that keeps it, so the close is asked there: on one of
+ * `machines`, those that list such a session, where any is known. A
+ * close there that lacks a log itself is refused too, but says
+ * beside the record what its own logs hold
+ * (lib/internal/quest/sessions/lines-said.ts), so the hypha of two
+ * sessions on two machines closes at the second ask.
  */
 export function maybeTheirs(
 	named: string,
 	action: "conclude" | "retire",
+	machines: readonly string[] = [],
 ): string {
-	return `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them. Ask a cell on the machine that keeps that session's log to ${saidSeal(action)} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+	const stays = `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them.`;
+	const seal = saidSeal(action);
+	if (machines.length === 0) {
+		return `${stays} Ask a cell on the machine that keeps that session's log to ${seal} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+	}
+	const on = SAID_EITHER.format(machines);
+	return `${stays} Ask a cell on ${on}, which ${machines.length === 1 ? "lists" : "list"} that session, to ${seal} it there by its id; any cell there can, and mesh_groups says where each runs. Where every log is read there it closes. Where one is not, it is refused there too but says beside the record what its own logs hold, and the same call here then goes. Where no cell runs on such a machine, say what is open to the cell that asked for this work, and rest.`;
 }
 
 /**
@@ -92,6 +123,16 @@ export const HELD_AS_THEIRS = {
 		opens: (named: string) =>
 			`The person may have asked for ${named}: its record names no asker, and this session's node names no cell as the one that asked its start`,
 		since: "you may have asked for it",
+	},
+	told: {
+		opens: (named: string) =>
+			`The person has their say on ${named} first: mesh_end told this session so as it meant to end, and a line written into its record since frees nothing alone`,
+		since: "its session was told you have your say before it ends",
+	},
+	unanswered: {
+		opens: (named: string) =>
+			`The newest line the person typed in the session of ${named} has no finished reply: its run failed, was cut short or never began`,
+		since: "the newest line you typed in its session got no finished reply",
 	},
 	unread: {
 		opens: (named: string) =>

@@ -549,6 +549,10 @@
 # Then merge-net's watch cases said seven more setups once: 37077, held 150 over, 37227.
 # Then the harness's cloud-request, parked-peer, ledger and hand-off cases said their setups
 # once, 197 fewer than the 37202 main had come to: 37005, held 100 over, 37105.
+# Then main came to 37102 by many heads' adds of a few lines each, each under the figure
+# alone, so a head adding 8 passed its gate and failed at its join: held 50 higher, 37155,
+# for the room two heads need to land beside each other; a fold lowers it as before.
+# Then five more of the harness's suites said their setups once: 36843, held 100 over, 36943.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -589,6 +593,88 @@
 # boot three machines and carry a session to reach again, so they are
 # that file's last three: VM tests' lines are held 61 higher, at 51692,
 # what the steps add and no more.
+# The sorter holds each piece of agents' work to a page cache of its own
+# by writing the kernel's memory.high for it, and what that rests on is
+# the kernel's and systemd's doing, which no case of the crate's can
+# show: the kernel holding a reader's cache to that ceiling, the
+# account's manager letting the account write the file for a slice, a
+# scope and a service, a reload laying none again, and the sorter's unit
+# lifting each one at a stop and at a kill. The looks' own logic is in
+# the crate's cases. By the figure's reviewer VM tests' lines are held
+# 255 higher, at 51947, the one file of that test and no more, so the
+# room main had stays what it was.
+# Start Again, Return on a failed start's row in For You, was pressed
+# by no test, and a start whose shell and agents daemon both went before
+# any answer had no end. Each is shown only where a real shell is
+# started again under systemd beside a real agents daemon, its socket
+# and a node that has fallen silent, which is a desktop in a machine:
+# by the figure's reviewer VM tests' lines are held 99 higher, at 52046,
+# what jitsusama/start-again-is-pressed adds to the one file
+# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
+# more, so the room main had stays what it was.
+# The sorter's ceiling for a unit of the background slice is one more
+# test in the file of the sorter's cache ceilings: that the account may
+# write a service's ceiling there, that its list is that slice's own
+# and that the stop lifts it show only with the manager's real cgroups.
+# By the figure's reviewer VM tests' lines are held 13 higher, at 52059,
+# that test in tests/vm/admin/slices/work-cache-vm-test.py and no more.
+# A machine that only counts its disks runs no guard: a timer's unit
+# counts them, and rests while a file it names is held locked. That the
+# unit is there with no guard beside it, that the kernel's list of locks
+# shows the count a lock another unit's program took, that the unit
+# stays starting through the rest and ends well once the lock is let
+# go, and that a disk walked and a disk read by its trees are kept
+# side by side as root's unit left them, are systemd's and the kernel's
+# doing, which no case of the crate's can show; the rest's own logic is
+# in the crate's cases. VM tests' lines are held 124 higher, at 52183:
+# the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
+# disk-account-vm-test.py, where a read-only disk's count is read from
+# the file it kept, and no more, so the room main had stays what it was.
+# On 18 December 83 crates' packages, which said each its own source
+# cut, took it from one builder, modules/crate-source, and a fleet's
+# activity phrases went to the one place that says them, so main counted
+# 36339 repeated lines under a figure of 36943, and 145 came back within
+# the hour. Repeated lines are held at 36600 from that day: under what
+# main was held at, and with room over what it counts, since a yes
+# weighed before a figure lands can still merge without counting again.
+# A machine's firewall counts what each agent's session sends and
+# receives by the control group of each packet's socket, and what that
+# rests on is the kernel's and systemd's doing, which the reader's case
+# over a stand-in nft can't show: nftables matching a socket's group
+# four and five deep under a real account's manager, on a real link and
+# on loopback apart; the reader's unit, shown no control groups where
+# nft looks and holding one capability, writing a file another account
+# reads; a real nft taking an ended unit's elements out; and the last
+# file left to that account once the table is gone. VM tests' lines are
+# held 110 higher, at 52293, the one file
+# tests/vm/network/slice-tally-vm-test.py and no more, so the room main
+# had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
+# Three changes each add one VM test, of 27, 26 and 33 lines, and each
+# wrote this figure up by its own lines, so whichever landed first undid
+# the others' line and they were cut again, one of them five times. VM
+# tests' lines are held 100 higher, at 52420, room for those three as
+# repeated lines are held with room: a change that adds a VM test the
+# figure's reviewer said yes to leaves this file alone while the room
+# lasts, and the figure comes back down toward what main counts once
+# the three have landed.
+# The same day VM tests' lines rose by 67 more, to 52487, for two subtests of
+# tests/vm/disks/subvolumes-vm-test.py and no more, so the room main had
+# stays what it was. A folder's move into a subvolume is told its
+# writers, and that a start a timer fires waits behind the move's own
+# start while a writer it isn't told keeps the folder, that a round
+# mid-run is waited out, and that a process left in a standing unit's
+# group counts where a group with none doesn't, are a real manager's,
+# the kernel's groups' and Btrfs's doing, which no stand-in shows; how
+# the writers are sorted and counted is held in a shell check
+# (modules/subvolumes/writers-check.sh).
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -603,9 +689,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37105;
+    duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 51692;
+    vm-test-lines = 52487;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

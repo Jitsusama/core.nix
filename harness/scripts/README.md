@@ -9,15 +9,23 @@ such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
 list of paths both moved that such a run leaves to the rules
 (`both-moved-by-rules.txt`), the list of those it leaves to the tests
-that reach them (`both-moved-by-tests.txt`), the
+that reach them (`both-moved-by-tests.txt`), the run of those
+tests that are a host's on the hosts' runtime (`related-host.sh`),
+the lookup of the mycelium client both it and the host gate reach
+the node by (`host-attach.sh`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
 (`cell-load.ts`), the sort of what a day's busiest cells were sent
 (`talk-sorted.ts`), the count of the hyphae that stand with no end
-(`hyphae-standing.ts`), the count of a day of the machine's own pains
+(`hyphae-standing.ts`), the count of the person's lines that ask a
+cell where it stands, what holds it or what it is for
+(`asks-of-cells.ts`), the count of a day of the machine's own pains
 (`own-pain.ts`), the count of the starts a machine's sessions
 asked for and whether each came up, for each harness laid
-(`restarts-came-up.ts`), the host rollout tools, the work-tree sweep a timer runs
+(`restarts-came-up.ts`), the pass that keeps the compiled code pis
+share bounded, in the temporary folder and in the login's runtime
+folder, which a session starts as a run of its ends
+(`age-compiled-code.ts`), the host rollout tools, the work-tree sweep a timer runs
 outside the hosts, the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line

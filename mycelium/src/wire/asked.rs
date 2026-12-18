@@ -30,7 +30,8 @@ use super::{Keys, Maker, OrNone, Typed, once, text};
 /// says `"asker": ID`, that session's id. Where that node is a worker
 /// machine's, the start is a lane it sprouts on a worker machine
 /// beside it and it gave that machine the quest the lane works on its
-/// own word, it says `"gives": QUEST`, that quest's id.
+/// own word, as the sprout asked ([`super::Sprout::give`]), it says
+/// `"gives": QUEST`, that quest's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.

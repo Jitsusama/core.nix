@@ -46,6 +46,13 @@ export interface PartsStood {
 	readonly kept: readonly Stayed[];
 }
 
+/**
+ * The name, in this machine's state, the pass ahead that stands
+ * here is kept under (scratch-ahead-laid.ts): a record of it tells
+ * a folder the harness laid from one a session made (scratch-bulk.ts).
+ */
+export const LAID_KEPT = "carry-ahead-laid";
+
 /** How much of a scratch's path its record's folder is told apart by. */
 const PRINT_LENGTH = 16;
 
@@ -53,19 +60,22 @@ const PRINT_LENGTH = 16;
  * The file a laying of the parts `session` brought from `machine`
  * into the scratch at `scratch` is remembered in: under this
  * machine's state, by the quest the scratch is, told apart from
- * another scratch of that name by a print of its whole path.
+ * another scratch of that name by a print of its whole path. A
+ * record of another kind lies the same way under `kept`, its own
+ * name in that state.
  */
 export function recordOf(
 	scratch: string,
 	machine: string,
 	session: string,
+	kept = "carry-laid",
 ): string {
 	const print = createHash("sha256")
 		.update(scratch)
 		.digest("hex")
 		.slice(0, PRINT_LENGTH);
 	const quest = `${basename(scratch)}-${print}`;
-	return join(stateDir("carry-laid"), quest, machine, `${session}.json`);
+	return join(stateDir(kept), quest, machine, `${session}.json`);
 }
 
 /** Whether `one` and `other` say the same part. */

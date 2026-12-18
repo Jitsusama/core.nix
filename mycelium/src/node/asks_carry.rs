@@ -11,6 +11,15 @@
 //! line of the carry and asks it once: the room's own kept line is
 //! the record, and a program that wants the carry asked again asks
 //! again.
+//!
+//! A carry is asked too of a machine this one didn't make, where
+//! that machine's own record names this node as its emptier
+//! ([`Shared::empties_its_machine`]): a node on a paid machine
+//! empties the machines beside it, which it does by moving their
+//! sessions. This node weighs nothing of where such a carry lands;
+//! the machine asked takes it only as root's file there names this
+//! one, and only to a machine its maker said was given the hypha
+//! ([`super::asked_carry`]).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -190,7 +199,9 @@ impl<S: Store> Shared<S> {
     /// login, whose carry needs no reason, and refuses every other.
     /// One in an agents' unit is asked for only between two machines made
     /// for agents, neither of them this machine
-    /// ([`Self::between_machines`]); anything else is refused as an agent's
+    /// ([`Self::between_machines`]), or of a machine that names this
+    /// node as its emptier ([`Self::empties_its_machine`]);
+    /// anything else is refused as an agent's
     /// carry always was, word for word, and the log says which of those
     /// failed, once for the same words. Its reason is held here to what the
     /// machine holds it to ([`reason`]), so a program hears of its own node
@@ -245,7 +256,13 @@ impl<S: Store> Shared<S> {
                 .carry_off_here((&unit, why, standing), (quest, to), &sessions)
                 .await;
         }
-        let from = match self.between_machines(&sessions, quest, to) {
+        let made = self.between_machines(&sessions, quest, to);
+        let emptiers = made.is_err();
+        let emptied = |unasked| {
+            self.empties_its_machine(&sessions, quest, to)
+                .ok_or(unasked)
+        };
+        let from = match made.or_else(emptied) {
             Ok(from) => from,
             Err(unasked) => {
                 self.says_once(&format!(
@@ -278,7 +295,11 @@ impl<S: Store> Shared<S> {
             .filter(session)
             .any(|one| one.window.is_some());
         let (answered, under_way) = self
-            .ask_its_machine((&unit, why, standing), (quest, &from, to), joined)
+            .ask_its_machine(
+                (&unit, why, standing),
+                (quest, &from, to),
+                (joined, emptiers),
+            )
             .await;
         if under_way {
             if answered.is_ok() {
@@ -317,6 +338,18 @@ impl<S: Store> Shared<S> {
         Ok(from)
     }
 
+    /// The machine `quest`'s sessions all run on, among `sessions`,
+    /// where that machine's own record, said now, names this node as
+    /// its emptier ([`Self::names_this_node`]) and `to` is another
+    /// machine than it and than this one: an emptier moves a
+    /// machine's sessions to a machine beside it, and whether `to`
+    /// is one they may land on is the asked machine's to say.
+    fn empties_its_machine(&self, sessions: &[Session], quest: &str, to: &str) -> Option<String> {
+        let from = crate::carry::runs_on(sessions, quest).ok()?;
+        let another = from != self.machine && to != self.machine && to != from;
+        (another && self.names_this_node(&from)).then_some(from)
+    }
+
     /// Says `line` in the log unless it was said in the same words
     /// since this node last forgot what it said so, which it does
     /// once it holds 256 such lines: an asker that asks the same
@@ -335,7 +368,10 @@ impl<S: Store> Shared<S> {
     /// leave none under way.
     ///
     /// Nothing is asked where `to` doesn't write the quest home
-    /// ([`Self::written_comes_here`]). `to` is dialled again first
+    /// ([`Self::written_comes_here`]), unless this node asks as the
+    /// emptier `from` names (`emptiers`): the hypha is then its
+    /// maker's to give, and `from` holds the carry to that maker's
+    /// word of it. `to` is dialled again first
     /// where its link was let rest, as any carry that names it does,
     /// since what the machine asks of `to` goes by this machine. The log
     /// says the ask and how it ended, naming the unit: each ending but a
@@ -347,9 +383,9 @@ impl<S: Store> Shared<S> {
         &self,
         (unit, why, standing): (&str, &str, Standing),
         (quest, from, to): (&str, &str, &str),
-        joined: bool,
+        (joined, emptiers): (bool, bool),
     ) -> (Reply, bool) {
-        if let Err(ungiven) = self.written_comes_here(quest, to).await {
+        if !emptiers && let Err(ungiven) = self.written_comes_here(quest, to).await {
             return (Err(ungiven), false);
         }
         self.dialled(to, "a carry names it").await;
@@ -357,6 +393,7 @@ impl<S: Store> Shared<S> {
             unit: unit.to_owned(),
             why: why.to_owned(),
             standing,
+            starter: None,
         };
         let carried = self.asks.carry_asked(from, quest, to, asked).await;
         let asks = format!(

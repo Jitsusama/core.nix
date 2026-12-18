@@ -41,7 +41,9 @@ import {
 	STANDING_RULES,
 	standingRules,
 } from "./orchestration/standing-rules.ts";
-import { questCommandEnvironment } from "./scratch.ts";
+import { loadedQuestEnvironment } from "./scratch.ts";
+import { keepOwnLineWord } from "./sessions/own-line-word.ts";
+import { answerRamusAsks } from "./sessions/ramus-asked.ts";
 import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
 import { settleLaunchedSpawn } from "./starts/launched-spawn.ts";
 import { settleNoScreenStart } from "./starts/no-screen-start.ts";
@@ -113,11 +115,11 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// The agent's commands name the loaded quest, so the machine can
 	// share itself by quest, and their temporary files go where that
 	// quest reaps them. Asked as each command starts, so loading another
-	// quest moves both.
+	// quest moves both, and one that has ended is laid nothing again.
 	offerShellEnvironment("quest-workflow", () =>
-		questCommandEnvironment(
+		loadedQuestEnvironment(
+			state,
 			defaultWorkspaceRoot(),
-			state.questId,
 			undefined,
 			cacheWorkspacesRoot(),
 			questTempsRoot(),
@@ -125,9 +127,12 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	);
 
 	registerQuestTool(pi, state);
+	// A piece the mesh sprouts with a title gets its ramus made here.
+	answerRamusAsks(pi, state);
 	registerQuestCommands(pi, state);
 	watchToolCalls(pi, state, questsRoot, budgets);
 	keepTurnsCurrent(pi, state, budgets);
+	keepOwnLineWord(pi, state);
 	followSessionLife(pi, state, budgets, stayedBecause);
 
 	// Tell the model which quest the conversation is on, which document

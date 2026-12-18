@@ -82,10 +82,12 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use super::{MOST_IN_ALL, NAME_MOST, Sayer, laid, names, shaped};
-use crate::acts::{Answered, sayer};
+use crate::acts::{Answered, Turned, sayer};
 use crate::todo::ToDo;
 
 mod stands;
+mod turned;
+pub(super) use stands::Sessions;
 use stands::{Quiet, Stands};
 
 /// The most to-dos kept that no session says.
@@ -109,7 +111,12 @@ const PLAIN_MOST: usize = 64;
 const SAID_MOST: usize = 16 << 10;
 
 /// The most bytes read of the file, well past what the most kept hold.
-const FILE_MOST: u64 = 8 << 20;
+pub(crate) const FILE_MOST: u64 = 8 << 20;
+
+/// How the journal names a session that gives no address with an
+/// address's shape: every such session reads the same, so these words
+/// say of no two to-dos that one session said them.
+pub(crate) const NAMELESS: &str = "a session that goes by no address";
 
 /// One to-do as it was last said, and since when no session says it.
 struct Kept {
@@ -129,6 +136,8 @@ struct Kept {
     carried: bool,
     /// His done on it, where he gave one that still stands.
     done: Option<Answered>,
+    /// That its session turned his done back, while it stands so.
+    turned: Option<Turned>,
 }
 
 /// Why a to-do kept leaves the list.
@@ -146,8 +155,9 @@ enum Left {
 
 /// What the sessions' watch holds as the to-dos are weighed.
 pub(super) struct Heard<'a> {
-    /// Each session's record, by its key.
-    pub sessions: &'a [(&'a str, &'a Value)],
+    /// Each record of a session on another machine, by the name and
+    /// address it goes by.
+    pub sessions: &'a Sessions<'a>,
     /// The keys of the sessions the answer weighed for says changed.
     pub spoke: &'a BTreeSet<String>,
     /// Whether the node has said its sessions whole yet.
@@ -363,7 +373,7 @@ impl Book {
 
     /// Keeps each to-do `said` now as it is said, and gives what the
     /// journal is told of each first listed and each said again.
-    fn taken(&mut self, said: &[ToDo], sessions: &[(&str, &Value)]) -> Vec<String> {
+    fn taken(&mut self, said: &[ToDo], sessions: &Sessions<'_>) -> Vec<String> {
         let mut news = Vec::new();
         for todo in said {
             let mut item = todo.item.clone();
@@ -398,6 +408,7 @@ impl Book {
                     began,
                     carried: false,
                     done: None,
+                    turned: None,
                 };
                 self.kept.insert(todo.key.clone(), kept);
             }
@@ -516,6 +527,18 @@ impl Book {
                     one["done"] = json!({"of": done.of, "raised": done.raised,
                         "said": done.said, "at": done.at, "owed": done.owed,
                         "rests": done.rests});
+                    if let Some(id) = &done.id {
+                        one["done"]["id"] = json!(id);
+                    }
+                    if let Some(known) = &done.known {
+                        one["done"]["known"] = json!(known);
+                    }
+                    if done.borne {
+                        one["done"]["borne"] = json!(true);
+                    }
+                }
+                if let Some(mark) = &kept.turned {
+                    one["turned"] = turned::written(mark);
                 }
                 (key.clone(), one)
             })
@@ -605,7 +628,7 @@ fn plain(text: &str) -> bool {
 
 /// A to-do as the journal names it: by its id and its hypha's, each
 /// only where it is a plain name.
-fn to_do(item: &Value) -> String {
+pub(crate) fn to_do(item: &Value) -> String {
     let id = match &item["id"] {
         Value::String(id) if plain(id) => format!("the to-do {id}"),
         Value::Number(id) => format!("the to-do {id}"),
@@ -620,16 +643,16 @@ fn to_do(item: &Value) -> String {
 
 /// The session that said an item as the journal names it: by its
 /// address, where that has an address's shape.
-fn session(item: &Value) -> String {
+pub(crate) fn session(item: &Value) -> String {
     match item["owner"]["address"].as_str().filter(|one| shaped(one)) {
         Some(address) => format!("the session {address}"),
-        None => "a session that goes by no address".to_owned(),
+        None => NAMELESS.to_owned(),
     }
 }
 
 /// The file's text, none where there is no file; an error where it
 /// can't be read, is no file, or is past [`FILE_MOST`].
-fn text_of(path: &Path) -> io::Result<Option<String>> {
+pub(crate) fn text_of(path: &Path) -> io::Result<Option<String>> {
     let file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -666,6 +689,8 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
         let done = one
             .get("done")
             .and_then(|done| done_in(done, key, &todo.item));
+        let mark = one.get("turned");
+        let turned = mark.and_then(|mark| turned::read(mark, key, &todo.item));
         let one = Kept {
             item: todo.item,
             unsaid: unsaid.map(|unsaid| unsaid.min(turn)),
@@ -673,6 +698,7 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
             began: began.map(str::to_owned),
             carried: one.get("carried") == Some(&json!(true)),
             done,
+            turned,
         };
         kept.insert(key.clone(), one);
     }
@@ -689,7 +715,10 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         return None;
     }
     let flag = |name: &str| done.get(name).and_then(Value::as_bool).unwrap_or(false);
+    let id = done.get("id").and_then(Value::as_str);
+    let known = done.get("known").and_then(Value::as_str);
     Some(Answered {
+        id: id.filter(|id| id.len() <= PLAIN_MOST).map(str::to_owned),
         key: key.to_owned(),
         of: of.to_owned(),
         raised: done.get("raised")?.as_u64()?,
@@ -697,13 +726,17 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         at: done.get("at")?.as_u64()?,
         owed: flag("owed"),
         rests: flag("rests"),
+        known: known
+            .filter(|known| names(known, NAME_MOST))
+            .map(str::to_owned),
+        borne: flag("borne"),
     })
 }
 
 /// Writes `text` to `path` for this account alone, through a file made
 /// anew beside it and a rename, so no reader sees half and nothing left
 /// under the name it writes by is written through.
-fn written(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn written(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }

@@ -103,7 +103,7 @@ export function createWorkerSends(local: Transport): WorkerSends {
 		over: (link) => ({
 			...local,
 			send(draft) {
-				const message = stamped(draft);
+				const message = stamped(draft, local.read);
 				// Held for as long as the link means to deliver it, so
 				// nothing here bounds it: the link's own queue holds it too.
 				sent.set(message.id, { message, taken: false });

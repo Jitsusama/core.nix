@@ -11,7 +11,7 @@ use crate::link::tally::Counted;
 use crate::link::{Arrivals, End, Frame, Here, asked_said, membership, refusal, send, starts};
 use crate::share::exchange::Places;
 use crate::store::Store;
-use crate::wire::Start;
+use crate::wire::{Request, Start};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io;
@@ -599,6 +599,9 @@ impl<S: Store> End<S> {
         asked: Option<crate::wire::ByAProgram>,
     ) {
         if let Some(asked) = asked {
+            if asked.starter.is_some() {
+                return self.starters_carry(ask, (quest, to), checked, asked);
+            }
             return self.carry_asked(ask, (quest, to), checked, asked);
         }
         let answering = self.answering.clone();
@@ -667,11 +670,14 @@ impl<S: Store> End<S> {
     /// Taken only from the machine kept as the one that made this
     /// one, over a link a key a hand pinned proved
     /// ([`Self::vouches_for_its_maker`]), with that test's window,
-    /// and never said with `checked`: no node both saw the person
-    /// ask and asks for a program, so one that says both is refused
-    /// whole, not carried as either. A sibling machine and any other worker
-    /// is refused the frame before this, as it is refused the person's
-    /// carry. Each refusal is answered before the node is asked anything.
+    /// or from a machine beside this one held to its name
+    /// ([`Self::beside_by_its_name`]), which the node takes only as
+    /// root's file here names it; and never said with `checked`: no
+    /// node both saw the person ask and asks for a program, so one
+    /// that says both is refused whole, not carried as either. Any
+    /// other worker is refused the frame before this. Each refusal
+    /// is answered before the node is asked anything. One that names
+    /// the starter of a lane never comes here ([`Self::starters_carry`]).
     fn carry_asked(
         &self,
         ask: u64,
@@ -681,7 +687,8 @@ impl<S: Store> End<S> {
     ) {
         let answering = self.answering.clone();
         let (here, other) = (&self.here, &self.other);
-        let refused = if !self.proven {
+        let beside = self.beside_by_its_name();
+        let refused = if !(self.proven || beside) {
             Some(format!(
                 "{here} carries a session only when asked over a link its key proved, which \
                  this one isn't"
@@ -691,11 +698,11 @@ impl<S: Store> End<S> {
                 "{other} said both that it saw the person ask and that a program of its own \
                  asks, so {here} carries none of {quest}'s sessions for it"
             ))
-        } else if !self.vouches_for_its_maker() {
+        } else if !(beside || self.vouches_for_its_maker()) {
             Some(format!(
-                "{here} carries a seat at a program's asking only for the machine that made \
-                 it, over a link a key a hand pinned proved, and it doesn't read {other} as \
-                 that over this link"
+                "{here} carries a session at a program's asking only for the machine that \
+                 made it or one beside it held to its name, and reads {other} as neither \
+                 over this link: ask on one of those"
             ))
         } else {
             None
@@ -716,9 +723,13 @@ impl<S: Store> End<S> {
                 return;
             }
         };
-        let outcome = ", for a program there, handed to its node as asked by the machine that \
-                       made it";
-        said!("{}", asked_said(other, here, &said, outcome));
+        let whose = if beside {
+            "a machine beside"
+        } else {
+            "the machine that made"
+        };
+        let outcome = format!(", for a program there, handed to its node as asked by {whose} it");
+        said!("{}", asked_said(other, here, &said, &outcome));
         let carry = crate::wire::CarryAsked {
             quest,
             to,
@@ -726,7 +737,7 @@ impl<S: Store> End<S> {
             asked,
         };
         tokio::spawn(async move {
-            let reply = starts::carry_asked(node, carry).await;
+            let reply = starts::carry_asked(node, Request::CarryAsked(carry)).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

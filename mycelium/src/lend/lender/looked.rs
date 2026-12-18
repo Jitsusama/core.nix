@@ -125,6 +125,7 @@ impl Looked {
                 lend,
                 key: Key(key),
                 feeds: Vec::new(),
+                would_feed: None,
             }),
             Err(refusal) => Handed::Keyless(refusal.why),
         })

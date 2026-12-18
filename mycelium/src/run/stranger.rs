@@ -7,7 +7,9 @@
 //! machine's strict fence declares for one, `runs_stranger`
 //! ([`crate::declared::launcher_stranger`]), which run it with
 //! nothing of the person's in reach; a machine that declares none
-//! refuses it.
+//! refuses it. It begins in a scratch its machine makes for it
+//! alone and removes as it ends, so nothing it writes is where a
+//! later run begins.
 //!
 //! A node from before the word reads past it on a run and would run
 //! the command as the person's own. So the word is read on the
@@ -77,6 +79,28 @@ pub fn declares_none(machine: &str) -> String {
         "{machine} runs no stranger's code: its strict fence declares no `runs_stranger`, \
          so nothing ran; ask it on a machine that declares one, and say the lack here as \
          a finding"
+    )
+}
+
+/// What `machine` refuses a stranger's run that names no commit
+/// with where it keeps no scratch to make one's own folder in: it
+/// begins in none another run begins in.
+#[must_use]
+pub fn no_scratch(machine: &str) -> String {
+    format!(
+        "{machine} keeps no scratch to begin a stranger's run in, so nothing ran; ask it \
+         on a machine that keeps one, and say the lack here as a finding"
+    )
+}
+
+/// What `machine` refuses a stranger's run that names no commit
+/// with where the scratch it keeps couldn't hold one's own folder:
+/// `why` it couldn't be made.
+#[must_use]
+pub fn unmade(machine: &str, why: &str) -> String {
+    format!(
+        "{machine} couldn't make a scratch to begin a stranger's run in, so nothing ran; \
+         ask it on another machine, and say the lack here as a finding: {why}"
     )
 }
 

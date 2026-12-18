@@ -99,11 +99,16 @@ let
 in
 onLinux {
   # The hypha backup's own tests, which run as it builds: a run commits the
-  # records, seals what's new as a bundle only its recipients open and
-  # pushes it, a piece a push where it is heavy and never while Joel is at
-  # the machine; a restore merges a chain into the stores, and refuses one
-  # that would write outside them; and it reads a dump and a chain the
-  # Python backup before it made.
+  # records, reading again only the hyphae whose files moved and scanning
+  # only what no scan has read, with the same records committed and held
+  # back as a run that read everything, a record gitleaks passed over held
+  # back unless it reads it at a second look, and one held back whose
+  # secret lies where gitleaks would cut a long file or on a line asking
+  # gitleaks to allow it; it seals what's new as a bundle
+  # only its recipients open and pushes it, a piece a push where it is
+  # heavy and never while Joel is at the machine; a restore merges a chain
+  # into the stores, and refuses one that would write outside them; and it
+  # reads a dump and a chain the Python backup before it made.
   quest-backup-keeps-a-chain-it-opens-again = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in the hypha backup, its tests included.

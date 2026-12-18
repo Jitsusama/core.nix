@@ -56,8 +56,14 @@ import { type FSWatcher, mkdirSync, watch } from "node:fs";
 import type { HolderSteers, WakingSteers } from "../internal/session/park.ts";
 import { isAddressShaped } from "./address.ts";
 import { attend } from "./attention.ts";
-import { asksEach, type Message, reaches } from "./message.ts";
+import {
+	asksEach,
+	BEARS_TYPED_LINE,
+	type Message,
+	reaches,
+} from "./message.ts";
 import type { Presence, Presences } from "./presence.ts";
+import { type QuietInboxes, quietInboxes } from "./quiet-inboxes.ts";
 import { inboxOf, inWrittenOrder, type Steer, waitingSteers } from "./steer.ts";
 import { type HeldBy, heldAfter } from "./steer-held.ts";
 import { isFromPerson, ORDERED_CARRY } from "./steer-who.ts";
@@ -205,6 +211,27 @@ export function wakes(
 }
 
 /**
+ * Whether a message could give any parked peer a turn, by what it says
+ * of itself: it asks or holds, answers another, or is a line the
+ * person typed. News that answers nothing {@link wakes} nobody,
+ * whoever is parked and whatever it names, so a landing is asked this
+ * before a marker or a presence is read for it: on 18 December each
+ * line landing in a repository's group had every session running
+ * beside 45 parked peers read each one's presence and then every
+ * presence on the machine, 4 processor seconds an hour a session.
+ */
+export function couldWake(
+	message: Pick<Message, "intent" | "re" | "bears">,
+): boolean {
+	return (
+		message.intent === "question" ||
+		message.intent === "hold" ||
+		message.re !== undefined ||
+		message.bears === BEARS_TYPED_LINE
+	);
+}
+
+/**
  * Whether a message that reaches the parked peer, as `listener`, would
  * give it a turn: `wakes` past its reach.
  */
@@ -255,8 +282,16 @@ function wakesOnceReached(
  * next start. A carry an orchestrator ordered or this machine's node
  * chose wakes it all the same, as does the machine's answer to a
  * secret ask.
+ *
+ * Words that ask no turn wake nothing, held or not: they are read
+ * with whatever the peer next does, and wait in its inbox for the
+ * start that something else brings (steer-no-turn.ts). A holder
+ * outside this package judges the raw file by {@link WAKING_STEERS},
+ * which says nothing of them, so one that knows no such words wakes
+ * its peer for them as for a talk.
  */
 export function steerWakes(steer: Steer, held = false): boolean {
+	if (steer.noTurn) return false;
 	// One turned down as it was taken wakes it too: a record read that
 	// timed out turns this machine's own node's live carry down here, and
 	// the take reads the record again; mycelium's holder, judging the raw
@@ -415,20 +450,25 @@ export function holderSteers(
  * holds a steer that wakes it ({@link steerWakes}) to wake it, the
  * steer's file named as why;
  * answers the sessions asked for. The steer stays where it is, for the
- * peer to take as it starts. Each inbox is read off the thread.
+ * peer to take as it starts. Each inbox is read off the thread, and
+ * only where it may hold a steer by what `inboxes` remembers, the
+ * session's own (quiet-inboxes.ts); given none, every inbox is read.
  */
 export async function wakeSteered(
 	everyone: readonly Presence[],
 	root: string,
 	isParked: (session: string) => boolean,
 	askWake: (session: string, why: string) => void,
+	inboxes: QuietInboxes = quietInboxes(root),
 ): Promise<string[]> {
 	const woken: string[] = [];
+	const look = inboxes.look();
 	for (const one of everyone) {
-		if (!saysParked(one) || !isParked(one.session)) continue;
-		const inboxes = await Promise.all(
-			one.addresses.map((address) => waitingSteers(inboxOf(root, address))),
-		);
+		// Inboxes known to hold nothing wake nobody, parked or not: asked
+		// first, by a stat at most, before its marker or any inbox is read.
+		if (!saysParked(one) || one.addresses.every(look.holdsNone)) continue;
+		if (!isParked(one.session)) continue;
+		const inboxes = await Promise.all(one.addresses.map(look.waiting));
 		const [waking] = wakingSteers(
 			inWrittenOrder(inboxes.flat()),
 			heldAsParked(one),
@@ -521,11 +561,12 @@ export function parkedAmong(
  * time, since a carried message can land long after it was sent.
  *
  * Every running peer judges every message that lands, so `everyone`
- * is asked for only where the message reaches one of `parked`, the
- * presences of the sessions a park marker names: reading every
- * presence is a stat of each and a parse of each one rewritten since,
- * and on 7 December that, for each landing, was the most an idle
- * session did. A peer this would wake has a marker, so none is missed.
+ * is asked for, to find the sender, only once the message would wake
+ * one of `parked`, the presences of the sessions a park marker names,
+ * that was not handed it: reading every presence is a stat of each and
+ * a parse of each one rewritten since, and on 7 December that, for
+ * each landing, was the most an idle session did. A peer this would
+ * wake has a marker, so none is missed.
  */
 export function wakeForCarriedIn(
 	message: Message,
@@ -536,20 +577,23 @@ export function wakeForCarriedIn(
 	askWake: (session: string, messageId: string) => void,
 	handed: (addresses: readonly string[]) => string | undefined,
 ): string[] {
-	const reached = parked.some(
-		(one) => saysParked(one) && reachesParked(message, listenerOf(one)),
-	);
-	if (!reached) return [];
-	const all = everyone();
-	const sender = all.find((one) => one.addresses.includes(message.from));
-	if (sender !== undefined && sender.machine === undefined) return [];
+	let here: boolean | undefined;
+	const sentFromHere = (): boolean => {
+		if (here === undefined) {
+			const sender = everyone().find((one) =>
+				one.addresses.includes(message.from),
+			);
+			here = sender !== undefined && sender.machine === undefined;
+		}
+		return here;
+	};
 	const unhanded = (one: Presence) => {
 		const last = handed(one.addresses);
 		return last === undefined || last < message.id;
 	};
-	return wakeParked(message, all, read, isParked, askWake, {
+	return wakeParked(message, parked, read, isParked, askWake, {
 		now: Date.now(),
-		still: unhanded,
+		still: (one) => unhanded(one) && !sentFromHere(),
 	});
 }
 

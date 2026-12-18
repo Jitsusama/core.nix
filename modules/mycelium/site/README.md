@@ -6,7 +6,7 @@ live from the machine's mycelium node through the local sites'
 which leaves this note behind.
 
 Every cell sits where its talk puts it: talk pulls two cells together and
-every cell pushes every other away. No group, quest, machine or hub is
+every cell pushes every other away. No group, hypha, machine or hub is
 drawn. It was redrawn so on 12 December 2026, to a drawing Joel said yes to
 that day, in the look he took for Code (the web-design skill's
 `interface.md`, The Look He Accepted).
@@ -35,6 +35,7 @@ that day, in the look he took for Code (the web-design skill's
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
 | `kept.ts`      | every place kept after: one that comes, one resized         |
 | `placing.ts`   | the laying run in slices, and the places the page keeps     |
+| `lent.ts`      | clear ground lent to a moment's cells that ended since      |
 | `view.ts`      | the whole map, or in on one cell, and where its outline is  |
 | `zoom.ts`      | how near the web is seen: a view moved and held in bounds   |
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
@@ -187,7 +188,8 @@ thing that has stopped.
   never what or where. It is drawn in the mark's own strong ink, told
   from the rings by its shape. A husk and a receptor have none. To a
   screen reader a cell says "landed 3 changes today"; opened, its facts
-  say how many and when the last landed.
+  say how many and when the last landed. The canvas says how many marks
+  wear a cap (`data-caps`), painted or not.
 - A bud, a short curved hypha out of a mark's lower right edge ending in
   a round tip past every ring it may wear, on each cell the map can see
   that began less than ten minutes before the reading (`buds.ts`), by
@@ -195,15 +197,20 @@ thing that has stopped.
   of reach. It is drawn in the mark's strong ink, told from a tie by its
   curl and its round end, and the page draws again as the first falls.
   To a screen reader a cell says "just made"; opened, where no line
-  names its maker and when, its facts say how long ago it was made.
+  names its maker and when, its facts say how long ago it was made. The
+  canvas says how many marks wear a bud (`data-buds`), painted or not.
 - Two small ember chevrons on each tie into a living cell overloaded
   (`strains.ts`), pointing at it, from each cell that sent it something
   this hour, as the ties' `hour` counts tell it: sixty or more from five
   cells or more, no sender counted past twelve, and four times the
   median other living cell, harness/lib/mesh/strain.ts's bar. They are
   painted on the canvas over the lines, 16 and 20 px past the cell's
-  edge, clear of a question's ring; none where the two marks crowd. They
-  step back with their line while another cell is open. A husk has
+  edge, clear of a question's ring; none where the two marks crowd. Round
+  one cell the busiest senders' stand first, lit before stepped back, and
+  a tie's whose chevrons would stand within three arms of one already
+  there has none, so hundreds of senders read as many chevrons, never as
+  one ember band. They step back with their line while another cell is
+  open. A husk has
   none. To a screen reader, and opened, a cell says "overloaded by 75
   messages from 5 cells this hour". The canvas says how many chevrons
   it drew (`data-barbs`).
@@ -697,12 +704,12 @@ room scrolls inside itself.
 
 What a cell is for, and its plans, are its forage's (the node's `forage`
 kind, read in `forage.ts`), which the node serves only for the cells of
-the machine at hand that work on a quest, so a cell of another machine, or
-one on no quest, says neither and leaves no room for them. They came here
+the machine at hand that work on a hypha, so a cell of another machine, or
+one on no hypha, says neither and leaves no room for them. They came here
 on 12 December 2026 from a page of their own at `/forage/`, which went.
 
-- Its purpose is the first sentence of its quest's Summary, after its
-  ways out. A quest may write a paragraph there, so the page cuts it at two
+- Its purpose is the first sentence of its hypha's Summary, after its
+  ways out. A hypha may write a paragraph there, so the page cuts it at two
   lines, as `mycelium forage` cuts it in a terminal; its whole text stays
   in the page, up to the node's own 280 characters.
 - Each document it keeps is a row, plans first, then research, briefs and
@@ -714,7 +721,7 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   strip draws twenty bars at the most: a plan of more draws twenty, filled
   in its share, with one ticked step still a bar and one left still a gap.
   Past seven documents, six are rows and the rest are counted.
-- Both are its quest's own words, a stranger's: written as text, never as
+- Both are its hypha's own words, a stranger's: written as text, never as
   markup, and marked `data-said-by`, so the page's checks read them as
   quoted and not as its own; the purpose is a `blockquote`, since a
   paragraph of the page's own standing there would be the page explaining
@@ -837,15 +844,48 @@ from no log of the page's (`past.ts`, `talked.ts`):
 
 Nothing moves as the day is played. A moment's web is drawn on the
 places the web keeps now (`placing.ts`): a cell that has ended since
-is lent a place beside them, settled once among the cells of the whole
-day, and the web's own places stand as they were when it is now again.
-A day's ended cells are several hundred and settling them all costs
-about a second, so past a handful they are settled in slices between
-frames, as the first laying is, and drawn once the last has its place;
-a place once lent is lent again as it was while the window stands, so
-only the first step back pays. A step then costs what a reading does.
-An earlier moment is drawn of the reading as it stood when he left now,
-so no reading that arrives meanwhile moves anything under it either.
+is lent a place beside them, once, and the web's own places stand as
+they were when it is now again. An earlier moment is drawn of the
+reading as it stood when he left now, so no reading that arrives
+meanwhile moves anything under it either.
+
+An earlier moment reads as calmly as now, though a busy day ends more
+cells than live (`lent.ts`). On 18 December 2026 his realm held 484
+living cells and 824 that had ended since and talked that day, 116 to
+146 of them at any moment, most of which had talked with the few cells
+most talk passes through. The web as it stands now has left no room
+there. Settled by the middle of who each talked with, as a cell that
+comes now is, they lay over the marks in the web's middle and over each
+other: six hours back 162 of 530 marks overlapped another, where now
+none does. So each is lent the clear ground nearest that middle, on
+rings walked outward from it:
+
+- **Clear of every mark the web holds now,** by twice the gap the
+  marks laid out part by (8 px at a desk), so what is lent reads as the
+  web's open edge and not as more of its packed middle. On that day the
+  marks of a moment three, six and eight hours back stood as far from
+  their nearest as now's do, 9.7 to 10.6 px at the median for now's 9.3,
+  with none overlapping, and the web's middle held as many marks as now.
+- **Clear of every other lent a place that stood while it did.** A cell
+  ended since stood from its first talk of the day to its last
+  (`past.ts`'s `endedOf`), and two that never stood at one moment are
+  never drawn together, so the ground about a busy cell is lent again
+  and again through the day rather than once, and a cell of the morning
+  stands as near who it talked with as one of the evening.
+- **A maker that has ended** is a husk the web holds now, drawn at
+  every moment: it stands throughout, whenever it last talked.
+- **One that talked with no mark placed** rests in open ground, as a
+  mark that talks with no one does; those that talked with a mark placed
+  are lent their places first, so most have one to stand by.
+
+Lending the day's 796 marks costs about a tenth of a second, where
+settling them had cost five, so past a handful they are lent in slices
+between frames, as the first laying is, and drawn once the last has its
+place; a place once lent is lent again as it was while the window
+stands, so only the first step back pays. A step then costs what a
+reading does. What is still wrong: a cell ended since that talks again,
+in spans read after its place was lent, keeps that place though it may
+now have stood while another lent the same ground did.
 
 The day is read from the node once, as the scale is first moved, by one
 ask over the sites' server that nothing holds after (`once.ts`), and
@@ -854,10 +894,15 @@ says "Reading the day from the node." until it answers, and where the
 node tells no day's talk, as an older one doesn't, why the day can't be
 played, the map left at now.
 
-A cell is opened, and acted on, at now alone: at an earlier moment
-Return or a press on a mark takes the keys to it and the foot says so,
-and playing the day with a cell open steps out of it first. The outline
-is of now: turning to it comes back first.
+A cell opens at an earlier moment as it does at now, by Return or a
+press on its mark, and says how it stood then: its ties, the questions
+it waited on and was waited on by, and its age, each of the moment
+drawn (`opened.ts` reads the moment's web). It offers no act, since
+what a cell is asked to do it does now: a reading of then says it is
+one (`past.ts`), and Talk, a pick and every steer wait for now. Playing
+the day with a cell open keeps it open, saying each moment in turn,
+until a moment it wasn't there shuts it. The outline is of now: turning
+to it comes back first.
 
 ## The Outline
 

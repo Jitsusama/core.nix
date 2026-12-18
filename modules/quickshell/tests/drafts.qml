@@ -66,6 +66,26 @@ QtObject {
         Expect.expect("nothing settled is the same state, so nothing is written",
             Drafts.settled(sending, {}) === sending, "a new state for nothing settled");
 
+        // Words that went nowhere are laid back as typed, caret and all, and wait
+        // on no talk: left waiting, they stood as sent for a week, since no talk
+        // would ever say they were delivered.
+        const typedAs = { text: "what's on screen ", caret: 4 };
+        const laid = Drafts.gaveBack(sending, "8GYNJ6", typedAs, now);
+        Expect.same("words laid back open as they were typed, their caret where it was",
+            [Drafts.kept(laid, "8GYNJ6", now), laid.sending],
+            [{ text: "what's on screen ", caret: 4 }, {}]);
+        const twice = Drafts.sent(Drafts.sent(none, "8GYNJ6", "first", now), "8GYNJ6",
+            "second", now);
+        Expect.same("only the words laid back stop waiting, those sent before them wait on",
+            Drafts.gaveBack(twice, "8GYNJ6", { text: "second", caret: 6 }, now)
+                .sending["8GYNJ6"].map(one => one.text), ["first"]);
+        Expect.same("words laid back that were never waiting are kept as typed all the same",
+            Drafts.kept(Drafts.gaveBack(none, "P9R1KI", { text: "hold", caret: 2 }, now),
+                "P9R1KI", now), { text: "hold", caret: 2 });
+        Expect.same("they outlive a shell starting again",
+            Drafts.kept(Drafts.read(JSON.stringify(laid), now + day), "8GYNJ6", now + day),
+            { text: "what's on screen ", caret: 4 });
+
         // As written and read again by a shell starting.
         const back = Drafts.read(
             JSON.stringify(Drafts.typed(sending, "8GYNJ6", { text: "and", caret: 3 }, now)),
@@ -79,5 +99,17 @@ QtObject {
         Expect.same("a file not written here gives nothing back",
             Drafts.read("not json", now), Drafts.empty());
         Expect.same("nor does none at all", Drafts.read("", now), Drafts.empty());
+        // What read leaves out for its age is named, so words kept there that went with
+        // it are said (Drafts.qml), never dropped in silence.
+        const aging = JSON.stringify({ drafts: {
+            old: { text: "a", caret: 0, at: now - 7 * day },
+            older: { text: "b", caret: 0, at: now - 9 * day },
+            fresh: { text: "c", caret: 0, at: now - 7 * day + 1 },
+            undated: { text: "d", caret: 0 },
+            wordless: { caret: 0, at: now - 9 * day } }, sending: {} });
+        Expect.same("the drafts a week old or older are named, which read leaves out",
+            [Drafts.agedOut(aging, now), Object.keys(Drafts.read(aging, now).drafts),
+                Drafts.agedOut("not json", now), Drafts.agedOut("", now)],
+            [["old", "older", "undated"], ["fresh"], [], []]);
     }
 }

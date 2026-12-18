@@ -11,6 +11,9 @@ use super::{Client, alone_with, presence, worker_within};
 use crate::node::tests::P4242;
 use crate::store::memory::Memory;
 
+mod first;
+pub(super) mod launched;
+
 // Round 000055 (F1, F7): a lane's own presence never says heldAs, which
 // only a link stamps on another machine's, and the worker sets its wake
 // to its hold's. Read as a real one is, its own record is whole, and

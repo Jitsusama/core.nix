@@ -3,15 +3,16 @@
 //! lend asked of this machine, and why an end is asked none.
 
 use crate::lend::lender::Lender;
-use crate::lend::{BACKLOG, Hands, Lend, Lent, lender};
-use crate::link::End;
+use crate::lend::{BACKLOG, Fed, Hands, Lend, Lent, lender};
 use crate::link::membership::Hello;
 use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::Starting;
+use crate::link::{End, hands};
 use crate::store::Store;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
@@ -40,6 +41,72 @@ pub(in crate::link) fn handing_through<'a>(
     match lending {
         Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),
         _ => None,
+    }
+}
+
+/// Passes on to `machine`, a machine beside this one, through `saying`
+/// to the link's loop, what `hand` passes on to a machine beside it
+/// ([`Lender::passes_on`]): as the link comes up, at the look that
+/// finds it changed, and again every `every` while it stands, looking
+/// every `looked`. Nothing is said while it passes nothing on, since
+/// only the lender's own hand ends a token; the log says the feeds'
+/// names as they change, never a token.
+pub(in crate::link) async fn passes_on(
+    hand: Arc<Lender>,
+    machine: String,
+    saying: mpsc::UnboundedSender<RunSaid>,
+    (looked, every): (Duration, Duration),
+) {
+    let mut looking = tokio::time::interval(looked);
+    let mut said: Option<(Vec<Fed>, tokio::time::Instant)> = None;
+    loop {
+        looking.tick().await;
+        let feeds = hand.passes_on(&machine, jiff::Timestamp::now().as_second());
+        let stands =
+            |(last, at): &(Vec<Fed>, tokio::time::Instant)| *last == feeds && at.elapsed() < every;
+        if feeds.is_empty() || said.as_ref().is_some_and(stands) {
+            continue;
+        }
+        let names = |fed: &[Fed]| fed.iter().map(|one| one.name.clone()).collect::<Vec<_>>();
+        if said
+            .as_ref()
+            .is_none_or(|(last, _)| names(last) != names(&feeds))
+        {
+            said!(
+                "mycelium: passed on to {machine}, a machine beside this one, what {} fed this \
+                 one: {}",
+                hand.from(),
+                names(&feeds).join(" and ")
+            );
+        }
+        if saying
+            .send(RunSaid::Hands(Hands::passed_on(feeds.clone())))
+            .is_err()
+        {
+            return;
+        }
+        said = Some((feeds, tokio::time::Instant::now()));
+    }
+}
+
+impl<S: Store> End<S> {
+    /// What this end hands the other for as long as the link stands:
+    /// its lend, where it lends through a lender to an end that takes
+    /// hands, and the tokens this machine was fed, where the other end
+    /// is a machine beside it that something proved as the link opened
+    /// and the node that keeps this end holds what it was handed
+    /// ([`hands::Handing::start_paced`]). An end SSH started apart
+    /// holds none, and passes nothing on.
+    pub(in crate::link) fn handings(&self) -> [Option<hands::Handing>; 2] {
+        let start = |lender: &Arc<Lender>, booked: bool, feeding: bool| {
+            let named = (self.other.clone(), booked);
+            hands::Handing::start(Arc::clone(lender), named, self.runs.saying.clone(), feeding)
+        };
+        let handing = handing_through(&self.lender, &self.said)
+            .map(|(lender, name_booked)| start(lender, name_booked, self.worker));
+        let beside = self.said.hands && self.hears_a_proven_sibling();
+        let passing = (self.hand.as_ref().filter(|_| beside)).map(|hand| start(hand, false, false));
+        [handing, passing]
     }
 }
 
@@ -84,7 +151,7 @@ fn lent_by_node(node: PathBuf, (here, from): (String, String), lend: Lend) -> mp
         let asked = async {
             let stream = tokio::net::UnixStream::connect(&node).await;
             let (reading, mut writing) = stream.map_err(unasked)?.into_split();
-            let asking = crate::wire::Request::LendBeside { from, lend };
+            let asking = crate::wire::Request::LendBeside(crate::wire::LendBeside { from, lend });
             let mut line = serde_json::to_string(&asking).map_err(|error| error.to_string())?;
             line.push('\n');
             writing.write_all(line.as_bytes()).await.map_err(unasked)?;
@@ -170,9 +237,14 @@ impl<S: Store> End<S> {
     /// sessions from, for this machine's node. A lend carries a key, so
     /// it is taken only from a machine its key proved, never one whose
     /// hello merely names the machine this one borrows from, and only
-    /// where a node here takes it; the log says which it was not.
+    /// where a node here takes it; the log says which it was not. What a
+    /// machine beside this one passed on carries no key, and is taken from
+    /// one a pinned key or a line of this node's SSH file proved
+    /// ([`Self::hears_a_proven_sibling`]): the mark that says so is this
+    /// end's own judgement, taken off what any other end hands.
     pub(in crate::link) fn take_hands(&self, handed: Hands) {
-        if !self.proven {
+        let handed = handed.marked_passed_on(self.hears_a_proven_sibling());
+        if !self.proven && !handed.is_passed_on() {
             said!(
                 "mycelium: {} handed this machine a lend over a link its key didn't prove, \
                  which is dropped",

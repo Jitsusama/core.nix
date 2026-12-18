@@ -7,12 +7,17 @@
 //! bytes and that sum: so no machine drops a file here that a carry
 //! didn't say first, by the share. A file an act handed its asker is
 //! no carry's, and is taken only where a session of the scratch
-//! wrote that it awaits it ([`super::awaited`]). It reads the disk
-//! before it takes a byte, stages what comes beside where the part
-//! is to lie, a chunk at a time and only once the chunk's sum holds,
-//! and hashes the part whole from the disk before it moves it in.
-//! Whatever ends the stream, what is staged stays, and the next
-//! stream goes on from there.
+//! wrote that it awaits it ([`super::awaited`]); a part of a pass
+//! ahead is no carry's yet, and is taken only where the ahead file
+//! held from that machine names it ([`super::ahead`]). It reads the
+//! disk before it takes a byte, stages what comes beside where the
+//! part is to lie, a chunk at a time and only once the chunk's sum
+//! holds, and hashes the part whole from the disk before it moves it
+//! in. Whatever ends the stream, what is staged stays, and the next
+//! stream goes on from there. As a part comes to lie whole, and
+//! every other its session's done file names lies whole beside it,
+//! its ground is told ([`Ground::whole_landed`]): a session at rest
+//! has no turn of its own to lay them by.
 //!
 //! The same landing is the dialling end's where it fetched
 //! ([`super::fetching`]): the end it reached says the sender's lines
@@ -28,13 +33,13 @@ use serde::de::DeserializeOwned;
 use sha2::Digest as _;
 use tokio::io::{AsyncBufRead, AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader};
 
-use super::done::parts_said;
+use super::done::{Named, parts_said};
 use super::ground::{Folder, Ground, Lock, Unopened, locked};
 use super::lines::{
-    self, Answered, Chunk, Landed, Part, Said, Sent, hex, is_name, names_a_part, sum_of,
+    self, AHEAD, Answered, Chunk, Landed, Part, Said, Sent, hex, is_name, names_a_part, sum_of,
 };
 use super::refusals::{self, hundredths};
-use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST, awaited};
+use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST, ahead, awaited, whole};
 use crate::carry::through::short_host;
 
 /// The folder of a quest's scratch its parts lie in, outside the
@@ -128,6 +133,9 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
     mut told: impl FnMut(Option<&str>, &Answered),
 ) -> io::Result<Closed> {
     let mut laying: Option<Laying> = None;
+    // The hypha and the session of the part last named: a chunk
+    // follows its part.
+    let mut of = None;
     let mut chunk = Vec::new();
     let no_line = || Answered::Refused(refusals::no_line(ground.here()));
     loop {
@@ -151,6 +159,7 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
             (Said::Refused(why), _) => return Ok(Closed::GivenUp(why)),
             (Said::Part(part), _) => {
                 let file = part.file.clone();
+                of = Some((part.quest.clone(), part.session.clone()));
                 let answer = match Laying::of(ground, from, part) {
                     Ok(Begun::Laid(landed)) => Answered::Landed(landed),
                     Ok(Begun::Staged(begun)) => begun.answered(ground, from, &mut laying),
@@ -187,7 +196,16 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
             }
         };
         told(file.as_deref(), &answer);
-        lines::write(writing, &answer).await?;
+        let written = lines::write(writing, &answer).await;
+        // Told whether or not the answer reached the end that sent:
+        // the part lies whole either way, and a stream that ended
+        // here finds it laid at its next dial and tells again.
+        if let (Answered::Landed(_), Some((quest, session))) = (&answer, &of)
+            && whole::landed(ground.scratch(), quest, from, session).is_some()
+        {
+            ground.whole_landed(quest, session, from);
+        }
+        written?;
         if let Answered::Refused(why) = answer {
             return Ok(Closed::Refused(why));
         }
@@ -288,12 +306,13 @@ struct Laying {
 impl Laying {
     /// Begins laying `part`, which `from` sent, on `ground`'s machine,
     /// or says in a refusal's words why it isn't: no done file held
-    /// names it so, or no session awaits it where an act handed it
-    /// ([`told`]), its bulk folder is no real folder owned as
-    /// expected, or the disk would be too full.
+    /// names it so, no ahead file where it is a pass ahead's, or no
+    /// session awaits it where an act handed it ([`told`]), its bulk
+    /// folder is no real folder owned as expected, or the disk would
+    /// be too full.
     fn of(ground: &impl Ground, from: &str, part: Part) -> Result<Begun, String> {
         let here = ground.here();
-        let unnamed = || refusals::no_done_file(here, from, &part.file);
+        let unnamed = || unnamed(here, from, &part);
         if !part.shaped() {
             return Err(unnamed());
         }
@@ -307,7 +326,7 @@ impl Laying {
             return Ok(Begun::Laid(landed));
         }
         let partial = format!("{}{PARTIAL}", part.file);
-        let held = held_of(&folder, &part.session).map_err(unwritten)?;
+        let held = held_of(&folder, &part).map_err(unwritten)?;
         let unopened = |unopened: Unopened| match unopened {
             Unopened::Link => refusals::a_link(here, &part.quest),
             Unopened::Failed(error) => unwritten(error),
@@ -435,11 +454,19 @@ impl Laying {
 /// a done file names a session's parts ([`named_by_a_done_file`]),
 /// or, for a file an act handed, its own bytes where a session of
 /// the scratch wrote that it awaits it and takes that many
-/// ([`awaited::most`]); else the words it is refused in.
+/// ([`awaited::most`]); else the words it is refused in. A part of
+/// a pass ahead is told by its session's ahead file, where that
+/// stands at the part's pass ([`ahead::parts_of`]), and by no done
+/// file.
 fn told(here: &str, quest: &Folder, from: &str, part: &Part) -> Result<u64, String> {
     if !part.handed() {
-        let unnamed = || refusals::no_done_file(here, from, &part.file);
-        return named_by_a_done_file(quest, from, part).ok_or_else(unnamed);
+        let said = match part.ahead() {
+            Some(pass) => ahead::parts_of(quest, from, &part.session, pass),
+            None => parts_said(quest, from, &part.session),
+        };
+        return said
+            .and_then(|said| among(&said, part))
+            .ok_or_else(|| unnamed(here, from, part));
     }
     match awaited::most(quest, from, &part.session) {
         None => Err(refusals::not_awaited(here, from, &part.file)),
@@ -450,14 +477,25 @@ fn told(here: &str, quest: &Folder, from: &str, part: &Part) -> Result<u64, Stri
     }
 }
 
-/// The bytes of the largest part the done file of `part`'s session
-/// names, in the handover of `from` under the scratch `quest`, where
-/// that done file is held here, is its session's own, and names
+/// What `here` says of `part`, which `from` sent, where no file it
+/// holds from there names it so: the done file of its session, or
+/// the ahead file where it is a pass ahead's.
+fn unnamed(here: &str, from: &str, part: &Part) -> String {
+    if part.ahead().is_some() {
+        refusals::no_ahead_file(here, from, &part.file)
+    } else {
+        refusals::no_done_file(here, from, &part.file)
+    }
+}
+
+/// The bytes of the largest of the parts `said`, those the done file
+/// of `part`'s session names or, of a pass ahead, its ahead file,
+/// as held here from the machine that sent it: where they name
 /// `part`'s file with its bytes and its sum among parts whose bytes
 /// add to the sum `part` says; none where any of that fails.
-fn named_by_a_done_file(quest: &Folder, from: &str, part: &Part) -> Option<u64> {
+fn among(said: &[Named], part: &Part) -> Option<u64> {
     let (mut sum, mut largest, mut named) = (0u64, 0u64, false);
-    for one in parts_said(quest, from, &part.session)? {
+    for one in said {
         sum = sum.checked_add(one.bytes)?;
         largest = largest.max(one.bytes);
         named |= one.file == part.file && one.bytes == part.bytes && one.sha256 == part.sha256;
@@ -515,11 +553,17 @@ fn laid(folder: &Folder, part: &Part) -> io::Result<Option<Landed>> {
     Ok(None)
 }
 
-/// Whether `folder` holds anything of `session`'s parts yet, staged
-/// or laid: a session whose first part came before is judged by each
-/// part's line of the disk alone.
-fn held_of(folder: &Folder, session: &str) -> io::Result<bool> {
-    let parts = format!("{session}.scratch.");
+/// Whether `folder` holds anything yet, staged or laid, of the
+/// parts `part` is one of: its session's, or of a pass ahead that
+/// pass's alone, since each pass is bytes the disk holds beside the
+/// pass before. A session whose first part came before is judged by
+/// each part's line of the disk alone.
+fn held_of(folder: &Folder, part: &Part) -> io::Result<bool> {
+    let session = &part.session;
+    let parts = match part.ahead() {
+        Some(pass) => format!("{session}{AHEAD}{pass}."),
+        None => format!("{session}.scratch."),
+    };
     let names = folder.names()?;
     Ok(names.iter().any(|name| {
         name.starts_with(&parts)

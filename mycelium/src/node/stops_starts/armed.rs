@@ -28,6 +28,32 @@
 //! read at each look and kept by none, so taking it away, or a
 //! name out of it, ends the node's acts at the next look with no
 //! restart; and so does taking away the word it looks by.
+//!
+//! One line of it names no machine: [`LISTS`] and a count, `lists
+//! MOST`, one word of digits, [`NAMED_MOST`] at the most. It arms
+//! the node to start machines for what the realm's placers' lists
+//! lack ([`super::listing`]), MOST of them standing started so at
+//! a time. A start costs money, so no line is no such start: the
+//! node's readings then take no list ([`read_by`]) and it starts
+//! as it did before any machine said one, which its log is told
+//! once ([`Arming::lists`]). `lists` alone, or with a place and an
+//! asker, is a machine's line as any other. A node built before
+//! the line was read takes it as a machine's line that could be
+//! none, and so the whole file as not taken.
+//!
+//! Another names no machine either: [`MARK`], a word, a count and
+//! an asker, `mark WORD MOST ASKER`. It arms the node to start, at
+//! need, stopped machines that bear the mark WORD by its
+//! provider's word, none of which the file need name
+//! ([`super::marked`]): MOST of them standing started at a time,
+//! and each asked of the provider for ASKER, as a machine's line
+//! says whom it was made for. WORD is what any provider's label
+//! can hold, [`MARK_LONGEST`] at the most of `a` to `z`, `0` to
+//! `9` and `-`. It starts and never stops: a machine that bears
+//! the mark is stopped by its own line here or by its own node.
+//! `mark` alone, or with a place and an asker, is a machine's
+//! line, and a node from before the line takes a file holding it
+//! as not taken.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -54,6 +80,18 @@ const ARMED_HOLDS: u64 = 1 << 16;
 /// How many machines it names at most.
 pub(super) const NAMED_MOST: usize = 512;
 
+/// The word that opens the line arming starts for what the placers'
+/// lists lack: `lists MOST`, how many machines may stand started so
+/// at a time, [`NAMED_MOST`] at the most.
+pub(super) const LISTS: &str = "lists";
+
+/// The word that opens the line arming starts of the machines that
+/// bear a mark: `mark WORD MOST ASKER`.
+pub(super) const MARK: &str = "mark";
+
+/// How many bytes a mark's word holds at most.
+pub(super) const MARK_LONGEST: usize = 32;
+
 /// How many machines a line of the log names at most; the rest are
 /// counted.
 const SAID_MOST: usize = 8;
@@ -79,6 +117,30 @@ pub(super) struct Outside {
 /// says of one its book doesn't hold.
 pub(super) type May = BTreeMap<String, Option<Outside>>;
 
+/// What the file's line [`MARK`] says: which machines the node may
+/// start that the file doesn't name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Mark {
+    /// The word the machines bear, as their provider says it.
+    pub(super) word: String,
+    /// How many of them may stand started at a time.
+    pub(super) most: usize,
+    /// Whom the provider is told asks, of the list and of each
+    /// start.
+    pub(super) asker: String,
+}
+
+/// What the file lets a node start beside the machines it names.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(super) struct Lets {
+    /// How many machines may stand started for what the placers'
+    /// lists lack, none where no line says.
+    pub(super) lists: Option<usize>,
+    /// The mark whose machines it may start, none where no line
+    /// says.
+    pub(super) mark: Option<Mark>,
+}
+
 /// What the arming file says at a look.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Armed {
@@ -98,6 +160,12 @@ pub(super) struct Arming {
     /// What it was told: the names it may stop, or why it may stop
     /// none; nothing while no file was there and nothing was said.
     told: Option<Result<May, String>>,
+    /// What it was last told of starts for the placers' lists: how
+    /// many root's file lets stand, or that it arms none; nothing
+    /// until an armed look said either.
+    lists: Option<String>,
+    /// What it was last told of starts by a mark, as of the lists.
+    mark: Option<String>,
 }
 
 impl Arming {
@@ -141,22 +209,157 @@ impl Arming {
         self.told = now;
         (may, Some(said))
     }
+
+    /// Reads the arming file at a look and takes it, telling the
+    /// node's log what differs from the look before: answering the
+    /// machines the node may stop, none where it isn't armed, and
+    /// what the file lets it start beside them, of which the log
+    /// is told only while it is armed. The look's loop is a long
+    /// file, so the reading and its telling are kept here, beside
+    /// what they read.
+    pub(super) async fn reads(&mut self) -> (Option<May>, Lets) {
+        let (read, lets) = read().await;
+        let (may, said) = self.take(read);
+        let of_lets = may.as_ref().map(|_| self.lets(&lets));
+        for said in said.into_iter().chain(of_lets.into_iter().flatten()) {
+            said!("{said}");
+        }
+        (may, lets)
+    }
 }
 
-/// What the file at `file` says, taken only as root's.
+impl Arming {
+    /// Takes how many machines root's file lets stand started for
+    /// what the placers' lists lack at an armed look, `most`, none
+    /// where no line of it says: answering what the node's log is
+    /// told where that differs from the look before.
+    pub(super) fn lists(&mut self, most: Option<usize>) -> Option<String> {
+        let said = most.map_or_else(
+            || {
+                format!(
+                    "starts no machine for what the placers' lists lack: the file at \
+                     {ARMED_AT} has no line `{LISTS}` saying how many may stand started so"
+                )
+            },
+            |most| {
+                format!(
+                    "starts machines for what the placers' lists lack: root armed it to, \
+                     by the file at {ARMED_AT}, with {most} at the most standing started so"
+                )
+            },
+        );
+        if self.lists.as_ref() == Some(&said) {
+            return None;
+        }
+        self.lists = Some(said.clone());
+        Some(said)
+    }
+
+    /// Takes what root's file lets the node start beside the
+    /// machines it names at an armed look, `lets`: answering what
+    /// the node's log is told of the lists and of a mark, each
+    /// where it differs from the look before.
+    pub(super) fn lets(&mut self, lets: &Lets) -> Vec<String> {
+        let of_lists = self.lists(lets.lists);
+        let of_mark = self.mark(lets.mark.as_ref());
+        of_lists.into_iter().chain(of_mark).collect()
+    }
+
+    /// Takes the mark root's file arms starts by at an armed look,
+    /// `mark`, none where no line of it says: answering what the
+    /// node's log is told where that differs from the look before.
+    pub(super) fn mark(&mut self, mark: Option<&Mark>) -> Option<String> {
+        let said = mark.map_or_else(
+            || {
+                format!(
+                    "starts no machine by a mark: the file at {ARMED_AT} has no line \
+                     `{MARK}` saying which mark, how many may stand started by it and for whom"
+                )
+            },
+            |Mark { word, most, asker }| {
+                format!(
+                    "starts stopped machines that bear the mark {word}: root armed it to, \
+                     by the file at {ARMED_AT}, with {most} at the most standing started \
+                     so, each asked of its provider for {asker}"
+                )
+            },
+        );
+        if self.mark.as_ref() == Some(&said) {
+            return None;
+        }
+        self.mark = Some(said.clone());
+        Some(said)
+    }
+}
+
+/// What the file at [`ARMED_AT`] says at a look, taken only as
+/// root's: the machines the node may stop, and what it lets the
+/// node start beside them.
+async fn read() -> (Armed, Lets) {
+    let read = tokio::task::spawn_blocking(|| said_as(Path::new(ARMED_AT), ROOT));
+    let unread = |error: tokio::task::JoinError| {
+        let why = Armed::Untaken(error.to_string());
+        (why, Lets::default())
+    };
+    read.await.unwrap_or_else(unread)
+}
+
+/// What the file at `file` says, taken only where the user `owner`
+/// owns it and its folder, root but for a test, which can lay
+/// nothing as root: the machines the node may stop, and what it
+/// lets the node start beside them, nothing where no line of it
+/// says or it isn't taken.
+pub(super) fn said_as(file: &Path, owner: u32) -> (Armed, Lets) {
+    let said = match text_of(file, owner) {
+        Ok(None) => return (Armed::Off, Lets::default()),
+        Ok(Some(text)) => named(&text),
+        Err(why) => Err(why),
+    };
+    match said {
+        Ok((names, lets)) => (Armed::On(names), lets),
+        Err(why) => (Armed::Untaken(why), Lets::default()),
+    }
+}
+
+/// What the file at `file` says of machines and of the lists, as
+/// the cases ask it.
+#[cfg(test)]
+pub(super) fn taken_as(file: &Path, owner: u32) -> (Armed, Option<usize>) {
+    let (armed, lets) = said_as(file, owner);
+    (armed, lets.lists)
+}
+
+/// `machines` as the readings of a node take them that root's file
+/// lets start `lists` machines for the placers' lists: where it
+/// lets none, no line of it saying, each without the list it says
+/// ([`crate::facts::RunsListed`]), so no reading asks at once for
+/// what a list lacks and the node starts as it did before any
+/// machine said one. What a look passes is read before this, and
+/// keeps each machine a list names whatever the file says.
+pub(super) fn read_by(
+    mut machines: Vec<crate::facts::Machine>,
+    lists: Option<usize>,
+) -> Vec<crate::facts::Machine> {
+    if lists.is_none() {
+        for one in &mut machines {
+            one.runs_listed = None;
+        }
+    }
+    machines
+}
+
+/// What the file at `file` says of machines, taken only as root's,
+/// as the cases ask it.
+#[cfg(test)]
 pub(super) fn armed(file: &Path) -> Armed {
     armed_as(file, ROOT)
 }
 
-/// What the file at `file` says, taken only where the user `owner`
-/// owns it and its folder: root, but for a test, which can lay
-/// nothing as root.
+/// What the file at `file` says of machines, taken only where the
+/// user `owner` owns it and its folder, as the cases ask it.
+#[cfg(test)]
 pub(super) fn armed_as(file: &Path, owner: u32) -> Armed {
-    match text_of(file, owner) {
-        Ok(None) => Armed::Off,
-        Ok(Some(text)) => named(&text).map_or_else(Armed::Untaken, Armed::On),
-        Err(why) => Armed::Untaken(why),
-    }
+    taken_as(file, owner).0
 }
 
 /// The text of `file` where `owner` owns it and its folder and no
@@ -223,7 +426,7 @@ pub(super) fn text_of(file: &Path, owner: u32) -> Result<Option<String>, String>
 /// and `.`, `_`, `:`, `/`, `@`, `-`, opening with none of the last,
 /// which a program reads as a flag, and [`PLACE_LONGEST`] bytes at
 /// the most.
-fn a_place(place: &str) -> bool {
+pub(super) fn a_place(place: &str) -> bool {
     let plain = |letter: char| letter.is_ascii_alphanumeric() || "._:/@-".contains(letter);
     !place.is_empty()
         && place.len() <= PLACE_LONGEST
@@ -262,22 +465,94 @@ fn outside(said: &str) -> Result<Outside, String> {
     })
 }
 
-/// The machines `text` names, or why it isn't taken: [`ARMED`] on
+/// How many machines a line whose first word is [`LISTS`] lets
+/// stand started for the placers' lists, `said` being its words
+/// after that one: none where they aren't one word of digits, and
+/// the line is then a machine's as any other.
+fn lists_most(said: &str) -> Option<Result<usize, String>> {
+    if said.is_empty() || !said.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let most = said.parse::<usize>().ok();
+    Some(most.filter(|most| *most <= NAMED_MOST).ok_or_else(|| {
+        format!("its line `{LISTS}` lets more than {NAMED_MOST} machines stand started")
+    }))
+}
+
+/// What a line whose first word is [`MARK`] says of a mark, `said`
+/// being its words after that one: none where they aren't three
+/// words with one blank between, and the line is then a machine's
+/// as any other. The three are the mark's word, [`MARK_LONGEST`]
+/// at the most of `a` to `z`, `0` to `9` and `-`; how many machines
+/// may stand started by it, [`NAMED_MOST`] at the most; and whom
+/// the provider is told asks, as a machine's line says an asker.
+fn mark_said(said: &str) -> Option<Result<Mark, String>> {
+    let mut words = said.split(' ');
+    let (word, most, asker) = (words.next()?, words.next()?, words.next()?);
+    if words.next().is_some() {
+        return None;
+    }
+    let borne =
+        |letter: u8| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == b'-';
+    let read = || {
+        if word.is_empty() || word.len() > MARK_LONGEST || !word.bytes().all(borne) {
+            return Err(format!(
+                "its line `{MARK}` names a mark that could be none: {MARK_LONGEST} at \
+                 the most of a to z, 0 to 9 and -"
+            ));
+        }
+        let digits = !most.is_empty() && most.bytes().all(|byte| byte.is_ascii_digit());
+        let most = most.parse::<usize>().ok().filter(|_| digits);
+        let Some(most) = most.filter(|most| *most <= NAMED_MOST) else {
+            return Err(format!(
+                "its line `{MARK}` names a count that could be none: digits, {NAMED_MOST} at \
+                 the most"
+            ));
+        };
+        if !an_asker(asker) {
+            return Err(format!(
+                "its line `{MARK}` names an asker that could be none"
+            ));
+        }
+        Ok(Mark {
+            word: word.to_owned(),
+            most,
+            asker: asker.to_owned(),
+        })
+    };
+    Some(read())
+}
+
+/// The machines `text` names and what it lets the node start
+/// beside them, or why it isn't taken: [`ARMED`] on
 /// its first line, then a line a machine, the last line ended or
 /// not: a name that could be a machine's, alone or with a place
 /// and an asker after it ([`outside`]). A machine named twice is
-/// taken as its last line says.
-fn named(text: &str) -> Result<May, String> {
+/// taken as its last line says. A line [`LISTS`] and one word of
+/// digits after it names no machine ([`lists_most`]), nor does a
+/// line [`MARK`] and three words after it ([`mark_said`]), and the
+/// last such line of each is the one taken.
+fn named(text: &str) -> Result<(May, Lets), String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     if lines.next() != Some(ARMED) {
         return Err(format!("its first line reads another word than {ARMED}"));
     }
-    let mut names = May::new();
+    let (mut names, mut lets) = (May::new(), Lets::default());
     for line in lines {
         let (name, said) = match line.split_once(' ') {
             Some((name, said)) => (name, Some(said)),
             None => (line, None),
         };
+        let most = said.filter(|_| name == LISTS).and_then(lists_most);
+        if let Some(most) = most {
+            lets.lists = Some(most?);
+            continue;
+        }
+        let mark = said.filter(|_| name == MARK).and_then(mark_said);
+        if let Some(mark) = mark {
+            lets.mark = Some(mark?);
+            continue;
+        }
         if !names_a_machine(name) {
             return Err("a line of it could be no machine's name".to_owned());
         }
@@ -286,5 +561,5 @@ fn named(text: &str) -> Result<May, String> {
             return Err(format!("it names more than {NAMED_MOST} machines"));
         }
     }
-    Ok(names)
+    Ok((names, lets))
 }

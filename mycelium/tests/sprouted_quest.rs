@@ -3,6 +3,10 @@
 //! socket alike, and only where it is named; held to a quest's id by
 //! the command before either is asked; and of a node from before the
 //! word, asked once and no more, the command saying what that node
+//! does take. And `--give` beside it, which asks that the machine
+//! the session starts on be given that quest: said to either socket
+//! only where it is asked, never without `--quest`, and of a node
+//! from before it asked once, the command saying what that node
 //! does take.
 //!
 //! The lead's ruling of 11 December 2026: a harness never writes a
@@ -197,8 +201,8 @@ fn a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked
             );
             let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
             assert!(
-                ran,
-                "with -o json the command ends well, below {below:?}: {answer}"
+                !ran,
+                "with -o json the command fails too, below {below:?}: {answer}"
             );
             assert_eq!(
                 answer,
@@ -250,8 +254,8 @@ fn a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_say
             if json {
                 let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
                 assert!(
-                    ran,
-                    "with -o json the command ends well, below {below:?}: {answer}"
+                    !ran,
+                    "with -o json the command fails too, below {below:?}: {answer}"
                 );
                 assert_eq!(
                     answer,
@@ -288,6 +292,157 @@ fn a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_say
         "asked as lettered: {ask}"
     );
     assert_eq!(ask["Sprout"].get("quest"), None, "naming no quest: {ask}");
+}
+
+/// What the command says where its node is from before a sprout
+/// asked that its quest be given.
+const BEFORE_GIVE: &str = "the node here is older than --give, so nothing was started: \
+                           `mycelium sprout -- WORDS`, with no --quest and no --give, starts \
+                           a lane that makes a hypha of its own";
+
+a_sprout_read_before!(
+    /// At a node's own socket, before a sprout asked that its quest
+    /// be given.
+    OwnBeforeGive {
+        words, folder, from, asker, on, needs, tolerates, fence, cwd, model, typed, behind,
+        quest, unattended, once, surface, typed_here, screen, quest_as, persons_model, kind
+    }
+);
+a_sprout_read_before!(
+    /// At a worker socket, before a sprout asked that its quest be
+    /// given.
+    BelowBeforeGive {
+        words, folder, on, zone, once, model, needs, tolerates, from, quest, quest_as, typed,
+        behind, unattended, fence, persons_model, kind
+    }
+);
+
+// A harness that made a ramus for a lane's work asks, by one word,
+// that the machine the lane starts on be given it. The word goes to
+// the socket asked beside the quest, as a yes, and a sprout that
+// says no such word says no such key, so it starts on every node as
+// it did.
+#[test]
+fn a_sprout_that_asks_its_quest_be_given_says_so_to_either_socket_and_only_where_asked() {
+    let (home, rows) = checkout_on_tern();
+    for (n, give) in [true, false].into_iter().enumerate() {
+        let own = home.path().join(format!("now-{n}.sock"));
+        let worker = home.path().join(format!("worker-{n}.sock"));
+        let asked_own = node_answering(&own, vec![always(started_in(&rows))]);
+        let asked_below = node_answering(&worker, vec![always(sprouted())]);
+        let own = own.to_str().expect("a socket said in words");
+        let said: &[&str] = if give { &["--give"] } else { &[] };
+        for (below, named, asked) in [
+            (None, &["--socket", own, "--quest", QUEST][..], &asked_own),
+            (Some(worker.as_path()), &["--quest", QUEST], &asked_below),
+        ] {
+            let named = [named, said].concat();
+            let (ran, said) = worker_sprouts(home.path(), &rows, below, &named);
+            assert!(ran, "it started, below {below:?}, give {give}: {said}");
+            let ask = the_one_ask(asked);
+            assert_eq!(ask["Sprout"]["quest"], QUEST, "which names it: {ask}");
+            let wanted = give.then_some(serde_json::Value::Bool(true));
+            assert_eq!(
+                ask["Sprout"].get("give"),
+                wanted.as_ref(),
+                "a yes where it is asked and no key where it isn't, below {below:?}: {ask}"
+            );
+        }
+    }
+}
+
+// The word asks that a machine be given the hypha `--quest` names,
+// so the command takes it only beside that option and asks no
+// socket for a gift of nothing.
+#[test]
+fn a_sprout_that_asks_a_gift_and_names_no_quest_is_refused_before_either_socket_is_asked() {
+    let (home, rows) = checkout_on_tern();
+    let own = home.path().join("now.sock");
+    let worker = home.path().join("worker.sock");
+    let asked_own = node_answering(&own, vec![always(started_in(&rows))]);
+    let asked_below = node_answering(&worker, vec![always(sprouted())]);
+    let own = own.to_str().expect("a socket said in words");
+    for (below, named) in [
+        (None, &["--socket", own, "--give"][..]),
+        (Some(worker.as_path()), &["--give"]),
+    ] {
+        let (ran, said) = worker_sprouts(home.path(), &rows, below, named);
+        assert!(!ran, "it is refused, below {below:?}: {said}");
+        assert!(
+            said.contains("--quest <ID>"),
+            "naming the option it goes beside, below {below:?}: {said}"
+        );
+    }
+    let asks = |asked: &std::sync::Mutex<Vec<String>>| asked.lock().expect("kept").len();
+    assert_eq!(asks(&asked_own), 0, "the node's own socket was not asked");
+    assert_eq!(asks(&asked_below), 0, "nor was the worker socket");
+}
+
+// A node from before the word refuses the whole ask, so nothing
+// began. The same ask without the word would start a session where
+// its quest isn't held, so the command asks nothing more and ends
+// on the call that node does take.
+#[test]
+fn a_node_from_before_a_sprout_asked_a_gift_is_asked_once_and_the_command_says_what_works() {
+    let (home, rows) = checkout_on_tern();
+    for (n, json) in [false, true].into_iter().enumerate() {
+        let own = home.path().join(format!("old-{n}.sock"));
+        let worker = home.path().join(format!("old-worker-{n}.sock"));
+        let before = || as_a_node_reading::<OwnBeforeGive>(NOT_A_REQUEST, started_in(&rows));
+        let below = || as_a_node_reading::<BelowBeforeGive>(NOT_AN_ASK, sprouted());
+        let asked_own = node_answering(&own, vec![before(), before()]);
+        let asked_below = node_answering(&worker, vec![below(), below()]);
+        let own = own.to_str().expect("a socket said in words");
+        for (below, named, asked) in [
+            (
+                None,
+                &["--socket", own, "--quest", QUEST, "--give"][..],
+                &asked_own,
+            ),
+            (
+                Some(worker.as_path()),
+                &["--quest", QUEST, "--give"],
+                &asked_below,
+            ),
+        ] {
+            if json {
+                let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
+                assert!(
+                    !ran,
+                    "with -o json the command fails too, below {below:?}: {answer}"
+                );
+                assert_eq!(
+                    answer,
+                    serde_json::json!({"Err": BEFORE_GIVE}),
+                    "and answers as a socket answers a failure, below {below:?}"
+                );
+            } else {
+                let (ran, said) = worker_sprouts(home.path(), &rows, below, named);
+                assert!(!ran, "nothing started, below {below:?}: {said}");
+                assert!(
+                    said.trim_end().ends_with(BEFORE_GIVE),
+                    "it ends on the call that node takes, below {below:?}: {said}"
+                );
+            }
+            let ask = the_one_ask(asked);
+            assert_eq!(ask["Sprout"]["give"], true, "which asked it: {ask}");
+        }
+    }
+
+    // The call it ends on runs as lettered, and that node takes it:
+    // it names no quest and asks no gift, so the sprout is read whole
+    // and starts.
+    let worker = home.path().join("old-worker-takes.sock");
+    let below = as_a_node_reading::<BelowBeforeGive>(NOT_AN_ASK, sprouted());
+    let asked = node_answering(&worker, vec![below]);
+    let (ran, said) = the_call_lettered_runs(BEFORE_GIVE, home.path(), &rows, &worker);
+    assert!(
+        ran,
+        "the call it ends on starts a lane on that node: {said}"
+    );
+    let ask = the_one_ask(&asked);
+    assert_eq!(ask["Sprout"].get("quest"), None, "naming no quest: {ask}");
+    assert_eq!(ask["Sprout"].get("give"), None, "asking no gift: {ask}");
 }
 
 // A node's own socket reads `typed` before `quest`, so one from

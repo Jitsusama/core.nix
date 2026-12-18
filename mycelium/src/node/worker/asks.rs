@@ -111,8 +111,12 @@ pub(super) enum Asked {
     Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
-    /// A run on a worker beside this one ([`run::Running`]).
-    Run(run::Running),
+    /// A carry of a lane its cell sprouted beside, to another machine
+    /// ([`sprout::carried::CarryStarted`]).
+    CarryStarted(sprout::carried::CarryStarted),
+    /// A run on a worker beside this one ([`run::Running`]), kept
+    /// apart since it is by far the widest of what is asked.
+    Run(Box<run::Running>),
     /// The asker's own session carried to a worker beside this one, as the
     /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),
@@ -157,6 +161,11 @@ pub(super) enum Asked {
         #[serde(default)]
         after: u64,
     },
+    /// What may be sensed on this machine, as the node's own socket
+    /// takes it ([`crate::wire::Request::Senseable`]), as the first
+    /// and only ask of a connection of its own, to any asker
+    /// ([`sensed::senseable`]).
+    Senseable(crate::wire::Senseable),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -319,6 +328,10 @@ pub(super) enum Said {
     Carrying { quest: String, to: String },
     /// The lane its cell sprouted beside ended: the machine and hold asked.
     Ended(sprout::Ended),
+    /// The lane its cell sprouted beside is told to carry, and its
+    /// machine's node carries it on: the machine and hold asked, and
+    /// the machine it goes to.
+    CarriedStarted(sprout::carried::Carried),
     /// The builder it borrows is being lent, as the machine it borrows
     /// from started the lend.
     Started(Started),

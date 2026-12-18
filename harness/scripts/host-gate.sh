@@ -31,6 +31,14 @@
 # once the suite took about 20 minutes of a room on 4 December, and
 # with sixteen about nine of a room of 88 cores on 9 December, so a
 # room's `review.merge.gates` entry names its time.
+#
+# Before any of that it holds the host generation (host/generation). A
+# running host keeps its own code while its conversations follow the
+# install, for hours on a machine whose hosts wait for their person to
+# leave, and only that number tells a swap that the version built needs
+# its host at once. So a change to the seam between the two, the files
+# `seam` names below, is refused until the number is higher than
+# main's, saying which file and what to raise it to.
 set -euo pipefail
 
 # The changed paths are read whole with mapfile -d, which came in bash 4.4;
@@ -147,6 +155,38 @@ for path in ${changed[@]+"${changed[@]}"}; do
     touched+=("$path")
   fi
 done
+
+# The seam between a host and the conversations it holds, which run on
+# the install's version while the host keeps the one it started with:
+# what an extension asks of its host, and what a window or a child of
+# another version says to it over its socket. A change to one may leave
+# a conversation of the version built asking a host of the version
+# before for what it doesn't answer, and nothing else tells a swap so
+# (core's modules/pi/harness-swap/restarts-hosts.sh). The number is
+# held to main's, not the base's: two heads that each raise it by one
+# from the same base would land as one generation holding two changes.
+seam='^(lib/core/session/host\.ts|host/service/(protocol|child-requests|child-watch)\.ts)$'
+crossed=()
+for path in ${changed[@]+"${changed[@]}"}; do
+  if [[ $path =~ $seam ]]; then crossed+=("$path"); fi
+done
+if [[ ${#crossed[@]} != 0 ]]; then
+  # The number a commit names, or nothing where it names none.
+  generation_at() {
+    local named
+    named=$(stored show "$1:host/generation" 2> /dev/null) || named=
+    [[ $named =~ ^[0-9]+$ ]] || named=
+    printf '%s' "$named"
+  }
+  was=$(generation_at "$main_id")
+  now=$(generation_at "$head_id")
+  if [[ -z $now ]] || { [[ -n $was ]] && ((now <= was)); }; then
+    crossing=$(printf '%q' "${crossed[0]}" | shown)
+    echo "host-gate: $sha changes $crossing, part of the seam between a host and the conversations it holds, and host/generation names ${now:-no number} where main names ${was:-none}." >&2
+    echo "A host keeps its own code for hours while its conversations follow the install, and only that number makes a swap wait for the host to restart with it. Raise host/generation to $((${was:-0} + 1)) in the same change, then merge again; a change every older host still answers costs one swap that waits." >&2
+    exit 1
+  fi
+fi
 
 # The patterns above name folders, and a host's program reaches past
 # them: on 5 December it loaded 205 modules they don't match, among them
@@ -272,36 +312,15 @@ if [[ -z $GATE_FOLDER ]]; then
   set -e
 fi
 if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
-  # mycelium's client for the attach cases, as the room has it; fd, rg
-  # and script(1) are found on the PATH the gate was started with.
-  if ! attach=$(command -v mycelium); then
+  # mycelium's client for the attach cases, as the room has it
+  # (host-attach.sh); fd, rg and script(1) are found on the PATH the
+  # gate was started with.
+  attach=
+  # shellcheck source=host-attach.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/host-attach.sh"
+  if ! host_attach host-gate; then
     echo "host-gate: this room has no mycelium on its PATH, which test:host's attach cases run, so it can't run here at $sha." >&2
     exit 1
-  fi
-  # A room's own may be a wrapper script that picks the build to run.
-  # The attach cases read their client's bytes for what it can do, and
-  # a script holds none of it, so they're handed the build behind it,
-  # as the wrapper picks: the one the node published, then the image's,
-  # which the wrapper names in its first row that opens `own=`, as a
-  # room's image writes it. A build is a file this account can read and
-  # run that is no script itself; a folder can be "run" too. The file
-  # that names the published one is trusted no further than the PATH
-  # is, which names the wrapper and is this account's to set.
-  if [[ $(head -c 2 "$attach" 2> /dev/null) == "#!" ]]; then
-    wrapper=$attach
-    published=$(cat "${HOST_GATE_PUBLISHED:-/run/mycelium-taken/build}" 2> /dev/null) || published=
-    image=$(sed -n 's/^own=//p' "$wrapper" 2> /dev/null | head -n 1)
-    for each in "${published:+$published/bin/mycelium}" "$image"; do
-      if [[ -f $each && -r $each && -x $each && $(head -c 2 "$each" 2> /dev/null) != "#!" ]]; then
-        attach=$each
-        break
-      fi
-    done
-    if [[ $attach == "$wrapper" ]]; then
-      echo "host-gate: this room's mycelium, $wrapper, is a wrapper that names no build this account can run, so test:host's attach cases run it as it is, and say what it lacks." >&2
-    else
-      echo "host-gate: this room's mycelium, $wrapper, is a wrapper, so test:host's attach cases run the build behind it, $attach"
-    fi
   fi
   # As host-run.sh runs it on a lender: a file for each two cores, which
   # vitest.config.ts caps.

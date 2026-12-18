@@ -34,9 +34,9 @@
  * `lib/internal/session` is an area of its own rather than none. Tests,
  * specs, docs, a repository's own config (any top folder starting with
  * a dot) and its root files name no area, since everyone touches them,
- * and nor does a path git had to quote, whose name it can't say plainly. Nor do World's zones
+ * and nor does a path git had to quote, whose name it can't say plainly. Nor do a heavy checkout's zones
  * under `areas/` yet: said by their names they would hold words such as
- * the workplace's name and dev, which many needs carry, and no World
+ * the workplace's name and dev, which many needs carry, and no such
  * landing was in the replay that measured these rules.
  */
 

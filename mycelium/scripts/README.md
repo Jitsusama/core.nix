@@ -43,10 +43,15 @@ Programs run beside the repository rather than built into the command:
   and line, so a line moved or reworded is none added and a head
   says a new one in the present, or puts the day in its commit. A
   day that is a value the code reads, as a case's clock, is written
-  between backticks, which the rule reads as code. Either refusal
-  ends on the way out that call says under it, so the gate holds
-  neither's words and a head that raises a list is told of the list
-  first. It refuses as well one
+  between backticks, which the rule reads as code. The same call
+  counts, of a head that adds no such comment, the time words and the
+  lines of prose past 72 characters on the pages a person reads, by
+  main's own `nix/pages.sh`, which says what each is: the gate
+  refuses a head whose pages hold more of either than main's, saying
+  both sums and each one main's pages don't hold, by its file and
+  line. Each refusal ends on the way out that call says under it, so
+  the gate holds none of their words and a head that raises a list
+  is told of the list first. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -294,7 +299,8 @@ Programs run beside the repository rather than built into the command:
   result of one changes how a run ends, but they ride the one run:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
-  ends holds the run. Not said: a test changed only through a
+  ends is ended at the bound below with every test of the run, which
+  then ends 2 too. Not said: a test changed only through a
   helper it calls; one cut whole; one an attribute laid over the
   module it stands in switches off; one whose name a test the head adds
   has; and one a `test` commit changed that a later commit laid
@@ -426,6 +432,38 @@ Programs run beside the repository rather than built into the command:
   opens each of its readers of Rust with it, so it has to lie beside
   `red-first.sh` wherever that is laid; laid without it, or with one
   that is not whole, that says so, judges nothing and ends 2.
+- `red-first-bound.sh`: its run of cargo, `run`, and the bound that
+  run keeps on a test, since a test that never ends on main's code
+  held the run, and a lent machine's cores, until a hand ended it:
+  one stood 2,491 seconds so in a writers' gate that said nothing of
+  it. Cargo runs in a process group of its own and a watch reads its
+  words as they come. A test cargo says has been running for over 60
+  seconds, and that says no result in the ten minutes after, is hung;
+  so is the test of a test program that says nothing at all for ten
+  minutes, named by the line libtest on one thread leaves open as it
+  begins a test, or by nothing where no line says which. Each look
+  of the watch is one reading, of the clock once and of cargo's words
+  as far as the size it counted them at, so a test cargo said ran
+  long is hung by that word and never by the silence before it; and
+  a look before those words have a file is none. Only a test
+  program is bounded, from the line it says it runs its tests on to
+  the line of their result, or to cargo's next word where it died
+  and said none: a build says nothing for minutes. The
+  group is asked to end and killed where it stands yet two seconds
+  on, each test is said as `hung:`, the last line opens `Hung on
+  main's code` with their names, which is the line the writers' gate
+  keeps in its log, and the run ends 2 with nothing judged: a test
+  that never ends on main's code has not failed on it, so its writer
+  bounds what it waits for and what it stops as it ends. A test named
+  so that the head doesn't touch hangs on main too, and is said to
+  whoever keeps main's merge rules. A signal that ends the check
+  while cargo runs ends cargo's group with it. `RED_FIRST_BOUND`
+  names a shorter bound, in seconds, for the cases. Not covered: a
+  process a test started in a group of its own, which stays on the
+  machine; a test that keeps a test program saying lines of its own
+  and that cargo never says ran long, as on one thread; and a build
+  that never ends. `red-first.sh` sources it from beside itself as
+  it does its reader, and judges nothing where it isn't there whole.
 - `rust-is-formatted.sh`: whether the crate's Rust is laid out as
   rustfmt lays it out, the library and the command by the modules
   they name and each file under tests and benches by itself. Every
@@ -439,8 +477,9 @@ Programs run beside the repository rather than built into the command:
   fall, asked by a head's writer before a push. It holds the checkout,
   uncommitted work with it, to the commit it shares with main as last
   fetched, by the checkout's own `nix/counts.sh`: `--name-grown` for
-  the long files, and `--against` for the lists and the comments that
-  name a day. It ends 0 where the checkout adds nothing, 1 where it
+  the long files, and `--against` for the lists, the comments that
+  name a day and the pages' time words and long lines, which the
+  base's own `nix/pages.sh` reads. It ends 0 where the checkout adds nothing, 1 where it
   adds a counted line, 2 given a word and 4 where it found no commit
   the two share. It is no gate, and nothing reads how it ends: its
   yes says so
@@ -570,7 +609,13 @@ Programs run beside the repository rather than built into the command:
   at the step's end, so a case that awaits a temporary folder's
   path as it is named, where the code says it as it leads, is red
   here and not first on a machine that hands its sessions a linked
-  one. The log says each step's link and where it leads, or that
+  one. A folder handed that leads further than 43 bytes, as a link
+  a session is handed does to a folder deep in its account's,
+  leaves a socket under it nowhere to bind, and cases no head
+  moved red for the machine alone: the step's folder and link are
+  then made under `/tmp`, and under the one handed only where
+  `/tmp` takes none. The log says each step's link and where it
+  leads, why it lies under `/tmp` where it does, or that
   none could be made, so a step that ran under none is seen. A
   build, red-first and the format check keep the folder handed.
   Each test program of a step of tests stands as a build of the
@@ -584,7 +629,8 @@ Programs run beside the repository rather than built into the command:
   step's test programs ran so, and the step is a red, `BUILT IS
   RED`, where that home stands on the machine, nothing run, where
   no setpriv is on the path, where the kernel says a program ran
-  unbarred, and where fewer ran so than said a result. Known wrong:
+  unbarred, where one read no word of its bar in five reads, and
+  where fewer ran so than said a result. Known wrong:
   red-first's own runs of a case keep the machine's home, and a
   test program that says no line `test result:` is counted by
   nothing, nor is one that says it ran no test, as rustdoc says
@@ -712,6 +758,38 @@ Programs run beside the repository rather than built into the command:
   here says only that the count would not turn the head away: the
   check still judges it.
 
+  THE LEAVE. A head that moves nothing compiled under the crate's
+  folder is let off the library's tests, the command's and the doc
+  tests, by a file of its own, `writers-gate-left.sh`, read from
+  origin's main and run within the gate as the rule and the watch
+  are: twenty-eight such heads in seven hours of 17 December 2026
+  each had the crate built three times over, some 696 seconds on 32
+  cores, for tests none of their files can alter. The whole gate
+  runs where the head moves a Rust file, a `Cargo.toml`, a
+  `Cargo.lock`, a toolchain file, a file under a `.cargo` folder, a
+  `clippy.toml` or a `rustfmt.toml`, a dot before it or none, a
+  Nix file or a file of `nix/`; a file its Rust takes in by
+  `include_str!`, `include_bytes!` or `include!`, or one whose name
+  stands in a Rust file beside such a macro no one line names a
+  path for; a file the dep-info of a build kept under the target
+  folders lists; or nothing at all under the crate's folder, or
+  where git can't say what it moves. Either way one line of the log
+  that opens `left:` says which and why. A head let off has
+  red-first asked and nothing else. The test programs that read a
+  file by its path run in a check `changed-checks` builds before
+  the merge where a file of its source moves: `sources` in
+  `mycelium-passes-clippy`, `written`, `mission_written` and
+  `idle_written` in `mycelium-says-its-pages`; the pages' cases,
+  `protocol-pages-test.sh`, fail where one reads a page and no
+  check runs it. The line `left to the landed run:` above the
+  run's end, said too where the run was asked, names what was
+  neither built nor run: `merge-net ready` takes it in the place of
+  the library's build, the run on the main that holds the merge
+  speaks for those tests, and a red there is one revert by the
+  head's writer. What it can't see: a file a test of the library
+  or the command reads by a path it builds as it runs moves with
+  no test of it run before the merge.
+
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
   Whatever builds that flake's checks for a head builds them, and
@@ -738,6 +816,11 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held.sh`: the writers' gate's held count, asked
   ahead of all that is built, read from origin's main and run
   within the gate as the rule is: it is no program of its own
+- `writers-gate-left.sh`: the writers' gate's leave of a head that
+  moves nothing compiled, which says whether the tests are built
+  and run whole and runs red-first alone where they aren't,
+  read from origin's main and run within the gate as the rule is:
+  it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
@@ -754,7 +837,8 @@ Programs run beside the repository rather than built into the command:
   origin's main, each refusal read whole, in repositories and with
   a stand-in git of their own, run beside them
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
-  says nothing and of a watch on main that runs no step, with a
+  says nothing, of the folder for temporary files a step runs
+  under and of a watch on main that runs no step, with a
   stand-in cargo that stays, or says a line a second and then nothing
   for less than the bound, run beside them
 - `writers-gate-stands-test.sh`: its cases of how a step's test
@@ -776,6 +860,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held-test.sh`: its cases of the held count, with a
   stand-in for the program that counts and a nix that says a
   tree's figures as its file holds them, run beside them
+- `writers-gate-left-test.sh`: its cases of the leave, each head
+  moving one kind of file and cargo's stand-in keeping what it was
+  asked, run beside them
 - `writers-gate-format-test.sh`: its cases of what it asks of Rust's
   layout ahead of a build, the head's own `rust-is-formatted.sh` a
   stand-in that says and ends as a case orders, run beside them
@@ -787,8 +874,16 @@ Programs run beside the repository rather than built into the command:
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-laid-cases.sh`: those of them that ask what it says laid
-  without its reader of Rust whole beside it, sourced by that suite
-  once its repository stands
+  without its reader of Rust, or the file it runs cargo by, whole
+  beside it, sourced by that suite once its repository stands
+- `red-first-hung-cases.sh`: those of them that ask of a run of the
+  tests that ends with no result of a test, with a stand-in cargo of
+  their own that stays and says its lines whole: a test hung by each
+  way it is told, and by cargo's word of it where the second turns or
+  that word lands within a look of the watch, the watch asked of
+  words that have no file, a build and a slow test that are none, a
+  signal that ends the check, and a test that dies by a signal,
+  sourced by that suite once it can keep a run's end
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
@@ -807,8 +902,9 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, and for the comments
-  naming a day it lets no head add, run beside them
+  no head lengthen, a code file past 800 lines, for the comments
+  naming a day it lets no head add, and for the time words and long
+  lines it lets no head add to a page, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their
   folder, git's settings, the checks kept as passed and `expect`; it
   sets aside what a shell holds of a repository, as `red-first-test.sh`
@@ -858,9 +954,9 @@ the crate's dev shell in that flake. `nix/checks.nix`
 runs every suite twice, at the top and under a folder, whatever
 the words here say.
 
-The suites are built as `merge-gate-holds` from this folder and
-`nix/counts.sh` alone, the paths `gateReads` names there, so a
-head that changes neither asks for the build the head before it
+The suites are built as `merge-gate-holds` from this folder,
+`nix/counts.sh` and `nix/pages.sh` alone, the paths `gateReads` names
+there, so a head that changes none of them asks for the build the head before it
 did and nix keeps its pass: the suites are the longest thing a
 merge waits for. A suite that comes to read a file outside those
 fails in that build until its path is named there. What the gate's
@@ -926,8 +1022,9 @@ a head reads as adding each line main dropped since it was cut, in
 files it never touched, and is replayed onto main for a refusal no
 gate would make. The script says a line for each long file that
 grew, its lines at that commit before and in the checkout after. It
-refuses a row raised in a list that only shrinks and a comment that
-names a day, in the rule's words, and says a count's rise it leaves
+refuses a row raised in a list that only shrinks, a comment that
+names a day and a page's time word or line of prose past 72
+characters, in the rule's words, and says a count's rise it leaves
 to the gate, where the head brings a reader of its own. Its yes is
 none of the gate's: a file main and the head both moved is judged
 only where `merge-net ready` asks the gate of the commit the head

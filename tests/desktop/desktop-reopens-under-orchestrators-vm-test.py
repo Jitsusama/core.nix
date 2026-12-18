@@ -1010,7 +1010,7 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
         )
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
         assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
-        assert "asked for with no repository" in told, (
+        assert "This work has no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
         assert "Its link leads to github.com/harbour/nowhere" in told, (
@@ -1058,7 +1058,7 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
             timeout=dt.timedelta(seconds=120),
         )
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
-        assert "asked for with no repository" in told, (
+        assert "This work has no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
         machine.wait_until_succeeds(
@@ -1360,7 +1360,11 @@ def test_a_start_the_shell_restarted_under_is_told_by_the_shell_started_again(
     shell started again mid-start, as a switch or a crash does, still says how it ended (Joel,
     2026-11-18: "things I send in must be seen through"). Here the node falls silent, so the
     start ends after the old shell has gone, as the daemon's patience runs out, and the new
-    shell tells it once its asker would surely have.
+    shell tells it once its asker would surely have. For You then holds it, and Return on its
+    row, Start Again, asks it anew with the words he gave: the row goes, the foot says the
+    start begun, the shell keeps his words as a start asked, and the daemon keeps a start
+    again, which the silent node ends unanswered as it did the first, told once more and held
+    again until he clears it.
     """
     machine = desktop.machine
     link = "https://github.com/harbour/nowhere/issues/9"
@@ -1378,12 +1382,96 @@ def test_a_start_the_shell_restarted_under_is_told_by_the_shell_started_again(
         # file, read by the one started again, holds it as For You says it.
         starts_kept(desktop, 0)
         shell_keeps(desktop, link, "unanswered")
-        cleared_from_for_you(desktop, link)
         # There's no event for a notice never sent, so a second is waited for.
         machine.sleep(NOTICE_LANDS)
         told = starts_noticed(desktop, UNANSWERED)
         assert told == before + 1, f"a start was noticed {told - before} times"
+        # This shell never made it, so his Return on its row starts it at once.
+        started_again_from_for_you(desktop, link)
+        desktop.close_launcher()
+        noticed(desktop, UNANSWERED, before + 1, dt.timedelta(seconds=90))
+        starts_kept(desktop, 0)
+        shell_keeps(desktop, link, "unanswered")
+        cleared_from_for_you(desktop, link)
+        machine.sleep(NOTICE_LANDS)
+        told = starts_noticed(desktop, UNANSWERED)
+        assert told == before + 2, f"a start asked twice was noticed {told - before} times"
     finally:
+        desktop.as_account("systemctl --user kill --signal=CONT mycelium")
+        desktop.launcher_left_closed()
+
+
+def test_a_start_no_shell_or_daemon_would_end_is_ended_by_the_shell_started_again(
+    desktop: Desktop,
+) -> None:
+    """A start whose shell and daemon both went before any answer came is ended all the same.
+
+    The shell keeps each start from his Return in a file of its own, and the agents daemon
+    keeps it too, so either ends it for the other. Here both go before the node answers, and
+    the daemon comes back keeping nothing of it: no record is to come, and the shell that
+    asked is gone, so nothing would ever say its end, its words kept with no row to clear
+    them by. The shell started again asks the daemon of it once its asker would surely have
+    ended it, and, kept there no more, ends it as unanswered: journalled once, told once, and
+    held by For You until he clears it (Joel, 2026-11-18: "things I send in must be seen
+    through").
+
+    The daemon's socket is stopped with it, since systemd starts the daemon again for the
+    first to ask, and the shell still up asks within seconds: woken before its file went, it
+    would read the start there and end it by its own record, as one a restart cut off, which
+    reads the same here. Both stay down until the file is gone, so the daemon that comes back
+    has nothing of it to say, and this end is the shell's own.
+    """
+    machine = desktop.machine
+    link = "https://github.com/harbour/nowhere/issues/11"
+    since = desktop.mark()
+    before = starts_noticed(desktop)
+    ended = re.compile(
+        r"launcher: new work asked \d+ s before went unanswered, and may yet start$",
+        re.MULTILINE,
+    )
+    read: list[str] = [""]
+
+    def journalled(last: bool) -> bool:
+        said = desktop.as_account(
+            "journalctl --user --unit=quickshell --no-pager --output=cat"
+            f" --after-cursor={shlex.quote(since)}"
+        )
+        read[0] = "\n".join(line for line in said.splitlines() if "report[" not in line)
+        ends = ended.findall(read[0])
+        if last:
+            assert len(ends) == 1, f"its end wasn't journalled once: {read[0]}"
+        return len(ends) == 1
+
+    desktop.as_account("systemctl --user kill --signal=STOP mycelium")
+    try:
+        asked_from_a_link(desktop, link)
+        starts_kept(desktop, 1)
+        desktop.as_account("systemctl --user stop agents.socket agents.service")
+        desktop.as_account("! systemctl --user is-active --quiet agents.service")
+        desktop.as_account(f"rm -f {STARTS_KEPT}")
+        desktop.as_account("systemctl --user restart quickshell")
+        machine.wait_until_succeeds(
+            desktop.in_session("qs ipc call launcher list > /dev/null"),
+            timeout=dt.timedelta(seconds=120),
+        )
+        # No daemon came up since to read it: its file is still gone, which it writes only as
+        # a start is asked, ends or is told.
+        desktop.as_account(
+            f"! systemctl --user is-active --quiet agents.service && test ! -e {STARTS_KEPT}"
+        )
+        desktop.as_account("systemctl --user start agents.socket")
+        retry(journalled, timeout=ASKER_ANSWERS + dt.timedelta(seconds=120))
+        noticed(desktop, None, before, dt.timedelta(seconds=30))
+        shell_keeps(desktop, link, "unanswered")
+        cleared_from_for_you(desktop, link)
+        # There's no event for a notice never sent, nor for a line never written.
+        machine.sleep(NOTICE_LANDS)
+        told = starts_noticed(desktop)
+        assert told == before + 1, f"a start nobody would end was noticed {told - before} times"
+        journalled(last=True)
+        assert link not in read[0], "the journal kept his words"
+    finally:
+        desktop.as_account("systemctl --user start agents.socket")
         desktop.as_account("systemctl --user kill --signal=CONT mycelium")
         desktop.launcher_left_closed()
 
@@ -1537,6 +1625,34 @@ def cleared_from_for_you(desktop: Desktop, row: str) -> None:
     desktop.launcher_until(lambda shown: shown["modeWord"].startswith("d \u00b7 clear"))
     desktop.machine.send_chars("d")
     shell_keeps(desktop, row, None)
+
+
+def started_again_from_for_you(desktop: Desktop, row: str) -> None:
+    """Start the failed start For You holds as `row` again: Return, and its row goes.
+
+    A row gone stays where it stood, dimmed, until he leaves, so the rows under it don't
+    move, and the foot says Start New Work's own word for a start begun. The shells' files
+    then hold his words once, as a start asked with no end yet, and the agents daemon keeps a
+    start again: it was asked anew, and not only cleared.
+    """
+    for_you_holds(desktop, row)
+    # Marked before his Return, so a row that stays prints what the shell said of the Return
+    # itself: an act that threw says so there, and shows nothing.
+    since = desktop.mark()
+    desktop.machine.send_key("ret")
+
+    def begun(shown: dict[str, Any]) -> bool:
+        gone = any(one["gone"] and one["reads"].startswith(row) for one in shown["things"])
+        return gone and any(said.startswith("Start New Work ") for said in shown["saying"])
+
+    desktop.launcher_until(begun, since=since)
+    one = f"[.[][] | select(.words == {json.dumps(row)})]"
+    asked = f'{one} | length == 1 and all(has("failed") | not)'
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(f"jq -es {shlex.quote(asked)} {SHELL_KEEPS}"),
+        timeout=dt.timedelta(seconds=30),
+    )
+    starts_kept(desktop, 1)
 
 
 def shell_keeps(desktop: Desktop, word: str, how: str | None) -> None:

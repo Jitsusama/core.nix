@@ -94,7 +94,7 @@ export function whereItRuns(
  * send as written (a loop, a `$(...)`, a flag it doesn't pass on), while
  * a builder stands or `there` asks for one itself. A VM here starves the
  * person's desktop: on 30 October ten of them took it to load 43,
- * and prompts waited a minute. Anything else runs as written, a World
+ * and prompts waited a minute. Anything else runs as written, a heavy
  * tree's VM tests included, and a run-subtests run asking for a prompt
  * or kept machines, which only work here, and a timed run, known by
  * the words `told` hands of the machine's config, which is timed on
@@ -210,7 +210,8 @@ const STATUS_MS = 2_000;
  * Whether every heavy step of `command`, run from `cwd`, sends its whole
  * run to a builder: a changed-checks run that sends itself, or a
  * `nix-offload there --here-when-idle` that builds here only while this
- * machine is idle. Held as a build here, one such run waited 36 minutes
+ * machine is idle, and never on one that sends its builds away. Held as
+ * a build here, one such run waited 36 minutes
  * on memory on 10 November, and changed-checks runs waited behind it.
  * `told` is what the machine's config tells the queue of its place: a
  * timed run, known by the words that name a timed project's folder,
@@ -253,9 +254,10 @@ function timedThere(step: string, cwd: string, where: Where): boolean {
 
 /**
  * `nix-offload there --here-when-idle` with no `--here`: it builds here
- * only while this machine's CPU pressure has stayed under 10%, and never
- * a VM test, and otherwise sends the build as ever (core.nix's
- * nix-offload `there`). On a machine busy enough for the queue to hold
+ * only while this machine's CPU pressure has stayed under 10%, never a
+ * VM test and nothing on a machine that says it sends its builds away
+ * (`jitsusama.nix-offload.sendsAway`), and otherwise sends the build as
+ * ever (core.nix's nix-offload `there`). On a machine busy enough for the queue to hold
  * it back, it is sent.
  */
 const SENT_UNLESS_IDLE =

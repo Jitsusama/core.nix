@@ -4,8 +4,11 @@
  * of it, the node removes its stub presence and keeps its last body for
  * seven days in its claims folder, a file a linked machine:
  * `<machine>.gone`, one JSON object keyed by session id, each
- * `{"at": <ms>, "presence": <body>}`, rewritten whole (KP0L6A,
- * 3 December, mycelium a9df31cd, to be pinned in its PROTOCOL.md).
+ * `{"at": <ms>, "presence": <body>}` (KP0L6A, 3 December, mycelium
+ * a9df31cd, to be pinned in its PROTOCOL.md). A session let go is laid
+ * at the file's end in place, beginning a line of its own, so a write
+ * cut short leaves a torn tail until that machine next lets a session
+ * go; such a file still says each session whole before its tear.
  *
  * No ended presence is left in the mesh, so a reply to such a session
  * would be written where nothing reads it while its sender took it as
@@ -17,6 +20,12 @@
  * lands on tells of it. Its last presence says that its work was being
  * carried and where to (presence-carry.ts), so that is read here too,
  * and a sender is told of a carry rather than of an end.
+ *
+ * That last presence says more of what became of the session, and a
+ * sender refused for it is told that too ({@link LastSaid}): the end
+ * the session said of itself, the mark the node laid as its machine's
+ * link dropped, which says nothing of whether it still runs, and who
+ * started it.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -24,10 +33,29 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { sessionRealm } from "../internal/machine/realm.ts";
 import { isRecord } from "../internal/record.ts";
+import { isAddress } from "./address.ts";
 import { carrySaid } from "./presence-carry.ts";
 
 /** The ending a gone session's file names, after its linked machine. */
 const GONE = ".gone";
+
+/** What a gone session's last presence said of it, as the node kept it. */
+export interface LastSaid {
+	/** The session's id, as the node keys it. */
+	readonly session: string;
+	/** Every address that presence listed. */
+	readonly addresses: readonly string[];
+	/** When the session said it ended, as an ISO string; none where it said no end. */
+	readonly ended?: string;
+	/**
+	 * Since when the node had marked its machine out of reach as it let
+	 * the session go, in ms since the epoch: the link dropped with no
+	 * end said.
+	 */
+	readonly unreachableSince?: number;
+	/** The address of the cell the node says started it. */
+	readonly startedBy?: string;
+}
 
 /** A session on another machine the node was told has gone. */
 export interface GoneElsewhere {
@@ -42,6 +70,8 @@ export interface GoneElsewhere {
 	 * refused, which never left.
 	 */
 	readonly carrying?: { readonly to: string; readonly since: string };
+	/** What its last presence said of it, where it was asked for ({@link goneAsLastSaid}). */
+	readonly last?: LastSaid;
 }
 
 /**
@@ -79,6 +109,28 @@ export function goneElsewhere(
 	address: string,
 	claims: string,
 ): GoneElsewhere | undefined {
+	const latest = latestGone(address, claims);
+	if (latest === undefined) return undefined;
+	const { machine, at, carrying } = latest;
+	return { machine, at, ...(carrying ? { carrying } : {}) };
+}
+
+/**
+ * The latest gone session in `claims` that went by `address`, as
+ * {@link goneElsewhere} says it, with what its last presence said.
+ */
+export function goneAsLastSaid(
+	address: string,
+	claims: string,
+): GoneElsewhere | undefined {
+	const latest = latestGone(address, claims);
+	if (latest === undefined) return undefined;
+	const { machine, at, carrying, last } = latest;
+	return { machine, at, ...(carrying ? { carrying } : {}), last };
+}
+
+/** The latest session the files of `claims` hold that went by `address`. */
+function latestGone(address: string, claims: string): GoneSession | undefined {
 	let names: string[];
 	try {
 		names = readdirSync(claims);
@@ -86,16 +138,13 @@ export function goneElsewhere(
 		// No node runs here, so none was told of a session elsewhere.
 		return undefined;
 	}
-	let latest: GoneElsewhere | undefined;
+	let latest: GoneSession | undefined;
 	for (const name of names) {
 		if (!name.endsWith(GONE)) continue;
 		const link = name.slice(0, -GONE.length);
 		for (const gone of goneIn(join(claims, name), link)) {
-			if (!gone.addresses.includes(address)) continue;
-			if (latest === undefined || gone.at > latest.at) {
-				const { machine, at, carrying } = gone;
-				latest = { machine, at, ...(carrying ? { carrying } : {}) };
-			}
+			if (!gone.last.addresses.includes(address)) continue;
+			if (latest === undefined || gone.at > latest.at) latest = gone;
 		}
 	}
 	return latest;
@@ -134,26 +183,49 @@ export function goneSince(
 	return wentAfter(gone, said) && now - gone.at >= GONE_FOR_MS;
 }
 
-/** A gone session's addresses, with where it lived and when it went. */
+/** A gone session with what its last presence said, its addresses among it. */
 interface GoneSession extends GoneElsewhere {
-	readonly addresses: readonly string[];
+	readonly last: LastSaid;
+}
+
+/** What a gone session's last presence said beside its addresses. */
+function lastSaid(
+	session: string,
+	addresses: readonly string[],
+	presence: Record<string, unknown>,
+): LastSaid {
+	const ended = textOr(presence.ended);
+	const since = presence.unreachableSince;
+	const startedBy = textOr(presence.startedByAs);
+	return {
+		session,
+		addresses,
+		...(ended !== undefined && Number.isFinite(Date.parse(ended))
+			? { ended }
+			: {}),
+		...(typeof since === "number" && Number.isFinite(since)
+			? { unreachableSince: since }
+			: {}),
+		...(startedBy !== undefined && isAddress(startedBy) ? { startedBy } : {}),
+	};
 }
 
 /**
  * The sessions one `.gone` file holds, those it says in another shape
- * left out; none from a file being rewritten or not yet whole.
+ * left out; of a file torn at its end, those whole before the tear,
+ * and none from a file removed or torn in its first line.
  */
 function goneIn(file: string, link: string): GoneSession[] {
 	let kept: unknown;
 	try {
-		kept = JSON.parse(readFileSync(file, "utf8"));
+		kept = wholeBeforeTear(readFileSync(file, "utf8"));
 	} catch {
-		// Removed, or caught mid-write: the node rewrites it whole, so the
-		// next read finds it again.
+		// Removed, or torn before any session's line ended: it says no
+		// session whole until the node next writes it.
 		return [];
 	}
 	if (!isRecord(kept)) return [];
-	return Object.values(kept).flatMap((entry) => {
+	return Object.entries(kept).flatMap(([session, entry]) => {
 		if (!(isRecord(entry) && typeof entry.at === "number")) return [];
 		const presence = entry.presence;
 		if (!(isRecord(presence) && Array.isArray(presence.addresses))) return [];
@@ -167,8 +239,24 @@ function goneIn(file: string, link: string): GoneSession[] {
 			carry?.state === "carrying"
 				? { carrying: { to: carry.to, since: carry.since } }
 				: {};
-		return [{ addresses, machine, at: entry.at, ...carrying }];
+		const last = lastSaid(session, addresses, presence);
+		return [{ machine, at: entry.at, ...carrying, last }];
 	});
+}
+
+/**
+ * What a `.gone` file's text says: all of it, or where that doesn't
+ * parse, what stands before its last newline, closed, since a write
+ * cut short tears only the last line. Throws where neither parses.
+ */
+function wholeBeforeTear(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		// Torn: every line before the last ends a whole session.
+		const whole = text.slice(0, Math.max(text.lastIndexOf("\n"), 0));
+		return JSON.parse(`${whole.replace(/,$/, "")}}`);
+	}
 }
 
 function textOr(value: unknown): string | undefined {

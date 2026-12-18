@@ -69,7 +69,13 @@ pub(super) struct Read {
     starters: Mutex<Option<(Stamps, Starters)>>,
     said: Mutex<Option<(Stamps, Said)>>,
     named: Mutex<Option<(Stamps, Named)>>,
+    began: Mutex<Option<(Stamps, Begun)>>,
 }
+
+/// Each hold the book's newest lines name a cell as beginning, the
+/// cell first, then the hold's machine and its id, newest first
+/// ([`Starts::begun`]).
+type Begun = Arc<[(String, String, String)]>;
 
 /// What `kept` holds where it was read of lines that bore `stamps`,
 /// else what `read` reads now, kept in its place.
@@ -124,8 +130,12 @@ impl Starts {
     /// the machine it landed on named none, and each machine but
     /// the asker's read a lane a cell started as nobody's. Read as
     /// [`Self::starters`] are, once for as long as no line may have
-    /// changed, and for the listing and a link's end alone: no
-    /// hold is ended, brought back, counted or told of by it.
+    /// changed, for the listing, a link's end and the line of a
+    /// carry, which keeps that cell as the starter its session
+    /// leaves with, so the start that lands the session, there or
+    /// back here, names the cell in the book it lands in. No hold
+    /// is ended, brought back, counted or told of by this reading
+    /// itself.
     #[must_use]
     pub fn said(&self) -> Said {
         let book = self.lock();
@@ -143,6 +153,51 @@ impl Starts {
         let book = self.lock();
         kept_or(&self.read.named, book.stamps(), || named_read(&book))
     }
+
+    /// Each hold the book names a cell as beginning, the cell first,
+    /// then the hold's machine and its id, newest first by when the
+    /// hold's newest line was kept: the cell the book names its
+    /// starter ([`Self::starters`]), which is the cell this node
+    /// counted the start toward at its own socket, or the cell the
+    /// line of a carry kept as the starter its session left with,
+    /// and never one a line only keeps as asking a start relayed
+    /// here. Read once for as long as no line may have changed, as
+    /// the starters are.
+    ///
+    /// What it gives: what a node says of the holds a cell of its
+    /// machine began on other machines
+    /// ([`crate::wire::Request::StartedOn`]) is its own book's word.
+    /// Nothing is ended, reopened or counted by it.
+    #[must_use]
+    pub fn begun(&self) -> Begun {
+        let book = self.lock();
+        let starters = self.starters_held(&book);
+        kept_or(&self.read.began, book.stamps(), || {
+            begun_read(&book, &starters)
+        })
+    }
+}
+
+/// Which cell began each hold, as the lines of `book` and the
+/// `starters` read of them say now, newest first.
+fn begun_read(book: &Book, starters: &Starters) -> Begun {
+    let mut newest = BTreeMap::new();
+    for one in book.lines() {
+        if let (Some(machine), Some(held)) = (&one.machine, &one.held) {
+            newest.insert((machine, held), one.at);
+        }
+    }
+    let mut begun: Vec<_> = (newest.into_iter())
+        .filter_map(|((machine, held), at)| {
+            let cell = starters.of(machine, held)?;
+            Some((at, cell.to_owned(), machine.clone(), held.clone()))
+        })
+        .collect();
+    begun.sort_by_key(|one| std::cmp::Reverse(one.0));
+    let holds = begun.into_iter();
+    holds
+        .map(|(_, cell, machine, held)| (cell, machine, held))
+        .collect()
 }
 
 /// Who started each hold, as the lines of `book` say now; where

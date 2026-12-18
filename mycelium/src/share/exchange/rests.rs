@@ -44,6 +44,13 @@
 //! Looks so woken come no closer than [`WOKEN_EVERY`], and are
 //! counted among none of those that read who was given what.
 //!
+//! What a look asks of the marks under this machine's state is
+//! answered from what the table remembers of them, while it can
+//! say that none moved ([`Moved::looking`]): a whole look then
+//! asks the disk of no mark, and a mark that moved and told the
+//! table nothing is found by no look until one of its machine's
+//! moves.
+//!
 //! [`Watch::stirred`]: super::super::watch::Watch::stirred
 
 use std::collections::BTreeSet;
@@ -53,10 +60,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::moved::{Moved, What};
+use super::caught_up::Awaited;
 use super::gifts_moved::Looks;
 use super::quest_looked::{Gathered, shares_said};
 use super::took_said::TookSaid;
-use super::{Above, Exchange, Say};
+use super::{Above, Exchange, Say, renamed};
 
 /// How long a link goes between two whole looks at the most, so a
 /// change no table was told of is found within it.
@@ -181,6 +189,9 @@ pub(super) struct Rest {
     /// Whether the log was told that a rest would have kept back
     /// what a whole look said.
     missed_said: bool,
+    /// What this link keeps of the hyphae renamed here, its marks
+    /// read again at each whole look ([`Exchange::reads_marks`]).
+    pub(super) renamed: renamed::Link,
     /// Where this end stands among its looks at who was given what,
     /// so the marks are read on those [`Looks::next`] names: a look
     /// that rests is counted among them ([`Looks::rested`]).
@@ -192,6 +203,9 @@ pub(super) struct Rest {
     /// What this end keeps of the looks it is woken for
     /// ([`Exchange::woken`]).
     wake: Wake,
+    /// What this end awaits of the hyphae it said anew to its
+    /// worker ([`Exchange::keeps_read`]).
+    pub(super) awaited: Awaited,
 }
 
 impl Rest {
@@ -205,10 +219,18 @@ impl Rest {
             heard: BTreeSet::new(),
             linked: None,
             missed_said: false,
+            renamed: renamed::Link::default(),
             looks: Looks::default(),
             took: TookSaid::default(),
             wake: Wake::default(),
+            awaited: Awaited::default(),
         }
+    }
+
+    /// Whether this link's last whole look stood: until one has, a
+    /// look says every hypha anew, and none of them just given.
+    pub(super) const fn stands(&self) -> bool {
+        self.stood.is_some()
     }
 }
 
@@ -287,6 +309,8 @@ impl Exchange {
     ///
     /// As [`Self::look_whole`] fails.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        // What it asks of the marks its table may answer from memory.
+        let _looking = self.rest.moved.looking();
         let at = now();
         self.says_took(at);
         self.rest.wake.looks_from(self.rest.moved.count());
@@ -503,6 +527,11 @@ impl Exchange {
     /// ([`Self::says_still`]). Where it can, what the table told
     /// is read no more.
     fn stirred_at(&mut self, at: Instant) -> Option<Stirred> {
+        // An ahead file bound to the other end since this link last
+        // looked is found whole: no look need have named its hypha.
+        if self.ahead_bound_anew() {
+            return None;
+        }
         let stood = self.rest.stood.filter(|_| !self.rest.stirred)?;
         let mut stirred = self.awaited(at)?;
         stirred.hyphae.extend(self.rest.heard.iter().cloned());
@@ -556,6 +585,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// What this link asked, owes or put off that waits on a look

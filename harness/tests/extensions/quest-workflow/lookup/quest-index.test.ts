@@ -30,31 +30,21 @@ import { sessionRegistryDir } from "../../../../lib/internal/quest/sessions/load
 import type { LivenessSnapshot } from "../../../../lib/internal/quest/sessions/session-liveness.ts";
 import { settle } from "../../../lib/internal/quest/support/discovery-tree.ts";
 import { installTestHost } from "../../../support/session-host.ts";
-
-const MISSION = "QEST-20260101-MISSON";
-const CHILD = "QEST-20260101-CHILDQ";
-const OLD = "QEST-20260101-OLDONE";
-const MIDDLE = "QEST-20260101-MIDDLE";
+import {
+	CHILD,
+	MIDDLE,
+	MISSION,
+	nothingKnown,
+	OLD,
+	questAt,
+} from "./listed-quests.ts";
 
 let root: string;
 let elsewhere: string;
 
-const nothingKnown: LivenessSnapshot = {
-	now: new Date("2026-01-02T00:00:00Z"),
-	activity: new Map(),
-	observations: new Map(),
-	conflicted: new Set(),
-};
-
-/** A quest's README; a quest unless its head says another kind. */
-function quest(id: string, head: string, body: string): void {
-	mkdirSync(join(root, id), { recursive: true });
-	const kind = /^kind: /m.test(head) ? "" : "kind: quest\n";
-	writeFileSync(
-		join(root, id, "README.md"),
-		`---\nid: ${id}\n${kind}priority: active\nrank: 1\nstarted: 2026-01-01\nupdated: 2026-01-01T03:00:00Z\n${head}\n---\n\n${body}\n`,
-	);
-}
+/** A quest's README in this case's folder. */
+const quest = (id: string, head: string, body: string): void =>
+	questAt(root, id, head, body);
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "quest-index-"));
@@ -136,6 +126,7 @@ describe("the quests the desktop lists", () => {
 				// Its parent, and no `orchestrator`, though the hypha above it
 				// still carries a mark: an entry names no session above it.
 				parent: MISSION,
+				asker: "MISSON",
 				documents: [
 					{
 						id: "PLAN-20260101-ABCDEF",
@@ -554,6 +545,7 @@ describe("the quests the desktop lists", () => {
 					// stands two above it; and none of the sessions an open
 					// quest now answers for.
 					parent: MIDDLE,
+					asker: "MIDDLE",
 					sessions: [
 						"s-first",
 						"s-back",

@@ -147,7 +147,8 @@ input pipeline or screen. No unit or running host is installed yet.
   step or the stop.
 - status.ts: what run.ts says of the host in words: each start step,
   each resume's phase times, the ready count and the journal's names
-  of dropped holds, and the stopping status. The words change for the
+  of dropped holds, how long the loop held past a watchdog beat, and
+  the stopping status. The words change for the
   people reading them, apart from when the host says them.
 - hold-watch.ts: what holds the loop, said from a worker thread while
   systemd watches the host. The loop ticks a shared counter each
@@ -210,6 +211,9 @@ input pipeline or screen. No unit or running host is installed yet.
   judged, it writes `loaded/<pid>` naming the version it runs, as
   each pi does, so pi-packages keeps that version and every one
   retired since the host started, even with no conversation open.
+  Once ready it says which version it came back on, and an attended
+  host is given its realm's background host to go after
+  (came-back.ts).
 - settings.ts: the host's section of the package's config file,
   `host`, read once as the host starts. `collectWhenQuiet: false`
   turns off the engine's quiet collection (engine/quiet-collection.ts),
@@ -348,7 +352,17 @@ input pipeline or screen. No unit or running host is installed yet.
   turn. Any restart but one at three-quarters also waits while the
   probes the unit names in PI_HOST_RESTART_WAITS_ON say a call is on
   or a meeting is near (quiet.ts), or can't tell, looking each minute
-  and saying once why it waits. Only once
+  and saying once why it waits. A probe that names no `holds` holds
+  every one of those, the heap's past half and past three-fifths
+  among them, as before the field. A probe that holds only a restart
+  onto other code, as one saying someone is at the machine does, is
+  not asked once the heap is past half: a held restart past
+  three-fifths keeps the host drained, and a person sits there for
+  hours. The journal says nothing of a probe passed over so, since it
+  never ran: the restart's own line names the heap, as in
+  `Restarting once every conversation settled, as its heap holds 2073
+  of the 4144 MB V8 allows, past half`, with the moved install after
+  it where a heap rule restarts it. Only once
   systemctl has queued it does the stop tell
   each viewer `restarting`, just before it closes on them, so a
   refused restart says nothing. A unit file systemd hasn't reloaded
@@ -376,12 +390,44 @@ input pipeline or screen. No unit or running host is installed yet.
   (host/engine/darwin-process-table.ts): a carried call is killed only once `ps` shows its mark, never on its
   pid's word alone. Where `ps` can't read the host itself, what its
   conversations' tools leave running is never ended; it says so as it
-  starts.
+  starts. An attended host's restart onto other host code also waits
+  for its realm's background host to come back on that code
+  (came-back.ts), looking each minute; one the heap asks for too,
+  past half, waits for no other host, and neither does one for a new
+  unit alone.
+- came-back.ts: the order a realm's two hosts take a swapped harness
+  in. On 18 December a swap moved the install's `current` once and
+  both hosts restarted onto it in the same minutes, so the swap's
+  reading of them could turn the link back only once the host the
+  person watches had moved too. A host that is no child says, once it
+  has said it is ready, who it is and the version it runs, in
+  `<key>.came-back` beside its socket, written through a rename and
+  never taken back. The attended host asks before a restart onto the
+  install's host code: it reads the background host's file, asks its
+  socket for a `list`, 10 s at most, and restarts only where the host
+  that answers is the one that said it, and the version it said loads
+  the host code the install's `current` does, by the same fingerprint
+  a restart goes by. Until then its journal says `Restart held while
+  the background host has not yet come back on the new host code:`
+  and what it asked and read (nothing listens at the socket, the
+  process answering has not said it came back, or the version it said
+  and the one the install names), once for each reading and again
+  each hour, and it never restarts for that code while the background
+  host stays away or falls after it said so; a restart by hand goes
+  as ever. It waits on nothing where no host ever said and nothing
+  listens, a realm with one host, and where `current` names a
+  version without this module, as a swap turned back past it does,
+  since no host on that version would say it. A background host from
+  before this module says nothing until its own restart, and holds
+  the attended one until then. A background host waits on none.
 - quiet.ts: the probes a host's restart waits on, from the unit's
   PI_HOST_RESTART_WAITS_ON, a JSON list of `{ "while", "run" }`. A
   probe exiting 1 is clear, as a-call-is-on and a-meeting-is-near
   exit; any other exit holds the restart, and one that won't run or
-  answer within 15 s means it can't tell, which holds it too.
+  answer within 15 s means it can't tell, which holds it too. A probe
+  with `"holds": "code"` holds only a restart onto other code and is
+  not run for one the heap asks for; any other word there is refused,
+  and a host from before the field reads such a probe as holding both.
 - proof.ts: a runtime's proof, which `scripts/host-prove.ts` writes
   once `pnpm test:host` has passed on that runtime with no case
   skipped. The program refuses a pi that PI_HOST_PROOF doesn't prove,
@@ -400,7 +446,10 @@ input pipeline or screen. No unit or running host is installed yet.
   a private tmpfs no fenced command sees, so a flush waits on no disk;
   without one, as on a Mac, in the harness's state (`host-compile`),
   which the fence keeps read-only. A
-  host removes its own earlier installs' folders as it starts. It is
+  host removes its own earlier installs' folders as it starts, and
+  walks no other cache: node's for every pi, beside the hosts' in the
+  runtime folder, is swept by a pass of its own that a session starts
+  (`lib/internal/fence/compile-cache-sweep.ts`). It is
   flushed once the host serves, since a killed host never reaches the
   exit where node would write it. A cache that can't be had is said
   in the journal, and the host starts without it.
@@ -594,10 +643,15 @@ input pipeline or screen. No unit or running host is installed yet.
   writes SLOT.warm holding the version it runs and waits for its slot
   to name what it starts as. A take renames SLOT.warm to SLOT.taken
   and a leave unlinks it, so only one lands. It leaves, exiting 0,
-  when its install's host code moves, past 200 MB once collected,
-  when a take names nothing within 60 s, or once it has waited an
-  hour untaken, so one whose host is gone for good holds nothing past
-  then.
+  when its install's host code moves, once it has grown more than
+  100 MB past what it held once warm and collected, when a take names
+  nothing within 60 s, or once it has waited an hour untaken, so one
+  whose host is gone for good holds nothing past then. What it holds
+  once warm never sends it away: a fresh spare is the smallest any
+  will be, and on 18 December spares warmed at 204 to 218 MB and each
+  left at once past a 200 MB cap, so no window found one warm. As it
+  leaves it writes SLOT.left, saying why, whether it had warmed and
+  whether it grew, for its supervisor.
 - stale-child.ts: a child rolling onto new code. A child never
   restarts itself, so it keeps the host code it started with; on 22
   November 15 children ran host code 34 hours old. Every five
@@ -690,7 +744,9 @@ input pipeline or screen. No unit or running host is installed yet.
   through the gate behind every start already waiting, holding its
   turn until warm (said as "a spare was seen warm", or at 120 s as "a
   spare held its turn"), or until its unit ends cold ("a spare ended
-  before it warmed"), which a
+  before it warmed", or with the why its SLOT.left gives, said as "a
+  warm spare left untaken" for one that warmed and left before its
+  mark, as one whose install moved meanwhile), which a
   start given its turn takes in place of starting a unit, said as "took a
   warm spare" in the journal; a spare still warming is passed over,
   and one whose version its install has moved on from is passed over
@@ -706,7 +762,8 @@ input pipeline or screen. No unit or running host is installed yet.
   is stopped, said as "stopped a spare that never warmed"; one seen
   warm once never is, though its mark goes as it leaves. Once three
   in a row leave within 300 s of starting the host keeps none until it
-  restarts. A host stopping stops its untaken spare, since it runs no
+  restarts; one whose SLOT.left says it grew is not counted, since it
+  warmed and waited. A host stopping stops its untaken spare, since it runs no
   conversation, and a host taking up its last one's slots stops every
   spare still left untaken, since it may run old code. To halt the children's
   conversations too, stop their units:

@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use super::{BASE, KEEPING, StandIn, WORKING, text};
 
+mod sessions;
+
 #[test]
 fn a_run_evaluating_here_waits_its_turn_while_another_holds_it() {
     let stand_in = StandIn::new("turns");
@@ -385,6 +387,120 @@ fn a_run_a_machine_that_builds_for_itself_turned_away_isnt_told_to_run_here() {
         "a run turned away was told to run here, or that a builder was asked: {said}"
     );
     assert_eq!(text(&ran.stdout), "", "nothing was evaluated here");
+}
+
+#[test]
+fn nothing_of_a_run_is_evaluated_on_a_machine_that_holds_sessions() {
+    // On 18 December two runs evaluated at once on a machine holding 74
+    // sessions, which read a load of 99.5. nix-offload turns away what
+    // it's sent on such a machine, and this must not evaluate beside the
+    // sessions for `--here`, nor tell a run turned away that it would.
+    let stand_in = StandIn::elsewhere("holds-sessions");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    let here = ["--system", "x86_64-linux", "--here"];
+    let ran = stand_in.run(&here);
+    assert!(
+        text(&ran.stdout).contains("changed  a"),
+        "a run asked to run here wasn't evaluated on a machine that holds none: {}",
+        text(&ran.stderr)
+    );
+    fs::write(stand_in.path("takes-holds-sessions"), "").expect("written");
+    let unrun = |arguments: &[&str], code: i32, parts: &[&str]| {
+        let ran = stand_in.run(arguments);
+        let said = text(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(code), "{arguments:?}: {said}");
+        for part in parts {
+            assert!(
+                said.contains(part),
+                "{arguments:?} didn't say {part:?}: {said}"
+            );
+        }
+        assert!(
+            !said.contains("--here runs it") && !said.contains("runs it here in its turn"),
+            "{arguments:?} was told it runs on a machine that holds sessions: {said}"
+        );
+        assert_eq!(text(&ran.stdout), "", "{arguments:?} was evaluated here");
+    };
+
+    // The far side's own run is evaluated where it was sent, and asks
+    // nothing of the machine.
+    let sent_here = stand_in.run_told(&here[..2], &[("CHANGED_CHECKS_HERE", "1")]);
+    assert!(
+        text(&sent_here.stdout).contains("changed  a"),
+        "the far side's own run wasn't evaluated where it was sent: {}",
+        text(&sent_here.stderr)
+    );
+
+    // Asked to run here, it is refused, and told how it's sent instead.
+    let refused = [
+        "this machine holds sessions, so --here evaluates nothing on it",
+        "leave --here out, and nix-offload says where the run goes",
+    ];
+    unrun(&here, 77, &refused);
+    assert!(
+        !stand_in.path("changed").exists(),
+        "a run asked to run here was sent"
+    );
+
+    // One that isn't sent, its edits in no commit, isn't told to run here.
+    let unsent = [
+        "uncommitted changes aren't sent",
+        "the run went nowhere else and this machine holds sessions",
+        "ask again, without --here",
+    ];
+    unrun(&here[..2], 75, &unsent);
+    // Nor is one whose base origin's main doesn't hold, or one this
+    // machine's nix-offload doesn't take: each way of going unsent says
+    // so for itself.
+    let unheld = [
+        "origin's main doesn't hold",
+        "the run went nowhere else and this machine holds sessions",
+        "ask again, without --here",
+    ];
+    unrun(
+        &["--base", "unpushed", "--system", "x86_64-linux"],
+        75,
+        &unheld,
+    );
+    fs::remove_file(stand_in.path("takes-changed")).expect("taken away");
+    let untaking = [
+        "this machine's nix-offload doesn't take the run",
+        "the run went nowhere else and this machine holds sessions",
+        "ask again, without --here",
+    ];
+    unrun(&here[..2], 75, &untaking);
+    fs::write(stand_in.path("takes-changed"), "").expect("written");
+
+    // On a machine that sends its runs away, one sent is told so, and
+    // not what a machine that builds for itself says of turning it away.
+    fs::write(stand_in.path("clean"), "").expect("written");
+    let sent = ["sending the run elsewhere; this machine holds sessions, so --here evaluates"];
+    unrun(&here[..2], 0, &sent);
+    // One no builder took there isn't told to run here either, nor to
+    // ask again, which meets the same absent builder: it has nothing of
+    // its own to put right, and nix-offload has said where it goes.
+    fs::write(stand_in.path("changed-exit"), "75").expect("written");
+    let untaken = [
+        "no builder took the run",
+        "the run went nowhere else and this machine holds sessions",
+        "take it where nix-offload said",
+    ];
+    unrun(&here[..2], 75, &untaken);
+
+    // One nix-offload turns away there says whose word says where it goes.
+    // The runs above were sent too, so what they left is cleared for
+    // this one to show it was offered.
+    fs::remove_file(stand_in.path("changed")).expect("cleared");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let turned_away = [
+        "so none of the run is evaluated here and nix-offload says where it goes",
+        "this machine holds sessions and turned the run away",
+        "take it where nix-offload said",
+    ];
+    unrun(&here[..2], 75, &turned_away);
+    assert!(stand_in.path("changed").exists(), "it wasn't offered");
 }
 
 #[test]

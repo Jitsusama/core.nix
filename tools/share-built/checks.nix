@@ -5,8 +5,9 @@
   # share-built hands a push command the outputs this store built itself
   # of all that a kept main's derivations build on, each once and none
   # past its largest size or with such a one in its closure, keeps what
-  # each main names for a run that bounds, and ends 0 with one line
-  # whatever the push or the store does
+  # each main names for a run that bounds, hands on the same way what
+  # derivations a caller names make, and ends 0 with one line whatever
+  # the push or the store does
   # (share-built-test.sh, over stand-ins for nix-store, nix and the push).
   # util-linux gives it flock, which a machine's own path holds. The test
   # is run from the whole folder, since it sources the kit beside it.
@@ -15,6 +16,56 @@
       { nativeBuildInputs = [ pkgs.util-linux ]; }
       ''
         ${lib.getExe pkgs.bash} ${./.}/share-built-test.sh ${./.}/share-built.sh
+        touch $out
+      '';
+
+  # built-again packs what the paths named were derived from, refusing
+  # what this store didn't build or can't say the derivation of, and a
+  # pack past its size; and, given a pack, takes it with no signature
+  # waived, builds what it names and has share-built hand that on by the
+  # derivations alone, building nothing where the sandbox can be left
+  # (built-again-test.sh, over stand-ins for nix-store, nix and a
+  # share-built beside the script). Run from the whole folder, since it
+  # sources the kit beside it.
+  built-again-builds-what-a-pack-names =
+    pkgs.runCommandLocal "built-again-builds-what-a-pack-names" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./.}/built-again-test.sh ${./.}/built-again.sh
+        touch $out
+      '';
+
+  # follow-main hands on for each main as its record lands, newest
+  # first, has share-built asked with no build, builds what a main that
+  # falls to this machine lacks through the program a caller gives, hands
+  # on the kernels and Qt modules this store built, and writes a row for
+  # each with the second the caller's listing says its paths stood
+  # (follow-main-test.sh, over a made repository and stand-ins for
+  # share-built, the store, nix and each program a caller gives). git
+  # makes the repository and the follower's clone of it; util-linux gives
+  # flock and the setsid the test ends the follower's group by. Run from
+  # the whole folder, since the test holds share-built.sh to the words
+  # the follower reads and runs newest-put over the rows it wrote.
+  follow-main-hands-on-as-each-record-lands =
+    pkgs.runCommandLocal "follow-main-hands-on-as-each-record-lands"
+      {
+        nativeBuildInputs = [
+          pkgs.git
+          pkgs.util-linux
+        ];
+      }
+      ''
+        ${lib.getExe pkgs.bash} ${./.}/follow-main-test.sh ${./.}/follow-main.sh
+        touch $out
+      '';
+
+  # newest-put says in one line which main's outputs stand where others
+  # fetch them, from the rows the followers' carries hold, and sweeps
+  # only the carries a newer one replaced (newest-put-test.sh, over made
+  # carries of two machines' rows).
+  newest-put-says-the-newest-main-put =
+    pkgs.runCommandLocal "newest-put-says-the-newest-main-put" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./.}/newest-put-test.sh ${./.}/newest-put.sh
         touch $out
       '';
 

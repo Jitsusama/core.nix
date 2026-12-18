@@ -28,6 +28,7 @@ modules/agents/src/seen.rs
 # What is served as a row and when; what rings; their mark and put-off;
 # whom a typed line reaches; what they said of a landing.
 modules/agents/src/served.rs
+modules/agents/src/kinds.rs
 modules/agents/src/sources.rs
 modules/agents/src/joels.rs
 modules/agents/src/joels/
@@ -41,8 +42,10 @@ modules/agents/src/inputs.rs ?
 modules/agents/src/read.rs ?
 modules/agents/src/peered.rs ?
 
-# The to-do daemon: a far to-do's row, and the done handed to its session.
+# The to-do daemon: a far to-do's row, and the done handed to its session,
+# as is his clear on one.
 modules/to-do/src/sends.rs
+modules/to-do/src/tells.rs
 modules/to-do/src/owed.rs
 modules/to-do/src/far.rs
 modules/to-do/src/far/
@@ -58,6 +61,7 @@ modules/quickshell/launcher/Now.qml
 modules/quickshell/launcher/AnswerIds.js
 modules/quickshell/launcher/TalkReceipts.js
 modules/quickshell/launcher/TalkAnswers.js
+modules/quickshell/launcher/TalkSentOn.js
 modules/quickshell/launcher/AnswersUngiven.js
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js
@@ -85,6 +89,7 @@ modules/quickshell/WantsLeft.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
+modules/quickshell/WaitingRises.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

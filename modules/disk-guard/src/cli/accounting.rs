@@ -4,6 +4,7 @@
 
 use super::{Env, failed};
 use crate::accounting::{Account, Class};
+use crate::counting::stalls::{BothRests, RestsFor};
 use crate::swap::Peaks;
 use crate::units::{float, shown as size};
 use serde_json::{Value, json};
@@ -187,7 +188,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         return Err(Failure::new(Exit::Refused, ROOTS).try_this("sudo disk-guard account --count"));
     }
     let config = super::read_config(&env.system_config)?;
-    let counted = counted(env, &config.account.classes, path);
+    let counted = counted(env, &config.account, path);
     let counted = counted.map_err(|error| uncounted(&error, path))?;
     match counted {
         Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
@@ -198,10 +199,11 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
 /// keeps none a count could read, as a Mac's keeps none, by a walk of
 /// each class's roots: as the guard of a machine that asks for a walk
-/// counts either by night.
+/// counts either by night, and resting as that count does while a
+/// file the machine names is held locked (`crate::counting::rests`).
 fn counted(
     env: &Env,
-    classes: &std::collections::BTreeMap<String, crate::config::Class>,
+    account: &crate::config::Counting,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
     // A machine that swaps to no file, or keeps no list of them as a
@@ -212,7 +214,12 @@ fn counted(
         .map(|swap| swap.path)
         .collect();
     let real = resolved(path)?;
-    crate::counting::of_any_kind(&real, classes, &swaps, &env.system_state, &|| false)
+    let listing = env.processes.join("locks");
+    let says = |line: &str| say!("{line}");
+    let named = RestsFor::of(account);
+    let rests = BothRests::through(&named, &listing, &says);
+    let stop = || rests.stops(&|| false);
+    crate::counting::of_any_kind(&real, &account.classes, &swaps, &env.system_state, &stop)
 }
 
 /// The path a count was asked of as root named it, whatever links lie

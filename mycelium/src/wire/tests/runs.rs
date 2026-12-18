@@ -171,12 +171,12 @@ fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_noth
 #[test]
 fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
     fn relay(made: bool) -> Request {
-        Request::Relayed {
+        Request::Relayed(crate::wire::RelayedStart {
             from: "kestrel".to_owned(),
             start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
             proven: true,
             made,
-        }
+        })
     }
     fn run(made: bool) -> Request {
         let run: Run = serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
@@ -426,5 +426,36 @@ fn the_lines_a_laid_run_is_answered_write_as_the_page_says() {
     assert_eq!(
         serde_json::from_str::<LaidStands>(&written).expect("it reads"),
         ended
+    );
+}
+
+// An act may take one word of its asker's, which its machine's row
+// holds to a shape. It is said beside the act's name, at the socket
+// and between nodes, and left out where there is none, so a node
+// from before the word is sent every other act as it was.
+#[test]
+fn an_act_says_the_word_it_is_asked_with_only_where_one_is_said() {
+    let asked =
+        r#"{"Act":{"name":"reads-a-page","on":"kestrel","with":"https://pages.example/a"}}"#;
+    let request = serde_json::from_str::<Request>(asked).expect("an act with its word reads");
+    assert_eq!(
+        serde_json::to_string(&request).expect("it writes"),
+        asked,
+        "an act asked with a word writes it as said"
+    );
+    let act = r#""act":{"name":"reads-a-page","asker":"K3STR1","with":"https://pages.example/a"}"#;
+    let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
+    let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(act),
+        "between nodes its word is written beside its name and who asked: {written}"
+    );
+    let plain = r#"{"Act":{"name":"wake-watcher","on":"kestrel"}}"#;
+    let request = serde_json::from_str::<Request>(plain).expect("an act reads");
+    assert_eq!(
+        serde_json::to_string(&request).expect("it writes"),
+        plain,
+        "an act asked with none writes no such key"
     );
 }

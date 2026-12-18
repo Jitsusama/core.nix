@@ -151,7 +151,13 @@ adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
 side's evaluation took, chunk by chunk, what it named, what its build
 took, and what the two sides held and how long the tree waited for its
 base where they went side by side, so these
-times are read from the runs rather than measured once. A build that
+times are read from the runs rather than measured once. The line holds
+how the base was got too, as `rung`: `kept` here already, `came` from
+another machine after a wait, `carried` from the record of a head of
+main it came after, or evaluated `whole`, with the seconds that took,
+any wait before it apart, and of a carry the head, how many files back
+it stood and how many of the base's checks were left to evaluate. The
+run says the same on a line of its own as the base is got. A build that
 never began, because what answers to `nix` on the machine ended 75
 having run nothing, is no build's end: the run ends 69 saying so, fails
 no check and keeps no pass, and its line holds `unbegun`, the checks
@@ -235,6 +241,10 @@ no test reads keeps none, and a crate the tests build with, an input of the
 lock's they read, or no record to judge by, keeps it built
 (`tools/changed-checks/src/left/reach.rs`). The gate's run is a dev build,
 so what only an optimised or a static build shows is found on what merged.
+A change that moves nothing compiled under the crate's folder, as a page, a
+note or a list does, is let off the library's tests at that gate
+(`mycelium/scripts/writers-gate-left.sh`), so the checks left for it first
+run on what merged, and a red there is one revert by its writer.
 It says
 which it left in a line opening `changed-checks: left to the writers' gate:`,
 names each as `left` where it names what moved, and keeps their names in its
@@ -255,9 +265,10 @@ the list itself, has each of them built, as has a tree that is no commit and
 a check whose twin the run leaves to the writers' gate. The run says each
 check it left so in the line it says one left to the net by, and why where
 it builds one all the same. The net builds such a check at the main that
-moved it, and mycelium's keeper's set at each main that moved the crate,
-which is where a fault only an optimised or a static build of the tests
-shows is found, and is the merge's writer's to take back
+moved it, which is where a fault only an optimised or a static build of the
+tests shows is found at each main, and is the merge's writer's to take
+back. The set mycelium's keeper lays builds it too, at the newest main that
+moved the crate, which may hold several merges
 (`tools/changed-checks/src/left/merge.rs`).
 
 A run that builds and no VM test, as a gate before a merge, begins its
@@ -737,7 +748,22 @@ Each test asks for what it needs, a window or a notice, as a fixture, so it
 runs alone. Each run has its own short runtime folder, since the
 driver keeps its network switch's socket and the machines' state under
 `XDG_RUNTIME_DIR`, so two runs at once don't collide; the folder has to be
-short, as a socket's path can't pass 108 bytes. The pictures land in the
+short, as a socket's path can't pass 108 bytes. Outside a Nix build that
+folder is on a disk, `run.` and eight letters in `~/.cache/run-subtests`
+(`XDG_CACHE_HOME`'s), never in the person's own runtime folder: that one is
+memory, and a machine's disks are 3 to 10 GB each. Where the cache folder
+is too long or itself memory it is `/var/tmp/run-subtests-<uid>`, and
+where that is memory too nothing runs (exit 73). A run that begins there
+removes each folder a run left that ended without removing its own, as one
+killed does, told by a lock on the folder that no live run or driver
+holds, on this machine alone; says what each check's
+machines kept with `-K` take and when they were last written, and removes
+those nothing has written for seven days (each in `vm.` and a digest of
+the check's name, so it is as short as a run's, with the name in its file
+`check`, and held by one run at a time: a second exits 69); and boots
+no machine with under 30 GB free on that disk (exit 75), though it still
+lists. Inside a build, as `--there` makes, the folder is the build's own.
+The pictures land in the
 folder it prints. A break is watched failing this way too, never by
 copying the tree and running the whole test.
 

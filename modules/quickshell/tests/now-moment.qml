@@ -36,6 +36,7 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher" as Launcher
+import "launcher/ForYouClears.js" as Clears
 import "launcher/Reached.js" as Reached
 import "pieces" as Pieces
 
@@ -52,6 +53,13 @@ ShellRoot {
     function same(what, said, meant) {
         const was = JSON.stringify(said);
         expect(what, was === JSON.stringify(meant), `said ${was}, meant ${JSON.stringify(meant)}`);
+    }
+
+    // Whether d ends a row, as the launcher reads it (Operators.js's
+    // endingOf): the row itself or one of its acts is an ending.
+    function rowEnds(row) {
+        return (typeof row.operands === "function" ? row.operands() : row.verbs?.() ?? [])
+            .concat([row]).some(one => one.act === "ending");
     }
 
     // For You's rows as one run: what each of its menus holds, in the
@@ -384,6 +392,16 @@ ShellRoot {
             said = keys;
             saidLoose = loose === true;
         }
+        // His drafts by key, as Drafts.qml keeps them: what a key opens with, and what is
+        // typed under one. Now keeps his words refused unheard among them.
+        property var draftTexts: ({})
+        readonly property var drafts: ({
+            kept: key => ({ text: String(theLauncher.draftTexts[key] ?? ""), caret: 0 }),
+            typed: (key, text) => {
+                theLauncher.draftTexts = Object.assign({}, theLauncher.draftTexts,
+                    { [key]: text });
+            }
+        })
         // What it was given to tell at its next opening, as Launcher.qml's tellOnOpen
         // keeps a word given while it's shut: each with its words, whether loose, and
         // what it's about, and none of it on the foot.
@@ -643,6 +661,13 @@ ShellRoot {
 
     function heardOut() {
         if (tried(() => {
+            // Kept words are written among his drafts once the turn that kept them has
+            // ended, pinned to the ask that replaced theirs, so a shell started again
+            // holds them still (the unheard asks' cases keep two refusals' words for GONEA).
+            const drafted = JSON.parse(theLauncher.draftTexts["refused-unheard:GONEA"] || "{}");
+            same("his words refused unheard are written among his drafts as they are kept",
+                [drafted.words, drafted.on], ["or the shore\nby the cliff path",
+                    "GONEA question 2026-12-15T12:20:00.000Z"]);
             heldHears();
             bandedAtReads = now.bandsKept.times;
             const told = {};
@@ -3924,7 +3949,7 @@ ShellRoot {
                 && shotMissing.tells[0][2].includes("It may have been on its way, and then that "
                     + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
-                    + "`chmod 644` it; where the quest was never shared from your machine, "
+                    + "`chmod 644` it; where the hypha was never shared from your machine, "
                     + `\`mycelium share ${wholeQuest}\` shares it where your machine's node and `
                     + "program are new enough; else tell your orchestrator, as a finding, "
                     + `that ${shotFile} did not reach the machine he pressed on.`)
@@ -3943,7 +3968,7 @@ ShellRoot {
                     + "it, lay the look again, so the look names the bytes that stand now. "
                     + "Where it gives the same and the file is past 5 MiB, no press opens it "
                     + "either: lay a look of a smaller file. Where it gives the same and the "
-                    + "file is smaller, his machine holds an older copy, which the quest's "
+                    + "file is smaller, his machine holds an older copy, which the hypha's "
                     + "share brings by itself, and a later press opens it; if none does, "
                     + "tell your orchestrator, as a finding, what this line says."),
             shotOther.tells[0]?.[2]);
@@ -6470,6 +6495,134 @@ ShellRoot {
             goneRow() === undefined && ForYouHolds.count === countBefore
                 && now.forYouBands.all.length === needsBefore,
             JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
+        // His own words to a session not heard that the agents daemon refuses for naming a
+        // want replaced left his field at their Return, and the daemon keeps none of them:
+        // they were lost. The shell keeps them beside the address, the foot says where,
+        // and the row of the ask that replaced theirs says them as an answer let go is
+        // said, its own-words line opening on them under a note that they were typed for
+        // its earlier request, with no row that sends them as they are (DM2UB0, Y2YBTS and
+        // VV0WMB, 2026-12-18).
+        const nextAt = "2026-12-15T12:20:00.000Z";
+        const askedAt = at => Object.assign({}, goneAsk, { said: "Which way now?",
+            asked: "Which way now?", since: at, known: `GONEA question ${at}`,
+            answers: { want: `question@${at}`, own: true, choices: [] } });
+        const nextAsk = askedAt(nextAt);
+        const typedOf = row => row.drawer().facts.filter(one => one.label === "What You Typed")
+            .map(one => one.value);
+        const refusedReplaced = { error: { code: "not-an-ask",
+            message: "GONEA asks something else now", refusedBy: "replaced" } };
+        // Compared as JSON, as the file's own `same` is, which a list's `same` hides here.
+        const saidSame = (what, said, meant) => root.same(what, said, meant);
+        const unheardSide = "its session isn't heard just now";
+        const notGiven = "your answer could not be given: GONEA asks something else now";
+        Sessions.unheardAsks = [goneAsk];
+        const typedOn = ownOf(goneRow());
+        // Its ask is replaced, and the one in its place served to this shell, before his
+        // Return on the line he opened for the first.
+        Sessions.unheardAsks = [nextAsk];
+        Sessions.knowns = { GONEA: nextAsk.known };
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = refusedReplaced;
+        typedOn.given("take the ridge");
+        const keptOn = goneRow();
+        saidSame("his words refused unheard for a want replaced are kept, the foot saying where, "
+            + "and the row of the ask that replaced theirs says them and lays them in",
+            [theLauncher.said[0][0], theLauncher.saidLoose, keptOn.side, typedOf(keptOn),
+                ownOf(keptOn).offered(), ownOf(keptOn).side, actsOf(keptOn)],
+            ["your words are kept on its row in For You \u00b7 GONEA asks something else now",
+                true, notGiven, ["take the ridge"], "take the ridge",
+                "what you typed for its earlier request is laid in",
+                ["verb:on:waiting:own", "verb:on:waiting:notNow"]]);
+        // His next answer to that session lets them go, whatever comes of it.
+        Sessions.unheardReply = { kept: "GONEA" };
+        ownOf(keptOn).given("take the ridge");
+        saidSame("his next answer to it lets them go",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered === undefined],
+            [unheardSide, [], true]);
+        // Where the ask that replaced theirs isn't served to this shell yet, no row says
+        // them, so the foot points at none: it says they wait for its next request, and
+        // that ask's row says them once it comes, and no ask after it.
+        Sessions.unheardAsks = [goneAsk];
+        Sessions.knowns = { GONEA: goneAsk.known };
+        Sessions.unheardReply = refusedReplaced;
+        ownOf(goneRow()).given("or the shore");
+        saidSame("not served yet, the foot says they wait for it and the old ask's row says none",
+            [theLauncher.said[0][0], goneRow().side, typedOf(goneRow())],
+            ["your words are kept for its next request \u00b7 GONEA asks something else now",
+                unheardSide, []]);
+        // That row never said them, so no answer of his on it drops them: a pick there,
+        // refused as it will be, leaves them kept, and words typed there again are kept
+        // with them, the earlier above the later on lines of their own (DM2UB0 and
+        // MJ1XJC, 2026-12-18). Before, any answer to that address let them go unshown.
+        goneRow().verbs()[0].run();
+        ownOf(goneRow()).given("by the cliff path");
+        const bothTyped = "or the shore\nby the cliff path";
+        saidSame("a pick on a row that never said them drops none, and words typed there "
+            + "again are kept with them",
+            [theLauncher.said[0][0], goneRow().side, typedOf(goneRow())],
+            ["your words are kept for its next request \u00b7 GONEA asks something else now",
+                unheardSide, []]);
+        Sessions.unheardAsks = [nextAsk];
+        saidSame("the row of the ask that replaced theirs says them all once it is served",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered()],
+            [notGiven, ["or the shore by the cliff path"], bothTyped]);
+        // Where that ask takes no words of his own, no line opens on them, and its drawer
+        // says them still.
+        Sessions.unheardAsks = [Object.assign({}, nextAsk, { answers: {
+            want: `question@${nextAt}`, own: false,
+            choices: [{ value: "north", label: "North" }] } })];
+        saidSame("an ask that takes no words of his own says what he typed in its drawer still",
+            [goneRow().side, typedOf(goneRow()), actsOf(goneRow())],
+            [notGiven, ["or the shore by the cliff path"],
+                ["verb:on:waiting:answer:0", "verb:on:waiting:notNow"]]);
+        Sessions.unheardAsks = [askedAt("2026-12-15T13:00:00.000Z")];
+        saidSame("an ask the session raises after that one says none of them",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered === undefined],
+            [unheardSide, [], true]);
+        // Kept among his drafts by a shell before this one, they are said the same.
+        theLauncher.draftTexts = Object.assign({}, theLauncher.draftTexts, {
+            "refused-unheard:KEPTB": JSON.stringify({ words: "by the weir",
+                why: "KEPTB asks something else now", at: Date.parse(nextAt),
+                typedTo: "KEPTB question 1", on: "KEPTB question 2" }) });
+        Sessions.unheardAsks = [Object.assign({}, nextAsk,
+            { address: "KEPTB", known: "KEPTB question 2" })];
+        const keptBefore = forYou().find(row => row.key === "on:waiting:want:KEPTB");
+        saidSame("words a shell before this one kept among his drafts are said on that row",
+            [keptBefore.side, typedOf(keptBefore), ownOf(keptBefore).offered()],
+            ["your answer could not be given: KEPTB asks something else now", ["by the weir"],
+                "by the weir"]);
+        Sessions.unheardAsks = [];
+        // Its session heard again by the time it asks anew, that ask's row says them the
+        // same, and no ask after it.
+        now.refusedNow("WANTB", { words: "past the bar", why: "WANTB asks something else now",
+            at: Date.parse(nextAt), typedTo: "WANTB question@1", on: null });
+        agents.wants = { WANTB: { answers: twoWays } };
+        const heardRow = known => {
+            Sessions.knowns = { WANTB: known };
+            return forYou().find(one => one.key === "on:waiting:want:WANTB");
+        };
+        const heardSays = known => {
+            const row = heardRow(known);
+            return [row.side, typedOf(row), String(ownOf(row)?.offered?.() ?? "")];
+        };
+        // His answer on the row of the ask they were typed to, which never said them,
+        // drops none of them.
+        const answeredWas = [agents.answered, agents.answeredHis, agents.unheardAt];
+        ownOf(heardRow("WANTB question@1")).given("to the lee");
+        saidSame("heard again, the row of the ask that replaced theirs says them, and no other",
+            [heardSays("WANTB question@1")[2], heardSays("WANTB question@2"),
+                heardSays("WANTB question@3")[2]],
+            ["", ["your answer could not be given: WANTB asks something else now",
+                ["past the bar"], "past the bar"], ""]);
+        ownOf(heardRow("WANTB question@2")).given("past the bar");
+        saidSame("his answer on the row that says them, laid in before him, lets them go",
+            typedOf(heardRow("WANTB question@2")), []);
+        [agents.answered, agents.answeredHis, agents.unheardAt] = answeredWas;
+        now.refusedNow("WANTB", null);
+        agents.wants = {};
+        Sessions.knowns = {};
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "" };
         [theLauncher.said, theLauncher.saidLoose] = footGone;
         // A question its session asks again says when it was first asked (the
         // harness's firstSince): For You weighs it from then, whether the daemon
@@ -6798,6 +6951,13 @@ ShellRoot {
             .filter(one => one.want?.address === "WANTB").map(one => [one.id, one.besides]);
         const drawsLook = [besideKeys(), pageLooks(),
             forYou().some(row => row.key === "on:waiting:want:WANTB")];
+        // It ends as he opens it and by nothing else, so dd on it says that, where it
+        // said "nothing to end" (O3RDTN's design, 2026-12-18).
+        const pageShown = now.looks.reading.concat(now.looks.waiting)
+            .find(one => one.want?.address === "WANTB") ?? null;
+        const pageClears = pageShown === null ? "" : Clears.said(
+            [now.waiting, now.waitingRows()[0]], [now.lookRow(pageShown, Date.now())],
+            row => rowEnds(row), Words.field.operators ?? {});
         // Its machine out of reach and no word of its session moved, it is heard out of
         // reach all the same: read then, that he saw it is kept and nothing is sent, where
         // heard as it stood in reach its "seen" went out to a machine no link reached.
@@ -6969,6 +7129,9 @@ ShellRoot {
             + "of its session moved, says so, riding nothing, and is kept as seen when read, "
             + "with nothing sent", pageRead,
             ["out of reach", true, 0, [`want:WANTB:approval@${besideAt}`]]);
+        root.same("dd on a look its session raised only to show him something says that "
+            + "opening it is what ends it", pageClears,
+            "only opening it ends this one \u00b7 \u21b5 open, and it's seen");
         root.same("and its machine back, its session is told it was seen, once, by the look's "
             + "own ask", pageBack, [["WANTB", `approval@${besideAt}`, "seen", "A Page"]]);
         Sessions.running = [];
@@ -7022,6 +7185,7 @@ ShellRoot {
         forYouIsFourMenus(toDo, lookAt);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
+        clearSaysWhyNot(toDo);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -8923,16 +9087,29 @@ ShellRoot {
             { row: { key: "on:waitingOnYou" } }]);
         expect("each kind's row held as many left as came lists those that came, none said changed",
             underNow === came, underNow);
-        const leading = swappedUnder([{ row: { from: now, key: "on:waitingOnYou" } }]);
+        // Found by its name from home, For You's row is the first step the
+        // launcher holds, and it says no source for it (Launcher.qml's
+        // fromTop), so no step held is Now's own: laid as a step of Now's
+        // own keyed as For You, a shape the launcher never makes, this
+        // passed while on niri nothing Now heard there was listed again
+        // (SJG6VB's run, 2026-12-18).
+        const leading = swappedUnder([{ row: { key: "on:waitingOnYou" } }]);
         expect("so too with For You the first step held, as found by name from home",
             leading === came, leading);
         // A kind left holding nothing: the row held lists nothing, never
-        // what it held last.
+        // what it held last. For You's rows read otherwise by it, a look
+        // fewer, so Now says it changed, found by name as under its own
+        // rows, which is what has the launcher take them: once, by the
+        // asking, For You's own row reading a look fewer here too, where
+        // Now's rows are made whether or not the launcher wants them.
         const emptied = top("on:waitingOnYou:kind:look");
+        root.nowChanged = 0;
         now.lookTexts = {};
         now.forYouMoved();
         expect("a kind's row held as its last look left lists nothing",
             emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
+        same("and in a For You found by name Now says once that it changed",
+            root.nowChanged, 1);
         Sessions.wanting = [];
         theLauncher.open = stood[0];
         theLauncher.held = stood[1];
@@ -9801,6 +9978,10 @@ ShellRoot {
                 && row.glyph !== Words.glyph("for-you:menu:needs"),
             JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, toRead().length,
                 row?.glyph, Words.glyph("for-you:kind:read")]));
+        // Its own Return clears it and it has no ending, so dd says which key does.
+        same("dd on an answer that reached nobody says that only Return clears it",
+            Clears.said([], [row], one => rowEnds(one), Words.field.operators ?? {}),
+            "only Return clears this one \u00b7 \u21b5 clear");
         expect("it rings nothing and counts nowhere: the tray, the counts, home's row, what"
             + " needs him and the letters stand as they did, his to-do leading still",
             JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
@@ -10029,6 +10210,45 @@ ShellRoot {
             askedOf, [0, 1, 1, 0]);
     }
 
+    // dd on a row of For You that it ends nothing on says why in that row's
+    // own words, where it said "nothing to end" on every one (O3RDTN's
+    // design, 2026-12-18: "dd is never met with silence"): one of each as
+    // Now draws it, and the foot's line for each word for word. Several
+    // rows taken at once say only that nothing ended, as does a row met
+    // with no step into For You.
+    function clearSaysWhyNot(toDo) {
+        const words = Words.field.operators ?? {};
+        WaitingOnYou.now = [toDo("Sign Off")];
+        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: null }];
+        WaitingOnYou.asked = [toDo("Signed Off")];
+        WaitingOnYou.settled = { done: { "Signed Off": Date.now() - 3600000 } };
+        const forYou = now.waiting;
+        const menus = now.waitingRows();
+        const needs = menus[0];
+        const history = menus[3];
+        const entry = needs.verbs().find(row => row.name === "Sign Off");
+        const act = entry.verbs().find(row => row.act !== "ending");
+        const done = now.historyRows().find(row => row.key === "on:waiting:done:Signed Off");
+        const says = (trail, rows) => Clears.said(trail, rows, row => rowEnds(row), words);
+        const menu = "dd clears an entry, not a menu \u00b7 \u21b5 in";
+        same("dd on a menu, on History, on Later, on a History entry and on an act inside "
+            + "an entry each says why it ends nothing there",
+            [says([forYou], [needs]), says([forYou], [history]),
+                says([forYou, needs], [now.laterRow]), says([forYou, history], [done]),
+                says([forYou, needs, entry], [act])],
+            [menu, menu, menu, "History keeps this \u00b7 \u21b5 open",
+                "dd clears the entry, from its own line \u00b7 - up"]);
+        same("For You's own row is a menu too, and several rows taken or a row met with no "
+            + "step into For You say only that nothing ended",
+            [says([], [forYou]), says([forYou], [needs, history]), says([], [needs])],
+            [menu, "nothing to end", "nothing to end"]);
+        WaitingOnYou.now = [];
+        WaitingOnYou.later = [];
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        laid();
+    }
+
     // For You's own rows are its four menus, always the four and in one
     // order, so nothing moves under his cursor as things come and go
     // (Joel, 2026-12-14 18:23Z: "the for you list with the groupings is
@@ -10212,7 +10432,9 @@ ShellRoot {
         };
         const underNow = { row: { from: now, key: "on" } };
         const inside = { row: { key: key, forYou: { source: "desktop" } } };
-        const forYou = { row: { from: now, key: "on:waitingOnYou" } };
+        // For You as the launcher holds it found by its name from home: the
+        // first step, its row saying no source for it.
+        const forYou = { row: { key: "on:waitingOnYou" } };
         const undone = [stood(wasHeld), stood([underNow]), stood([forYou, inside])];
         expect("u puts Desktop back in For You though its notice was read since d, but not "
             + "from under him while he stands under Now's rows, nor while inside it",
@@ -10643,11 +10865,12 @@ ShellRoot {
             !keysOf(inForYou()).includes("on:waiting:desktop")
                 && keysOf(now.everything()).includes("on:waiting:desktop"),
             JSON.stringify([keysOf(inForYou()), keysOf(now.everything())]));
-        // Found by name from home, For You is the one step held, and it's
-        // Now's own row, so Desktop comes in there and stays once it has.
+        // Found by name from home, For You is the one step held, its row
+        // saying no source for it, so he stands under none of Now's own
+        // rows: Desktop comes in there and stays once it has.
         now.openedAt = Number.POSITIVE_INFINITY;
         now.openedAt = Date.now() - 1000;
-        theLauncher.held = [{ row: { from: now, key: "on:waitingOnYou" } }];
+        theLauncher.held = [{ row: { key: "on:waitingOnYou" } }];
         Notices.live = { "1": {} };
         Notices.history = [{ id: 1, at: Date.now(), app: "power", summary: "Battery at 5%",
             urgency: "critical", read: false }].concat(told);
@@ -10821,6 +11044,11 @@ ShellRoot {
         };
         outright("For You held, the notices moving aren't said outright",
             into(now.waiting.verbs()), 0);
+        // Nor in a For You found by its name from home, the first step
+        // held, its row saying no source for it: said outright there, as
+        // with nothing held, each was drawn as the key's act beside it.
+        outright("nor with For You the first step held, as found by name from home",
+            [{ row: { key: "on:waitingOnYou" }, rows: now.waiting.verbs() }], 0);
         // So too as Now hears them, by the notices' rows and history, not
         // only through noticesMoved: a handler that went round it would
         // say them outright again with For You held.
@@ -10910,6 +11138,24 @@ ShellRoot {
         expect("saying it was the rows For You holds",
             root.nowMoved === "the rows it holds as it stepped", root.nowMoved);
         expect("and nothing once said", now.changedWhy === "", now.changedWhy);
+        // Found by its name from home, For You is the first step held and
+        // no step is Now's own, so it's asked what it holds there as it is
+        // under Now's own rows: compared with what the launcher shows as
+        // it stepped in, saying nothing where that reads the same.
+        const byName = rows => [{ row: { key: "on:waitingOnYou" }, rows: rows }];
+        const steppedByName = rows => {
+            theLauncher.held = [];
+            now.changedTo(now.everything());
+            root.nowChanged = 0;
+            root.nowMoved = "";
+            theLauncher.held = byName(rows);
+            now.changedTo(now.everything());
+            return [root.nowChanged, root.nowMoved];
+        };
+        same("so too stepped into For You by its name from home: nothing said where its "
+            + "rows read as shown, and where they differ, that the rows it holds moved",
+            [steppedByName(now.waiting.verbs()), steppedByName([])],
+            [[0, ""], [1, "the rows it holds as it stepped"]]);
         theLauncher.held = [];
         now.changedTo(now.everything());
         root.nowMoved = "";
@@ -10931,6 +11177,21 @@ ShellRoot {
             JSON.stringify([root.nowChanged, root.nowUnseen]));
         const forYouAs = made => now.everything().map(row => row.key === "on:waitingOnYou"
             ? Object.assign({}, row, made) : row);
+        // For You the first step held, found by its name: what it holds
+        // moving, its own line the same, is said as the rows it holds,
+        // and another of Now's rows moving as shown nowhere, as under
+        // Now's own rows below.
+        theLauncher.held = byName(now.waiting.verbs());
+        now.changedTo(now.everything());
+        root.nowChanged = 0;
+        root.nowMoved = "";
+        now.changedTo(forYouAs({ verbs: () => [] }));
+        same("found by its name, what For You holds moving, its own line the same, is said "
+            + "as the rows it holds, and shown",
+            [root.nowChanged, root.nowMoved, root.nowUnseen], [1, "the rows it holds", false]);
+        now.changedTo(now.everything());
+        now.changedTo(now.everything().concat([another]));
+        said("and another of Now's rows moving there says none of it is shown", 3, true);
         theLauncher.held = into(now.waiting.verbs());
         now.changedTo(now.everything());
         root.nowChanged = 0;

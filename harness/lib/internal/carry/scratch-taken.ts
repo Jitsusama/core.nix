@@ -59,7 +59,9 @@
  * The file is unlinked by its own name and its folder is never
  * touched: the share that brought it holds a file gone here as
  * deleted and doesn't bring it again, while a folder gone is laid
- * anew whole, and nothing here is said back to the machine it left.
+ * anew whole. On a room the taking is then said home
+ * ({@link takenSaidHome}), for the machine the session left to let
+ * go of the scratch it kept (settle-scratch.ts).
  *
  * An arrival of the same carry asked again finds no archive, and
  * would take it for one that never came. {@link takenBefore} is what
@@ -94,7 +96,7 @@ import { errnoOf } from "../files/errno.ts";
 import { isMachineName } from "../machine/machine.ts";
 import { isRecord } from "../record.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
-import { CLOCKS_DIFFER_MS } from "./arrival-home.ts";
+import { CLOCKS_DIFFER_MS, sayMoreHome, wordHome } from "./arrival-home.ts";
 import {
 	type ArrivalRecord,
 	recordArrival,
@@ -102,9 +104,16 @@ import {
 	scratchSaid,
 } from "./arrival-record.ts";
 import type { Handover } from "./handover.ts";
-import { doneFileOf, handoverOf, readHandover, sizeIn } from "./handover.ts";
+import {
+	doneFileOf,
+	HANDOVER,
+	handoverOf,
+	readHandover,
+	sizeIn,
+} from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, type Bounds, WHY } from "./scratch-goes.ts";
+import { gzippedNameOf, isGzippedName } from "./scratch-gzipped.ts";
 import {
 	type ArchiveSaid,
 	type Flush,
@@ -120,6 +129,7 @@ import {
 	type ScratchLaid,
 } from "./scratch-laid.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
+import { unreadHere } from "./scratch-unzipped.ts";
 import { unlinked } from "./stage.ts";
 
 /** What a record says of an archive held against its scratch, taken, or kept. */
@@ -147,12 +157,20 @@ export interface Standing {
 	readonly asked: Asked;
 }
 
-/** What became of an archive that stood. */
+/**
+ * What became of an archive that stood; or, with no `taken`, that
+ * none stood at this asking and something of one taken before it
+ * still couldn't be said.
+ */
 export type Took = (
 	| { readonly taken: true; readonly archive: ArchiveSaid }
 	| { readonly taken: false; readonly why: string }
+	| { readonly taken?: undefined }
 ) & {
-	/** What of it the record doesn't say, since it couldn't be written. */
+	/**
+	 * What of it the record doesn't say, since it couldn't be written,
+	 * or the word home doesn't, since it couldn't be put.
+	 */
 	readonly unsaid: readonly string[];
 };
 
@@ -160,7 +178,7 @@ export type Took = (
  * Whether `scratch`, as a record says one, was laid whole: to its
  * end, with nothing left but files that stood newer, each named.
  */
-function laidWhole(scratch: unknown): boolean {
+export function laidWhole(scratch: unknown): boolean {
 	if (!isRecord(scratch) || scratch.laid !== true) return false;
 	if (scratch.more !== undefined || !Array.isArray(scratch.stayed)) {
 		return false;
@@ -172,27 +190,28 @@ function laidWhole(scratch: unknown): boolean {
 
 /**
  * What the done file in `dir` says of the archive beside it, the
- * bytes it gives it where it gives any, or nothing: where it doesn't
+ * name it crossed under (scratch-gzipped.ts) and the bytes it gives
+ * it where it gives any, or nothing: where it doesn't
  * name that archive for the session and the hypha `asked`, or says
  * no time it left that is no later than the arrival came.
  */
 function namedIn(
 	dir: string,
 	asked: Asked,
-): { readonly bytes?: number } | undefined {
+): { readonly name: string; readonly bytes?: number } | undefined {
 	const { session, under, came } = asked;
 	const handover = readHandover(doneFileOf(dir, session));
 	if (handover?.session !== session || handover.quest !== under) {
 		return undefined;
 	}
-	const name = scratchArchiveOf(session);
-	if (archiveNamedIn(handover) !== name) return undefined;
+	const name = archiveNamedIn(handover);
+	if (name === undefined) return undefined;
 	// A done file written after the arrival came is a later carry's, and
 	// one that says no time can't be told from one.
 	const left = Date.parse(String(handover.at));
 	if (!(left <= came + CLOCKS_DIFFER_MS)) return undefined;
 	const bytes = sizeIn(handover, name);
-	return bytes === undefined ? {} : { bytes };
+	return bytes === undefined ? { name } : { name, bytes };
 }
 
 /**
@@ -219,17 +238,18 @@ export function standsLaid(
 	if (!laidWhole(record.scratch)) return undefined;
 	const dir = handoverOf(workspaces, under, from);
 	const asked = { session, under, came: newest.at };
-	const archive = join(dir, scratchArchiveOf(session));
 	try {
 		unlinked(dir);
-		if (namedIn(dir, asked) === undefined) return undefined;
+		const named = namedIn(dir, asked);
+		if (named === undefined) return undefined;
+		const archive = join(dir, named.name);
 		if (!lstatSync(archive).isFile()) return undefined;
+		return { scratch: join(workspaces, under), archive, record, asked };
 	} catch {
 		// A link on the way, not there, or not to be looked at: nothing
 		// stands to take.
 		return undefined;
 	}
-	return { scratch: join(workspaces, under), archive, record, asked };
 }
 
 /** A folder held open, and the path what lies in it is reached by. */
@@ -304,6 +324,10 @@ export function takeLaid(
 	const write = at.write ?? recordArrival;
 	const when = new Date(at.now).toISOString();
 	const before = standing.record[KEPT];
+	// Named where it crossed gzipped, so its telling says where it lies
+	// by this record's word and not by what stands there since.
+	const crossed = basename(standing.archive);
+	const file = isGzippedName(crossed) ? { file: crossed } : {};
 	const kept = (why: string): Took => {
 		const since =
 			isRecord(before) && before.why === why && typeof before.at === "string"
@@ -311,7 +335,7 @@ export function takeLaid(
 				: when;
 		const anew = {
 			...without(standing.record, [KEPT]),
-			[KEPT]: { at: since, why },
+			[KEPT]: { at: since, why, ...file },
 		};
 		try {
 			write(standing.scratch, session, anew as unknown as ArrivalRecord);
@@ -326,13 +350,16 @@ export function takeLaid(
 	if (folder === undefined) return undefined;
 	try {
 		const named = namedIn(folder.at, standing.asked);
-		if (named === undefined) return undefined;
-		const lies = join(folder.at, basename(standing.archive));
+		// Named under another form since it was found is a later carry's.
+		if (named?.name !== crossed) return undefined;
+		// One this process can't unzip is neither taken nor kept by it.
+		if (unreadHere(standing)) return undefined;
+		const lies = join(folder.at, named.name);
 		const proof = held({
 			archive: lies,
 			scratch: standing.scratch,
 			bounds: at.bounds ?? BOUNDS,
-			...named,
+			...(named.bytes === undefined ? {} : { bytes: named.bytes }),
 			...(at.flush === undefined ? {} : { flush: at.flush }),
 		});
 		if (proof === undefined) return undefined;
@@ -375,11 +402,19 @@ export function takeLaid(
  * ({@link standsLaid}), kept ones tried again. Nothing where none
  * stands, or a word of its scratch is still owed home, which the
  * next asking says first.
+ *
+ * On a `room` what the record then says taken is said home, where
+ * the word home doesn't say it yet ({@link takenSaidHome}): the
+ * machine the session left lets go of the scratch it kept by that
+ * word alone, and a room's record rides nowhere. Why that word
+ * didn't go is answered at every asking it doesn't, whether or not
+ * an archive stood to take at it.
  */
 export function takesLaid(at: {
 	readonly workspaces: string;
 	readonly session: string;
 	readonly now: number;
+	readonly room?: boolean;
 }): Took | undefined {
 	const { workspaces, session, now } = at;
 	const newest = newestArrival(session, workspaces, now);
@@ -387,7 +422,56 @@ export function takesLaid(at: {
 		return undefined;
 	}
 	const standing = standsLaid(newest, workspaces, session, true);
-	return standing && takeLaid(standing, session, { now });
+	const took = standing && takeLaid(standing, session, { now });
+	if (at.room !== true) return took;
+	const unsaid = takenSaidHome(join(workspaces, newest.under), session);
+	if (unsaid === undefined) return took;
+	return took === undefined
+		? { unsaid: [unsaid] }
+		: { ...took, unsaid: [...took.unsaid, unsaid] };
+}
+
+/**
+ * Says home that the archive `session`'s scratch came in was taken
+ * away, as its arrival's record under `scratch` reads now: nothing
+ * where that record names none taken, none held of the same name,
+ * bytes and sum, as one written by something else doesn't, or is of
+ * an arrival that didn't come whole; where the word home is of
+ * another arrival than the record's, as one under way since is, or
+ * is none; or where it names that archive taken already, by its sum,
+ * since a node passes on every writing of it. The word is written
+ * with all it said before, and the look at it and the writing over
+ * it are apart, which leaves an instant in which an arrival begun
+ * has its word written over. Answers why the word didn't go, where
+ * it didn't; the next asking then says it, the record still naming
+ * what the word lacks.
+ */
+export function takenSaidHome(
+	scratch: string,
+	session: string,
+): string | undefined {
+	try {
+		const record = recordRead(scratch, session);
+		if (!isRecord(record) || record.whole !== true) return undefined;
+		const taken = archiveIn(record[TAKEN]);
+		const was = record[HELD];
+		const one =
+			taken !== undefined &&
+			isRecord(was) &&
+			was.file === taken.file &&
+			was.bytes === taken.bytes &&
+			was.sha256 === taken.sha256;
+		if (taken === undefined || !one) return undefined;
+		const word = wordHome(scratch, session);
+		if (word?.whole !== true || word.at !== record.at) return undefined;
+		const said = word.scratchTaken;
+		if (isRecord(said) && said.sha256 === taken.sha256) return undefined;
+		const from = isMachineName(record.from) ? { from: record.from } : {};
+		sayMoreHome(scratch, session, word, { ...from, scratchTaken: taken });
+		return undefined;
+	} catch (error) {
+		return `The machine it left hasn't been told the archive of its scratch was taken away here, since the same couldn't be said home: ${messageOf(error)}`;
+	}
 }
 
 /**
@@ -397,7 +481,9 @@ export function takesLaid(at: {
  * names no time: that time said as a kept archive's, so a late
  * reading written in the same instant isn't taken for it. It says
  * where the archive lies, since one kept for a file its session
- * removed is never taken by asking again.
+ * removed is never taken by asking again: under the name it crossed
+ * gzipped by where the record names that file as kept, and under
+ * its own where it names none.
  */
 export function keptSaid(
 	session: string,
@@ -407,9 +493,14 @@ export function keptSaid(
 	if (!isRecord(kept) || typeof kept.why !== "string") return undefined;
 	const at = typeof kept.at === "string" ? Date.parse(kept.at) : Number.NaN;
 	if (!Number.isFinite(at)) return undefined;
-	const lies = isMachineName(record.from)
-		? `handover/${record.from}/${scratchArchiveOf(session)} in that scratch`
-		: "beside its done file";
+	const plain = scratchArchiveOf(session);
+	const gzipped = gzippedNameOf(plain);
+	const from = isMachineName(record.from) ? record.from : undefined;
+	const crossed = kept.file === gzipped ? gzipped : plain;
+	const lies =
+		from === undefined
+			? "beside its done file"
+			: `${HANDOVER}/${from}/${crossed} in that scratch`;
 	const said = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive that scratch came in stays where it landed, ${lies}, though the scratch was laid from it, because ${quoted(kept.why)}. Nothing was taken from the scratch. That record is a file a command could have written. \`pi-carry lays --session ${session}\` holds the archive against the scratch again, and takes it away once each file it holds stands there as it came or newer. Where this session removed or moved those files itself, the archive holds nothing its scratch needs, and removing that one file frees the space it takes.`;
 	return { said, at: `kept ${new Date(at).toISOString()}` };
 }
@@ -420,7 +511,9 @@ export type TakenSaid = Required<
 >;
 
 /** An archive as `said` names one, with a time, or nothing where it reads as none. */
-function archiveIn(said: unknown): (ArchiveSaid & { at: string }) | undefined {
+export function archiveIn(
+	said: unknown,
+): (ArchiveSaid & { at: string }) | undefined {
 	if (!isRecord(said)) return undefined;
 	const { file, bytes, sha256, at } = said;
 	return typeof file === "string" &&

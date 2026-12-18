@@ -13,7 +13,6 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import {
-	aKind,
 	KIND_WORDS,
 	PRIORITY_WORDS,
 	saidId,
@@ -36,8 +35,8 @@ import { appendJourneyByPath } from "../../../lib/internal/quest/documents/appen
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { sweepJourney } from "../../../lib/internal/quest/documents/journey-sweep.ts";
 import { nextRank } from "../../../lib/internal/quest/fields/ranking.ts";
-import { recordStructuralOp } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
+import { GERMINATED } from "../../../lib/internal/quest/sessions/made-aside.ts";
 import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
@@ -53,7 +52,6 @@ import { parseRef, urlForRef } from "../../../lib/refs/index.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import {
-	appendJourneyEntry,
 	attachCurrentSession,
 	autoFocusPlan,
 	autoFocusSaid,
@@ -66,7 +64,7 @@ import {
 	prunePhantomSessionsOnLoaded,
 	reconcileSessionMembership,
 	releaseSessionOnShutdown,
-	setLoadedKind,
+	setLeftOnPurpose,
 	setUnfocusedOnPurpose,
 	unfocusDocument,
 	unloadQuest,
@@ -79,12 +77,12 @@ import {
 } from "../lookup.ts";
 import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
+import { askerAtBirth } from "../sessions/asker-at-birth.ts";
 import { realmMadeIn } from "../sessions/realm-at-birth.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { DOCUMENTS_LISTED } from "./document.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
-import { askerAtBirth } from "./seal-asked.ts";
 
 /**
  * Priority ladder for sorting list output. Lower numbers
@@ -145,46 +143,6 @@ export function questIdFromCwd(
 	return questIdForCwd(index, cwd);
 }
 
-/** Mint a new quest, optionally seeded from a URL. */
-/**
- * Change the loaded quest's kind (quest, subquest or sidequest), so a
- * misclassification made at create time is fixable in place instead
- * of forcing a delete-and-recreate.
- */
-export function reclassify(
-	state: QuestState,
-	params: QuestToolParams,
-): QuestResult {
-	if (!state.questId) return refuse("Extend a hypha first.");
-	const kind = params.kind as QuestKind | undefined;
-	if (!kind || !QUEST_KINDS_SET.has(kind)) {
-		return refuse(
-			`Pass the new kind: ${KIND_WORDS} (got "${params.kind ?? ""}").`,
-		);
-	}
-	const tag = saidId(state.questId);
-	const from = state.questKind;
-	const result = setLoadedKind(state, kind);
-	if (!result.ok) return refuse(result.guidance);
-	if (!result.changed) {
-		return ok(`${tag} is already ${aKind(kind)}.`, { from, to: kind });
-	}
-	state.questKind = kind;
-	// Journal the kind change so undo can reverse a misclassification
-	// the same way it reverses a status or priority change.
-	if (state.questId && from) {
-		recordStructuralOp(state.questsRoot, "reclassify", [
-			{ id: state.questId, field: "kind", old: from, new: kind },
-		]);
-	}
-	const was = from ? saidKind(from) : "?";
-	appendJourneyEntry(state, `Reclassified from ${was} to ${saidKind(kind)}.`);
-	return ok(`${tag} is now ${aKind(kind)} (was ${was}).`, {
-		from,
-		to: kind,
-	});
-}
-
 /**
  * The URL a create was given, or nothing. A caller filling every field
  * from a template passes the word "null" for no URL, and refusing that
@@ -197,6 +155,7 @@ function givenUrl(url: string | undefined): string | undefined {
 	return trimmed;
 }
 
+/** Mint a new quest, optionally seeded from a URL. */
 export async function create(
 	state: QuestState,
 	pi: ExtensionAPI,
@@ -380,7 +339,7 @@ export async function create(
 	}
 	for (const line of born.journey) appendJourneyByPath(dir, line);
 	const tag = saidId(id);
-	const made = `Germinated ${saidKind(kind)} ${tag} (${id}) at ${displayPath(path)}${born.clause}`;
+	const made = `${GERMINATED} ${saidKind(kind)} ${tag} (${id}) at ${displayPath(path)}${born.clause}`;
 	const details = { id, path, kind, ...born.details };
 	// A session already on a quest is usually filing a follow-up or a
 	// subquest for later, or for another session, so it stays on its
@@ -557,16 +516,34 @@ export async function load(
 	});
 }
 
-export function unload(state: QuestState): QuestResult {
-	if (!state.questId) {
-		const pending = state.pendingQuest?.questId;
-		if (!pending) return refuse("This session extends no hypha.");
-		unloadQuest(state);
-		return ok(`Let go of ${saidId(pending)}, yet to be extended.`);
-	}
-	const prior = state.questId;
+/**
+ * `retract`: put down the quest this session has loaded, or still
+ * waits to load. The session holds its tip no longer, so the quest's
+ * list says it detached, where it read live for as long as its process
+ * ran, and its later starts leave the quest down, which until 18
+ * December 2026 took it up again from that list or from the folder the
+ * session stands in: a tip it let go may be another session's by then.
+ * Nothing else of the quest changes.
+ */
+export function unload(state: QuestState, ctx: ExtensionContext): QuestResult {
+	const prior = state.questId ?? state.pendingQuest?.questId;
+	if (!prior) return refuse("This session extends no hypha.");
+	const waited = !state.questId;
+	const dir = state.questDir;
+	const sid = currentSessionId(ctx, undefined);
 	unloadQuest(state);
-	return ok(`Retracted from ${saidId(prior)}. Its record stands as it was.`);
+	setLeftOnPurpose(state, prior);
+	if (waited) return ok(`Let go of ${saidId(prior)}, yet to be extended.`);
+	// A list that can't be written leaves the session read live there:
+	// the hypha is put down all the same, and the answer says which.
+	const listed = dir && sid ? detachSessionInQuestDir(dir, sid) : undefined;
+	const list =
+		listed && !listed.ok
+			? `Its list of sessions couldn't be written and still names this one: ${listed.guidance}`
+			: "Nothing else of the hypha changed.";
+	return ok(
+		`Retracted from ${saidId(prior)}: this session holds its tip no longer, so another may extend it, and its later starts leave it down until it extends the hypha again or is inoculated for it. ${list}`,
+	);
 }
 
 export async function show(

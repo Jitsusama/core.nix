@@ -123,7 +123,7 @@ function workOnTheClone() {
  * begun by making `started`. The hook's own sleep is git's child polling
  * for the file, so the test's clock never waits on it. It also lets go
  * once the test's folder is gone, so a failed run leaves nothing behind.
- * With `says`, the hook says it on stderr first, as World's push gate
+ * With `says`, the hook says it on stderr first, as Wharf's push gate
  * says a push waits its turn.
  */
 function holdPushes(says?: string): { started: string; release: string } {
@@ -262,10 +262,10 @@ describe("a push waited on", () => {
 	);
 
 	it(
-		"held by World's push gate past the unattended clock, still publishes",
+		"held by Wharf's push gate past the unattended clock, still publishes",
 		async () => {
 			// Only a push of a Wharf tree is read for the gate's words, and
-			// World's checkout sits straight under the home.
+			// Wharf's checkout sits straight under the home.
 			await cloneAt(join(place, "world"));
 			const { started, release } = holdPushes(
 				"world-push-gate: another push to World is running; this one waits its turn.",
@@ -293,7 +293,7 @@ describe("a push waited on", () => {
 			// The call's row says the wait in the clock's words, the command
 			// named once: the tool drops its own "git " before the clock's.
 			expect(rows).toContain(
-				"git waits its turn at World's push gate, its clock standing still",
+				"git waits its turn at a heavy checkout's push gate, its clock standing still",
 			);
 			// Eleven minutes, past the unattended clock's ten.
 			await vi.advanceTimersByTimeAsync(11 * 60_000);

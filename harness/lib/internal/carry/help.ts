@@ -1,7 +1,10 @@
 /**
- * What `pi-carry --help` says, and whether its words ask for it, read
- * before any of the person's state so its help answers on any machine.
+ * What `pi-carry --help` says, whether its words ask for it and how
+ * its words are read, before any of the person's state so its help
+ * answers on any machine.
  */
+
+import { parseArgs } from "node:util";
 
 /**
  * What pi-carry exits with when it was asked wrongly: sysexits' usage
@@ -67,15 +70,21 @@ Usage:
       [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
-  pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry settle QUEST --session ID [--tree PATH | --landed]
+  pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
+  pi-carry trees-ahead HYPHA --session ID --from MACHINE [--dropped]
   pi-carry left [--session ID]
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
   pi-carry packs FOLDER [BEGAN]
+  pi-carry packs-tree GIVEN
   pi-carry lays --session ID
+  pi-carry ahead HYPHA --session ID --to MACHINE
+      [--whole | --landed PASS]
+  pi-carry ahead HYPHA --session ID --from MACHINE [--dropped]
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -90,7 +99,21 @@ Forms:
   settle   let go of the trees a confirmed carry left here, or of
            the one --tree names by its whole path, as its session
            asks from where it landed; a path the carry left no
-           tree at is asked wrongly
+           tree at is asked wrongly. Asked of the whole carry it
+           writes this machine's record of how the session left
+           and says it last, a line of kind record: whole, or
+           what it lacks. With --landed it touches no tree and
+           writes no record: it lets go of what the session's
+           scratch still holds here, by what its landing said,
+           handed on standard input as {"on", "arrival"}; a
+           machine's first ask lists it and takes nothing
+  lands    say what this machine's arrival would refuse of a
+           session's trees by what stands here now, before the
+           session quits where it runs: handed the trees as one
+           JSON object on standard input, it prints one line
+           naming each refusal and counting the trees it could
+           tell nothing of, changes nothing and exits 1 where
+           it names any
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
@@ -98,6 +121,16 @@ Forms:
            carry brought in, for a room's launcher to enter
   takes    print what this pi-carry's arrival takes here, the line
            a room's declaration holds for machines sessions leave
+  trees-ahead  cut the trees a session's ahead file names, on
+           the machine it will land on, before any carry of it
+           is ordered, asked by that machine's launcher beside
+           the pass that lays its scratch: each stands on no
+           branch at a commit its remote holds, for its arrival
+           to take up. One named no more is taken away, as all
+           are where no file stands, or with --dropped, which
+           reads none. Its one line counts those
+           cut, standing, left to their arrival, taken and kept,
+           and it exits 0 whatever came of each tree
   left     say of each session this machine holds, or of one,
            whether a carry took it from here, for whoever would
            stop the machine: carrying while its carry is staged,
@@ -108,7 +141,11 @@ Forms:
            stop a machine on no line that says no: a scratch it
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
-           it arrived whole, not that nothing needed stayed here
+           it arrived whole, not that nothing needed stayed here:
+           whole says that, true or false, where this machine
+           wrote its record of the carry as it settled, and lacks
+           names each thing that keeps it from whole. A session
+           gone with no whole has no such record
   brings   say whether the carry of a session a pi runs, started
            in FOLDER, in a git checkout on no record of the work
            tool's, would bring that checkout whole: its branch,
@@ -135,6 +172,10 @@ Forms:
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says
+  packs-tree  for a carry leaving a cloud room to run for each
+           of its trees, and nobody else: make the bundle and
+           the patch of the tree GIVEN names, where it says,
+           and print as one JSON line what came of it
   lays     lay the archive of a scratch that landed after its
            session started here without it, write the arrival's
            record anew and, on a room, say the same home; then
@@ -145,6 +186,22 @@ Forms:
            node as the last part lands, and a hand may for any
            archive that record says wasn't laid or stays; one
            asking at a time lays, and another waits for it to end
+  ahead    send a session's scratch ahead of any carry, asked by
+           a node: with --to, on the machine the session runs
+           on, pack what changed since the last pass that
+           landed on MACHINE, in parts the node sends, the line
+           saying the pass and its parts, the pass that stands
+           where nothing changed, or why none is due; --whole
+           packs the scratch whole, and --landed packs nothing
+           and keeps that PASS stands whole on MACHINE. With
+           --from, on the machine it is sent to, lay the pass
+           MACHINE's ahead file names in a folder of its own,
+           the line saying the pass that stands and whether
+           whole; a failed line says wholeNext where only a
+           pass that holds the scratch whole would be laid;
+           --dropped lays nothing and takes away what the
+           session's passes left here, for a landing named
+           ahead that is not taken
 
 A value starting with a dash goes in one word, as --why=-h.
 
@@ -167,4 +224,33 @@ export function asksForHelp(words: readonly string[]): boolean {
 		if (word === "--help" || word === "-h") return true;
 	}
 	return false;
+}
+
+/** Each flag a form of pi-carry takes, but `--landed`. */
+const FLAGS = {
+	to: { type: "string" },
+	from: { type: "string" },
+	session: { type: "string" },
+	tree: { type: "string" },
+	by: { type: "string" },
+	why: { type: "string" },
+	whole: { type: "boolean" },
+	dropped: { type: "boolean" },
+	say: { type: "string", multiple: true },
+} as const;
+
+/**
+ * pi-carry's `words` as its forms read them, throwing where a flag is
+ * none of theirs or lacks its value. A settle says `--landed` bare and
+ * a pass ahead says it with its pass, which one parser can't declare
+ * both ways: the form is read first, loosely, and says which this is.
+ * Every other form reads it with a value, so said bare it is refused.
+ */
+export function carryWords(words: readonly string[]) {
+	const args = [...words];
+	const loosely = { args, allowPositionals: true, strict: false } as const;
+	const form = parseArgs({ ...loosely, options: FLAGS }).positionals[0];
+	const landed = { type: form === "settle" ? "boolean" : "string" } as const;
+	const options = { ...FLAGS, landed };
+	return parseArgs({ args, allowPositionals: true, options });
 }

@@ -79,13 +79,20 @@ pub(in crate::node::worker) struct Sprouting {
     /// The quest its lane works, where it names one ([`a_quests_id`]):
     /// the lane is told to load that quest and make none, and to say
     /// a load refused to its asker ([`first_words`]). It is told to
-    /// the lane, and this node judges nothing of whose it is, but
-    /// that its asker's own is given first to a worker machine beside
-    /// this one the lane is asked of ([`super::gives`]). The start
-    /// counts toward the asking cell and that cell's quest whatever
-    /// quest is named.
+    /// the lane, and this node judges of whose it is only that a
+    /// session it holds extends none ([`Shared::lane_extended`]).
+    /// The start counts toward the asking cell and that cell's quest
+    /// whatever quest is named.
     #[serde(default)]
     pub(super) quest: Option<String>,
+    /// Whether it asks that the machine its lane lands on be given
+    /// the quest it names, to write, before its start is asked there
+    /// ([`super::gives`]): a ramus of the hypha its asker works, and
+    /// where it can't be given nothing starts. Said with `quest`
+    /// alone ([`super::early`]), and as a yes or a no: any other
+    /// shape refuses the ask.
+    #[serde(default)]
+    pub(super) give: bool,
     /// The id its lane's quest is made under, where it names one, as
     /// a sprout at the node's own socket may
     /// ([`crate::sprout::made_as`]): an id its asker minted for a
@@ -310,7 +317,12 @@ pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
 /// the lane's start, which the machine that begins the lane runs it
 /// in or refuses, so its asker knows what the lane can't reach that
 /// its own hold can: this node's word of what it asked, and no word
-/// of that machine's.
+/// of that machine's. A lane begun with no repository, asked for so
+/// or begun so because it named nothing and none began where its
+/// asker's hold lies ([`super::placed`]), says `no_repository` and
+/// `folder`, the folder its start answered it began in, so its asker
+/// knows from the answer that the lane holds no tree of its asker's
+/// hold; both words are left out of every other lane.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Lane {
     machine: String,
@@ -318,15 +330,23 @@ pub(in crate::node::worker) struct Lane {
     #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<String>,
     fence: FenceKind,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    no_repository: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<PathBuf>,
 }
 
-impl From<(Started, FenceKind)> for Lane {
-    fn from((started, fence): (Started, FenceKind)) -> Self {
+/// A lane as its start answered it, the fence declared for that
+/// start and whether it began with no repository.
+impl From<(Started, (FenceKind, bool))> for Lane {
+    fn from((started, (fence, own)): (Started, (FenceKind, bool))) -> Self {
         Self {
             machine: started.machine,
             held: started.held,
             address: started.address,
             fence,
+            no_repository: own,
+            folder: own.then_some(started.folder),
         }
     }
 }

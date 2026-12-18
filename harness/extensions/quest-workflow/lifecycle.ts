@@ -55,7 +55,7 @@ import { firstPromptPending } from "../../lib/internal/session/first-prompt.ts";
 import { getLastEntry } from "../../lib/internal/session/state.ts";
 import { questSessionName } from "./render.ts";
 import { readRecord } from "./sessions/records.ts";
-import { noteStartedOn } from "./sessions/started-on.ts";
+import { noteStartedOn, settleHowBegun } from "./sessions/started-on.ts";
 import type { QuestState } from "./state.ts";
 
 export {
@@ -76,7 +76,6 @@ export {
 	refreshProgress,
 	renameSessionInQuestDir,
 	sealQuestDocuments,
-	setLoadedKind,
 	setLoadedStatus,
 	setQuestPriorityByDir,
 	stampQuestUpdated,
@@ -166,16 +165,16 @@ export function loadQuest(
 }
 
 /**
- * The quest each session left on purpose, by detaching itself from it.
- * A start whose log names no quest walks up from its folder for one,
- * and a session mostly stands in its quest's own tree, so without this
- * the walk took it straight back onto the quest it had left.
+ * The quest each session left on purpose, by retracting or detaching
+ * itself from it. A start whose log names no quest takes one that lists
+ * the session, then walks up from its folder, and a session mostly
+ * stands in its quest's own tree: both took it back onto that quest.
  */
 const leftOnPurpose = new WeakMap<QuestState, string>();
 
 /**
- * Record the quest a session left on purpose, which the folder walk of
- * its later starts passes over. Set by a session detaching itself;
+ * Record the quest a session left on purpose, which its later starts
+ * pass over. Set by a session that retracts or detaches itself;
  * cleared by loading any quest.
  */
 export function setLeftOnPurpose(
@@ -226,8 +225,8 @@ interface PersistedState {
 	 */
 	unfocused?: true;
 	/**
-	 * The quest the session detached itself from, said only while it has
-	 * none loaded, so a start standing in that quest's tree leaves it down.
+	 * The quest the session retracted or detached itself from, said only
+	 * while it has none loaded, so a start leaves it down (see leftOnPurpose).
 	 */
 	left?: string;
 }
@@ -557,6 +556,7 @@ export function resolveStartup(
 	state.lastPersistedKey = undefined;
 	pendingWords(ctx).hints = hints;
 	const autoloadId = hints.questId;
+	settleHowBegun(autoloadId, ctx);
 	const startsOn =
 		autoloadId && loadQuest(state, pi, autoloadId).ok ? autoloadId : undefined;
 	// Kept once: what a spawn from inside a sandbox is held to.
@@ -587,8 +587,7 @@ export function resolveStartup(
 	if (restore(state, pi, ctx, behind)) {
 		return { source: "persisted", questId: state.questId };
 	}
-	// A log that names a quest has said; the record answers only one
-	// that never did.
+	// A log naming a quest has said; the record answers only one that didn't.
 	if (!state.pendingQuest && restoreFromRecord(state, pi, ctx)) {
 		return { source: "record", questId: state.questId };
 	}
@@ -724,8 +723,8 @@ export function sayFirstWords(
  * loading it, and its entry is the newest: on 28 November RTOIMQ's
  * session, attached to 5D8E64's quest at 18:20, resumed at 20:14 onto
  * that quest, so it signed as 5D8E64 and its five lanes' messages to
- * RTOIMQ went unheard until a reload. Answers whether a quest was
- * loaded.
+ * RTOIMQ went unheard until a reload. One the session left on purpose
+ * is passed over. Answers whether a quest was loaded.
  */
 export function restoreFromRecord(
 	state: QuestState,
@@ -744,6 +743,7 @@ export function restoreFromRecord(
 					started: s.started ?? "",
 				})),
 		)
+		.filter((entry) => entry.id !== leftOnPurpose.get(state))
 		.sort((a, b) => b.started.localeCompare(a.started));
 	const had = readRecord(sessionId)?.quest;
 	const chosen = listing.find((entry) => entry.id === had) ?? listing[0];
@@ -763,8 +763,8 @@ export function restoreFromCwd(
 	if (!rawCwd) return;
 	const { index } = discoverQuests(state.questsRoot);
 	const questId = questIdForCwd(index, rawCwd);
-	// The quest the session detached itself from is not taken up again
-	// for standing in its tree; a spawn for it, or a load, still is.
+	// The quest the session left on purpose is not taken up again for
+	// standing in its tree; a spawn for it, or a load, still is.
 	if (questId && questId !== leftOnPurpose.get(state)) {
 		loadQuest(state, pi, questId);
 	}

@@ -51,8 +51,11 @@ words here: they are what the tool answers in.
 When in doubt, start as an anastomosis and change it
 later. One that grows a north star becomes a hypha with
 `reclassify`, which flips the kind in place. Reclassifying
-to a ramus needs a leading hypha to rank within, so
-`rebranch` it under one first if it has none.
+to a ramus needs a leading hypha to rank within, so name
+one as `leading` in the same call if it has none: the one
+call takes the leading hypha and sets the kind, and one
+`undo` puts both back. `rebranch` alone moves a hypha
+under a leading one and leaves its kind as it was.
 
 ## Growth
 
@@ -169,6 +172,21 @@ is usually filing a follow-up or a ramus for later or for
 another session: `extend` the new hypha to work on it
 here, or `inoculate` it to give it a session of its own.
 
+A hypha has one live session, its cell, whose purpose is
+the hypha's. `extend` and `inoculate` refuse to put a
+second live session on one, a handover apart: a session
+that takes over once the earlier one has ended. So a
+piece of a hypha's work never goes to a second session on
+it. Germinate a ramus under the hypha, with a title naming
+the piece and a note saying what done is, then `inoculate`
+the ramus. Where `inoculate` starts nothing or is refused,
+as from a cloud machine, germinate none and start the piece
+with `mesh_sprout`, giving its title: the tool germinates
+the ramus under the hypha and its session extends it. Where
+the ramus can't be given to the machine that session lands
+on, the piece starts as a cell that makes a hypha of its
+own, and the answer says so.
+
 ## When to Colonise a Document
 
 Plans, research, briefs and reports live as documents
@@ -263,8 +281,11 @@ which is refused with that remedy. A move to another
 machine takes the scratch folder and leaves `$TMPDIR`
 behind, so put what a later step reads in the scratch
 folder. `autolyse` and `regress` remove
-the whole scratch folder, so move what's worth keeping
-into `attachments/` first. A write to any hypha's scratch
+the whole scratch folder, so first move what a document
+cites into `attachments/`. Raw data never goes there,
+however small: of a run's log kept as evidence, quote the
+lines that carry the claim in the Journey entry, or write
+them as a note in `attachments/`. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
 a plan is foraged or colonised, only edits to tracked code
 in the hypha's own trees wait for `fruit` (any tree, while
@@ -402,8 +423,17 @@ changes anything:
   `force` would use; pass `layout` (window, tab or pane),
   `terminal` or `nesting` to change it for this call, and
   leave them out to follow the person's settings.
-- `inoculate` starts a session on a hypha, in a terminal
+- `inoculate` starts a session on a hypha no live session
+  extends, in a terminal
   in the person's default layout; `layout` names another.
+  `host` set to `attended` or `background` starts it in
+  this machine's shared pi host instead, a `background`
+  one with no window on the person's screen. A host runs
+  sessions on its own machine alone: `machine` beside
+  `host` may name this machine, and the call then goes as
+  `host` alone, while one naming another machine is
+  refused. To start on another machine, name it and leave
+  `host` out.
   Pass `dryRun` to see where it would open first.
 
 To resume a prior session, run `recent` and copy the
@@ -458,6 +488,13 @@ folder too. `undo` brings back a sweep's status and
 growth, never a scratch folder, so a `dryRun` first names
 the folders it would remove. `regress` needs a `reason`.
 
+A hypha a cell asked for that is autolysed with lines
+unticked sends them, whole, to that cell, and its record
+keeps that it did. Where another cell holds one of those
+lines, end the line `(held by ADDRESS)`, the address in
+capitals, before autolysing: the record then names that
+holder beside the asker.
+
 A document's ending has its own words, `sporulate` and
 `abort`: they act on the focused document, or on the one
 `id` names, and never end a hypha.
@@ -465,9 +502,12 @@ A document's ending has its own words, `sporulate` and
 ## Retract vs Autolyse
 
 - **Retract** puts a hypha down: this session stops
-  extending it and nothing on disk changes. Use it to
-  switch away, to pause, or when asked to close a hypha
-  without being told it is done.
+  extending it and holds its tip no longer, so another
+  session may extend it. Its list of sessions says this
+  one detached, and nothing else of the hypha changes.
+  Use it to switch away, to pause, to hand the hypha to
+  a session that takes this one's place, or when asked
+  to close a hypha without being told it is done.
 - **Autolyse** ends a hypha for good: its status, growth,
   documents and trees all change. Use it only when the
   work has landed and you were told to, or the plan says
@@ -520,11 +560,18 @@ again, it goes through, for the rare time the raw file is
 what you need.
 
 A hypha another machine keeps is read with `show` through
-this machine's node, and never written here. A document of
-it is read in one call by naming its hypha before it
-(`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
-listed with `id: F0BKO3/attachments`, and one attachment
-is read by the name that list gives.
+this machine's node, and never written here. It is read by
+its tag or by either of its long ids, the `QEST-` one or
+the `HYPH-` one, whichever the machine that keeps it knows
+it by. A document of it is read in one call by naming its
+hypha before it (`id: F0BKO3/PLAN-20261128-IIMUVI`), or by
+the document's id alone (`id: PLAN-20261128-IIMUVI`) where
+no hypha here names that id; what it attaches is listed
+with `id: F0BKO3/attachments`, and one attachment is read
+by the name that list gives. Which cell extends it is
+answered by `sessions` with its id: the cells the mesh
+shows on it, each by the address `mesh_send` writes to,
+with its state and its machine.
 
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still

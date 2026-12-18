@@ -203,7 +203,15 @@ are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
 is weighed again where main moved a `Cargo.toml` or `Cargo.lock` in a folder
 above a file the head moves, which that file's crate is built from, and
-where the head moves one and main moved a file under its folder; a crate
+where the head moves a `Cargo.lock`, or a `Cargo.toml` at the tree's
+top, and main moved a file under its folder. A `Cargo.toml` the head
+moves in a folder stops no yes so: on 18 December 2026 #15193 moved
+one, passed every term of six weighings and was stopped each time by
+a file main moved elsewhere in that crate. Main moving that manifest
+or the lock beside it stops the head still, so the two land as they
+were weighed, and the yes says how many files main moved under the
+manifest's folder, the first of them, and to build the crate on the
+merge once it lands. A crate
 the head's reads by a path is not asked after, and a head that moves
 `flake.nix`, `flake.lock` or a file the harness is installed from stands
 past a main that moved another file. A head
@@ -211,8 +219,10 @@ that moves a file under `mycelium/` is weighed again where main moved a
 `Cargo.lock` under `mycelium/`, or a
 file the crate's gate is made of, which ready's gate for the crate reads
 from main for every head: any file under `mycelium/scripts` or
-`mycelium/nix` but the two scripts of the pages, by the one list a lent gate
-is held to (`GATE` less `ASIDE` in
+`mycelium/nix` but the two scripts of the pages and a folder's
+`README.md`, which is a page the gate neither runs nor is ruled by,
+by the one list a lent gate is held to (`GATE` less `ASIDE` and
+`NOTE` in
 `tools/merge-net/src/ready/writers/lent.rs`). A head that moves a file under
 `harness/` is weighed again where main moved an entry its gate refuses, a
 file the package is installed from (`harness/package.json`,
@@ -258,6 +268,22 @@ one weighed is no move of main's, and is said as that ahead of any stop.
 Until 17 December 2026 such a head heard only that main moved, and no line
 was kept.
 
+One move is answered by more than its paths: of the file of held
+figures, `tests/rules/held-counts.nix`, by main under the weighing or
+by the head. On 18 December 2026 #15215 lowered the figure of repeated
+lines from 36943 to 36315 under weighings whose heads it never
+touched; each yes stood past it by paths, and main was over the figure
+until #15236 put it back. So before such a yes is said, the check of
+held counts is built alone at what the head lands as on the main that
+is, as it is for a kept yes. A count the head raises over its figure
+there stops the yes: the head is told what the count said and weighed
+again, and the move is kept under `stopped`. Where the count can't be
+made, a head that moves the figures is weighed again too, since
+nothing else read its figures against that main; under any other head
+the yes stands and the line says it stands uncounted. A main that
+moved lines and left that file alone, under a head that leaves it
+alone, brings no count.
+
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
 `met-join` stood for every pass read at a join, where `met-unjoined` is only
@@ -268,7 +294,8 @@ move of `harness/package.json` or `harness/pnpm-lock.yaml` was kept under
 from, so a count of either across that day moves by a relabel.
 
 What this gives up: two changes that share no path, each green at the main
-weighed, can be red together, and that red lands on main. For a head of
+weighed, can be red together, and that red lands on main, two that
+each fit under a held figure neither moved among them. For a head of
 `mycelium/`, two that don't compile together both land, and what pays for
 it is the whole run made of main once a writer's change has landed, clippy
 in it, which says the red to both; and whether a VM test's pass carries to
@@ -278,7 +305,10 @@ of main after the merge. Such a yes is said with both mains and kept as a
 line of `through.jsonl`, a harness head's under a word of its own
 (`yes-harness`) and one that stood past a page both moved under another
 (`yes-page`, `yes-harness-page`), so a red main can be laid beside the
-heads that stood so
+heads that stood so. A head that moves a crate's manifest gives up
+the same of the files main moved under its folder, which land built
+by a manifest no check built them by; its yes is kept under
+`yes-manifest` or `yes-harness-manifest`, whatever page both moved
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
@@ -298,6 +328,42 @@ where the no couldn't be written, which is said after the refusal. An asker
 inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
+
+A yes for a head that moves what the merge tools are built from is
+followed by one more line, on every machine: the keeper of main merges
+such a head and rebuilds the tools at the merge, so its writer sends
+the keeper the head whole by a question and does not merge it. A merge
+by another hand leaves the merge-net and the changed-checks of the
+machine that merges behind main until they are rebuilt, and the
+keeper's line asks `ready` of nothing meanwhile. The line refuses
+nothing: the yes, its status and the answer kept stand as they are.
+What the tools are built from is `tools/merge-net/tools-built-from.txt`,
+a file or a folder a line, which is what the two packages cut their
+source from, read from origin's main and never the head's tree; the
+keeper's check of whether the tools stand behind main reads the same
+file. The lists the tools read from the tree as they run are left off
+it, `tools/merge-net/his-side.txt` and the quarantine's entries among
+them. A main that keeps no list says nothing, and a list git can't
+read is said after the yes, with whom to ask
+(`tools/merge-net/src/ready/pull/tools.rs`). What that gives up:
+nothing holds the list to the packages but the head that changes one,
+and a writer who merges past the line is stopped by nothing.
+
+A yes for a head that raises a held count is followed by one more
+line too, said before that one: a raise is read by the reader of what
+the gates let by before it merges, so its writer sends that reader
+the head whole by a question and merges at its yes. The check of held
+counts passes for a head that raises the figure itself, so nothing a
+gate builds refuses the raise. A head raises a count where it moves
+`tests/rules/held-counts.nix`, holds the count there at a figure
+higher than origin's main does, and at another than the commit they
+parted at did, so a figure main lowered after the head was cut is not
+read as the head's raise; the file is read by git at each of the
+three and never from a tree. A figure lowered, a count main holds at
+no figure and a head that doesn't move the file say nothing, and a
+file git can't read is said after the yes, with whom to ask
+(`tools/merge-net/src/ready/pull/raised.rs`). The line refuses
+nothing, and a writer who merges past it is stopped by nothing.
 
 A later ask of a head whose status is a yes that names its main reads
 that main back, and keeps the yes with nothing built or weighed where
@@ -325,11 +391,22 @@ A kept yes is let go, and the head weighed, where main has since moved
 a judge, whatever the head moves: a path
 `harness/scripts/judged-by-main.txt` names, read from main's copy, or
 one of merge-net's own lists, `tools/merge-net/must-run.txt`,
-`tools/merge-net/his-side.txt`, a `.json` in
+a `.json` in
 `tools/merge-net/quarantine/` or a `.pi/merge-gate*.json`
 (`tools/merge-net/src/ready/pull/still/judge.rs`).
 A pass made before such a move met another judge than the one its head
 lands under.
+A move of `tools/merge-net/his-side.txt` lets a kept yes go only where
+main has since added a line that names a path the head moves, told by
+the matching the read itself is asked by: a file by its whole path, or
+a folder, which counts no test and no README under it
+(`tools/merge-net/src/ready/pull/his_side/added.rs`).
+A line main took out, one for a path the head leaves alone and a mark
+put on a line or struck from one let none go, since none makes a read
+owed that the yes was said without.
+The read is asked afresh at main as it is before any yes is kept, so
+a head let go here is one whose read already stands, and it is
+weighed again all the same.
 Where main's list of judges can't say, a head that moves a path under
 `harness/` is let go where the list may hide a judge among main's
 moves, and no other head is.
@@ -339,16 +416,24 @@ crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
 `mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
 `mycelium/scripts/writers-gate-address.sh`,
 `mycelium/scripts/writers-gate-watched.sh`,
-`mycelium/scripts/writers-gate-held.sh` or
+`mycelium/scripts/writers-gate-held.sh`,
+`mycelium/scripts/writers-gate-left.sh` or
 `tools/merge-net/left-to-the-gate.txt`.
 A head that adds a script to one of those gates adds it to that list.
 
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
 The checks that judge the whole tree are not built, as they are at every
-merge a head is weighed for: a held count whose room other merges took
-since the yes is crossed by the head that stands on it, and the net says
-so after. A page a program reads by a path the search can't see, one
+merge a head is weighed for, but for one. Where main has moved since the
+yes, the check of held counts is built alone at what the head lands as on
+main as it is (`tools/merge-net/src/ready/merged/held/recount.rs`): a
+count over its figure there that the head raises over what main alone
+counts lets the yes go, with the figures said, and the head is weighed and
+told its rise and the room. A count over by main's lines alone is main's
+own red and the yes stands. Where that count can't be made, on a machine
+that builds no check or with a nix that doesn't end, the yes stands and
+the line says so: a held count crossed then is said by the net after. A
+page a program reads by a path the search can't see, one
 built from parts or a folder read whole, lands joined and unread until
 main's own run, and one revert cures it.
 Main's other moves are asked nothing unless they judge, a lock or the
@@ -483,9 +568,24 @@ where that base's list names a check, `ready` holds the pass to having built
 the library as well, by the head's own log: it says which copy of the gate
 ran, which is then main's, red where the build compiled nothing of the
 head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
-as that build ends well. The log alone is still the pass. The checks left
-are built on what merged, by the set mycelium's keeper lays at each main,
-which is where what only an optimised or a static build shows is found.
+as that build ends well. A head that moves nothing compiled under the
+crate's folder builds no library there: the gate lets it off the library's
+tests, the command's and the doc tests
+(`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
+`left to the landed run:` in that build's place, which `ready` takes as it
+takes the build's, where the head the line names is the one asked of, and
+says with its yes. What that gives up: no test of the
+library runs on such a head before its merge, so the checks left to the
+gate first run on the main that holds the merge, where a red is one revert
+by the head's writer; and the line is taken at the log's word, as the rest
+of the log is. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at the newest
+main that moved the crate, which may hold several merges and is where what
+only an optimised or a static build shows is found. The crate's test
+programs that read a file by its path are not given up: they run before the
+merge in the checks of `mycelium/nix/checks.nix` that run tests once their
+lints end, and the check `no-check-left-unbuilt-runs-what-the-gate-leaves`
+fails where a list here leaves one of those unbuilt.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name
@@ -517,8 +617,9 @@ a no that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
 what was said is of a main that is gone: it is told as that, never as main's
 own red, and the weighing `ready` makes again over a main that moved asks the
-counts over the newer. A yes of a head that moves `nix/counts.sh` or the
-script reads nothing of that move, and says so. Where a head brings its own
+counts over the newer. A yes of a head that moves `nix/counts.sh`, the
+reader of pages that rule runs from main's tree (`nix/pages.sh`) or
+the script reads nothing of that move, and says so. Where a head brings its own
 `nix/counts.sh` the script may build the head's reader, for ten minutes unless
 `MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
@@ -876,14 +977,23 @@ his-side reader is a session outside the fence, named by the session that
 holds the say on what reaches the person; a writer asks one by a need put
 to the mesh about "his-side read" with the head's whole name, and
 `merge-net needs` says so of a head that will be asked, while its gate
-runs. A reader inside the fence says its yes by question to one outside
-it, who writes it. The
+runs; where git can't say which listed files the head moves, it says that
+and why on standard error, so its silence means no read is asked. A reader
+inside the fence says its yes by question to one outside it, who writes it. The
 yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files
 since the commit read left it, the read stands no more, whether the head
-is behind that main or took it in and kept its own side, and the head that
-holds main's move is read. The
+is behind that main or took it in and kept its own side. The head is then
+read as git joins it with main, with no push: its reader ends the id with
+`, joined with` and the forty hex of the main read, and the head's own yes
+then covers main as far as that commit, so it stands until main moves,
+after it, a listed file the head moves. The main named is one origin's main
+holds, no older than where the head left main, and git joins the head with
+main as it is with no clash; a yes that names anything else, or one found
+on a commit under the head, is held as one that names no main. The refusal
+names the files main moved, the newest commit of main's that moved one and
+the command with the main to name. The
 newest commit that bears a status speaks, so a reader's no on a later
 commit isn't passed over, and every status of a commit is asked for, a
 page after another. The refusal names the files and the command and says
@@ -1073,7 +1183,19 @@ on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
 lock's, and an area sent through one test end to end holds none, nor
-does one whose tests are owed by their subtests. The pace
+does one whose tests are owed by their subtests. Nor does mycelium's
+own area, whose one test, `vm-desktop-moves-keep-their-window`, the
+list says a revert mends and guards no boot, unlock or sign-in: a
+head of `mycelium/` names it whole and is held to main by that, and
+any other head that has it named by its subtests keeps its pass,
+though main moves that folder every few minutes, 320 of a day's 1095
+merges, and on 18 December 2026 #14822 waited three hours on it. A
+move of main's there that breaks a window's keeping under such a head
+is met by the net after the merge. An area that names every test, the
+lock moved whole among them, holds that test as any other. A head
+held by an area is told the first of main's files there and how many
+more main moved, so one file among hundreds isn't read as the cause.
+The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first
@@ -1371,6 +1493,15 @@ system's checks, or names no system. One made at an earlier commit of
 the change is brought under that commit's name, never the head's, and
 speaks for a rebased head as one made here does, where this clone
 holds that commit.
+
+A head no run kept here passed at, on which GitHub holds a yes, isn't
+told to make the run again here or to copy a record over by hand: the
+machine that weighed it keeps its run. `ready` refuses, writes no no
+over that yes, and says to ask the keeper of main by a question that
+names the head whole, or to take origin's main in, pass the gate at
+that head and merge at that yes
+(`tools/merge-net/src/ready/unchanged.rs`). A head with no yes read at
+GitHub is told how a run is made or brought, as before.
 
 A test main's quarantine list names
 whole is said and not held; one it names subtests of is held as any

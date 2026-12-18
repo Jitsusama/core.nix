@@ -167,6 +167,9 @@ came from and how to get it again (the query, the command,
 the commit), and attach the summary the document actually
 uses. A 40 MiB trace belongs in the scratch folder; the
 table of its five slowest spans belongs in `attachments/`.
+Size doesn't change it: a twenty-line log a Journey entry
+stands on is quoted in that entry, or its lines written as
+a note in `attachments/`, and the `.log` stays in scratch.
 From a plan, one folder down:
 
 ```markdown
@@ -227,13 +230,10 @@ Field semantics:
   one the whole title stands in, uncut, so sessions read
   apart wherever their windows are listed. The id is
   never in the window title; the status line shows it.
-- `orchestrator`: optional, `true` when the hypha's session
-  orchestrates every hypha below it. Set and cleared with
-  the tool's `orchestrate` and `unorchestrate`, never by
-  hand.
-- `orchestratedBy`: optional id, for a hypha outside an
-  orchestrator's tree that it has taken on. It wins over
-  the nearest orchestrating hypha above.
+- `orchestrator`: a mark an older README may still bear,
+  from before 16 December 2026. It places no session above
+  another, nothing sets it, and the tool's `unorchestrate`
+  clears it.
 - `steward`: optional, `true` when the hypha's session is
   the person's steward: it carries what needs the person
   from every hypha below it, up to the next steward, and
@@ -383,8 +383,10 @@ Field semantics:
   the purpose, `until` or `role` the end), never by hand: a
   statement in part reads as none. A cell changes the one it
   stated only with `reason`, the new word from who asked for it,
-  as it was said; one holding an id, an address, a path or code
-  is said again in words that read cold on no word. It is not the README's
+  as it was said. A statement holding an id, an address, a path
+  or code is refused, so say what each thing is; one left
+  holding one is said again in words that read cold on no word.
+  It is not the README's
   Purpose section, which says why the hypha exists.
 
 Documents under a hypha carry their own smaller

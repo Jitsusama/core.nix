@@ -5,7 +5,8 @@
  * and CPU say nothing of them. The round's own wiring can't be driven
  * without a room,
  * so where the room is read is checked from the round's source, as
- * refuses-a-prompt-too-large.test.ts reads it.
+ * tests/package/tools/review-ask-refuses-a-prompt-too-large.test.ts
+ * reads it.
  */
 
 import {

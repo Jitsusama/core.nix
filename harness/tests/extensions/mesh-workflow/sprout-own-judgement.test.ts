@@ -107,10 +107,13 @@ describe("when mesh_sprout tells a session to start a cell", () => {
 		);
 	});
 
-	it("sends a piece of the quest's own to quest spawn, or by the quest's name from a cloud machine", async () => {
-		expect(await indexLine()).toContain(
-			"A piece of this hypha's own goes to hypha inoculate, or from a cloud machine to mesh_sprout with the hypha named in its words.",
+	it("sends a piece of the hypha's own to a ramus, which from a cloud machine the call germinates by its title, never to a second session on the hypha", async () => {
+		const line = await indexLine();
+
+		expect(line).toContain(
+			"A piece of this hypha's own never goes to a second session on this hypha: germinate a ramus under it (kind ramus, a title naming the piece, a note saying what done is) and hypha inoculate the ramus, or where that starts nothing, as from a cloud machine, germinate none and start it with mesh_sprout and a title naming the piece, which germinates the ramus under this hypha and has its session extend it.",
 		);
+		expect(line).not.toMatch(/with the (?:hypha|ramus) named in its words/u);
 	});
 
 	it("tells a strict session no rule to start one unasked", async () => {

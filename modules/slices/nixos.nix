@@ -335,6 +335,27 @@ let
   agentsHigh = "53%";
   # Where jobs' ceiling starts, and what jobs-sorter puts back as it stops.
   jobsHigh = "19%";
+
+  # The cgroup, under the account's manager's, whose every piece of agents'
+  # work holds a page cache of its own where a machine sets workCache. The
+  # sorter is given it to hold them, and its stop to lift them: the stop
+  # lifts nothing the sorter's list names outside it.
+  workCacheUnder = "jobs.slice/jobs-work.slice";
+  # The same for the background slice's units, where a machine sets
+  # backgroundCache.
+  backgroundCacheUnder = "background.slice";
+  # Each cgroup whose units the sorter holds to a page cache of their own
+  # on this machine, with the cache allowed there in MiB.
+  cachesHeld = lib.filter (held: held.allowed != null) [
+    {
+      under = workCacheUnder;
+      allowed = config.jitsusama.slices.workCache;
+    }
+    {
+      under = backgroundCacheUnder;
+      allowed = config.jitsusama.slices.backgroundCache;
+    }
+  ];
   # Shared's ceiling, which other sessions' pushes and walks run under.
   sharedHigh = "7%";
   # A percentage as an Exec line takes it: systemd reads a % there as the
@@ -608,6 +629,42 @@ in
       nvme0n1 = 0;
     };
     type = lib.types.attrsOf lib.types.ints.unsigned;
+  };
+
+  options.jitsusama.slices.workCache = lib.mkOption {
+    description = ''
+      The page cache, in MiB, each piece of agents' work under
+      jobs-work.slice may hold before it gives back its own: a hypha's
+      slice, whole, or a scope or service in no hypha's slice. jobs-sorter
+      keeps each one's memory ceiling that far over what its programs hold
+      themselves (jobs-sorter/src/cache.rs), so a burst of reading in one
+      piece takes no more than this from everything beside it, and no
+      program's own memory is held to it. It slows the piece past it and
+      never ends it. A unit that declares a ceiling of its own keeps that.
+      It's a size, not a share, since what a piece of work reads doesn't
+      grow with the machine: set it over the most cache an ordinary piece
+      holds on the machine and under the bursts seen there. With none, no
+      piece is held, and jobs.slice's ceiling alone holds them all.
+    '';
+    default = null;
+    example = 4096;
+    type = lib.types.nullOr lib.types.ints.positive;
+  };
+
+  options.jitsusama.slices.backgroundCache = lib.mkOption {
+    description = ''
+      The page cache, in MiB, each unit in background.slice may hold
+      before it gives back its own, kept by jobs-sorter as workCache is
+      for a piece of agents' work: a unit's memory ceiling stands that far
+      over what its programs hold themselves and follows them, so a
+      walk's cache is taken back from the unit that walked, and a unit
+      whose own memory grows is never held to a fixed mark it can't get
+      under. A unit that declares a ceiling of its own keeps that. With
+      none, no unit there is held.
+    '';
+    default = null;
+    example = 2048;
+    type = lib.types.nullOr lib.types.ints.positive;
   };
 
   config = {
@@ -1454,6 +1511,23 @@ in
               )
             )
           )
+          # Each piece of agents' work holds a page cache of its own, and
+          # each unit of the background slice, where the machine says how
+          # much (workCache and backgroundCache above). The sorter lists
+          # the ceilings it gives in its own folder, for the stop below.
+          + lib.optionalString (cachesHeld != [ ]) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatMap (held: [
+                "--cache-ceiling"
+                "${held.under}=${toString held.allowed}"
+              ]) cachesHeld
+              ++ [
+                "--cache-ceilings"
+                "%t/jobs-sorter"
+              ]
+            )
+          )
           # Each quest's slice inside its tier's, and its work and its pi
           # ended in the tiers' order, as tiers.nix says.
           + lib.optionalString (config.jitsusama.slices.tiers != [ ]) (
@@ -1531,7 +1605,19 @@ in
             "-${letGo "--user" "jobs-work.slice" "CPUQuota="}"
           ]
           ++ map fallTo falls
-          ++ [ "-${letGo "--user" "jobs.slice" "MemoryHigh=${unitPercent jobsHigh}"}" ];
+          ++ [ "-${letGo "--user" "jobs.slice" "MemoryHigh=${unitPercent jobsHigh}"}" ]
+          # Each piece of work's cache ceiling follows what its programs
+          # hold only while the sorter looks, so a stop lifts every one it
+          # listed: left standing, a program that grew past one would sit
+          # in swap with nothing to raise it. It runs however the sorter
+          # ended, killed too, and the sorter that starts next takes up
+          # whatever is still listed (jobs-sorter/src/cache.rs). It comes
+          # after the line that lays jobs' own ceiling back, and lifts
+          # only a piece of work under the cgroup it's given, so a line
+          # added to the list takes no other ceiling off.
+          ++ map (
+            held: "-${sorter}/bin/jobs-sorter lift-cache-ceilings ${held.under} %t/jobs-sorter"
+          ) cachesHeld;
         Restart = "on-failure";
         RestartSec = 5;
       };

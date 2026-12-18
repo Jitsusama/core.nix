@@ -90,7 +90,7 @@ impl Kept {
     /// Whether what is laid aside of the hold `id`, and the folder
     /// it lies in, are this node's account's alone to write, as
     /// [`Self::own`] asks of a line.
-    fn aside_own(&self, id: &str) -> bool {
+    pub(super) fn aside_own(&self, id: &str) -> bool {
         record_own(&self.0.join(format!("{id}.{KIND}")))
     }
 

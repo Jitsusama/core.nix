@@ -6,6 +6,7 @@
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
+import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
 import { README_GAINS } from "../../../lib/internal/quest/documents/body-edits.ts";
 import { HYPHA_ACTIONS, RANK_ACTIONS } from "../actions.ts";
 
@@ -34,13 +35,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	leading: Type.Optional(
 		Type.String({
 			description:
-				"germinate: the leading hypha a ramus branches from. rebranch: the new one, or `null` for none.",
+				"germinate, reclassify: a ramus's leading hypha. rebranch: the new one, or `null` for none.",
 		}),
 	),
 	kind: Type.Optional(
 		Type.String({
 			description:
-				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report.",
+				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report. inoculate: build, study, find, lead, chore, report, list or watch, which picks the model.",
 		}),
 	),
 	note: Type.Optional(
@@ -57,7 +58,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	reason: Type.Optional(
 		Type.String({
 			description:
-				"regress, abort: why. mission: the word that changes one stated.",
+				"regress, abort: why. mission: the word that changes one stated. inoculate: why fence none.",
 		}),
 	),
 	priority: Type.Optional(
@@ -118,7 +119,8 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	host: Type.Optional(
 		Type.String({
-			description: "inoculate: attended or background, in the shared pi host.",
+			description:
+				"inoculate: attended or background, in this machine's shared pi host; takes no other machine.",
 		}),
 	),
 	nesting: Type.Optional(
@@ -141,8 +143,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	fence: Type.Optional(
 		Type.String({
-			description:
-				"inoculate, need-add/remove: fence or strict. Fence only for work needing no credentials of the person's, reading no stranger's text.",
+			description: `inoculate, need-add/remove: fence or strict. Fence only for work needing no credentials of the person's, reading no stranger's text. inoculate: none, with reason; left out, a fresh session on the person's own machine starts fenced. ${FENCED_AT_HOME}`,
 		}),
 	),
 	model: Type.Optional(

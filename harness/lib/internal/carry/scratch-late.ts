@@ -4,8 +4,8 @@
  * asks as a run begins.
  *
  * An arrival that lacks only its scratch's archive waits a minute,
- * or as long as the pace of its other files gives it, then starts
- * its session without, told the size it lacks (crossing.ts). A slow
+ * however slowly its other files came, then starts its session
+ * without, told the size it lacks (crossing.ts). A slow
  * share brings the archive minutes later, and nothing looked for it
  * after: the session worked on without its notes and labs, and its
  * arrival's word said for good that its scratch wasn't laid.
@@ -109,13 +109,13 @@ import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
+import { layCarried } from "./scratch-ahead-placed.ts";
 import {
-	ARCHIVE_ABSENT,
 	archiveNamedIn,
-	layScratch,
 	type ScratchLaid,
 	withPacked,
 } from "./scratch-laid.ts";
+import { lacksArchive, placedAlone } from "./scratch-late-lacks.ts";
 import {
 	lacksParts,
 	lateNamed,
@@ -129,6 +129,7 @@ import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
+import { unreadHere } from "./scratch-unzipped.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
 export const LAID_LATE_TOLD = "carry-scratch-laid-late";
@@ -169,6 +170,12 @@ export interface Awaited {
 	readonly handover: Handover;
 	/** The arrival's record as it was read. */
 	readonly record: Readonly<Record<string, unknown>>;
+	/**
+	 * Set where its carry brought no archive and its scratch is placed
+	 * from the passes sent ahead alone (scratch-late-lacks.ts): nothing
+	 * is to land, and `archive` is where one would have.
+	 */
+	readonly placed?: true;
 }
 
 /** An archive that landed late, read. */
@@ -178,27 +185,6 @@ export interface LaidLate {
 	readonly record?: string;
 	/** Why the record wasn't written anew, or the same wasn't said home. */
 	readonly unsaid: readonly string[];
-}
-
-/**
- * Whether `scratch`, as a record says one, wasn't laid for want of
- * `archive`: one that wasn't there, or with `any` one unlaid for
- * whatever its why.
- */
-function lacksArchive(
-	scratch: unknown,
-	archive: string,
-	any: boolean,
-): boolean {
-	if (!isRecord(scratch) || scratch.laid !== false) return false;
-	if (!Array.isArray(scratch.stayed)) return false;
-	return scratch.stayed.some(
-		(one: unknown) =>
-			isRecord(one) &&
-			one.path === archive &&
-			typeof one.why === "string" &&
-			(any || one.why.startsWith(ARCHIVE_ABSENT)),
-	);
 }
 
 /**
@@ -245,7 +231,9 @@ function awaitedBy(
 		const bytes = partsBytes(parts);
 		return { scratch, from, archive, bytes, handover, record, parts };
 	}
-	if (archiveNamedIn(handover) !== name) return undefined;
+	const placed = placedAlone(handover);
+	const crossed = placed ? name : archiveNamedIn(handover);
+	if (crossed === undefined) return undefined;
 	// A record that named the archive absent was written by the arrival
 	// that read this done file. One that says nothing is tied to it by
 	// time alone: a done file written after it came is a later carry's.
@@ -253,14 +241,15 @@ function awaitedBy(
 		const left = Date.parse(String(handover.at));
 		if (left > newest.at + CLOCKS_DIFFER_MS) return undefined;
 	}
-	const bytes = sizeIn(handover, name);
+	const bytes = sizeIn(handover, crossed);
 	return {
 		scratch,
 		from,
-		archive: join(dir, name),
+		archive: join(dir, crossed),
 		...(bytes === undefined ? {} : { bytes }),
 		handover,
 		record,
+		...(placed && { placed }),
 	};
 }
 
@@ -296,6 +285,7 @@ export function landed(awaited: Awaited): boolean {
 	if (awaited.parts !== undefined) {
 		return partsStand(awaited.parts, landingOf(awaited));
 	}
+	if (awaited.placed) return true;
 	try {
 		const stood = lstatSync(awaited.archive);
 		return awaited.bytes === undefined || stood.size >= awaited.bytes;
@@ -370,15 +360,12 @@ export function layLanded(
 		readonly ended?: () => number;
 	},
 ): LaidLate | undefined {
-	if (!landed(awaited)) return undefined;
+	if (!landed(awaited) || unreadHere(awaited)) return undefined;
 	const { parts } = awaited;
+	const archive = awaited.placed ? undefined : awaited.archive;
 	const laid = withPacked(
 		parts === undefined
-			? layScratch({
-					archive: awaited.archive,
-					scratch: awaited.scratch,
-					now: at.now,
-				})
+			? layCarried({ ...awaited, archive, now: at.now })
 			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);
@@ -503,7 +490,7 @@ export function laysAsked(
 						files: did.late.laid.files,
 						bytes: did.late.laid.bytes,
 					},
-		took === undefined
+		took?.taken === undefined
 			? undefined
 			: took.taken
 				? { kind: "archive", session, taken: true, bytes: took.archive.bytes }

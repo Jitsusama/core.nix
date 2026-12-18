@@ -11,6 +11,41 @@
       "name": "Status"
     },
     {
+      "id": "quests:for",
+      "in": "quests",
+      "name": "For"
+    },
+    {
+      "id": "quests:done",
+      "in": "quests",
+      "name": "Done When"
+    },
+    {
+      "id": "quests:stands",
+      "in": "quests",
+      "name": "Stands As"
+    },
+    {
+      "id": "quests:waiting",
+      "in": "quests",
+      "name": "Waiting On"
+    },
+    {
+      "id": "quests:now",
+      "in": "quests",
+      "name": "Now"
+    },
+    {
+      "id": "quests:landed",
+      "in": "quests",
+      "name": "Landed"
+    },
+    {
+      "id": "quests:changes",
+      "in": "quests",
+      "name": "Changes"
+    },
+    {
       "id": "quests:updated",
       "in": "quests",
       "name": "Last Touched"
@@ -19,6 +54,21 @@
       "id": "quests:parent",
       "in": "quests",
       "name": "Part Of"
+    },
+    {
+      "id": "quests:asked",
+      "in": "quests",
+      "name": "Asked By"
+    },
+    {
+      "id": "quests:more",
+      "in": "quests",
+      "name": "More Parts"
+    },
+    {
+      "id": "quests:ended",
+      "in": "quests",
+      "name": "Parts Ended"
     },
     {
       "id": "quests:folder",

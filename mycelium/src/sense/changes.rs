@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use super::{Sense, Unit};
+use super::{Sense, Unit, range};
 
 /// The source's name, as a unit opens with it.
 pub const SOURCE: &str = "changes";
@@ -71,7 +71,7 @@ pub struct Said {
 }
 
 /// The words a field may hold, for each field that holds one of a few.
-const WORDS: [(&str, &[&str]); 7] = [
+pub(super) const WORDS: [(&str, &[&str]); 7] = [
     ("state", &["open", "merged", "closed"]),
     ("draft", &["yes", "no"]),
     ("checks", &["none", "pending", "passing", "failing"]),
@@ -82,7 +82,7 @@ const WORDS: [(&str, &[&str]); 7] = [
 ];
 
 /// The fields that hold a count.
-const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments"];
+pub(super) const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments"];
 
 /// What `line`, one a reader of [`SOURCE`] said, holds: the change and
 /// each field as it is held.
@@ -170,7 +170,7 @@ fn numbers(part: &str) -> bool {
 /// When its unit is of another source, is beneath a change, which
 /// holds nothing beneath it, or is a change by no number; when a term
 /// of it names a field this source has none of; or when no value a
-/// term names is one its field could hold.
+/// term names is one its field could hold or be held to.
 pub fn answers(sense: &Sense) -> Result<(), String> {
     let unit = sense.unit();
     if unit.source() != SOURCE {
@@ -190,14 +190,14 @@ pub fn answers(sense: &Sense) -> Result<(), String> {
         return Err(format!("{SOURCE} has no field {field}"));
     }
     for (field, values) in sense.terms() {
+        let (counts, times) = (COUNTS.contains(&field), field == "updated");
         let could = |value: &String| {
             field == FAILED
+                || range::could(value, counts, times)
                 || held(field, &Value::from(&value[..])).is_some_and(|held| held == [&value[..]])
         };
         if let Some(shape) = shape(field).filter(|_| !values.iter().any(could)) {
-            return Err(format!(
-                "the field {field} holds {shape}, and its term names none it could"
-            ));
+            return Err(range::none_could(&field, &shape, values, counts || times));
         }
     }
     Ok(())
@@ -387,6 +387,7 @@ mod tests {
             unit: Some(said.unit.clone()),
             changed: BTreeSet::from(["checks".to_owned()]),
             fields: said.fields,
+            before: Fields::new(),
         };
         assert!(
             sense.takes(&event),

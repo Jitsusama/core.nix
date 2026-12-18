@@ -174,7 +174,9 @@ impl<S: Store> Shared<S> {
 
     /// Tells of the failed carry `one`, which a stopped run of this
     /// node left untold, with what was done `here` of it since
-    /// ([`Self::tell_stopped`]), and keeps that it told.
+    /// ([`Self::tell_stopped`]), and keeps that it told. One the
+    /// stopped run kept no end of, which this run kept as failed
+    /// ([`Self::end_unended`]), is told of as that.
     pub(in crate::node) fn tell_stopped_kept(&self, one: &kept::Untold, here: &FailedHere) {
         let before = if one.held {
             format!(
@@ -187,6 +189,13 @@ impl<S: Store> Shared<S> {
             format!(
                 "The limits pacing agents' starts on {} kept closed the session of a \
                  carry its node kept as failed at {}, and have room now. ",
+                self.machine,
+                one.said.escape_debug()
+            )
+        } else if self.failed_held().ended(&one.carry.id) {
+            format!(
+                "{}'s node was stopped as it carried a carry on and kept no end of it, and \
+                 keeps that carry as failed at {} now that it runs again. ",
                 self.machine,
                 one.said.escape_debug()
             )

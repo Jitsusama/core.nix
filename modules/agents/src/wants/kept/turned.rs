@@ -29,7 +29,9 @@
 //! It rings nothing.
 //!
 //! An answer steered at once is kept by nobody, so its ask is
-//! served all the while and the mark is all there is to say. One
+//! served all the while and the mark is all there is to say of a
+//! turning back; until its session says how it went, the ask is
+//! said held beside its want (`answer_held.rs`). One
 //! kept, which the node took, hides its ask while its session says
 //! that raising: turned back, it reached nobody, and hidden the ask
 //! would be a request of his standing unanswered that he cannot
@@ -48,6 +50,7 @@ use super::{Kept, Out, Stood, address, id, left, quoted};
 use crate::receipts::{self, Went};
 
 mod again;
+mod parted;
 
 /// The most talks kept of one answer's handings, the newest.
 const HANDED_AT_MOST: usize = 8;
@@ -75,6 +78,15 @@ pub(super) struct Tie {
     of: Option<i64>,
     /// That an answer to it was turned back.
     mark: Option<Mark>,
+    /// What he answered under the talk handed last, where that was
+    /// steered at once and so kept by nobody: `{ value | other }`,
+    /// in memory alone, for the record of one turned back after
+    /// its ask left (`parted.rs`).
+    gave: Option<Value>,
+    /// That its session said it took the answer handed last, in
+    /// memory alone: the node's talks drop a receipt in time, and
+    /// an answer read is read for good (`answer_held.rs`).
+    was_read: bool,
 }
 
 /// That a session turned back an answer to an ask.
@@ -108,6 +120,14 @@ impl Tie {
     pub(super) fn answered(&mut self, talk: Option<&str>) {
         self.handed = talk.map(str::to_owned).into_iter().collect();
         self.of = None;
+        self.gave = None;
+        self.was_read = false;
+    }
+
+    /// Whether the answer handed last named a talk of which its
+    /// session has yet to say that it took it.
+    pub(super) fn awaits_reading(&self) -> bool {
+        !self.handed.is_empty() && !self.was_read
     }
 
     /// Takes that the node took the answer he gave at `gave_at`,
@@ -118,6 +138,8 @@ impl Tie {
             self.handed.clear();
         }
         self.of = gave_at;
+        self.gave = None;
+        self.was_read = false;
         self.handed.push(talk);
         let over = self.handed.len().saturating_sub(HANDED_AT_MOST);
         drop(self.handed.drain(..over));
@@ -168,6 +190,8 @@ impl Tie {
                 .collect(),
             of: said["talkOf"].as_i64(),
             mark: mark(),
+            gave: None,
+            was_read: false,
         }
     }
 
@@ -207,6 +231,19 @@ impl Tie {
                 }
             }
         }
+    }
+
+    /// Whether the session at `address` says among `went` that it
+    /// took a handing of the answer he gave at `gave_at`: any of
+    /// the handings kept, which are that answer's, so one taken is
+    /// known though a later one is all that is owed a word
+    /// (passed.rs).
+    pub(super) fn read_taken(&self, address: &str, went: &[Went], gave_at: Option<i64>) -> bool {
+        let took = |talk: &String| {
+            let its = |one: &Went| one.address == address && one.id == *talk;
+            went.iter().any(|one| its(one) && one.why.is_none())
+        };
+        gave_at.is_some() && self.of == gave_at && self.handed.iter().any(took)
     }
 
     /// Counts one more answer turned back at `now_ms` for `why`,
@@ -276,13 +313,18 @@ struct Turn {
     /// The line of its keep's end, said after `stands`, where the
     /// answer was kept.
     let_go: Option<String>,
+    /// The ask as it was kept when this was read, and when that
+    /// was: what a record is made of where it stands no more.
+    was: (Stood, i64),
 }
 
 /// The answers read as turned back at this making and not said yet,
 /// and the lines of what else the reading found, said after them
-/// (`again.rs`). Held in memory alone, and for one making.
+/// (`again.rs`), each held for one making; and the ties of asks
+/// that left with a talk unread, which wait on (`parted.rs`). All in
+/// memory alone.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Unsaid(Vec<Turn>, Vec<String>);
+pub(super) struct Unsaid(Vec<Turn>, Vec<String>, parted::Parted);
 
 impl PartialEq for Unsaid {
     fn eq(&self, _: &Self) -> bool {
@@ -305,14 +347,21 @@ impl Kept {
     ///
     /// Read before the asks are heard at a making (`heard`), so a
     /// leaving said there is said knowing it. A receipt that comes
-    /// after its ask left is tied to nothing, and is not read.
+    /// after its ask left is read by the tie kept apart as it left
+    /// (`parted.rs`).
     pub fn turned_back<'a>(&mut self, records: impl Iterator<Item = &'a Value>, now_ms: i64) {
-        if self.asks.iter().all(|one| one.turned.handed.is_empty()) {
+        let tied = |one: &Stood| !one.turned.handed.is_empty();
+        if !self.asks.iter().any(tied) && self.unsaid.2.is_empty() {
             return;
         }
         let went = receipts::each(records);
+        let apart = self.unsaid.2.read(&went, &self.ungiven, now_ms);
+        self.unsaid.1.extend(apart);
         for at in 0..self.asks.len() {
             let one = &mut self.asks[at];
+            // A handing its session says it took marks the answer
+            // read, and spends a yes to a gate (passed.rs).
+            self.unwritten |= self.passed.read(one, &went, now_ms);
             if let Some(line) = one.silent_let_go(now_ms) {
                 self.unsaid.1.push(line);
                 self.unwritten = true;
@@ -320,6 +369,8 @@ impl Kept {
             let why = match one.turned.read_of(&one.address, &went) {
                 Read::Nothing => continue,
                 Read::Took => {
+                    self.unsaid.2.took(one);
+                    one.turned.was_read = true;
                     if one.turned.mark.take().is_some() {
                         self.unsaid.1.extend(one.taken_after());
                         self.unwritten = true;
@@ -341,17 +392,15 @@ impl Kept {
                 String::new()
             };
             let said = letters(&why);
+            let was = (one.clone(), now_ms);
             let let_go = one.turned_ends(now_ms).then(|| one.let_go_turned(now_ms));
             self.unsaid.0.push(Turn {
                 address: one.address.clone(),
                 want: id(&one.record),
                 stands: format!("{whose} had the person's answer turned back{again}: {said}"),
-                lowered: format!(
-                    "agents: {} turned back an answer of the person's to an ask it asks no \
-                     more: {said}",
-                    one.address
-                ),
+                lowered: parted::lowered(&one.address, &why),
                 let_go,
+                was,
             });
             self.steered.forget(&self.asks[at]);
             self.unwritten = true;
@@ -362,8 +411,9 @@ impl Kept {
     /// turned back, once the asks were heard: by its ask where that
     /// stands marked still, the end of its keep after it, and else
     /// by its session alone, the ask being one it asks no more,
-    /// which has no row to bear a mark or to stand again. The lines
-    /// of what else the reading found come after them.
+    /// which has no row to bear a mark or to stand again: that one
+    /// stands as a record that asks nothing (`ungiven/turned.rs`).
+    /// The lines of what else the reading found come after them.
     #[must_use = "its lines are the journal's"]
     pub fn turned_said(&mut self) -> Vec<String> {
         let unsaid = std::mem::take(&mut self.unsaid.0);
@@ -380,6 +430,8 @@ impl Kept {
             if stands(&turn) {
                 std::iter::once(turn.stands).chain(turn.let_go)
             } else {
+                let (was, at) = &turn.was;
+                self.ungiven.made_turned(was, was.turned.gave(), *at);
                 std::iter::once(turn.lowered).chain(None)
             }
         };
@@ -399,5 +451,7 @@ impl Kept {
     }
 }
 
+// Open to the keep's other cases, so that those of a yes that passes a
+// gate make the rows by the one making here and not by a copy of it.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

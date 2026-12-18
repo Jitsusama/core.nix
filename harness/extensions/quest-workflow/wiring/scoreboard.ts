@@ -1,11 +1,13 @@
 /**
- * The loaded quest's one line on screen, the scoreboard: what it is
+ * The loaded quest's line on screen, the scoreboard, with the row
+ * under it that a narrow window gives its purpose: what it is
  * given and how it repaints. It changes when the line shows something
  * new, not when the quest does.
  */
 
 import { renderWidget } from "../render.ts";
 import type { QuestState } from "../state.ts";
+import { purposeShown } from "./purpose-shown.ts";
 
 /** The minimal render component pi's setWidget callback form returns. */
 interface WidgetComponent {
@@ -29,7 +31,8 @@ interface UiSink {
 }
 
 /**
- * Paint the loaded quest into its widget, the quest's one line.
+ * Paint the loaded quest into its widget: the quest's line, and
+ * the row for its purpose where the line has no room for it.
  *
  * The widget uses pi's callback form, whose `render(width)` the TUI
  * re-invokes on every paint, including a resize, with the live width,
@@ -47,6 +50,7 @@ export function updateScoreboard(state: QuestState, ctx: { ui: UiSink }): void {
 		questKind: state.questKind,
 		questStatus: state.questStatus,
 		questTitle: state.questTitle,
+		purpose: purposeShown(state.questDir),
 		documentKind: state.documentKind,
 		documentStage: state.documentStage,
 		documentTitle: state.documentTitle,

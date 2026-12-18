@@ -17,7 +17,10 @@ What `../declared.rs` keeps apart from itself for its length:
   harness gives it and the words a person reads it in.
 - `launchers.rs`: the words a fence's runs go through, as the file
   declares them for each kind of run, read once and held to all a
-  launcher's words are.
+  launcher's words are; what opens the one word a launcher is told
+  a run's cores by; the word that asks one to spare a shared
+  tree; and a launcher with the program the same reading declares
+  for a session's tree, for a holder that reads the two as one.
 - `leaves_by.rs`: the one unit whose asking carries a session off a
   machine, read by itself and left out alone where it is no unit's
   own name of 128 bytes at most.
@@ -37,15 +40,21 @@ What `../declared.rs` keeps apart from itself for its length:
 - `standing.rs`: whether a machine is a worker by what it declares,
   as the two questions a judge that may hold no answer asks and the
   one a judge in a node's own process asks.
+- `starts_carried.rs`: whether a carried session starts on a machine
+  a provider's link lent, read by itself as said only by `true`.
 - `surfaces.rs`: what a node proves a surface by, the one program
   whose word of a surface is taken and the unit it runs in, read
   by itself, each a name of 255 bytes at most that a log line says
   whole. Where the program is a link, its word is that program's
   only while the system alone may write the link, which nothing
-  here checks.
+  here checks. And what a node takes the person's keys as handed
+  to a cell by, the one program whose word of that is taken, read
+  by itself and held to the same.
 - `takes_bulk.rs`: whether a machine's node takes a bulk stream,
   read by itself as said only by `true`, and the one question a node
   asks of the machine it would carry a session to.
 - `trees.rs`: how a machine's starts cut trees of their own, the
-  programs it names for that, each read by itself beside the cut.
+  programs it names for that, each read by itself beside the cut,
+  and which of them a start's words name after its launcher's,
+  each by the key it is declared under.
 - `tests/`: cases of its own, each in a file of its own.

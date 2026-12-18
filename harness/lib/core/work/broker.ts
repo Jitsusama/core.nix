@@ -20,6 +20,7 @@ import {
 } from "./asks.ts";
 import type { BeingCut, TreeStanding } from "./being-cut.ts";
 import { asAnswered, cutAfresh, releaseCut, WHOLE } from "./cut-afresh.ts";
+import { FolderStands, folderStands } from "./folder-stands.ts";
 import {
 	GOING_WAIT_MS,
 	type GoingMark,
@@ -126,7 +127,10 @@ export interface TreeProvider extends TreeProviderInfo, TreeStanding {
 	 * that means deleting it, leaving it, or nothing at all. One that
 	 * throws leaves a sweep's removal stopped, to be finished by this
 	 * release again before anybody has the tree, unless what it throws
-	 * says the tree stands (`saysTreeStands`, in `tree-ended.ts`).
+	 * says the tree stands (`saysTreeStands`, in `tree-ended.ts`). One
+	 * that leaves the tree for a reason says so by `treeRefused` on
+	 * what it throws (`saysTreeRefused`, there), or a sweep's unit
+	 * reads the throw as a release that failed.
 	 */
 	release(held: HeldTree, options?: TreeEndedOptions): Promise<void>;
 	/**
@@ -136,7 +140,7 @@ export interface TreeProvider extends TreeProviderInfo, TreeStanding {
 	 * with its folder gone is forgotten as finished. Without it, the
 	 * removal stays stopped and is released again before anybody takes
 	 * the tree up, since a release may undo more than the folder, as
-	 * World's resets a tree's processes and datastores, and may finish
+	 * one provider's resets a tree's processes and datastores, and may finish
 	 * without one.
 	 */
 	readonly releaseNeedsFolder?: boolean;
@@ -178,6 +182,12 @@ export type ReleaseOutcome =
 			 * snapshot, which is the kind two sessions hold at once.
 			 */
 			kept?: number;
+			/**
+			 * Set where the tree's provider was asked nothing, since another
+			 * removal held its record: only this session's hold went, that
+			 * removal is its owner's to finish, and the folder may stand.
+			 */
+			unasked?: true;
 	  }
 	/** Nothing here can remove it, so it is still there and still recorded. */
 	| {
@@ -494,7 +504,7 @@ export function createTreeBroker(
 			// and was broken here. Returning on a record alone meant the
 			// provider was never asked about any tree already written down,
 			// so a tree standing somewhere other than where it was asked to
-			// stand stayed there for good: a World snapshot left on main by
+			// stand stayed there for good: a heavy checkout's snapshot left on main by
 			// an older version of its provider could never be pinned,
 			// because the code that pins it was unreachable for exactly the
 			// trees that needed it. The provider is asked either way, and
@@ -614,7 +624,7 @@ export function createTreeBroker(
 					throw error;
 				}
 				// Where the provider says the tree is now wins over the record.
-				// World's provider once handed back a tree's container and now
+				// One provider once handed back a tree's container and now
 				// hands back the checkout inside it, and a record from before
 				// kept every later status, record and release running git in
 				// the container, where it is not a repository (2026-10-26).
@@ -689,7 +699,18 @@ export function createTreeBroker(
 				};
 			}
 
-			return await giveBack(held, () => releaseCut(owner, held, options));
+			// The folder is looked at once its provider answers, inside the
+			// removal, so one left standing keeps its records and our hold.
+			let asked = false;
+			const gone = await giveBack(held, async () => {
+				asked = true;
+				await releaseCut(owner, held, options);
+				if (folderStands(held.path)) {
+					throw new FolderStands(held.path, owner.id);
+				}
+			});
+			const ours = gone.kind === "released" && gone.kept === undefined;
+			return ours && !asked ? { ...gone, unasked: true } : gone;
 		},
 
 		setAside: (held, move) => moveAside(held, move),

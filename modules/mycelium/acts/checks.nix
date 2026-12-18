@@ -17,8 +17,10 @@ let
   # Three acts of a machine whose account declares itself. Two are
   # root's, one with a word a shell would split, end a command at and
   # read a variable in, the other ended sooner than most, its runs
-  # held five minutes apart and run for two hyphae alone, one named
-  # by each word an id opens with; the third the account does itself,
+  # held five minutes apart, run for two hyphae alone, one named by
+  # each word an id opens with, and only for a session the person
+  # wrote to in the last half hour, four times for one such line at
+  # most; the third the account does itself,
   # with such a word too. Their commands are made up and built by nothing.
   # A second account declares itself too, which the machine lets do
   # no act.
@@ -41,6 +43,8 @@ let
           lasts = 60;
           apart = 300;
           hyphae = theirs;
+          typedWithin = 1800;
+          mostALine = 4;
         };
         ${own} = {
           as = "account";
@@ -122,7 +126,12 @@ let
   # act that names none, the node would refuse asks no machine meant
   # it to; left out of one that does, nothing would be held apart.
   # The hyphae it runs for go the same way (`hyphae`): said empty of
-  # an act that names none, its node would run it for no one.
+  # an act that names none, its node would run it for no one. The
+  # seconds since the person's line go as the seconds apart do
+  # (`typed_within_s`): left out of an act that names them, it would
+  # run for a session they never wrote to. The most runs such a line
+  # lets go so too (`most_a_line`): left out of an act that names
+  # them, it would run as often as it is asked.
   saidAs =
     act: runs:
     {
@@ -130,7 +139,9 @@ let
       does = act.says;
     }
     // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
-    // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; };
+    // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
+    // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
+    // lib.optionalAttrs (act.mostALine != null) { most_a_line = act.mostALine; };
   # Whether a machine's declaration says the hyphae of the one act
   # that names them, as it named them, and none of the acts beside it.
   forItsHyphae =
@@ -143,6 +154,18 @@ let
   heldApart =
     machine:
     (said machine).wakes-a-disk.apart_s or null == 300 && !((said machine).frees-the-builder ? apart_s);
+  # Whether a machine's declaration says how lately the person must
+  # have written to the asker of the one act that names it, and the
+  # most runs one such line lets, each as it named it, and neither
+  # of the acts beside it.
+  heldToALine =
+    machine:
+    (said machine).wakes-a-disk.typed_within_s or null == 1800
+    && (said machine).wakes-a-disk.most_a_line or null == 4
+    && !((said machine).frees-the-builder ? typed_within_s)
+    && !((said machine).frees-the-builder ? most_a_line)
+    && !((said machine).${own} ? typed_within_s)
+    && !((said machine).${own} ? most_a_line);
   # A program's lines after the one that names its shell.
   lines = program: lib.tail (lib.splitString "\n" (lib.removeSuffix "\n" program.text));
   # Whether the other account's declaration speaks of acts at all.
@@ -171,6 +194,49 @@ let
   };
   # How many times text says a word.
   times = word: text: builtins.length (lib.splitString word text) - 1;
+  # An act the account does that takes one word, on either of two
+  # hosts, reaches those and a third, and sees a folder and a file of
+  # the account's home, beside one that takes a word and is fenced by
+  # nothing.
+  reached = [
+    "pages.example"
+    "2.pages.example"
+  ];
+  reaching = bareNixos [
+    self.nixosModules.workstation
+    {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts = {
+        reads-a-page = act // {
+          as = "account";
+          takes.https = reached;
+          reaches = reached ++ [ "signs-in.example" ];
+          sees = [
+            ".config/a tool"
+            "a-key"
+          ];
+        };
+        ${own} = act // {
+          as = "account";
+          takes.https = [ "pages.example" ];
+        };
+        wakes-a-disk = act;
+      };
+      home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
+    }
+  ];
+  # An act the account does, named wrongly in one more word.
+  wrong =
+    more:
+    refusedOnly {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts.reads-a-page =
+        act
+        // {
+          as = "account";
+        }
+        // more;
+    };
 in
 onLinux {
   # On NixOS each act a machine names for root is a unit that runs the act's one
@@ -178,9 +244,11 @@ onLinux {
   # root; the declaration hands the node a start of that unit that waits
   # and never asks, by the systemctl the system links; and the one rule
   # that speaks of an act's unit lets the machine's account start those
-  # units and names no other. The seconds an act's runs are held apart
-  # and the hyphae it runs for reach the node where the machine names
-  # them and not otherwise. The machine ends an act that outlasts
+  # units and names no other. The seconds an act's runs are held apart,
+  # the hyphae it runs for, how lately the person wrote to its
+  # asker and the most runs one such line lets reach the node where
+  # the machine names them and not otherwise, and an act that names
+  # the last with no such line is refused. The machine ends an act that outlasts
   # what it names, a switch starts none again, the other account's node
   # is told of none, and an act with no account, an account sudoers
   # would read as more, a name mycelium wouldn't take, a hypha named
@@ -193,7 +261,7 @@ onLinux {
       rules = linux.config.security.polkit.extraConfig;
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts for root doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart or hyphae the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts for root doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart, hyphae, seconds since the person's line or runs for one such line the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -216,6 +284,7 @@ onLinux {
         ) rooted
         && heldApart linux
         && forItsHyphae linux
+        && heldToALine linux
         &&
           lib.all
             (
@@ -246,6 +315,12 @@ onLinux {
         && refused dotted == [ ]
         && refusedOnly {
           jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            mostALine = 1;
+          };
+        } "names how lately that line was written too"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
           jitsusama.mycelium.acts.Wakes_a_disk = act;
         } "Each name in"
         && refusedOnly {
@@ -274,8 +349,9 @@ onLinux {
   # command with no environment and nothing to read; and sudoers gives
   # the machine's account alone that program with no argument, in one
   # line for each act and no line more that names one. The seconds an
-  # act's runs are held apart and the hyphae it runs for reach the
-  # node where the machine names them. The other
+  # act's runs are held apart, the hyphae it runs for and how lately
+  # the person wrote to its asker reach the node where the machine
+  # names them. The other
   # account's node is told of none, and an account named with a dot,
   # as a Mac's often is, is refused nothing and stands in its line whole.
   mycelium-sudoes-only-the-acts-a-mac-names =
@@ -283,7 +359,7 @@ onLinux {
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts for root hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart or hyphae the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
+      "A Mac naming two acts for root hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart, hyphae, seconds since the person's line or runs for one such line the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
       (
         lib.all (
           name:
@@ -302,6 +378,7 @@ onLinux {
           ]
         && heldApart mac
         && forItsHyphae mac
+        && heldToALine mac
         && lib.attrNames (said mac) == names
         && !tellsTheOther mac
         # Each line that names an act's program, whole, so one that gave
@@ -396,6 +473,130 @@ onLinux {
                   jitsusama.mycelium.acts.${own} = act // {
                     as = "account";
                     reads = true;
+                  };
+                }
+              ]).config.assertions
+          ) == [ true ]
+      );
+
+  # An act the account does that takes one word says the hosts that
+  # word may be on to the node, under the key the node reads (`takes`),
+  # and its program hands its own first word on to the command as the
+  # last, quoted whole; an act that names none says no such key and
+  # hands nothing on. One that reaches hosts runs its command through
+  # reach.py, which is told each host, then bubblewrap: every file
+  # system read-only, `/tmp`, `/run`, `/var`, `/nix/var` and the
+  # account's home empty but for what the act sees of that home, no
+  # name space shared with the machine, ending with what started it,
+  # and reach.py again within. A word or a host for root, a host no
+  # host is named so, a reach beside `reads`, something seen with no
+  # reach or outside the account's home, and a reach on a Mac are
+  # each refused in this module's words.
+  mycelium-fences-the-acts-that-reach-the-web =
+    let
+      page = (acts reaching).reads-a-page;
+      tools = "${reaching.pkgs.coreutils}/bin";
+      out = "${reaching.pkgs.python3.interpreter} ${./reach.py}";
+      home = reaching.config.users.users.someone.home;
+    in
+    holds "mycelium-fences-the-acts-that-reach-the-web"
+      "A NixOS machine naming an act that takes a word says other hosts to its node than the act names or says some of an act that names none, hands the command no word, one unquoted or one where the act takes none; an act that reaches hosts runs with a network of the machine's, a file system it may write, more of the account's home than it names, or a way out told other hosts; or a word or a host for root, a host named wrongly, a reach beside reads or on a Mac, or something seen with no reach or outside the home is refused nothing or more than its own line."
+      (
+        (said reaching).reads-a-page.takes == {
+          https = reached;
+        }
+        && (said reaching).${own}.takes == { https = [ "pages.example" ]; }
+        && !((said reaching).wakes-a-disk ? takes)
+        && !((said linux).${own} ? takes)
+        &&
+          lib.attrNames (said reaching).reads-a-page == [
+            "does"
+            "runs"
+            "takes"
+          ]
+        &&
+          lines (acts reaching).${own}.asAccount == [
+            "cd /"
+            ''exec ${tools}/env -i ${tools}/timeout 900 ${tool} "$1" </dev/null''
+          ]
+        &&
+          lines page.asAccount == [
+            "cd /"
+            (
+              "exec ${tools}/env -i ${tools}/timeout 900 ${out} --host pages.example "
+              + "--host 2.pages.example --host signs-in.example -- "
+              + "${reaching.pkgs.bubblewrap}/bin/bwrap --ro-bind / / --dev /dev --proc /proc "
+              + "--tmpfs /tmp --tmpfs /run --tmpfs /var --tmpfs /nix/var --tmpfs ${home} "
+              + "--ro-bind-try '${home}/.config/a tool' '${home}/.config/a tool' "
+              + "--ro-bind-try ${home}/a-key ${home}/a-key "
+              + "--unshare-all --die-with-parent --new-session ${out} --within -- "
+              + ''${tool} "$1" </dev/null''
+            )
+          ]
+        && lib.hasPrefix "/" home
+        && home != "/"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            takes.https = [ "pages.example" ];
+          };
+        } "that takes a word is one the account does itself"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            reaches = [ "pages.example" ];
+          };
+        } "that reaches hosts is one the account does itself on NixOS"
+        &&
+          lib.all
+            (
+              wrongly:
+              wrong { takes.https = [ wrongly ]; } "Each host in"
+              && wrong { reaches = [ wrongly ]; } "Each host in"
+            )
+            [
+              ""
+              "Pages.example"
+              "pages.example."
+              "-pages.example"
+              "pages..example"
+              "pages.example:443"
+              "pages.example/said"
+              "*.example"
+            ]
+        && wrong {
+          reads = true;
+          reaches = [ "pages.example" ];
+        } "that reaches hosts is one the account does itself on NixOS"
+        && wrong { sees = [ "a-key" ]; } "names the hosts it reaches too"
+        &&
+          lib.all
+            (
+              wrongly:
+              wrong {
+                reaches = [ "pages.example" ];
+                sees = [ wrongly ];
+              } "Each path an act"
+            )
+            [
+              ""
+              "/etc"
+              ".."
+              "a/../b"
+              "a//b"
+              "./a"
+              "a/"
+            ]
+        &&
+          map (refusal: lib.hasInfix "that reaches hosts" refusal.message) (
+            lib.filter (refusal: !refusal.assertion && lib.hasInfix "jitsusama.mycelium.acts" refusal.message)
+              (bareDarwin [
+                self.darwinModules.workstation
+                {
+                  jitsusama.mycelium.account = "someone";
+                  jitsusama.mycelium.acts.${own} = act // {
+                    as = "account";
+                    reaches = [ "pages.example" ];
                   };
                 }
               ]).config.assertions

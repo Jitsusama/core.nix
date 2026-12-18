@@ -273,9 +273,11 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 					path: "labs/locked.bin",
 					why: "it couldn't be read (EACCES)",
 					needed: true,
+					bytes: 3000,
 				},
 			],
 			stayedNeeded: 1,
+			stayedNeededBytes: 3000,
 		});
 		const parts = partsOf(went?.said);
 		expect(parts.map((one) => one.sha256)).toEqual(
@@ -330,6 +332,29 @@ describe("whether a carry may pack its scratch in parts", () => {
 			{ to: "tern", bulk: true as const, takes: older },
 			{ to: "tern", bulk: true as const, takes: "unsaid" },
 			{ to: "tern", bulk: true as const, takes: `${lays.slice(0, -1)}` },
+		]) {
+			expect(laysFor(going, MACHINE), JSON.stringify(going)).toEqual({});
+		}
+	});
+});
+
+describe("whether a carry may bring only what changed since a pass ahead", () => {
+	/** A landing whose arrival places a scratch sent ahead. */
+	const places = '{"takes":1,"scratchAhead":true}';
+
+	it("is yes only where its node numbers the pass that stands and the landing says it places one", () => {
+		expect(laysFor({ to: "tern", ahead: 2, takes: places }, MACHINE)).toEqual({
+			ahead: { from: MACHINE, to: "tern", pass: 2 },
+		});
+	});
+
+	it("is no where either word is missing, or the landing's is none it reads", () => {
+		for (const going of [
+			{ to: "tern", takes: places },
+			{ to: "tern", ahead: 2 },
+			{ to: "tern", ahead: 2, takes: '{"takes":1,"scratchParts":true}' },
+			{ to: "tern", ahead: 2, takes: "unsaid" },
+			{ to: "tern", bulk: true as const, takes: places },
 		]) {
 			expect(laysFor(going, MACHINE), JSON.stringify(going)).toEqual({});
 		}

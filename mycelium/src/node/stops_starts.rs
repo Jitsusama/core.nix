@@ -57,7 +57,10 @@
 //! file names, the one thing that kept the look from stopping it
 //! ([`whys`]), and of one that reads stopped, or that the node
 //! keeps as having left its records, the one thing that holds its
-//! start ([`unstarted`], [`left_unstarted`]).
+//! start ([`unstarted`], [`left_unstarted`]). A machine it starts
+//! beside its book it has dialled at once ([`dials`]). At need it
+//! starts stopped machines that bear a mark root names too
+//! ([`marked`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -86,15 +89,21 @@ use crate::store::Store;
 
 mod acts;
 mod armed;
+mod carried_unwhole;
 mod cordons;
+mod dials;
+pub use dials::followed;
 mod emptied_by;
 mod empties;
 mod fills;
 mod fills_too;
 mod left;
 mod left_unstarted;
+mod listing;
+mod marked;
 mod needs;
 mod passes;
+mod released;
 mod starts;
 mod stops_itself;
 mod timed;
@@ -149,6 +158,8 @@ struct Laid {
     empties: Option<Vec<String>>,
     /// The node its own machine takes as the one that empties it.
     taken: emptied_by::Taken,
+    /// How many sessions its machine carried it last counted unwhole.
+    unwhole: carried_unwhole::Counted,
 }
 
 impl Slot {
@@ -722,25 +733,22 @@ impl<S: Store> Shared<S> {
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
-            let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
-            let read = read
-                .await
-                .unwrap_or_else(|error| armed::Armed::Untaken(error.to_string()));
-            let (may, said) = arming.take(read);
-            if let Some(said) = said {
-                said!("{said}");
-            }
+            let (may, lets) = arming.reads().await;
+            let lists = lets.lists;
+            (hands.starting.lists, hands.starting.mark) = (lists, lets.mark);
             self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
             let past = may
                 .as_ref()
-                .map(|may| passes::of(&self.machine, &machines, may));
+                .map(|may| passes::of(&self.machine, &machines, may, now));
             let past = past.unwrap_or_default();
+            let machines = armed::read_by(machines, lists);
             let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);
             let weighing = whys::Weighing::of(&reading);
             let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
+            hands.starting.at_once = held.spare.is_some();
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             let went = looking.went.lately(Instant::now()).map(str::to_owned);
             if let Some(stood) = stood {

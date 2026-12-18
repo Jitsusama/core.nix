@@ -12,15 +12,30 @@
  * this build's line of why. A tree that is kept ends 1 with its
  * line; one that only stays, as a checkout of its own does, ends 0
  * with none let go, as it does in a settle of the whole carry.
+ *
+ * The done file lies under the name the machine's node goes by, which
+ * a hostname needn't be: a machine made for the mycelium is named
+ * `nixos` by its kernel until a unit of its boot names it, and its
+ * node settles in that first minute. So the folder is found by the
+ * names the machine reads for itself (machine.ts's `namesHere`), and
+ * a hostname alone, under which no done file lies while one lies
+ * under another name, lets nothing go.
  */
+
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 import type { Exec } from "../../core/exec/index.ts";
 import { createTreeMemory } from "../../core/work/memory.ts";
-import { thisMachine } from "../machine/machine.ts";
+import {
+	isMachineName,
+	type NamesHere,
+	namesHere,
+} from "../machine/machine.ts";
 import { sessionRegistryDir } from "../quest/sessions/loaded.ts";
 import { roomShared } from "../room/place.ts";
 import { treeRecordDir } from "../work-records.ts";
-import { handoverOf } from "./handover.ts";
+import { doneFileOf, HANDOVER, handoverOf } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { runsAgain } from "./quest-here.ts";
 import {
@@ -48,6 +63,72 @@ export interface SettleAsked {
 	readonly lane?: Settling["lane"];
 	/** The process that settles, which stands in no tree it judges. */
 	readonly self: number;
+	/** The names this machine reads for itself, where they aren't read here. */
+	readonly names?: NamesHere;
+}
+
+/** Whether a file lies at `path`. */
+function liesAt(path: string): boolean {
+	try {
+		return statSync(path).isFile();
+	} catch {
+		// Not there, or not to be looked at: no done file to settle by.
+		return false;
+	}
+}
+
+/** The most other names a refusal says a done file lies under. */
+const NAMES_SAID = 3;
+
+/** The machines other than `but` whose folder in `handover` holds `session`'s done file. */
+function doneUnder(handover: string, session: string, but: string): string[] {
+	let names: string[];
+	try {
+		names = readdirSync(handover);
+	} catch {
+		// No handover here: no done file under any name.
+		return [];
+	}
+	return names
+		.filter((name) => name !== but && isMachineName(name))
+		.filter((name) => liesAt(doneFileOf(join(handover, name), session)))
+		.sort();
+}
+
+/**
+ * This machine's handover folder for `hypha`, where `session`'s done
+ * file is read, and the name it lies under: the name its node
+ * recorded here; else whichever of the name the machine keeps for its
+ * node and its hostname holds the done file, both being its own. Or
+ * why none is told: only a hostname was read, no done file lies under
+ * it, and one lies under another name, which is this machine's or
+ * another's that carried the session here.
+ */
+export function handoverHere(
+	workspaces: string,
+	hypha: string,
+	session: string,
+	names: NamesHere,
+): { from: string; here: string } | { untold: string } {
+	const { record, kept, hostname } = names;
+	const holds = (name: string) =>
+		liesAt(doneFileOf(handoverOf(workspaces, hypha, name), session));
+	const own = record === undefined ? [kept ?? hostname, hostname] : [record];
+	const here = own.find(holds) ?? record ?? kept ?? hostname;
+	const from = handoverOf(workspaces, hypha, here);
+	if (record !== undefined || kept !== undefined || holds(here)) {
+		return { from, here };
+	}
+	const others = doneUnder(join(workspaces, hypha, HANDOVER), session, here);
+	if (others.length === 0) return { from, here };
+	const said = others.slice(0, NAMES_SAID).join(", ");
+	const under =
+		others.length === 1
+			? `one under ${said} does, which is this machine's only if its node goes by that name`
+			: `${others.length} under other names do (${said}), one of which is this machine's only if its node goes by that name`;
+	return {
+		untold: `This machine reads its name as ${hostname}, from its hostname alone: no record of the name its node goes by is at ${names.recordAt} or ${names.keptAt}. No done file under that name names session ${session}, and ${under}, so nothing is let go. Ask the let-go again; where it answers the same, tell whoever keeps this machine's node that its name is recorded nowhere this account reads.`,
+	};
 }
 
 /**
@@ -55,11 +136,21 @@ export interface SettleAsked {
  * settled, 1 where a tree is kept or there is no carry to settle, 64
  * where the tree named is none the carry left. The done file is read
  * once, by the settle, so what is refused and what is judged are one
- * reading of it.
+ * reading of it; finding its folder only looks whether it is there.
  */
 export async function settledHere(asked: SettleAsked): Promise<number> {
 	const { exec, home, workspaces, session, tree, say } = asked;
-	const from = handoverOf(workspaces, asked.hypha, thisMachine());
+	const found = handoverHere(
+		workspaces,
+		asked.hypha,
+		session,
+		asked.names ?? namesHere(),
+	);
+	if ("untold" in found) {
+		say({ kind: "failed", why: found.untold });
+		return 1;
+	}
+	const { from, here } = found;
 	let cwds: Promise<ProcessCwd[]> | undefined;
 	const ended = await settleTo({
 		exec,
@@ -83,7 +174,7 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 		say,
 		room: roomShared(),
 		lane: asked.lane,
-		...shedsHere(workspaces),
+		...shedsHere(workspaces, here),
 	});
 	if (ended === "unnamed") return ASKED_WRONGLY;
 	return ended === "settled" ? 0 : 1;

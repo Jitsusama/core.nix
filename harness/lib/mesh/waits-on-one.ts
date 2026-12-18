@@ -57,8 +57,9 @@
  * place reads its day from its row.
  */
 
-import { namesNoCell } from "./address.ts";
+import { readsNoAnswer } from "./address.ts";
 import { groupNamed } from "./group.ts";
+import { shortOf } from "./hearers.ts";
 import type { Message } from "./message.ts";
 import { owesAnswer } from "./owed.ts";
 
@@ -408,7 +409,7 @@ export interface Ask {
 /** A question still waiting on the cell asked, as {@link asksOf} holds it. */
 interface Asked {
 	readonly ask: Ask;
-	/** The last part of its id, which a text names it by. */
+	/** The short form of its id, which a text names it by. */
 	readonly short: string;
 	/** The first message of the thread it was asked in: itself, asked afresh. */
 	readonly thread: string;
@@ -416,20 +417,16 @@ interface Asked {
 	readonly theirs: readonly string[];
 }
 
-/** The last part of a message's id, which a text names it by. */
-function shortOf(id: string): string {
-	return id.slice(id.lastIndexOf("-") + 1);
-}
-
 /**
  * Whether `message` is a question a cell could answer its asker. One
  * signed as a machine or its node is left out by that name alone: a
  * day is counted from a machine's records, long after any node could
  * vouch for a message in them (node-word.ts), and a name written
- * falsely here only leaves a question out of a count.
+ * falsely here only leaves a question out of a count. One a node said
+ * for a program is counted: that program reads its answer.
  */
 function counted(message: Message): boolean {
-	return owesAnswer(message) && !namesNoCell(message.from);
+	return owesAnswer(message) && !readsNoAnswer(message.from, message.program);
 }
 
 /** The one address a question that owes an answer is put to, if it is put to one alone. */

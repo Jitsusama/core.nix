@@ -23,7 +23,7 @@ use std::fs;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,7 @@ mod bound;
 mod heard;
 mod held_back;
 mod lies;
+mod looked;
 pub mod part;
 mod read;
 pub(super) mod since;
@@ -50,7 +51,7 @@ mod workers;
 
 #[cfg(test)]
 pub(crate) use held_back::unwritten_for_here;
-use held_back::{HELD_BACK_MOST, Stood, unwritten};
+use held_back::{HELD_BACK_MOST, unwritten, unwritten_for};
 #[cfg(test)]
 pub use part::copied_here;
 use part::{Columns, Part, copy_of};
@@ -969,15 +970,14 @@ impl Held {
     }
 
     /// Keeps the ledger as [`Self::keep`] does, for a change made only
-    /// of what a worker says it holds, or with [`Self::keep_sent_soon`]
-    /// of a copy sent it, each once a file a worker: it is kept as read
-    /// at once, so this process
+    /// of what a worker was sent or says it holds, which comes once a
+    /// file a worker: it is kept as read at once, so this process
     /// reads it from then on, and its file is written soon and not
     /// now. On 7 December a node wrote one quest's ledger of 4.9 MB
     /// whole for each such change, 80 MB a second to a person's disk,
     /// forty workers each asking for 900 files. It is written by the
     /// next keep of any kind, by whoever holds it once it has stood
-    /// unwritten as long as it may ([`held_back::Stood`]), by each
+    /// unwritten [`held_back::UNWRITTEN_FOR`] ([`write_held_back`]), by each
     /// link's look from then on ([`Ledgers::write_due`]), as a link
     /// ends ([`Ledgers::write_as_a_link_ends`]), and as a node stops
     /// ([`Ledgers::write_unwritten`]). A process that dies
@@ -1005,7 +1005,7 @@ impl Held {
     /// When whether a person stopped its quest can't be read, or the
     /// ledger's file can't be looked at and it can't be written.
     pub fn keep_soon(&self, again: impl Fn(&mut Ledger) + Send + Sync + 'static) -> io::Result<()> {
-        self.held_back(Arc::new(again), false)
+        self.held_back(Arc::new(again))
     }
 }
 
@@ -1043,7 +1043,7 @@ fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io:
         );
         return Ok(());
     }
-    if !theirs && !whenever && !since.is_due() {
+    if !theirs && !whenever && since.elapsed() < unwritten_for() {
         return Ok(());
     }
     if !ledger.above && marked(&path.with_extension("unshared")) {
@@ -1246,8 +1246,7 @@ impl Ledgers {
                 format!("{quest:?} is not a hypha's id"),
             ));
         }
-        let path = self.folder.join(format!("{quest}.json"));
-        Ok(read_ledger(&path)?.unwrap_or_default())
+        Ok(self.looked(quest)?.unwrap_or_default())
     }
 
     /// Lets go of `machines`, which the realm has let go of for good, in
@@ -1292,7 +1291,7 @@ impl Ledgers {
     /// Whether this machine shares `quest`.
     #[must_use]
     pub fn shares(&self, quest: &str) -> bool {
-        self.folder.join(format!("{quest}.json")).exists()
+        self.there(quest)
     }
 
     /// Whether this machine shares `quest`, as [`Self::shares`] says,
@@ -1353,7 +1352,7 @@ impl Ledgers {
         // can't be told keeps a quest from being taken up, never has a
         // ledger taken away on a guess.
         let marked = || matches!(self.unshared_mark(quest).try_exists(), Ok(true));
-        if !is_quest(quest) || !marked() {
+        if !is_quest(quest) || !self.stop_recalled(quest) {
             return Ok(false);
         }
         let held = self.hold(quest)?;
@@ -1601,7 +1600,7 @@ impl Ledgers {
     /// `whenever` it was held back, holding it as any holder does:
     /// it `waits` for one another holds, or leaves that one be.
     fn write_held(&self, whenever: bool, waits: bool) {
-        let due = |since: &Stood| whenever || since.is_due();
+        let due = |since: &Instant| whenever || since.elapsed() >= unwritten_for();
         let held_back: Vec<PathBuf> = (unwritten().iter())
             .filter(|(path, (since, _, _))| path.starts_with(&self.folder) && due(since))
             .map(|(path, _)| path.clone())

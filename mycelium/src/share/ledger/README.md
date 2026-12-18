@@ -14,10 +14,10 @@ What `../ledger.rs` keeps in files of their own:
   the word changes nothing.
 - `held_back.rs`: the ledgers a process changed and has yet to
   write: how a change is held back, and how long a ledger may
-  stand so, by whether a worker's word is among what it holds
-  back or only the copies a worker was sent.
+  stand so.
 - `lies.rs`: where a quest's files lie in the folder of this
-  machine's ledgers.
+  machine's ledgers, and how a ledger is set by and laid again
+  under the id its hypha is renamed to.
 - `part.rs`: the parts of a ledger its copies share, each copied
   only as a holder changes it: a map, and each machine's column
   of a map by machine; and the count of ledgers copied from the
@@ -40,6 +40,8 @@ What `../ledger.rs` keeps in files of their own:
   each shared by the copies of a ledger until one changes a key
   of it, so a change of one file among thousands copies one
   stretch and a compare of two copies passes by what both hold.
+  `stretches/` holds a stretch's key, and what the maps of one
+  ledger hold alike, held once in memory as the ledger is read.
 - `tried.rs`: when a ledger held back because its write failed
   is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this
@@ -49,5 +51,10 @@ What `../ledger.rs` keeps in files of their own:
   from one worker to another.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
   its README's state and every other file's of its record, what a
-  quest shared again starts each from, and which machine an ended
-  quest shared again is shared for.
+  quest shared again starts each from, which machine an ended
+  quest shared again is shared for, and a share ended by one that
+  holds its ledger on after.
+- `looked.rs`: a ledger as a link's look is answered it without
+  the disk, the copy this process keeps as read, while the table
+  of what moved under the state has heard nothing of that ledger
+  move since the disk was found to hold it so.

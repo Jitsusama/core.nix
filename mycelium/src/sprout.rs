@@ -22,7 +22,7 @@ use crate::wire::{Sprout, Start};
 
 mod asker;
 mod asks;
-mod guards;
+pub(crate) mod guards;
 mod kind;
 mod left_out;
 mod quest;
@@ -355,9 +355,9 @@ pub const NONE: &str = "none";
 /// shared by all would be opened for writing by each one's fence.
 pub const OWN_ROOT: &str = ".local/state/mycelium-sprouts";
 
-/// What the session of a sprout asked for no repository is told after
+/// What the session of a sprout begun with no repository is told after
 /// its first words, the person's own sprout and a worker's alike.
-pub(crate) const NO_REPOSITORY: &str = "This work was asked for with no repository: it begins in a folder \
+pub(crate) const NO_REPOSITORY: &str = "This work has no repository: it begins in a folder \
      of its own, or in its account's home on a machine that makes none, and nothing here is \
      a checkout. Keep what it makes in its hypha's own folders, and tell the person in your \
      first line that you work in no repository.";
@@ -967,7 +967,7 @@ const LINGER: u32 = 10;
 /// The variable a sprouted session reads its seed from as data, so its
 /// harness makes the quest itself rather than asking the model to, as
 /// the first words do.
-const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
+pub(crate) const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 
 /// The shape of a seed its session makes a quest from.
 const SEED_VERSION: u8 = 1;
@@ -1211,7 +1211,7 @@ pub fn is_sprout_id(name: &str) -> bool {
 
 /// The variable a sprouted session reads its first words from, with its
 /// `=`.
-const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
+pub(crate) const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 
 /// `command`, a sprout's ([`command`]), telling its session `more` after
 /// its first words, and in its seed's `told` where it has a seed, since

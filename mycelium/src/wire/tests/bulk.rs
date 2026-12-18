@@ -1,7 +1,8 @@
 //! A session's scratch parts sent by the bulk road, as the socket
-//! reads the two asks and their answer and writes each back. Each is
-//! said here as the JSON a carry writes, so these cases read the
-//! socket's words and no type of this build's.
+//! reads the two asks and their answer and writes each back, and
+//! the word of a landing with them. Each is said here as the JSON
+//! its asker writes, so these cases read the socket's words and no
+//! type of this build's.
 
 use serde_json::{Value, json};
 
@@ -41,10 +42,10 @@ fn each_bulk_ask_is_read_as_a_carry_asks_it_and_written_back_the_same() {
     }
 }
 
-// The ask names a session and where it goes and nothing more: which
-// parts are sent is read of the done file the node's machine holds,
-// so a key that would say one is no ask at all, never a word left
-// unread.
+// The ask names a session and where it goes and, of a pass ahead,
+// which pass, and nothing more: which parts are sent is read of the
+// done file the node's machine holds, or the ahead file, so a key
+// that would say one is no ask at all, never a word left unread.
 #[test]
 fn a_bulk_ask_that_says_more_than_its_session_and_machine_is_no_ask() {
     for ask in ["BulkSend", "BulkFared"] {
@@ -54,7 +55,7 @@ fn a_bulk_ask_that_says_more_than_its_session_and_machine_is_no_ask() {
             asked.insert(more.to_owned(), json!("0193-ab.scratch.1.tar"));
             assert_eq!(
                 unread(said),
-                format!("unknown field `{more}`, expected one of `quest`, `session`, `to`"),
+                format!("unknown field `{more}`, expected one of `quest`, `session`, `to`, `pass`"),
                 "`{ask}` that says its `{more}` is refused for another reason"
             );
         }
@@ -109,4 +110,68 @@ fn a_key_a_later_node_says_of_a_part_is_read_past_and_no_parts_are_none() {
         Ok(json!({"BulkFared": {"parts": []}})),
         "an answer that names no parts isn't read as a send of none"
     );
+}
+
+// The word names a session and where its parts came from and nothing
+// more: the node reads for itself whether they landed, of the done
+// file its own machine holds, so a key that would say so is no word.
+#[test]
+fn the_word_of_a_landing_is_read_as_a_landing_end_says_it_and_says_nothing_more() {
+    let of = json!({"quest": "QEST-20261216-AAAAAA", "session": "0193-ab", "from": "kestrel"});
+    let said = json!({"BulkLanded": of});
+    let read = serde_json::from_value::<Request>(said.clone()).map_err(|error| error.to_string());
+    let written = read.map(|read| serde_json::to_value(&read).expect("the word writes"));
+    assert_eq!(
+        written,
+        Ok(said.clone()),
+        "`BulkLanded` isn't read and written as said"
+    );
+
+    for more in ["file", "parts", "bytes", "to", "landed"] {
+        let mut said = said.clone();
+        let word = said["BulkLanded"].as_object_mut().expect("a word");
+        word.insert(more.to_owned(), json!("0193-ab.scratch.1.tar"));
+        assert_eq!(
+            unread(said),
+            format!("unknown field `{more}`, expected one of `quest`, `session`, `from`"),
+            "a landing that says its `{more}` is refused for another reason"
+        );
+    }
+    for less in ["quest", "session", "from"] {
+        let mut said = said.clone();
+        said["BulkLanded"]
+            .as_object_mut()
+            .expect("a word")
+            .remove(less);
+        assert_eq!(
+            unread(said),
+            format!("missing field `{less}`"),
+            "a landing that names no `{less}` is refused for another reason"
+        );
+    }
+}
+
+// A pass ahead is asked by the same two asks with which pass said,
+// the one key more either reads: a number, and none in words.
+#[test]
+fn each_bulk_ask_of_a_pass_ahead_is_read_with_its_pass_and_written_back_the_same() {
+    for ask in ["BulkSend", "BulkFared"] {
+        let mut said = json!({ ask: of() });
+        said[ask]["pass"] = json!(3);
+        let read =
+            serde_json::from_value::<Request>(said.clone()).map_err(|error| error.to_string());
+        let written = read.map(|read| serde_json::to_value(&read).expect("the ask writes"));
+        assert_eq!(
+            written,
+            Ok(said.clone()),
+            "`{ask}` of a pass isn't read and written as asked"
+        );
+
+        said[ask]["pass"] = json!("3");
+        assert_eq!(
+            unread(said),
+            "invalid type: string \"3\", expected u64",
+            "`{ask}` that says its pass in words is refused for another reason"
+        );
+    }
 }

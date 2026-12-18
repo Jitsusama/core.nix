@@ -26,6 +26,26 @@ const HOSTS: [&str; 2] = ["pi-host.mjs", "pi-host.ts"];
 /// hours, under a day, and older.
 pub const AGES: [u64; 3] = [3_600, 21_600, 86_400];
 
+/// How often the watched programs' memory is looked at, in microseconds.
+/// A look has the kernel walk every page each copy maps, to say its own
+/// share: on 18 December 21 copies took 0.15 s of one core a look, so a
+/// look each half minute was 17 s of it an hour, and more with every
+/// agent started. What's kept shows growth by age, which moves over
+/// hours, so five minutes tells it as well.
+pub const EVERY: i64 = 300_000_000;
+
+/// Whether it's time to look again at `at`, by when the day's `kept`
+/// memory was last looked at, which a restart resumes: at once in a day
+/// with no look yet, and at a moment before the last look, as after the
+/// clock is stepped back, which would otherwise wait out the step.
+#[must_use]
+pub fn due(kept: &BTreeMap<String, Memory>, at: i64) -> bool {
+    kept.values()
+        .map(|held| held.at)
+        .max()
+        .is_none_or(|last| at < last || at - last >= EVERY)
+}
+
 /// The clock ticks a second `/proc` counts a program's start in, which
 /// Linux fixes at 100 for every program.
 const TICKS: u64 = 100;

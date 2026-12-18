@@ -20,10 +20,27 @@
  * it is emptied. On the same day two questions to sessions in a carry
  * were refused in the words of an end, so a node's record that the
  * session was let go while its work was being carried is said as
- * that: from where, to where and since when, with the way to send
- * again once it lands. The send stays refused: nothing here shows
- * that a line written to an address no machine tells of is read
- * where its session lands.
+ * that: from where, to where and since when.
+ *
+ * Until 18 December 2026 a send to any such cell stayed refused, since
+ * nothing then showed that a line written to an address no machine
+ * tells of is read where its session lands. A node now holds such a
+ * line an hour and sends it on where a session comes to answer to the
+ * address, and on that day five sends from one session were refused
+ * to five live cells, which its machine's node had let go as its link
+ * changed hands. So only a record of an end, one the session said or
+ * a sealed hypha, refuses, and the rest are written and said as kept
+ * ({@link keptSaid}).
+ *
+ * A node's record of a session's going keeps the last presence its
+ * machine wrote, and that says which of three things became of it
+ * ({@link becameOf}). By 18 December 2026 an answer to a cell a node
+ * had let go was refused five times in four sessions in a day, once
+ * minutes after the cell had sealed its hypha and ended, and no sender
+ * could tell an end from a machine gone quiet. So an end the session
+ * said is told with its time, a link that dropped with no end said is
+ * told as that, and the cell its record names as asking for it is
+ * named as a way.
  */
 
 import { constants } from "node:fs";
@@ -32,8 +49,14 @@ import { join } from "node:path";
 import { saidStatus } from "../core/quest/said.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
 import { parseQuestFrontMatter } from "../internal/quest/documents/frontmatter.ts";
+import { ASKER } from "../internal/quest/fields/asker.ts";
+import {
+	SPLIT_FROM,
+	splitFromOf,
+} from "../internal/quest/fields/split-from.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { isRecord } from "../internal/record.ts";
+import { isAddress } from "./address.ts";
 import { clock } from "./message.ts";
 import { askAt } from "./node.ts";
 import { cutWhole, oneLine, plainQuotes } from "./one-line.ts";
@@ -75,6 +98,19 @@ export interface CellHypha {
 	readonly machine?: string;
 	/** When that session started, in milliseconds. */
 	readonly ranAt?: number;
+	/**
+	 * The cell its record names as asking for it: its `asker` line, or
+	 * else the cell it says its work split from. None where it names the
+	 * person or nobody.
+	 */
+	readonly asker?: string;
+}
+
+/** The cell a record names for what an ended cell left, and which record. */
+export interface CellAsker {
+	readonly address: string;
+	/** Its hypha's record, or the node's record of who started its session. */
+	readonly by: "record" | "node";
 }
 
 /** What stands of an address no presence holds. */
@@ -99,9 +135,29 @@ export interface KnownCell {
 	 * beside `went`, of the machine that record names.
 	 */
 	readonly carried?: { readonly to: string; readonly since: string };
+	/**
+	 * When its session said it ended, as an ISO string, where the node's
+	 * record of its going keeps that. Only beside `went`.
+	 */
+	readonly endedAt?: string;
+	/**
+	 * Since when the node had marked its machine out of reach as it let
+	 * the session go with no end said, in milliseconds. Only beside `went`.
+	 */
+	readonly quietSince?: number;
+	/** The cell a record names as asking for it or starting it, the sender apart. */
+	readonly asker?: CellAsker;
 	/** The other cells showing a presence on its hypha, each by its address. */
 	readonly on: readonly string[];
 }
+
+/**
+ * What became of a cell no presence holds, as the records say it:
+ * `ended`, `carried` while its carry is under way, `quiet` where a
+ * node's record says its machine went out of reach or stopped with no
+ * end said of its session, and `untold` where no record says which.
+ */
+export type Became = "ended" | "carried" | "quiet" | "untold";
 
 /** A file's text up to `most` bytes, or nothing for a link, a pipe or one unread. */
 async function textOf(path: string, most: number): Promise<string | undefined> {
@@ -195,6 +251,12 @@ export async function hyphaOfTag(
 	const read = text === undefined ? undefined : parseQuestFrontMatter(text);
 	if (read === undefined) return { id };
 	const heading = /^# +(.+)$/m.exec(read.body)?.[1]?.trim();
+	const extra = read.frontMatter._extra;
+	const named = extra?.[ASKER];
+	const asker =
+		typeof named === "string" && named !== ""
+			? named
+			: splitFromOf(extra?.[SPLIT_FROM])?.toUpperCase();
 	const newest = [
 		...ranIn(read.frontMatter.sessions),
 		...(await seatsRan(folder)),
@@ -206,6 +268,7 @@ export async function hyphaOfTag(
 		...(newest === undefined
 			? {}
 			: { machine: newest.machine, ranAt: newest.started }),
+		...(asker !== undefined && isAddress(asker) ? { asker } : {}),
 	};
 }
 
@@ -273,12 +336,32 @@ function carryOf(
 }
 
 /**
- * Whether the cell's carry is under way at `now`: said as one, and its
- * way is to send again once it lands, so nothing goes on in its place.
+ * Whether the cell's carry is under way at `now`: said as one, and a
+ * line for it is written and kept, so nothing goes on in its place.
  */
 export function carriedNow(known: KnownCell, now: Date): boolean {
 	const carry = carryOf(known);
 	return carry !== undefined && underWay(carry, now);
+}
+
+/**
+ * What became of the cell, as its records say it at `now`. A carry
+ * under way is said before an end, as it was before this; an end is
+ * one the session said or a sealed hypha, and nothing less: a machine
+ * that stands ready and tells of no such session says only what that
+ * machine was told, and on 18 December 2026 five live cells were
+ * refused their lines on it in a day.
+ */
+export function becameOf(known: KnownCell, now: Date): Became {
+	if (carriedNow(known, now)) return "carried";
+	const went = known.went === true;
+	if (isSealedStatus(known.hypha?.status)) return "ended";
+	if (went && known.endedAt !== undefined) return "ended";
+	const quiet =
+		known.stands === "unreachable" ||
+		known.stands === "stopped" ||
+		known.quietSince !== undefined;
+	return went && quiet ? "quiet" : "untold";
 }
 
 /** A hypha by its id and, where its record gives one, its title. */
@@ -312,16 +395,20 @@ export function whereSaid(known: KnownCell, now: Date): string {
 		? `${machine}, the machine ${address} was last on,`
 		: `${machine}, the machine the newest session on its hypha ran on,`;
 	const none = `tells of no session by ${went ? "that address" : address}`;
-	if (ended || (went && stands === "ready")) {
-		return `${was} ${none}: its cell ended.`;
+	if (went && known.endedAt !== undefined) {
+		const at = clock({ at: known.endedAt }, now);
+		return `${was} said at ${at} that its session ended: its cell ended.`;
 	}
+	if (ended) return `${was} ${none}: its cell ended.`;
 	if (stands === "unreachable" || stands === "stopped") {
 		const how = stands === "stopped" ? "stopped" : "out of reach";
 		return `${was} is ${how}, and no session here goes by ${address}.`;
 	}
-	return went
-		? `${was} ${none} here: its cell ended, or ${machine} is stopped or out of reach.`
-		: `${was} ${none}: its cell ended, or the machine it was on is stopped or out of reach.`;
+	if (went && known.quietSince !== undefined) {
+		const at = clock({ at: new Date(known.quietSince).toISOString() }, now);
+		return `${was} went out of reach at ${at}, and no session here goes by ${address}.`;
+	}
+	return `${was} ${none}${went ? " here" : ""}.`;
 }
 
 /** The way to a live cell that no record names. */
@@ -329,27 +416,24 @@ const BY_NEED =
 	"mesh_send to need, with about saying what the send is about, finds the live cell that works on it";
 
 /**
- * The way to take while a carry is under way: the same send once the
- * cell shows where it lands, or one now to another cell on its hypha.
+ * The cell a record names for what the cell left, as one more way:
+ * said where no live cell on its hypha is the way already.
  */
-function wayOnceLanded(known: KnownCell, to: string): string {
-	const { address, hypha, on } = known;
-	const others =
-		hypha === undefined || on.length === 0
-			? ""
-			: `, or now to ${on.join(" or ")}, which ${on.length === 1 ? "shows" : "show"} a presence on its hypha ${hypha.id}`;
-	return `Send it again once mesh_groups lists ${address} on ${to}${others}.`;
+function askerWay(known: KnownCell): string {
+	const { asker } = known;
+	if (asker === undefined) return "";
+	const named =
+		asker.by === "record"
+			? `Its hypha's record names ${asker.address} as the cell that asked for it`
+			: `Its machine's node names ${asker.address} as the cell that started it`;
+	return ` ${named}: send it there where it is that cell's to have.`;
 }
 
 /** The hypha, how it stands and the way the sender can take, as a sentence. */
-function waySaid(known: KnownCell, now: Date): string {
+function hyphaWay(known: KnownCell): string {
 	const { hypha, on } = known;
-	const carry = carryOf(known);
-	if (carry !== undefined && underWay(carry, now)) {
-		return wayOnceLanded(known, carry.to);
-	}
 	if (hypha === undefined) {
-		return `No hypha's record here is its own: ${BY_NEED}.`;
+		return `No hypha's record here is its own: ${BY_NEED}.${askerWay(known)}`;
 	}
 	const stands =
 		known.keptOn !== undefined
@@ -360,7 +444,7 @@ function waySaid(known: KnownCell, now: Date): string {
 	const its = `Its hypha ${hyphaNamed(hypha)} ${stands}`;
 	const [first] = on;
 	if (first === undefined) {
-		return `${its} with no other live cell on it: hypha show with ${hypha.id} reads how it stands, and ${BY_NEED}.`;
+		return `${its} with no other live cell on it: hypha show with ${hypha.id} reads how it stands, and ${BY_NEED}.${askerWay(known)}`;
 	}
 	return on.length === 1
 		? `${its} and ${first} shows a presence on it: send it to ${first}.`
@@ -370,9 +454,20 @@ function waySaid(known: KnownCell, now: Date): string {
 /**
  * What a sender is told of an address the records know as a cell's:
  * the machine first, then why no session answers, then the hypha and
- * the way to take; of one let go in a carry, the carry and the way to
- * take once it lands, while that began inside the hour before `now`.
+ * the way to take; of one let go in a carry, the carry first, said as
+ * under way while it began inside the hour before `now`.
  */
 export function knownCellSaid(known: KnownCell, now = new Date()): string {
-	return `${whereSaid(known, now)} ${waySaid(known, now)}`;
+	return `${whereSaid(known, now)} ${hyphaWay(known)}`;
+}
+
+/**
+ * What a sender is told of a line written to a cell no record says
+ * ended: where the cell was, that the line is kept and for how long a
+ * node holds one for an address no session answers to (an hour, by
+ * the node's protocol), and the hypha and the way for what can't wait
+ * on that.
+ */
+export function keptSaid(known: KnownCell, now = new Date()): string {
+	return `${whereSaid(known, now)} No record says its cell ended, so this is written and kept rather than refused: a node holds a line an hour for an address no session answers to, and sends it on where one comes to answer to it. mesh_read says when ${known.address} has it, and what can't wait has another way. ${hyphaWay(known)}`;
 }
