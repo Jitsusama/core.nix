@@ -17,6 +17,8 @@ use crate::hold::start::{Scope, Starter};
 use crate::node::laid_run::named;
 use crate::run::stranger;
 
+mod elsewhere;
+
 /// What a run says of its fence and of what its launcher was told.
 const SAYS: &str = "echo ${FENCED:-unfenced} ${STRANGER:-untold}";
 
