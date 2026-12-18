@@ -13,6 +13,9 @@ The parts of `../holder.rs` kept apart from it:
   holds, the terminals joined to it and the windows they said they
   are, written whole again at each change and taken away as the
   holder ends.
+- `starting.rs`: how a holder makes each start of its program: the
+  command it runs, the words it runs through, the folder it begins
+  in and what it is told, and what is said of one that didn't start.
 - `tests/`: the holder's tests by area, past those in its own file.
 - `twice.rs`: the end a holder keeps twice: as its program ends, its
   file saying the program's last output unread, and again once the
