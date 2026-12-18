@@ -12907,24 +12907,24 @@ none of the program. What the node knows before the act runs refuses it
 then, with nothing run. One asked on the machine itself, as `<machine>
 hands <name>'s file to the machine that asked, and this ask was made on
 <machine> itself. Ask it from a session on another machine`. One
-another node handed on, which came from that node whatever it says of
-where it was asked, as `<machine> hands <name>'s file only to the
-machine whose link asked, and <machine> asked for another machine. Ask
-it from a session on <machine>`. One whose asker the node holds no
-hypha of, the person among them, as `<machine> hands <name>'s file into
-the scratch of its asker's hypha on <machine>, and the session that
-asked extends none. Ask it from a session that extends a hypha`. One
-asked from a machine the node keeps no way to that carries a bulk
-stream, as `<machine>'s act <name> hands a file, and <machine>'s node
-keeps no way to <machine> that carries a bulk stream, so it wasn't run.
-What mends it is a link between the two over SSH or a provider's
-program, which is for whoever keeps <machine> to bring about. No ask
-hands a file to <machine> until then:` then the telling. One asked from
-a machine that doesn't declare `takes_bulk`, as `<machine>'s act <name>
-hands a file, and <machine> doesn't declare that it lands a bulk stream
-("takes_bulk"), so it wasn't run. What mends it is a build of mycelium
-on <machine> that lands one, which is for whoever keeps <machine> to
-bring about. No ask hands a file to <machine> until then:` then the
+another node handed on, which came from that node, `<through>`,
+whatever it says of where it was asked, as `<machine> hands <name>'s
+file only to the machine whose link asked, and <through> asked for
+another machine. Ask it from a session on <through>`. One whose asker,
+on `<from>`, the node holds no hypha of, the person among them, as
+`<machine> hands <name>'s file into the scratch of its asker's hypha on
+<from>, and the session that asked extends none. Ask it from a session
+that extends a hypha`. One asked from a machine, `<to>`, the node keeps
+no way to that carries a bulk stream, as `<machine>'s act <name> hands
+a file, and <machine>'s node keeps no way to <to> that carries a bulk
+stream, so it wasn't run. What mends it is a link between the two over
+SSH or a provider's program, which is for whoever keeps <machine> to
+bring about. No ask hands a file to <to> until then:` then the telling.
+One asked from a machine that doesn't declare `takes_bulk`, as
+`<machine>'s act <name> hands a file, and <to> doesn't declare that it
+lands a bulk stream ("takes_bulk"), so it wasn't run. What mends it is
+a build of mycelium on <to> that lands one, which is for whoever keeps
+<to> to bring about. No ask hands a file to <to> until then:` then the
 telling. One asked while the node has 64 sends in hand, in the bulk
 road's words for that. And one whose folder can't be made, as
 `<machine>'s act <name> hands a file, and it wasn't run, since its node
@@ -12954,8 +12954,8 @@ in the bulk road's words. One that ends otherwise than well ends as it
 did, and nothing is sent. What the machine sent to refuses once the
 stream runs is said to no asker: the act ended well, and the file
 doesn't come. A node from before the key leaves a row that says it out,
-above, so a row says it only once every node that reads it runs such a
-build; and the machine sent to takes the file only where its own
+above, so a row says it only once no node that reads it is from before
+the key; and the machine sent to takes the file only where its own
 mycelium knows a handed file.
 
 It is refused, with nothing run, and each refusal ends with the ask

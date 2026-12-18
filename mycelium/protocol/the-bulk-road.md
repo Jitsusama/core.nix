@@ -413,13 +413,14 @@ the most bytes the session takes, in plain digits. A session writes
 it before it asks the act, since it names the file first. Each piece
 of that path is opened by its bare name through no link, as a part's
 is, and the landing end makes nothing there. A file nobody awaits
-from that machine, or one of more bytes than was said, is refused,
-the first in one sentence whatever is unlike. So a pinned key lays
+from that machine is refused in one sentence whatever is amiss with
+the word, and one of more bytes than was said in its own. So a pinned
+key lays
 no file on a machine that a session of that hypha there didn't say
 it awaits, and no more of one than it said. The file lies at
 `<scratch>/<quest>/bulk/<machine>/<name>.handed`, staged, hashed and
 moved in as a part is, held to the disk's two lines as a session's
-first part, and is the awaiting session's to check against what its
+first part is, and is the awaiting session's to check against what its
 act answered and to take away, with the word it wrote; one nothing
 wrote to for a day goes as a part does.
 
