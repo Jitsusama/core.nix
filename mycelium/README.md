@@ -564,6 +564,26 @@ The harness mesh's messages and presence, carried between machines:
   count and reads no list, and its log says so once; `lists` alone,
   or with a place and an asker, is a machine's line. A node built
   before that line was read takes a file holding it as not taken.
+  A second file beside it, `/etc/mycelium/listed-by`, held the
+  same way, names the placers whose lists the node believes: it
+  reads `listed-by` on its first line and then a placer's machine
+  a line, `MACHINE MOST`, the machine that says the list and how
+  many machines that list keeps from a stop and counts as listed
+  at the most, 1 to 256, for 8 machines at the most; the node's
+  own machine is named as any other. A list is the word of its
+  machine's worker account, so the node believes one only of a
+  machine this file names, and of it only the machines the
+  arming file or the node's book holds, in the order said, MOST
+  of them at the most. How many machines a list lacks
+  (`machines_short`) is believed only of such a machine too:
+  another's count is believed where it is 0 and else is no
+  count. No file names no placer, so no list is believed, none
+  keeps a machine up and none is started for one, and the log
+  says once which placers it believes or that the file names
+  none. A node from before this never reads the file, so it is
+  laid before such a node is replaced. Where the arming file is
+  taken and this one isn't, the node acts on nothing by its
+  looks, and its log says which file isn't taken and why.
   The word alone arms it for no machine, no
   file is off, and anything else is a file not taken, which is off.
   It is read at each look and kept by none, so the file taken away,
@@ -587,6 +607,8 @@ The harness mesh's messages and presence, carried between machines:
   `left` for one the reading weighs no row of and the node keeps
   to start as having left its records, which is no proof that it
   stopped; `unweighed` for any other the reading weighs no row of;
+  `listed` for one a placer lists and `booted` for one that
+  booted lately, each read past by the look as below;
   `another` where the watch counts one fewer of another machine,
   named under `of`; `at-work` for the machine that would go first
   with work in
@@ -672,14 +694,20 @@ The harness mesh's messages and presence, carried between machines:
   so one that stands idle between two runs while a placer's
   count stands on it is never the one to go. The one a list
   lets go (`lets_go`) isn't read past. A list is taken only
-  from a machine a link reaches at that look, so it keeps no
-  machine up once its placer's machine is out of reach; and
-  where two machines say a list each, what either names is
-  kept and none is let go.
+  from a machine root's file names a placer's
+  (`/etc/mycelium/listed-by`), as far as that file lets, and
+  only while a link reaches that machine at that look, so it
+  keeps no machine up once its placer's machine is out of
+  reach; and where two machines say a list each, what either
+  names is kept and none is let go.
   And it reads past a machine that says it booted within
   twenty minutes, so one started at need has that long for
   what it was started for to reach it, or for a placer to list
-  it, before its idle count begins.
+  it, before its idle count begins. A boot is believed only of
+  a machine the node itself read stopped, on its provider's
+  word, within twenty-two minutes, in memory alone: one that
+  says a boot and never read stopped to this node is weighed
+  as any machine.
   Each is weighed as any machine and is never the one to go,
   so the verdict is of the first machine the node may stop,
   and the look's line says which of them stood before the
@@ -877,8 +905,13 @@ The harness mesh's messages and presence, carried between machines:
   and the second (`# osprey 1797565921`), and it follows that
   file beside `--vias-file`, the two read as one: a line both
   name is dialled once, and its link ends once neither names
-  it. A line is written as a start ends well and at no other
-  time. It goes at the look that finds its machine in the file
+  it. Of its own file it follows a way only where the arming
+  file bears it out, read anew each time the file is: the note
+  above the way names a machine that file names beside the
+  book, at the place the way leads to. Any other way is no line
+  of the file, and the log says once where it led. A line is
+  written as a start ends well and at no other time. It goes
+  at the look that finds its machine in the file
   `stopped`, or read stopped on a word its way in said after
   the line's second, or that the arming file doesn't name, or
   held by the book: so a machine a hand stops stays dialled

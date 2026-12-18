@@ -2632,7 +2632,11 @@ says its runs need than it lists to place on, the file's `need` less
 its `listed` where it says both as whole numbers, nought where it
 lists enough; a reader may only lower what it says of machines more
 by it, never raise, and it is left out where the file says neither
-figure, or either in another way. The whole word is the
+figure, or either in another way. A node that stops and starts
+the machines that cost money believes it only of a machine a file
+of root's on its own machine names a placer's: of another it
+believes nought, and reads any other count as not said. The whole
+word is the
 worker account's word and no measure of the node's, so a reader
 weighs it as a session's, as it does a queue's record another account
 keeps: no node places, starts or opens anything by it. It is said for
@@ -2672,7 +2676,10 @@ or starts a machine by its being said. It is said for a node that
 stops the machines that cost money, which reads the balance past
 each machine a list names and doesn't let go, so a machine a
 placer counts on is never the one it stops. That node takes a
-list only from a machine a link reaches as it looks, so the word
+list only from a machine a file of root's on its own machine
+names a placer's, no more of the list than that file lets and
+only the names of machines it holds, and only while a link
+reaches the placer's machine as it looks, so the word
 can keep a machine up for as long as its placer's machine says it
 and no longer, and can have none stopped that the node wouldn't
 have stopped unlisted. A file laid more than 5 minutes behind the

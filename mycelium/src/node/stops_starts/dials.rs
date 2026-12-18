@@ -18,7 +18,10 @@
 //! the machine and the second its start ended, which a links file
 //! passes over. Its discovery follows the two files as one: a line
 //! both name is dialled once, and its link goes on for as long as
-//! either names it. The file is followed only where the folder is
+//! either names it. Of this file it follows a way only where
+//! root's arming file bears it out ([`super::borne`]), since the
+//! folder is one a session of the node's user can write. The file
+//! is followed only where the folder is
 //! there as the node begins; until its first line is laid the file
 //! is not, which the log says once as of any links file.
 //!
