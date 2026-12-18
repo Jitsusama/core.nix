@@ -1333,8 +1333,10 @@ Provider {
     // is left out of the bands, so For You's menus, its counts and the
     // tray leave it out (bandsShown), and stands in History, which says
     // when he cleared it (clearedRows). A row For You takes out by its
-    // key, which is back once it says something new (clearIt), is named
-    // here only for that moment, under a name no item has (clearedStamp).
+    // key that History lists, what a source gives and the sessions to
+    // reopen, is back once it says something new (clearIt), so it is
+    // named here only for that moment, under a name no item has
+    // (clearedStamp), while it is out (clearedSettle).
     property var clearedAt: ({})
     function clearedLeaves(cleared) {
         if (JSON.stringify(cleared) === JSON.stringify(clearedAt))
@@ -1392,6 +1394,11 @@ Provider {
     // takes out by its `key`, which no item is named by.
     function clearedStamp(key) {
         return `at:${key}`;
+    }
+    // What tells a row taken out by its `key` that it is out, or back:
+    // the moment is kept under its stamp, or kept no longer.
+    function clearedStamps(key) {
+        return out => provider.clearedNamed(provider.clearedStamp(key), out);
     }
     // Clear It on an entry that keeps no record of its own, which d does
     // on its row: it is cleared here by its name, and u takes that back.
@@ -1468,8 +1475,11 @@ Provider {
     // launcher closes, and at the shell's start for one it stopped
     // before: the daemon then keeps each in History as cleared by him,
     // so its name is kept here no longer. A notice he cleared was read
-    // at the press, so its name goes with them. Never while the launcher
-    // is open, where u takes a clear back and nothing was written.
+    // at the press, so its name goes with them, as do a look's that is
+    // listed no longer once the looks were heard whole, which nothing
+    // is left to settle, and the moment of a row taken out by its key
+    // that is out no longer. Never while the launcher is open, where u
+    // takes a clear back and nothing was written.
     function clearedSettle() {
         if (provider.launcher?.open === true || Object.keys(clearedAt).length === 0)
             return;
@@ -1481,7 +1491,11 @@ Provider {
             settleLook(one, "cleared", waitingSaid("clearedHow", {}));
             left = ForYouLater.without(left, name);
         }
-        for (const name of Object.keys(left).filter(each => each.startsWith("notice:")))
+        const stamp = clearedStamp("");
+        const spent = name => name.startsWith("notice:")
+            || looksWhole && name.startsWith("look:")
+            || name.startsWith(stamp) && givenGone[name.slice(stamp.length)] === undefined;
+        for (const name of Object.keys(left).filter(spent))
             left = ForYouLater.without(left, name);
         clearedLeaves(left);
     }
@@ -3957,7 +3971,8 @@ Provider {
             if (brought?.ends === Words.ending("verb:on:look:clear").ends)
                 return Object.assign({}, row, { operands: () => reads().map(one =>
                     one?.act === "ending" ? Object.assign({}, one, { cleared: true }) : one) });
-            const clear = clearIt(row.key, gone => ForYouGone.taken(gone, row));
+            const clear = clearIt(row.key, gone => ForYouGone.taken(gone, row),
+                provider.clearedStamps(row.key));
             const not = brought === null ? undefined
                 : (Words.of("on:waiting").said ?? {})[`clearedNot:${brought.ends}`];
             if (not !== undefined)
@@ -3974,8 +3989,8 @@ Provider {
     // been to since stays been to (ForYouGone.js's heldUntaken).
     // `moved`, where given, is told once it's out (true) or back (false),
     // as one of Lately's rows changes where it stands at once, and what
-    // the row's record said before that d and after it. When he cleared
-    // it is kept for History under the key (clearedStamp).
+    // the row's record said before that d and after it: a row History
+    // lists has the moment kept so (clearedStamps).
     // Its d lasts on a foot short of room, the colon giving way before it
     // (Standing.restYielding), since taking a row out is what For You's
     // rows are for beside opening them: its words say so, as the words of
@@ -3995,13 +4010,11 @@ Provider {
                 const taken = taking(provider.givenGone);
                 before.took = taken[key];
                 provider.givenLeaves(taken);
-                provider.clearedNamed(provider.clearedStamp(key), true);
                 moved?.(true, before);
             },
             undo: () => {
                 provider.givenLeaves(ForYouGone.heldUntaken(provider.givenGone, key,
                     before.said, before.took));
-                provider.clearedNamed(provider.clearedStamp(key), false);
                 moved?.(false, before);
             }
         }, Words.ending("verb:on:look:clear")));
@@ -4089,7 +4102,8 @@ Provider {
         const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
         const key = ForYouGone.reopenKey();
         return unending(own).concat([clearIt(key,
-            gone => ForYouGone.heldTaken(gone, key, provider.reopenNames()))]);
+            gone => ForYouGone.heldTaken(gone, key, provider.reopenNames()),
+            provider.clearedStamps(key))]);
     }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
@@ -5484,10 +5498,12 @@ Provider {
         }))))
     // A session's own notice's row, Desktop's own (PastNotices.qml), saying
     // it's to do from the desktop, as :filter reads every row's (ForYouFilter.js),
-    // kept while the daemon's row is the same one. Its ending, which reads it and
-    // lets it go as the launcher closes, is Clear It here: the notice is read as
-    // cleared, so History says he cleared it, and its row leaves at once by its
-    // name (clearedNamed); u puts it back unread.
+    // kept while the daemon's row is the same one. d on it is Clear It here: the
+    // notice is read as cleared, so History says he cleared it, and its row leaves
+    // at once by its name (clearedNamed); u puts it back unread. Where the daemon's
+    // row brings an ending of its own, as one still open does, which reads it and
+    // lets it go as the launcher closes, the clear does that too and is d's in its
+    // place; one no longer open brings none and is cleared all the same.
     function noticeRow(notice) {
         const row = provider.source("notices")?.desktopRows([notice.id])[0] ?? null;
         return row === null ? null : keptAlike(itemsKept, `on:notice:${notice.id}`, [row],
@@ -5497,20 +5513,19 @@ Provider {
     function noticeClears(notice, row) {
         const name = ForYouAsks.noticeNamed(notice);
         const own = typeof row.operands === "function" ? row.operands() : [];
-        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one,
-            Words.ending("verb:on:look:clear"), {
-                cleared: true,
-                run: () => {
-                    Notices.mark(notice.id, true, "cleared");
-                    one.run();
-                    provider.clearedNamed(name, true);
-                },
-                undo: () => {
-                    one.undo();
-                    Notices.mark(notice.id, false);
-                    provider.clearedNamed(name, false);
-                }
-            }));
+        const ending = own.find(one => one?.act === "ending") ?? null;
+        return [clearBy(name, `notice:${notice.id}`, {
+            run: () => {
+                Notices.mark(notice.id, true, "cleared");
+                ending?.run();
+                provider.clearedNamed(name, true);
+            },
+            undo: () => {
+                ending?.undo();
+                Notices.mark(notice.id, false);
+                provider.clearedNamed(name, false);
+            }
+        })].concat(own.filter(one => one !== ending));
     }
     // How many each band holds, as they stand now (ForYou.js's banded):
     // what needs Joel now, the looks and things to try that block a session

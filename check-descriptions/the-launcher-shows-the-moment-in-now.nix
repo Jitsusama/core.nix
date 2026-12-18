@@ -49,10 +49,12 @@
   out while it says the same, u putting it back, the ending it brought left an act inside
   it and the foot saying what the clear didn't do, and one whose own ending is a clear
   keeping that; and dd clears a to-do, a look with a file of its own, a landing to try and
-  a session's notice under its cell, each out of its menu and every count at once and
-  listed in History, muted, as cleared by him and when, u bringing each back, the to-do's
-  clear and its taking back asked of the to-do daemon, the look's file written cleared
-  only as the launcher closes, one saved for later and cleared there leaving Later for
+  a session's notice under its cell, open still or not, each out of its menu and every
+  count at once and listed in History, muted, as cleared by him and when, u bringing each
+  back, the to-do's clear and its taking back asked of the to-do daemon, the look's file
+  written cleared only as the launcher closes, where a look listed no longer and the
+  moment of a row out no longer are named no more, a row holding rows keeping no moment,
+  one saved for later and cleared there leaving Later for
   History where a link to it walks, and a to-do the daemon gives no clear for, or whose
   clear it refuses, saying so on the foot; and s saves an entry for later as d ends one, an ask out of Needs You and
   its count into Later, muted and saying at its side who keeps it there, its Return still its

@@ -7395,7 +7395,8 @@ ShellRoot {
         theLauncher.sources = sources;
         expect("with Agents gone, its to-do offers no Talk, keeping its own acts, and no want row",
             JSON.stringify([withAgents, without]) === JSON.stringify([[1, 1, 1],
-                [["Deal With It", "Go To", "Mark It Done", "Save It for Later"], null]]),
+                [["Deal With It", "Go To", "Mark It Done", "Save It for Later", "Clear It"],
+                    null]]),
             JSON.stringify([withAgents, without]));
         // Its look offers Talk and then Go To where it has a window, and only
         // Go To while it asks, among the look's own Open and Clear.
@@ -8694,7 +8695,7 @@ ShellRoot {
         const signIn = place.verbs();
         same("a thing to do with nowhere to go says what it is, held still, over its acts",
             [place.name, signIn.map(row => row.name), signIn[0].still],
-            ["Sign In", ["Sign In", "Mark It Done", "Save It for Later"], true]);
+            ["Sign In", ["Sign In", "Mark It Done", "Save It for Later", "Clear It"], true]);
         // A meeting's Return goes to its call, and it says when it began and who is in it,
         // never its own name again.
         place.beside(1);
@@ -9616,10 +9617,10 @@ ShellRoot {
                 acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
         const acts = made.verbs().map(act => [act.name, act.side ?? ""]);
         theLauncher.sources = sourcesWere;
-        root.same("inside are Go To, its cell's page and Save It for Later, and no words to say "
-            + "to it",
+        root.same("inside are Go To, its cell's page, Save It for Later and Clear It, and no "
+            + "words to say to it",
             acts, [["Go To", "The Lead"], ["Its Cell VEASWG The Lead", ""],
-                ["Save It for Later", "until it stops answering again"]]);
+                ["Save It for Later", "until it stops answering again"], ["Clear It", ""]]);
         Sessions.wentTo = null;
         made.verbs()[0].run();
         root.same("Go To goes to its session", [Sessions.wentTo?.address ?? null], ["VEASWG"]);
@@ -10221,6 +10222,11 @@ ShellRoot {
     function ddClearsWhatIsNoAsk(toDo, lookAt) {
         const words = Words.field.operators ?? {};
         const wasOpen = theLauncher.open;
+        // What cases before this one left named as cleared is none of
+        // this one's to weigh.
+        const namedBefore = Object.keys(now.clearedAt);
+        const namedHere = () => Object.keys(now.clearedAt)
+            .filter(name => !namedBefore.includes(name));
         theLauncher.open = true;
         WaitingOnYou.now = [toDo("Sign In"), toDo("Locked")];
         WaitingOnYou.unclearable = ["Locked"];
@@ -10264,6 +10270,19 @@ ShellRoot {
         same("u brings each back where it stood, counted again and out of History",
             [stands(), entry("Read A") !== null, entry("Try the Portal") !== null,
                 kept("Read A"), kept("Try the Portal")], [before, true, true, null, null]);
+        // History lists a row a source gives by the moment he cleared
+        // it, kept under its key while it is out; a row holding rows is
+        // none of History's, so its clear keeps no moment.
+        const holder = reads(laid().find(row => row.key === "on:waitingOnYou:kind:look"))
+            .find(act => act.act === "ending");
+        clears[2].run();
+        holder.run();
+        const stamped = namedHere();
+        holder.undo();
+        clears[2].undo();
+        same("a row a source gives keeps the moment he cleared it while it is out, a row "
+            + "holding rows keeps none, and u forgets it",
+            [stamped, namedHere()], [["at:agent:try:portal"], []]);
         // Saved for later by its name and cleared there, it is History's
         // and Later's no longer, a link to it walks to History, and u
         // brings it back to Later.
@@ -10281,13 +10300,25 @@ ShellRoot {
                 ["on:waitingOnYou:menu:later"]]);
         saveOf(inLater()).run();
         // Cleared again and the launcher shut, the look is settled as
-        // cleared by him, so the to-do daemon keeps it in History.
+        // cleared by him, so the to-do daemon keeps it in History. What
+        // else is named that nothing is left to settle goes with it: a
+        // look listed no longer, the looks heard whole, and the moment of
+        // a row taken out by its key whose record went otherwise than by u.
+        const stream = now.lookStream;
+        const heardWas = stream.answeredThisWatch;
+        stream.answeredThisWatch = true;
+        const goneWas = now.givenGone;
+        dd("Try the Portal").run();
+        now.givenLeaves(goneWas);
+        now.clearedNamed("look:gone ~0", true);
         dd("Read A").run();
         theLauncher.open = false;
+        stream.answeredThisWatch = heardWas;
         const settled = JSON.parse(now.lookTexts["a.json"]);
         same("the launcher shut, a look he cleared is settled as cleared by him, and History "
-            + "still lists it so",
-            [settled.state, settled.how, clearedSide("Read A"), Object.keys(now.clearedAt)],
+            + "still lists it so; a look listed no longer and a row out no longer are named "
+            + "no more",
+            [settled.state, settled.how, clearedSide("Read A"), namedHere()],
             ["cleared", "cleared by you", true, []]);
         theLauncher.open = true;
         // A to-do's clear is the to-do daemon's: dd asks it, u asks it
