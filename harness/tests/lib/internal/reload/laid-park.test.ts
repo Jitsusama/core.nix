@@ -25,6 +25,16 @@ describe("asking a node to park a session's hold until a time", () => {
 		]);
 	});
 
+	it("names no time where none was given, so its node keeps none for the hold", async () => {
+		const heard = await node(() => ['{"Ok":"Parked"}']);
+
+		expect(await parkOwn(socket(), undefined)).toEqual({ ok: true });
+		expect(
+			heard.connections.map((on) => on.said),
+			"a carry's landing parks a session that named no time",
+		).toEqual([[{ ParkOwn: {} }]]);
+	});
+
 	it("says its node's own words where the park is refused", async () => {
 		await node(() => ['{"Err":"kestrel: this process runs in no hold here"}']);
 

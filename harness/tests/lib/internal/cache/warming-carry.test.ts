@@ -10,12 +10,14 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	readFileSync,
 	renameSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	addPendingWarm,
@@ -24,6 +26,8 @@ import {
 	readWarmingCarryOff,
 	takePendingWarms,
 	type WarmingCarry,
+	warmingCarryFile,
+	warmingCarryIn,
 	writeWarmingCarry,
 	writeWarmingCarryOff,
 } from "../../../../lib/internal/cache/warming-carry.ts";
@@ -178,5 +182,40 @@ describe("a parked warm kept off the thread", () => {
 		expect(statSync(join(pending, file)).mode & PERMISSION_BITS).toBe(
 			OWNER_ONLY,
 		);
+	});
+});
+
+describe("a carry's file's bytes, read where they came from another machine", () => {
+	it("reads the carry they hold, as its own file where it is kept is read", () => {
+		writeWarmingCarry(dir, carry());
+		const packed = readFileSync(warmingCarryFile(dir, "s1"));
+
+		expect(warmingCarryIn(packed, "s1")).toEqual(asRead(carry()));
+		expect(warmingCarryIn(packed, "s1")).toEqual(readWarmingCarry(dir, "s1"));
+	});
+
+	it("reads none that is another session's, no gzip, or no carry", () => {
+		writeWarmingCarry(dir, carry());
+		const packed = readFileSync(warmingCarryFile(dir, "s1"));
+
+		expect(warmingCarryIn(packed, "s2"), "another's").toBeNull();
+		expect(warmingCarryIn(Buffer.from("{}"), "s1"), "no gzip").toBeNull();
+		expect(
+			warmingCarryIn(gzipSync('{"sessionId":"s1"}'), "s1"),
+			"no carry",
+		).toBeNull();
+	});
+
+	// What unzips without end is never held whole: a few bytes can say gigabytes.
+	it("reads none that unzips past the most it was given", () => {
+		const large = { ...carry(), payload: { text: "x".repeat(200_000) } };
+		const packed = gzipSync(JSON.stringify(large));
+
+		expect(packed.length, "it is small as it travels").toBeLessThan(10_000);
+		expect(warmingCarryIn(packed, "s1", 100_000), "past the most").toBeNull();
+		expect(
+			warmingCarryIn(packed, "s1", 1_000_000)?.sessionId,
+			"within it",
+		).toBe("s1");
 	});
 });

@@ -1,0 +1,389 @@
+/**
+ * `pi-carry arrive --parked` as a node's hold runs it: the script as
+ * it stands, on a session a real `pi-carry --to --parked` packed where
+ * it lay parked, against a stand-in for the node's worker socket and a
+ * stand-in `pi` on its path. What each step judges is held beside its
+ * code (`tests/lib/internal/carry/parked-*.test.ts`); this holds that
+ * the form is wired to them: it parks with no pi started and exits as
+ * a park does, starts the session's pi itself where a step is refused,
+ * and starts nothing where the arrival wasn't whole.
+ */
+
+import {
+	appendFileSync,
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	readWarmingCarry,
+	type WarmingCarry,
+	warmingCarryFile,
+	writeWarmingCarry,
+} from "../../lib/internal/cache/warming-carry.ts";
+import { landedRecordOf } from "../../lib/internal/carry/parked-here.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { PARKED_EXIT, readParked } from "../../lib/internal/session/park.ts";
+import { markParked } from "../../lib/internal/session/park-marker.ts";
+import { PRESENCE_KEPT } from "../../lib/mesh/worker-presences.ts";
+import {
+	bareOrigin,
+	cloneAt,
+	folder,
+	removeAll,
+} from "../lib/internal/carry/support/machines.ts";
+import {
+	type Answer,
+	dir,
+	node,
+	useStandInNode,
+} from "../support/worker-node.ts";
+import {
+	leavingAndArriving,
+	linesOf,
+	piCarry,
+	piCarrySaid,
+} from "./support/carry-machines.ts";
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
+
+const QUEST = "QEST-20261218-LANDPK";
+const SESSION = "01a19111-lands-parked";
+const ELSEWHERE = "elsewhere-machine";
+const LOG = `2026-11-07T20-00-00-000Z_${SESSION}.jsonl`;
+/** What the stand-in pi exits with, so its end is told from pi-carry's own. */
+const PI_ENDED = 7;
+
+/** A machine's harness state folder. */
+const stateOf = (home: string): string =>
+	join(home, ".local", "state", "pi", "agentic-harness.pi");
+
+const parkOf = (home: string): string => join(stateOf(home), "park-workflow");
+
+const warmingOf = (home: string): string =>
+	join(stateOf(home), "compaction-workflow", "warming");
+
+/** The cache carry the session left with, warmed twice while it was parked. */
+const CARRY: WarmingCarry = {
+	sessionId: SESSION,
+	payload: { messages: [{ role: "user", content: "go on" }] },
+	headers: {},
+	provider: "anthropic",
+	modelId: "claude-opus-5-5",
+	at: Date.parse("2026-12-18T13:00:00.000Z"),
+	refreshedAt: Date.parse("2026-12-18T14:30:00.000Z"),
+	warms: 2,
+};
+
+/**
+ * A session packed where it lay parked on the machine it leaves, its
+ * log keeping the presence it last said there and its cache carry
+ * beside it; and the machine it arrives on, with a stand-in `pi` first
+ * on its path that writes the words it was started with and ends
+ * {@link PI_ENDED}.
+ */
+async function packedParked() {
+	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
+	const tree = join(from.home, "src", "app");
+	const log = join(from.home, ".pi", "agent", "sessions", "--src-app--", LOG);
+	appendFileSync(
+		log,
+		`${JSON.stringify({
+			type: "custom",
+			customType: PRESENCE_KEPT,
+			data: {
+				presence: {
+					session: SESSION,
+					addresses: ["PARKD1"],
+					groups: ["#harness"],
+					worksOn: "resting until a word comes",
+					owns: [],
+					busy: false,
+					at: "2026-12-18T14:00:00.000Z",
+					state: "parked",
+				},
+				at: "2026-12-18T14:00:01.000Z",
+				machine: thisMachine(),
+			},
+		})}\n`,
+	);
+	markParked(
+		{
+			session: SESSION,
+			sessionFile: log,
+			cwd: tree,
+			addresses: ["PARKD1"],
+			quest: QUEST,
+			parkedAt: "2026-12-18T14:00:00.000Z",
+			afterMs: 1_800_000,
+			pid: 4242,
+			wake: join(parkOf(from.home), "wakes", `${SESSION}.wake`),
+		},
+		parkOf(from.home),
+	);
+	writeWarmingCarry(warmingOf(from.home), CARRY);
+	const packed = await piCarry(
+		from.env,
+		QUEST,
+		"--to",
+		ELSEWHERE,
+		"--session",
+		SESSION,
+		"--parked",
+	);
+	expect(packed.code, JSON.stringify(packed.lines)).toBe(0);
+
+	const bin = folder(made, "bin");
+	const started = join(bin, "started-with");
+	writeFileSync(
+		join(bin, "pi"),
+		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nexit ${PI_ENDED}\n`,
+	);
+	chmodSync(join(bin, "pi"), 0o755);
+	const env = { ...to.env, PATH: `${bin}:${to.env.PATH}` };
+	/** The words the stand-in pi was started with, or nothing where it never was. */
+	const piStartedWith = (): string[] | undefined =>
+		existsSync(started)
+			? readFileSync(started, "utf8").split("\n").filter(Boolean)
+			: undefined;
+	/** How the landing ended, as it keeps it beside the arrival's record. */
+	const landedRecord = (): unknown =>
+		JSON.parse(
+			readFileSync(
+				landedRecordOf(
+					join(cache, "pi", "agentic-harness.pi", "quest-workspace", QUEST),
+					SESSION,
+				),
+				"utf8",
+			),
+		);
+	return { home: to.home, env, piStartedWith, landedRecord };
+}
+
+/** Runs the parked arrival under `env`, answering its code and lines. */
+async function arrivesParked(env: NodeJS.ProcessEnv) {
+	const ran = await piCarrySaid(
+		env,
+		"arrive",
+		QUEST,
+		"--from",
+		thisMachine(),
+		"--session",
+		SESSION,
+		"--parked",
+	);
+	return { code: ran.code, lines: linesOf(ran.stdout), stderr: ran.stderr };
+}
+
+/** The words a node starts a parked arrival's hold with. */
+const HELD = {
+	Ok: {
+		HeldOwn: {
+			id: "hold-7",
+			command: [
+				"sh",
+				"-c",
+				'exec pi-carry arrive "$1" --from "$2" --session "$3" --parked',
+				"pi-carry",
+				QUEST,
+				thisMachine(),
+				SESSION,
+			],
+		},
+	},
+};
+
+/** A node that takes each ask of a landing but those `refusing` names. */
+const nodeTaking =
+	(refusing: Record<string, string> = {}): Answer =>
+	(asked) => {
+		const [ask = ""] = Object.keys(asked);
+		const refused = refusing[ask];
+		if (refused !== undefined) return [JSON.stringify({ Err: refused })];
+		if (ask === "HeldOwn") return [JSON.stringify(HELD)];
+		if (ask === "Presence") return ['{"Ok":"Present"}'];
+		if (ask === "AgainOwn") return ['{"Ok":{"Named":{"held":"hold-7"}}}'];
+		if (ask === "UnnameOwn") return ['{"Ok":{"Unnamed":{"held":"hold-7"}}}'];
+		if (ask === "ParkOwn") return ['{"Ok":"Parked"}'];
+		return ['{"Err":"not asked of a worker"}'];
+	};
+
+describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
+	useStandInNode();
+	const socket = () => join(dir, "worker.sock");
+
+	it("lands the session parked with no pi started, and exits as a park does", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+		const heard = await node(nodeTaking());
+
+		const ran = await arrivesParked({
+			...one.env,
+			MYCELIUM_WORKER_SOCKET: socket(),
+		});
+
+		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
+		expect(one.piStartedWith(), "no pi was started").toBeUndefined();
+		expect(ran.lines.at(-1), "its last line says how it landed").toEqual({
+			kind: "landed",
+			session: SESSION,
+			parked: true,
+			carry: true,
+			warms: 0,
+			ms: expect.any(Number),
+		});
+		const tree = realpathSync(join(one.home, "src", "app"));
+		const placed = join(one.home, ".pi", "agent", "sessions");
+		const [logFolder = ""] = readdirSync(placed);
+		expect(readParked(SESSION, parkOf(one.home)), "its park's marker").toEqual({
+			session: SESSION,
+			sessionFile: join(placed, logFolder, LOG),
+			cwd: tree,
+			addresses: ["PARKD1"],
+			quest: QUEST,
+			parkedAt: "2026-12-18T14:00:00.000Z",
+			afterMs: 1_800_000,
+			pid: expect.any(Number),
+			wake: "",
+			boot: expect.any(String),
+		});
+		expect(
+			heard.connections.map((on) => on.said),
+			"its node was asked in the order a park can be taken back in",
+		).toEqual([
+			[{ HeldOwn: {} }],
+			[
+				{
+					Presence: {
+						presence: {
+							session: SESSION,
+							addresses: ["PARKD1"],
+							groups: ["#harness"],
+							worksOn: "resting until a word comes",
+							owns: [],
+							busy: false,
+							state: "parked",
+							cwd: tree,
+							at: expect.any(String),
+						},
+					},
+				},
+			],
+			[{ AgainOwn: { command: ["pi", "--session", SESSION], at_once: false } }],
+			[{ ParkOwn: {} }],
+		]);
+		const carry = readWarmingCarry(warmingOf(one.home), SESSION);
+		expect(
+			{ warms: carry?.warms, refreshedAt: carry?.refreshedAt },
+			"its cache carry lies here as it lay there",
+		).toEqual({ warms: 2, refreshedAt: CARRY.refreshedAt });
+		expect(
+			statSync(warmingCarryFile(warmingOf(one.home), SESSION)).mtimeMs,
+			"timed at its last refresh",
+		).toBe(CARRY.refreshedAt);
+		expect(one.landedRecord(), "and how it landed is kept").toMatchObject({
+			kind: "landed",
+			session: SESSION,
+			parked: true,
+		});
+	});
+
+	it("starts the session's pi in its place where its node refuses a step, having taken back what it laid", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+		const heard = await node(
+			nodeTaking({ ParkOwn: "tern: a line waits for this hold" }),
+		);
+
+		const ran = await arrivesParked({
+			...one.env,
+			MYCELIUM_WORKER_SOCKET: socket(),
+		});
+
+		expect(ran.code, "it ends as the pi it became ended").toBe(PI_ENDED);
+		expect(one.piStartedWith(), "the session's own pi").toEqual([
+			"--session",
+			SESSION,
+		]);
+		expect(ran.lines.at(-1)).toEqual({
+			kind: "landed",
+			session: SESSION,
+			parked: false,
+			step: "park",
+			why: "Its node didn't mark its hold parked: tern: a line waits for this hold.",
+			ms: expect.any(Number),
+		});
+		expect(
+			readParked(SESSION, parkOf(one.home)),
+			"nothing says the session is parked",
+		).toBeUndefined();
+		expect(
+			heard.connections.map(
+				(on) => JSON.stringify(on.said).slice(3).split('"')[0],
+			),
+			"and a wake of the hold starts nothing of its own",
+		).toEqual(["HeldOwn", "Presence", "AgainOwn", "ParkOwn", "UnnameOwn"]);
+		expect(
+			readWarmingCarry(warmingOf(one.home), SESSION)?.warms,
+			"its cache carry stays, for its pi to take up",
+		).toBe(2);
+	});
+
+	it("starts the session's pi where no node is named, and keeps why beside the arrival's record", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+
+		const ran = await arrivesParked(one.env);
+
+		expect(ran.code, ran.stderr).toBe(PI_ENDED);
+		expect(one.piStartedWith()).toEqual(["--session", SESSION]);
+		expect(
+			one.landedRecord(),
+			"a session found awake after a move is read back from here",
+		).toEqual({
+			at: expect.any(String),
+			from: thisMachine(),
+			kind: "landed",
+			session: SESSION,
+			parked: false,
+			step: "hold",
+			why: "This machine names no worker socket, so no node here keeps its hold.",
+			ms: expect.any(Number),
+		});
+	});
+
+	it("starts nothing, and exits 1, where the arrival wasn't whole", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+		// Another repository where its tree goes, which an arrival refuses.
+		mkdirSync(join(one.home, "src"), { recursive: true });
+		await cloneAt(await bareOrigin(made), join(one.home, "src", "app"));
+		const heard = await node(nodeTaking());
+
+		const ran = await arrivesParked({
+			...one.env,
+			MYCELIUM_WORKER_SOCKET: socket(),
+		});
+
+		expect(ran.code, JSON.stringify(ran.lines)).toBe(1);
+		expect(one.piStartedWith(), "no pi").toBeUndefined();
+		expect(heard.connections, "its node is asked nothing").toEqual([]);
+		expect(
+			ran.lines.filter((line) => JSON.stringify(line).includes('"landed"')),
+			"and no landing is said",
+		).toEqual([]);
+		expect(readParked(SESSION, parkOf(one.home))).toBeUndefined();
+	});
+});
