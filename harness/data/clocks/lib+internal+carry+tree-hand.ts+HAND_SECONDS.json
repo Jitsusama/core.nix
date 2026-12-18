@@ -1,0 +1,7 @@
+{
+	"name": "HAND_SECONDS",
+	"where": "lib/internal/carry/tree-hand.ts",
+	"number": 600,
+	"unit": "s",
+	"why": "How long the process that packs one tree of a carry leaving a cloud room has: a tree whose index is whole took 16 seconds to pack on 18 December, so ten minutes is past any that still moves, and one stopped there reads as that tree refused while the others go."
+}

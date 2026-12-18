@@ -1115,12 +1115,12 @@ The `review` section of
   "sections": {
     "review": {
       "repos": [
-        { "match": "quay/world", "providers": ["meteorite", "github"] }
+        { "match": "quay/wharf", "providers": ["tideline", "github"] }
       ],
       "references": [
         {
           "pattern": "^cr/(?<repo>[^/]+)/(?<id>\\d+)$",
-          "provider": "meteorite"
+          "provider": "tideline"
         }
       ],
       "posting": {
@@ -1129,7 +1129,7 @@ The `review` section of
           { "author": "a-colleague" },
           {
             "author": "another",
-            "repos": ["quay/world"],
+            "repos": ["quay/wharf"],
             "paths": ["areas/platforms/their-project"]
           }
         ]
@@ -1418,13 +1418,13 @@ asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the
-base guards nothing; on World, whose main moved 40 times in 140
+base guards nothing; on a heavy checkout, whose main moved 40 times in 140
 seconds on 23 November, it would refuse nearly every merge. Such a
 gate says its base is queued, and its base is neither read nor
 compared, while its head is read again as any gate's is:
 
 ```json
-{ "merge": { "gates": { "delta:quay/world":
+{ "merge": { "gates": { "delta:quay/wharf":
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
@@ -1702,12 +1702,12 @@ A merge that lands at once is said landed then, so the mesh keeps
 it in the session's presence and its landings record. A change sent
 to a queue lands later: a `review_offer merge` the backend answers
 as enqueued, or a `review_say` comment of `/merge`, which is how
-World's changes merge. Each is noted for the session that sent it,
+a heavy checkout's changes merge. Each is noted for the session that sent it,
 looked at every five minutes, or on the node's word where it senses
 the change (above), and said landed once it shows merged,
 or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
-World's. One that merged has its branch ended then, where its
+a heavy checkout's. One that merged has its branch ended then, where its
 merge was asked through `review_offer` (above).
 
 A merge may say which of the person's kinds of notice its landing
@@ -1896,6 +1896,19 @@ out at dispatch, so a reviewer never silently falls back to pi's
 round that would ask more than `maxReviewers` reviewers, eight by
 default, is refused with the count and how to raise it.
 
+A council or a background round asks every reviewer its roster has
+unless the call's `only` names the ones to ask, by id. The rest are
+left out of that round alone: its record keeps them as `notAsked`
+beside the participants it asked, and its answer and the listing of
+rounds name both. The cap counts those asked. `only` is refused, with
+nobody asked, when it names nobody or an id the roster's reviewers
+lack, and on every action but `council` and `start`; a judge is asked
+as the roster has it. `who` changes how a participant is asked and
+leaves nobody out, so an entry of it that sets nothing is refused,
+naming `only`, as is one for somebody `only` left out. Until `only`
+came, twice a call meant a round of two by naming two reviewers in
+`who` with nothing to change, and paid for the four its roster had.
+
 A machine that should run no rounds of its own says so in
 `notHere` under `ask`, as words naming where rounds run. A council,
 stack round or critique asked there whose reviewers would run on that
@@ -2075,7 +2088,7 @@ that provider is usually the whole reason the consumer cares.
 
 ```ts
 const engine = await substrate.engine();
-const bound = await engine.resolve("Harbour/world#2000970");
+const bound = await engine.resolve("Harbour/wharf#2000970");
 const threads = await bound.conversation?.threads(bound.target.change);
 ```
 

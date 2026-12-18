@@ -346,6 +346,14 @@ ask_every=5
 # falls back to, two minutes and more of the make's four, no longer
 # has. A clone not had is deleted in twenty more at the most (unclone).
 clone_within=25
+# The seconds a make here leaves between two clones of one zone's
+# filled disk: the cloud makes one clone of a disk in thirty seconds
+# and ends a second as asked too soon, as it did one asked 1.06 s
+# after another at home on 18 December (PUR3W9 336fe1d9). Ten more
+# than the cloud's, since it isn't said whether its thirty count from
+# a clone's ask or from its end, six seconds on. A provider of
+# another cloud says that cloud's own.
+clone_every=40
 # The seconds past a make's own end by which its asks after that end are
 # over, taken together: the two describes of a VM taken as made and, of
 # a make that then fails, unmake's first list, twenty seconds each at
@@ -1057,12 +1065,81 @@ keep_filled() {
   fi
 }
 
+# Takes for this make the turn to clone a filled disk in the first of
+# the zones named that no make here took inside the last clone_every
+# seconds, and names that zone in `turn_of`, so makes asked at once
+# each take another zone's disk and none asks the cloud for a clone
+# it would end as asked too soon. The second each zone was last taken
+# in is kept in one file beside the places, read and written under a
+# lock of its own, held for no ask of the cloud. A second later than
+# now, as a clock set back leaves, is no turn taken. Fails with 1
+# where every zone named was taken inside that time, and with 2 where
+# the file can't be held, which says nothing of the zones.
+takes_turn() {
+  local turns=${places}/.cloned held zone at now each took=''
+  local -A last=()
+  (umask 077 && : >>"${turns}") 2>/dev/null || return 2
+  exec {held}<"${turns}" || return 2
+  flock -w 5 "${held}" || {
+    exec {held}<&-
+    return 2
+  }
+  while read -r zone at; do
+    [[ ! "${at}" =~ ^[0-9]+$ ]] || last[${zone}]=${at}
+  done <"${turns}"
+  now=$(date +%s)
+  for zone in "$@"; do
+    at=${last[${zone}]:-0}
+    ((at <= now && now - at < clone_every)) || {
+      took=${zone}
+      break
+    }
+  done
+  if [[ -n "${took}" ]]; then
+    last[${took}]=${now}
+    for each in "${!last[@]}"; do
+      printf '%s %s\n' "${each}" "${last[${each}]}"
+    done >"${turns}"
+    turn_of=${took}
+  fi
+  exec {held}<&-
+  [[ -n "${took}" ]]
+}
+
+# Puts first, of the zones this make asks in turn (todo), the one
+# whose turn it takes: the first that keeps a filled disk good to
+# clone, of the snapshot of id $1 and of $2 GiB, and that no make
+# here took inside clone_every seconds. Where none is such, the first
+# no make took in that time, which keeps no such disk: this make
+# fills there, and the zone is asked to keep one filled, for the
+# makes after. So four makes asked at once land in four zones, each
+# with a clone once each zone keeps its disk (GEC99M 422fae8c). The
+# order stands where every zone was taken, and the make fills, as a
+# second clone of one disk inside those seconds would have had to.
+turn_first() {
+  local kept=$1 gib=$2 zone had source filled good=() rest=()
+  filled=$(filled_name "${kept}")
+  for zone in "${todo[@]}"; do
+    had=$(api_filled_in "${zone}") || continue
+    source=$(filled_says source "${filled}" "${kept}" "${gib}" <<<"${had}" 2>/dev/null) || continue
+    [[ ! "${source}" =~ ^[0-9]+$ ]] || good+=("${zone}")
+  done
+  { ((${#good[@]} > 0)) && takes_turn "${good[@]}"; } || takes_turn "${todo[@]}" || return 0
+  for zone in "${todo[@]}"; do
+    [[ "${zone}" = "${turn_of}" ]] || rest+=("${zone}")
+  done
+  todo=("${turn_of}" "${rest[@]}")
+}
+
 # Gives the VM $1 its data disk in the zone $2 by a clone of the disk
 # kept filled there of the snapshot of id $3, of $4 GiB: sets
 # `cloned_of` to the filled disk's id once the clone is made, for the
 # create to attach and the make to check. Fails, saying why in
 # `clone_left`, where the zone holds no such disk that is good to
-# clone (filled_says), or the cloud doesn't make the clone inside
+# clone (filled_says), a make here took the zone's turn inside
+# clone_every seconds (takes_turn), this make's own turn being the
+# one it took before its zones were tried or takes here, in a zone
+# come to after, or the cloud doesn't make the clone inside
 # clone_within seconds, its ask and the wait on it both ending by
 # then and by the make's own end: the make then fills from the
 # snapshot. A clone asked for and not known to be refused may stand,
@@ -1080,7 +1157,7 @@ keep_filled() {
 clone_left=
 clone_asked=
 clone_data() {
-  local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended=0 left why had by pairs
+  local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended=0 left why had by pairs turn=0
   cloned_of=
   clone_asked=
   clone_left="the zone's filled disks weren't read"
@@ -1089,6 +1166,12 @@ clone_data() {
   source=$(filled_says source "${filled}" "${kept}" "${gib}" <<<"${had}" 2>/dev/null) || source=
   clone_left="${zone} keeps no disk ready that is filled of snapshot ${kept}"
   [[ "${source}" =~ ^[0-9]+$ ]] || return 1
+  # A turn that can't be read is no turn taken: the clone is asked
+  # for, as it was before makes took turns, and the cloud's own
+  # refusal of one asked too soon leaves the make to fill.
+  clone_left="a make here took ${zone}'s filled disk inside the last ${clone_every} s"
+  [[ "${turn_of}" = "${zone}" ]] || takes_turn "${zone}" || turn=$?
+  [[ "${turn}" != 1 ]] || return 1
   pairs=$(labels_json)
   body=$(jq -nc --arg name "${name}-${data_disk}" --arg gib "${gib}" \
     --arg from "projects/${project}/zones/${zone}/disks/${filled}" \
@@ -1189,7 +1272,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
-  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over
+  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=()
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1392,6 +1475,14 @@ make_machine() {
   # asked again and, once it goes, the zone filled in. So a slow clone
   # in the one zone with stock fails no make a fill would have made.
   read -ra todo <<<"${zones//$'\n'/ }"
+  # A make that clones takes its turn at a zone's filled disk first,
+  # and asks that zone before the others.
+  if [[ -n "${clones_of}" ]]; then
+    zone=${todo[0]}
+    turn_first "${clones_of}" "${data_at}"
+    [[ "${todo[0]}" = "${zone}" ]] || make_says "${name}" "${by}" "${as}" \
+      "make asks ${todo[0]} first: each zone before it keeps no filled disk ready, or one a make here took inside ${clone_every} s"
+  fi
   first=${#todo[@]}
   while ((nth < ${#todo[@]})); do
     zone=${todo[nth]}
@@ -1472,21 +1563,23 @@ make_machine() {
     ! api_road ||
       make_says "${name}" "${by}" "${as}" \
         "make asked its create in ${zone} ${took} s after it was asked${listed_from:+, list ${listed_from}}${cloned_of:+, data cloned}"
-    left=$(wait_left "${create_within}")
-    if made_id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" \
-      --zone="${zone}" --machine-type="${type}" \
-      "${scheduling[@]}" --no-address --subnet="${subnet}" --tags="${tag}" \
-      --shielded-vtpm --shielded-integrity-monitoring --no-shielded-secure-boot \
-      --enable-nested-virtualization \
-      --image="${taken}" --image-project="${project}" \
-      --boot-disk-size="${disk_gib}GB" --boot-disk-type="${disk_type}" \
-      "${data_fill}" \
-      "${account[@]}" \
-      "--labels=${made_labels}" \
-      "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
-      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}" \
-      --quiet --format='value(id)' 2>"${dir}/answer") ||
-      made_id=$(still_making "$?" "${name}" "${zone}"); then
+    # What the VM is made as, in the words gcloud's create takes: the
+    # cloud's API is asked by the body they translate to (api.sh's
+    # api_body), so one list says it for either road.
+    words=(
+      --machine-type="${type}"
+      "${scheduling[@]}" --no-address --subnet="${subnet}" --tags="${tag}"
+      --shielded-vtpm --shielded-integrity-monitoring --no-shielded-secure-boot
+      --enable-nested-virtualization
+      --image="${taken}" --image-project="${project}"
+      --boot-disk-size="${disk_gib}GB" --boot-disk-type="${disk_type}"
+      "${data_fill}"
+      "${account[@]}"
+      "--labels=${made_labels}"
+      "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}"
+      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}"
+    )
+    if made_id=$(asks_create "${name}" "${zone}" "${words[@]}"); then
       # Its end counts from now, the create, not from before the wait.
       created=$(date +%s)
       [[ -e "${dir}/kept" ]] || printf '%s\n' "$((created + seconds))" >"${dir}/ends"
@@ -1618,6 +1711,102 @@ make_machine() {
   [[ "${unmade}" = 0 ]] || exit "${unmade}"
   rm -rf "${dir}"
   fail "${name} was made in no zone: ${tried[*]}"
+}
+
+# Asks the cloud to create the VM $1 in zone $2, made as the words
+# after them say in gcloud's own, waits the create out and says the
+# VM's id. By the cloud's API where this make was said a token: one
+# POST of the body those words translate to and one
+# wait the cloud holds open until the insert ends, where gcloud is a
+# Python process of three to four seconds before the cloud hears
+# anything, asking after the insert again and again (GEC99M d760df82:
+# 68.7 and 110.4 CPU s a make at home). The insert is written in the
+# place's folder once the cloud names it, as still_making writes
+# one, and waited on to the make's own end. One the cloud ends with
+# an error is its refusal, written in the place's `answer` as
+# gcloud's is, for the zone's stock to be read of. What the API
+# doesn't take goes to gcloud, as it always was, with why in
+# `stops`: words the body isn't made of, or an ask it answers with
+# no insert, as a body it refuses, which gcloud then makes or is
+# refused in its own words. Only a plain refusal, a 4xx, says the
+# cloud made nothing of the ask: one that got no answer at all, a
+# fault of the cloud's (5xx) or an answer that is no insert may
+# have been taken all the same, and a second create of the name
+# would be refused and the VM deleted with the make. So gcloud is
+# then asked after the VM first, as after one whose wait ran out
+# (still_making), and for the create only where no insert of the
+# name is found there: one found that didn't end done is the
+# create's refusal, as it is after gcloud's own. A wait the API
+# refuses with time left is gcloud's too. The body is curl's on a
+# descriptor of its own, its input being the token's config: a
+# startup script is larger than a word of a command may be, and a
+# file would lie where another process of the account's could
+# write the VM's startup script (HBZALA bc54843e).
+asks_create() {
+  local name=$1 zone=$2 id left op ended=0 why now body
+  local outright="^the cloud's API answered 4(0[0-79]|[1-9][0-9]) to "
+  shift 2
+  if api_open; then
+    left=$(wait_left 30)
+    # What a zone before this one answered is none of this create's:
+    # still_making adds to the file, and the make reads a zone out
+    # of stock of it.
+    : >"${dir}/answer"
+    if ! body=$(api_body "${name}" "${zone}" "$@" 2>>"${dir}/answer"); then
+      why=$(<"${dir}/answer")
+      why=$(api_line "${why#jq: error (at <unknown>): }")
+      why="the API's create isn't made of its words (${why:-nothing said of why})"
+    elif ! api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
+      --data-binary @/dev/fd/3 2>/dev/null 3< <(printf '%s' "${body}" || true); then
+      why=${api_left}
+      [[ "${why}" =~ ${outright} ]] || {
+        make_says "${name}" "${by}" "${as}" "make asks after its create by gcloud, ${why}"
+        ! id=$(still_making 124 "${name}" "${zone}") || {
+          printf '%s\n' "${id}"
+          return 0
+        }
+        ! grep -qs -- "^${name} ${zone} " "${dir}/asked" || return 1
+      }
+    else
+      op=$(api_did name) || op=
+      [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || op=unnamed
+      printf '%s %s %s\n' "${name}" "${zone}" "${op}" >>"${dir}/asked"
+      left=$(wait_left "${answer_within}")
+      within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      if [[ "${ended}" = 0 ]]; then
+        id=$(api_did target) || id=
+        # An insert that says no id of what it made, which none has
+        # been seen to, is asked for it: the make deletes a VM it
+        # has no id of.
+        [[ "${id}" =~ ^[0-9]+$ ]] || {
+          left=$(wait_left 20)
+          id=$(within=${left} gcloud compute instances describe "${name}" --project="${project}" \
+            --zone="${zone}" --format='value(id)' 2>/dev/null) || id=
+        }
+        printf '%s\n' "${id}"
+        return 0
+      fi
+      if [[ "${ended}" = 2 ]]; then
+        why=$(<"${dir}/answer")
+        printf '%s\n' "${why#gcp-provider: }" >"${dir}/answer"
+        return 1
+      fi
+      now=$(date +%s)
+      ((now + ask_every < make_by)) || {
+        printf '%s\n' "${name}'s insert ${op} was last said unread: ${api_left}" >"${dir}/answer"
+        return 1
+      }
+      make_says "${name}" "${by}" "${as}" "make waits its create out by gcloud, ${api_left}"
+      still_making 124 "${name}" "${zone}"
+      return
+    fi
+    make_says "${name}" "${by}" "${as}" "make asks its create by gcloud, ${why}"
+  fi
+  left=$(wait_left "${create_within}")
+  id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" --zone="${zone}" \
+    "$@" --quiet --format='value(id)' 2>"${dir}/answer") ||
+    id=$(still_making "$?" "${name}" "${zone}") || return 1
+  printf '%s\n' "${id}"
 }
 
 # The seconds a wait of $1 may take and still end by $2, the make's own

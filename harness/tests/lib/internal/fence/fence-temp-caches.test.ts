@@ -22,6 +22,7 @@ import {
 	setAsidePlanted,
 	TEMP_CODE_CACHES,
 	tempCodeCaches,
+	tempJitiCaches,
 } from "../../../../lib/internal/fence/fence-temp-caches.ts";
 
 describe("setting aside what was planted where a cache belongs", () => {
@@ -84,6 +85,14 @@ describe("setting aside what was planted where a cache belongs", () => {
 			join(realpathSync(temp), "jiti"),
 		]);
 		expect(tempCodeCaches("darwin", () => ["/tmp"])).toEqual(TEMP_CODE_CACHES);
+	});
+
+	it("names jiti's among them, which a pass keeps bounded, and none of node's", () => {
+		expect(tempJitiCaches(TEMP_CODE_CACHES)).toEqual(["/tmp/jiti"]);
+		expect(
+			tempJitiCaches(tempCodeCaches("darwin", () => [temp])),
+			"a Mac's own temporary folder's too",
+		).toEqual(["/tmp/jiti", join(realpathSync(temp), "jiti")]);
 	});
 
 	it("holds the Mac account's own caches whatever TMPDIR the fence was handed", () => {

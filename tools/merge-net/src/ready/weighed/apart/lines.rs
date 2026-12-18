@@ -8,6 +8,7 @@
 //! or to ask again, and said twice it read as two things.
 
 use crate::ready::harness::met::Met;
+use crate::ready::merged::held::recount::{Counted, uncounted};
 use crate::ready::plainly;
 use crate::state::short;
 
@@ -17,7 +18,8 @@ pub const UNJUDGED: &str = "leant";
 
 /// The word a move of main is kept under where something other than
 /// the harness's gate or a gate that judged nothing stopped the yes:
-/// a path, a merge git can't make, a name of a path taken away.
+/// a path, a merge git can't make, a name of a path taken away, a
+/// held count made again past a move of the figures.
 pub const STOPPED: &str = "stopped";
 
 /// What stops a yes where git makes no tree of the head and main.
@@ -35,6 +37,29 @@ pub(super) fn shared_in_a_crate(page: &str) -> String {
         "both moved the page {}, which lies in a crate, whose build or suite may read it",
         plainly(page)
     )
+}
+
+/// What the held counts, made again as `counted` past a move of the
+/// file of figures, say of a yes that stands, or `Err` with what
+/// stops it, as the head is told it: a count the head raises over
+/// its figure, and, under a head that `heads` says moves the
+/// figures itself, a count that couldn't be made. Past a move of
+/// main's alone such a count leaves the yes standing and said
+/// uncounted, as a kept yes is: main's own run counts every head,
+/// and a head that moves the figures is the one nothing else read
+/// against the main that is.
+pub(super) fn counts_said(heads: bool, counted: Counted) -> Result<String, String> {
+    match counted {
+        Counted::Stands(said) => Ok(said),
+        Counted::Unmade(said) if heads => Err(format!(
+            "{said}; the head moves the figures every head is held to, so no yes stands \
+             uncounted for it"
+        )),
+        Counted::Unmade(said) => Ok(uncounted(&said)),
+        Counted::Crossed(why) => Err(format!(
+            "the held counts, made again at what the head lands as on it, stop the yes: {why}"
+        )),
+    }
 }
 
 /// What follows for a head main's move to `is` stopped: nothing is

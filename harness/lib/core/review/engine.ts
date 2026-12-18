@@ -185,7 +185,7 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
 		}
 		// A bare repository has no work tree, so it answers no top level;
 		// its git dir stands in, where its remotes are kept. Without this a
-		// bare World clone probed as nothing, so nobody could claim it and
+		// bare heavy clone probed as nothing, so nobody could claim it and
 		// no pin could match (28 November).
 		const repoRoot = top.code === 0 ? top.stdout.trim() : await bareGitDir(cwd);
 		// Not being in a repo is an ordinary answer, not a failure:

@@ -21,12 +21,12 @@ import {
 	type Reply,
 } from "../../../../support/fake-exec.ts";
 
-const repo: RepoLocator = { key: "github:Harbour/world" };
+const repo: RepoLocator = { key: "github:Harbour/wharf" };
 const ref: ChangeRef = {
 	provider: "github",
 	repo,
 	id: "123",
-	label: "Harbour/world#123",
+	label: "Harbour/wharf#123",
 };
 
 const thread: Thread = {
@@ -90,7 +90,7 @@ describe("replying in a thread", () => {
 		expect(posted).toEqual({ id: "556", url: "u" });
 		expect(written).toHaveLength(1);
 		expect(said(written)[0]).toContain(
-			"--method POST repos/Harbour/world/pulls/123/comments/555/replies --input",
+			"--method POST repos/Harbour/wharf/pulls/123/comments/555/replies --input",
 		);
 		expect(JSON.parse(written[0]?.input ?? "{}")).toEqual({ body: "because" });
 		expect(said([...read, ...written]).join(" ")).not.toContain("graphql");
@@ -106,7 +106,7 @@ describe("replying in a thread", () => {
 				"because",
 			),
 		).rejects.toThrow(
-			/^Thread PRRT_kwDO\w* of Harbour\/world#123 opens with a comment GitHub gave no number, .* so no reply was posted\. Say it as a comment on the change instead, naming the thread: `review_say` with `comment`\.$/,
+			/^Thread PRRT_kwDO\w* of Harbour\/wharf#123 opens with a comment GitHub gave no number, .* so no reply was posted\. Say it as a comment on the change instead, naming the thread: `review_say` with `comment`\.$/,
 		);
 		expect(written).toEqual([]);
 	});
@@ -150,7 +150,7 @@ describe("where a write runs", () => {
 			stdout: '{"requested_reviewers":[{"login":"wren"}],"requested_teams":[]}',
 		},
 		{ when: ["graphql"], stdout: "{}" },
-		{ when: ["repos/Harbour/world"], stdout: pull },
+		{ when: ["repos/Harbour/wharf"], stdout: pull },
 	];
 
 	const acts: [string, (gh: ReturnType<typeof provider>["gh"]) => unknown][] = [
@@ -264,7 +264,7 @@ describe("a machine whose host program refuses mutations", () => {
 			stderr: "gh: Changes must be made through the merge queue (HTTP 405)",
 		},
 		{ when: ["--jq", ".node_id"], stdout: "PR_kw123\n" },
-		{ when: ["repos/Harbour/world"], stdout: pull },
+		{ when: ["repos/Harbour/wharf"], stdout: pull },
 	];
 
 	const refused: [
@@ -286,7 +286,7 @@ describe("a machine whose host program refuses mutations", () => {
 			const { gh, read, written } = provider(answers, true);
 
 			await expect(act(gh)).rejects.toThrow(
-				/^This machine's settings say its host program refuses mutations \(review\.hostMutations\), and GitHub .* only by one, so .*Harbour\/world#123 .*\. Ask the network for a session on a machine whose settings don't say so: `mesh_send` to `need`, `about` the repository, saying the change, the act and that this machine's host program refuses it\.$/,
+				/^This machine's settings say its host program refuses mutations \(review\.hostMutations\), and GitHub .* only by one, so .*Harbour\/wharf#123 .*\. Ask the network for a session on a machine whose settings don't say so: `mesh_send` to `need`, `about` the repository, saying the change, the act and that this machine's host program refuses it\.$/,
 			);
 			expect(said([...read, ...written]).join(" ")).not.toContain("graphql");
 		},
@@ -297,10 +297,10 @@ describe("a machine whose host program refuses mutations", () => {
 		const free = provider(answers).gh.authoring;
 
 		expect(await kept?.setDraftRefused?.(ref, false)).toMatch(
-			/Harbour\/world#123 was not marked ready\. Ask the network/,
+			/Harbour\/wharf#123 was not marked ready\. Ask the network/,
 		);
 		expect(await kept?.setDraftRefused?.(ref, true)).toMatch(
-			/Harbour\/world#123 was not returned to draft\. Ask the network/,
+			/Harbour\/wharf#123 was not returned to draft\. Ask the network/,
 		);
 		expect(await free?.setDraftRefused?.(ref, false)).toBeUndefined();
 	});

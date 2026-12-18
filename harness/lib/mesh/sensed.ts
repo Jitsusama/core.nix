@@ -396,12 +396,15 @@ function unreadLine(unread: number): string {
 /** A want as it is shown: its id and what it said. */
 export type ShownWant = Pick<Sense, "id" | "said">;
 
-/** A record's want as it is shown, where the cell's own list isn't at hand. */
+/**
+ * A record's want as it is shown, where the cell's own list isn't at
+ * hand. The node says no words of a want it refused, whose reason
+ * names the unit, so one is shown with none.
+ */
 export function wantOf(record: Sensed): ShownWant {
-	return {
-		id: record.want,
-		said: record.said ?? "what it said isn't readable here",
-	};
+	const unsaid =
+		record.state === "refused" ? "" : "what it said isn't readable here";
+	return { id: record.want, said: record.said ?? unsaid };
 }
 
 /**
@@ -423,7 +426,7 @@ export function sensedText(
 	const shown = wants.map((want) => {
 		const record = records.find((one) => one.want === want.id);
 		return {
-			head: `${want.id}: ${want.said}: ${standing(record)}`,
+			head: `${want.id}: ${want.said && `${want.said}: `}${standing(record)}`,
 			told: [...(record?.told ?? [])]
 				.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
 				.map(toldLine),

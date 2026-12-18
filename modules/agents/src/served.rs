@@ -45,9 +45,11 @@ pub const PLACE: &str = "agents";
 
 /// The kinds every making makes, light or whole: what the shell watches
 /// at no pace while the launcher is shut, each acted on at once. A want
-/// rings, an answer that reached nobody goes as he clears it, a window is
-/// found by its session, a cell shows on the bar and sessions reopen.
-pub const LIGHT: [&str; 10] = [
+/// rings, an answer that reached nobody goes as he clears it, a kept yes
+/// that passed a gate raised anew is said as it passes, an ask he
+/// answered stays off what waits on him, a window is found by its
+/// session, a cell shows on the bar and sessions reopen.
+pub const LIGHT: [&str; 12] = [
     "reopen",
     "restoring",
     "to-reopen",
@@ -55,6 +57,8 @@ pub const LIGHT: [&str; 10] = [
     "kept-places",
     crate::wants::KIND,
     crate::wants::kept::ungiven::KIND,
+    crate::wants::kept::PASSED,
+    crate::wants::kept::answer_held::KIND,
     crate::windows::KIND,
     crate::cells::KIND,
     crate::starts::KIND,

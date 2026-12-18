@@ -55,6 +55,31 @@ free=$(session wren kestrel Q-THREE)
 to_say='{"presence":{"toDos":[{"quest":"Q-FOUR","id":"b","done":"person"}]}}'
 owing=$(session gull kestrel Q-FOUR "$to_say")
 
+# A fresh judgement of one session needs its whole hypha across
+# machines, but should not parse every other session a second time.
+# Count the records handed to the judge, not the seconds that takes.
+fresh
+cut_short
+swift=$(session swift kestrel Q-ONE)
+kite=$(session kite merlin Q-ONE)
+stork=$(session stork merlin Q-TWO)
+listing "$holding" "$joined" "$swift" "$kite" "$stork"
+(
+	from=kestrel to=osprey asks=(mycelium) state=$WORK/state
+	all=1 named='[]' typed=null tab=$'\t' to_wants=0
+	# shellcheck source=SCRIPTDIR/../empties/judges.sh
+	. "$(dirname "$empties")/judges.sh"
+	answer=$(judged_now id-skiff)
+	[[ "$answer" == "pass${tab}its hypha has a session on a second machine" ]] ||
+		fail "kite on merlin should keep skiff on kestrel, got $answer"
+	judged() {
+		jq -c '[.Ok.Sessions[].address] | sort' >"$WORK/judged"
+	}
+	judged_now id-skiff >/dev/null
+	[[ $(<"$WORK/judged") == '["kite","skiff","swift"]' ]] ||
+		fail "checking skiff again should judge only its whole hypha, got $(<"$WORK/judged")"
+)
+
 # A worker's node is told kestrel's sessions cut short, and judges
 # each by what kestrel's own node says of it: one holding a question
 # for the person, one a terminal is joined to and one holding a

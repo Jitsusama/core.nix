@@ -335,10 +335,10 @@ export function saidOfTree(tree: ReadableTree): string | undefined {
  * The files a round's tree must hold: each a change writes, as it
  * stands at the head, once each.
  *
- * A provider may cut a tree sparse, as World's does, holding only the
+ * A provider may cut a tree sparse, as a heavy checkout's does, holding only the
  * top-level files and the zones it is asked for. Asked for no files, it
  * handed reviewers a tree without the change in it, so they read
- * nothing of what they were asked about (2MWIBZ, 25 Nov, two World
+ * nothing of what they were asked about (2MWIBZ, 25 Nov, two such
  * councils). A file the change deletes has no head side to read, and
  * its old path can name a zone the head no longer has, which a provider
  * would refuse, so only the head's paths are asked for.
@@ -770,7 +770,7 @@ export async function treeForRound(
 			return fallbackAt(choice, commit, why);
 		}
 		// Asked once more for the commit alone. A provider refusing the
-		// files (World's, for a file in no zone) still has the commit to
+		// files (a heavy checkout's, for a file in no zone) still has the commit to
 		// give, and a round at the commit without some files reads more
 		// than one refused, or one sent to a checkout at another commit.
 		const { paths: _files, ...whole } = asked.request;

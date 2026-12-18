@@ -19,7 +19,7 @@
   line says for the launcher's row, of a record shown with no word against it alone: none of
   one that stopped coming, which is said as that, of one turned away, of none, or of a first
   line that is no count; beside it goes how many of them the record's second line counts as
-  of quests driving or active, and none where the first line gave no count, the record writes
+  of hyphae driving or active, and none where the first line gave no count, the record writes
   no such line, or it counts what can't be a part of the first, which the pass says of a line
   that is there; a count that can't be written fails the pass, which keeps the record all the
   same, a record that can't be kept is counted all the same, and where both fail both are

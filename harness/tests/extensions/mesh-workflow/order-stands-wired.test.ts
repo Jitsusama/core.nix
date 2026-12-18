@@ -119,7 +119,7 @@ describe("the clock over the person's looks", () => {
 			},
 			transport: { send: () => undefined },
 			seen: new Set<string>(),
-			presences: { listed: () => [] },
+			presences: { listed: () => [], all: () => [] },
 			ordering: {
 				look: async () => {
 					looked += 1;

@@ -1581,6 +1581,131 @@ node reads it. A node from before this rule answers every unit that
 stays as shut to a worker machine, at any fence, and keeps nothing
 of it for one.
 
+A source may also say what it is in sentences, beside its `units` and
+`fields`: `about`, one sentence of what the source is and how its
+units are read, and `means`, an object naming a field and one sentence
+of what that field holds:
+
+```json
+{"fenced": ["disks/kestrel"],
+ "sources": {"disks": {
+   "units": [[["kestrel"], "name"]],
+   "fields": {"used": "count"},
+   "about": "A disk of a machine, by its mount's name.",
+   "means": {"used": "the percent of it in use, 0 to 100"}}}}
+```
+
+They are the person's words, as the whole table is, and the node never
+reads them. It holds `about` to 480 bytes and each sentence of `means`
+to 240, each at least one byte of plain text with no control
+character, so one line wherever it is shown, and `means` to fields the
+source has, none twice; a table that says one past a bound is refused.
+They are said back only to an ask of what may be sensed, so a source
+new to a machine explains itself to a session there and no program
+beside the node has to know it. A node from before them takes no table
+that says either, as with `stays`.
+
+A session asks what may be sensed on its machine with `mycelium
+senseable --session ADDRESS`, the ask `{"Senseable": {"address"?}}`,
+answered `{"Senseable": {"fence", "sources"}}`, which the command
+prints as one line of JSON:
+
+```json
+{"fence": "fence",
+ "sources": {
+   "cells": {
+     "units": [["NODE"], ["NODE", "MACHINE"],
+               ["NODE", "MACHINE", "ADDRESS"]],
+     "fields": {"machine": "name", "quest": "name", "title": "name",
+                "state": ["busy", "idle", "ended", "unreachable"]},
+     "about": "The sessions a node lists, from its own records.",
+     "means": {"state": "how its presence stands"},
+     "open": ["cells/kestrel"]},
+   "disks": {
+     "units": [[["kestrel"], "name"]],
+     "fields": {"used": "count"},
+     "about": "A disk of a machine, by its mount's name.",
+     "means": {"used": "the percent of it in use, 0 to 100"},
+     "open": ["disks/kestrel"]}}}
+```
+
+`sources` holds each source by name. One the table says is said in the
+table's own words: its `units`, its `fields` and the sentences it
+says. The node's own have no table to say their shapes, so each level
+of a unit of `cells`, `machines` and `changes` is the capitals these
+pages write it in, as `HOST`, a field that holds a name says `name`
+and one that holds a list of them `names`, and their `about` and
+`means` are the node's. `open` is the units open to the asker that
+are of the source, those of the table in the table's order: a sense
+is said at or beneath one. `cells` and `machines` are open to every
+asker at their node's name. `changes` and a source of the table are
+said only where the table opens a unit of them to the asker, and a
+unit it opens of a source nothing says comes with `open` alone.
+
+`fence` is the fence the units were judged by, `none`, `fence` or
+`strict`, and null for the person's own login, which is told every
+unit of the table. A session is told those open to the fence the node
+judges it by, as its senses are judged, where `--session` names the
+address it goes by and the node proves the asker to be that session
+and no other of its machine. It needs no sense of its own for that,
+so it asks before it says its first: the look at its process is the
+ask's own, and what it shows is kept nowhere. Any other asker is told
+the units open to every session, and `fence` says `strict`. Such an
+asker is one that names no address; one proved only by the name its
+process gives, to which the tray too shows only records of units every
+session may read; or one whose fence can't be told. The answer is
+refused to nobody and opens nothing: it names sources and units, never
+what a unit holds, and no unit that the refusal of a sense wouldn't
+name to the same asker. A node from before the ask refuses it as no
+request it knows, and the command ends 69, as it does where no node
+answers.
+
+Beside `fence` and `sources` the answer holds `unmet` where a session
+standing on the machine has a sense that stands refused: what is
+wanted there and can't be had, so a source or a field is added by
+count and not by a guess.
+
+```json
+{"unmet": {
+   "builds": {"sessions": 2, "shut": 3, "unshaped": 0, "fields": {}},
+   "disks": {"sessions": 1, "shut": 0, "unshaped": 1,
+             "fields": {"heat": 1}}}}
+```
+
+Each name is a source a refused sense is of, as its unit opens,
+whether or not anything says that source: one absent from `sources`
+is a source no table of the machine says. `sessions` is how many
+sessions hold a refused sense of it. `shut` is how many of those
+senses are refused since their unit is shut to their session, as the
+sense's own record says `shut`. `unshaped` is how many are of a unit
+the source can never answer, one of none of its shapes; a sense
+counted as `shut` is never counted here. `fields` holds each field a
+refused sense names that the source has none of, with how many senses
+name it, counted only of a source the node or its table says. A sense
+refused for any other reason adds to `sessions` alone, and one that
+can't be read as a sense names no source and is left out.
+
+The counts are made as the ask is answered, from the refused senses
+the node holds and what each session's presence says of them, and
+nothing is kept between asks: a sense its session doesn't say isn't
+counted. Every asker is told the same. A source's name and a field's
+are words a session chose, said back to every asker, a strictly
+fenced one too, so each is held to the grammar a sense is read by, 1
+to 16 lowercase letters, and at most 16 sources are said, those most
+sessions want and then as their names sort, with at most 16 fields of
+each, those most senses name. No unit, value, address or session is
+said.
+
+No word a strictly fenced session chose is said, since it reads what
+a stranger wrote: its refused sense is counted only where the node or
+its table says the source, adds no field, and is left out where
+nothing says its source. A session is strictly fenced here by the
+strictest of what its presence claims and what it was ever seen in,
+and a session neither tells of is read as strictly fenced.
+
+Known wrong: a node from before `unmet` says none, which reads as
+nothing refused.
+
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
 field the source has holds what its kind may. A field the source has

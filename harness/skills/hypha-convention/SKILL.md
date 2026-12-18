@@ -488,6 +488,13 @@ folder too. `undo` brings back a sweep's status and
 growth, never a scratch folder, so a `dryRun` first names
 the folders it would remove. `regress` needs a `reason`.
 
+A hypha a cell asked for that is autolysed with lines
+unticked sends them, whole, to that cell, and its record
+keeps that it did. Where another cell holds one of those
+lines, end the line `(held by ADDRESS)`, the address in
+capitals, before autolysing: the record then names that
+holder beside the asker.
+
 A document's ending has its own words, `sporulate` and
 `abort`: they act on the focused document, or on the one
 `id` names, and never end a hypha.
@@ -495,9 +502,12 @@ A document's ending has its own words, `sporulate` and
 ## Retract vs Autolyse
 
 - **Retract** puts a hypha down: this session stops
-  extending it and nothing on disk changes. Use it to
-  switch away, to pause, or when asked to close a hypha
-  without being told it is done.
+  extending it and holds its tip no longer, so another
+  session may extend it. Its list of sessions says this
+  one detached, and nothing else of the hypha changes.
+  Use it to switch away, to pause, to hand the hypha to
+  a session that takes this one's place, or when asked
+  to close a hypha without being told it is done.
 - **Autolyse** ends a hypha for good: its status, growth,
   documents and trees all change. Use it only when the
   work has landed and you were told to, or the plan says

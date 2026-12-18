@@ -36,7 +36,7 @@ fn said(id: &str, from: &str, ago: i64, groups: &[&str], intent: Option<Intent>)
         pid: None,
         hosted: false,
         invite: None,
-        rest: Map::new(),
+        rest: crate::record::Rest::default(),
     }
 }
 

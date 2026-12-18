@@ -279,7 +279,11 @@ in
         cloud makes in seconds where it fills one of the snapshot in
         minutes. Each zone a make lands in then keeps one disk of
         `dataGib` and `dataType`, billed whether or not a machine is
-        made. It needs `apiToken`, by which alone a clone is asked; a
+        made. The cloud makes one clone of a disk in thirty seconds,
+        so makes asked inside forty of each other each take another
+        of `zones`, the first that keeps such a disk or else the
+        first none of them took, and land there; one that finds
+        every zone taken fills. It needs `apiToken`, by which alone a clone is asked; a
         make that finds no filled disk ready fills as it would
         without. Every make that ends with a machine deletes, in
         the zones it read, the filled disks no make here would
@@ -376,9 +380,9 @@ in
         The program that says the token of `actsAs` for Compute
         Engine's API, asked as `auth print-access-token
         --impersonate-service-account=NAME`: a start and a stop then
-        ask the cloud over HTTPS, and start no gcloud, and a make
-        reads the cloud so around its create, which is gcloud's
-        still. None leaves every call to gcloud.
+        ask the cloud over HTTPS, and start no gcloud, and so does
+        a make, its create among what it asks. None leaves every
+        call to gcloud.
       '';
     };
     gcloudPath = mkOption {

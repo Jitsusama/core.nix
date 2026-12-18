@@ -14,7 +14,9 @@ use super::weighed::{WEIGHED, handed, skiff_given_a_session, stopped as stops, w
 use super::*;
 use crate::share::exchange::AskedGiven;
 
+mod carried_unwhole;
 mod emptier_alone;
+mod its_words_bound;
 mod order_stands;
 mod settle_asked;
 mod taken_back_by;

@@ -27,7 +27,7 @@ import { nodeSaid } from "../../../../lib/mesh/whose-work.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
-import { refused, succeeded } from "../_helpers.ts";
+import { journeyOf, refused, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
 const AT = 1_796_763_809_000;
@@ -343,6 +343,28 @@ describe("a cell's hypha whose session the person then wrote in", () => {
 		expect(row()?.asked).toContain("got no finished reply");
 	});
 
+	// The count of such holds reads this line by its case, as it reads
+	// the one a session ending itself writes at its first telling
+	// (lib/mesh/told-theirs.ts), so the two are one line to the letter.
+	it("counts the hold in its Journey once, at the first, in the words a session ending itself is counted by", async () => {
+		await node(() => [cellAsked()]);
+		const { state, act, makes, types } = session();
+		await makes("Calm Water");
+		const id = state.questId ?? "";
+		types("and mend the far gate too");
+
+		await act({ action: "retire", id, reason: WHY });
+		await act({ action: "retire", id, reason: WHY });
+
+		const counted = journeyOf(state.questDir ?? "")
+			.split("\n")
+			.filter((line) => line.includes("is held for"));
+		expect(counted).toHaveLength(1);
+		expect(counted[0]).toContain(
+			`Its cell ${questAddress(id)} is held for an unanswered line of the person's: «Calm Water».`,
+		);
+	});
+
 	it("is held for their word at a retire", async () => {
 		await node(() => [cellAsked()]);
 		const { state, act, row, makes, types } = session();
@@ -439,6 +461,9 @@ describe("a hypha a cell-started session made before its record named an asker",
 		expect(refused(held).guidance).toContain("The person may have asked for");
 		expect(made.state.questStatus).not.toBe("retired");
 		expect(made.row()?.asked).toContain("since you may have asked for it");
+		expect(journeyOf(made.state.questDir ?? "")).toContain(
+			`Its cell ${questAddress(id)} is held for a split with no cell named by its node: «Calm Water».`,
+		);
 	});
 
 	// Such a hypha is more likely a cell's than theirs, so the road to

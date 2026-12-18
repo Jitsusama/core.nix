@@ -3,7 +3,8 @@
 //! machine declares, running the program it declares, and of no
 //! other. What a Mac's kernel tells of a process is a stand-in, a
 //! file by the process's number in the folder `kernel` under the
-//! root its tools are found under.
+//! root its tools are found under, and what its launchd says of a
+//! label is a stand-in too, a `launchctl` under that root.
 
 use super::*;
 
@@ -23,9 +24,10 @@ const TAKEN: &str = "the process that asked can't be told from one that took its
 /// Has skiff read its processes as a Mac does, from a root under
 /// `dir` whose stand-in kernel tells of launchd and tells `of_asker`
 /// of [`ASKER`], a line a fact, and has it declare [`LABEL`] and the
-/// link `skiff_proving` laid as what proves its surfaces. The node
-/// read of the asker, as it took its connection up, what the kernel
-/// tells of it now.
+/// link `skiff_proving` laid as what proves its surfaces. Its
+/// launchd says it runs [`ASKER`] as that label. The node read of
+/// the asker, as it took its connection up, what the kernel tells
+/// of it now.
 fn on_a_mac(dir: &Path, skiff: &mut Shared<Memory>, of_asker: Option<&str>) {
     let root = dir.join("mac");
     let kernel = root.join("kernel");
@@ -40,8 +42,50 @@ fn on_a_mac(dir: &Path, skiff: &mut Shared<Memory>, of_asker: Option<&str>) {
     }
     let link = dir.join("agents-in-the-profile");
     declaring(dir, Some(json!({"unit": LABEL, "program": link})));
+    launchd_says(dir, &a_job_run_as(&format!("\tpid = {ASKER}")));
     skiff.processes = Arc::new(Processes::Listed(root));
     skiff.client_started = start_taken(ASKER, &skiff.processes, "client");
+}
+
+/// Has the launchd of the Mac under `dir` say `said` of
+/// [`LABEL`] in the login of the account these cases run as, as a
+/// `launchctl` asked to print that job does, and end as it does of
+/// a label it knows none of whatever else it is asked.
+fn launchd_says(dir: &Path, said: &str) {
+    let bin = dir.join("mac/bin");
+    fs::create_dir_all(&bin).expect("the folder of the stand-in's tools is made");
+    let login = rustix::process::getuid().as_raw();
+    let lines: Vec<String> = (said.lines())
+        .map(|line| format!("echo '{line}'\n"))
+        .collect();
+    crate::stand_in::program(
+        &bin.join("launchctl"),
+        &format!(
+            "#!/bin/sh\n[ \"$*\" = 'print gui/{login}/{LABEL}' ] || exit 113\n{}",
+            lines.concat()
+        ),
+    );
+}
+
+/// What `launchctl` prints of a job it runs now, `runs` standing
+/// where it names the process launchd runs as it ([`a_job`]).
+fn a_job_run_as(runs: &str) -> String {
+    a_job("running", runs)
+}
+
+/// What `launchctl` prints of a job in the state `state`, `runs`
+/// standing where it names the process launchd runs as it: what the
+/// program was given and what its environment holds, a tab deeper,
+/// hold the same words of other numbers and another state.
+fn a_job(state: &str, runs: &str) -> String {
+    format!(
+        "gui/501/{LABEL} = {{\n\tactive count = 1\n\tstate = {state}\n\n\tprogram = /bin/agents\n\
+         \targuments = {{\n\t\t/bin/agents\n\t\tpid = 1\n\t}}\n\n\tinherited environment = {{\n\
+         \t\tSSH_AUTH_SOCK => /private/tmp/listeners\n\t}}\n\n\tenvironment = {{\n\
+         \t\tpid => 1\n\t\tstate => spawned\n\t\tXPC_SERVICE_NAME => {LABEL}\n\t}}\n\n\
+         \tdomain = gui/501 [100015]\n\
+         \truns = 1\n{runs}\n\timmediate reason = speculative\n\tforks = 0\n}}\n"
+    )
 }
 
 /// What the stand-in kernel tells of an asker whose first parent
@@ -189,6 +233,93 @@ async fn a_surface_said_by_another_program_launchd_started_is_dropped_naming_the
     );
 }
 
+/// Lays `name` under `dir` as a second name of the file `of` there,
+/// as a store does of files alike, and as whoever may write a
+/// folder can of any file it may read.
+fn named_again(dir: &Path, name: &str, of: &str) {
+    let name = dir.join(name);
+    let folder = name.parent().expect("a name lies in a folder");
+    fs::create_dir_all(folder).expect("the second name's folder is made");
+    fs::hard_link(dir.join(of), name).expect("the second name is laid");
+}
+
+// A store keeps files alike as one file, under a second name in its
+// folder of links, and a Mac's kernel names a file by whichever name
+// it last found it by. An asker the kernel names by the store's link
+// to the declared program runs that program, and is proved.
+#[tokio::test]
+async fn a_surface_said_by_the_declared_program_named_by_its_stores_link_is_said_proved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    named_again(&dir, ".links/0f3a", "agents-in-the-store");
+    let asker = told(&dir, LAUNCHDS, ".links/0f3a", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout is asked by the surface launcher: its asker runs in the unit {LABEL} as \
+             the program this machine declares as proving its surfaces"
+        )],
+        "wanted the declared program proved by the store's other name of it"
+    );
+}
+
+// Whoever may write a folder can lay there a second name of any
+// file it may read, the declared program too, and lay it where its
+// own program was once that began. So a second name is taken only
+// in the store's folder of links: one laid elsewhere is another
+// program, though it is the same file.
+#[tokio::test]
+async fn a_surface_said_by_a_second_name_of_the_declared_program_laid_elsewhere_is_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    named_again(&dir, "elsewhere/agents", "agents-in-the-store");
+    let asker = told(&dir, LAUNCHDS, "elsewhere/agents", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+             as proving its surfaces",
+            dir.join("elsewhere/agents").display(),
+            dir.join("agents-in-the-store").display(),
+            dir.join("agents-in-the-profile").display()
+        ),
+        "wanted a second name laid outside the store's links told as another program"
+    );
+}
+
+// The store's folder of links holds a name for each file the store
+// keeps, so a name there proves nothing by lying there: it must be
+// the declared program's own file.
+#[tokio::test]
+async fn a_surface_said_by_another_file_among_the_stores_links_is_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    fs::create_dir_all(dir.join(".links")).expect("the store's folder of links is made");
+    fs::copy(dir.join("agents-in-the-store"), dir.join(".links/0f3a"))
+        .expect("a file alike is laid as a file of its own");
+    let asker = told(&dir, LAUNCHDS, ".links/0f3a", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+             as proving its surfaces",
+            dir.join(".links/0f3a").display(),
+            dir.join("agents-in-the-store").display(),
+            dir.join("agents-in-the-profile").display()
+        ),
+        "wanted another file among the store's links told as another program"
+    );
+}
+
 // The declared program started under another label is another job,
 // as one started by hand is: the log names the label found beside
 // the one declared.
@@ -207,6 +338,165 @@ async fn a_surface_said_under_another_label_is_dropped_naming_the_label_found() 
              machine declares as proving its surfaces"
         ),
         "wanted the label found named beside the one declared"
+    );
+}
+
+// Whatever has launchd start a process lays what it likes in that
+// process's memory before the declared program, the declared label
+// too, and launchd itself started it. In launchd's own book that job
+// runs under a label of its own, so launchd is asked which process
+// it runs as the declared label, and a word from any other is
+// dropped.
+#[tokio::test]
+async fn a_surface_said_by_a_process_launchd_runs_another_as_the_declared_label_is_dropped() {
+    let dropped = dropped_once(|dir| {
+        let another = ASKER + 1;
+        launchd_says(dir, &a_job_run_as(&format!("\tpid = {another}")));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        format!(
+            "its asker holds launchd's label {LABEL}, which this machine declares as proving \
+             its surfaces, but launchd runs another process as that label"
+        ),
+        "wanted the word of a process launchd doesn't run as the declared label dropped"
+    );
+}
+
+/// Why skiff drops the word of launchd's own job, running the
+/// declared program under the declared label, once `lays` has laid
+/// what its launchd says under the folder it is given.
+async fn dropped_once(lays: impl FnOnce(&Path)) -> String {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    let asker = told(&dir, LAUNCHDS, "agents-in-the-store", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    lays(&dir);
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    dropped_for(&said).to_owned()
+}
+
+/// Why a word is dropped where launchd's word of the declared label
+/// can't be had.
+fn launchd_untold() -> String {
+    format!(
+        "launchd names no process that it runs as {LABEL}, which this machine declares as \
+         proving its surfaces"
+    )
+}
+
+// Launchd's word is had by its own tool. Where none is under the
+// folder the machine's tools are found under, launchd tells nothing
+// and no surface is proved.
+#[tokio::test]
+async fn a_surface_is_dropped_where_no_tool_asks_launchd() {
+    let dropped = dropped_once(|dir| {
+        fs::remove_file(dir.join("mac/bin/launchctl")).expect("the tool is taken away");
+    })
+    .await;
+    assert_eq!(dropped, launchd_untold(), "wanted no tool told as no word");
+}
+
+// The tool ends badly of a label launchd knows no job of in the
+// login, and what it wrote by then is no word of launchd's.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchd_knows_no_job_of_the_declared_label() {
+    let dropped = dropped_once(|dir| {
+        let own = format!("echo '\tpid = {ASKER}'");
+        let tool = dir.join("mac/bin/launchctl");
+        crate::stand_in::program(&tool, &format!("#!/bin/sh\n{own}\nexit 113\n"));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted a tool that ends badly told as no word"
+    );
+}
+
+// A job launchd knows and isn't running has no line that names a
+// process.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchd_runs_no_process_as_the_declared_label() {
+    let dropped = dropped_once(|dir| {
+        launchd_says(dir, &a_job("not running", ""));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted a job that isn't running told as no word"
+    );
+}
+
+// What a job's environment holds is written a tab deeper than the
+// line that names its process, so only a line break in it can begin
+// a line as that one begins. Then two lines name a process and
+// nothing tells which is launchd's, though one names the asker.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchds_word_names_a_process_twice() {
+    let dropped = dropped_once(|dir| {
+        let other = ASKER + 1;
+        let twice = format!("\tpid = {ASKER}\n\tpid = {other}\n\tpid = {ASKER}");
+        launchd_says(dir, &a_job_run_as(&twice));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted lines that name more than one process told as no word"
+    );
+}
+
+// A job launchd holds and doesn't run has no line of launchd's that
+// names a process, so a line break in what its environment holds
+// would begin the only one. The number is taken only of a job
+// launchd says it runs now, so such a line names nothing, though it
+// names the asker.
+#[tokio::test]
+async fn a_surface_is_dropped_where_a_job_launchd_doesnt_run_holds_a_line_naming_the_asker() {
+    let dropped = dropped_once(|dir| {
+        launchd_says(dir, &a_job("not running", &format!("\tpid = {ASKER}")));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted no process named of a job launchd doesn't run"
+    );
+}
+
+// The line of a job's state is held to being the one of its kind as
+// the line that names its process is: where two say a state, nothing
+// tells which is launchd's, though both say it runs.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchds_word_says_a_jobs_state_twice() {
+    let dropped = dropped_once(|dir| {
+        let twice = format!("\tpid = {ASKER}\n\tstate = running");
+        launchd_says(dir, &a_job_run_as(&twice));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted lines that say a job's state more than once told as no word"
+    );
+}
+
+// The line is read whole: one that goes on past the asker's number
+// names no process.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchds_word_names_no_number() {
+    let dropped = dropped_once(|dir| {
+        launchd_says(dir, &a_job_run_as(&format!("\tpid = {ASKER} or so")));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted a line that names no number told as no word"
     );
 }
 

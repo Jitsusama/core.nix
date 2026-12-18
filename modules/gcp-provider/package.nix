@@ -28,7 +28,7 @@
   # API, asked in gcloud's own words (`auth print-access-token
   # --impersonate-service-account=NAME`), which a start and a stop then
   # ask the cloud by over HTTPS, in about a second where gcloud's calls
-  # took sixteen, and a make reads the cloud by around its create
+  # took sixteen, and a make reads the cloud and asks its create by
   # (api.sh); or none, which leaves every call to gcloud.
   apiToken ? null,
   # Put first on the path, for the gcloud that makes, finds and deletes
@@ -109,7 +109,10 @@
   # cloud fills one of the snapshot in minutes (provider.sh's
   # `clone_data`). Each zone a make lands in then keeps one disk of
   # the data disk's size and kind, which the realm pays for whether or
-  # not a machine is made, so it is off unless said; said no longer,
+  # not a machine is made, so it is off unless said. Makes asked
+  # inside forty seconds of each other each take another zone, since
+  # the cloud makes one clone of a disk in thirty (provider.sh's
+  # `turn_first`). Said no longer,
   # the next make with a token program deletes those disks. It is asked by Compute Engine's
   # API alone, so it needs `apiToken`.
   dataClones ? false,
@@ -289,6 +292,9 @@ let
     GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
     GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
     GCP_PROVIDER_API_TOKEN = if apiToken == null then "" else lib.getExe apiToken;
+    # The program that makes the body a create is asked of the cloud's
+    # API by, of the words gcloud's would be given (api.sh's api_body).
+    GCP_PROVIDER_CREATE_BODY = "${./create-body.jq}";
   };
   # The longest name a disk of a machine's may take: its opening, an
   # asker's sixteen letters, a hyphen and the ten digits of its time,

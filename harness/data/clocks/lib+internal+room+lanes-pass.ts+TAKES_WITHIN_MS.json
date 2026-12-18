@@ -1,0 +1,7 @@
+{
+	"name": "TAKES_WITHIN_MS",
+	"where": "lib/internal/room/lanes-pass.ts",
+	"number": 20,
+	"unit": "min",
+	"why": "How long from its start one pass over session folders goes on starting takes, unless its caller says otherwise. A take already begun is finished; the folders left are listed as ended and a pass after it goes on, so one pass never holds the sweeper past its own run."
+}

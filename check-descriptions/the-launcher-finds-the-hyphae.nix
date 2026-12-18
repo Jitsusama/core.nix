@@ -5,8 +5,9 @@
   find an answer is coming only while a search is asked, opens pi on one
   in the folder the harness names or goes to its session, says of one a session holds that it
   waits and how long, reads what its cell is for and where it stands in place of its summary,
-  and steps into each as a fact, a line's words beside when they were said, and into each of
-  its parts as that part's own row, offers the machines
+  and steps into each as a fact, a line's words beside when they were said, into how many of
+  its changes are merged and not on his machines yet, into each of
+  its parts as that part's own row and into how many parts ended, offers the machines
   the node places on,
   each saying how it stands as Machines does, a start naming the hypha's folder where the
   node places it and on each machine but a lent one that isn't this one, makes a hypha's row

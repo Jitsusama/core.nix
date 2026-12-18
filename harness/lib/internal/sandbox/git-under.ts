@@ -156,15 +156,18 @@ function inClone(cwd: string, disk: Disk): boolean {
  * clone holds is its own work, so a clone the command works in keeps
  * its settings and folders, and its tests' repositories, as writable as
  * before. A walk goes into a folder, never a link, and stops at a
- * repository.
+ * repository. It takes which entries are folders from the folder's own
+ * listing where the disk gives one, and asks nothing of a file: asked
+ * of each, a working folder of a million files, as a shared cache of
+ * compiled code grew to, held every command there for seconds.
  */
 export function gitFoldersUnder(cwd: string, disk: Disk = DISK): string[] {
 	if (inClone(cwd, disk)) return [];
 	const found: string[] = [];
 	const walk = (folder: string, depth: number) => {
-		for (const entry of disk.entries(folder)) {
+		for (const entry of foldersIn(folder, disk)) {
+			if (entry === ".git") continue;
 			const path = join(folder, entry);
-			if (entry === ".git" || disk.kind(path) !== "folder") continue;
 			const git = gitFolderAt(path, disk);
 			if (git) found.push(git);
 			else if (depth < DEPTH) walk(path, depth + 1);
@@ -172,6 +175,16 @@ export function gitFoldersUnder(cwd: string, disk: Disk = DISK): string[] {
 	};
 	walk(cwd, 1);
 	return found.sort();
+}
+
+/** The folders in `folder`, never a link to one. */
+function foldersIn(folder: string, disk: Disk): readonly string[] {
+	return (
+		disk.folders?.(folder) ??
+		disk
+			.entries(folder)
+			.filter((entry) => disk.kind(join(folder, entry)) === "folder")
+	);
 }
 
 /**

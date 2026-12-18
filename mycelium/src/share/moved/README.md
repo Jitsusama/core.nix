@@ -8,4 +8,6 @@ What `../moved.rs` keeps in files of their own:
   what, which hyphae workers began, and which a person stopped
   sharing. Only a link's look is answered so, and nothing is
   remembered while the table can't say, or while this process
-  holds the gifts.
+  holds the gifts. And which hyphae's ledgers the disk was found
+  to hold as this process keeps them as read, so a look's ask
+  for one is answered that copy until the table hears it move.

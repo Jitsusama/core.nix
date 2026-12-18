@@ -30,9 +30,9 @@ const DELETES = `# acme-prod\n${Array.from({ length: 19_000 }, (_, at) => `bq rm
 const APPLY = "kubectl --context acme-prod apply -f x.yaml";
 
 /**
- * How long, in milliseconds, the two longest readings here may take:
- * each took near three seconds alone on a machine at rest, and what
- * they hold off took a quarter of a minute and more.
+ * How long, in milliseconds, the longest reading here may take: it
+ * took near three seconds alone on a machine at rest, and what it
+ * holds off took a quarter of a minute.
  */
 const LONGER = 8000;
 
@@ -234,13 +234,6 @@ const FILES: Record<string, string> = {
 	"/srv/self.sh": `# acme-prod\n${"bq a\n".repeat(25_000)}${again("/srv/self.sh", 4)}`,
 	"/srv/thrice.sh": `${DELETES}${again('/srv/thrice.sh "$@"', 3)}`,
 	"deletes.sh": DELETES,
-	// Sixteen files of `cd`s alone, each to a folder no other names.
-	...Object.fromEntries(
-		Array.from({ length: 16 }, (_, file) => [
-			`far${file}.sh`,
-			`cd ${PAST}\n${lines(28_000, (at) => `cd f${file}n${at}`)}`,
-		]),
-	),
 };
 
 /** The paths asked for, in order. */
@@ -777,16 +770,6 @@ describe("what is placed once", () => {
 		expect(performance.now() - from).toBeLessThan(4000);
 	});
 
-	it("judges sixteen full files of `cd`s past the longest path in seconds", () => {
-		// Under three seconds on a machine at rest.
-		const command = Array.from(
-			{ length: 16 },
-			(_, file) => `bash far${file}.sh`,
-		).join("; ");
-		const from = performance.now();
-
-		judged(command);
-
-		expect(performance.now() - from).toBeLessThan(LONGER);
-	}, 30_000);
+	// Sixteen full files of `cd`s past the longest path are counted, not
+	// timed, in cloud-scripts-far.test.ts.
 });

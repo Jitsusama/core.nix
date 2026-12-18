@@ -126,5 +126,15 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   as it is let go. The file is held to 384 KiB: past that, once it
   is written, the records of what is held back that it says most
   of are written whole, most first and each alone.
+- `vouched.rs`: a far session's file given a new time by this
+  store, as a link's keep gives each it carried every minute and a
+  far word that goes unwritten gives its own, and not opened again
+  for it. Where the file stands at the stamp the last look kept it
+  at, what is kept moves to its new time, the watch's word of that
+  time moves no generation, and the keep and the watch ask what is
+  kept which machine carries the session and whose process it
+  names; any other file given a time is told as a write is and
+  read by the next look and by the watch. Its cases are in
+  `tests/moved/retimed.rs` and `tests/moved/opened.rs`.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.
