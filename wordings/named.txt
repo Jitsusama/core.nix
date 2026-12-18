@@ -1,0 +1,1 @@
+Hold every change to its repository's standard for tests and notes: every behaviour you change has tests that would fail if the fault came back, and every folder note, protocol page and doc comment the change makes untrue is brought up to date in the same commit.
