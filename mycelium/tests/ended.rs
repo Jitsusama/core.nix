@@ -1,7 +1,9 @@
 //! `mycelium holds <id>` and `mycelium holds <id> attach` asked of a
 //! hold that has ended, its outcome kept beside where its record was:
 //! each fails as before, saying how it ended and the last its program
-//! showed, so a hold that died as it started says why.
+//! showed, so a hold that died as it started says why. And
+//! `mycelium holds <id>` asked of a hold that stands, whose holder
+//! kept a start of its program that failed: its line says that too.
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
@@ -62,6 +64,65 @@ fn a_hold_that_ended_says_how_and_what_it_showed_last() {
         String::from_utf8_lossy(&ran.stderr)
             .contains("nothing is held as never1; `mycelium holds` lists what is"),
         "one never held here is said as before"
+    );
+}
+
+// A node that tells of a start that failed sends whoever it tells to
+// this call on the hold's machine for what its holder tried, and no
+// case ran it there: the reading stood on the function that prints
+// the line alone. The hold here is a real holder's, since only a
+// holder that runs, at a socket of its own, reads as held.
+#[test]
+fn a_hold_that_stands_says_by_its_id_what_its_holder_tried() {
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= 50)
+        .unwrap_or_else(|| "/tmp".into());
+    let home = tempfile::tempdir_in(within).expect("a home short enough for a holder's socket");
+    let held = held_in(home.path());
+    let folder = home.path().to_string_lossy().into_owned();
+    let add = [
+        "add",
+        "--detached",
+        "--folder",
+        &folder,
+        "--",
+        "sleep",
+        "20",
+    ];
+    let started = holds(home.path(), &add);
+    let id = String::from_utf8_lossy(&started.stdout).trim().to_owned();
+    assert!(
+        started.status.success() && !id.is_empty(),
+        "a hold is started: {}",
+        String::from_utf8_lossy(&started.stderr)
+    );
+    let tried = serde_json::json!({
+        "id": id, "at": "2026-12-18T05:44:10Z", "named": "next", "program": "pi-next",
+        "words": 2, "error": "Permission denied (os error 13)", "errno": 13,
+        "failed": "program", "as_held": "started",
+    });
+    let kept = serde_json::from_value(tried.clone()).expect("what a holder keeps");
+    mycelium::hold::outcome::unstarted::keep(&held, &kept).expect("it is kept");
+
+    let asked = holds(home.path(), &[&id]);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&asked.stdout),
+        String::from_utf8_lossy(&asked.stderr),
+    );
+    let line: serde_json::Value = serde_json::from_str(printed.trim())
+        .unwrap_or_else(|error| panic!("wanted the hold's line, {error}: {printed}{said}"));
+    assert_eq!(line["id"], id.as_str(), "the hold's own record: {line}");
+    assert_eq!(
+        line["unstarted"], tried,
+        "with what its holder tried under `unstarted`: {line}"
+    );
+    // Its program is ended once judged, and its holder ends with it;
+    // one a failed case leaves ends by itself in seconds.
+    let ended = Command::new("kill").arg(line["pid"].to_string()).status();
+    assert!(
+        ended.is_ok_and(|ended| ended.success()),
+        "its program ran still, under the number its line gives: {line}"
     );
 }
 
