@@ -4407,7 +4407,7 @@
     "row": {
       "acts": [
         {
-          "copy": "not counted",
+          "copy": "1.20 GB out \u00b7 340 MB in",
           "key": "verb:copy"
         },
         {
@@ -4419,8 +4419,26 @@
       "drawer": {
         "facts": [
           {
-            "name": "Traffic",
-            "said": "nothing on its machine counts one cell's traffic apart"
+            "name": "Left Its Machine",
+            "said": "1.20 GB"
+          },
+          {
+            "name": "Came From Outside",
+            "said": "340 MB"
+          },
+          {
+            "name": "Stayed On Its Machine",
+            "said": "2.10 GB \u00b7 mostly its model calls, through its machine's relay"
+          },
+          {
+            "as": "moment",
+            "at": 1797239520000,
+            "name": "Counted Since",
+            "said": "{time}"
+          },
+          {
+            "name": "A Day At This Rate",
+            "said": "10.3 GB out \u00b7 2.91 GB in"
           }
         ],
         "title": "Traffic"
@@ -4433,7 +4451,15 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "not counted"
+          "said": "1.20 GB out"
+        },
+        {
+          "said": "340 MB in"
+        },
+        {
+          "as": "moment",
+          "at": 1797239520000,
+          "said": "since {time}"
         }
       ]
     }

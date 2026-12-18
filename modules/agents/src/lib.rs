@@ -120,6 +120,7 @@
 //! - `holds`: what the agents' slice takes of this machine, as the kernel counts it.
 //! - `uses`: what each held session uses of its machine, as its node says it.
 //! - `cell_uses`: what a cell uses, worded once for its page, row and drawer.
+//! - `cell_traffic`: what a cell's session carried over its machine's network.
 
 pub mod acts;
 pub mod address;
@@ -139,6 +140,7 @@ pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;
+pub mod cell_traffic;
 pub mod cell_uses;
 pub mod cells;
 pub mod cells_place;
