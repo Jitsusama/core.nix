@@ -106,7 +106,10 @@ through landrun:
   security key.
 - **No private keys.** `~/.ssh` shows only public keys, its settings
   and the known hosts.
-- **No git that runs later.** `~/src` and `~/world` are read-only, so
+- **No git that runs later.** `~/src` is read-only, and so is the
+  folder a place's trees are reached through from a home, where the
+  home folder's own config tells one (`link` in its `room`,
+  `lib/internal/workplace/room.ts`). So
   a command makes no repository there and changes no checkout's files;
   work in a tree the work tool cuts. Each git folder there is
   read-only but for `objects`, `refs`, `logs`, `lfs` and `rr-cache`,
@@ -137,7 +140,7 @@ through landrun:
   and git is then told both folders outright. A tree where the work
   tool cuts them must come from a repository the fence guards, in every
   session; a fenced session's git runs only in such repositories, which
-  are those under `~/src` and `~/world` and in the repository homes
+  are those under those two folders and in the repository homes
   the settings name. Cut a tree from a checkout
   there, not from a clone in a scratch folder. Every such git runs
   with `core.fsmonitor=false`, and refuses a git folder holding a
@@ -364,7 +367,9 @@ bare repository beside its worktrees) or lying in any git folder, a bare
 repository's included, wherever it lies, whose hooks and settings
 git runs outside (a folder further above a git folder outside the
 repository homes is not refused, nor a worktree kept inside its bare
-repository's folder, whose own git lies elsewhere), nor in one in `~/src` or `~/world` outside a repository's work, at any
+repository's folder, whose own git lies elsewhere), nor in one in
+`~/src` or the folder a place's trees are reached through, outside a
+repository's work, at any
 depth. Nor does it in one that lies in or holds the records the
 machine's node trusts, the code pi's host compiled, or a path the
 agent fence hides or keeps read-only, such as `~/.config` or `~/.ssh`,

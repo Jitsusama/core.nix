@@ -1295,7 +1295,8 @@ function inHomeGitCode(path: string, place: FencePlace, disk: Disk): boolean {
 
 /**
  * bubblewrap's arguments for git, since git runs outside the fence in
- * each repository (the person, pi's work tool). `src`, `world` and each
+ * each repository (the person, pi's work tool). `src`, the folder a
+ * place's trees are reached through (`homesKeptFor`) and each
  * repository home the person's settings name are read-only, so no
  * command makes a repository there, not even after it starts, and so is each
  * git folder in them but what a commit writes (`GIT_WRITTEN`). In a
