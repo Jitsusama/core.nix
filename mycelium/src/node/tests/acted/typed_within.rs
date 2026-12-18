@@ -15,6 +15,7 @@
 use super::super::persons_marks::{said, sum_of};
 use super::super::runs_beside::{heard, refused};
 use super::super::runs_dialled::WORKER;
+use super::super::sprout_said::surface::the_portals::{a_shell_asks, portal_asks};
 use super::super::sprout_said::surface::{grouped, skiff_proving};
 use super::super::steer_asked::answered_telling;
 use super::dialled::{ACT, ASKER, act_from};
@@ -311,6 +312,48 @@ async fn a_typed_line_a_page_sends_lets_no_act_held_to_the_persons_line_run() {
     );
     let why = refused(&skiff, act_from(WORKER, "skiff")).await;
     saw_none(&why, 1800);
+}
+
+// A line the person types in a portal is typed by them as surely as
+// one in the launcher, and the portal says it to the node itself,
+// from a terminal the person opened, naming itself as the surface.
+// Where the node itself proves its asker the program the machine
+// declares as saying where the person's keys go, whose word of
+// their keys it takes already (`keyed.rs`), the line is held as
+// theirs to that session, told across the link, and the act runs
+// for it. The word alone lays nothing: a shell in that terminal
+// says the same and its line vouches for no act.
+#[tokio::test]
+async fn a_typed_line_the_portal_says_lets_an_act_held_to_the_persons_line_run() {
+    let told = json!({"Ok": {"Steered": {"machine": WORKER}}});
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_that_dialled(&dir);
+    portal_asks(&dir);
+    a_shell_asks(&dir);
+    declares_within(&skiff, 1800);
+    assert_eq!(
+        answered_telling(&skiff, ASKER, Some("portal"), typed_line()).await,
+        told,
+        "wanted a shell's typed line told as one that named no surface"
+    );
+    saw_none(&refused(&skiff, act_from(WORKER, "skiff")).await, 1800);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_that_dialled(&dir);
+    portal_asks(&dir);
+    declares_within(&skiff, 1800);
+    assert_eq!(
+        answered_telling(&skiff, ASKER, Some("portal"), typed_line()).await,
+        told,
+        "wanted the portal's typed line told to {ASKER} on {WORKER}"
+    );
+    runs_for(
+        &skiff,
+        act_from(WORKER, "skiff"),
+        "the act run for the session the portal said the person typed to",
+    )
+    .await;
 }
 
 // The seconds are counted on this node's clocks from the line it
