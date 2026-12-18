@@ -15,8 +15,17 @@
  * it, and a reader of either sees the tie from its own end. The hypha a
  * ramus branched from stays in the record's own field, and is said as a
  * tie beside these.
+ *
+ * Since the claim is its keeper's alone, the hypha named need not have
+ * a record on the machine that writes it. A cell on a cloud machine
+ * carries hyphae another machine of its realm keeps, and on 17 December
+ * 2026 nine of thirty such carriers could not say so, each refused a
+ * tie to a hypha its machine held no record of. So a tie may name any
+ * hypha by its whole long id, and one whose hypha has no record here is
+ * said as kept and unread here, never as broken.
  */
 
+import { saidId, tagOf } from "../../../core/quest/said.ts";
 import { isRecord } from "../../record.ts";
 
 /** The field a README keeps them in. */
@@ -97,6 +106,37 @@ export function withoutTie(
 		return !(read && sameTie(read, tie));
 	});
 	return kept.length === listed.length ? undefined : kept;
+}
+
+/**
+ * The id of the record `said` names among those this machine holds,
+ * `held` by their ids: by its long id, or by its tag alone, which no
+ * two hyphae share. Nothing where no record here goes by it.
+ */
+export function heldAs(
+	said: string,
+	held: ReadonlyMap<string, unknown>,
+): string | undefined {
+	if (held.has(said)) return said;
+	const tag = tagOf(said);
+	if (!tag) return undefined;
+	return [...held.keys()].find((id) => tagOf(id) === tag);
+}
+
+/** What follows a tie whose hypha this machine holds no record of. */
+const UNREAD = "(kept and unread here: this machine holds no record of it)";
+
+/**
+ * A tie as its own hypha says it on a machine that holds the records
+ * `held`: as {@link saidTie} says it, and as kept and unread here where
+ * none of them is the hypha it names.
+ */
+export function saidOwnTie(
+	tie: Pick<Tie, "cause" | "to">,
+	held: ReadonlyMap<string, unknown>,
+): string {
+	const said = saidTie(tie, saidId(tie.to));
+	return heldAs(tie.to, held) ? said : `${said} ${UNREAD}`;
 }
 
 /** A tie as its own hypha says it: "nourishes FZ9MFJ". */
