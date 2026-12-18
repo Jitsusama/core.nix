@@ -35,8 +35,11 @@ import {
 } from "../../../lib/core/work/node-stands.ts";
 import { WORKER_SOCKET_FOLDER } from "../../../lib/internal/fence/fence-worker-socket.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
-import { systemProgram } from "../../../lib/internal/sandbox/system-program.ts";
 import { nodeSockets } from "../../../lib/mesh/node.ts";
+import {
+	nodesMycelium,
+	systemsMycelium,
+} from "../../../lib/mesh/nodes-program.ts";
 
 /** The label the node says a line of this pass under. */
 const PROGRAM = "tree-sweep";
@@ -176,7 +179,7 @@ export async function nodeSays(
 	if (odd !== undefined) {
 		return `a record names a session by ${JSON.stringify(odd.slice(0, 60))}, which is no session's id, so the node was asked of none; mending that record lifts this`;
 	}
-	const reader = (sight.reader ?? (() => systemProgram("mycelium")))();
+	const reader = (sight.reader ?? systemsMycelium)();
 	if (reader === undefined) {
 		return "the system's own profile holds no node's reader this account may run, and one on the search path isn't asked whether a session ended";
 	}
@@ -214,7 +217,7 @@ export async function sayTo(
 	const [socket] = socketsHere(sight);
 	if (socket === undefined) return "no node's socket stands on this machine";
 	const reader =
-		(sight.reader ?? (() => systemProgram("mycelium")))() ?? "mycelium";
+		(sight.reader ?? systemsMycelium)() ?? nodesMycelium(sight.env);
 	const exec = sight.exec ?? spawnExec({ timeoutMs: NODE_PATIENCE_MS });
 	const ran = await exec(reader, [
 		"send",

@@ -173,6 +173,8 @@ const STARTED_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../lib/internal/quest/discovery/tree-read.mjs"),
 	"lib/internal/stripped-source-start.mjs": () =>
 		import("../../../lib/internal/stripped-source-start.mjs"),
+	"lib/mesh/nodes-program-asks.mjs": () =>
+		import("../../../lib/mesh/nodes-program-asks.mjs"),
 	"lib/subagent/runpi/supervisor.mjs": () =>
 		import("../../../lib/subagent/runpi/supervisor.mjs"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),

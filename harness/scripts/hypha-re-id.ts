@@ -48,6 +48,7 @@ import {
 	cacheWorkspacesRoot,
 	questWorkspacesRoot,
 } from "../lib/internal/quest/workspace/workspace-root.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 const USAGE =
 	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]";
@@ -221,7 +222,7 @@ export function nodeTakesHyph(listed: string | undefined, host: string) {
 /** What this machine's node answers `words` as JSON, or undefined where it answers nothing. */
 function nodeSaid(words: readonly string[], ms: number): string | undefined {
 	try {
-		return execFileSync("mycelium", [...words, "-o", "json"], {
+		return execFileSync(nodesMycelium(), [...words, "-o", "json"], {
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,
 			stdio: ["ignore", "pipe", "ignore"],

@@ -28,6 +28,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { runtimeDir as loginRuntimeDir } from "../../lib/internal/paths.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { nodesMycelium } from "../../lib/mesh/nodes-program.ts";
 
 const run = promisify(execFile);
 
@@ -260,7 +261,7 @@ export async function readMachineWindows(
 	let sessions: HeldSession[];
 	try {
 		sessions = parseHeldSessions(
-			await output("mycelium", ["--realm", realm, "sessions"]),
+			await output(nodesMycelium(), ["--realm", realm, "sessions"]),
 		);
 	} catch (error) {
 		return {
