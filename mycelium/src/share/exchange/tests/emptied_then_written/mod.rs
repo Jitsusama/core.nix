@@ -4,11 +4,15 @@
 //! and nothing over the worker's, so a writer that holds the file
 //! open writes into the file its name still reaches; and what home
 //! holds is kept, in its node's own folder, before a write into a
-//! file the worker held cut takes its place.
+//! file the worker held cut takes its place. `emptied_here` holds
+//! what stands of a file named for a machine that is emptied on
+//! one end by no writer.
 
 use std::io::Write as _;
 
 use super::*;
+
+mod emptied_here;
 
 const NEWER: &str = "what home wrote meanwhile\n";
 

@@ -1699,6 +1699,7 @@ mod tests {
     mod in_stretches;
     pub(super) mod kept_apart;
     mod kept_since;
+    mod lacked;
     mod written_within;
 
     fn quest(dir: &Path) -> Quest {
