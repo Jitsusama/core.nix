@@ -5,8 +5,10 @@
  * stand-in `pi` on its path. What each step judges is held beside its
  * code (`tests/lib/internal/carry/parked-*.test.ts`); this holds that
  * the form is wired to them: it parks with no pi started and exits as
- * a park does, starts the session's pi itself where a step is refused,
- * and starts nothing where the arrival wasn't whole.
+ * a park does; where a step is refused it starts the session's pi
+ * itself, in the folder and under the fence it arrived with, or,
+ * asked `--say`, starts none and says both for a launcher to start it;
+ * and it starts nothing where the arrival wasn't whole.
  */
 
 import {
@@ -87,7 +89,8 @@ const CARRY: WarmingCarry = {
  * A session packed where it lay parked on the machine it leaves, its
  * log keeping the presence it last said there and its cache carry
  * beside it; and the machine it arrives on, with a stand-in `pi` first
- * on its path that writes the words it was started with and ends
+ * on its path that writes the words it was started with, the folder
+ * it was started in and what `PI_SANDBOX` it was given, and ends
  * {@link PI_ENDED}.
  */
 async function packedParked() {
@@ -145,7 +148,7 @@ async function packedParked() {
 	const started = join(bin, "started-with");
 	writeFileSync(
 		join(bin, "pi"),
-		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nexit ${PI_ENDED}\n`,
+		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nprintf '%s\\n' "$(pwd -P)" "\${PI_SANDBOX-unset}" > "${started}-in"\nexit ${PI_ENDED}\n`,
 	);
 	chmodSync(join(bin, "pi"), 0o755);
 	const env = { ...to.env, PATH: `${bin}:${to.env.PATH}` };
@@ -154,6 +157,18 @@ async function packedParked() {
 		existsSync(started)
 			? readFileSync(started, "utf8").split("\n").filter(Boolean)
 			: undefined;
+	/** The folder the stand-in pi was started in, and its `PI_SANDBOX`. */
+	const piStartedIn = (): string[] =>
+		readFileSync(`${started}-in`, "utf8").split("\n").filter(Boolean);
+	/** What `pi-carry where` and `pi-carry fence` answer of the session here. */
+	const arrivedWith = async (): Promise<string[]> => {
+		const said: string[] = [];
+		for (const verb of ["where", "fence"]) {
+			const words = [QUEST, "--from", thisMachine(), "--session", SESSION];
+			said.push((await piCarrySaid(env, verb, ...words)).stdout.trimEnd());
+		}
+		return said;
+	};
 	/** How the landing ended, as it keeps it beside the arrival's record. */
 	const landedRecord = (): unknown =>
 		JSON.parse(
@@ -165,15 +180,29 @@ async function packedParked() {
 				"utf8",
 			),
 		);
-	return { home: to.home, env, piStartedWith, landedRecord };
+	return {
+		home: to.home,
+		env,
+		piStartedWith,
+		piStartedIn,
+		arrivedWith,
+		landedRecord,
+	};
 }
 
 /** Who a node says carried the session, and why, as it starts the arrival. */
 const CARRIED_BY = `node@${thisMachine()}`;
 const CARRIED_FOR = "its machine is let go";
 
-/** Runs the parked arrival under `env`, answering its code and lines. */
-async function arrivesParked(env: NodeJS.ProcessEnv) {
+/** What a worker machine's launcher adds, to start the session's pi itself. */
+const LAUNCHER_ASKS = ["--say", "where,fence"];
+
+/**
+ * Runs the parked arrival under `env`, with what a launcher adds
+ * where one runs it, answering its code and what it said: every line
+ * as it was printed, and those that are pi-carry's own as read.
+ */
+async function arrivesParked(env: NodeJS.ProcessEnv, ...adds: string[]) {
 	const ran = await piCarrySaid(
 		env,
 		"arrive",
@@ -185,8 +214,13 @@ async function arrivesParked(env: NodeJS.ProcessEnv) {
 		`--by=${CARRIED_BY}`,
 		`--why=${CARRIED_FOR}`,
 		"--parked",
+		...adds,
 	);
-	return { code: ran.code, lines: linesOf(ran.stdout), stderr: ran.stderr };
+	const printed = ran.stdout.split("\n").filter((line) => line !== "");
+	const lines = linesOf(
+		printed.filter((line) => line.startsWith("{")).join("\n"),
+	);
+	return { code: ran.code, printed, lines, stderr: ran.stderr };
 }
 
 /** The nine words a node starts a parked arrival's hold with. */
@@ -227,6 +261,19 @@ const nodeTaking =
 describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 	useStandInNode();
 	const socket = () => join(dir, "worker.sock");
+	/**
+	 * What a worker machine gives the run: its node's socket, and its
+	 * launcher's word that it keeps a session's record across a start
+	 * and begins a carried one where it arrived. A worker machine that
+	 * runs this lays those words in a file read before these, so there
+	 * the cases stand on what that machine's own launcher says.
+	 */
+	const onWorker = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+		...env,
+		MYCELIUM_WORKER_SOCKET: socket(),
+		PI_ROOM_KEEPS_SESSIONS: "1",
+		PI_ROOM_BEGINS_CARRIED: "1",
+	});
 
 	it("lands the session parked with no pi started, and exits as a park does", {
 		timeout: 60_000,
@@ -234,13 +281,14 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		const one = await packedParked();
 		const heard = await node(nodeTaking());
 
-		const ran = await arrivesParked({
-			...one.env,
-			MYCELIUM_WORKER_SOCKET: socket(),
-		});
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
 
 		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
 		expect(one.piStartedWith(), "no pi was started").toBeUndefined();
+		expect(
+			ran.printed.at(-1)?.startsWith("{"),
+			"no folder or fence is said after it, since nothing starts there",
+		).toBe(true);
 		expect(ran.lines.at(-1), "its last line says how it landed").toEqual({
 			kind: "landed",
 			session: SESSION,
@@ -313,16 +361,19 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			nodeTaking({ ParkOwn: "tern: a line waits for this hold" }),
 		);
 
-		const ran = await arrivesParked({
-			...one.env,
-			MYCELIUM_WORKER_SOCKET: socket(),
-		});
+		const ran = await arrivesParked(onWorker(one.env));
 
 		expect(ran.code, "it ends as the pi it became ended").toBe(PI_ENDED);
 		expect(one.piStartedWith(), "the session's own pi").toEqual([
 			"--session",
 			SESSION,
 		]);
+		const [where = "", fence] = await one.arrivedWith();
+		expect(
+			one.piStartedIn(),
+			"in the folder it arrived in, under the fence it left under",
+		).toEqual([realpathSync(where), fence]);
+		expect(where, "which is its tree here").toBe(join(one.home, "src", "app"));
 		expect(ran.lines.at(-1)).toEqual({
 			kind: "landed",
 			session: SESSION,
@@ -345,6 +396,27 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			readWarmingCarry(warmingOf(one.home), SESSION)?.warms,
 			"its cache carry stays, for its pi to take up",
 		).toBe(2);
+	});
+
+	it("starts no pi where a launcher asked what to start it with, and says that last", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked();
+		await node(nodeTaking({ ParkOwn: "tern: a line waits for this hold" }));
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(0);
+		expect(one.piStartedWith(), "its launcher starts it").toBeUndefined();
+		expect(
+			ran.printed.slice(-2),
+			"its last two lines, as any arrival asked the same says them",
+		).toEqual(await one.arrivedWith());
+		expect(
+			JSON.parse(ran.printed.at(-3) ?? "{}"),
+			"after how it landed",
+		).toMatchObject({ kind: "landed", parked: false, step: "park" });
+		expect(readParked(SESSION, parkOf(one.home))).toBeUndefined();
 	});
 
 	it("starts the session's pi where no node is named, and keeps why beside the arrival's record", {
@@ -380,10 +452,7 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		await cloneAt(await bareOrigin(made), join(one.home, "src", "app"));
 		const heard = await node(nodeTaking());
 
-		const ran = await arrivesParked({
-			...one.env,
-			MYCELIUM_WORKER_SOCKET: socket(),
-		});
+		const ran = await arrivesParked(onWorker(one.env));
 
 		expect(ran.code, JSON.stringify(ran.lines)).toBe(1);
 		expect(one.piStartedWith(), "no pi").toBeUndefined();

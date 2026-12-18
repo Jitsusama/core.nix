@@ -1,9 +1,11 @@
 /**
  * How a parked arrival ends on this machine where it doesn't park:
  * nothing started for an arrival that wasn't whole, and otherwise the
- * session's pi, with the flags an awake pack was started with, in this
+ * session's pi, with the flags an awake pack was started with, in the
+ * folder it arrived in and under the fence it left under, in this
  * process's place or, where it can't be replaced, as its child whose
- * end is this one's. The parked end is held through the script
+ * end is this one's; or no pi at all where a launcher starts it, and
+ * the arrival's own last words. The parked end is held through the script
  * (`tests/scripts/pi-carry-lands-parked.process.test.ts`).
  */
 
@@ -25,8 +27,15 @@ const QUEST = "QEST-20261218-HERE01";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/** An arrival that ended, its done file saying `parked` of a session at rest. */
-function arrived(parked: Record<string, unknown>, whole = true) {
+/**
+ * An arrival that ended, its done file saying `parked` of a session at
+ * rest and whatever else `more` says of it.
+ */
+function arrived(
+	parked: Record<string, unknown>,
+	whole = true,
+	more: Record<string, unknown> = {},
+) {
 	const top = folder(made, "here");
 	const handover = join(top, "handover");
 	const scratch = join(top, "scratch");
@@ -45,10 +54,12 @@ function arrived(parked: Record<string, unknown>, whole = true) {
 				parkedAt: "2026-12-18T14:00:00.000Z",
 				...parked,
 			},
+			...more,
 		}),
 	);
 	const said: object[] = [];
 	const started: (readonly string[])[] = [];
+	const startedAt: object[] = [];
 	const given: ArrivedParked = {
 		whole,
 		quest: QUEST,
@@ -61,12 +72,13 @@ function arrived(parked: Record<string, unknown>, whole = true) {
 		say: (line) => said.push(line),
 		pid: process.pid,
 		env: {},
-		starts: async (command) => {
+		starts: async (command, at) => {
 			started.push(command);
+			startedAt.push(at);
 			return 3;
 		},
 	};
-	return { given, said, started, scratch };
+	return { given, said, started, startedAt, scratch };
 }
 
 describe("a parked arrival that doesn't park", () => {
@@ -99,6 +111,49 @@ describe("a parked arrival that doesn't park", () => {
 		).toEqual({ at: expect.any(String), from: "osprey", ...line });
 	});
 
+	it("starts it in the folder it arrived in, under the fence it left under", async () => {
+		const log = "2026-12-18T14-00-00-000Z_01a19111-pi-here.jsonl";
+		const fenced = arrived({}, true, { sessionFile: log, fence: "strict" });
+		const unfenced = arrived({}, true, { sessionFile: log, fence: "none" });
+		const unsaid = arrived({}, true, { sessionFile: log });
+
+		for (const one of [fenced, unfenced, unsaid]) await landedParked(one.given);
+
+		// No tree came with it, so it arrived in its hypha's scratch.
+		expect(fenced.startedAt).toEqual([
+			{ cwd: fenced.scratch, sandbox: "strict" },
+		]);
+		expect(
+			unfenced.startedAt,
+			"one that ran unfenced is started so, whatever this process runs under",
+		).toEqual([{ cwd: unfenced.scratch, sandbox: "off" }]);
+		expect(
+			unsaid.startedAt,
+			"one whose done file says no fence starts as this process runs",
+		).toEqual([{ cwd: unsaid.scratch, sandbox: undefined }]);
+	});
+
+	it("starts no pi where a launcher starts it, and ends as the arrival's last words were said", async () => {
+		const one = arrived({});
+		const order: string[] = [];
+
+		const code = await landedParked({
+			...one.given,
+			say: (line) => order.push(`said ${JSON.stringify(line).slice(0, 16)}`),
+			awake: async () => {
+				order.push("last words");
+				return 0;
+			},
+		});
+
+		expect(code).toBe(0);
+		expect(one.started, "no pi").toEqual([]);
+		expect(order, "how it landed is said before them").toEqual([
+			'said {"kind":"landed"',
+			"last words",
+		]);
+	});
+
 	it("gives its pi the model flags an awake pack was started with", async () => {
 		const one = arrived({ flags: ["--model", "opus", "--thinking", "high"] });
 
@@ -129,8 +184,12 @@ describe("the session's pi started where this process can't be replaced", () => 
 	}
 
 	/** Runs `command` as where this process can't be replaced: as its child. */
-	const asChild = (command: readonly string[], path: string) =>
-		startsInPlace(command, { PATH: path }, false);
+	const asChild = (command: readonly string[], path: string, cwd?: string) =>
+		startsInPlace(command, {
+			env: { PATH: path },
+			...(cwd === undefined ? {} : { cwd }),
+			replaces: false,
+		});
 
 	it("runs it as a child with the words given, and ends as it ended", async () => {
 		const bin = binWith(
@@ -139,6 +198,24 @@ describe("the session's pi started where this process can't be replaced", () => 
 		);
 
 		expect(await asChild(["pi", "--session", "abc"], bin)).toBe(5);
+	});
+
+	it("runs it in the folder given", async () => {
+		const into = folder(made, "arrived-in");
+		const bin = binWith("pi", `[ "$(pwd -P)" = "${into}" ] && exit 5; exit 9`);
+
+		expect(await asChild(["pi"], `${bin}:/usr/bin:/bin`, into)).toBe(5);
+	});
+
+	it("ends 127, starting nothing, where that folder can't be entered", async () => {
+		const bin = binWith("pi", "exit 0");
+		const gone = join(folder(made, "arrived-in"), "gone");
+
+		expect(await asChild(["pi"], bin, gone), "as its child").toBe(127);
+		expect(
+			await startsInPlace(["pi"], { env: { PATH: bin }, cwd: gone }),
+			"in its place: it is never started in the folder this process runs in",
+		).toBe(127);
 	});
 
 	it("ends 128 and the signal's number where a signal ended it", async () => {

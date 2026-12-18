@@ -61,6 +61,8 @@ interface Goes {
 	log?: string | undefined;
 	warm?: WarmLaid[];
 	presence?: Record<string, unknown> | undefined;
+	/** Why a wake of it here would not come back as itself. */
+	wakeStrays?: string;
 	held?: Awaited<ReturnType<NonNullable<ParkedLanding["node"]>["held"]>>;
 	present?: NodeAnswer;
 	name?: NodeAnswer;
@@ -98,6 +100,10 @@ function landing(goes: Goes = {}) {
 			did.push("warm");
 			return warms.shift() ?? { kind: "laid", carry: true, warms: 2 };
 		},
+		wakeStrays: (log) =>
+			goes.wakeStrays === undefined
+				? undefined
+				: `${goes.wakeStrays}, read of ${log === LOG ? "its log" : log}`,
 		presence: (log) => {
 			did.push(`read presence in ${log === LOG ? "its log" : log}`);
 			return "presence" in goes
@@ -305,6 +311,12 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			{ log: undefined },
 			"log",
 			"wasn't found",
+		],
+		[
+			"a machine where a wake of it would not come back as itself",
+			{ wakeStrays: "its machine keeps no record across a start" },
+			"wake",
+			"A wake of it here would not come back as itself: its machine keeps no record across a start, read of its log.",
 		],
 		[
 			"a machine that names no worker socket",
