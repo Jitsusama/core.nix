@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use super::let_go::{measured, measured_at};
-use super::{apart, killed, linked, marked_twice, moved, text, together};
+use super::{apart, held, hold, killed, linked, marked_twice, moved, sent, text, together};
 use crate::store::Store;
 
 // The file says one mark, some hundred bytes, and each move of it
@@ -261,6 +261,64 @@ fn of_a_file_under_each_name_the_one_written_later_is_read() {
         [Some(2_000); 2],
         "and written an hour before, it is passed over"
     );
+}
+
+// Near the most that may be said of an hour's record: 1,000 of
+// 2,300 were named as not held back when it was written whole, and
+// 500 others are named in their place, so what moved names all
+// 1,500, some fifty-four thousand bytes, within four times the
+// fifteen thousand the record would be written in. A store that
+// starts over what a node killed here left holds back what was last
+// kept. One that finds the line laid after it torn loses that line
+// alone, whether the file was cut short in it, as a writer that
+// died leaves it, or stands at its length with the line unwritten,
+// as a drive that lost power may.
+#[test]
+fn a_record_said_at_its_most_is_read_by_a_store_that_starts_over_it() {
+    let (dir, store, claims) = together();
+    let _link = linked(&store, "tern");
+    let ids = sent(&store, 2_300);
+    hold(&store, &ids[1_000..]);
+    store.write_together().expect("written out");
+    let whole = text(&claims, "tern.held");
+    let kept = [&ids[..1_000], &ids[1_500..]].concat();
+    hold(&store, &kept);
+    store.write_together().expect("written out again");
+    assert_eq!(
+        text(&claims, "tern.held"),
+        whole,
+        "the record lies as it was"
+    );
+    let said = text(&claims, "moved.since").len();
+    assert!(
+        said > 50_000,
+        "with more than fifty thousand bytes said of it: {said}"
+    );
+    marked_twice(&store, &claims);
+    store.write_together().expect("written out a third time");
+    let left = killed(&dir);
+    let started = apart(&left).writing_together();
+    assert_eq!(
+        (held(&started), started.linked_until("tern")),
+        (kept.clone(), Some(2_000)),
+        "a store that starts over what a node killed here left holds back what was last kept"
+    );
+    let file = moved(&left.path().join("claims"));
+    let laid = fs::read(&file).expect("the file is read");
+    let mut unwritten = laid.clone();
+    unwritten[said - 1..].fill(0);
+    for (torn, how) in [
+        (&laid[..laid.len() - 10], "cut short in the line laid last"),
+        (&unwritten[..], "at its length with that line unwritten"),
+    ] {
+        fs::write(&file, torn).expect("the file is torn");
+        let started = apart(&left).writing_together();
+        assert_eq!(
+            (held(&started), started.linked_until("tern")),
+            (kept.clone(), Some(1_000)),
+            "{how}, it loses that line alone"
+        );
+    }
 }
 
 // A node that starts reads the file under one name or the other,
