@@ -16,9 +16,12 @@
 //   talked to and gone to at that session's own address alone (`answer`, `cellOf`), never
 //   by a quest or a pi id it claims: his pick on a row one session worded went, by those,
 //   to another session's look (#9723's round).
-// - Only a page or a pull request on the web is opened here; a file, a diff or a terminal
-//   names something on the session's machine, so its look leads to its session, as a
-//   want's does (LookWants.js's leadsThere). A file that says where a copy of it lies
+// - Only a page or a pull request on the web is opened here, and a page naming a place
+//   of the launcher's own is shown that place inside the launcher, as its session's want
+//   of it is (LookPlaces.js): read as its session alone, it led to its session's window
+//   once its want was gone, or was no row at all (V668RG, 2026-12-18). A file, a diff or
+//   a terminal names something on the session's machine, so its look leads to its
+//   session, as a want's does (LookWants.js's leadsThere). A file that says where a copy of it lies
 //   under its session's own quest's folder here, with the sum of its bytes, has that
 //   copied out and opened (LookCopies.js's whole; Joel, 2026-12-11: "any machine that i
 //   can control from should get a copy of these files"); anything else an entry says is
@@ -28,6 +31,7 @@
 // engine (tests/look-cells.qml).
 .pragma library
 .import "LookCopies.js" as LookCopies
+.import "LookPlaces.js" as LookPlaces
 .import "Looks.js" as Looks
 
 // The most looks read of one presence, as the harness says at most (MOST_LOOKS_SAID).
@@ -107,8 +111,9 @@ function opensHere(kind, target) {
 // look has, nothing its kind opens, or its session goes by no address. One about anything
 // but the web leads to its session: a terminal's look whose cell is that session; but a
 // file naming a copy in shape under its session's quest stays a file, with no words of
-// its own and that copy to open (`whole`). It waits whether or not he opened it, and is
-// known by its session and its id (`said`) together.
+// its own and that copy to open (`whole`), and a page naming a place of the launcher's
+// stays a page of that place (`place`), its link whole as its session gave it. It waits
+// whether or not he opened it, and is known by its session and its id (`said`) together.
 function record(session, given) {
     const address = String(session?.address ?? "");
     const own = typeof given?.id === "string" && PLAIN.test(given.id) ? given.id : "";
@@ -125,13 +130,15 @@ function record(session, given) {
     const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
     const raised = Number.isInteger(given.raised) && given.raised > 0 ? given.raised : null;
     const shown = whole === null ? "terminal" : given.kind;
+    const kind = web ? LookCopies.kindAt(given.kind, target) : shown;
+    const place = given.kind === "page" ? LookPlaces.placeOf(given.target) : null;
     const one = {
         v: 1,
         id: `${KNOWN}${address}:${own}`,
         said: own,
         title,
-        kind: web ? LookCopies.kindAt(given.kind, target) : shown,
-        target: web ? target : address,
+        kind: place === null ? kind : "page",
+        target: web || place !== null ? target : address,
         state: "waiting",
         at: new Date(at).toISOString(),
         asks: given.asks !== false,
@@ -145,6 +152,9 @@ function record(session, given) {
         quest: Looks.questOf(session)
     };
     one.why = one.happened;
+    if (place !== null) {
+        one.place = place;
+    }
     if (given.words === true) {
         one.wants = { words: true };
     }

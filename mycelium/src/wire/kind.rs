@@ -113,16 +113,9 @@ impl<'de> Deserialize<'de> for KindOfWork {
     /// what it holds, said back in part, and any other value by
     /// what it is, `null` among them ([`Self::said`]).
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let other = match crate::heard::word(said)? {
-            serde_json::Value::String(said) => {
-                return said.parse().map_err(serde::de::Error::custom);
-            }
-            serde_json::Value::Null => "null",
-            serde_json::Value::Bool(_) => "a boolean",
-            serde_json::Value::Number(_) => "a number",
-            serde_json::Value::Array(_) => "a list",
-            serde_json::Value::Object(_) => "an object",
-        };
-        Err(serde::de::Error::custom(refused(other)))
+        match crate::heard::string_or_shape(said)? {
+            Ok(said) => said.parse().map_err(serde::de::Error::custom),
+            Err(other) => Err(serde::de::Error::custom(refused(other))),
+        }
     }
 }

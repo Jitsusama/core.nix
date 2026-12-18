@@ -39,6 +39,11 @@ reached are a place's, told in its machines' config.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.
+- **`strict-fence.ts`**: the fence a pi a spawn starts begins in on
+  a room: what the room declares of its strict fence read before
+  anything is shared, the fence its node says the hold began in read
+  after, a hold that began in any other ended, and the words of each
+  refusal, the room first and then the cause.
 - **`lane-capture.ts`**: the capture of what is only in a lane's
   folder, read back before it counts: the files outside its `.tmp`
   and, of each repository to six levels, its uncommitted changes as a
