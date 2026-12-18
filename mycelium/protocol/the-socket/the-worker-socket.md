@@ -131,7 +131,14 @@ listed, and its own session presenting again takes it over. A
 presence that says no end goes as before, and so does the end of a
 session whose done file says it left for a carry within the last
 fifteen minutes, or that this node's record of carries says was
-carried from here, since the machine it went to speaks for it. A
+carried from here, since the machine it went to speaks for it.
+Each is read of the hold the session ran in, by when that hold
+began, which the node reads as the session presents there: a done
+file written, or a carry ordered, before that hold began is one
+the session came back from, so the end of a session back from a
+carry stands its minute as any other does. Where the node read no
+beginning of that hold, each counts whenever it was written or
+ordered. A
 node that ends inside the minute takes the presence with it. A
 presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
@@ -170,7 +177,8 @@ that end before anything is started where it goes. So no end is
 held of a session whose done file, in this machine's handover of
 the quest that end names, or where it names none the presence
 kept before it, says it left within the last fifteen minutes,
-the wait a carry gives its sessions to carry and to end. No done
+the wait a carry gives its sessions to carry and to end, and
+since the hold it says that end in began. No done
 file is read where the node keeps no scratch for quests, or the
 quest or the session is named by other than letters, digits, `-`
 and `_`. The log says an end held, `a worker's presence of

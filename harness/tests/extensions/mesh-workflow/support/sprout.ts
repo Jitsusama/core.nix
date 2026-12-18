@@ -43,6 +43,16 @@ export const SPROUTED = JSON.stringify({
 	Ok: { Sprouted: { held: "221afaaf", machine: "skiff" } },
 });
 
+/** A worker's start that began. */
+export const BEGAN: Ran = { code: 0, stdout: SPROUTED, stderr: "" };
+
+/** A node's refusal `why`, as `mycelium sprout -o json` prints one it was answered. */
+export const refusing = (why: string): Ran => ({
+	code: 0,
+	stdout: `${JSON.stringify({ Err: why })}\n`,
+	stderr: "",
+});
+
 /** A worker's seat, which names each start it asks as `name`. */
 export const seat = (name = "sprout-17-4bca") => ({
 	worker: true,

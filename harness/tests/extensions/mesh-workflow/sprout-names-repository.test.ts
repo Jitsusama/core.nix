@@ -13,11 +13,11 @@
 
 import { describe, expect, it } from "vitest";
 import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
-import type { Ran } from "../../../lib/mesh/sprout.ts";
 import { startSession } from "./support/mesh.ts";
 import {
 	AT_ITS_NODE,
 	answering,
+	refusing,
 	SPROUTED,
 	STARTED,
 	said,
@@ -25,13 +25,6 @@ import {
 } from "./support/sprout.ts";
 
 const REPOSITORY = "github:owner/skiff";
-
-/** A node's refusal `why`, as mycelium writes one it was answered. */
-const refusing = (why: string): Ran => ({
-	code: 0,
-	stdout: `${JSON.stringify({ Err: why })}\n`,
-	stderr: "",
-});
 
 /** What the tool says of naming a repository, in a refused folder's place. */
 const NAME_ITS_REPOSITORY =
