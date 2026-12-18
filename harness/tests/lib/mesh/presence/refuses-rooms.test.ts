@@ -18,6 +18,7 @@ import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { keepSeatSessions } from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
+import { holdAddedTree } from "../../../../lib/internal/quest/workspace/added-tree.ts";
 import { whenRefreshed } from "../../../../lib/internal/work-records.ts";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
@@ -27,6 +28,7 @@ import {
 	refusesRoomsSaid,
 	roomsRefusedOf,
 } from "../../../../lib/mesh/presence-rooms.ts";
+import { linkedTree } from "../../internal/carry/support/along.ts";
 
 let root: string;
 
@@ -48,10 +50,15 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** The home a session would leave, and the broker's trees in it. */
+/** The home a session would leave, a cloud room's, the broker's trees in it, and the records of the trees hyphae added there. */
 function leaving() {
 	const home = join(root, "home");
-	return { home, trees: join(home, "state", "trees") };
+	return {
+		home,
+		trees: join(home, "state", "trees"),
+		added: join(root, "added"),
+		room: true,
+	};
 }
 
 /** A folder at `parts` under home, as a tree lies there. */
@@ -245,6 +252,38 @@ describe("what a peer's presence says of rooms", () => {
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBeUndefined();
+		peer.dispose();
+	});
+
+	// Its carry names such a tree in the work tool's trees, which every
+	// room takes, so a mover needn't pass its session over.
+	it("is nothing of a tree its hypha added in a checkout's hidden folder, which its carry names where every room takes one", async () => {
+		const tree = linkedTree(treeAt("src", "app", ".worktrees", "added"));
+		holdAddedTree(tree, other, leaving().added);
+		onQuest([tree]);
+		const { presences, peer } = await peerHavingRead();
+
+		expect(presences.of(session)?.refusesRooms).toBeUndefined();
+		peer.dispose();
+	});
+
+	it("is nothing of a tree in a checkout's hidden folder under its hypha's own name, though no record of its adding names it", async () => {
+		onQuest([
+			linkedTree(treeAt("src", "app", ".worktrees", QUEST.toLowerCase())),
+		]);
+		const { presences, peer } = await peerHavingRead();
+
+		expect(presences.of(session)?.refusesRooms).toBeUndefined();
+		peer.dispose();
+	});
+
+	it("names a tree in a checkout's hidden folder that no record of its adding names, which its carry leaves", async () => {
+		onQuest([linkedTree(treeAt("src", "app", ".worktrees", "older"))]);
+		const { presences, peer } = await peerHavingRead();
+
+		expect(presences.of(session)?.refusesRooms).toBe(
+			"its hypha holds ~/src/app/.worktrees/older, which no room takes, and a carry takes its hypha's trees too",
+		);
 		peer.dispose();
 	});
 

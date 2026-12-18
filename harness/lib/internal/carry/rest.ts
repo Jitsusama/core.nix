@@ -45,7 +45,8 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { readKept } from "../session/kept-wants.ts";
-import { snapshotsAmong } from "../work-records.ts";
+import { cutTreeDir, snapshotsAmong } from "../work-records.ts";
+import { alongPlace, placeIn } from "./along-placed.ts";
 import { carryAway, carryQuestTrees, type TreeCarried } from "./carry-away.ts";
 import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
@@ -104,6 +105,8 @@ export interface CarryingRest {
 	readonly into: string;
 	readonly home: string;
 	readonly here: QuestHere;
+	/** The folder the work tool cuts trees in here; its own unless a test names one. */
+	readonly trees?: string;
 	/**
 	 * The cloud room this machine is, where each tree's git runs with
 	 * the tree's own settings put aside (room-git.ts); none elsewhere.
@@ -161,6 +164,17 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 			.flatMap((name) => readHandover(doneFileOf(into, name))?.trees ?? [])
 			.map((tree) => folderNamed(tree.path, home)),
 	);
+	// A listed tree a session's carry named at a place of its own went
+	// there (along-placed.ts): carried again under the quest, named
+	// where it stands, it would be refused wherever it arrives.
+	const cut = placeIn({ home, trees: carrying.trees ?? cutTreeDir() });
+	if (cut !== undefined) {
+		for (const tree of here.trees) {
+			const folder = folderNamed(tree, home);
+			const place = alongPlace(folder, here.quest, cut);
+			if (handled.has(folderNamed(place, home))) handled.add(folder);
+		}
+	}
 	const files: string[] = [];
 	const refused: string[] = [];
 	// Each tree is said once, and tried once, whatever became of it: but
