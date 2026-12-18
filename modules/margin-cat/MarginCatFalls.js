@@ -193,6 +193,8 @@ function rides(way, cols, at) {
     const before = at.before?.length && at.spring && way.legs.length === 0
         ? parted(at.before, at) : [];
     const held = before.length > 0 ? holding(way, before, at) : null;
+    console.warn(`PROBE rides ${JSON.stringify({ x: way.x, y: way.y, legs: way.legs.length,
+        spring: Boolean(at.spring), given: at.before ?? null, before, held, cols })}`);
     if (held === null || held.c < 0) {
         return;
     }
@@ -207,6 +209,7 @@ function rides(way, cols, at) {
     const holds = wanted => one => one.rows.some(row => wanted.includes(row.id));
     const column = cols.find(holds(own === undefined ? [] : [own])) ?? cols.find(holds(ids));
     if (!column) {
+        console.warn("PROBE rides: no column holds its row");
         return;
     }
     let to = null;
@@ -246,6 +249,8 @@ function rides(way, cols, at) {
             room = column.rows.indexOf(row) > 0 || (row.row ?? 1) > 1 ? 0 : room;
         }
     }
+    console.warn(`PROBE rides to ${JSON.stringify({ to, inside: to === null ? null
+        : within(to, cols, at) !== null, on: to === null ? null : Routes.onScreen(to.x, at) })}`);
     if (to === null || Math.hypot(to.x - way.x, to.y - way.y) < 0.01
         || within(to, cols, at) !== null || !Routes.onScreen(to.x, at)) {
         return;

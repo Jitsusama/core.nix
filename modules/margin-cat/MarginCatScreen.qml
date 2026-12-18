@@ -426,6 +426,11 @@ PanelWindow {
     // seat neither sets a walk off again nor restarts its rest.
     function follow(): void {
         const saw = Tiles.before(seen, seenOn, standsOn(), present?.height);
+        console.warn(`PROBE follow ${JSON.stringify({ tick: Date.now() % 100000, saw,
+            seen, now: tilesOf(space?.id), there, wanted, sat, goingTo, place,
+            going: going === null ? null : going.kind ?? "walk", beat: stepped?.beat ?? null,
+            goingToAt: going?.to ?? null, moving: moving !== null, holding, roams,
+            resting: resting.running, travels, wantsAs })}`);
         seen = tilesOf(space?.id);
         if (Tiles.holds(seen, standsOn(), present?.height))
             seenOn = seen;
@@ -1159,6 +1164,9 @@ PanelWindow {
             ahead: MarginCat.behind(frameMs, "resize"),
             frame: frameMs
         }, setOff));
+        console.warn(`PROBE walkTo ${JSON.stringify({ tick: Date.now() % 100000, hurried,
+            from, to, saw, before: heard.before, closed: heard.closed, on: heard.on, tiles,
+            setOff, beats: plan === null ? null : plan.beats.map(beat => beat.name) })}`);
         goingTo = wanted;
         under = column;
         if (!fallsYet())
@@ -2183,6 +2191,9 @@ PanelWindow {
             if (kind !== undefined && !puppyFades.running)
                 window.puppyAt = Puppy.frame(window.going, t);
             if (now.done) {
+                console.warn(`PROBE done ${JSON.stringify({ tick: Date.now() % 100000,
+                    x: now.x, y: now.y, goingTo: window.goingTo, wanted: window.wanted,
+                    there: window.there })}`);
                 // A click's play leaves its yarn lying where it ends.
                 if (window.yarnAt !== null && !yarnFades.running)
                     window.yarnKept = true;
