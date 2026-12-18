@@ -14,16 +14,25 @@
 //! under another id: the ask raised again is kept as a record of its
 //! own, and the one before leaves as answered and taken
 //! (`Stood::said_beside`). What lingered was the mark that an answer
-//! of his reached no session (`lost_at`), lost with a daemon or let
-//! go: the ask raised again is found by what it says (its `sum`), as
-//! one a session moved or started again raises anew is, and the mark
-//! went with it. So the ask said that his answer was lost before its
-//! session got it, or could not be given, while its session had taken
-//! a word of his, replied and asked again, which reads as the system
-//! losing his answer twice. A yes of his is asked for once (his
-//! words, 2026-12-18): the mark ends there, and the ask says only
-//! that it is asked again, which the shell reads from the record's
-//! own fields (Y2YBTS's ruling, that day).
+//! of his went with the daemon that held it (`lost_at`, with no
+//! why): the ask raised again is found by what it says (its `sum`),
+//! as one a session moved or started again raises anew is, and the
+//! mark went with it. So the ask said that his answer was lost before
+//! its session got it, which no daemon started since can know, while
+//! its session had taken a word of his, replied and asked again,
+//! which reads as the system losing his answer twice. A yes of his is
+//! asked for once (his words, 2026-12-18): the mark ends there, and
+//! the ask says only that it is asked again, which the shell reads
+//! from the record's own fields (Y2YBTS's ruling, that day).
+//!
+//! An answer let go, never given, is another matter: the daemon let
+//! it go itself and says why (`lost_why`, `let_go.rs`), so that it
+//! reached no session is true of it whatever its session did after,
+//! and where he gave it in words the ask bears them back
+//! (`let_words.rs`). That mark, its why and his words stand on the ask
+//! raised again, as they did: no let-go of an answer of his is
+//! silent, and his own words are dropped for nothing (MJ1XJC's read
+//! of this file, 2026-12-18, on VV0WMB's word of the day before).
 //!
 //! It ends by fields alone: the record made is a question or a block
 //! under another id than the one kept, saying the same, whose
@@ -64,18 +73,18 @@ fn raised_past(kept: &Value, made: &Value) -> bool {
 }
 
 impl Stood {
-    /// Takes off the mark that his answer reached no session where
-    /// `made` is this ask raised again after a word of his ended it
-    /// (`raised_past`), and gives the journal's line of it. None
-    /// where it bears no such mark, or an answer of his is kept for
-    /// it still.
+    /// Takes off the mark that his answer went with the daemon that
+    /// held it where `made` is this ask raised again after a word of
+    /// his ended it (`raised_past`), and gives the journal's line of
+    /// it. None where it bears no such mark, where the mark is of an
+    /// answer let go, never given, which says why and stands, or
+    /// where an answer of his is kept for it still.
     fn asked_past(&mut self, made: &Value) -> Option<String> {
-        if self.answer.is_some() || self.lost_at.is_none() || !raised_past(&self.record, made) {
+        let with_a_daemon = self.lost_at.is_some() && self.lost_why.is_none();
+        if self.answer.is_some() || !with_a_daemon || !raised_past(&self.record, made) {
             return None;
         }
         self.lost_at = None;
-        self.lost_why = None;
-        self.lost_words = None;
         Some(format!(
             "agents: the answer kept for {} is no longer marked as having reached no \
              session, since its session asks again at {}, after a word of his ended what \
@@ -109,7 +118,11 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::tests::{AT, NOON, asks, served, started_again, words};
-    use super::super::{Gave, Heard, Kept};
+    use super::super::{Gave, Heard, Kept, let_go};
+
+    /// A case of a mark that stands: what it is, the ask kept bearing
+    /// the mark, and the record its session then says.
+    type Case = (&'static str, fn() -> Kept, Value);
 
     /// When SKIFF asks again, and again after that.
     const AGAIN: &str = "2026-12-15T12:05:00.000Z";
@@ -226,7 +239,7 @@ mod tests {
         let later = raised(THIRD, AGAIN);
         let question = || lost(AT, "stands");
         let approval = || lost_of(gate(asks("SKIFF", AT, "aa")), "stands");
-        let cases: [(&str, fn() -> Kept, Value); 4] = [
+        let cases: [Case; 4] = [
             ("one raised anew by a session that moved", question, moved),
             ("one said in place under its id", question, in_place),
             ("one that first stood after it began", question, later),
@@ -263,6 +276,50 @@ mod tests {
             (vec![other], false),
             "an ask raised again saying otherwise bore the mark, or a line said one was \
              taken off: {lines:?}"
+        );
+    }
+
+    /// An answer let go, never given, reached no session whatever its
+    /// session did after, and the daemon knows it: the ask raised
+    /// again after another word of his says so still, when he gave
+    /// it and why it could not be given, and bears his own words of
+    /// it, which are dropped for nothing (VV0WMB, 2026-12-17). No
+    /// line says a mark was taken off.
+    #[test]
+    fn an_answer_let_go_never_given_stands_with_his_words_on_the_ask_raised_again() {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(kept.answered("SKIFF", &answer, NOON + 2), "no words kept");
+        // Its session says otherwise under the same id, which lets his
+        // answer go as given to what changed.
+        let other = asks("SKIFF", AT, "bb");
+        let _ = kept.heard(std::slice::from_ref(&other), |_| Heard::Unheard, NOON + 3);
+
+        let mut again = raised(AGAIN, AT);
+        again["sum"] = json!("bb");
+        let lines = kept.heard(std::slice::from_ref(&again), |_| Heard::Without, NOON + 9);
+        let stood = kept.standing(vec![again]);
+        let said = |field: &str| stood.first().map(|one| one[field].clone());
+        assert_eq!(
+            (
+                stood.len(),
+                said("answeredAt"),
+                said("answerRefused"),
+                said("answerWords"),
+                lines.iter().any(|line| line.contains("marked"))
+            ),
+            (
+                1,
+                Some(json!(NOON + 2)),
+                Some(json!(let_go::REWORDED)),
+                Some(json!("the blue key")),
+                false
+            ),
+            "an answer let go, never given, as (the asks standing, when the ask raised \
+             again says he answered, why it could not be given, his words, whether a \
+             line said a mark was taken off): {lines:?}"
         );
     }
 

@@ -64,11 +64,12 @@
 //! why (`let_go.rs`), and where he gave it in words the ask bears
 //! them back, from memory alone (`let_words.rs`). A mark laid there
 //! by another hand makes a row say he answered before, and grants
-//! nothing. The mark ends where its session raises the ask again
-//! after a word of his ended it (`again.rs`). The page an answer in
-//! his words was pressed on is held with it, in memory and in what
-//! the manager is handed, so the answer is handed as a page's past a
-//! start too (`by_page.rs`).
+//! nothing. The mark of an answer that went with a daemon ends
+//! where its session raises the ask again after a word of his ended
+//! it (`again.rs`); that of one let go stands there, with its why
+//! and his words. The page an answer in his words was pressed on is
+//! held with it, in memory and in what the manager is handed, so the
+//! answer is handed as a page's past a start too (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -1270,10 +1271,10 @@ impl Kept {
     /// address is in the node's hands at a time, the first's before
     /// any beside it: the next goes at the next making of the rows,
     /// which wakes for none. Before any of it, a mark that his answer
-    /// reached no session is taken off the ask the record is the
-    /// raising again of, after a word of his ended it (again.rs), so
-    /// it goes with no ask from there. Gives the journal's lines of
-    /// each answer let go and each mark taken off.
+    /// went with the daemon that held it is taken off the ask the
+    /// record is the raising again of, after a word of his ended it
+    /// (again.rs), so it goes with no ask from there. Gives the
+    /// journal's lines of each answer let go and each mark taken off.
     fn asked(&mut self, record: &Value, now_ms: i64) -> Vec<String> {
         let (address, id) = (address(record), id(record));
         let mut lines = self.asked_again(record);

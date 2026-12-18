@@ -9364,7 +9364,9 @@ ShellRoot {
     // answer to this one: its row never says answered and waiting for its session. One
     // that says no first standing says today's words, as an approval that says one does,
     // its session cut off with no word of his; one he has written to since says nothing
-    // of being asked again.
+    // of being asked again. One bearing the daemon's mark of an answer of his that could
+    // not be given says that first and then that it is asked again, of no answer: that
+    // answer reached nobody, so the word that ended the ask before was another of his.
     function askRaisedAgainSaysSo(forYou) {
         const stood = Sessions.wanting;
         const pile = now.letters;
@@ -9428,6 +9430,20 @@ ShellRoot {
             + "say nothing of being asked again",
             [gate, written.startsWith("asked again"), changed.startsWith("asked again")],
             [[1, 1, 1, "needs your answer \u00b7 1 choice"], false, false]);
+        // An answer of his the daemon let go, never given, reached no session whatever
+        // its session did after: the ask raised again says that first, as the daemon
+        // marks it, then that it is asked again and when, and nowhere that it is asked
+        // after his answer or that his answer reached its session (MJ1XJC's read and
+        // DM2UB0's ruling, 2026-12-18).
+        served({ firstSince: first, answeredAt: Date.parse("2026-11-12T07:10:00.000Z"),
+            answerRefused: "its session ended", answerRefusedBy: "ended" });
+        same("one raised again that bears the daemon's mark of an answer of his that could "
+            + "not be given says that at its side and then that it is asked again, its "
+            + "drawer and its letter saying when, of no answer",
+            [says(), (row()?.drawer().facts ?? []).map(one => [one.label, one.value])
+                .filter(one => one[0] === "Asked Again"), letter()],
+            [[1, 1, 1, "your answer could not be given: its session ended \u00b7 asked again "
+                + clock], [["Asked Again", clock]], [`It asks again, ${clock}.`]]);
         // One that serves no answers is answered in its window, and says so after it; one
         // ended blocked only waits, and says that it is asked again in place of nothing.
         agents.wants = { WANTJ: { wants: "question", since, firstSince: first } };

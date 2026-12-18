@@ -4123,7 +4123,8 @@ Provider {
     // a pick another machine's node turned back, which ends on where he answers instead.
     // `raised` is what it says of being raised again after a word of his ended the ask
     // before (askedAgainSaid): at its side in place of what it takes, where nothing else
-    // is said there of an answer of his, and in its drawer.
+    // is said there of an answer of his, after what is said there of an answer that
+    // reached no session, and in its drawer.
     function answerRow(made, madeFrom, asked, resting, answers, beside, before, put, far,
         raised) {
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
@@ -4232,7 +4233,7 @@ Provider {
             // One he has answered, the node having put it, says so and that its session
             // is yet to take it, in place of how many answers it has (askAnswered).
             side: put ? said.answeredWaiting ?? ""
-                : before.side || before.changed.side || raised.side
+                : raised.after(before.side) || before.changed.side || raised.side
                 || (count === 0 ? said.answerOwn ?? ""
                 : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
@@ -4500,12 +4501,20 @@ Provider {
     // the side of one answered in its window alone (`there`) and `whole` in its drawer,
     // the moment it was raised again said as For You says every moment. Each is "" where
     // the want is no such ask, as nearly every want is.
+    //
+    // One that bears the daemon's mark of an answer of his that reached no session
+    // (gaveBefore) was never raised after that answer, which nobody got: `side` and
+    // `there` are "" for it, `after` gives what its row says of that answer followed by
+    // that it is asked again and when, and `whole` is that moment alone (DM2UB0's
+    // ruling, 2026-12-18). For any other, `after` gives what it was given.
     function askedAgainSaid(record) {
         const said = Words.of("on:waiting").said ?? {};
         const clock = forYouSaid(Date.now()).clock;
         return { side: AskedAgain.said(record, said.askedAgain, clock),
             there: AskedAgain.said(record, said.askedAgainThere, clock),
-            whole: AskedAgain.said(record, said.askedAgainWhole, clock) };
+            whole: AskedAgain.said(record, said.askedAgainWhole, clock)
+                || AskedAgain.when(record, clock),
+            after: led => AskedAgain.after(record, said.askedAgainUngiven, clock, led) };
     }
     // The row that sends his words of an answer let go again as they are, first
     // inside the ask they were given to (answerRow's and unheardRow's), under `key`,

@@ -6,7 +6,8 @@
   back where the session took nothing of that or, a hold after it took it, asks the same
   still, saying then what he answered and when on a line it never cuts, or, where it
   says none, that its session asks again after his answer and when for a question or a
-  block its want says first stood earlier and he hasn't written to since, and done with
+  block its want says first stood earlier and he hasn't written to since, of no answer
+  where its want bears the mark of one that reached no session, and done with
   while its want says he has written to it, and steps to
   the one beside without wrapping; opens as a letter only what a session asks, a thing to do, a
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an

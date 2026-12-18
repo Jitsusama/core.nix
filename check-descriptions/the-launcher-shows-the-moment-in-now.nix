@@ -233,5 +233,8 @@
   so and when at its side, in its drawer and on its letter, counted and in the pile as
   any ask and never answered by what was kept for the one before, one answered in its
   window alone saying that after it, while an approval that says when it first stood,
-  one he has written to and one that changed after his word say nothing of it
+  one he has written to and one that changed after his word say nothing of it, and one
+  the daemon marks as bearing an answer of his that could not be given says that first
+  and then that it is asked again, its drawer and letter saying when and nothing of an
+  answer of his having reached its session
 ''
