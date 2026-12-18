@@ -2,6 +2,7 @@
 //! where its asker has another start to ask.
 
 use super::Asks;
+use crate::link::asks::older;
 
 impl Asks {
     /// Whether `refused` is what an arrival that lands parked was
@@ -15,9 +16,7 @@ impl Asks {
     /// cell's ask is told after it what its asker does.
     #[must_use]
     pub fn too_old_to_land_parked(refused: &str) -> bool {
-        // The reading comes with the link's own word for it.
-        let _ = refused;
-        false
+        older::too_old_to_land_parked(refused)
     }
 }
 

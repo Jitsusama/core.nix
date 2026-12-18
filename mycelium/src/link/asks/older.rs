@@ -235,6 +235,15 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))
 }
 
+/// Whether `refused` is what the asker of an arrival that lands
+/// parked hears of an end that never said it lands one
+/// ([`LANDS_NONE_PARKED`], as [`too_old_for`] says it): read by
+/// what it holds and not by its end, since a cell's ask is told
+/// after it what its asker does ([`refusal`]).
+pub(in crate::link) fn too_old_to_land_parked(refused: &str) -> bool {
+    refused.contains(&format!("'s mycelium is too old to {LANDS_NONE_PARKED}"))
+}
+
 /// Whether `asked` says a cell made it, by a word a node proved or
 /// counted: a start or a reopening its node counted as a cell's; an
 /// end of a hold by a session or by its starter; a session's entries
