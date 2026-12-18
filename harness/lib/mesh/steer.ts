@@ -78,10 +78,7 @@ import { isAutomatedText } from "../internal/automated.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
 import { type FromAway, givenFrom } from "../internal/session/given.ts";
 import { isMoveTarget } from "../internal/session/move.ts";
-import {
-	isRaising,
-	NO_RAISING,
-} from "../internal/session/wants.ts";
+import { isRaising, NO_RAISING } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { saysRegrown } from "./regrown-word.ts";
 import { type KeptAnswer, keptIn } from "./steer-kept.ts";
