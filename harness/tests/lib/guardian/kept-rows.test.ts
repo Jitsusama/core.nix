@@ -12,12 +12,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	dropKeptRowsOf,
 	type KeptRow,
+	keptElsewhere,
 	keptRowOf,
 	readKeptRows,
+	readKeptUnanswered,
 	sweepKeptRows,
 	takeKeptRows,
 	touchKeptRows,
 	writeKeptRows,
+	writeKeptUnanswered,
 } from "../../../lib/guardian/kept-rows.ts";
 
 const NOON = 1_800_000_000_000;
@@ -247,6 +250,137 @@ describe("an act done by another road than its session", () => {
 
 	it("does nothing where no session kept a row", () => {
 		expect(() => dropKeptRowsOf([CLOSE.key], join(dir, "none"))).not.toThrow();
+	});
+});
+
+describe("what a panel left unanswered began, kept beside a session's rows", () => {
+	const BEGAN = new Date(NOON - HOUR).toISOString();
+	const MARKED = { since: NOON, began: BEGAN };
+
+	/** What the file of the session `id` names holds, as it lies. */
+	const lying = (id: string): unknown =>
+		JSON.parse(fs.readFileSync(join(dir, `${id}.json`), "utf8"));
+
+	it("is read as it was written, with that its mark came down where it did", () => {
+		writeKeptUnanswered("s-1", MARKED, dir);
+		writeKeptUnanswered("s-2", { ...MARKED, lowered: true }, dir);
+
+		expect(readKeptUnanswered("s-1", dir)).toEqual(MARKED);
+		expect(readKeptUnanswered("s-2", dir)).toEqual({
+			...MARKED,
+			lowered: true,
+		});
+	});
+
+	it("lies beside an array of rows, empty where none stands, as an older harness reads a file", () => {
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		expect(lying("s-1")).toEqual({ rows: [], unanswered: MARKED });
+	});
+
+	it("is kept through a write of the rows, and leaves the rows as they lie", () => {
+		writeKeptRows("s-1", [CLOSE], dir);
+		writeKeptUnanswered("s-1", MARKED, dir);
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+
+		expect(readKeptUnanswered("s-1", dir)).toEqual(MARKED);
+		expect(readKeptRows("s-1", dir)).toEqual([CLOSE, MERGE]);
+	});
+
+	it("keeps the file while it stands with no row, which goes once neither does", () => {
+		writeKeptRows("s-1", [CLOSE], dir);
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		writeKeptRows("s-1", [], dir);
+		const kept = fs.existsSync(join(dir, "s-1.json"));
+		writeKeptUnanswered("s-1", undefined, dir);
+
+		expect(kept, "with it standing").toBe(true);
+		expect(fs.existsSync(join(dir, "s-1.json")), "with neither").toBe(false);
+	});
+
+	it("goes alone where rows stand, which are left", () => {
+		writeKeptRows("s-1", [CLOSE], dir);
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		writeKeptUnanswered("s-1", undefined, dir);
+
+		expect(lying("s-1")).toEqual({ rows: [CLOSE] });
+	});
+
+	it.each([
+		["no time", { since: "noon" }],
+		["a time that is no date", { since: 9e15 }],
+		["no object", true],
+	])("says none where the file says %s", (_, unanswered) => {
+		lies("s-1", JSON.stringify({ rows: [], unanswered }));
+
+		expect(readKeptUnanswered("s-1", dir)).toBeUndefined();
+	});
+
+	it("says no start for its mark where the one written is no time", () => {
+		lies(
+			"s-1",
+			JSON.stringify({ rows: [], unanswered: { since: NOON, began: "then" } }),
+		);
+
+		expect(readKeptUnanswered("s-1", dir)).toEqual({ since: NOON });
+	});
+
+	// A park refused for a mark, or an act held back for one, would be a
+	// new wrong: every reader of the folder reads rows alone.
+	it("with no row is a session holding no row, to every reader of the folder", () => {
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		expect(readKeptRows("s-1", dir)).toEqual([]);
+		expect(keptRowOf(CLOSE.key, dir)).toBeUndefined();
+		expect(keptElsewhere([CLOSE.key], "s-2", dir)).toBeUndefined();
+		dropKeptRowsOf([CLOSE.key], dir);
+		expect(readKeptUnanswered("s-1", dir), "an act done drops none").toEqual(
+			MARKED,
+		);
+	});
+
+	it("goes with its file by the same age as any, at a sweep", () => {
+		writeKeptUnanswered("old", MARKED, dir);
+		fs.utimesSync(
+			join(dir, "old.json"),
+			NOON / 1000 - 86_400,
+			NOON / 1000 - 86_400,
+		);
+
+		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
+
+		expect(readKeptUnanswered("old", dir)).toBeUndefined();
+	});
+
+	it("goes with the rows to the session that carries on, so a log that rolls keeps its mark", () => {
+		writeKeptRows("s-1", [CLOSE], dir);
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+
+		expect(lying("s-2")).toEqual({ rows: [CLOSE], unanswered: MARKED });
+		expect(fs.existsSync(join(dir, "s-1.json"))).toBe(false);
+	});
+
+	it("goes alone to the session that carries on, where no row stood", () => {
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+
+		expect(readKeptUnanswered("s-2", dir)).toEqual(MARKED);
+		expect(fs.existsSync(join(dir, "s-1.json"))).toBe(false);
+	});
+
+	it("stands under the one the session that carries on keeps of its own", () => {
+		const own = { since: NOON + HOUR };
+		writeKeptUnanswered("s-1", MARKED, dir);
+		writeKeptUnanswered("s-2", own, dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+
+		expect(readKeptUnanswered("s-2", dir)).toEqual(own);
 	});
 });
 

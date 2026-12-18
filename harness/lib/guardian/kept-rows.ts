@@ -26,6 +26,14 @@
  * one. pi's state is read-only to a fenced command
  * (lib/internal/fence/fence-read-only.ts), so what lies here was
  * written by a pi and by no command a session ran.
+ *
+ * The file keeps one thing more, beside its rows: what a panel left
+ * unanswered began in the session ({@link KeptUnanswered},
+ * unanswered.ts). On 18 December a session whose panel had gone
+ * unanswered was started on a new install, came back knowing nothing
+ * of it, and its mark left the person's list with no act of theirs.
+ * A write of the rows keeps it, and the file goes once it holds
+ * neither.
  */
 
 import { readdirSync, readFileSync, rmSync, utimesSync } from "node:fs";
@@ -89,6 +97,16 @@ export interface KeptRow {
 	readonly began?: string;
 }
 
+/** What a panel left unanswered began in a session, as its file holds it. */
+export interface KeptUnanswered {
+	/** When the panel went unanswered, in ms: nobody is taken to be here since. */
+	readonly since: number;
+	/** The start its mark was said under, as an ISO time, where one was said. */
+	readonly began?: string;
+	/** Set where a run's end brought the mark down, and `since` stays. */
+	readonly lowered?: true;
+}
+
 /** Where sessions' kept rows are, one file a session. */
 export function keptRowsDir(): string {
 	return stateDir("held-rows");
@@ -146,6 +164,22 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	};
 }
 
+/** What `session`'s file holds, or nothing where it has none that reads. */
+function heldIn(
+	dir: string,
+	session: string,
+): Record<string, unknown> | undefined {
+	try {
+		const read: unknown = JSON.parse(
+			readFileSync(fileOf(dir, session), "utf8"),
+		);
+		return isRecord(read) ? read : undefined;
+	} catch {
+		// No file, or one cut short: nothing is known to stand.
+		return undefined;
+	}
+}
+
 /**
  * The rows `session`'s file holds, one an act, the last said of it:
  * none where it has no file, or one nothing can be read from, since
@@ -153,14 +187,8 @@ function rowFrom(data: unknown): KeptRow | undefined {
  * next tried.
  */
 export function readKeptRows(session: string, dir = keptRowsDir()): KeptRow[] {
-	let read: unknown;
-	try {
-		read = JSON.parse(readFileSync(fileOf(dir, session), "utf8"));
-	} catch {
-		// No file, or one cut short: nothing is known to stand.
-		return [];
-	}
-	if (!isRecord(read) || !Array.isArray(read.rows)) return [];
+	const read = heldIn(dir, session);
+	if (!Array.isArray(read?.rows)) return [];
 	const rows = new Map<string, KeptRow>();
 	for (const one of read.rows) {
 		const row = rowFrom(one);
@@ -169,24 +197,87 @@ export function readKeptRows(session: string, dir = keptRowsDir()): KeptRow[] {
 	return [...rows.values()];
 }
 
+/** What a file's entry says a panel left unanswered began, or nothing. */
+function unansweredFrom(data: unknown): KeptUnanswered | undefined {
+	if (!isRecord(data)) return undefined;
+	const { since } = data;
+	// A time that is no date says nothing of when nobody was here.
+	if (typeof since !== "number" || !Number.isSafeInteger(since)) {
+		return undefined;
+	}
+	if (Math.abs(since) > LAST_DATE) return undefined;
+	const began = text(data.began);
+	return {
+		since,
+		// One that is no time is left out: the mark is then not said again.
+		...(began !== undefined && Number.isFinite(Date.parse(began))
+			? { began }
+			: {}),
+		...(data.lowered === true ? { lowered: true as const } : {}),
+	};
+}
+
+/**
+ * What `session`'s file says a panel left unanswered began there:
+ * nothing where it has no file, says none or says one that can't be
+ * read, since a session that knows of none asks its next call.
+ */
+export function readKeptUnanswered(
+	session: string,
+	dir = keptRowsDir(),
+): KeptUnanswered | undefined {
+	return unansweredFrom(heldIn(dir, session)?.unanswered);
+}
+
+/**
+ * Write `session`'s file as holding `rows` and `unanswered`, for its
+ * owner alone to read, or take it away where it would hold neither.
+ */
+function writeHeld(
+	dir: string,
+	session: string,
+	rows: readonly unknown[],
+	unanswered: KeptUnanswered | undefined,
+): void {
+	const file = fileOf(dir, session);
+	const held = { rows, ...(unanswered === undefined ? {} : { unanswered }) };
+	try {
+		if (rows.length === 0 && unanswered === undefined) {
+			rmSync(file, { force: true });
+		} else writeWhole(file, `${JSON.stringify(held)}\n`, { mode: 0o600 });
+	} catch {
+		// A disk that takes no write: what it held lives with its process.
+	}
+}
+
 /**
  * Write the rows that stand for `session`, for its owner alone to
- * read, or take its file away where none does. A file that can't be
- * written costs the session nothing but the row's return after a
- * start: the row stands in its process all the same.
+ * read, or take its file away where none does and it keeps nothing
+ * else. A file that can't be written costs the session nothing but
+ * the row's return after a start: the row stands in its process all
+ * the same.
  */
 export function writeKeptRows(
 	session: string,
 	rows: readonly KeptRow[],
 	dir = keptRowsDir(),
 ): void {
-	const file = fileOf(dir, session);
-	try {
-		if (rows.length === 0) rmSync(file, { force: true });
-		else writeWhole(file, `${JSON.stringify({ rows })}\n`, { mode: 0o600 });
-	} catch {
-		// A disk that takes no write: the row lives with its process.
-	}
+	writeHeld(dir, session, rows, readKeptUnanswered(session, dir));
+}
+
+/**
+ * Write what a panel left unanswered began in `session`, or that
+ * nothing stands of it, beside the rows its file holds, which are
+ * left as they lie. A file that can't be written costs the session
+ * what it knew after a start: its next call then asks.
+ */
+export function writeKeptUnanswered(
+	session: string,
+	unanswered: KeptUnanswered | undefined,
+	dir = keptRowsDir(),
+): void {
+	const rows = heldIn(dir, session)?.rows;
+	writeHeld(dir, session, Array.isArray(rows) ? rows : [], unanswered);
 }
 
 /**
@@ -213,23 +304,28 @@ export function touchKeptRows(
  * session does whose log rolled onto a fresh one: it carries on
  * under another id, and the one it was is started no more. A row
  * `to` keeps of the same act stands over the one taken, and `from`'s
- * file goes, so they are taken once.
+ * file goes, so they are taken once. What a panel left unanswered
+ * began in `from` goes with them, where `to` keeps none of its own,
+ * so a log that rolls keeps its mark.
  */
 export function takeKeptRows(
 	from: string,
 	to: string,
 	dir = keptRowsDir(),
 ): void {
+	if (fileOf(dir, from) === fileOf(dir, to)) return;
 	const taken = readKeptRows(from, dir);
-	if (taken.length === 0 || fileOf(dir, from) === fileOf(dir, to)) return;
+	const unanswered = readKeptUnanswered(from, dir);
+	if (taken.length === 0 && unanswered === undefined) return;
 	const own = readKeptRows(to, dir);
 	const held = new Set(own.map((row) => row.key));
-	writeKeptRows(
+	writeHeld(
+		dir,
 		to,
 		[...taken.filter((row) => !held.has(row.key)), ...own],
-		dir,
+		readKeptUnanswered(to, dir) ?? unanswered,
 	);
-	writeKeptRows(from, [], dir);
+	writeHeld(dir, from, [], undefined);
 }
 
 /** The sessions that keep a file of rows in `dir`, by the ids their files are named for. */

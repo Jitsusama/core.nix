@@ -30,6 +30,12 @@
  *   session nobody is at waits ten minutes once and not once for every
  *   call. A session that neither watches its window nor listens for a
  *   line could never see them, so there each call asks.
+ * - What the panel began is kept in the session's file (kept-rows.ts)
+ *   until they are seen, so a start of the session in another process
+ *   refuses as the one before it did and says its mark again as the
+ *   mark it was ({@link takeUpUnanswered}). On 18 December a session
+ *   laid on a new install came back knowing none of it, and its row
+ *   left the person's list with no act of theirs.
  *
  * `PI_TAKE_BACK=off` turns the ten minutes off, so a panel waits for as
  * long as it takes, as every panel did before; one standing when its
@@ -71,7 +77,7 @@ import {
 	saidHereAt,
 } from "../internal/away/state.ts";
 import { takeFirstStood } from "../internal/session/stood-before.ts";
-import { sessionWants } from "../internal/session/wants.ts";
+import { sessionWants, type Wants } from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
 import {
@@ -82,6 +88,7 @@ import {
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
 import { actOf, askedAlready, refusedAsAsked } from "./asked-already.ts";
+import { readKeptUnanswered, writeKeptUnanswered } from "./kept-rows.ts";
 import { keptToWindow } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 
@@ -209,23 +216,66 @@ interface Quiet {
 	 * them just as it starts refusing.
 	 */
 	lower?: () => void;
+	/**
+	 * The start that want was said under, as an ISO time, where its
+	 * wants could say: kept so the mark is said again as the mark it
+	 * was, by a start in another process.
+	 */
+	began?: string;
+	/**
+	 * Stops hearing the person's lines and returns, which are heard
+	 * from when the mark is first said until they are seen.
+	 */
+	unhear?: () => void;
+	/** The session whose file keeps this, once a start of it has said. */
+	session?: string;
 }
 
 function quiet(): Quiet {
 	return sessionSlot<Quiet>("pi:approval-unanswered", undefined, () => ({}));
 }
 
-/** Forgets that a panel went unanswered here, for tests. */
-export function resetUnanswered(): void {
-	forget(quiet());
+/**
+ * Forgets that a panel went unanswered here, for tests: file and
+ * all, or with `ended` only what this process holds, the session's
+ * file left as it lies, as a process that ends leaves it.
+ */
+export function resetUnanswered(ended = false): void {
+	const known = quiet();
+	if (ended) known.session = undefined;
+	forget(known);
+	known.session = undefined;
 	stood().length = 0;
 }
 
-/** Forgets that a panel went unanswered, and lowers the want that said so. */
+/**
+ * Forgets that a panel went unanswered, lowers the want that said
+ * so and takes it out of the session's file.
+ */
 function forget(known: Quiet): void {
+	const kept = known.since !== undefined;
 	known.since = undefined;
+	known.began = undefined;
 	known.lower?.();
 	known.lower = undefined;
+	known.unhear?.();
+	known.unhear = undefined;
+	if (kept) keep(known);
+}
+
+/**
+ * Writes what `known` holds to its session's file, or takes it out
+ * where nothing stands. A session no start has named keeps it in
+ * its process alone, as every session did.
+ */
+function keep(known: Quiet): void {
+	const { session, since, began } = known;
+	if (session === undefined) return;
+	const holds =
+		since === undefined
+			? undefined
+			: { since, ...(began === undefined ? {} : { began }) };
+	writeKeptUnanswered(session, holds);
 }
 
 /** What the launcher says of a session whose panel went unanswered. */
@@ -234,6 +284,88 @@ const UNANSWERED_WANT =
 
 /** What the mark says of itself beside its line: that it asks nothing new. */
 const WENT_UNANSWERED = { unanswered: true } as const;
+
+/**
+ * Says the mark on `wants` and answers what lowers it. Beneath what
+ * stands, so a look's choices stay answerable; a look that only
+ * shows something waits beneath the mark. Said as the panel's ask
+ * gone unanswered, which asks nothing new, so nothing rings for it
+ * a second time; wants from before that word say it as any approval.
+ * One said before is said under the start it had, where no approval
+ * stands to say it under: a reader that knows a want by its kind
+ * and its start then reads the want it knew.
+ */
+function sayMark(known: Quiet, wants: Wants): () => void {
+	const { began } = known;
+	const lower =
+		began !== undefined && wants.stands?.("approval") === false
+			? wants.raise(
+					"approval",
+					UNANSWERED_WANT,
+					new Date(began),
+					undefined,
+					undefined,
+					false,
+					false,
+					WENT_UNANSWERED,
+				)
+			: (wants.raiseBeneath?.("approval", UNANSWERED_WANT, WENT_UNANSWERED) ??
+				wants.raise("approval", UNANSWERED_WANT));
+	known.began ??= wants.namedAs?.(lower)?.since;
+	return lower;
+}
+
+/**
+ * Hears the person's lines and their returns for `known`, and
+ * answers what stops it: a line typed here, or a return said in
+ * another window with no key or line here, is the person seen, and
+ * neither waits for a call.
+ */
+function hearReturn(known: Quiet): () => void {
+	const unlistenTyping = onTyping(() => {
+		if (known.since !== undefined) nobodySince(known);
+	});
+	const unlistenReturn = onAwayChange((now) => {
+		if (now.since === undefined && known.since !== undefined)
+			nobodySince(known);
+	});
+	return () => {
+		unlistenTyping();
+		unlistenReturn();
+	};
+}
+
+/**
+ * Takes up, at a start of `session`, what a panel left unanswered
+ * began there, and has its file keep it from now on. A process that
+ * holds it, as after a reload, says nothing again. One that holds
+ * none reads the session's file: what it finds refuses calls as the
+ * process that wrote it did, until the person is seen, and where its
+ * mark stood the mark is said again as it was. A start that could
+ * never see them forgets it, as a call there does, so it is taken
+ * up once the window is watched or their lines are heard, where
+ * they are.
+ */
+export function takeUpUnanswered(session: string): void {
+	const known = quiet();
+	const was = known.session;
+	known.session = session;
+	if (known.since !== undefined) {
+		if (was === session) return;
+		// The process carries on as another session: its file follows.
+		if (was !== undefined) writeKeptUnanswered(was, undefined);
+		keep(known);
+		return;
+	}
+	const kept = readKeptUnanswered(session);
+	if (kept === undefined) return;
+	known.since = kept.since;
+	known.began = kept.began;
+	if (!nobodySince(known)) return;
+	known.unhear = hearReturn(known);
+	// One whose start nothing kept can't be said as the mark it was.
+	if (kept.began !== undefined) known.lower = sayMark(known, sessionWants());
+}
 
 /**
  * Ends what a panel left unanswered began, once the person has been
@@ -367,39 +499,22 @@ export function askInTime(asking: Asking): AskInTime {
 			known.since = Date.now();
 			// Where nobody could be seen the next call asks, so nothing is marked.
 			if (told && known.lower === undefined) {
-				// Beneath what stands, so a look's choices stay answerable; a
-				// look that only shows something waits beneath the mark. Said
-				// as the panel's ask gone unanswered, which asks nothing new,
-				// so nothing rings for it a second time; wants from before
-				// that word say it as any approval.
-				const lower =
-					wants.raiseBeneath?.("approval", UNANSWERED_WANT, WENT_UNANSWERED) ??
-					wants.raise("approval", UNANSWERED_WANT);
-				const unlisten = settleOnReturn;
-				settleOnReturn = undefined;
-				known.lower = () => {
-					unlisten?.();
-					lower();
-				};
+				known.lower = sayMark(known, wants);
+				// Heard from here on, and no longer only while the panel stands.
+				if (known.unhear === undefined) {
+					known.unhear = settleOnReturn;
+					settleOnReturn = undefined;
+				}
 			}
+			keep(known);
 			takeBack("unanswered");
 		};
 		const stopListening = onAwayChange((now) => {
 			if (now.since !== undefined) takeBack("away");
 		});
-		// A line typed here, or a return said in another window with no
-		// key or line here, is the person seen: neither waits for a call.
-		const unlistenTyping = onTyping(() => {
-			if (known.since !== undefined) nobodySince(known);
-		});
-		const unlistenReturn = onAwayChange((now) => {
-			if (now.since === undefined && known.since !== undefined)
-				nobodySince(known);
-		});
-		let settleOnReturn: (() => void) | undefined = () => {
-			unlistenTyping();
-			unlistenReturn();
-		};
+		// Heard from here, in the call, since the timer that says the mark
+		// runs with no conversation around it.
+		let settleOnReturn: (() => void) | undefined = hearReturn(known);
 		try {
 			const answer = await show({
 				signal: closing.signal,
