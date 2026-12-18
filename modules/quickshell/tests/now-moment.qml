@@ -9098,17 +9098,18 @@ ShellRoot {
             leading === came, leading);
         // A kind left holding nothing: the row held lists nothing, never
         // what it held last. For You's rows read otherwise by it, a look
-        // fewer, so Now says what it holds changed, found by name as
-        // under its own rows, which is what has the launcher take them.
+        // fewer, so Now says it changed, found by name as under its own
+        // rows, which is what has the launcher take them: once, by the
+        // asking, For You's own row reading a look fewer here too, where
+        // Now's rows are made whether or not the launcher wants them.
         const emptied = top("on:waitingOnYou:kind:look");
         root.nowChanged = 0;
-        root.nowMoved = "";
         now.lookTexts = {};
         now.forYouMoved();
         expect("a kind's row held as its last look left lists nothing",
             emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
-        same("and in a For You found by name Now says once that what it holds changed",
-            [root.nowChanged, root.nowMoved], [1, "the rows it holds"]);
+        same("and in a For You found by name Now says once that it changed",
+            root.nowChanged, 1);
         Sessions.wanting = [];
         theLauncher.open = stood[0];
         theLauncher.held = stood[1];
@@ -11176,6 +11177,21 @@ ShellRoot {
             JSON.stringify([root.nowChanged, root.nowUnseen]));
         const forYouAs = made => now.everything().map(row => row.key === "on:waitingOnYou"
             ? Object.assign({}, row, made) : row);
+        // For You the first step held, found by its name: what it holds
+        // moving, its own line the same, is said as the rows it holds,
+        // and another of Now's rows moving as shown nowhere, as under
+        // Now's own rows below.
+        theLauncher.held = byName(now.waiting.verbs());
+        now.changedTo(now.everything());
+        root.nowChanged = 0;
+        root.nowMoved = "";
+        now.changedTo(forYouAs({ verbs: () => [] }));
+        same("found by its name, what For You holds moving, its own line the same, is said "
+            + "as the rows it holds, and shown",
+            [root.nowChanged, root.nowMoved, root.nowUnseen], [1, "the rows it holds", false]);
+        now.changedTo(now.everything());
+        now.changedTo(now.everything().concat([another]));
+        said("and another of Now's rows moving there says none of it is shown", 3, true);
         theLauncher.held = into(now.waiting.verbs());
         now.changedTo(now.everything());
         root.nowChanged = 0;
