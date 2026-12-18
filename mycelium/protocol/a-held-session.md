@@ -985,7 +985,13 @@ with a `pid` of 0, and starts it again on the same terminal when a key
 is typed in a joined window, the key itself going nowhere, or when
 `<id>.wake` appears beside its record. The program is told that file's
 path in `MYCELIUM_WAKE`, and the holder takes it away once it has woken
-the program. It starts the same command again, unless the program wrote
+the program. As a parked program is to start again, its holder says
+on its own log what woke it, in one line that names its hold: a key
+or a focus in a joined window; its wake file or a steer; or nothing,
+where its pi host was gone and its holder tries it again by itself.
+The line says which of the three and no more: neither who wrote the
+wake file nor whether the file or a steer woke it.
+It starts the same command again, unless the program wrote
 `<id>.again` as it parked, a JSON list of a program and its arguments,
 which it is told the path of in `MYCELIUM_AGAIN`: so a session started
 as a bare `pi` comes back to its own conversation. That command is the

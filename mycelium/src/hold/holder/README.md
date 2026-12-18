@@ -22,4 +22,5 @@ The parts of `../holder.rs` kept apart from it:
   holder's wait for that output is over, with its last words.
 - `waking.rs`: how long a holder waits for its parked program to be
   woken: until something wakes it, or until the pause before its
-  holder tries it again by itself is up.
+  holder tries it again by itself is up, and the one line its log
+  says of what ended the wait.
