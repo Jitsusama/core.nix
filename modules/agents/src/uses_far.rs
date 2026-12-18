@@ -149,6 +149,20 @@ fn unread(reply: &Result<Value, sprout::Unanswered>, answer: &Answer) -> Option<
     }
 }
 
+/// The journal's line as an ask of `machine` ends, bringing no figures
+/// for `why` where it brought none, after one that ended as `before`
+/// says, none where this is the first to end: nothing while each ends
+/// as the one before it did.
+fn journalled(machine: &str, before: Option<&Option<String>>, why: Option<&str>) -> Option<String> {
+    let said = match (before.map(Option::as_deref), why) {
+        (Some(before), why) if before == why => return None,
+        (_, Some(why)) => format!("is unread: {why}"),
+        (None, None) => "is read".to_owned(),
+        (Some(_), None) => "is read again".to_owned(),
+    };
+    Some(format!("agents: what sessions use on {machine} {said}"))
+}
+
 /// What the asks share: which machines one is out to, why each last
 /// brought no figures, and whether the hearer has gone.
 #[derive(Default)]
@@ -168,15 +182,14 @@ impl Asking {
 
     /// The ask out to `machine` ended, bringing no figures for `why`
     /// where it brought none: told the journal once each time that
-    /// changes, since the drawer that says it is seldom open.
+    /// changes, since the drawer that says it is seldom open, and once
+    /// as its node first answers with figures, since nothing else at
+    /// home shows that another machine's node was ever read.
     fn ended(&self, machine: &str, why: Option<String>) {
         let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = unread.insert(machine.to_owned(), why.clone()).flatten();
-        if before != why {
-            match why {
-                Some(why) => eprintln!("agents: what sessions use on {machine} is unread: {why}"),
-                None => eprintln!("agents: what sessions use on {machine} is read again"),
-            }
+        let before = unread.insert(machine.to_owned(), why.clone());
+        if let Some(line) = journalled(machine, before.as_ref(), why.as_deref()) {
+            eprintln!("{line}");
         }
         drop(unread);
         let mut out = self.out.lock().unwrap_or_else(PoisonError::into_inner);

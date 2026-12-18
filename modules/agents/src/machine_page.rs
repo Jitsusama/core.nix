@@ -20,6 +20,7 @@
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
+use crate::machine_uses::DiskUses;
 use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
 use crate::node_cost;
@@ -526,16 +527,25 @@ impl<'s, 'a> Page<'s, 'a> {
         const PART: &str = "footprint";
         let (spoken, machine) = (self.spoken, self.machine);
         let name = |id: &str| spoken.name(&format!("agents:footprint:{id}"));
-        // This machine's slice is read while a place shows it, and no
-        // node carries another machine's yet.
+        // This machine's slice is read while a place shows it, and
+        // another's is what its own node says in its record: its
+        // memory from the first reading, and its cores from two, the
+        // mark standing where they will until then.
         let here = machine["here"] == true;
-        let unsliced = if here { "sliceHere" } else { "sliceElsewhere" };
-        let slice = self.survey.slices.get(self.name).map(|hold| {
-            let (cores, memory) = (spoken.figure(hold.cores), spoken.bytes(hold.memory));
-            spoken.say(
-                "agents:footprint/slice",
-                &[("cores", &cores), ("memory", &memory)],
-            )
+        let slice = self.survey.slices.get(self.name).map(|slice| {
+            let cores = slice.cores.map(|cores| spoken.figure(cores));
+            let waits = cores.is_none();
+            let cores = cores.unwrap_or_else(|| spoken.unread());
+            let memory = spoken.bytes(slice.memory);
+            let said = if waits {
+                Spoken::dotted(&[cores, memory])
+            } else {
+                spoken.say(
+                    "agents:footprint/slice",
+                    &[("cores", &cores), ("memory", &memory)],
+                )
+            };
+            (said, waits)
         });
         let heavy = survey::in_hand(machine).map(|hand| heavy(spoken, hand));
         let traffic = traffic::a_day(machine).map(|a_day| traffic::said(spoken, Some(a_day)));
@@ -547,24 +557,58 @@ impl<'s, 'a> Page<'s, 'a> {
                 "unreached"
             }
         };
+        let unsliced = match (here, survey::reached(machine)) {
+            (true, _) => "sliceHere",
+            (false, true) => "sliceElsewhere",
+            (false, false) => "unreached",
+        };
+        let word = |key: &str| spoken.word(&format!("agents:footprint/{key}"));
+        let slice = match slice {
+            Some((said, true)) => {
+                let row = self.under(PART, "slice", &name("slice"), &said);
+                row.caused(&word("usesOnce"))
+            }
+            Some((said, false)) => self.under(PART, "slice", &name("slice"), &said),
+            None => {
+                let why = format!("agents:footprint/{unsliced}");
+                self.read_or(PART, "slice", &name("slice"), Err(why))
+            }
+        };
+        // What holds its disk, as its node last walked it: a walk cut
+        // short says floors, and its drawer that it does.
+        let held = DiskUses::said(machine).filter(|_| survey::reached(machine));
+        let holds = match held {
+            Some(uses) => {
+                let said = Spoken::dotted(&uses.worded(spoken));
+                let row = self.under(PART, "holds", &name("holds-disk"), &said);
+                if uses.whole {
+                    row
+                } else {
+                    row.caused(&word("holdsCut"))
+                }
+            }
+            None => {
+                let why = format!("agents:footprint/{}", unreached("figureOlder"));
+                self.read_or(PART, "holds", &name("holds-disk"), Err(why))
+            }
+        };
         let rest = [
-            ("slice", "slice", slice.ok_or(unsliced)),
             (
                 "traffic",
                 "traffic",
                 traffic.ok_or_else(|| traffic::why(machine)),
             ),
             ("queue", "queue", heavy.ok_or(unreached("queueUnsaid"))),
-            ("holds", "holds-disk", Err("unreadYet")),
         ];
         let figure = |id: &str, thing: &str, value: Result<String, &str>| {
             let value = value.map_err(|why| format!("agents:footprint/{why}"));
             self.read_or(PART, id, &name(thing), value)
         };
-        let mut rows: Vec<Row> = rest
+        let rest = rest
             .into_iter()
-            .map(|(id, thing, value)| figure(id, thing, value))
-            .collect();
+            .map(|(id, thing, value)| figure(id, thing, value));
+        let mut rows: Vec<Row> = std::iter::once(slice).chain(rest).collect();
+        rows.push(holds);
         let node = figure("node", "node", Err(unreached("nodeUnsaid")));
         rows.push(node_cost::on_page(self.survey, machine, node));
         // When it booted, as a time the shell words: what Traffic's day
@@ -1583,8 +1627,9 @@ mod tests {
         ];
         let causes = |causes: [&str; 7]| causes.map(|cause| Some(cause.to_owned())).to_vec();
         let unreached = "its node doesn't reach it now, and what it last said isn't of now";
-        let elsewhere = "no node says what the agents' slice takes of another machine yet";
-        let unread_yet = "nothing reads it yet";
+        let elsewhere = "its node says nothing of the agents' slice: it is older than this \
+                         figure, or its machine keeps none";
+        let older = "its machine's node is older than this figure";
         let drops = "the node says no count of its link's drops, as one from before it counted \
                      them does";
         assert_eq!(
@@ -1593,7 +1638,7 @@ mod tests {
                 elsewhere,
                 "its node says no count of what its network carried",
                 "its node says nothing of heavy work in hand on it",
-                unread_yet,
+                older,
                 "its record says nothing of what its node takes",
                 "its node says no time it booted that is read here",
                 drops,
@@ -1604,7 +1649,7 @@ mod tests {
         assert_eq!(
             said(&lost, &figures),
             causes([
-                elsewhere, unreached, unreached, unread_yet, unreached, unreached, drops
+                unreached, unreached, unreached, unreached, unreached, unreached, drops
             ]),
             "one out of reach says that of what its node would say of it"
         );

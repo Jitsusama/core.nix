@@ -10,8 +10,8 @@
 //! another module's.
 //!
 //! Traffic is what the machines that say any carry in a day together
-//! (traffic.rs). What holds a disk beyond how full it is has no source
-//! yet: it says "…" and holds its place. Disk says last
+//! (traffic.rs). What holds a disk beyond how full it is is what each
+//! machine's node walked of it (`machine_uses.rs`). Disk says last
 //! what the disks no machine uses cost an hour, where spend-watch's
 //! rent says they cost anything (rent.rs): they hold nothing of his
 //! and are paid for all the same.
@@ -432,7 +432,9 @@ pub fn machines(survey: &Survey) -> Made {
 /// What holds disk (`footprint/disk`): every machine the node reaches
 /// whose disk it measures, the fullest first, by how much it holds of
 /// its size and, where its guard says it is filling, that. What on each
-/// holds it (trees, build output, stores, logs) has no source yet.
+/// holds the most of it (its trees, its store, its logs) is said last,
+/// where its node walked it (`machine_uses.rs`), and the unread mark
+/// where its node says none.
 #[must_use]
 pub fn holds(survey: &Survey) -> Made {
     let spoken = survey.spoken;
@@ -466,7 +468,10 @@ pub fn holds(survey: &Survey) -> Made {
                 let filling = spoken.word(&format!("machine:disk/{band}"));
                 side.insert(0, hued(filling, hue, Some(3)));
             }
-            side.push(kept(spoken.unread(), 1));
+            // What holds the most of it, as its node last walked it.
+            let uses = crate::machine_uses::DiskUses::said(machine);
+            let most = uses.and_then(|uses| uses.worded(spoken).into_iter().next());
+            side.push(kept(most.unwrap_or_else(|| spoken.unread()), 1));
             let row = taking(spoken, &place, machine, side);
             row.with("graph", page::bar(held)).made()
         })

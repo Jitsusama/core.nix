@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::heads;
 use crate::holds::{self, Reading, Wanted};
+use crate::machine_uses;
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
 use crate::uses;
@@ -35,7 +36,7 @@ use crate::uses;
 /// The fields of a machine's record a place shows or Health judges: the
 /// node's watch tells of these alone. It matches a change by a field's
 /// own name, so each is one whole; a telling carries all that moved.
-pub(crate) const SHOWN: [&str; 24] = [
+pub(crate) const SHOWN: [&str; 26] = [
     "state",
     "booted",
     "here",
@@ -60,6 +61,8 @@ pub(crate) const SHOWN: [&str; 24] = [
     "power",
     "updated",
     "unreachable_since",
+    "agents_slice",
+    "disk_uses",
 ];
 
 /// How many of the whole's busy shares are kept, and how far apart: a
@@ -195,9 +198,12 @@ pub struct Measured {
     pub stopped: HashMap<String, i64>,
     /// What the nodes last said their sessions use.
     pub uses: uses::Told,
-    /// What the agents' slice takes of another machine, by its name.
-    /// No node carries it yet, so it stays empty but in the cases.
+    /// What the agents' slice takes of a machine, by its name, as a
+    /// case says it whole: empty but in the cases.
     pub told_slices: HashMap<String, Hold>,
+    /// What each machine's own node says its agents' slice takes, the
+    /// last reading and the one before it (`machine_uses.rs`).
+    pub far_slices: machine_uses::Slices,
     /// The node's `receptor` records, none until its watch of them
     /// answers and from its going away until it answers again: what was
     /// held as it went is no reading of now.
@@ -256,6 +262,8 @@ impl Measured {
         match told {
             Told::Machines(answer) => {
                 self.machines.took(&answer);
+                let machines = self.machines.records().map(|(_, machine)| machine);
+                self.far_slices.hear(machines);
                 self.stops(i64::try_from(clock::now_ms()).unwrap_or(i64::MAX));
                 self.share(now);
             }

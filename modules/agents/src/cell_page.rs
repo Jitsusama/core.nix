@@ -943,9 +943,11 @@ impl<'a> Page<'_, 'a> {
     /// it (`cell_uses.rs`): the processor it keeps busy and its memory
     /// on the part, then each figure, and in the part's drawer why one
     /// isn't said. What it uses is asked of the node only while a
-    /// place that shows it is watched, so the page asks. Nothing reads
-    /// its trees, its log or its traffic yet, so each says so and keeps
-    /// its row.
+    /// place that shows it is watched, so the page asks. Its trees and
+    /// its log say what its node says they hold, a walk cut short as a
+    /// floor. Nothing on a machine counts one cell's traffic apart, so
+    /// its row says that in words and keeps its key and drawer for the
+    /// figure that takes their place.
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
         let words = self.words();
@@ -972,10 +974,20 @@ impl<'a> Page<'_, 'a> {
         let cause = worded.cause.clone().unwrap_or_default();
         let waits = || Says::Waits(cause.clone());
         let read = read.map(|(id, parts)| (id, parts.map_or_else(waits, Says::Each)));
-        let unread = words.footprint.word("unreadYet");
-        let unread = ["trees", "log", "traffic"].map(|id| (id, Says::Waits(unread.to_owned())));
+        let word = |key: &str| words.footprint.word(key).to_owned();
+        let kept = |kept: cell_uses::Kept| match (kept.said, kept.why) {
+            (Some(said), Some(why)) => Says::Noted(said, why),
+            (Some(said), None) => Says::Words(said),
+            (None, why) => Says::Waits(why.unwrap_or_default()),
+        };
+        let traffic = Says::Noted(word("notCounted"), word("trafficOfCell"));
+        let disk = [
+            ("trees", kept(worded.trees)),
+            ("log", kept(worded.log)),
+            ("traffic", traffic),
+        ];
         std::iter::once(part)
-            .chain(read.chain(unread).map(|(id, says)| {
+            .chain(read.chain(disk).map(|(id, says)| {
                 let id = format!("footprint:{id}");
                 self.figure(Some(PART), &id, &id, says)
             }))

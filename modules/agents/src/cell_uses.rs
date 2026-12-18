@@ -44,6 +44,31 @@ pub struct Worded {
     /// How much it takes, as a list orders by it: processors busy, as
     /// cores, then memory.
     pub much: Option<(f64, u64)>,
+    /// What its own log holds and what its work trees hold.
+    pub log: Kept,
+    pub trees: Kept,
+}
+
+/// What a cell keeps on its machine's disk, in words: a size, or words
+/// that say there is none to say, with why it is less than a whole
+/// figure where it is; and with no words, a figure that exists and
+/// isn't said, which waits on what `why` says.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Kept {
+    pub said: Option<String>,
+    pub why: Option<String>,
+}
+
+impl Kept {
+    fn waits(why: String) -> Self {
+        let why = Some(why);
+        Self { said: None, why }
+    }
+
+    fn words(said: String, why: Option<String>) -> Self {
+        let said = Some(said);
+        Self { said, why }
+    }
 }
 
 /// What `cell` uses, as its node last said it.
@@ -51,36 +76,46 @@ pub struct Worded {
 pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
     let words = &realm.inputs.words;
     let said = |key: &str| words.footprint.word(key).to_owned();
+    // What nothing counts of a cell is not counted of its log or its
+    // trees either, for the same cause.
     let unsaid = |row: String, cause: Option<String>| Worded {
         side: vec![row.clone()],
         figures: FIGURES.map(|_| Some(vec![row.clone()])),
+        log: Kept::words(said("notCounted"), cause.clone()),
+        trees: Kept::words(said("notCounted"), cause.clone()),
         cause,
+        ..Worded::default()
+    };
+    // A figure that waits on its node waits for the one cause.
+    let unread = |cause: String| Worded {
+        side: vec![words.places.unread()],
+        log: Kept::waits(cause.clone()),
+        trees: Kept::waits(cause.clone()),
+        cause: Some(cause),
         ..Worded::default()
     };
     match realm.uses(cell) {
         Uses::Said(used) => read(words, &used),
-        // One ended runs nothing, and holds nothing to count.
-        _ if !cell.stands.lives() => unsaid(words.places.none(), None),
-        Uses::Unread(why) => Worded {
-            side: vec![words.places.unread()],
-            cause: Some(said(match why {
-                Unread::Far => "usesFar",
-                Unread::Asked => "usesAsked",
-                Unread::Unnamed => "usesUnnamed",
-                Unread::Failed(Failed::Unreached) => "usesUnreached",
-                Unread::Failed(Failed::Silent) => "usesSilent",
-                Unread::Failed(Failed::Misshapen) => "usesMisshapen",
-                Unread::Older => "usesOlder",
-                Unread::Misread => "usesMisread",
-            })),
-            ..Worded::default()
+        // One ended runs nothing, and holds nothing to count: its trees
+        // were let go, and its log stays on its machine's disk, where
+        // no node says the size of it apart.
+        _ if !cell.stands.lives() => Worded {
+            log: Kept::words(said("notCounted"), Some(said("logEnded"))),
+            trees: Kept::words(words.places.none(), None),
+            ..unsaid(words.places.none(), None)
         },
+        Uses::Unread(why) => unread(said(match why {
+            Unread::Far => "usesFar",
+            Unread::Asked => "usesAsked",
+            Unread::Unnamed => "usesUnnamed",
+            Unread::Failed(Failed::Unreached) => "usesUnreached",
+            Unread::Failed(Failed::Silent) => "usesSilent",
+            Unread::Failed(Failed::Misshapen) => "usesMisshapen",
+            Unread::Older => "usesOlder",
+            Unread::Misread => "usesMisread",
+        })),
         // The node's own words, which open with the machine's name.
-        Uses::Refused(why) => Worded {
-            side: vec![words.places.unread()],
-            cause: Some(why),
-            ..Worded::default()
-        },
+        Uses::Refused(why) => unread(why),
         Uses::Absent(Absent::Hosted(shares)) => {
             // How many others share its process, where the realm says
             // any: never a split of what they take together.
@@ -97,9 +132,33 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
     }
 }
 
+/// What a reading says the cell's log and its trees hold, in that
+/// order. A node from before it read either says neither; one that
+/// says a log and no trees has walked none of this cell's; and a walk
+/// its bound cut short counted a floor, which wears the plus.
+fn kept(words: &Words, used: &Use) -> (Kept, Kept) {
+    let (spoken, footprint) = (&words.places, &words.footprint);
+    let why = |key: &str| footprint.word(key).to_owned();
+    let log = match used.log {
+        Some(bytes) => Kept::words(spoken.bytes(bytes), None),
+        None => Kept::waits(why("figureOlder")),
+    };
+    let trees = match used.trees {
+        Some(walked) if walked.whole => Kept::words(spoken.bytes(walked.bytes), None),
+        Some(walked) => {
+            let floor = crate::node_cost::floor(&spoken.bytes(walked.bytes));
+            Kept::words(floor, Some(why("treesCut")))
+        }
+        None if used.log.is_some() => Kept::waits(why("treesUnwalked")),
+        None => Kept::waits(why("figureOlder")),
+    };
+    (log, trees)
+}
+
 /// A reading in words: each count as it stands, each rate once two
 /// readings make it.
 fn read(words: &Words, used: &Use) -> Worded {
+    let (log, trees) = kept(words, used);
     let (spoken, footprint) = (&words.places, &words.footprint);
     let uncounted = || vec![footprint.word("notCounted").to_owned()];
     let size = |key: &str, bytes: u64| footprint.fill(key, &[("size", &spoken.bytes(bytes))]);
@@ -161,6 +220,8 @@ fn read(words: &Words, used: &Use) -> Worded {
         since: used.since,
         read: true,
         much: used.hold().map(|hold| (hold.cores, hold.memory)),
+        log,
+        trees,
     }
 }
 
@@ -549,5 +610,88 @@ mod tests {
             }
         });
         assert_eq!(said(&two)[2], [json!(shared)], "how many share its process");
+    }
+
+    /// What TIDE01's page says its trees and its log hold, in that
+    /// order: each one's side, and what its drawer says of it.
+    fn kept(inputs: &Inputs) -> [(Value, Value); 2] {
+        let page = contract::made_of(inputs, PAGE, &[]);
+        ["trees", "log"].map(|id| {
+            let row = &page[&format!("row:cell/TIDE01:footprint:{id}")]["row"];
+            let why = &row["drawer"]["facts"][0]["said"];
+            (row["side"][0]["said"].clone(), why.clone())
+        })
+    }
+
+    /// The contract's realm with what each of the node's answers says
+    /// TIDE01 uses changed by `said`.
+    fn told(said: impl Fn(&mut Value)) -> Inputs {
+        contract::inputs_but(|realm| {
+            let answers = realm["uses"].as_array_mut().into_iter().flatten();
+            for answer in answers {
+                if let Some(uses) = answer.get_mut("s-tide01") {
+                    said(uses);
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn a_cells_log_and_trees_say_what_its_node_says_they_hold() {
+        let whole = |said: &str| (json!(said), Value::Null);
+        let noted = |said: &str, why: &str| (json!(said), json!(why));
+        let older = "its machine's node is older than this figure";
+        assert_eq!(
+            kept(&contract::inputs()),
+            [whole("3.20 GB"), whole("12.4 MB")],
+            "each says the size its node says, with nothing to explain"
+        );
+        let cut = told(|uses| uses["trees"]["whole"] = json!(false));
+        assert_eq!(
+            kept(&cut)[0],
+            noted(
+                "3.20+ GB",
+                "its node's walk of them was cut short, so they hold at least this"
+            ),
+            "a walk its bound cut short counted a floor, which wears the plus"
+        );
+        let unwalked = told(|uses| uses["trees"] = Value::Null);
+        assert_eq!(
+            kept(&unwalked),
+            [
+                noted("\u{2026}", "its machine's node has walked no trees of it"),
+                whole("12.4 MB")
+            ],
+            "a node that says its log and no trees has walked none of its"
+        );
+        let misshapen = told(|uses| uses["trees"] = json!({"bytes": "many"}));
+        assert_eq!(
+            (kept(&misshapen), &said(&misshapen)[0]),
+            (kept(&unwalked), &said(&contract::inputs())[0]),
+            "trees in a shape not read here cost that figure and no other"
+        );
+        let before = told(|uses| {
+            let uses = uses.as_object_mut().expect("a reading");
+            uses.remove("trees");
+            uses.remove("log_bytes");
+        });
+        assert_eq!(
+            kept(&before),
+            [noted("\u{2026}", older), noted("\u{2026}", older)],
+            "a node from before either figure says neither, and is said to be older"
+        );
+        let unheld = "it runs under nothing that counts it";
+        assert_eq!(
+            kept(&but(&json!({}), 0)),
+            [noted("not counted", unheld), noted("not counted", unheld)],
+            "what nothing counts says so of its log and trees too, for the same cause"
+        );
+        let ended = "its node says nothing of a cell that has ended; its log is counted in its \
+                     machine's session logs";
+        assert_eq!(
+            kept(&but(&json!({"standing": "closed"}), 0)),
+            [whole("none"), noted("not counted", ended)],
+            "an ended cell's trees were let go, and its log stays where no node sizes it"
+        );
     }
 }

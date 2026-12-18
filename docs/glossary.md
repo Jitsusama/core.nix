@@ -237,6 +237,9 @@ session's `seat`: prose and what is shown say machine and session.
 | lately | the cells Joel last spoke to, went to or answered, newest first, twenty at most and none older than seven days | | the third group of `cells` |
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
+| its trees | what the work trees a cell's session holds take on disk, as its machine's node last walked them; a floor, said with a plus, where the walk was cut short | | `uses.trees` |
+| its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| what holds disk | the parts that hold a machine's disk, as its node last walked them: work trees, session logs, the store and the rest; each walked part a floor, said with a plus, where the walk was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
@@ -577,7 +580,7 @@ off.
 | gate | a commit's changed checks run on a machine that keeps the pass a merge reads; a Mac, with no way to the builders, asks another machine for one through mycelium | gate run | `nix-offload ask`, `nix-offload answer` |
 | key gate | the places whose processes the TPM agent holding Joel's keys refuses, the agents' slices among them, read again at each connection; the agent's config and journal call it its gate, which never means a gate run there | | `modules/ssh-tpm-agent/gate.conf`, `SSH_TPM_AGENT_GATE` |
 | slice | a share of the machine's processor, memory and disk that a group of programs runs in | | a systemd `.slice` |
-| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice` |
+| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice`; what it takes is a machine record's `agents_slice` |
 | power profile | how hard the processor and firmware run: performance, balanced or power saver | thermal mode, platform profile | power-profiles-daemon |
 | chosen | of a setting's choices, the one it's at, whoever picked it: Joel, the charger or a profile | | |
 | in use | held by a program, as a camera Chrome has open or a microphone in a call | | |
