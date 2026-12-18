@@ -159,7 +159,9 @@ let
       ]
       # Who sends a meeting's notes, for the mail's reader alone, and
       # only where the machine names any.
-      ++ lib.optional (source == "mail" && summarySenders != [ ]) "MYCELIUM_SUMMARY_SENDERS=${lib.concatStringsSep "," summarySenders}";
+      ++ lib.optional (
+        source == "mail" && summarySenders != [ ]
+      ) "MYCELIUM_SUMMARY_SENDERS=${lib.concatStringsSep "," summarySenders}";
     };
   # What the switch says of the units opened and what reads them.
   warnings =
