@@ -125,10 +125,9 @@ mod tests {
     /// Half past 01:02 on 14 December 2026, in seconds since 1970.
     const NOW: i64 = 1_797_210_150;
 
-    /// A clock that reads every instant as nine minutes to noon.
-    #[expect(clippy::unnecessary_wraps, reason = "a clock may read none")]
-    fn clock(_: i64) -> Option<Local> {
-        Some(Local {
+    /// Nine minutes to noon, as a clock reads every instant.
+    fn noon() -> Local {
+        Local {
             year: 2026,
             month: 12,
             day: 14,
@@ -136,7 +135,7 @@ mod tests {
             hour: 11,
             minute: 51,
             second: 7,
-        })
+        }
     }
 
     /// The to-do `id` of the mirror's quest, as its session says it
@@ -156,7 +155,7 @@ mod tests {
         let mut untaken = Untaken::default();
         untaken.said(&todo("sign-in", 2), NOW);
         let mut listed = [todo("sign-in", 2), todo("other", 1)];
-        untaken.said_on(&mut listed, clock);
+        untaken.said_on(&mut listed, |_| Some(noon()));
         let said = [
             "Said Done at 11:51: its session has not taken it yet",
             "",
@@ -174,7 +173,7 @@ mod tests {
         assert_eq!(bare[0].offers.told, unclocked, "no when, nothing apart");
         // The same to-do said anew since is no Done of his.
         let mut anew = [todo("sign-in", 3)];
-        untaken.said_on(&mut anew, clock);
+        untaken.said_on(&mut anew, |_| Some(noon()));
         assert_eq!(anew[0].offers.told, other, "one said anew since");
     }
 

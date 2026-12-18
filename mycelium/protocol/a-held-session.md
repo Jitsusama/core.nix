@@ -963,6 +963,45 @@ runs, since a profile says the machine's own realm: a session started
 in another realm of a machine in two would otherwise join the wrong
 mesh.
 
+What a command hands its session through `env` stands in no
+argument of a holder or of what it starts. A command says a
+session's first words and its seed as words of `env`, as a sprout's
+does (The Worker Socket), and every account of a machine reads the
+arguments of each process there, a holder's for as long as it
+holds. So each word by which `env` sets `QUEST_WORKFLOW_FIRST_TEXT`
+or `QUEST_WORKFLOW_SPROUT` is left out of the words started and the
+variable is set in the environment of what starts, after the
+person's, where `env` would have set it. Only `env`'s own words are
+left out: those among the words that set a variable straight after
+`env`, where `env` is the command's first word or the first after a
+sprout's guard (`sh -c GUARD sprout env ...`), and what follows
+those words opens with no `-`, as an option of `env`'s does. A word
+after the program `env` runs, in a shell's own script or of any
+other command, stays where it is and is read as it stands. Whoever
+starts a holder for a command that hands its session something
+shows it the command without those words after `--`, tells it
+`--handed`, and writes the whole command to the holder's standard
+input, each word ended by a NUL byte, on a pipe the two alone hold;
+nothing of it is written to a file for this.
+The holder reads no more than a record's length, and takes what it
+read only where it is the command shown with such words added.
+Otherwise it holds nothing and says, on the line that would say
+`held`, `what its standard input handed its holder isn't the whole
+of the command its arguments show: WHY`, where WHY is `its words
+differ`, `its last word isn't ended`, `a word of it isn't text`, or
+the system's own words for a read that failed. From there the holder
+holds the command whole: its record, `<id>.ended` and whatever
+reads a start's command read every word of it, in files only the
+holder's account reads. Each start of the program, the first and
+every one after, by this command or one named since, runs the words
+less those left out, within its launcher and its login shell, so a
+launcher that stays beside what it runs shows none of them either,
+and hands them on as it hands on `MYCELIUM_HELD`. A holder told no
+`--handed` holds the command its arguments say, which then show
+every word of it, and starts its program the same way. The words
+an arrival is told (Carrying a Quest) are a shell script's own and
+no word of `env`'s, so they stand in arguments.
+
 A program whose words resume a session, after `--session` or
 `--session-id`, whole or within a shell's words, waits for its turn
 before its first start, so a restart's sessions come back a few at a

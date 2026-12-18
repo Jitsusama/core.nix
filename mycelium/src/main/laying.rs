@@ -116,6 +116,7 @@ pub(super) fn lay(socket: &Path, below: Option<&Path>, asked: Running) -> io::Re
         && let Some(machine) = sessions_machine(&asked)
     {
         let ask = serde_json::json!({"on": machine, "laid": laid});
+        let ask = super::running::counted(ask, &asked.work);
         return run_below(worker, &ask, ("mycelium", "laid a run"));
     }
     let folder = said_within_home(asked.folder)?;

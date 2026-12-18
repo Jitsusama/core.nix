@@ -222,8 +222,10 @@ describe("a spawn nobody declared a fence for, on the person's own machine", () 
 	const startedWith = (
 		spawn: Parameters<typeof spawnDefaulted>[1],
 		room: boolean,
+		fencesItself = false,
 	) => {
-		const declaration = spawnDefaulted(undeclared(), spawn, room);
+		const machine = { room, fencesItself };
+		const declaration = spawnDefaulted(undeclared(), spawn, machine);
 		const { claim, sandbox } = spawnFenced(declaration, spawn, "linux");
 		return { claim, env: declaredSandbox(sandbox) };
 	};
@@ -244,6 +246,16 @@ describe("a spawn nobody declared a fence for, on the person's own machine", () 
 		expect(startedWith(here, true)).toEqual({ claim: unfenced, env: {} });
 	});
 
+	// 18 December: on a machine whose pi lays its own fence a node
+	// refuses a pi started in the fence by name, so the default would
+	// have let no cell there start another.
+	it("changes nothing on a machine that says pi fences itself", () => {
+		expect(startedWith(here, false, true)).toEqual({
+			claim: unfenced,
+			env: {},
+		});
+	});
+
 	it("changes nothing for a reopen, a start on another machine or a command that isn't pi", () => {
 		for (const spawn of [
 			{ ...here, resuming: session },
@@ -262,7 +274,8 @@ describe("a spawn nobody declared a fence for, on the person's own machine", () 
 		const strict = { kind: "strict", from: "default" } as const;
 		const quest = { kind: "strict", from: "quest" } as const;
 		for (const said of [declared, strict, quest]) {
-			expect(spawnDefaulted(said, here, false)).toBe(said);
+			const machine = { room: false, fencesItself: false };
+			expect(spawnDefaulted(said, here, machine)).toBe(said);
 		}
 	});
 

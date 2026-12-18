@@ -15,17 +15,22 @@
 //! address an earlier id held says a floor over each span that id began
 //! inside (`resumed`, `inside`): a watch from before the book by quest,
 //! or a quest that book doesn't name.
+//!
+//! Where the watch says nothing of a cell's day, its row and its
+//! drawer say what its own harness counts, as its page does (`today`).
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
+use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;
 
 use crate::clock;
 use crate::inputs::Inputs;
+use crate::own_cost;
 use crate::realm::Realm;
 use crate::session::Session;
-use crate::survey::SpendSeen;
+use crate::survey::{NO_USAGE, SpendSeen};
 use crate::surveyed::spend_seen;
 
 /// What a book says it names the spenders of, for a cell it leaves out
@@ -101,10 +106,9 @@ const UNSTAMPED: Untrusted = "agents:spend/unstamped";
 const STALE: Untrusted = "agents:spend/stale";
 
 impl<'a> Trust<'a> {
-    /// The trust `realm`'s collection earns, or why it earns none: the
-    /// first cause that holds, in this order.
-    fn of(realm: &Realm<'a>) -> Result<Self, Untrusted> {
-        let inputs = realm.inputs;
+    /// The trust the collection `inputs` hold earns at `now_ms`, or why
+    /// it earns none: the first cause that holds, in this order.
+    fn of(inputs: &'a Inputs, now_ms: i64) -> Result<Self, Untrusted> {
         let spend = inputs.spend.as_ref().ok_or(UNHELD)?;
         let here = inputs.measured.here().map(|machine| &machine["name"]);
         let here = here.and_then(Value::as_str).ok_or(UNHELD)?;
@@ -119,7 +123,7 @@ impl<'a> Trust<'a> {
         // older than this reader, which that build doesn't run beside.
         let stamp = inputs.spend_watch.logs_read_at();
         let read_at = stamp.and_then(clock::ms_of).ok_or(UNSTAMPED)?;
-        let age = realm.now_ms.checked_sub(read_at);
+        let age = now_ms.checked_sub(read_at);
         if age.is_some_and(|age| (0..=STALE_MS).contains(&age)) {
             Ok(Self { here, read_at })
         } else {
@@ -151,10 +155,19 @@ impl<'a> Trust<'a> {
 /// the two never say different things of one cell's month.
 #[must_use]
 pub fn quiet<'a>(realm: &Realm<'a>) -> HashSet<&'a str> {
-    let Ok(trust) = Trust::of(realm) else {
+    quiet_of(realm.inputs, realm.now_ms)
+}
+
+/// The same of the sessions `inputs` hold at `now_ms`, for a reader
+/// that is made of no realm, as the rows a realm is made knowing: each
+/// record that says an address is a cell, as a realm takes them.
+#[must_use]
+pub fn quiet_of(inputs: &Inputs, now_ms: i64) -> HashSet<&str> {
+    let Ok(trust) = Trust::of(inputs, now_ms) else {
         return HashSet::new();
     };
-    let sessions = || realm.cells().iter().map(|cell| cell.session);
+    let cells = || inputs.sessions.records().map(|(_, record)| Session(record));
+    let sessions = || cells().filter(|session| !session.address().is_empty());
     let mut quiet: HashSet<&str> = sessions().map(Session::id).collect();
     for unread in sessions().filter(|session| !trust.read(*session)) {
         quiet.remove(unread.id());
@@ -167,7 +180,7 @@ pub fn quiet<'a>(realm: &Realm<'a>) -> HashSet<&'a str> {
 /// it is of none.
 #[must_use]
 pub fn untrusted(realm: &Realm) -> Option<Untrusted> {
-    Trust::of(realm).err()
+    Trust::of(realm.inputs, realm.now_ms).err()
 }
 
 /// Whether none of `watch`'s books names `who`: its spans' by quest or
@@ -465,6 +478,68 @@ pub fn amount<'a>(
         Span::Said(said, dollars) if !said.is_empty() => Some((Cow::Borrowed(said), dollars)),
         _ => None,
     }
+}
+
+/// What a cell's own harness says it used, and the moment its spans
+/// are weighed at: what a reader of its day holds beside the watch's
+/// collection.
+#[derive(Debug, Clone, Copy)]
+pub struct Harness<'a> {
+    /// Its presence's `usage`, nothing where it says none.
+    pub usage: &'a Value,
+    /// Now, in milliseconds since 1970.
+    pub now_ms: i64,
+}
+
+impl<'a> Harness<'a> {
+    /// What `session`'s presence says it used, weighed at `now_ms`.
+    #[must_use]
+    pub fn of(session: Session<'a>, now_ms: i64) -> Self {
+        let usage = session.presence().map_or(NO_USAGE, |said| &said["usage"]);
+        Self { usage, now_ms }
+    }
+}
+
+/// A floor of what a cell's own calls cost as its page says it, at
+/// list price and so about: "about $6.42+".
+#[must_use]
+pub fn own_floor(cost: f64) -> String {
+    floored(&maybe_about(dollars(cost), true))
+}
+
+/// What `who` is known to have spent today where the watch says
+/// nothing of it as its own page reads it ([`unread`]): what its own
+/// harness counts of its own calls while its day still runs
+/// (`own_cost.rs`), a floor, in its page's words and how much to
+/// order by. Nothing where the watch says anything of the cell, where
+/// its harness counts nothing or says nothing to read, and on a shared
+/// screen. Whether its session is `quiet` is asked only of a cell
+/// with such a floor to say, since that reads every cell.
+pub fn own_today(
+    spend: Option<&Value>,
+    sharing: bool,
+    who: Who,
+    own: Harness,
+    quiet: impl FnOnce() -> bool,
+) -> Option<(String, f64)> {
+    let cost = own_cost::floor(own.usage, own_cost::TODAY, own.now_ms).filter(|_| !sharing)?;
+    unread(spend, who, quiet(), own_cost::TODAY).then(|| (own_floor(cost), cost))
+}
+
+/// What a cell's row ends with and its drawer's Spent Today says of
+/// `who`, and how much to order by: the watch's amount wherever it
+/// says one ([`amount`]), since it alone speaks there, and else the
+/// floor its own harness counts ([`own_today`]). Nothing wherever its
+/// page's Today says none or the mark of a figure unread.
+pub fn today<'a>(
+    spend: Option<&'a Value>,
+    sharing: bool,
+    (who, short): (Who<'a>, bool),
+    own: Harness,
+    quiet: impl FnOnce() -> bool,
+) -> Option<(Cow<'a, str>, f64)> {
+    let floor = || own_today(spend, sharing, who, own, quiet);
+    amount(spend, sharing, who, short).or_else(|| floor().map(|(said, cost)| (said.into(), cost)))
 }
 
 /// What the watch says rebuilding `session`'s context cost today, for
