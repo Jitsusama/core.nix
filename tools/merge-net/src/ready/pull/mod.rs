@@ -9,7 +9,9 @@
 //! and as the yes is said GitHub is asked whether the pull request
 //! merges as it stands (`host.rs`). A yes GitHub holds on the pull
 //! request's head is kept where main has since moved only pages
-//! (`still.rs`). They stand together here because
+//! (`still.rs`), and a yes for a head that moves what the merge tools
+//! are built from sends it to the keeper of main (`tools.rs`). They
+//! stand together here because
 //! each answers for the pull request rather than for what its commits
 //! build, and none reads a run.
 
