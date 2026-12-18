@@ -73,11 +73,11 @@ fn makes_none(command: &[String]) -> Option<&'static str> {
     if !crate::sprout::is_a_sprouts(command) {
         return Some("is no sprout's own command");
     }
-    let seeds = command.iter().filter_map(|word| {
+    let mut seeds = command.iter().filter_map(|word| {
         let seed = word.strip_prefix(crate::sprout::SEED_VARIABLE)?;
         serde_json::from_str::<serde_json::Map<String, Value>>(seed.strip_prefix('=')?).ok()
     });
-    let Some(seed) = seeds.last() else {
+    let Some(seed) = seeds.next_back() else {
         return Some("hands its session no seed, so nothing says which hypha it makes");
     };
     if seed.contains_key("quest") {
@@ -157,6 +157,29 @@ impl<S: Store> Shared<S> {
         crate::node::left_to_its_holder(parked, turning)
             .or_else(|| crate::node::start_unfit(asked))
             .or_else(|| self.keeps_no_rehearsal(asked, by, relayed))
+    }
+
+    /// Holds `asked`, a start relayed by the machine `relay` names, with
+    /// whether a link's key proved it, that this node takes as the
+    /// person's, to the same rule ([`Self::keeps_no_rehearsal`]): such
+    /// a start is booked by no road that counts it, so it is judged
+    /// here, before anything of it is booked or begun.
+    ///
+    /// # Errors
+    ///
+    /// In the words its asker hears ([`refused_as`]), which the log
+    /// says with the machine that relayed it.
+    pub(in crate::node) fn relay_keeps_its_rehearsal(
+        &self,
+        asked: &Start,
+        by: By,
+        relay: (&str, bool),
+    ) -> Result<(), String> {
+        let Some(why) = self.keeps_no_rehearsal(asked, by, Some(relay)) else {
+            return Ok(());
+        };
+        said!("a start relayed from {:?}: {why}", relay.0);
+        Err(why)
     }
 
     /// Holds a sprout asked at a worker socket from the hold `from`

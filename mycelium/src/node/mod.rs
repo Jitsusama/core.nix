@@ -20953,6 +20953,7 @@ impl<S: Store> Shared<S> {
             ),
             Taken::ThePersons => {}
         }
+        self.relay_keeps_its_rehearsal(&asked, by, (from, proven))?;
         let carried = self.persons_carry_noted((from, proven), &asked);
         let now = jiff::Timestamp::now().as_millisecond();
         let lead = match asked.once.as_deref() {
