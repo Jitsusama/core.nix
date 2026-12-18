@@ -24,6 +24,7 @@ describe("pi-carry's help", () => {
 			"QUEST --to MACHINE [--session ID --parked [--hypha]]\n",
 			"arrive QUEST --from MACHINE --session ID\n",
 			"      [--by ADDRESS --why REASON] [--say where,fence]\n",
+			"arrive QUEST --from MACHINE --session ID --parked\n",
 			"where QUEST --from MACHINE --session ID\n",
 			"fence QUEST --from MACHINE --session ID\n",
 			"settle QUEST --session ID [--tree PATH | --landed]\n",
@@ -167,5 +168,25 @@ describe("pi-carry's words", () => {
 		const asked = carryWords([...arrive, "--say", "where", "--say", "fence"]);
 		expect(asked.values.say).toEqual(["where", "fence"]);
 		expect(asked.values.landed).toBeUndefined();
+	});
+
+	// A pi-carry that passed either word over would start the pi it was
+	// said to spare, so each is a flag of its own and takes no value.
+	it("reads --parked and --hypha bare, on an arrival and on a carry", () => {
+		const arrive = ["arrive", QUEST, "--from", "far", "--session", "s1"];
+		const carry = [QUEST, "--to", "far", "--session", "s1"];
+
+		expect(carryWords([...arrive, "--parked"]).values).toMatchObject({
+			parked: true,
+		});
+		expect(carryWords(arrive).values.parked).toBeUndefined();
+		expect(carryWords([...carry, "--parked", "--hypha"]).values).toMatchObject({
+			parked: true,
+			hypha: true,
+		});
+		expect(
+			carryWords([...arrive, "--parked", "s2"]).positionals,
+			"a word after it is no value of its own",
+		).toEqual(["arrive", QUEST, "s2"]);
 	});
 });

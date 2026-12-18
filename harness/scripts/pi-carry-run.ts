@@ -7,7 +7,7 @@
  *   node scripts/pi-carry.ts <quest> --to <machine> [--session <id> --parked [--hypha]]
  *       (one parked session packed where it lies: lib/internal/carry/pack-parked.ts)
  *   node scripts/pi-carry.ts arrive <quest> --from <machine> --session <id>
- *       [--by <address>|node@<machine> --why <reason>]
+ *       [--by <address>|node@<machine> --why <reason>] [--parked]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
@@ -64,7 +64,10 @@
  * (lib/internal/carry/arrival-home.ts). It exits 1 when a tree was refused,
  * the done file never came or it was stopped while waiting for it, so
  * `pi-carry arrive ... && exec pi --session <id>` starts nothing half
- * arrived.
+ * arrived. Asked `--parked`, a whole arrival goes on to park the session
+ * it laid with no pi started and exits 75, as a parking pi does; where
+ * a step of that is refused it says what `--say` asked, for a launcher
+ * to start its pi, or asked none becomes that pi (parked-here.ts).
  *
  * The third, run once the second has gone through, prints the folder
  * the session arrived in and nothing else, for the shell to enter before
@@ -746,6 +749,17 @@ if (arriving) {
 	// Whole or not: a tree put aside stays so, and one the records don't
 	// name the session on is left behind by a carry onward from here.
 	here.ended(whole && !onAnother, record);
+	// Asked `--parked`, it lands the session parked, or awake: its pi
+	// started by the launcher that asked `--say`, or here where none did
+	// (parked-here.ts), loaded only then: it reads the mesh.
+	if (asParked.parked !== undefined) {
+		const parked = await import("../lib/internal/carry/parked-here.ts");
+		const awake = last.length > 0 ? () => lastSaid(last, lies) : undefined;
+		const landing = { ...lies, whole, quest, from, copyHere: onAnother, say };
+		process.exit(
+			await parked.landedParked({ ...landing, awake, pid: process.pid }),
+		);
+	}
 	process.exit(whole ? await lastSaid(last, lies) : 1);
 }
 

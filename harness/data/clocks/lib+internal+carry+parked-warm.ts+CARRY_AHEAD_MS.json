@@ -1,0 +1,7 @@
+{
+	"name": "CARRY_AHEAD_MS",
+	"where": "lib/internal/carry/parked-warm.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How far past the landing machine's clock the last refresh of a parked session's cache carry may lie and still be laid. The carry's file is timed at that refresh and its neighbours judge it due by the time, so a file a fenced command wrote with a refresh far ahead would never be warmed and read as fresh for ever. A session that moves the moment it comes to rest was refreshed seconds ago by the clock of the machine it left, so the bound is what two machines' clocks differ by where neither is kept in step, with room: a carry refused costs the session its parked landing."
+}

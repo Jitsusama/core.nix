@@ -4,7 +4,8 @@
  *
  * `--parked` says the session `--session` names is parked and no pi
  * is started for it: on `pi-carry HYPHA --to MACHINE` its node packs
- * it where it lies (pack-parked.ts). `--hypha` says, of the pack alone, that the hypha's
+ * it where it lies (pack-parked.ts), and on `pi-carry arrive` its
+ * landing parks it again where it lands (parked-here.ts). `--hypha` says, of the pack alone, that the hypha's
  * own work goes too, as a carry with no `--parked` takes it: its
  * trees no session holds and its other sessions no pi runs. Both are
  * flags with no value, so a pi-carry from before them refuses each as
@@ -13,9 +14,7 @@
  *
  * Each is asked wrongly on any other form, and `--parked` with no
  * session named: a word that changes nothing where it was meant to
- * keep a pi from starting would be read as kept. That holds for an
- * arrival too until one lands a session parked: `pi-carry arrive`
- * refuses `--parked` here, as a pi-carry from before the word does.
+ * keep a pi from starting would be read as kept.
  *
  * The pack runs in its session's fence, and a fence counts its
  * processes apart (../process/pid-namespace.ts): from in it, nothing
@@ -153,7 +152,11 @@ export function parkedAsked(
 		);
 	}
 	if (!parked) return askedOf(undefined, false);
-	if (!leaving) return refuse(`Only a carry takes --parked: ${PACKS}.`);
+	if (!leaving && form !== "arrive") {
+		return refuse(
+			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
+		);
+	}
 	if (session === undefined || !SESSION_ID.test(session)) {
 		return refuse("Say which session is parked, with --session.");
 	}

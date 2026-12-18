@@ -41,6 +41,7 @@ import { isGone } from "../files/errno.ts";
 import { stateDir } from "../paths.ts";
 import { sayAttended } from "../priority/attended.ts";
 import { isRecord } from "../record.ts";
+import { scrubSecrets } from "../secrets/secrets.ts";
 import { writeWhole, writeWholeOff } from "../write-whole.ts";
 
 const gzipOff = promisify(gzip);
@@ -145,6 +146,63 @@ export async function writeWarmingCarryOff(
 	return written;
 }
 
+/**
+ * Where the carry of `sessionId` is kept in `dir`: its file, whose
+ * time says when its cache entry was last refreshed.
+ */
+export function warmingCarryFile(dir: string, sessionId: string): string {
+	return carryFile(dir, sessionId);
+}
+
+/**
+ * The carry of `sessionId` that `packed`, a carry's file's bytes, holds,
+ * read as a carry's file is read where it lies; nothing where they are
+ * no carry of that session, or unzip past `most` bytes where one is
+ * given. For bytes that came from another machine, as a session moved
+ * while no pi ran it brings its carry (../carry/parked-warm.ts): they
+ * are held to a bound there, where a carry's own file is its writer's.
+ */
+export function warmingCarryIn(
+	packed: Buffer,
+	sessionId: string,
+	most?: number,
+): WarmingCarry | null {
+	try {
+		const unpacked =
+			most === undefined
+				? gunzipSync(packed)
+				: gunzipSync(packed, { maxOutputLength: most });
+		return carryFrom(unpacked, sessionId);
+	} catch {
+		// Bytes that will not read are a carry nobody can use.
+		return null;
+	}
+}
+
+/**
+ * A header whose name says it may carry a credential, never written down;
+ * one whose value is shaped like a credential is left out as well.
+ */
+const CREDENTIAL_HEADER =
+	/authorization|api[-_]?key|cookie|token|secret|password/i;
+
+/**
+ * `headers` with none that could carry a credential, as a carry holds
+ * them: for its writer, and for whoever lays a carry whose file
+ * another could have written (../carry/parked-warm.ts), since every
+ * header a carry holds is sent with each warm of it.
+ */
+export function withoutCredentials(
+	headers: Readonly<Record<string, string | null | undefined>>,
+): Record<string, string | null> {
+	const kept: Record<string, string | null> = {};
+	for (const [name, value] of Object.entries(headers)) {
+		if (value === undefined || CREDENTIAL_HEADER.test(name)) continue;
+		if (scrubSecrets(value ?? "").kinds.length === 0) kept[name] = value;
+	}
+	return kept;
+}
+
 /** A session's carry, left where it is, or nothing when none reads as one. */
 export function readWarmingCarry(
 	dir: string,
@@ -157,12 +215,7 @@ export function readWarmingCarry(
 		// No file is the usual case: nothing was kept for this session.
 		return null;
 	}
-	try {
-		return carryFrom(gunzipSync(raw), sessionId);
-	} catch {
-		// A file that will not read is one nobody can use.
-		return null;
-	}
+	return warmingCarryIn(raw, sessionId);
 }
 
 /**

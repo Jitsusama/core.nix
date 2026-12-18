@@ -24,10 +24,38 @@ how a carry that went says what it left,
 node and with no pi started, so that it lands parked,
 `parked-along.ts` for what of its park goes beside its done file and
 what the done file says of it, `pack-parked-asked.ts` for the two
-words that ask the pack, `--parked` and `--hypha`, and
+words that ask the pack, `--parked` and `--hypha`,
 `park-retired.ts` for the park it left here retired once it stands
 where it went, by `settle --retire`, the last program of its hold,
 which its node tells when it claimed the park with `--claimed-at`,
+`parked-here.ts` for an arrival asked `--parked`, which once whole
+parks the session it laid with no pi started, or where a step of
+that is refused says what `--say` asked for a launcher to start its
+pi, or asked none becomes that pi in the folder it arrived in, told
+its hypha, under the tighter of the fence it left under and its
+hold's own, and keeps which, with the machine it left, in the
+scratch as `arrivals/<session>.landed.json`, `parked-lands.ts` for the steps of
+that landing in their order, each refused with its name and what it
+had written taken back, but for the naming of its wake where its node
+never said whether the hold is parked, `parked-wake.ts` for whether a wake of it on
+a worker machine would come back as itself, as a pi that parks there
+is held to, `parked-said.ts` for what a done file says
+of a session at rest, read as text a fenced command could have
+written, its model flags held to the words a node takes for one,
+`parked-warm.ts` for its cache carry and the warms sent
+while it was parked, laid from the handover only as plain files of
+the bytes the done file names, and a carry only as its own writer
+could have left it, with no header that could carry a credential,
+and only where a live session here that draws on its budget would
+warm it: a budget it names, or its machine's default where this
+machine's node says the machine it left was made by the one that
+made this,
+the landing's line saying why not otherwise,
+`parked-presence.ts` for the presence
+its log keeps from the machine it left, said again as this machine's,
+and `parked-node.ts` for the landing's asks of this machine's node,
+the presence on a connection kept open until the process ends, or
+let go where it lands awake,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,

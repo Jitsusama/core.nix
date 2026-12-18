@@ -32,6 +32,7 @@ import {
 	startMisses,
 	takeBackAgain,
 } from "../../../../lib/internal/reload/laid.ts";
+import { roomStartReads } from "../../../../lib/internal/reload/start-reads.ts";
 import { until } from "../../../support/until.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 
@@ -590,13 +591,16 @@ describe("a conversation a start made again on a room would miss", () => {
 		expect(startMisses(undefined, reads)).toBe(START_UNREAD);
 	});
 
-	it("is read, where no folder is named, against pi's sessions folder itself, as a room's launcher names it", () => {
+	it("is read against pi's sessions folder itself, as a room's launcher names it", () => {
 		const { root, reads, arrived } = sessions();
 		vi.stubEnv("PI_CODING_AGENT_DIR", root);
 
 		try {
-			expect(startMisses(join(reads, "one.jsonl"))).toBeUndefined();
-			expect(startMisses(join(arrived, "one.jsonl"))).toBe(START_MISSES);
+			const named = roomStartReads();
+
+			expect(named).toBe(reads);
+			expect(startMisses(join(reads, "one.jsonl"), named)).toBeUndefined();
+			expect(startMisses(join(arrived, "one.jsonl"), named)).toBe(START_MISSES);
 		} finally {
 			vi.unstubAllEnvs();
 		}
