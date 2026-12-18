@@ -398,7 +398,10 @@ looks_at() {
 # ordinary. One not read back on the landing machine, whose arrival's
 # file doesn't say it came whole, or whose scratch that file says
 # wasn't laid there or says in a way that doesn't read, stops the
-# run's asking. Any other moved.
+# run's asking. Any other moved, and so did one whose scratch isn't
+# laid there only because its archive is still to land
+# (`archive_follows`): the row kept of that archive bars the machine
+# left until a run reads it laid (laid-late.sh).
 ends_one() {
 	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
@@ -463,10 +466,16 @@ ends_one() {
 		# quest's scratch too. One brought and not laid where the
 		# session landed, or said in a way that doesn't read, is a
 		# move not whole: the session stands there without its files.
+		# One that came on ahead of its archive is no such move: its
+		# own pi lays the archive once it lands, and stopping here
+		# would end an emptying at its first large scratch.
 		scratch=$(scratch_came "$quest" "$id")
 		mapfile -t brought <<<"$scratch"
+		if [[ "${brought[0]}" == unlaid ]] && archive_follows "$id" "${brought[@]:2}"; then
+			brought[0]=follows
+		fi
 		case "${brought[0]}" in
-		laid | unsaid) ;;
+		laid | unsaid | follows) ;;
 		unlaid)
 			say "STOPS: $address stands on $to after $took s, and its arrival's file says" \
 				"its scratch wasn't laid there (${brought[1]})"
@@ -509,6 +518,12 @@ ends_one() {
 	laid)
 		came=$((came + 1))
 		say "of $address's scratch ${brought[1]} came to $to"
+		stays "$address" "$quest" "${brought[@]:2}"
+		;;
+	follows)
+		awaited=$((awaited + 1))
+		say "of $address's scratch the archive is still to land on $to, where the session's" \
+			"pi lays it (${brought[1]} laid there)"
 		stays "$address" "$quest" "${brought[@]:2}"
 		;;
 	unsaid)

@@ -95,7 +95,12 @@ sixteen said at the most and the rest counted. A scratch the file says
 wasn't laid where
 the session landed, or says in a way that doesn't read, stops the run at 1
 as a carry not read back does; a file that says nothing of a scratch is
-said so, and the move stands. Four carries are out at once unless said
+said so, and the move stands. So does the move of a session whose scratch
+wasn't laid and whose file names that scratch's own archive
+(`SESSION.scratch.tar`) among what stayed and may be needed: it came on
+ahead of the archive, which its own pi lays once it lands, so the run says
+`of ADDRESS's scratch the archive is still to land on MACHINE`, keeps the
+row of it and asks the next. Four carries are out at once unless said
 (`--at-once`, 1 to 16), each looked at beside the others, and one more is
 asked only once one came in: read back, refused by its session, or
 stopped at its bound.

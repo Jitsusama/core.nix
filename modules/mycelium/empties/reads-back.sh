@@ -173,6 +173,24 @@ scratch_came() {
 		end end' "$file" 2>/dev/null || echo unread
 }
 
+# Whether the lines of what stayed of a session's scratch
+# (`scratch_came`'s, from its third on) name the archive of that
+# scratch, by the session's id, as one that may be needed. An
+# arrival names it so where the session came on ahead of the
+# archive, or where the archive landed and wasn't laid, and either
+# way the session's own pi lays it at a later look. The name is the
+# whole path, so another session's archive and a file a session
+# named alike under a folder of its scratch are none.
+archive_follows() {
+	local line
+	for line in "${@:2}"; do
+		if [[ "$line" == "needed$tab$1.scratch.tar$tab"* ]]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
 # The last line a command said, whole, since a refusal ends on what
 # its asker is to do, and with no control character in it.
 last_of() {

@@ -52,7 +52,10 @@
 # so, or one whose scratch its file says wasn't laid where the session
 # landed, or says in a way that doesn't read, stops the asking: those
 # still out are read back, and the run says which session and ends 1,
-# so no more carries than are out at once are ever in doubt.
+# so no more carries than are out at once are ever in doubt. A
+# scratch not laid whose own archive the file names among what
+# stayed and may be needed stops nothing: the session came on ahead
+# of that archive, its own pi lays it, and its row is kept.
 #
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
@@ -243,8 +246,9 @@ EXIT
   0     each session named was moved or passed over, and
         each is said
   1     a carry asked wasn't read back whole, or its
-        scratch wasn't laid where it landed; the run
-        stopped there and says which
+        scratch wasn't laid where it landed and its
+        archive isn't what stayed; the run stopped
+        there and says which
   64    asked wrongly: an unknown word, or no machines or
         sessions named
   69    the node's list of sessions or machines can't be
