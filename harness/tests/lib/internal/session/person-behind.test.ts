@@ -529,7 +529,10 @@ describe("the opening a cell's sprout left bare as a log's first line", () => {
 			typed: true,
 		});
 
-		expect(personSpokeIn([vouched, said(OPENING)], [], false)).toBe(true);
+		expect(
+			personSpokeIn([vouched, said(OPENING)], [], false),
+			"a line its node vouched was passed over",
+		).toBe(true);
 	});
 });
 
