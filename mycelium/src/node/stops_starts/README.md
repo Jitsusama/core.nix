@@ -7,6 +7,21 @@ What `../stops_starts.rs` keeps in files of their own:
   how it is read, what is taken, what a line says of a machine the
   node's book of makes doesn't hold, and what the log is told as
   the arming changes.
+- `listed_by.rs`: the file of root's that names the placers
+  whose lists an armed node believes, a machine a line with how
+  many machines its list keeps at the most: how it is read, what
+  is taken, that no file names none, and that an armed node
+  whose file isn't taken acts on nothing.
+- `believes.rs`: what an armed node believes of what the
+  machines say, and how far: a list only of a placer root's file
+  names, held to the machines the node holds and to what the
+  placer's line lets; how many machines a list lacks only of a
+  placer; a boot only of a machine the node itself read stopped;
+  and what its log is told of the placers.
+- `borne.rs`: which lines of its own links file a node follows:
+  a way only to a place root's arming file names a machine at,
+  or to a machine that file doesn't name while it names a mark,
+  read with that file each time discovery reads the links file.
 - `acts.rs`: what an armed node does by its look: which line has
   it ask to stop a machine, how seldom it asks, and the asking
   itself, which stops only a make of the node's own book, or a
