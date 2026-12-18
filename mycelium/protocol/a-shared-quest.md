@@ -2080,6 +2080,57 @@ sharing the quest names it in the log. A machine about to leave
 doesn't say `HandedOver` while any path is passed over (A Link,
 above).
 
+A look says no change of a file of the record that another machine's
+sessions write, where it finds the file other than the ledger holds
+it. Such a file is an attachment whose name ends, before its type, in
+`-from-` and a machine's name, as a day of a journey,
+`attachments/journey/<DAY>-from-<MACHINE>.md`, does, and whose version
+counts a change of that machine's, which is not this one. The sessions
+of no other machine write it, so what stands there under another hash
+than the one held was written by no change made here: a machine that
+stops dead as it lays a copy it took comes back holding the name with
+none of the copy's bytes, some of them, or all of them under the entry
+of the copy before. The entry stands as it was held and nothing is
+said, where the file said as this machine's change would be newer than
+its writer's own on every machine. This machine lacks the bytes it
+holds the file under, and they come as any file's do: a copy another
+end says it holds under that very hash takes its turn to be asked,
+though the ledger holds the file under the hash named, and is laid
+over what stands, a newer one is taken as ever, and an ask for the
+file is answered under the state held with no body. An end says each
+file it holds as a link begins, so the file is whole again once a node
+that stopped links to an end that holds it; where no linked end holds
+it, what stands on the disk is left as it is. A file named for a machine
+that the ledger counts no change of is said as any file is, since a
+machine's sessions may name their files otherwise than its node is
+named; so is one the ledger holds nothing of, one found gone, and one
+whose size and time stand as the ledger holds them, which no look
+reads. What a hand writes here into another machine's file is said to
+no machine, and leaves the record as that machine's copy is laid over
+it or its deletion is taken.
+
+What stands so is kept first, unless it is empty or only begins the
+copy laid, which holds all of it. It is copied to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/record/`
+at its path, as a file cut to nothing at another machine's word is, in
+no quest's record and crossing to no machine, and the node's log says
+`kept what stood here as FILE of QUEST under PATH before MACHINE's copy
+was laid over it: the file is another machine's to write, and what
+stood was not what this machine's ledger holds of it`, or, of a
+deletion taken, `before it was taken away at MACHINE's word`. So is a
+file standing where the ledger holds that machine's file deleted. The
+quest's sessions are told nothing. Where it can't be kept nothing is
+laid over it and nothing of it is taken away, and the copy is taken
+away again where the write fails. A deleted file that is moved aside
+as any is, the other end holding no living session of the quest, is
+kept so alone.
+A copy that a stop left under the entry of the one before is kept the
+same way where it doesn't begin the copy laid, as a file written whole
+each time doesn't, so a stop may leave many to keep at once. What is
+kept of a quest is held to its size as each is kept, 8,192 files and
+one gibibyte: the oldest `<when>` goes, whole, and never the one just
+made, so what is dropped for them is what was kept longest before.
+
 Only a look and what it hears pass over. Naming a scratch folder for
 sharing, counting what a handover folder holds, and telling what of a
 quest reached a machine each fail at a folder that may not be listed,

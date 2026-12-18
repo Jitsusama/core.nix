@@ -75,6 +75,9 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+  And what stands as another machine's file other than this end
+  holds it, kept in the node's own folder before that machine's
+  copy is laid over it or its deletion taken.
 - `ended_carried.rs`: a session carried to a worker beside the one
   it rests on, of a quest that ended there: the quest's handover,
   and nothing else of its scratch, crossing on the two machines'
@@ -116,7 +119,9 @@ in its own `tests`, under `tests/`, and:
   under the hash the other end named as it was queued, takes no
   turn on any link, so no body of it is sent, and is said held in
   place of the ask to that machine alone: a link keeps that hash
-  for each file it waits to ask its other end for.
+  for each file it waits to ask its other end for. One whose bytes
+  this end lacks (`../ledger/lacked.rs`) is not held, and takes
+  its turn.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
