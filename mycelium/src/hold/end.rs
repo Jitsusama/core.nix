@@ -393,6 +393,8 @@ fn longer(dir: &Path, id: &str) -> Option<u64> {
 /// which a holder that ended removed and one killed left: a wake written
 /// after would land where nothing reads it. Each is tried, each stuck named.
 fn take_away(dir: &Path, id: &str) -> io::Result<()> {
+    // No program outlives its hold frozen: one a killed holder left is ended.
+    super::holder::frozen::end(dir, id);
     let stuck: Vec<String> = [
         dir.join(format!("{id}.json")),
         socket(dir, id),
@@ -420,13 +422,11 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         _ => None,
     })
     .collect();
+    let stuck = stuck.join("; ");
     if stuck.is_empty() {
         return Ok(());
     }
-    Err(io::Error::other(format!(
-        "what the hold left couldn't all be taken away: {}",
-        stuck.join("; ")
-    )))
+    Err(io::Error::other(format!("what the hold left couldn't all be taken away: {stuck}")))
 }
 
 /// The process `raw` names, if it names one.

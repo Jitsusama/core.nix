@@ -106,19 +106,18 @@ impl Scope {
 
     /// The words that start `program` in this scope, as the holder `id`.
     pub(crate) fn command(self, program: &Path, id: &str) -> Command {
-        let slice = match self {
-            Self::None => return Command::new(program),
-            Self::Apart | Self::Beside => "--slice=agents.slice",
-        };
+        if self == Self::None {
+            return Command::new(program);
+        }
         let mut scoped = Command::new("systemd-run");
-        // systemd-run expands `${...}` in the command it runs unless told
-        // not to, which empties a shell's own `${4#~/}` before the shell
-        // sees it: a carried session started in the home folder rather
-        // than its own (14 November). A scope given no policy is stopped
-        // whole when the kernel kills one process in it for memory, so
-        // one tool that ran out took its session with it; told to
-        // continue, the holder and its program outlive that kill and
-        // the tool ends by its signal (6 December).
+        // systemd-run expands `${...}` in the command it runs unless told not to,
+        // which empties a shell's own `${4#~/}` before the shell sees it: a carried
+        // session started in the home folder rather than its own (14 November). A
+        // scope given no policy is stopped whole when the kernel kills one process in
+        // it for memory, so one tool that ran out took its session with it; told to
+        // continue, the holder and its program outlive that kill and the tool ends by
+        // its signal (6 December). Delegated, its holder may make the group below it
+        // that it freezes a parked program in ([`super::holder::frozen`]).
         scoped
             .args([
                 "--user",
@@ -127,10 +126,10 @@ impl Scope {
                 "--quiet",
                 "--expand-environment=no",
                 "--property=OOMPolicy=continue",
-                slice,
+                "--property=Delegate=yes",
+                "--slice=agents.slice",
             ])
-            .arg(format!("--unit=mycelium-pi-{id}"))
-            .arg("--")
+            .args([format!("--unit=mycelium-pi-{id}").as_str(), "--"])
             .arg(program);
         scoped
     }
@@ -899,6 +898,7 @@ mod tests {
                 "--quiet",
                 "--expand-environment=no",
                 "--property=OOMPolicy=continue",
+                "--property=Delegate=yes",
                 slice,
             ]
             .into_iter()

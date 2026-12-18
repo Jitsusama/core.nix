@@ -19,6 +19,16 @@ The parts of `../holder.rs` kept apart from it:
   session, parking only where that fails too. A start that leaves
   it parked is said in the journal once, with the folder and the
   system's error.
+- `frozen.rs`: a parked program frozen where it stands in place of
+  quit, and thawed at its wake: the frame its node asks it by and
+  what the holder answers; the control group below the hold's own
+  scope its processes stand stopped in, made only where the service
+  manager delegated that scope; the record's word that the holder
+  freezes and the key that names what is frozen; the wake that lets
+  the same program run again, only where it would start what was to
+  start as it froze; and each end of a frozen program, which leaves
+  the hold plain parked: by a claim answered, another command named,
+  the hold's end, its own death, or whoever needs its memory.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.
@@ -28,6 +38,8 @@ The parts of `../holder.rs` kept apart from it:
   written whole again at each change and taken away as the holder
   ends, a mark laid on it with it; and, unwritten, what the journal
   was last told of a start that failed.
+- `rest.rs`: what a window is given of what was shown as its
+  program ends, so its last words reach it before it is let go.
 - `starting.rs`: how a holder makes each start of its program: the
   command it runs, the words it runs through, the folder it begins
   in and what it is told, and what is said of one that didn't start.
