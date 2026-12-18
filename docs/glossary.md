@@ -568,6 +568,7 @@ off.
 | compile cache | sccache's store of compiled crates, keyed by their inputs, which every worktree's cargo build reads before compiling one | build cache | `sccache`, `~/.cache/sccache` |
 | job | work Joel or an agent starts, run below the desktop so it gives way to it | | `jobs.slice` |
 | kind of work | what a job is, which says how much the machine favours it: what Joel waits on at a terminal, timed work or agents' work | job class | the slices `jobs-awaited`, `jobs-timed` and `jobs-work` |
+| piece of work | one unit of agents' work, held to a page cache of its own: a quest's slice, whole, or a scope or a service in no quest's | | jobs-sorter's `cache.rs`, `jitsusama.slices.workCache` |
 | shared work | a job other sessions wait on, such as a push holding one of a repository's walk slots, run beside jobs and ahead of it on the processor | | `shared.slice`, `SHARED_SLICE` |
 | backlog | the requests waiting on a disk at once, on average and at most, apart from the machine's queue | | the disk's queue depth |
 | speed | how fast a disk reads and writes now, in data and in requests a second, as the network's speed is for the connection | | the disk's `stat` |

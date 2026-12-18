@@ -593,6 +593,16 @@
 # boot three machines and carry a session to reach again, so they are
 # that file's last three: VM tests' lines are held 61 higher, at 51692,
 # what the steps add and no more.
+# The sorter holds each piece of agents' work to a page cache of its own
+# by writing the kernel's memory.high for it, and what that rests on is
+# the kernel's and systemd's doing, which no case of the crate's can
+# show: the kernel holding a reader's cache to that ceiling, the
+# account's manager letting the account write the file for a slice, a
+# scope and a service, a reload laying none again, and the sorter's unit
+# lifting each one at a stop and at a kill. The looks' own logic is in
+# the crate's cases. By the figure's reviewer VM tests' lines are held
+# 255 higher, at 51947, the one file of that test and no more, so the
+# room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -609,7 +619,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 51692;
+    vm-test-lines = 51947;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
