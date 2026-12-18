@@ -2685,8 +2685,8 @@ async fn greet(
         pinned,
     } = says.into();
     let ours = Hello {
-        releases,
         lists,
+        releases,
         ..membership.hello()
     };
     if let Err(error) = send(writing, &Frame::Hello(ours)).await {
