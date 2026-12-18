@@ -233,6 +233,39 @@ async fn a_surface_said_by_another_program_launchd_started_is_dropped_naming_the
     );
 }
 
+/// Lays `name` under `dir` as a second name of the file `of` there,
+/// as a store does of files alike, and as whoever may write a
+/// folder can of any file it may read.
+fn named_again(dir: &Path, name: &str, of: &str) {
+    let name = dir.join(name);
+    let folder = name.parent().expect("a name lies in a folder");
+    fs::create_dir_all(folder).expect("the second name's folder is made");
+    fs::hard_link(dir.join(of), name).expect("the second name is laid");
+}
+
+// A store keeps files alike as one file, under a second name in its
+// folder of links, and a Mac's kernel names a file by whichever name
+// it last found it by. An asker the kernel names by the store's link
+// to the declared program runs that program, and is proved.
+#[tokio::test]
+async fn a_surface_said_by_the_declared_program_named_by_its_stores_link_is_said_proved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    named_again(&dir, ".links/0f3a", "agents-in-the-store");
+    let asker = told(&dir, LAUNCHDS, ".links/0f3a", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout is asked by the surface launcher: its asker runs in the unit {LABEL} as \
+             the program this machine declares as proving its surfaces"
+        )],
+        "wanted the declared program proved by the store's other name of it"
+    );
+}
+
 // The declared program started under another label is another job,
 // as one started by hand is: the log names the label found beside
 // the one declared.
