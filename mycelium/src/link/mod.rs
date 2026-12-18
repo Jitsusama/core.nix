@@ -32723,7 +32723,7 @@ mod tests {
                         return;
                     };
                     let machine = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Carry { machine, .. }) => machine,
+                        Ok(crate::wire::Request::Carry(carry)) => carry.machine,
                         Ok(crate::wire::Request::Hands { from, hands }) => {
                             let _ = telling.send((from, hands));
                             return;

@@ -2,76 +2,8 @@
 //! node's asks one that said so can read.
 
 use super::Carried;
+pub use crate::wire::Newer;
 use crate::wire::Request;
-
-/// A kind of ask added after the first links ran, which a link says it
-/// carries as it connects, since one older than it can't read one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Newer {
-    /// A reopening.
-    Reopening,
-    /// A quest's ask.
-    Hypha,
-    /// An ask of what a machine senses.
-    Senses,
-    /// A run.
-    Run,
-    /// A take of a build.
-    Take,
-    /// An ask of how a machine's take went.
-    Stood,
-    /// A mark to lay or lift that keeps a machine on its build.
-    Stays,
-    /// That an ask of how a machine's take went is sent on only to
-    /// an end something held to its name before it said one.
-    Held,
-    /// A take of mycelium that names the link's machine among the
-    /// machines it goes onward to, which the link's end holds to a machine
-    /// beside this one ([`crate::link::beside`]).
-    Beside,
-    /// That such a take is asked only of an end that says it holds
-    /// one under its machine's mark.
-    Braked,
-    /// No kind of ask: that the link's end was started with the
-    /// word that its machine keeps copies of the quests shared with
-    /// it, which it says as it says the rest
-    /// ([`Carries::keeps_copies`]).
-    Copies,
-    /// An ask whether an arrival began no session.
-    Unbegun,
-    /// An arrival to weigh before its carry tells a session
-    /// anything.
-    Weighs,
-    /// An ask how sessions stand on the machine it reaches.
-    Stands,
-    /// An ask what sessions use on the machine it reaches.
-    Uses,
-    /// An ask that a stop's record be kept or dropped.
-    Stops,
-    /// An ask that a machine's starts be stopped, resumed or listed.
-    StartsOf,
-    /// Such an ask that names the machine whose starts they are.
-    StartsNamed,
-    /// An ask for a session's entries.
-    Entries,
-    /// A run's input, a piece a line.
-    Feeds,
-    /// Which session asks a session's entries, a word of that ask.
-    EntriesAs,
-    /// A chemosense asked of the machine the link reaches.
-    Chemosense,
-    /// An ask to regrow a session of the machine the link reaches.
-    Regrows,
-    /// No kind of ask: that the link reads the line its node writes
-    /// it as what its machine says of itself moves
-    /// ([`super::moved`]).
-    MachineMoved,
-    /// An ask of the own sessions of the machine the link reaches.
-    Sessions,
-    /// An ask that the machine the link reaches let go the trees a
-    /// carry left there.
-    Settles,
-}
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
 /// carry, what renews it, and the way its asker has meanwhile.
@@ -102,67 +34,10 @@ impl Carries {
     /// any other request.
     #[must_use]
     pub fn asked(request: &Request) -> Option<(&str, Self)> {
-        let Request::Carry {
-            machine,
-            reopens,
-            hyphae,
-            senses,
-            runs,
-            takes,
-            stood,
-            stays,
-            held,
-            beside,
-            braked,
-            copies,
-            unbegun,
-            weighs,
-            stands,
-            uses,
-            stops,
-            starts_of,
-            starts_named,
-            entries,
-            feeds,
-            entries_as,
-            chemosense,
-            regrows,
-            machine_moved,
-            sessions,
-            settles,
-        } = request
-        else {
+        let Request::Carry(said) = request else {
             return None;
         };
-        let said = Self::of([
-            (Newer::Reopening, *reopens),
-            (Newer::Hypha, *hyphae),
-            (Newer::Senses, *senses),
-            (Newer::Run, *runs),
-            (Newer::Take, *takes),
-            (Newer::Stood, *stood),
-            (Newer::Stays, *stays),
-            (Newer::Held, *held),
-            (Newer::Beside, *beside),
-            (Newer::Braked, *braked),
-            (Newer::Copies, *copies),
-            (Newer::Unbegun, *unbegun),
-            (Newer::Weighs, *weighs),
-            (Newer::Stands, *stands),
-            (Newer::Uses, *uses),
-            (Newer::Stops, *stops),
-            (Newer::StartsOf, *starts_of),
-            (Newer::StartsNamed, *starts_named),
-            (Newer::Entries, *entries),
-            (Newer::Feeds, *feeds),
-            (Newer::EntriesAs, *entries_as),
-            (Newer::Chemosense, *chemosense),
-            (Newer::Regrows, *regrows),
-            (Newer::MachineMoved, *machine_moved),
-            (Newer::Sessions, *sessions),
-            (Newer::Settles, *settles),
-        ]);
-        Some((machine, said))
+        Some((&said.machine, Self(said.carries().to_vec())))
     }
 
     /// Whether the link said its end was started with the word that

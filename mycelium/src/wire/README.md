@@ -29,6 +29,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carried/`: what a socket and a link say of a carry, in a folder
   of its own for how many files this one holds: the starts it
   would ask, its arrival asked after, and its trees asked let go.
+- `carry.rs`: what a link says to its node as it connects to carry
+  that node's asks: the machine it reaches and each kind of ask it
+  carries, a word a kind, read and written by one table.
 - `carry_asked.rs`: a carry of a machine's one session that a
   program on the machine that made that one asks, and who asks it:
   the unit the program runs in, why, and how long its order stands.
