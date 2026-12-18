@@ -25,7 +25,8 @@
 //! would do ([`Line`]). It judges one record of each name, and only
 //! one a link spoke of since this node began ([`judged`]): a record
 //! outlives its node, and a session may write one. And it is the
-//! one to act on nothing until it has looked for [`HEARD_WITHIN`]
+//! one to act on nothing until it has looked for
+//! [`facts::HEARD_WITHIN`]
 //! ([`Line::listening`]): a node just started has met no machine a
 //! link hasn't spoken of yet, and would else judge itself alone at
 //! every restart.
@@ -68,7 +69,7 @@
 //! request for root to read and powers nothing off, and says of
 //! itself still that it only looks.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -83,7 +84,7 @@ use tokio::time::Instant;
 use super::Shared;
 use super::demand::names_a_machine;
 use crate::balance::{Reading, Verdict, Watch, Would};
-use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
+use crate::facts::{self, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
 
@@ -109,6 +110,8 @@ mod needs;
 mod passes;
 mod released;
 mod starts;
+mod stood_back;
+use stood_back::StoodBack;
 mod stops_itself;
 mod timed;
 mod unstarted;
@@ -300,7 +303,7 @@ pub(super) struct Line {
     /// Whether this node was the one to act ([`facts::acts`]), which
     /// it never is while [`Line::listening`].
     acts: bool,
-    /// Whether it began to look less than [`HEARD_WITHIN`] ago, and
+    /// Whether it began to look less than [`facts::HEARD_WITHIN`] ago, and
     /// so is the one to act on nothing whatever it has seen: a link
     /// may not have spoken yet of a machine that looks.
     #[serde(skip_serializing_if = "is_none")]
@@ -435,56 +438,6 @@ impl Looking {
             stays,
         };
         (line, said)
-    }
-}
-
-/// The looks a node stood back at that its log hasn't been told of
-/// yet, and when it was last told.
-#[derive(Debug, Default)]
-struct StoodBack {
-    /// How many looks each machine was unknown at since the last
-    /// line, by its name.
-    unsaid: BTreeMap<String, u32>,
-    /// How many looks it stood back at since the last line.
-    looks: u32,
-    /// When the last line was said.
-    said: Option<Instant>,
-}
-
-impl StoodBack {
-    /// Counts a look at `now` where `unknown` kept the node from
-    /// acting, if any did, answering the line to say where there
-    /// are looks unsaid and the last line is
-    /// [`STOOD_BACK_SAID_EVERY`] old or none was said.
-    fn say(&mut self, unknown: &[String], now: Instant) -> Option<String> {
-        if !unknown.is_empty() {
-            self.looks = self.looks.saturating_add(1);
-        }
-        for name in unknown {
-            let looks = self.unsaid.entry(name.clone()).or_default();
-            *looks = looks.saturating_add(1);
-        }
-        let lately = |said: Instant| now.saturating_duration_since(said) < STOOD_BACK_SAID_EVERY;
-        if self.looks == 0 || self.said.is_some_and(lately) {
-            return None;
-        }
-        self.said = Some(now);
-        let looks = std::mem::take(&mut self.looks);
-        let unsaid = std::mem::take(&mut self.unsaid);
-        let more = unsaid.len().saturating_sub(NAMED_AT_MOST);
-        let mut named: Vec<String> = (unsaid.iter().take(NAMED_AT_MOST))
-            .map(|(name, looks)| format!("{name} at {looks}"))
-            .collect();
-        if more > 0 {
-            named.push(format!("{more} more"));
-        }
-        Some(format!(
-            "stood back from stopping and starting machines at {looks} of its looks since \
-             it last said so: it had met, and not yet seen change, the word of {}, and is \
-             the one to act on nothing while any is so, {} s from meeting it at the most",
-            named.join(", "),
-            HEARD_WITHIN.as_secs()
-        ))
     }
 }
 

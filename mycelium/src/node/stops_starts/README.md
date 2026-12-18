@@ -129,6 +129,8 @@ What `../stops_starts.rs` keeps in files of their own:
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.
+- `stood_back.rs`: the looks a node stood back at that its log
+  hasn't been told of, and how seldom it is told.
 - `tests/`: the cases of those files.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
