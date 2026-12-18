@@ -453,15 +453,7 @@ pub enum Request {
     /// carry as ordered by its own name and carries it on, or refuses it
     /// with the session told nothing.
     CarryAsked(CarryAsked),
-    /// Whether the arrival of a carried session that another
-    /// machine's carry asked of this one began no session here
-    /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
-    /// no hold here names the session, none of it waits to start, and
-    /// none was present here since its start was asked. Anything else
-    /// is refused saying which, and is no yes. It is answered only to the
-    /// end of its link with the machine that asks, which says that
-    /// machine as `from`; a client that says no `from` is refused:
-    /// a session has no say in where another runs.
+    /// An arrival asked after ([`Unbegun`]).
     Unbegun(Unbegun),
     /// That this node let go now the trees a carried session's carry
     /// left here ([`SettleAsked`]), answered [`Response::Settled`].
