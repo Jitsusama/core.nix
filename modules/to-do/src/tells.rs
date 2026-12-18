@@ -201,10 +201,11 @@ impl Tells {
         }
     }
 
-    /// The clears handed over since this was last asked, each given
-    /// once.
-    pub fn handed(&self) -> Vec<Done> {
-        std::mem::take(&mut self.held().handed)
+    /// The words handed over since this was last asked, each given
+    /// once, and whether it said a clear taken back.
+    pub fn handed(&self) -> Vec<(Done, bool)> {
+        let handed = std::mem::take(&mut self.held().handed);
+        handed.into_iter().map(|word| (word, false)).collect()
     }
 
     /// Takes that the node said the session going by `address` again:

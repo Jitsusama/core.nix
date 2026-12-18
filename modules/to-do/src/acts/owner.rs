@@ -198,7 +198,7 @@ impl Acts {
         let holds = holds.clone();
         let mut cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
         let mut owners = cleared.owners().to_vec();
-        for word in tells.handed() {
+        for (word, _) in tells.handed() {
             let its = |one: &&mut Owner| one.is_of(&word.key, &word.of) && one.at == word.at;
             if let Some(one) = owners.iter_mut().find(its) {
                 one.told = true;
@@ -252,10 +252,12 @@ impl Acts {
 
     /// What the journal is told of how many clears are still owed
     /// their owner; nothing where no owner is told.
-    pub fn owed_owners(&self) -> Option<String> {
-        self.tells.get()?;
+    pub fn owed_owners(&self) -> Vec<String> {
+        if self.tells.get().is_none() {
+            return Vec::new();
+        }
         let cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
         let owed = cleared.owners().iter().filter(|one| !one.told).count();
-        Some(format!("<6>todo: clears owed their owner: {owed}"))
+        vec![format!("<6>todo: clears owed their owner: {owed}")]
     }
 }

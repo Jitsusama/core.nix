@@ -1,7 +1,7 @@
 //! Cases of tells.rs: the ask the node is sent, a clear handed over
 //! once, one not handed over sent on past the sends the journal is
-//! told of and never let go, a clear taken back given up on, and what
-//! is owed.
+//! told of and never let go, a clear taken back owed as a clear is,
+//! and what is owed.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -137,7 +137,7 @@ fn a_clear_handed_over_is_sent_once_and_asked_for_once() {
     );
     assert_eq!(
         (stood.tells.handed(), stood.tells.handed()),
-        (vec![clear(5)], Vec::new()),
+        (vec![(clear(5), false)], Vec::new()),
         "it is given as handed over to whoever asks next, and once"
     );
     assert_eq!(
@@ -189,7 +189,7 @@ fn a_clear_not_handed_over_is_said_not_yet_told_at_the_sixth_send_and_stays_owed
                 "<6>todo: the session SKIFF1 was told he cleared \"Q:a\", not done, on send 8"
                     .to_owned()
             ],
-            vec![clear(5)],
+            vec![(clear(5), false)],
             Vec::new()
         ),
         "and is handed over once the node says its session again"
@@ -197,7 +197,7 @@ fn a_clear_not_handed_over_is_said_not_yet_told_at_the_sixth_send_and_stays_owed
 }
 
 #[test]
-fn a_clear_taken_back_is_told_as_one_and_given_up_on_after_six_sends() {
+fn a_clear_taken_back_is_told_as_one_and_stays_owed_as_a_clear_does() {
     let stood = Stood::handing();
     stood.tells.owe(clear(5), true);
     assert_eq!(
@@ -207,32 +207,54 @@ fn a_clear_taken_back_is_told_as_one_and_given_up_on_after_six_sends() {
                 "<6>todo: the session SKIFF1 was told he took back his clear on \"Q:a\"".to_owned()
             ],
             vec![(clear(5), true)],
-            Vec::new()
+            vec![(clear(5), true)]
         ),
-        "handed over, it is told as a clear taken back, and is no clear handed over"
+        "handed over, it is told as a clear taken back, and given as one handed over"
     );
     let stood = Stood::refusing();
     stood.tells.owe(clear(5), true);
     let mut lines = stood.turned_after(0);
     for _ in 1..SENDS {
+        assert_eq!(lines, [] as [&str; 0], "nothing is told before the sixth");
         lines = stood.turned_after(600);
     }
     assert_eq!(
         lines,
         [
-            "<5>todo: the session SKIFF1 wasn't told he took back his clear on \"Q:a\": the \
-             node said \"skiff is out of reach\". It was sent 6 times and is sent no more"
+            "<5>todo: his taking back of his clear on \"Q:a\" is not yet told its owner, the \
+             session SKIFF1, after 6 sends: the node said \"skiff is out of reach\". It \
+             stays owed, and is sent again when the node says that session again and else \
+             every 300 s"
         ],
-        "what the journal is told as a clear taken back is given up on"
+        "what the journal is told at the sixth send not handed over"
     );
     assert_eq!(
         (
-            stood.turned_after(3600),
+            stood.turned_after(600),
             stood.given().len(),
             stood.tells.owed()
         ),
-        (Vec::new(), 6, Vec::new()),
-        "and it is sent no more"
+        (Vec::new(), 7, vec![(clear(5), true)]),
+        "his taking it back is his word too: sent on past the sixth, never let go"
+    );
+    stood.reached();
+    stood.tells.reached("SKIFF1");
+    assert_eq!(
+        (
+            stood.turned_after(5),
+            stood.tells.handed(),
+            stood.tells.owed()
+        ),
+        (
+            vec![
+                "<6>todo: the session SKIFF1 was told he took back his clear on \"Q:a\", on \
+                 send 8"
+                    .to_owned()
+            ],
+            vec![(clear(5), true)],
+            Vec::new()
+        ),
+        "and is handed over once the node says its session again"
     );
 }
 
