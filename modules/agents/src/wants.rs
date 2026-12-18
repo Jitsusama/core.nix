@@ -43,6 +43,7 @@ mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
+pub mod relayed;
 mod summed;
 
 /// The kind of a session's want record.
@@ -121,11 +122,31 @@ impl Wants {
         if let Some(unkept) = bid::unkept(bid, node, surface) {
             return Some(unkept);
         }
+        // A pick for a session this machine only hears of goes by the
+        // node's interface, which alone says its three answers apart
+        // and reads no surface (relayed.rs).
+        let surface = surface.filter(|_| self.relayed_from(said).is_none());
         Some(match node {
             Some(node) => acts::done_by(Ok(steer), node, surface),
             None => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })
+    }
+
+    /// The machine the session the answer `said` is for lives on,
+    /// where its want's record says this machine only hears of it
+    /// (relayed.rs); none for any other session, and for one that
+    /// asks nothing held here.
+    #[must_use]
+    pub fn relayed_from(&self, said: &Value) -> Option<String> {
+        let address = asked_by("answer", &said["address"]).ok()?;
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let record = held.records.iter().find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == address)
+        })?;
+        relayed::of(record).map(str::to_owned)
     }
 
     /// [`Self::kept_answer`] for an answer pressed on `surface`, each
@@ -994,6 +1015,13 @@ pub fn records(
                 .to_owned();
             let mut record = asks(one.address(), wants, (put_off, now_ms));
             let also = also(*one, &record["known"], (put_off, now_ms));
+            // One this machine only hears of serves what crosses to
+            // it and no more, which the fields below leave as made.
+            let far = relayed::on(one.presence());
+            let also = if far.is_some() { Vec::new() } else { also };
+            if let Some(on) = &far {
+                relayed::served(&mut record, wants, on);
+            }
             for (field, value) in [
                 ("key", json!(format!("{KIND}:{PLACE}:{}", one.address()))),
                 ("kind", json!(KIND)),
@@ -1823,6 +1851,9 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
             "{address} asks Joel nothing he can answer here"
         )));
     };
+    if let Some(why) = relayed::words_refused(record, said, &address) {
+        return Some(Err(why));
+    }
     let named = said["want"].as_str().filter(|named| !named.is_empty());
     let beside = record["also"].as_array().into_iter().flatten();
     if named.is_none() && beside.into_iter().any(|thing| thing["answers"].is_object()) {

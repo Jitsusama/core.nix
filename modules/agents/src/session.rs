@@ -224,7 +224,7 @@ impl<'a> Session<'a> {
         let answers = self
             .presence()
             .and_then(|presence| presence.get("wants"))
-            .is_some_and(|wants| !crate::wants::answers(wants).is_null());
+            .is_some_and(|wants| !crate::wants::relayed::offered(self.presence(), wants).is_null());
         let window = self
             .0
             .get("window")
