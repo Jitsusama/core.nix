@@ -153,6 +153,37 @@ async fn a_cell_only_said_a_relayed_lanes_starter_is_told_nothing_of_its_idling(
     );
 }
 
+// What a machine says of who started a relayed lane gives that cell
+// nothing it lacked. Its book reads the cell as starting nothing
+// here, which is what an end asked at its socket goes by, and a
+// node other than the one that relayed the start is refused the
+// lane's end for that cell, as it is for any.
+#[tokio::test]
+async fn a_cell_only_said_a_relayed_lanes_starter_is_granted_no_end_by_it() {
+    let start = sent_to_tern().await;
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let tern = tern_taking(far.path(), &start, true, |_| {}).await;
+
+    let sessions = tern.lock().state.sessions();
+    assert!(
+        !tern.started_here(HELD, SKIFFS_CELL, &sessions),
+        "wanted tern's book to read the cell as starting nothing here"
+    );
+    let mut wrens = tern.clone();
+    wrens.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let ended = wrens.end_start(HELD, "wren", SKIFFS_CELL).await;
+    let refused = ended.expect_err("wanted wren's node refused the end of skiff's relay");
+    assert!(
+        refused.contains("relayed from wren"),
+        "wanted it refused as no start wren relayed: {refused}"
+    );
+}
+
 /// A relay whose lane is said no starter: what it is, whether a key
 /// proved it, and how its line is left.
 type Unsaid = (&'static str, bool, fn(&mut Kept));
