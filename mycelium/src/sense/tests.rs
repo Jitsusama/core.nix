@@ -614,6 +614,38 @@ fn a_range_is_one_its_source_can_answer_only_of_a_count_or_a_time() {
 }
 
 #[test]
+fn each_count_and_time_a_machine_says_is_held_to_a_range() {
+    let answers = |said: &str| kept::node_answers(&sense(said)).expect("a source of the node's");
+    for sound in [
+        "machines/tern into=disk disk=70..",
+        "machines/tern/skiff workdisk=..65",
+        "machines/tern started=2026-12-04T12:00:00Z..",
+        "machines/tern updated=..2026-12-04T12:00:00Z",
+        "machines/tern revision=2026-12-04T12:00:00Z..2026-12-05T12:00:00Z",
+    ] {
+        assert_eq!(answers(sound), Ok(()), "{sound}");
+    }
+    for (unsound, why) in [
+        (
+            "machines/tern system=1..5",
+            "the field system holds 7 to 64 letters of lowercase hex, and only a count or a time \
+             is held to a range",
+        ),
+        (
+            "machines/tern started=5..",
+            "the field started holds a time as 2026-12-04T19:00:00Z, and its term names none it \
+             could",
+        ),
+        (
+            "machines/tern disk=2026-12-04T12:00:00Z..",
+            "the field disk holds a count, and its term names none it could",
+        ),
+    ] {
+        assert_eq!(answers(unsound), Err(why.to_owned()), "{unsound}");
+    }
+}
+
+#[test]
 fn into_names_fields_that_each_have_a_term_of_their_own() {
     let crossing = sense(&format!("{CHANGE} into=failing failing=1.."));
     assert_eq!(
