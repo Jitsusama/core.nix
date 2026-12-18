@@ -118,6 +118,8 @@ keyed, and costs its ask that word alone.
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Settle": {"machine", "tree"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of the trees a carry left on `machine`, which the session asking was carried from, or of the one `tree`, as that machine's node said it: this node asks that machine for the session it proves asks and for no other, or an `Err` saying why none was let go ([A Session Asks the Machine It Left to Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)) |
 | `{"SettleAsked": {"session", "tree"?, "from"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of each tree the carry of `session` left on this machine, or of the one `tree`, settled now, to the end of its link with `from` alone and only where this node sees `session` running on `from`, or an `Err` saying why none is let go (the same section) |
+| `{"LayAhead": {"quest", "session", "to", "drop"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of the pass ahead of `session`'s scratch of the hypha `quest` asked laid on the machine `to`, where that session will land, or with `drop` of that pass asked dropped, as that machine's node said it: `pass` the pass that stands laid whole, or with `no_scratch` a pass with no scratch, which names trees and holds nothing of it, or `why` none was, and `trees` what cutting that session's trees ahead came to there. This node asks only for a session that stands here, for the person, its own programs or that session itself, and waits with no bound of its own: the run's end there ends the wait, or the link's, said as an `Err` once no link holds for it, as is why nothing was asked ([A Node Asks the Landing Machine to Lay a Pass Ahead](carrying-a-quest.md#a-node-asks-the-landing-machine-to-lay-a-pass-ahead)) |
+| `{"LayAheadAsked": {"quest", "session", "fence", "drop"?, "from"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of `pi-carry ahead` run here for `session`, as a session's account in `fence` or a stricter one, to the end of its link with `from` alone and only where `session` neither stands here nor has a start in hand and `quest` is shared here with `from`, or an `Err` saying why nothing ran (the same section) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -149,7 +151,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "lays_ahead"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -795,6 +797,11 @@ can't read a `Settle`, and to one that doesn't the node answers that
 ask itself as `<machine>'s link here is from before this ask, so
 <machine> was asked nothing and let no tree go; ask again once that
 link is made afresh`.
+A link says `lays_ahead` as it connects too, since one from before
+it can't read a `LayAhead`, and to one that doesn't the node answers
+that ask itself as `<machine>'s link here is from before this ask,
+so <machine> was asked nothing and laid no pass; send nothing ahead
+and carry without a pass`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an

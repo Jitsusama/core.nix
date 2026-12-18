@@ -3,7 +3,7 @@
 //! to drop that landing, and what that machine says came of it.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::declared::Kind;
 
@@ -83,7 +83,17 @@ impl LayAheadAsked {
     /// to.
     #[must_use]
     pub fn named_within(quest: &str, session: &str) -> bool {
-        todo!("whether {quest} and {session} are named within their bounds")
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_');
+        let opens = |name: &str| !name.starts_with(['-', '.']);
+        let quest_named = !quest.is_empty()
+            && quest.len() <= Self::QUEST_MOST
+            && opens(quest)
+            && quest.bytes().all(plain);
+        let session_named = !session.is_empty()
+            && session.len() <= Self::SESSION_MOST
+            && opens(session)
+            && session.bytes().all(|byte| plain(byte) || byte == b'.');
+        quest_named && session_named
     }
 }
 
@@ -143,7 +153,19 @@ impl LaidAhead {
     /// control character as itself.
     #[must_use]
     pub fn cut(why: &str) -> String {
-        todo!("{why} cut to its bound")
+        let mut cut = String::new();
+        for one in why.chars() {
+            let shown: String = if one.is_control() {
+                one.escape_default().collect()
+            } else {
+                one.into()
+            };
+            if cut.len() + shown.len() > Self::WHY_MOST {
+                break;
+            }
+            cut.push_str(&shown);
+        }
+        cut
     }
 
     /// The most of what cutting trees ahead came to that an answer
@@ -156,13 +178,19 @@ impl LaidAhead {
     /// never reads as one that came to nothing.
     #[must_use]
     pub fn handed(trees: &Value) -> Value {
-        todo!("{trees} as an answer gives it")
+        if trees.to_string().len() <= Self::TREES_MOST {
+            trees.clone()
+        } else {
+            let most = Self::TREES_MOST;
+            json!({"not": format!("what came of its trees is past the {most} bytes handed on")})
+        }
     }
 
     /// Whether this says no more than its asker is handed: a why
     /// and what came of its trees, each within its bound.
     #[must_use]
     pub fn said_within(&self) -> bool {
-        todo!("whether {self:?} says no more than its asker is handed")
+        (self.why.as_ref()).is_none_or(|why| why.len() <= Self::WHY_MOST)
+            && (self.trees.as_ref()).is_none_or(|trees| trees.to_string().len() <= Self::TREES_MOST)
     }
 }

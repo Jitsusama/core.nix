@@ -24,4 +24,7 @@ pub(super) struct SaidRefused {
     /// The reasons it has said it refused an ask to settle a carry,
     /// each a bit ([`super::End::settle`]).
     pub(super) settle: u8,
+    /// The reasons it has said it refused an ask to lay a pass ahead,
+    /// each a bit (`End::lay_ahead`).
+    pub(super) lay_ahead: u8,
 }

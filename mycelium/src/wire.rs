@@ -467,6 +467,10 @@ pub enum Request {
     /// that machine's over its link, for the session it reads
     /// asking, and answers what that node says.
     Settle(Settle),
+    /// A pass ahead asked laid on the machine a session will land on ([`LayAhead`]).
+    LayAhead(LayAhead),
+    /// The same, as the end of a link hands it to that machine's node ([`LayAheadAsked`]).
+    LayAheadAsked(LayAheadAsked),
     /// How the holds that one machine's relayed starts began on this
     /// one ended ([`relayed_ended::Asked`]), answered
     /// [`Response::RelayedEnded`] by this node's own book of starts.

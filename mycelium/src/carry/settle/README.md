@@ -10,7 +10,8 @@ and takes no line more:
   the line the day's settling would keep kept for a whole carry.
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
-  and what the day's settling makes of each way it can end.
+  what the day's settling makes of each way it can end; and the
+  program asked, for whatever else of the node's asks it a word.
 - `asks/recorded.rs`: what `pi-carry` said of the carry, as it
   ended, whole or not, kept a line a carry in `carried-whole.jsonl`,
   and which carries are unwhole, no settling saying their session
