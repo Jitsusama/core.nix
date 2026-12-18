@@ -10,7 +10,11 @@
 //! after had ended, minutes on, and never where the run died between.
 //! So whoever reads the lines while a swap is being read, or after one
 //! that never came to an end, finds that it went, when, and whether a
-//! turn back stood behind it.
+//! turn back stood behind it. A swap whose line can't be kept isn't
+//! made, and one said to go whose link then didn't move is kept as
+//! waiting, at once where the move failed and by the next run where the
+//! run was stopped (swap.rs, owed.rs). A guarded swap's lines are timed
+//! as each is written, not by when its update began.
 //!
 //! A session that waited for a version to reach a machine was told by a
 //! message from whoever swapped it in, eight of them at one swap on 17
@@ -43,7 +47,8 @@ pub enum What {
     Goes,
     /// `current` moved, and nothing read after it said otherwise.
     Moved,
-    /// A version was built and its guard said it waits.
+    /// A version was built and didn't go: its guard said it waits, or
+    /// it was said to go and `current` couldn't be moved.
     Waits,
     /// `current` moved and was turned back.
     TurnedBack,
@@ -147,7 +152,7 @@ impl Move {
         let why = self.why.as_deref().unwrap_or("why wasn't said");
         match self.what {
             // The newest line only while the swap is being read, or
-            // where the link couldn't be moved after it was kept.
+            // once a run was stopped there, until the next run.
             What::Goes => {
                 format!("{name}: going since {at}, from {from} to {to}, and not read yet: {why}")
             }
@@ -381,6 +386,11 @@ mod tests {
         assert_eq!(
             said(What::Unread),
             "a/b: moved at T, from 01234567 to fedcba98, and how it went wasn't read: \
+             a host didn't come back"
+        );
+        assert_eq!(
+            said(What::Goes),
+            "a/b: going since T, from 01234567 to fedcba98, and not read yet: \
              a host didn't come back"
         );
     }

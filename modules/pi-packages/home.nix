@@ -311,8 +311,9 @@ in
         is, and the next update asks again. One that goes is kept as
         going before `current` moves, with whether anything turns it
         back, where `pi-packages status` says it until the swap is
-        read. A guard stands however an update runs, a switch's own
-        included; a package's first install asks none.
+        read, and isn't made where that can't be kept. A guard stands
+        however an update runs, a switch's own included; a package's
+        first install asks none.
       '';
       type = lib.types.attrsOf (
         lib.types.submodule {
