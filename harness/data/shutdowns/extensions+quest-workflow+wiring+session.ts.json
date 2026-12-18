@@ -1,0 +1,5 @@
+{
+	"where": "extensions/quest-workflow/wiring/session.ts",
+	"at": "before-freeze",
+	"why": "Its record says it parked, what it said it was doing is taken away and its hypha's tip is let go, as its quit writes them; at the thaw it is settled on its hypha and recorded running, by what its start calls."
+}

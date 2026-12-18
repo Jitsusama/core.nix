@@ -39,6 +39,24 @@ outside it to read from the install, so the two can't drift.
   a row only where somebody wrote one, and that row can leave with its
   number changed and nothing said. A row's `why` is prose nothing
   checks.
+- `shutdowns/`: what each `session_shutdown` handler in the package
+  does where a room's node freezes a parked session in place of its
+  quit (`extensions/park-workflow/README.md`, Frozen in Place of the
+  Quit), a row a file. A frozen program may be ended at any instant
+  without hearing it, so no handler runs then, and each says here
+  what becomes of its work: `at` is `before-freeze` (done before its
+  node is asked, `by` the file that does it where that is another),
+  `at-thaw` (done as it runs again, `by` that file) or `harmless`
+  (skipped, and nothing a start needs is lost), and `why` says so in
+  a sentence. `where` is the file that hears the shutdown, and the
+  row's file is named for it, the path with `+` for each `/`, as
+  `clocks/` names its rows, so two changes that each add a handler
+  add two files.
+  `tests/package/runtime/every-shutdown-says-its-freeze.test.ts`
+  fails where a file that hears a shutdown has no row, where a row's
+  file hears none or is gone, and where a row is out of shape. A
+  row's `why` is prose nothing checks: that a handler said harmless
+  is harmless is a reviewer's to weigh.
 - `roles.json`: the roles table the package ships, read by
   `lib/roles/settled.ts`: for each kind of work a session is started
   for, the models it runs on, first to last, each a provider, a model

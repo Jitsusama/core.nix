@@ -1,0 +1,5 @@
+{
+	"where": "extensions/sandbox-file-interceptor/index.ts",
+	"at": "harmless",
+	"why": "It tells a host its conversation left; a host parks its conversations itself and none of them is frozen."
+}

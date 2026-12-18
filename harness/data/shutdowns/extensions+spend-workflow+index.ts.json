@@ -1,0 +1,5 @@
+{
+	"where": "extensions/spend-workflow/index.ts",
+	"at": "harmless",
+	"why": "It lets a pass over the logs end and closes its ledger. Frozen, neither is cut short; a program ended frozen leaves the ledger as a kill leaves it, and no start after a park reads what the pass held."
+}

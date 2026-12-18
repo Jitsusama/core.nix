@@ -1,0 +1,5 @@
+{
+	"where": "extensions/lsp-integration/index.ts",
+	"at": "harmless",
+	"why": "Its language servers are processes of the session's scope, frozen with it and ended with it; the backends a hosted quit clears are a host's, which parks its conversations itself and is never frozen."
+}

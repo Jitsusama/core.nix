@@ -1,0 +1,5 @@
+{
+	"where": "extensions/panel-lifecycle-workflow/index.ts",
+	"at": "harmless",
+	"why": "No panel stands at a park, which waits while a prompt is open, and what it keeps of them is kept in the process."
+}

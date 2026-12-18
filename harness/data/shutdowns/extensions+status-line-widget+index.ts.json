@@ -1,0 +1,5 @@
+{
+	"where": "extensions/status-line-widget/index.ts",
+	"at": "harmless",
+	"why": "Its footer lives in the process, and the thaw draws the screen whole."
+}

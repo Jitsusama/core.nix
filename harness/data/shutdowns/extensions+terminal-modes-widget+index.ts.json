@@ -1,0 +1,5 @@
+{
+	"where": "extensions/terminal-modes-widget/index.ts",
+	"at": "harmless",
+	"why": "It says its terminal modes again at each resize, which is how the thaw has the screen drawn whole."
+}

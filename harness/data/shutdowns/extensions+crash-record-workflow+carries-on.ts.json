@@ -1,0 +1,5 @@
+{
+	"where": "extensions/crash-record-workflow/carries-on.ts",
+	"at": "harmless",
+	"why": "It only drops an ask still out; the command that carries its record on stays named, as while it runs."
+}

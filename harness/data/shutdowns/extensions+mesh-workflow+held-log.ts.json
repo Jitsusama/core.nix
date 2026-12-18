@@ -1,0 +1,5 @@
+{
+	"where": "extensions/mesh-workflow/held-log.ts",
+	"at": "harmless",
+	"why": "It closes a descriptor on its own log, which ends with the process."
+}

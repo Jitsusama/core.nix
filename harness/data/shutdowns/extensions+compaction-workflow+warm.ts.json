@@ -1,0 +1,5 @@
+{
+	"where": "extensions/compaction-workflow/warm.ts",
+	"at": "before-freeze",
+	"why": "Its warming carry is written for a neighbour to warm its cache by, as its quit writes it, and its own warming stops; at the thaw the carry is taken back with the warms sent for it meanwhile, and its own warming begins again."
+}

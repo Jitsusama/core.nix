@@ -1,0 +1,5 @@
+{
+	"where": "lib/internal/session/freeze.ts",
+	"at": "harmless",
+	"why": "It stops hearing a freeze for a runtime that has ended, whose next one joins for itself."
+}

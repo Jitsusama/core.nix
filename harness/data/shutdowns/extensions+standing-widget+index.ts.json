@@ -1,0 +1,5 @@
+{
+	"where": "extensions/standing-widget/index.ts",
+	"at": "harmless",
+	"why": "A send-back still waiting is a job in the process, taken back so that no later open starts a turn on it; a program ended frozen takes it too."
+}

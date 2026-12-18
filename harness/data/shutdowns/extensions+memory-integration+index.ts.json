@@ -1,0 +1,5 @@
+{
+	"where": "extensions/memory-integration/index.ts",
+	"at": "harmless",
+	"why": "It closes its store, which stays open in the process; a program ended frozen leaves it as a kill leaves it."
+}

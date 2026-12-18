@@ -1,0 +1,5 @@
+{
+	"where": "extensions/mesh-workflow/hand.ts",
+	"at": "harmless",
+	"why": "A hand is a subagent's, which never parks."
+}

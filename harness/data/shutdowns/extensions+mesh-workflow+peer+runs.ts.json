@@ -1,0 +1,6 @@
+{
+	"where": "extensions/mesh-workflow/peer/runs.ts",
+	"at": "before-freeze",
+	"by": "extensions/mesh-workflow/peer/frozen.ts",
+	"why": "Its presence and the leases a park keeps are written to its log for the next start, as its quit writes them, and every connection to its node is hung up; at the thaw it says it is awake on a connection dialled anew and looks once at its steer inbox. Its peer, its clocks and its steering run on."
+}

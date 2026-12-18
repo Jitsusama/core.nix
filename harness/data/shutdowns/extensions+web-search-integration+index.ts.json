@@ -1,0 +1,5 @@
+{
+	"where": "extensions/web-search-integration/index.ts",
+	"at": "harmless",
+	"why": "Its browser is a process of the session's scope, frozen with it and ended with it, and its bundles are swept by age."
+}

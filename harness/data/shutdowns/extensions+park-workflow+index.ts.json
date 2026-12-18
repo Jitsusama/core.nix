@@ -1,0 +1,6 @@
+{
+	"where": "extensions/park-workflow/index.ts",
+	"at": "at-thaw",
+	"by": "extensions/park-workflow/freeze.ts",
+	"why": "Its watch has parked and holds nothing more. At the thaw the watch starts as at any start, by the function a start calls, which finds the marker, takes it away and says the session woke."
+}

@@ -1,0 +1,5 @@
+{
+	"where": "extensions/firings-workflow/warmer.ts",
+	"at": "before-freeze",
+	"why": "A rest that held is counted, as its quit counts it, since idle warming stops at the freeze too and a program ended frozen would leave it uncounted."
+}

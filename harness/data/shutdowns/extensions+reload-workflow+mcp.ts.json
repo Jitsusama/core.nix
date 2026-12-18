@@ -1,0 +1,5 @@
+{
+	"where": "extensions/reload-workflow/mcp.ts",
+	"at": "harmless",
+	"why": "It keeps its servers for a reload alone."
+}

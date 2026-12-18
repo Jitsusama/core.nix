@@ -1,0 +1,5 @@
+{
+	"where": "extensions/job-workflow/index.ts",
+	"at": "harmless",
+	"why": "A park waits out every job that is out, and a session at rest has said what its outbox held, so there is nothing to record cut off or keep unsaid. Jobs are processes of the session's scope, frozen with it."
+}

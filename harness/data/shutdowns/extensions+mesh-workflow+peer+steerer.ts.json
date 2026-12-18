@@ -1,0 +1,5 @@
+{
+	"where": "extensions/mesh-workflow/peer/steerer.ts",
+	"at": "harmless",
+	"why": "Steering is never stopped at a freeze: it answers again as the process runs, and the thaw looks at its inbox once."
+}

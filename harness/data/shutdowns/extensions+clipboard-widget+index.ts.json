@@ -1,0 +1,5 @@
+{
+	"where": "extensions/clipboard-widget/index.ts",
+	"at": "harmless",
+	"why": "Its helper is a process of the session's scope, frozen with it and ended with it."
+}

@@ -1,0 +1,5 @@
+{
+	"where": "extensions/compaction-workflow/conversation.ts",
+	"at": "before-freeze",
+	"why": "The last request it sent is kept on disk for the start that finds no process, as its quit keeps it, and taken back at the thaw as a start takes it."
+}

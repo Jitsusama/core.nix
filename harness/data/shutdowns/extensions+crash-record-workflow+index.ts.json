@@ -1,0 +1,5 @@
+{
+	"where": "extensions/crash-record-workflow/index.ts",
+	"at": "harmless",
+	"why": "It says who asked a quit and watches a slow end. A freeze is no quit: nothing ends, and a program ended frozen is its holder's to say."
+}

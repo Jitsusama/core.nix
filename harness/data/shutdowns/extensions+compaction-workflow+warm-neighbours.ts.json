@@ -1,0 +1,5 @@
+{
+	"where": "extensions/compaction-workflow/warm-neighbours.ts",
+	"at": "before-freeze",
+	"why": "Its word that it looks for parked neighbours to warm is unsaid, as its quit unsays it, since frozen it looks at nothing; it is said again and its looks begin again at the thaw."
+}

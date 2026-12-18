@@ -1,0 +1,6 @@
+{
+	"where": "extensions/reload-workflow/index.ts",
+	"at": "at-thaw",
+	"by": "extensions/park-workflow/freeze.ts",
+	"why": "Its follower of the harness its node lays runs on in the process. A seat behind the one laid never freezes, and one laid while it stood frozen is started on at the thaw."
+}

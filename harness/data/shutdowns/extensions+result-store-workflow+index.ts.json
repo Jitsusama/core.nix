@@ -1,0 +1,5 @@
+{
+	"where": "extensions/result-store-workflow/index.ts",
+	"at": "harmless",
+	"why": "It removes a quitting session's stored results; frozen, the session keeps them to read, and ended frozen it leaves them to the store's sweep by age."
+}

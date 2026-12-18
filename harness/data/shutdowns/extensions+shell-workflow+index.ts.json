@@ -1,0 +1,5 @@
+{
+	"where": "extensions/shell-workflow/index.ts",
+	"at": "harmless",
+	"why": "Its bash and its timers live in the process and the session's scope, and what it tells a host is a host's, whose conversations are never frozen."
+}

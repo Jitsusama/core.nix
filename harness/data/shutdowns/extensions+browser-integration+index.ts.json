@@ -1,0 +1,5 @@
+{
+	"where": "extensions/browser-integration/index.ts",
+	"at": "harmless",
+	"why": "Its browsers are processes of the session's scope, frozen with it and ended with it; nothing of them is read by a later start."
+}

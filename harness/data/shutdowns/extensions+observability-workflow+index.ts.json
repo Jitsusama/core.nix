@@ -1,0 +1,5 @@
+{
+	"where": "extensions/observability-workflow/index.ts",
+	"at": "harmless",
+	"why": "It waits on a run's rows being written and closes its store. A row still in flight as it freezes lands as it thaws, and is lost with a program ended frozen as with one killed; no start reads it."
+}
