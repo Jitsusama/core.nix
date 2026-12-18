@@ -5,6 +5,7 @@
 //! - `link`: the frames messages go in, and pairing through them.
 //! - `session`: the sealed frames past pair-verify, and asking over them.
 //! - `remote`: the apps, opening one and the remote's keys.
+//! - `playing`: whether it's awake and what it plays, read.
 //!
 //! Pairing is `HomeKit`'s own pair-setup (homekit/pairing.rs), framed for
 //! Companion Link: the Apple TV shows a four-digit code at the first step,
@@ -13,6 +14,7 @@
 
 pub mod link;
 pub mod opack;
+pub mod playing;
 pub mod remote;
 pub mod session;
 
