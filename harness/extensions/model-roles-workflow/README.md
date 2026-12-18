@@ -72,20 +72,26 @@ row this machine's config names laid over it (`lib/roles/settled.ts`):
 
 ```json
 { "sections": { "roles": { "table": {
-  "watch": ["anthropic/claude-opus-5-5:medium"] } } } }
+  "watch": ["anthropic/claude-fable-5-2:high"] } } } }
 ```
 
 The shipped row for `watch` names Opus 5.5 at high and no second
 candidate, so a session started on `role/watch` on a machine that
 can't ask it runs on the machine's default model, unless its
-machine's config gives the role a row. The row was empty until a
-setting passed a bar set before any pass was read. Replayed on 1,175
-real passes of four sessions that wait and watch, Opus 5.5 at high
-rested without a message both of two blind judges call needed in 3
-passes, against 1 for Fable 5.2 at high, which those sessions ran on,
-asked again; the bar allowed 3. It passes at the bar's edge, and each
-cheaper setting measured missed more, so nothing follows it in the
-row.
+machine's config gives the role a row. A machine whose default model
+is cheaper keeps watching on it by naming the role an empty row.
+
+The row was empty until a setting passed a bar set before any pass
+was read. A setting was replayed on real passes of sessions that wait
+and watch, beside Fable 5.2 at high, which those sessions ran on,
+asked the same passes again. The bar let it rest without a message
+both of two blind judges call needed in at most two more passes than
+Fable did, and in no more passes than Fable where either judge calls
+one needed. Over 1,175 passes of four sessions Opus 5.5 at high
+had 3 of the first against 1, and 8 of the second against 9. It
+passes at the bar's edge, and no cheaper setting measured passed it,
+so nothing follows it in the row. The change that filled the
+row, #15044, says where the measure's records are.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort

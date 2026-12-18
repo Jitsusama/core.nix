@@ -8,7 +8,7 @@
  * package's config, in the table's own shape:
  *
  *     "sections": { "roles": { "table": {
- *       "watch": ["anthropic/claude-opus-5-5:medium"] } } }
+ *       "watch": ["anthropic/claude-fable-5-2:high"] } } }
  *
  * A row named there replaces the shipped row whole, and an empty one
  * leaves the role to what the machine starts a session on with no

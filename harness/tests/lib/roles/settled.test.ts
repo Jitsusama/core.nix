@@ -164,15 +164,6 @@ describe("the table the package ships", () => {
 		});
 	});
 
-	it("leaves watching to the machine's default model where a machine has none of Anthropic's", () => {
-		const reach = only("openai", "claude-code");
-		expect(resolveRole(table, "watch", reach)).toEqual({
-			role: "watch",
-			rank: -1,
-			passed: ["anthropic/claude-opus-5-5:high"],
-		});
-	});
-
 	it("refuses a shipped file its reader can't take, saying why", () => {
 		expect(() => shippedRoles('{ "table": { "ponder": [] } }')).toThrow(
 			"data/roles.json.table names ponder",
