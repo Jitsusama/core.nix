@@ -9110,9 +9110,13 @@ Singleton {
                 // Nor is such a session's ask ever from beneath one that
                 // went by the bell: it rings as the raising it is.
                 const hushed = HeardOf.hushed(thing, beneath, again);
-                if (hushed !== "") {
-                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, hushed));
+                // A panel's bare remainder is no raising, even from afar.
+                const bare = WantRaisings.bareAfter(before, session.address, thing);
+                if (hushed !== "" || bare) {
+                    console.info(bare
+                        ? WantMoves.bareSaid(session.address, thing, wordsShown, bare)
+                        : SessionLines.wantBellUnrung(session.address, thing.wants,
+                            wordsShown, hushed));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).
