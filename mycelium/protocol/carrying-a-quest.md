@@ -1646,20 +1646,25 @@ within that`. An ask that says a word beside `hours` is refused,
 since a later word would narrow what is read and a node that dropped
 it would answer more than was asked.
 
-The machine asked answers by what it reads itself. The asker is the
-end of its link with `from`, proved as an asker that relays a start
-is, so only on a machine whose sessions run as an account apart from
-its node's, else ``HERE's node says the moves it holds only to the
-end of its link with a machine it made, which this asker isn't proved
-to be: run `mycelium timings --moves` on HERE``; a client, which says no
-`from`, is refused in the same words. And its book (`made.jsonl`)
-holds `from` standing, made by its realm's node or by a make that
-names no realm, else ``HERE's book of the machines it made holds none
-standing as "FROM", so it says its moves to none by that name: run
-`mycelium timings --moves` on HERE``. The log says nothing of a
-refusal, since whoever reaches the socket chooses how often it asks;
-it says each ask it answers, `FROM's node asks of the moves HERE
-holds over N hours: N said`.
+The machine asked answers by what it reads itself. The asker is a
+link's end. Where no person works on the machine, that is the end of
+its link with `from`, proved as an asker that relays a start is, on
+a machine whose sessions run as an account apart from its node's.
+Where one does, sessions run as the node's own account and no claim
+tells a link's end from them, so it is an asker the node judges the
+person's, as a link's end is there and no agent's process is: what
+hands up a worker machine's ask of a machine's starts is judged so
+too. Any other is refused, ``HERE's node says the moves it holds only
+to the end of its link with a machine it made, which this asker isn't
+proved to be: run `mycelium timings --moves` on HERE``; a client, which
+says no `from`, is refused in the same words. And its book
+(`made.jsonl`) holds `from` standing, made by its realm's node or by
+a make that names no realm, else ``HERE's book of the machines it
+made holds none standing as "FROM", so it says its moves to none by
+that name: run `mycelium timings --moves` on HERE``. The log says
+nothing of a refusal, since whoever reaches the socket chooses how
+often it asks; it says each ask it answers, `FROM's node asks of the
+moves HERE holds over N hours: N said`.
 
 Where the machine that made it can't be asked, the worker machine's
 node answers the moves it holds itself, read as the command reads

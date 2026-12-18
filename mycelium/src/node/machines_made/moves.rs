@@ -17,7 +17,7 @@
 
 use std::path::PathBuf;
 
-use super::super::Shared;
+use super::super::{Shared, asker};
 use crate::moves::asked::{Asked, Kept, Said};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
@@ -41,15 +41,22 @@ impl<S: Store> Shared<S> {
     /// Answers the moves this node holds a line of over the hours
     /// `asked` says ([`Response::Moves`]), or says why it says none.
     ///
-    /// It answers only the end of this node's link with the machine
-    /// that asks, proved as an asker that relays a start is
-    /// ([`Self::relays_as_end_of`]): a session's process can say a
-    /// link's words at this socket, and the lines are another
-    /// session's doings. A client that says no `from` is refused in
-    /// the same words. Then its hours must be within an ask's bounds
-    /// ([`Asked::within`]), refused whole where they aren't, and
-    /// this node's book must hold that machine standing, made by
-    /// this realm or by a make that names none. Each of those
+    /// It answers only a link's end, since a session's process can
+    /// say a link's words at this socket and the lines are another
+    /// session's doings. Where no person works here, that is the
+    /// end of this node's link with the machine that asks, proved
+    /// as an asker that relays a start is
+    /// ([`Self::relays_as_end_of`]). Where one does, sessions run
+    /// as this node's own account and no claim tells a link's end
+    /// from them, so it is an asker judged the person's, as a
+    /// link's end is there and no agent's process is
+    /// ([`asker::relays`]): what hands up a worker's ask of a
+    /// machine's starts is judged so too. A client that says no
+    /// `from` is refused in the same words. Then its hours must be
+    /// within an ask's bounds ([`Asked::within`]), refused whole
+    /// where they aren't, and this node's book must hold that
+    /// machine standing, made by this realm or by a make that
+    /// names none. Each of those
     /// refusals says what the asker does next, and the log says
     /// nothing of one, since whoever reaches this socket chooses
     /// how often it asks; it says each ask it answers.
@@ -65,10 +72,15 @@ impl<S: Store> Shared<S> {
         let Some(from) = asked.from.clone() else {
             return Err(unproved());
         };
-        let (_, claims) = self.judged().await.map_err(|why| {
+        let (by, claims) = self.judged().await.map_err(|why| {
             format!("{here} couldn't judge who asks, so it says no moves; ask again: {why}")
         })?;
-        if !self.relays_as_end_of(&from, &claims).await {
+        let ends_a_link = if self.processes.is_unattended() {
+            self.relays_as_end_of(&from, &claims).await
+        } else {
+            asker::relays(self.client, by)
+        };
+        if !ends_a_link {
             return Err(unproved());
         }
         if !asked.within() {
