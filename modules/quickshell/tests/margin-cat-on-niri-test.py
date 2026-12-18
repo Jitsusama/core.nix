@@ -2553,7 +2553,30 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
         for at in (placed(report[len(SITS) :]) for report in laid if report.startswith(SITS))
         if at is not None and len(at["ledge"]["at"]) < letters
     ]
-    return lost + by_the_top(seen) + packed
+    runs: list[list] = []
+    for at in seen:
+        if at is None:
+            continue
+        ledge = at["ledge"]
+        puppy = ledge["puppy"]
+        seat = at.get("seat")
+        walk = at.get("walk") or {}
+        first = ledge["at"][0] if ledge["at"] else None
+        line = (
+            f"seat {seat and (round(seat['left']), round(seat['top']))}"
+            f" her {round(at['x'])},{round(at['y'])} walk {walk.get('beat')}"
+            f" | letter-her {first is not None and round(first - at['x'], 1)}"
+            f" pup-her {puppy and round(puppy['x'] - at['x'], 1)}"
+            f" pose {puppy and puppy['pose'][5:]} beat {ledge['beat']!r} n {len(ledge['at'])}"
+        )
+        if runs and runs[-1][0] == line:
+            runs[-1][1] += 1
+        else:
+            runs.append([line, 1])
+    raise AssertionError(
+        f"SCRATCH lost {len(lost)} top {len(by_the_top(seen))} packed {len(packed)}\n"
+        + "\n".join(f"TRACE {line} *{count}" for line, count in runs[:500])
+    )
 
 
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
