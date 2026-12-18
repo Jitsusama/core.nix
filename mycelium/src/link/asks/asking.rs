@@ -287,12 +287,10 @@ impl<S: Store> End<S> {
             self.too_old(&ask.asked, &why, ask.answer);
             return Ok(());
         }
-        if let Some(why) = copies.or_else(|| self.frames_no_bare_word(&ask.asked)) {
-            // The asker may have given up; then nobody hears it.
-            let _ = ask.answer.send(Err(why));
-            return Ok(());
-        }
-        if let Some(why) = self.asked_of_no_end_because(&ask.asked) {
+        if let Some(why) = copies
+            .or_else(|| self.frames_no_bare_word(&ask.asked))
+            .or_else(|| self.asked_of_no_end_because(&ask.asked))
+        {
             // The asker may have given up; then nobody hears it.
             let _ = ask.answer.send(Err(why));
             return Ok(());
@@ -346,6 +344,7 @@ impl<S: Store> End<S> {
             Asked::LayAhead(asked) => crate::link::asks::lay_ahead::asks(id, asked),
             Asked::SettleLanded(of) => settle::landed::asks(id, of),
             Asked::Moves { hours } => crate::link::asks::moves::asks(id, hours),
+            Asked::Lands(asked) => settle::lands::asks(id, *asked),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

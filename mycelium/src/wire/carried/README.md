@@ -12,6 +12,10 @@ folder of its own for how many files `..` holds:
 - `landed.rs`: a scratch left asked taken, as the node of the
   machine a carried session landed on asks the machine it left,
   with the arrival file it hands and the most that may be.
+- `lands.rs`: whether a carry would land, as a session asks its
+  own node before it quits, what the node of the machine it is
+  bound for is asked, what that node answers, and the bounds of
+  each.
 - `settle.rs`: a settling asked, as a carried session asks the
   machine it left to let its trees go, what that machine's node is
   asked, what it says became of each tree, folder and entry of a scratch

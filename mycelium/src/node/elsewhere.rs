@@ -35,6 +35,7 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
             | Request::SettleAsked(_)
             | Request::LayAheadAsked(_)
             | Request::SettleLanded(_)
+            | Request::LandsAsked(_)
             | Request::Secret(_)
             | Request::Stops(_)
             | Request::StartsOf(_)
@@ -116,7 +117,8 @@ fn kept(asked: &Request) -> Reply {
         Request::CarryAsked(_)
         | Request::CarryStart(_)
         | Request::Settle(_)
-        | Request::LayAhead(_) => Err(carried::ANSWERED_BY.into()),
+        | Request::LayAhead(_)
+        | Request::Lands(_) => Err(carried::ANSWERED_BY.into()),
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
         Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),
         // An ask given no arm, which a case of `tests/sources` fails on.

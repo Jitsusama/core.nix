@@ -40,6 +40,7 @@ pub use carried::{
     LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, SettleLanded, Settled,
     SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
+pub use carried::{Lands, LandsAsked, LandsTree, WouldLand};
 mod carry;
 pub use carry::{Carry, Newer};
 mod carry_asked;
@@ -454,6 +455,10 @@ pub enum Request {
     LayAhead(LayAhead),
     /// The same, as the end of a link hands it to that machine's node ([`LayAheadAsked`]).
     LayAheadAsked(LayAheadAsked),
+    /// Whether the asking session's carry would land where it is bound ([`Lands`]).
+    Lands(Lands),
+    /// Whether a carry would land here, asked by the end of a link ([`LandsAsked`]).
+    LandsAsked(LandsAsked),
     /// How the holds that one machine's relayed starts began on this
     /// one ended ([`relayed_ended::Asked`]), answered
     /// [`Response::RelayedEnded`] by this node's own book of starts.

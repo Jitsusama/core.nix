@@ -301,8 +301,7 @@ pub enum Frame {
     /// build it runs, or lift it ([`crate::take::passed::STAYS`]),
     /// answered by [`Frame::Started`] with what stands there after.
     /// An end hands it to its node only where its key proved the
-    /// other end and its record names that machine as the one that
-    /// made this one.
+    /// other end and its record names that machine as the one that made this one.
     Stays {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -372,8 +371,7 @@ pub enum Frame {
         /// What was entered.
         entered: Entered,
     },
-    /// The asker of a session's entries has let go of them, so their
-    /// reader is ended.
+    /// The asker of a session's entries has let go of them, so their reader is ended.
     Unentries {
         /// Which ask.
         ask: u64,
@@ -382,8 +380,7 @@ pub enum Frame {
     /// session this end's machine asked it began no session there
     /// ([`crate::wire::Unbegun`]), answered by [`Frame::Started`]:
     /// that none did, or why that can't be said. An end hands it to
-    /// its node only where something proved which machine the other
-    /// end is.
+    /// its node only where something proved which machine the other end is.
     Unbegun {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -409,8 +406,7 @@ pub enum Frame {
         session: String,
         /// Who asked this end's node, as that node judged them.
         by: crate::wire::By,
-        /// The address of the cell that asked, where that node
-        /// proved one.
+        /// The address of the cell that asked, where that node proved one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asker: Option<String>,
     },
@@ -493,6 +489,12 @@ pub enum Frame {
         /// How many hours back it reads.
         hours: u16,
     },
+    /// Ask the other end's node whether a carry would land there
+    /// ([`Lands`]), answered by [`Frame::Started`] with what that
+    /// node said would refuse it.
+    ///
+    /// [`Lands`]: crate::link::settle::lands::Lands
+    Lands(crate::link::settle::lands::Lands),
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by
@@ -513,8 +515,7 @@ pub enum Frame {
         ask: u64,
         /// The machine whose node was asked it by a client of its own,
         /// which the other end takes it from only where its key proved
-        /// that machine is this end's, so none handed on over a second
-        /// link is taken.
+        /// that machine is this end's, so none handed on over a second link is taken.
         from: String,
         /// Which build it is.
         kind: crate::take::Kind,
@@ -523,8 +524,7 @@ pub enum Frame {
         /// Whether this end's node proved the build by its own health
         /// and passes it on ([`crate::take::passed`]). A machine takes a
         /// build from a machine beside it only where this is said, and only
-        /// on top of what proved that machine; an end older than this never
-        /// says so.
+        /// on top of what proved that machine; an end older than this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
         /// Whether whoever asked it asked for the build to go onward,
@@ -627,8 +627,7 @@ pub enum Frame {
         /// The call.
         lend: Lend,
     },
-    /// What a lend asked of this end's machine answers as it comes, its
-    /// end last.
+    /// What a lend asked of this end's machine answers as it comes, its end last.
     Lent {
         /// Which ask.
         ask: u64,

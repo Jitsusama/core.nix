@@ -115,3 +115,78 @@ fn an_ask_to_settle_is_handed_to_no_link_that_said_no_settles() {
          go; ask again once that link is made afresh",
     );
 }
+
+/// An ask whether the carry of a session would land, as a node says
+/// it to a link.
+fn lands_said() -> Value {
+    json!({"Lands": {"session": "5e551011", "quest": "QEST-20261115-HARBOR",
+    "fence": "strict", "trees": [{
+        "path": "~/w/harbour", "origin": "git@forge.example:quay/harbour.git",
+        "branch": "harbour", "head": "0123456789abcdef0123456789abcdef01234567",
+        "uncommitted": true,
+    }]}})
+}
+
+// An ask whether a carry would land goes the way an ask to settle
+// does: it crosses the node's socket to a link the other machine
+// dialled as it was said, it is put to no end whose hello says no
+// `lands`, and it is handed to no link that said none as it
+// connected. Its asker is told each in the words every line that is
+// no answer to it opens with, so it carries on as with no ask.
+#[test]
+fn an_ask_whether_a_carry_would_land_goes_only_where_it_is_read() {
+    let read = || serde_json::from_value::<Carried>(lands_said()).expect("the ask reads");
+    assert_eq!(
+        crossing(read().asked().0),
+        Some(lands_said()),
+        "handed on as it was said, the fence and what a tree says of itself with it"
+    );
+    let tern = Realm {
+        name: "work".to_owned(),
+        machine: "tern".to_owned(),
+    };
+    let mut said = serde_json::to_value(tern.hello()).expect("a hello is said");
+    let this = serde_json::from_value(said.clone()).expect("the hello reads");
+    said["lands"] = json!(false);
+    let before = serde_json::from_value(said).expect("the hello reads");
+    let asked = read().asked().0;
+    assert_eq!(
+        cannot_carry(&asked, &this),
+        None,
+        "an end of this build says the word in its hello, and is asked"
+    );
+    let cannot = cannot_carry(&asked, &before).expect("an end that says no `lands` is asked none");
+    assert_eq!(
+        too_old_for("tern", "skiff", cannot),
+        "tern can't say whether this carry would land: its node is from before this ask",
+        "and its asker is told so as every line that is no answer is said"
+    );
+    let said_by = |line: Value| {
+        let line: Request = serde_json::from_value(line).expect("the line reads");
+        Carries::asked(&line).expect("a link's line").1
+    };
+    let older = said_by(json!({"Carry": {"machine": "tern", "settles": true}}));
+    assert_eq!(
+        older.reads((read(), ()), "tern").map(|_| ()),
+        Err(
+            "tern can't say whether this carry would land: the link that reaches it is from \
+             before this ask"
+                .to_owned()
+        ),
+        "a link that said no `lands` is handed none"
+    );
+    let newer = said_by(json!({"Carry": {"machine": "tern", "lands": true}}));
+    assert_eq!(
+        newer.reads((read(), ()), "tern").map(|_| ()),
+        Ok(()),
+        "a link that said the word is handed the ask"
+    );
+    let this = Carries::asked(&carries("tern", false))
+        .expect("a link's line")
+        .1;
+    assert_eq!(
+        this.reads((read(), ()), "tern").map(|_| ()),
+        Ok(()),
+        "a link of this build says the word as it connects"
+    );
+}

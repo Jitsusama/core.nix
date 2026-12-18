@@ -80,8 +80,7 @@ pub(super) struct Node {
     /// came back, as after a restart.
     pub(super) answered: u64,
     /// Since when this asking found no node, where the last asking
-    /// ended with none there; none while a node holds the asks or
-    /// has just refused them.
+    /// ended with none there; none while a node holds the asks or has just refused them.
     pub(super) away: Option<tokio::time::Instant>,
     /// Whether the log was told the node went away, or that none
     /// answers yet, and not since that one answers ([`from_node`]).
@@ -157,6 +156,7 @@ enum Carried {
     Moves {
         hours: u16,
     },
+    Lands(Box<crate::wire::LandsAsked>),
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -167,8 +167,7 @@ enum Carried {
         /// What the node says of a carry asked back to this machine.
         #[serde(default)]
         back: Homing,
-        /// The program on this machine that asks it, and why, where
-        /// one does.
+        /// The program on this machine that asks it, and why, where one does.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asked: Option<crate::wire::ByAProgram>,
     },
@@ -203,8 +202,7 @@ enum Carried {
 }
 
 impl Carried {
-    /// What the node asks, as it crosses the socket, with where a lend's
-    /// or a run's answer goes.
+    /// What the node asks, as it crosses the socket, with where a lend's or a run's answer goes.
     fn of(asked: Asked) -> (Self, Option<Askers>) {
         let carried = match asked {
             Asked::Start(start) => Self::Start(start),
@@ -228,6 +226,7 @@ impl Carried {
             Asked::LayAhead(asked) => Self::LayAhead(asked),
             Asked::SettleLanded(of) => Self::SettleLanded(of),
             Asked::Moves { hours } => Self::Moves { hours },
+            Asked::Lands(asked) => Self::Lands(asked),
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -307,6 +306,7 @@ impl Carried {
             Self::LayAhead(asked) => Asked::LayAhead(asked),
             Self::SettleLanded(of) => Asked::SettleLanded(of),
             Self::Moves { hours } => Asked::Moves { hours },
+            Self::Lands(asked) => Asked::Lands(asked),
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

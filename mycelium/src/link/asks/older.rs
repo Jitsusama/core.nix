@@ -96,6 +96,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
     if cannot == moves::CANNOT {
         return crate::moves::asked::from_before(other);
     }
+    if cannot == settle::lands::CANNOT {
+        return settle::lands::from_before(other);
+    }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
         return why;
@@ -152,6 +155,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::LayAhead(_) => (said.lays_ahead, lay_ahead::CANNOT),
         Asked::SettleLanded(_) => (said.settles_landed, settle::landed::CANNOT),
         Asked::Moves { .. } => (said.moves, moves::CANNOT),
+        Asked::Lands(_) => (said.lands, settle::lands::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -267,6 +271,8 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::LayAhead(_)
         | Asked::SettleLanded(_)
         | Asked::Moves { .. }
+        // Said alone: a line that is no answer ends on its cause.
+        | Asked::Lands(_)
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

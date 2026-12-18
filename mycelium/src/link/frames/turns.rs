@@ -57,6 +57,7 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::LayAhead(_)
         | Frame::SettleLanded(_)
         | Frame::Moves { .. }
+        | Frame::Lands(_)
         | Frame::Hypha { .. }
         | Frame::Chemosense { .. }
         | Frame::Senses(_)
@@ -184,6 +185,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::LayAhead(_)
         | Frame::SettleLanded(_)
         | Frame::Moves { .. }
+        | Frame::Lands(_)
         | Frame::Hypha { .. }
         | Frame::JoinBack(_)
         | Frame::Senses(_)
@@ -308,6 +310,7 @@ pub(in crate::link) const fn asks(frame: &Frame) -> bool {
             | Frame::LayAhead(_)
             | Frame::SettleLanded(_)
             | Frame::Moves { .. }
+            | Frame::Lands(_)
             | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }

@@ -598,7 +598,7 @@ in `src/node/unbegun.rs`.
    arrival's or names the session, the arrival still runs, and the
    five minutes begin again; any other answer then, a parked hold, a
    refusal, a node too old for the ask, no link or no answer, leaves
-   the carry to fail as it did, and while the wait goes on each of
+   the carry to fail as it does, and while the wait goes on each of
    those changes nothing. So a start unseen costs its far end 30 asks
    in five minutes and 1,440 in the four hours the wait may last (§1,
    the row of a carry waiting to see its sessions run). A FAR END

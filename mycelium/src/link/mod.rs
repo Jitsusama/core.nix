@@ -4084,7 +4084,7 @@ impl<S: Store> End<S> {
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
-            of @ (Frame::Settle { .. } | Frame::LayAhead(_)) => self.settle_or_lay(of),
+            of @ (Frame::Settle { .. } | Frame::LayAhead(_) | Frame::Lands(_)) => self.for_node(of),
             Frame::SettleLanded(landed) => self.settle_landed(landed),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -4312,9 +4312,9 @@ impl<S: Store> End<S> {
             // Judged as they're answered ([`Self::stands`], [`Self::uses`],
             // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
             // uses and which sessions run here are said to a machine that is the one it says.
-            // As is an ask to settle a carry ([`Self::settle`]) or of its moves, and by the node.
-            | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_) | Frame::SettleLanded(_)
+            // As are the asks of a carry ([`Self::for_node`]) and of its moves, and by the node.
+            | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. } | Frame::JoinBack(_)
+            | Frame::Settle { .. } | Frame::LayAhead(_) | Frame::SettleLanded(_) | Frame::Lands(_)
             | Frame::Moves { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.

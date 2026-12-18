@@ -2,6 +2,7 @@
 //! node's asks one that said so can read.
 
 use super::Carried;
+use crate::link::asks::older;
 pub use crate::wire::Newer;
 use crate::wire::Request;
 
@@ -90,9 +91,7 @@ impl Carries {
             && by.starter.is_some()
             && !self.0.contains(&Newer::CarriesStarts)
         {
-            return Err(crate::link::asks::older::link_from_before_a_starters_carry(
-                machine,
-            ));
+            return Err(older::link_from_before_a_starters_carry(machine));
         }
         if matches!(carried.0, Carried::LayAhead(_)) && !self.0.contains(&Newer::LaysAhead) {
             return Err(crate::link::asks::lay_ahead::link_from_before(machine));
@@ -105,6 +104,9 @@ impl Carries {
         }
         if matches!(carried.0, Carried::Moves { .. }) && !self.0.contains(&Newer::Moves) {
             return Err(crate::moves::asked::link_from_before(machine));
+        }
+        if matches!(carried.0, Carried::Lands(_)) && !self.0.contains(&Newer::Lands) {
+            return Err(crate::link::settle::lands::link_from_before(machine));
         }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
@@ -153,6 +155,7 @@ impl Carries {
             | Carried::LayAhead(_)
             | Carried::SettleLanded(_)
             | Carried::Moves { .. }
+            | Carried::Lands(_)
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }
@@ -216,6 +219,7 @@ mod tests {
         ("held", Newer::Held),
         ("hyphae", Newer::Hypha),
         ("joins_back", Newer::JoinsBack),
+        ("lands", Newer::Lands),
         ("lays_ahead", Newer::LaysAhead),
         ("machine_moved", Newer::MachineMoved),
         ("moves", Newer::Moves),
@@ -253,6 +257,7 @@ mod tests {
         r#","held":false"#,
         r#","hyphae":false"#,
         r#","joins_back":false"#,
+        r#","lands":false"#,
         r#","lays_ahead":false"#,
         r#","machine_moved":false"#,
         r#","moves":false"#,

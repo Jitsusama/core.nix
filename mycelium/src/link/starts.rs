@@ -74,15 +74,13 @@ pub const SENSES_ANSWERED_WITHIN: Duration =
 /// How soon after a machine was asked of a source it is asked of
 /// that source again: a machine that refuses at once, as one whose
 /// node answers none does, or that answers at once what moves
-/// nothing on, would else be asked again at once and without end,
-/// by as many as ask.
+/// nothing on, would else be asked again at once and without end, by as many as ask.
 pub const SENSES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 /// How soon it is asked again where the ask before was handed to no
 /// link, none reaching the other machine, or was answered with what
 /// moved: at once but for a floor no answer lifts, since what moved
-/// is read from what the other end chose to say, and it may say so
-/// every time.
+/// is read from what the other end chose to say, and it may say so every time.
 pub const SENSES_SOONEST: Duration = Duration::from_secs(1);
 
 /// How long a machine whose node answered a run as no request it
@@ -261,6 +259,8 @@ pub(super) enum Asked {
     SettleLanded(super::settle::landed::Arrival),
     /// Say the moves it holds a line of over the last `hours`.
     Moves { hours: u16 },
+    /// Say whether the carry it says, of a session here, would land there.
+    Lands(Box<crate::wire::LandsAsked>),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

@@ -69,6 +69,11 @@ pub enum Newer {
     /// ([`super::JoinBack`]), which one from before the ask can't
     /// read; a link that doesn't say is handed none.
     JoinsBack,
+    /// Whether the link carries an ask whether a carry would land
+    /// on the machine it reaches ([`super::Lands`]), which one from
+    /// before the ask can't read; a link that doesn't say is handed
+    /// none.
+    Lands,
     /// Whether the link carries an ask that the machine it reaches
     /// lay a pass ahead of a session's carry
     /// ([`super::LayAhead`]), which one from before the ask can't
@@ -177,6 +182,7 @@ const WORDS: &[(Newer, &str)] = &[
     (Newer::Held, "held"),
     (Newer::Hypha, "hyphae"),
     (Newer::JoinsBack, "joins_back"),
+    (Newer::Lands, "lands"),
     (Newer::LaysAhead, "lays_ahead"),
     (Newer::MachineMoved, "machine_moved"),
     (Newer::Moves, "moves"),

@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 61] = [
+const KINDS: [(&str, Bears); 62] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -109,6 +109,10 @@ const KINDS: [(&str, Bears); 61] = [
     // A count of hours; its answer, ids, names and times, is
     // `Started`'s.
     ("Moves", Bears::Nothing),
+    // A session's id, a quest's, a fence's name, and of each tree a
+    // carry would bring its path, its origin's address, its branch
+    // and its head: what a harness reads off its own trees.
+    ("Lands", Bears::Nothing),
     // The person's own, released at their own login.
     ("Secret", Bears::Nothing),
     ("Take", Bears::Nothing),
