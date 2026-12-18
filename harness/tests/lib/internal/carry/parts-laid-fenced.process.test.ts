@@ -5,22 +5,19 @@
  * The laying writes down how far it came before it takes a part
  * away, so where that can't be written it stops after the first
  * part, and a resting session's parts stay unlaid.
+ *
+ * The cases run the laying of parts a late lay comes to, not the
+ * whole of `pi-carry lays`: what else that command writes is its
+ * own tests' to hold.
  */
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { folder, removeAll } from "./support/machines.ts";
 import { archiveOf, type RawEntry } from "./support/scratch-archive.ts";
 
 const HARNESS = join(import.meta.dirname, "..", "..", "..", "..");
@@ -63,12 +60,15 @@ function fenceLaid(): boolean {
 	return sandboxFor({ PI_SANDBOX: "fence" }).kind === "fence";
 }
 
+/**
+ * How long a child is given: the fence is laid and a program loaded
+ * in a second or two, and a spawn that waits holds this file's only
+ * thread, where no test's own timer can end it.
+ */
+const CHILD_WITHIN_MS = 30_000;
+
 const made: string[] = [];
-afterEach(() => {
-	for (const one of made.splice(0)) {
-		rmSync(one, { recursive: true, force: true });
-	}
-});
+afterEach(() => removeAll(made));
 
 /**
  * A home of its own holding a hypha's scratch, the three parts
@@ -76,8 +76,7 @@ afterEach(() => {
  * through pi-fence as a node's run is, or as the account itself.
  */
 function landed() {
-	const home = mkdtempSync(join(tmpdir(), "pf-"));
-	made.push(home);
+	const home = folder(made, "fenced");
 	const scratch = join(
 		home,
 		".cache",
@@ -114,25 +113,57 @@ function landed() {
 		TMPDIR: join(scratch, "tmp"),
 		PI_QUEST_WORKSPACES: join(scratch, ".."),
 	};
-	const lays = (fenced: boolean) => {
-		const asked = [QUIET, program, scratch, SESSION, JSON.stringify(parts)];
+	/** Runs node with `asked`, in the fence or as the account itself. */
+	const runs = (fenced: boolean, asked: readonly string[]) => {
 		const fence = [QUIET, PI_FENCE, "--kind", "fence", "--folder", scratch];
 		const words = fenced ? [...fence, "--", "node", ...asked] : asked;
-		const ran = spawnSync("node", words, { env, encoding: "utf8" });
-		const said = ran.stdout.trim().split("\n").at(-1) ?? "";
+		const ran = spawnSync("node", words, {
+			env,
+			encoding: "utf8",
+			timeout: CHILD_WITHIN_MS,
+		});
+		const failed = ran.error ? `\n${ran.error.message}` : "";
+		return {
+			status: ran.status,
+			out: ran.stdout ?? "",
+			said: `${ran.stdout ?? ""}\n${ran.stderr ?? ""}${failed}`,
+		};
+	};
+	const lays = (fenced: boolean) => {
+		const asked = [QUIET, program, scratch, SESSION, JSON.stringify(parts)];
+		const ran = runs(fenced, asked);
 		try {
-			return JSON.parse(said) as Record<string, unknown>;
+			const line = ran.out.trim().split("\n").at(-1) ?? "";
+			return JSON.parse(line) as Record<string, unknown>;
 		} catch {
 			// Not the laying's line, so said whole for the failure.
-			return { unread: `${ran.stdout}\n${ran.stderr}` };
+			return { unread: ran.said };
 		}
 	};
-	return { home, scratch, into, lays };
+	return { home, scratch, into, lays, runs };
 }
 
 describe.skipIf(!fenceLaid())(
 	"a scratch's parts laid in the agent fence",
 	() => {
+		it("runs where a command can't write the harness's state, and can write the hypha's scratch", {
+			timeout: 60_000,
+		}, () => {
+			const { home, scratch, runs } = landed();
+			const state = join(home, ".local", "state", "pi", "agentic-harness.pi");
+			const writes = (at: string) =>
+				`require("node:fs").writeFileSync(${JSON.stringify(at)}, "x")`;
+
+			const inState = runs(true, ["-e", writes(join(state, "canary"))]);
+			const inScratch = runs(true, ["-e", writes(join(scratch, "canary"))]);
+
+			expect(inState.status, inState.said).not.toBe(0);
+			expect(inState.said).toMatch(/EROFS|EACCES|EPERM/);
+			expect(readdirSync(state)).not.toContain("canary");
+			expect(inScratch.status, inScratch.said).toBe(0);
+			expect(readdirSync(scratch)).toContain("canary");
+		});
+
 		it("lays every part and takes each away, where the harness's state can't be written", {
 			timeout: 60_000,
 		}, () => {

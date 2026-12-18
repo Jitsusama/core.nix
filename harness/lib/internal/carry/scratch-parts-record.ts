@@ -23,10 +23,15 @@
  * that weren't, and have them taken away as laid. Such a command
  * writes the parts' folder and the scratch as well, so the record
  * hands it nothing it lacks; what is given up is a laying outside
- * the fence being sure the record is its own. It is written and
- * read through no link, as an arrival's record is. A laying begun
- * under a harness that kept the record in this machine's state is
- * taken up from there, where the scratch holds none.
+ * the fence being sure the record is its own. So what a record says
+ * of why a part stays is said on as any file's word is, on one line
+ * with its codes shown. The folder it lies in is looked at before
+ * and after each write and before each read, as an arrival's
+ * record's is, and one that is a link then is refused; one made a
+ * link between the look and the write isn't kept out
+ * (arrival-record.ts). A laying begun under a harness that kept the
+ * record in this machine's state is taken up from there, where the
+ * scratch holds none of its carry.
  */
 
 import { createHash } from "node:crypto";
@@ -35,8 +40,8 @@ import { readPlain } from "../../core/work/plain-file.ts";
 import { isMachineName } from "../machine/machine.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
-import { readBeside, writeBeside } from "./arrival-record.ts";
-import type { Stayed } from "./scratch-goes.ts";
+import { readWithArrivals, writeWithArrivals } from "./arrival-record.ts";
+import { type Stayed, whySaidOn } from "./scratch-goes.ts";
 import { isStayed, type Stands, standsIn } from "./scratch-laid-stands.ts";
 import type { Part } from "./scratch-parts.ts";
 
@@ -76,6 +81,12 @@ const SESSION = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const RECORD_MOST = 8 * 1024 * 1024;
 
 /**
+ * The most of a why a laying's record holds that is said on: what
+ * this harness writes there may quote an error that names a path.
+ */
+const WHY_MOST = 480;
+
+/**
  * Where a laying of the parts `session` brought from `machine` into
  * the scratch at `scratch` is remembered: in that scratch, beside
  * its arrivals' records, under a name no session's own record has,
@@ -92,6 +103,36 @@ export function laidRecordOf(
 	if (!isMachineName(machine) || !SESSION.test(session)) return undefined;
 	const before = recordOf(scratch, machine, session, "carry-laid");
 	return { scratch, name: `${session}@${machine}.parts.json`, before };
+}
+
+/** Why no record of a laying is kept, where the names fit none. */
+const NO_NAME =
+	"this machine keeps how far a laying of parts came under the session's id and the name of the machine it left, and one of them is none a file's name may be made of, so the parts stay where they landed";
+
+/** What a laying of parts is asked of: whose they are, and where. */
+interface Landing {
+	readonly machine: string;
+	readonly scratch: string;
+	readonly session: string;
+	/** The carry's name, as its done file says it, where it says one. */
+	readonly carry?: string | undefined;
+}
+
+/**
+ * Where the laying of the parts that land for `landing` is
+ * remembered. Nothing where its done file names no carry, as an
+ * older harness's doesn't: those parts are laid and none is
+ * remembered. Why not, as a line a session reads, where it names
+ * one and {@link laidRecordOf} has nowhere to keep it: a laying that
+ * can't say how far it came isn't begun.
+ */
+export function rememberedFor(
+	landing: Landing,
+): Remembered | string | undefined {
+	const { machine, scratch, session, carry } = landing;
+	if (carry === undefined) return undefined;
+	const kept = laidRecordOf(scratch, machine, session);
+	return kept === undefined ? NO_NAME : { ...kept, carry };
 }
 
 /** How much of a scratch's path its record's folder is told apart by. */
@@ -142,7 +183,7 @@ export function stoodIn(
 	if (record === undefined) return none;
 	const { before } = record;
 	const kept = [
-		() => readBeside(record.scratch, record.name, RECORD_MOST),
+		() => readWithArrivals(record.scratch, record.name, RECORD_MOST),
 		() => (before === undefined ? undefined : readPlain(before, RECORD_MOST)),
 	];
 	for (const read of kept) {
@@ -182,13 +223,24 @@ function stoodBy(
 	if (typeof next !== "number" || !Number.isSafeInteger(next)) return undefined;
 	if (next < 1 || next > parts.length || stands === undefined) return undefined;
 	if (!Array.isArray(kept) || !kept.every(isStayed)) return undefined;
-	return { next, stands, kept };
+	const saidOn = (one: Stayed) => ({
+		...one,
+		why: whySaidOn(one.why, WHY_MOST),
+	});
+	return {
+		next,
+		stands: { ...stands, stayed: stands.stayed.map(saidOn) },
+		kept: kept.map(saidOn),
+	};
 }
 
 /**
  * Writes down in `record` how far the laying of `parts` came, whole
  * and flushed to the disk before it answers: the part it speaks of
- * is taken away next. Nothing where no record is kept.
+ * is taken away next. Nothing where no record is kept. Throws, the
+ * record before it left as it was, where it would hold more than is
+ * read back: a part taken away on a record nothing reads is a part
+ * the next laying says never came.
  */
 export function remember(
 	record: Remembered | undefined,
@@ -198,5 +250,11 @@ export function remember(
 	if (record === undefined) return;
 	const said = { carry: record.carry, parts, ...stood };
 	const text = `${JSON.stringify(said)}\n`;
-	writeBeside(record.scratch, record.name, text, "this laying", true);
+	const bytes = Buffer.byteLength(text);
+	if (bytes > RECORD_MOST) {
+		throw new Error(
+			`its record would hold ${bytes} bytes, and no more than ${RECORD_MOST} are read back`,
+		);
+	}
+	writeWithArrivals(record.scratch, record.name, text, "this laying", true);
 }

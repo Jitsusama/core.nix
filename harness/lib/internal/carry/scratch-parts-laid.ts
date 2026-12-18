@@ -88,9 +88,9 @@ import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
 import type { Stands } from "./scratch-laid-stands.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
-	laidRecordOf,
 	type Remembered,
 	remember,
+	rememberedFor,
 	stoodIn,
 } from "./scratch-parts-record.ts";
 
@@ -187,15 +187,17 @@ export function partsLaid(
 	},
 ): ScratchLaid | undefined {
 	if (named === undefined) return undefined;
-	if (typeof named === "string") {
-		const why = { path: "./", why: named };
-		return { laid: false, files: 0, bytes: 0, ...saidOf([why]) };
-	}
-	const { machine, scratch, now, session, carry } = landing;
+	if (typeof named === "string") return notBegun(named);
+	const { machine, scratch, now } = landing;
+	const record = rememberedFor(landing);
+	if (typeof record === "string") return notBegun(record);
 	const from = partsFolderOf(scratch, machine);
-	const kept = laidRecordOf(scratch, machine, session);
-	const record = carry === undefined || !kept ? undefined : { ...kept, carry };
 	return layParts({ parts: named, from, scratch, now, record });
+}
+
+/** What is said of parts whose laying wasn't begun, and `why`. */
+export function notBegun(why: string): ScratchLaid {
+	return { laid: false, files: 0, bytes: 0, ...saidOf([{ path: "./", why }]) };
 }
 
 /**

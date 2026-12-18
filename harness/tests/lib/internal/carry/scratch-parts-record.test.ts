@@ -2,13 +2,14 @@
  * What a machine writes down of the parts of a scratch it laid: in
  * the scratch, beside its arrivals' records, where a laying run in
  * the agent fence can write. A fenced command of the hypha writes
- * the scratch too, so it is written and read through no link.
+ * the scratch too, so a folder or a name it made a link is refused
+ * and what its record says of why a part stays is folded.
  */
 
 import {
-	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -19,6 +20,7 @@ import {
 	laidRecordOf,
 	recordOf,
 	remember,
+	rememberedFor,
 	stoodIn,
 } from "../../../../lib/internal/carry/scratch-parts-record.ts";
 import { folder, removeAll } from "./support/machines.ts";
@@ -74,9 +76,29 @@ describe("where a laying of parts is remembered", () => {
 		["no machine's name", "", SESSION],
 		["a session's name that leads elsewhere", "kestrel", "../x"],
 		["a session's name that is a flag", "kestrel", "-x"],
+		["a session's name of two steps", "kestrel", "a/b"],
+		["a session's name that holds an @", "kestrel", "a@osprey"],
 		["no session's name", "kestrel", ""],
 	])("is nowhere for %s", (_what, machine, session) => {
 		expect(laidRecordOf("/s/QEST-1", machine, session)).toBeUndefined();
+	});
+
+	it("is nowhere, and nothing said, for parts whose done file names no carry", () => {
+		const landing = { scratch: "/s/QEST-1", machine: "kestrel" };
+
+		expect(rememberedFor({ ...landing, session: SESSION })).toBeUndefined();
+	});
+
+	it("is said to be nowhere, as a line a session reads, for a carry's parts under a name no file takes", () => {
+		const landing = { scratch: "/s/QEST-1", session: SESSION, carry: CARRY };
+
+		expect(rememberedFor({ ...landing, machine: "a/b" })).toBe(
+			"this machine keeps how far a laying of parts came under the session's id and the name of the machine it left, and one of them is none a file's name may be made of, so the parts stay where they landed",
+		);
+		expect(rememberedFor({ ...landing, machine: "kestrel" })).toEqual({
+			...laidRecordOf("/s/QEST-1", "kestrel", SESSION),
+			carry: CARRY,
+		});
 	});
 });
 
@@ -88,6 +110,38 @@ describe("what is remembered of a laying of parts", () => {
 
 		expect(readdirSync(join(scratch, "arrivals"))).toContain(record.name);
 		expect(stoodIn(record, PARTS)).toEqual(STOOD);
+	});
+
+	it("is not written, the one before it left to be read, where it would hold more than is read back", () => {
+		const { record } = landing();
+		remember(record, PARTS, STOOD);
+		const long = { path: "bulk/kestrel/x", why: "y".repeat(9 * 1024 * 1024) };
+
+		expect(() =>
+			remember(record, PARTS, { ...STOOD, next: 2, kept: [long] }),
+		).toThrow(
+			/^its record would hold \d+ bytes, and no more than 8388608 are read back$/,
+		);
+		expect(stoodIn(record, PARTS)).toEqual(STOOD);
+	});
+
+	it("says on what it holds of why a part stays on one line, cut, its codes shown", () => {
+		const { record } = landing();
+		const why = `it stays\n\u001b[31mhere ${"z".repeat(600)}`;
+		const kept = [{ path: "bulk/kestrel/one.tar", why, needed: false }];
+		const stands = { ...STOOD.stands, stayed: [{ path: "labs/x", why }] };
+		remember(record, PARTS, { next: 1, stands, kept });
+
+		const stood = stoodIn(record, PARTS);
+
+		const said = [...stood.kept, ...(stood.stands?.stayed ?? [])];
+		expect(said.map((one) => one.path)).toEqual([
+			"bulk/kestrel/one.tar",
+			"labs/x",
+		]);
+		for (const one of said) {
+			expect(one.why).toBe(`it stays [31mhere ${"z".repeat(462)}...`);
+		}
 	});
 
 	it("is nothing for another carry's parts, or for other parts", () => {
@@ -112,6 +166,19 @@ describe("what is remembered of a laying of parts", () => {
 		expect(readdirSync(elsewhere), "where the link led").toEqual([]);
 	});
 
+	it("is written in place of its name made a link, the file that led to left as it was", () => {
+		const { scratch, record } = landing();
+		const elsewhere = join(folder(made, "elsewhere"), "laid.json");
+		writeFileSync(elsewhere, "another's\n");
+		mkdirSync(join(scratch, "arrivals"));
+		symlinkSync(elsewhere, join(scratch, "arrivals", record.name));
+
+		remember(record, PARTS, STOOD);
+
+		expect(readFileSync(elsewhere, "utf8")).toBe("another's\n");
+		expect(stoodIn(record, PARTS)).toEqual(STOOD);
+	});
+
 	it("is not read through a folder made a link", () => {
 		const { scratch, record } = landing();
 		const elsewhere = folder(made, "elsewhere");
@@ -131,32 +198,45 @@ describe("what is remembered of a laying of parts", () => {
 		symlinkSync(elsewhere, join(scratch, "arrivals", record.name));
 
 		expect(stoodIn(record, PARTS)).toEqual({ next: 0, kept: [] });
-		expect(existsSync(elsewhere), "the file it led to").toBe(true);
 	});
 
-	it("is taken up from this machine's state, where a harness that kept it there wrote it and the scratch holds none", () => {
-		const { scratch, record } = landing();
-		const before = record.before ?? "";
-		mkdirSync(dirname(before), { recursive: true });
-		const said = { carry: CARRY, parts: PARTS, ...STOOD };
-		writeFileSync(before, JSON.stringify(said));
+	it.each([
+		["none", () => undefined],
+		["no record of these parts", (scratch: string) => arrivalsIn(scratch)],
+		[
+			"another carry's",
+			(scratch: string, record: Kept) => {
+				arrivalsIn(scratch);
+				remember({ ...record, carry: "another" }, PARTS, STOOD);
+			},
+		],
+	])(
+		"is taken up from this machine's state, where a harness that kept it there wrote it and the scratch holds %s",
+		(_what, holds) => {
+			const { scratch, record } = landing();
+			const before = record.before ?? "";
+			mkdirSync(dirname(before), { recursive: true });
+			const said = { carry: CARRY, parts: PARTS, ...STOOD, next: 2 };
+			writeFileSync(before, JSON.stringify(said));
+			holds(scratch, record);
 
-		expect(stoodIn(record, PARTS)).toEqual(STOOD);
+			try {
+				expect(stoodIn(record, PARTS)).toEqual({ ...STOOD, next: 2 });
 
-		// Written down again, it is the scratch's that is read from then on.
-		const both = { ...STOOD, next: 2 };
-		remember(record, PARTS, both);
-		expect(stoodIn(record, PARTS)).toEqual(both);
-		expect(readdirSync(join(scratch, "arrivals"))).toContain(record.name);
-		rmSync(dirname(before), { recursive: true });
-	});
-
-	it("is nothing written or read where no record is kept", () => {
-		const { scratch } = landing();
-
-		remember(undefined, PARTS, STOOD);
-
-		expect(existsSync(join(scratch, "arrivals")), "no folder").toBe(false);
-		expect(stoodIn(undefined, PARTS)).toEqual({ next: 0, kept: [] });
-	});
+				// Written down again, it is the scratch's that is read from then on.
+				remember(record, PARTS, STOOD);
+				expect(stoodIn(record, PARTS)).toEqual(STOOD);
+			} finally {
+				rmSync(dirname(before), { recursive: true });
+			}
+		},
+	);
 });
+
+type Kept = ReturnType<typeof landing>["record"];
+
+/** Makes the folder an arrival wrote its record in before any part came. */
+function arrivalsIn(scratch: string): void {
+	mkdirSync(join(scratch, "arrivals"));
+	writeFileSync(join(scratch, "arrivals", `${SESSION}.json`), "{}\n");
+}

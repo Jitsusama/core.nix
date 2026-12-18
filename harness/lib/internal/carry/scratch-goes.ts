@@ -450,6 +450,16 @@ function cutAt(path: string, most: number): string {
 }
 
 /**
+ * A why some file holds as an arrival says it on: on one line, cut
+ * whole at `most`, its codes shown, since a fenced command can write
+ * the file too. It is cut before it is folded: a done file may hold
+ * 64 MiB of it.
+ */
+export function whySaidOn(why: string, most = WHY_SAID): string {
+	return codesShown(cutWhole(oneLine(why.slice(0, 4 * most)), most));
+}
+
+/**
  * `path` of a done file as an arrival says it on: cut, and on one
  * line. A harness wrote it as codes already ({@link pathSaid}), so
  * its backslashes stand as they are written; codes are shown for the
@@ -581,8 +591,7 @@ export function packedSaidIn(
 			...(bytes === undefined ? {} : { bytes }),
 			...(entries === undefined ? {} : { entries }),
 			path: pathSaidOn(path),
-			// Cut before it is folded: a done file may hold 64 MiB of it.
-			why: codesShown(cutWhole(oneLine(why.slice(0, 4 * WHY_SAID)), WHY_SAID)),
+			why: whySaidOn(why),
 			needed: needed !== false,
 		});
 	}

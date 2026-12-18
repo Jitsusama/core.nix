@@ -38,12 +38,8 @@ import { isRecord } from "../record.ts";
 import { BULK, saidOf } from "./scratch-goes.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
-import { layParts, partsLaid } from "./scratch-parts-laid.ts";
-import {
-	laidRecordOf,
-	type Remembered,
-	stoodIn,
-} from "./scratch-parts-record.ts";
+import { layParts, notBegun, partsLaid } from "./scratch-parts-laid.ts";
+import { rememberedFor, stoodIn } from "./scratch-parts-record.ts";
 
 const MIB = 1024 * 1024;
 
@@ -84,7 +80,10 @@ export function partsStand(
 	landing: PartsLanding,
 ): boolean {
 	const folder = partsFolderOf(landing.scratch, landing.machine);
-	const { next } = stoodIn(rememberedIn(landing), parts);
+	const record = rememberedFor(landing);
+	// Parts whose laying can't be remembered are never taken away.
+	const kept = typeof record === "string" ? undefined : record;
+	const { next } = stoodIn(kept, parts);
 	return parts.slice(next).every((part) => {
 		try {
 			const stood = lstatSync(join(folder, part.file));
@@ -96,13 +95,6 @@ export function partsStand(
 	});
 }
 
-/** Where the laying of the parts that land for `landing` is remembered. */
-function rememberedIn(landing: PartsLanding): Remembered | undefined {
-	const { machine, scratch, session, carry } = landing;
-	const kept = laidRecordOf(scratch, machine, session);
-	return carry === undefined || !kept ? undefined : { ...kept, carry };
-}
-
 /**
  * Lays `parts`, which landed for `landing` after its arrival came
  * on, from where an earlier laying of the same carry stood.
@@ -112,8 +104,10 @@ export function partsLaidLate(
 	landing: PartsLanding & { readonly now: number },
 ): ScratchLaid {
 	const { machine, scratch, now } = landing;
+	const record = rememberedFor(landing);
+	if (typeof record === "string") return notBegun(record);
 	const from = partsFolderOf(scratch, machine);
-	return layParts({ parts, from, scratch, now, record: rememberedIn(landing) });
+	return layParts({ parts, from, scratch, now, record });
 }
 
 /** How much longer a laying of `parts` is given than an archive's. */

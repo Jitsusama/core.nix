@@ -20,8 +20,9 @@
  *
  * How far a laying of a scratch's parts came is written beside the
  * arrivals' records, in that same folder, under a name no session's
- * own record has (scratch-parts-record.ts): {@link writeBeside} and
- * {@link readBeside} write and read there through no link.
+ * own record has (scratch-parts-record.ts): {@link writeWithArrivals}
+ * and {@link readWithArrivals} write and read there, refusing a
+ * folder that is a link when they look at it.
  */
 
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
@@ -288,7 +289,8 @@ export function untoldOf(
  * Throws where there is no record, or none that reads so.
  */
 export function recordRead(scratch: string, session: string): unknown {
-	return JSON.parse(readBeside(scratch, `${session}.json`, RECORD_LIMIT) ?? "");
+	const held = readWithArrivals(scratch, `${session}.json`, RECORD_LIMIT);
+	return JSON.parse(held ?? "");
 }
 
 /**
@@ -297,7 +299,7 @@ export function recordRead(scratch: string, session: string): unknown {
  * than `most` bytes; nothing where no plain file is there. Throws
  * where the folder is a link or no folder.
  */
-export function readBeside(
+export function readWithArrivals(
 	scratch: string,
 	name: string,
 	most: number,
@@ -496,7 +498,7 @@ export function leaveArrival(
 
 /**
  * Records `session`'s arrival in `scratch`, over any before it, as
- * {@link writeBeside} writes a record there and throws.
+ * {@link writeWithArrivals} writes a record there and throws.
  *
  * A record whose lines would take it past {@link RECORD_LIMIT} is
  * written without the first of them, saying how many, so that what it
@@ -509,7 +511,7 @@ export function recordArrival(
 	durable = false,
 ): void {
 	const text = fitting(record);
-	writeBeside(scratch, `${session}.json`, text, "this arrival", durable);
+	writeWithArrivals(scratch, `${session}.json`, text, "this arrival", durable);
 }
 
 /**
@@ -531,7 +533,7 @@ export function recordArrival(
  * look and the write. The second look finds that out after the
  * bytes have landed, as a file of that name there.
  */
-export function writeBeside(
+export function writeWithArrivals(
 	scratch: string,
 	name: string,
 	text: string,
