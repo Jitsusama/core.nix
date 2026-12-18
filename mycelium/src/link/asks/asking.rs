@@ -345,6 +345,7 @@ impl<S: Store> End<S> {
             Asked::Settle(of) => settle::asks(id, of),
             Asked::LayAhead(asked) => crate::link::asks::lay_ahead::asks(id, asked),
             Asked::SettleLanded(of) => settle::landed::asks(id, of),
+            Asked::Moves { hours } => crate::link::asks::moves::asks(id, hours),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

@@ -40,6 +40,7 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
             | Request::EndedFrom(_)
+            | Request::MovesFor(_)
             | Request::RegrowFor(_)
     )
 }
