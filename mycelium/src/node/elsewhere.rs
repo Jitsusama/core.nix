@@ -84,7 +84,9 @@ fn kept(asked: &Request) -> Reply {
         Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
         Request::BulkLanded(_) => Err(bulk_sent::LANDED_BY.into()),
         Request::EndOrphan(_) => Err(end_refused::ORPHANS_BY.into()),
-        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
+        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) | Request::LowerFence(_) => {
+            bidding::elsewhere()
+        }
         Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
         Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
         Request::Typed(_)

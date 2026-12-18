@@ -80,6 +80,8 @@ What `../wire.rs` keeps apart from itself for its length:
   line each is answered.
 - `lend_beside.rs`: what a link's end asks to lend a model call to
   the machine beside that dialled it.
+- `lower.rs`: a session's fence to lower, as a socket is asked for
+  it, with its bounds, and the lowering a node keeps and answers.
 - `machine_senses.rs`: what a machine asks to be told of what its
   cells sense: its source and units, and what tells one ask from the
   next.

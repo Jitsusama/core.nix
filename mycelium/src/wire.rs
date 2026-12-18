@@ -74,6 +74,8 @@ mod laid;
 pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod lend_beside;
 pub use lend_beside::LendBeside;
+mod lower;
+pub use lower::{FenceLowered, LowerFence, LoweredBy, Lowering};
 mod machine_senses;
 pub use machine_senses::MachineSenses;
 mod made_said;
@@ -520,6 +522,8 @@ pub enum Request {
     Arranged(Arranged),
     /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
     LayBearing(LayBearing),
+    /// Lower a session's fence to none ([`LowerFence`]); answered [`Response::FenceLowered`].
+    LowerFence(LowerFence),
     /// The machines named for agents to share, after naming `machine` one
     /// or taking it out, as `act` asks: the node writes `agent-rooms` so,
     /// and names only a machine its own book holds as made for an agent,

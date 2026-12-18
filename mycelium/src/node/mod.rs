@@ -18225,11 +18225,7 @@ impl<S: Store> Shared<S> {
         let Some(session) = starts::reopens(&asked.command).map(str::to_owned) else {
             return asked;
         };
-        let unseen = self
-            .fences
-            .strictest(&session)
-            .is_ok_and(|kind| kind == Kind::None);
-        if unseen {
+        if self.fences.unseen(&session) {
             asked.work.fence = declaring_at_least(asked.work.fence, Some(Kind::Strict));
         }
         let sessions = self.lock().state.sessions();
@@ -22765,9 +22761,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }
         Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
-            shared.of_a_surface(of).await.into()
-        }
+        Ok(of) if bidding::is_a_surfaces(&of) => shared.of_a_surface(of).await.into(),
         Ok(of @ (Request::Bidden(_) | Request::Arranged(_))) => shared.of_a_link(of).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
