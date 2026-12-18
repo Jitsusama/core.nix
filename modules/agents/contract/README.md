@@ -942,7 +942,8 @@ On a cell's page as the daemon makes it today:
   span its harness counts nothing over, under a cent so far or ended
   with nothing said since, says "…" and never none, since what the
   cell's runs cost is unknown: its drawer says the watch's cause and
-  that its harness counts no cost of its own calls over the span. So
+  what is known, "its own calls cost nothing this hour, as its harness
+  counts them; its runs and side calls aren't counted". So
   does a span the usage has no word of, its drawer saying that its
   harness is older than the figure, and one whose `until` is further
   off than a span is long, which says the watch's cause alone. Where
@@ -1062,7 +1063,10 @@ cost over the span (`own_cost.rs`), and no figure where its harness
 counts nothing over it: the sum stays short of it, so a floor, about,
 and its fact says how many of the rest say so ("2 of the rest say
 what their own calls cost at list price, each by its machine's clock,
-counted here as a floor"). A page's own AI Spend says
+counted here as a floor"), then how many say theirs cost nothing, in
+the sentence their own pages say ("1 of the rest say their own calls
+cost nothing this hour; their runs and side calls aren't counted").
+A page's own AI Spend says
 the same fact where its today is a floor or "…", and lists such a
 cell among its costliest by that floor, "about $194+", never on a
 shared screen. A sum over a

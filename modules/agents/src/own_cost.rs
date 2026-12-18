@@ -59,6 +59,19 @@ pub enum Own {
     Unsaid,
 }
 
+/// The vocabulary's word under `agents:spend` for `span` as a cause
+/// says it, "this hour": a cell's page and a sum over it say what its
+/// harness counts nothing over in one sentence.
+#[must_use]
+pub fn span_word(span: &str) -> &'static str {
+    match span {
+        "hour" => "spanHour",
+        "week" => "spanWeek",
+        "month" => "spanMonth",
+        _ => "spanToday",
+    }
+}
+
 /// The longest `span` has left to run at any moment, in milliseconds,
 /// an hour over for a day a clock's change makes longer.
 fn longest(span: &str) -> i64 {

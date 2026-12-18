@@ -48,7 +48,7 @@ use ready_rows::money::{dollars, maybe_about};
 use serde_json::{Value, json};
 
 use crate::cell_spend::{self, Untrusted};
-use crate::own_cost;
+use crate::own_cost::{self, Own};
 use crate::page::{self, Row};
 use crate::ready;
 pub use crate::spend_book::Book;
@@ -79,6 +79,10 @@ pub struct Sum {
     /// How many cells the book says no figure of say what their own
     /// calls cost, which is in `spent` as a floor.
     own: usize,
+    /// How many of them say their own calls cost nothing over the
+    /// span, which adds no figure, and the vocabulary's word for the
+    /// span, as their own pages say it.
+    idle: (usize, &'static str),
     /// What it is summed over.
     over: Over,
 }
@@ -147,8 +151,17 @@ impl Sum {
         let elsewhere = said(self.elsewhere, "agents:spend/elsewhere");
         let own = self.own.to_string();
         let own = (self.own > 0).then(|| spoken.say("agents:spend/ownCounted", &[("count", &own)]));
+        let (idle, span) = self.idle;
+        let idle = (idle > 0).then(|| {
+            let (count, span) = (
+                idle.to_string(),
+                spoken.word(&format!("agents:spend/{span}")),
+            );
+            let parts = [("count", count.as_str()), ("span", span.as_str())];
+            spoken.say("agents:spend/ownNoneCounted", &parts)
+        });
         let earlier = said(self.earlier, cell_spend::EARLIER);
-        let causes = [short, cause, elsewhere, own, earlier].map(Option::unwrap_or_default);
+        let causes = [short, cause, elsewhere, own, idle, earlier].map(Option::unwrap_or_default);
         Some(Spoken::dotted(&causes))
     }
 }
@@ -169,18 +182,24 @@ impl Sum {
             elsewhere: false,
             earlier: false,
             own: 0,
+            idle: (0, ""),
             over: Over::Book,
         }
     }
 
     /// Adds what `cell`, which the book says no figure of, says its
     /// own calls cost over `span`, where it says so: a floor at list
-    /// price, so the sum is about.
+    /// price, so the sum is about. One whose harness counts nothing
+    /// over it adds no figure, and is counted for the cause to say.
     fn adds_own(&mut self, cell: &Cell, span: &str, now: i64) {
-        if let Some(cost) = own_cost::floor(cell.usage, span, now) {
-            self.spent += cost;
-            self.about = true;
-            self.own += 1;
+        match own_cost::over(cell.usage, span, now) {
+            Own::Floor(cost) => {
+                self.spent += cost;
+                self.about = true;
+                self.own += 1;
+            }
+            Own::Nothing => self.idle = (self.idle.0 + 1, own_cost::span_word(span)),
+            Own::Older | Own::Unsaid => {}
         }
     }
 }
@@ -199,7 +218,7 @@ pub fn owned(book: &Book, cells: &[&Cell], span: &str, now: i64) -> Option<Sum> 
             sum.adds_own(cell, span, now);
         }
     }
-    (sum.own > 0).then_some(sum)
+    (sum.own > 0 || sum.idle.0 > 0).then_some(sum)
 }
 
 /// What the page of `cells` says they spent over `span` as `seen`

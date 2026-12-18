@@ -19,9 +19,23 @@ const NO_READING: &str = "the spend watch has no reading now";
 const OWN: &str = "its own calls at list price, as its harness counts them by its machine's \
                    clock: no run or side call is in it";
 
-/// What a span its harness counts nothing over ends its cause with.
-const NONE: &str = "its harness counts no cost of its own calls over this span, and no run \
-                    or side call at all";
+/// What a span its harness counts nothing over ends its cause with,
+/// `span` as the cause says it, "this hour".
+fn none(span: &str) -> String {
+    format!(
+        "its own calls cost nothing {span}, as its harness counts them; its runs and side \
+         calls aren't counted"
+    )
+}
+
+/// What a sum over one such cell ends its cause with: the same, of
+/// how many.
+fn none_counted(span: &str) -> String {
+    format!(
+        "1 of the rest say their own calls cost nothing {span}; their runs and side calls \
+         aren't counted"
+    )
+}
 
 /// What a span its harness says nothing of ends its cause with.
 const OLDER: &str = "its harness is older than this figure";
@@ -199,8 +213,16 @@ fn a_span_its_harness_counts_nothing_over_waits_and_an_older_harness_says_its_da
                 "spend:month"
             ]
             .map(|id| drawn(inputs, "SKIF01", id)),
-            [(); 5].map(|()| dotted(UNSAID, NONE)),
+            ["today", "today", "this hour", "this week", "this month"]
+                .map(|span| dotted(UNSAID, &none(span))),
             "and each says its harness counts nothing, after why the watch says none"
+        );
+        let made = contract::made_of(inputs, "machine/harbour", &[]);
+        let why = &made["row:machine/harbour:spend:hour"]["row"]["drawer"]["facts"][0]["said"];
+        assert!(
+            why.as_str()
+                .is_some_and(|why| why.ends_with(&none_counted("this hour"))),
+            "its machine's sum says the same of it, in the same words: {why}"
         );
         // A sum counts no floor of nothing, so it says what it did
         // before the cell said any usage.
@@ -434,9 +456,14 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
             );
         }
         assert_eq!(
-            row("spend:month"),
-            before[&format!("row:{place}:spend:month")]["row"],
-            "{place}: and a span its harness counts nothing over is as it was"
+            row("spend:month")["side"],
+            before[&format!("row:{place}:spend:month")]["row"]["side"],
+            "{place}: and a span its harness counts nothing over says what it did"
+        );
+        assert!(
+            why("spend:month").ends_with(&none_counted("this month")),
+            "{place}: with that it counts nothing in its cause: {}",
+            why("spend:month")
         );
         assert_eq!(
             said("spend:cell:SKIF01"),

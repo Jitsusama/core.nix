@@ -278,8 +278,10 @@ impl<'a> Page<'_, 'a> {
     /// what the cell's runs cost is unknown, never nothing, and the
     /// drawer says which of the two its harness says.
     fn own_over(&self, period: &str) -> Says {
+        let spend = &self.words().spend;
+        let span = spend.word(own_cost::span_word(period));
         let with = |key: &str| {
-            let word = self.words().spend.word(key).to_owned();
+            let word = spend.fill(key, &[("span", span)]);
             Spoken::dotted(&[self.unspent(), word])
         };
         match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
