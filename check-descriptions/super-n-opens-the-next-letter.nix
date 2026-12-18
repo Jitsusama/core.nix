@@ -5,7 +5,9 @@
   being done with once the node has put his answer to it though its session asks still and
   back where the session took nothing of that or, a hold after it took it, asks the same
   still, saying then what he answered and when on a line it never cuts, and done with
-  while its want says he has written to it, and steps to
+  while its want says he has written to it, also where the agents daemon keeps it for a
+  session unheard and all it asks bears that mark, its row saying he answered, when, and
+  whether its session is parked, paused, waking or out of reach, and steps to
   the one beside without wrapping; opens as a letter only what a session asks, a thing to do, a
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an
   answer or an act that changes things; and says over its rows what led to an ask, what it

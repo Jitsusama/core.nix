@@ -89,13 +89,15 @@ in
   # which opens next, where it is in the pile, where its Return goes and what
   # it says of itself, as E6N55C ruled each on Joel's words of 2026-12-14;
   # modules/quickshell/tests/letters.qml holds launcher/Letters.js to it in
-  # Qt's own engine.
+  # Qt's own engine, and with it launcher/AskAnswered.js, by which the pile and
+  # For You leave out an ask he answered by a line whose session runs nothing.
   super-n-opens-the-next-letter =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "super-n-opens-the-next-letter" { } ''
       cp ${../tests/letters.qml} letters.qml
+      cp ${../launcher/AskAnswered.js} AskAnswered.js
       cp ${../launcher/AskChanged.js} AskChanged.js
       cp ${../launcher/Letters.js} Letters.js
       cp ${../launcher/Order.js} Order.js

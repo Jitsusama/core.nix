@@ -7517,6 +7517,7 @@ ShellRoot {
         nextLetterOpens(toDo);
         answeredLetterGoes();
         answeredAskStandsUncounted(forYou);
+        answeredByLineStaysAnswered(forYou);
         letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
@@ -9348,6 +9349,155 @@ ShellRoot {
                 [1, 1, 1, "needs your answer \u00b7 1 choice"]]);
         Sessions.wanting = stood;
         agents.answeredTo = {};
+        agents.wants = {};
+        agents.asked = {};
+    }
+
+    // An ask he answered by a line typed to its session bears the mark of it (`writtenTo`),
+    // which the agents daemon keeps as last heard while that session is parked, paused or
+    // unheard (its wants/kept/unrun.rs). A yes of his is asked for once (Joel, 2026-12-18),
+    // so such an ask is counted in nothing that needs him, is none of Super+N's pile, and
+    // stands as a row saying he answered, when, and how its session stands, with no act
+    // that would answer it a second time: that nobody runs the answer is cured by a wake
+    // of its session, never by the row asking again (DM2UB0's ruling, the same day). Read
+    // as needing him, an unheard one came back counted and silent the moment its session
+    // dropped out of reach, and a parked one said it waited for its session and offered
+    // every answer again. Each is judged by the record's fields. Its moment is one of
+    // another year, which reads the same whenever this runs.
+    function answeredByLineStaysAnswered(forYou) {
+        const stood = [Sessions.wanting, Sessions.parked, Sessions.unheardAsks,
+            Sessions.beside, Sessions.running];
+        const pile = now.letters;
+        const counts = () => [now.needsNow, now.toDoCount, ForYouHolds.asks,
+            pile.things().length];
+        Sessions.wanting = [];
+        Sessions.unheardAsks = [];
+        const bare = counts().concat([ForYouHolds.count]);
+        const cameAt = Date.parse("2025-11-13T19:12:00.000Z");
+        const came = new Date(cameAt).toISOString();
+        const clock = now.forYouSaid(Date.now()).clock(cameAt);
+        const answered = how => `answered ${clock} \u00b7 its session is ${how}`;
+        const actsOf = row => (row?.verbs() ?? []).map(act =>
+            act.key.replace(/:on:waiting:want:.*$/u, ""));
+        const saysOf = key => {
+            const row = forYou().find(each => each.key === key);
+            return counts().map((count, at) => count - bare[at]).concat(
+                [row?.side ?? "no row", actsOf(row)]);
+        };
+        const goneAt = "2025-11-13T19:00:00.000Z";
+        const answers = { want: `question@${goneAt}`, own: true, choices: [
+            { value: "north", label: "North", recommended: true }] };
+        const kept = fields => Object.assign({ key: "want:agents:GONEW", kind: "want",
+            address: "GONEW", title: "Session Away", asked: "Which way?", wants: "question",
+            said: "Which way?", whole: "", withheld: false, since: goneAt,
+            known: `GONEW question ${goneAt}`, sum: "aa", rings: false, putOff: false,
+            unheard: true, also: [], answers }, fields);
+        const unheard = fields => {
+            Sessions.unheardAsks = [kept(fields)];
+            return saysOf("on:waiting:want:GONEW");
+        };
+        const his = [1, 1, 1, 1, "its session isn't heard just now",
+            ["verb:on:waiting:answer:0", "verb:on:waiting:own", "verb:on:waiting:notNow"]];
+        const done = how => [0, 0, 0, 0, answered(how), ["verb:on:waiting:notNow"]];
+        same("an ask kept of an unheard session that bears no mark of a line of his is his "
+            + "as it was, counted, a letter of the pile and offering its answers; bearing "
+            + "the mark it is counted in nothing that needs him, at For You's head, in the "
+            + "tray or in who waits on his answer, is none of the pile, says he answered, "
+            + "when, and how its session stands, and offers Put It Off alone",
+            [clock.includes("2025"), unheard({}), unheard({ writtenTo: came }),
+                unheard({ writtenTo: came, parked: true }),
+                unheard({ writtenTo: came, parked: false }),
+                unheard({ writtenTo: came, beyondReach: true })],
+            [true, his, done("out of reach"), done("parked"), done("waking"),
+                [0, 0, 0, 0, answered("out of reach"), ["verb:on:waiting:notNow"]]]);
+        Sessions.unheardAsks = [kept({ writtenTo: came, parked: true })];
+        const parkedRow = forYou().find(row => row.key === "on:waiting:want:GONEW");
+        same("the row of one so answered stands in For You, held as any row is, and its "
+            + "drawer says the same of its session",
+            [ForYouHolds.count - bare[4], (parkedRow?.drawer().facts ?? []).slice(-1)
+                .map(one => [one.label, one.value])],
+            [1, [["Session", answered("parked")]]]);
+        same("a mark that is no time is no mark, and a daemon that serves none on a kept "
+            + "record leaves the ask his, as before this was read",
+            [unheard({ writtenTo: "a minute ago" }), unheard({ writtenTo: "" }),
+                unheard({ writtenTo: null }), unheard({ writtenTo: cameAt })],
+            [his, his, his, his]);
+        const blocked = { wants: "blocked", answers: null };
+        same("a run that ended blocked reads as a question does: his while it bears no "
+            + "mark, and answered where it bears one",
+            [unheard(blocked), unheard(Object.assign({ writtenTo: came }, blocked))],
+            [[1, 1, 1, 1, "its session isn't heard just now", ["verb:on:waiting:notNow"]],
+                done("out of reach")]);
+        const also = mark => unheard({ writtenTo: came, also: [Object.assign({
+            wants: "blocked", since: goneAt, said: "on the key", rings: false }, mark)] });
+        same("one that asks something else beside its first, unwritten to, still needs him, "
+            + "its row offering its answers; written to both, it is answered",
+            [also({}), also({ writtenTo: came })], [his, done("out of reach")]);
+        Sessions.unheardAsks = [];
+        // A session still heard, which the shell lists itself: its first ask's row.
+        const session = presence => ({ address: "WANTP", title: "Session P",
+            presence: Object.assign({ session: "s-WANTP", addresses: ["WANTP"],
+                wants: { kind: "question", since: goneAt, said: "Push it?" } }, presence) });
+        const heard = (presence, parked, want) => {
+            const one = session(presence);
+            Sessions.wanting = [one];
+            Sessions.parked = parked ? [one] : [];
+            agents.wants = { WANTP: want };
+            agents.asked = { WANTP: "Push it?" };
+            return saysOf("on:waiting:want:WANTP");
+        };
+        const served = mark => Object.assign({ answers }, mark);
+        const rests = ["verb:agent:talk", "verb:on:waiting:go", "verb:on:waiting:notNow"];
+        same("what a parked session asks is his, offering its answers; once it bears the "
+            + "mark of a line of his it is counted in nothing, none of the pile, says he "
+            + "answered and that its session is parked, and offers no answer, no words of "
+            + "his own and no Deal With It, only Talk, Go To, which wakes it, and Put It Off",
+            [heard({ state: "parked" }, true, served({})),
+                heard({ state: "parked" }, true, served({ writtenTo: came }))],
+            [[1, 1, 1, 1, "needs your answer \u00b7 1 choice",
+                ["verb:on:waiting:answer:0", "verb:on:waiting:deal", "verb:on:waiting:own",
+                    "verb:agent:talk", "verb:on:waiting:go", "verb:on:waiting:notNow"]],
+                [0, 0, 0, 0, answered("parked"), rests]]);
+        same("one paused says so, as one that parked while paused does, which is paused "
+            + "still; one that runs is awaited, saying it waits for its session and "
+            + "offering what it offered",
+            [heard({ state: "paused" }, false, served({ writtenTo: came })).slice(0, 5),
+                heard({ state: "parked", paused: true }, true, served({ writtenTo: came })),
+                heard({ state: "busy" }, false, served({ writtenTo: came })).slice(0, 5)],
+            [[0, 0, 0, 0, answered("paused")], [0, 0, 0, 0, answered("paused"), rests],
+                [0, 0, 0, 0, "answered \u00b7 waiting for its session"]]);
+        // One that serves no answers: a run that ended blocked, or a question answered
+        // in its session's window alone.
+        const block = presence => Object.assign({ wants: { kind: "blocked", since: goneAt,
+            said: "on the key" } }, presence);
+        same("a blocked run he wrote to reads as a question does: awaited while its session "
+            + "runs, and answered, with no Deal With It, where that session is parked; a "
+            + "question answered in its window says so too while its session runs",
+            [heard(block({ state: "busy" }), false, { writtenTo: came }).slice(0, 5),
+                heard(block({ state: "parked" }), true, { writtenTo: came }),
+                heard(block({ state: "parked" }), true, {}).slice(5),
+                heard({ state: "busy" }, false, { writtenTo: came }).slice(0, 5)],
+            [[0, 0, 0, 0, "answered \u00b7 waiting for its session"],
+                [0, 0, 0, 0, answered("parked"), rests],
+                [["verb:on:waiting:deal"].concat(rests)],
+                [0, 0, 0, 0, "answered \u00b7 waiting for its session"]]);
+        // What it asks beside its first is a row of its own, his until he writes to it.
+        const parkedP = session({ state: "parked" });
+        Sessions.wanting = [parkedP];
+        Sessions.parked = [parkedP];
+        Sessions.running = [];
+        agents.wants = { WANTP: served({ writtenTo: came }) };
+        Sessions.beside = { WANTP: [{ beside: true, known: "WANTP approval@2",
+            wants: "approval", since: "2025-11-13T19:05:00.000Z", said: "Land it?",
+            rings: false }] };
+        const besideKey = "on:waiting:want:WANTP:approval@2025-11-13T19:05:00.000Z";
+        same("an ask of his that stands beside one he answered, unwritten to, still needs "
+            + "him: it alone is counted and in the pile, the answered one saying so above it",
+            [saysOf("on:waiting:want:WANTP").slice(0, 5),
+                forYou().find(row => row.key === besideKey)?.note ?? "no row"],
+            [[1, 1, 1, 1, answered("parked")], "Land it?"]);
+        [Sessions.wanting, Sessions.parked, Sessions.unheardAsks, Sessions.beside,
+            Sessions.running] = stood;
         agents.wants = {};
         agents.asked = {};
     }
