@@ -944,6 +944,8 @@ async fn read_past_line(said: &mut BufReader<impl AsyncRead + Unpin>) -> io::Res
 }
 
 #[cfg(test)]
+mod lapses;
+#[cfg(test)]
 mod ran_out;
 
 #[cfg(test)]
