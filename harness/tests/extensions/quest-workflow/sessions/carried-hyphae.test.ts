@@ -27,7 +27,11 @@ const MADE = Date.now();
 /** A moment past which a hypha made now has had no live cell for the bound. */
 const A_WEEK_ON = MADE + SESSIONLESS_HYPHA_MS + 2 * 24 * 60 * 60 * 1000;
 
-/** The hyphae's word of `trees` at `now`, the node answering and no cell present unless `sight` says. */
+/**
+ * The hyphae's word of `trees` at `now`, no cell present unless `sight`
+ * says. No answer of the node's is handed in, as the sweep's runner
+ * hands none: the pass that asks has heard the node already.
+ */
 async function said(
 	trees: readonly CarriedAsked[],
 	now = MADE,
@@ -39,7 +43,6 @@ async function said(
 			questsRoot: join(fixture.root, "quests"),
 			sight: {
 				now: () => now,
-				node: async () => new Map(),
 				presences: () => [],
 				records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
 				...sight,
@@ -128,7 +131,27 @@ describe("what the hyphae say of a tree a carry brought", () => {
 		expect([...word.present]).toEqual(["sess-live"]);
 	});
 
-	it("says nothing where the node doesn't answer", async () => {
+	it("asks no node whether it is there, which a sweep outside every session's hold is never answered", async () => {
+		await questWithTrees();
+		clearDiscoveryCache();
+
+		// No socket stands in this folder, so an ask of its own would hear none.
+		const word = await hyphaeOfCarried(
+			{
+				questsRoot: join(fixture.root, "quests"),
+				env: { XDG_RUNTIME_DIR: join(fixture.root, "no-sockets") },
+				sight: {
+					presences: () => [],
+					records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+				},
+			},
+			[carried()],
+		);
+
+		expect(read(word).naming(SESSION)).toHaveLength(1);
+	});
+
+	it("says nothing where a node handed in doesn't answer", async () => {
 		await questWithTrees();
 
 		const word = await said([carried()], MADE, {

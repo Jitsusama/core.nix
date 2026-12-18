@@ -187,7 +187,13 @@ export interface CarriedAsking {
 	readonly node: (
 		sessions: readonly string[],
 	) => Promise<ReadonlyMap<string, Standing> | string>;
-	/** What the hyphae read on this machine say of `trees`. */
+	/**
+	 * What the hyphae read on this machine say of `trees`. Asked only
+	 * once `node` has answered how their sessions stand, so whoever
+	 * answers needn't ask again whether the node is there: a sweep the
+	 * machine's timer runs stands in no session's hold, and a node
+	 * lists its sessions to none that doesn't.
+	 */
 	readonly hyphae: (trees: readonly CarriedAsked[]) => Promise<HyphaeWord>;
 	/** Writes a line to the sweep's log. */
 	readonly log?: (line: Record<string, unknown>) => void;
@@ -240,6 +246,13 @@ interface Words {
 	readonly ran: GiveBackGit;
 	readonly sight: CarriedSight;
 }
+
+/** The hyphae's word where no tree names a session to ask them of. */
+const NO_HYPHAE: HyphaeSaid = {
+	naming: () => [],
+	listing: () => [],
+	present: new Set(),
+};
 
 /** How a pass takes a tree it would take. */
 const GOES =
@@ -519,11 +532,12 @@ async function wordsFor(
 		sessions: sessionsNamed(folder),
 	}));
 	const sessions = [...new Set(asked.flatMap((one) => one.sessions))];
-	// A node is asked of sessions, and trees that name none stay unasked.
-	const node =
-		sessions.length === 0
-			? new Map<string, Standing>()
-			: await asking.node(sessions);
+	// A node is asked of sessions, and trees that name none stay, each
+	// said, by no word of a node's or a hypha's.
+	if (sessions.length === 0) {
+		return { dir, node: new Map(), hyphae: NO_HYPHAE, ran, sight };
+	}
+	const node = await asking.node(sessions);
 	if (typeof node === "string") {
 		tookNone(
 			asking,

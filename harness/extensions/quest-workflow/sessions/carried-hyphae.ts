@@ -18,6 +18,16 @@
  * run as, from every machine its node brings: one of those keeps its
  * tree whatever its hypha, since a session may have taken up another.
  *
+ * It doesn't ask whether the node is there, as the pass over ended
+ * hyphae's trees does before it reads the cells present: the pass it
+ * answers asks it only once the node has said, at every socket, how
+ * the trees' sessions stand, by the reader, which a node answers from
+ * outside every hold. The other ask lists the node's sessions, which
+ * a node does for a session's hold alone, so a sweep the machine's
+ * timer runs never heard one: on 18 December 2026 two cloud machines'
+ * first listings of their carried trees each said only that the node
+ * didn't answer.
+ *
  * Known wrong: a hypha keeps a session's record only so long, so a
  * session none names any more is no hypha's here, and its tree stays
  * unless the node saw it end or a hypha lists the folder.
@@ -46,6 +56,9 @@ interface Found extends HyphaOfCarried {
 	readonly lists: readonly string[];
 }
 
+/** The node's answer, which the pass this answers heard before it asked. */
+const NODE_ANSWERED = async (): Promise<unknown> => true;
+
 /**
  * What the hyphae under `questsRoot`, in any realm, say of `trees`:
  * the hyphae of each, and which of them nobody will come back to; or
@@ -70,7 +83,10 @@ export async function hyphaeOfCarried(
 		found.set(id, { id, dir: entry.dir, names, lists });
 		return true;
 	};
-	const ended = await endedHyphae(asking, asked);
+	const ended = await endedHyphae(
+		{ ...asking, sight: { node: NODE_ANSWERED, ...asking.sight } },
+		asked,
+	);
 	if (!Array.isArray(ended)) return ended;
 	let present: Set<string>;
 	try {

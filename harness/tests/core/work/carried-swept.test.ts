@@ -419,6 +419,36 @@ describe("a tree a carry brought, at the machine's sweep", () => {
 		expect(lineOf(told, path)).toContain("its records name no session");
 		expect(standing(path)).toBe("stands");
 	});
+
+	it("asks neither the node nor the hyphae where no tree names a session, and says each tree", async () => {
+		const path = await carriedTree();
+		filed(path, []);
+		const unasked = async (): Promise<never> => {
+			throw new Error("asked, with no session to ask of");
+		};
+
+		const { told } = await pass(A_DAY_ON, { node: unasked, hyphae: unasked });
+
+		expect(lineOf(told, path)).toContain("its records name no session");
+	});
+
+	it("asks the hyphae only once the node has answered how the sessions stand", async () => {
+		await carriedTree();
+		const order: string[] = [];
+
+		await pass(A_DAY_ON, {
+			node: async (sessions) => {
+				order.push("node");
+				return new Map(sessions.map((one) => [one, "ended" as const]));
+			},
+			hyphae: async () => {
+				order.push("hyphae");
+				return { naming: () => [], listing: () => [], present: new Set() };
+			},
+		});
+
+		expect(order).toEqual(["node", "hyphae"]);
+	});
 });
 
 describe("a carried tree whose sessions are over", () => {
@@ -680,13 +710,19 @@ describe("a machine whose reading isn't whole", () => {
 	});
 
 	it("takes none where the node's word isn't read", async () => {
+		const asked: string[] = [];
 		const { path, told } = await dueWith({
 			node: async () => "the node at its socket didn't answer",
+			hyphae: async () => {
+				asked.push("hyphae");
+				return { naming: () => [], listing: () => [], present: new Set() };
+			},
 		});
 
 		expect(told).toEqual([
 			"carried trees: this machine took none, since its node's word wasn't read: the node at its socket didn't answer; a pass once the node answers judges them.",
 		]);
+		expect(asked, "the hyphae, asked though no node answered").toEqual([]);
 		expect(standing(path)).toBe("stands");
 	});
 
