@@ -30,7 +30,11 @@ import {
 } from "../../../../extensions/review-integration/reviewed-first.ts";
 import type { RoundsRoad } from "../../../../extensions/review-integration/rounds-asked.ts";
 import type { ChangeRef } from "../../../../lib/core/review/index.ts";
-import { councilHeld, exec, rangeOf } from "../../../support/council-held.ts";
+import {
+	councilHeld,
+	exec,
+	rangeOf,
+} from "../../../core/review/ask/support/council-held.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const REPO = "github:example/tools";

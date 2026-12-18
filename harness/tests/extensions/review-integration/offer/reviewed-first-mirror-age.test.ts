@@ -26,7 +26,11 @@ import {
 	councilFirst,
 	witnessCouncilsWith,
 } from "../../../../extensions/review-integration/reviewed-first.ts";
-import { councilHeld, exec, rangeOf } from "../../../support/council-held.ts";
+import {
+	councilHeld,
+	exec,
+	rangeOf,
+} from "../../../core/review/ask/support/council-held.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const REPO = "github:Jitsusama/mycelium";

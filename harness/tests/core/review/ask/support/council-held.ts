@@ -4,8 +4,11 @@
  */
 
 import { execFile } from "node:child_process";
-import type { Exec } from "../../lib/core/exec/index.ts";
-import { type ChangeRef, createRunStore } from "../../lib/core/review/index.ts";
+import type { Exec } from "../../../../../lib/core/exec/index.ts";
+import {
+	type ChangeRef,
+	createRunStore,
+} from "../../../../../lib/core/review/index.ts";
 
 /** Run `command` for real, as the gate's git reads want it. */
 export const exec: Exec = async (command, args) =>

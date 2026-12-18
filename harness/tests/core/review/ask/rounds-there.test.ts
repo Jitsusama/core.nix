@@ -21,7 +21,7 @@ import {
 	wordFor,
 } from "../../../../lib/core/review/ask/rounds-there.ts";
 import type { ChangeRef } from "../../../../lib/core/review/index.ts";
-import { councilHeld, rangeOf } from "../../../support/council-held.ts";
+import { councilHeld, rangeOf } from "./support/council-held.ts";
 
 const PAGE = "https://github.com/example/tools/pull/7";
 const HEAD = "a".repeat(40);
