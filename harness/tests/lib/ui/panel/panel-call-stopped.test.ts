@@ -10,11 +10,21 @@
  * already stopped asks nobody, and an approval stands in its
  * session's list for its session to take back.
  *
+ * The script whose call met such a panel moved to the background
+ * saying only that it ran: its session took it for hung, stopped it
+ * and made the call again. So a call that may move is told there
+ * too what its work waits on, by the panel's title, for as long as
+ * the panel stands. A question is no approval and is told to nobody.
+ *
  * These run on a real TUI and a real terminal emulator, through pi's
  * own mount (see `pi-screen.ts`), and assert what a person would see.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	type CallAsks,
+	waitsOnApproval,
+} from "../../../../lib/core/exec/call-asks.ts";
 import { withCallSignal } from "../../../../lib/core/exec/index.ts";
 import {
 	resetUnanswered,
@@ -232,5 +242,49 @@ describe("a panel its session takes back", () => {
 
 		closing.abort();
 		expect(await answer).toBeNull();
+	});
+});
+
+/** A call that may move, asking `config` and stopped by what is answered. */
+function callAsking(config: SinglePromptConfig) {
+	const asks: CallAsks = { standing: [] };
+	const call = new AbortController();
+	const answer = withCallSignal(
+		call.signal,
+		() => promptSingle(s.ctx(), config),
+		asks,
+	);
+	return { asks, answer, stop: () => call.abort() };
+}
+
+describe("a gate's own approval panel, asked by a call that may move", () => {
+	it("is what its call waits on, by its title, while it stands", async () => {
+		const call = callAsking(gate("Run slack_send_message"));
+		expect(await s.settled()).toContain("Run slack_send_message body");
+
+		const standing = waitsOnApproval(call.asks);
+		call.stop();
+		await call.answer;
+
+		expect(standing).toBe(
+			`waits on the person's approval of "Run slack_send_message"`,
+		);
+		expect(waitsOnApproval(call.asks), "and no longer once down").toBe(
+			undefined,
+		);
+	});
+
+	it("is no wait of its call's where it is a question", async () => {
+		const call = callAsking({
+			...gate("Which channel?"),
+			want: { kind: "question", said: "Which channel?" },
+		});
+		expect(await s.settled()).toContain("Which channel? body");
+
+		const standing = waitsOnApproval(call.asks);
+		call.stop();
+		await call.answer;
+
+		expect(standing).toBeUndefined();
 	});
 });
