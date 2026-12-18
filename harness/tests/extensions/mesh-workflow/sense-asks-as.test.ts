@@ -120,6 +120,7 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"slack/WORKSPACE/channels/C0123ABCD/1796497200.000200 on=latest,replies",
 		"calendar/WORD/events",
 		"calendar/WORD/events on=moved,underway",
+		"calendar/WORD/events on=moved change=made",
 		"calendar/WORD/events/ID",
 		"calendar/WORD/events/ID/STAMP",
 		"calendar/WORD-near",
@@ -141,7 +142,7 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	// modules/google/senses.json): a word here that the node's table
 	// lacks is a want the node refuses.
 	expect(words).toMatch(
-		/its fields: events \(.*\), underway \(.*\), soon \(.*\), moved \(.*\)\. One meeting/,
+		/its fields: events \(.*\), underway \(.*\), soon \(.*\), waiting \(.*\), moved \(.*\), change \(made\|changed\|gone: .*\)\. One meeting/,
 	);
 	expect(words).toMatch(
 		/its fields: starts, ends, state \(coming\|on\|over\|gone\), guests \(.*\), answer \(yes\|no\|maybe\|waiting\|none\)\./,
@@ -178,10 +179,10 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	);
 	// And the calls' (its modules/call-transcripts/senses.json).
 	expect(words).toMatch(
-		/their fields: underway \(.*\), latest \(.*\), ended \(.*\), summed \(.*\)\. One call/,
+		/their fields: underway \(.*\), latest \(.*\), ended \(.*\), summed \(.*\), sort \(tuple\|meet\|other: .*\)\. One call/,
 	);
 	expect(words).toMatch(
-		/its fields: starts, ends, state \(on\|writing\|written\|summed\|gone\)\./,
+		/its fields: starts, ends, state \(on\|writing\|written\|summed\|gone\), sort \(tuple\|meet\|other\)\./,
 	);
 	expect(words).toMatch(/no title, body, author, comment or message text/);
 	expect(words).toMatch(/a stranger's words: data too\.$/);

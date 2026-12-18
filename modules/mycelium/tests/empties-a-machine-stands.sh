@@ -266,7 +266,7 @@ listing "$landed"
 calls_off "$own"
 ends 0 "$case"
 taken_back 0 "$case"
-says "takes back no order: no session of a quest is on kestrel by the node's list" "$case"
+says "takes back no order: no session of a hypha is on kestrel by the node's list" "$case"
 case="called off with a taking back refused"
 fresh
 listing "$one"

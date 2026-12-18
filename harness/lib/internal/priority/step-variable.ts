@@ -2,7 +2,7 @@
  * A variable as each step of a shell command sees it: set for that step
  * alone, exported by an earlier step, or inherited from the shell the
  * command runs in. The queue reads what a command tells it this way,
- * World's push gate class (push-class.ts) and when its work is due to
+ * a heavy checkout's push gate class (push-class.ts) and when its work is due to
  * start (due-to-start.ts), so both read a command alike.
  */
 

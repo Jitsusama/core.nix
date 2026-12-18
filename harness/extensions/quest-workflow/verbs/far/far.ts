@@ -71,52 +71,52 @@
  * sessions a README lists and the hyphae whose records name it above
  * them, so they are refused in words that say which machine keeps the
  * hypha, where its node named one, and the call that reads it. A
- * record's title is said inside marks, as that machine's word. No
- * verb that writes comes this way: each keeps its own refusal and
- * asks nothing.
+ * record's title is said inside marks, as that machine's word. Of
+ * the verbs that write only a close asks, to say where the hypha is
+ * kept (close.ts); each other keeps its own refusal.
  *
  * On a machine that names neither nothing is asked: its own files are
  * every quest it has.
  */
 
 import { join } from "node:path";
-import { isTag, tagOf } from "../../../lib/core/quest/said.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import { stateDir } from "../../../lib/internal/paths.ts";
-import { isId } from "../../../lib/internal/quest/creation/id.ts";
-import { holding } from "../../../lib/internal/quest/documents/document-search.ts";
+import { isTag, tagOf } from "../../../../lib/core/quest/said.ts";
+import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
+import { isId } from "../../../../lib/internal/quest/creation/id.ts";
+import { holding } from "../../../../lib/internal/quest/documents/document-search.ts";
 import {
 	ATTACHMENTS,
 	attachedIn,
 	attachedName,
-} from "../../../lib/internal/quest/documents/far-attached.ts";
+} from "../../../../lib/internal/quest/documents/far-attached.ts";
 import {
 	farJourney,
 	keptWhy,
-} from "../../../lib/internal/quest/documents/far-journey.ts";
+} from "../../../../lib/internal/quest/documents/far-journey.ts";
 import {
 	askHypha,
 	askHyphaOfNode,
 	type Hypha,
 	type HyphaRecord,
 	isQuestId,
-} from "../../../lib/mesh/hyphae.ts";
-import { nodeSocket } from "../../../lib/mesh/node.ts";
-import { createPresences } from "../../../lib/mesh/presence.ts";
-import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
-import { count } from "../../../lib/ui/count.ts";
-import { displayPath } from "../../../lib/ui/path.ts";
-import { ancestorsOf, getQuestEntry } from "../lookup.ts";
-import type { QuestState } from "../state.ts";
-import { addressOf } from "./address.ts";
-import { readText, wordsSought } from "./document.ts";
-import { subdirForDocumentId } from "./queries.ts";
+} from "../../../../lib/mesh/hyphae.ts";
+import { nodeSocket } from "../../../../lib/mesh/node.ts";
+import { createPresences } from "../../../../lib/mesh/presence.ts";
+import { workerSocket } from "../../../../lib/mesh/worker-socket.ts";
+import { count } from "../../../../lib/ui/count.ts";
+import { displayPath } from "../../../../lib/ui/path.ts";
+import { ancestorsOf, getQuestEntry } from "../../lookup.ts";
+import type { QuestState } from "../../state.ts";
+import { addressOf } from "../address.ts";
+import { readText, wordsSought } from "../document.ts";
+import { subdirForDocumentId } from "../queries.ts";
 import {
 	ok,
 	type QuestResult,
 	type QuestToolParams,
 	refuse,
-} from "./shared.ts";
+} from "../shared.ts";
 
 /** Asks a node for a quest's record, and one document's text beside it. */
 export type FarAsk = (
@@ -129,7 +129,7 @@ export type FarAsk = (
  * Asks this machine's node: at the worker socket where the machine
  * names one, and else at the socket its realm's node serves itself.
  */
-const askNode: FarAsk = (quest, document, signal) => {
+export const askNode: FarAsk = (quest, document, signal) => {
 	const worker = workerSocket();
 	return worker === undefined
 		? askHyphaOfNode(nodeSocket(), quest, document, undefined, signal)
@@ -143,7 +143,7 @@ const askNode: FarAsk = (quest, document, signal) => {
  * these words were written for. Where it names neither, no call here
  * asks anything.
  */
-function placeSaid(): "room" | "machine" {
+export function placeSaid(): "room" | "machine" {
 	return workerSocket() === undefined && nodeSocket() !== undefined
 		? "machine"
 		: "room";
@@ -184,7 +184,7 @@ const DOCUMENTS_LISTED = 60;
  * Where a hypha read this way is kept: on `from`, the machine its node
  * says answered, or on another machine where the node named none.
  */
-function keptOn(from: string | undefined): string {
+export function keptOn(from: string | undefined): string {
 	return `kept on ${from ?? "another machine"}`;
 }
 
@@ -268,7 +268,7 @@ function noneByTag(tag: string, heard: Hypha): string {
 }
 
 /** Keeps `record`'s tags and its documents' ids for the session. */
-function remember(state: QuestState, record: HyphaRecord): void {
+export function remember(state: QuestState, record: HyphaRecord): void {
 	rememberTags(state, record);
 	const known = seen(state);
 	for (const { name } of record.documents) {

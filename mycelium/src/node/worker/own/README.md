@@ -6,6 +6,12 @@ What `../own.rs` keeps apart from itself:
   the machine it left is still heard to say it: that word is let
   go, where the hold its process runs in and the node's book of
   starts say that machine relayed the arrival.
+- `launched.rs`: what bounds a command a session names for its
+  own hold: the fence its node said of the hold, and its holder's
+  own words, read where the kernel shows them, which must tell it
+  a launcher and the login shell as a node's own start does. A
+  hold a hand began with its launcher in its command is named
+  none.
 - `marks.rs`: the person's marks at a worker socket. A line is
   said typed only on the connection that holds its session's
   presence, marked unfenced always; a steer's mark is answered

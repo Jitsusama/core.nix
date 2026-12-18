@@ -29,6 +29,29 @@ pub fn line(
         .write_all(&line)
 }
 
+/// Every line of the day files in `folder` from `since` on that reads as
+/// a `T`, in day order; a folder not yet made holds none, and a line that
+/// doesn't read is passed over, as one cut short by a crash would be.
+///
+/// # Errors
+///
+/// When the folder is there and can't be listed, or a day's file can't
+/// be read.
+pub fn lines<T: serde::de::DeserializeOwned>(
+    folder: &Path,
+    since: jiff::civil::Date,
+) -> io::Result<Vec<T>> {
+    let mut lines = Vec::new();
+    for path in crate::placements::days_since(folder, since)? {
+        let text = fs::read_to_string(path)?;
+        lines.extend(
+            text.lines()
+                .filter_map(|line| serde_json::from_str(line).ok()),
+        );
+    }
+    Ok(lines)
+}
+
 /// Takes away the days' files in `folder` older than the `days` that end
 /// on `day`, answering how many went: asked with 14, `day` and the 13
 /// before it stay. Only a file named as [`line`] names a day's is one,

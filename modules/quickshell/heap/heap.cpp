@@ -51,10 +51,7 @@
 // while what's held is over twice what the last full sweep left in use, and
 // after the closing's collection it always is: three times, in Joel's shell
 // and the launcher's lab. So Emoji's openings ran one to six passes each,
-// 47 to 204 ms of the collector (the lab, 2026-11-14). Qt reads only the
-// count of what the last sweep left in use to decide it, so raising it to
-// half of what's held and the room asked for lets the heap grow by that room
-// first.
+// 47 to 204 ms of the collector (the lab, 2026-11-14).
 //
 // Qt also starts one once the text strings hold outside the heap passes a
 // limit it sets at each collection's end, and that limit was what met the
@@ -63,28 +60,33 @@
 // the collector each (the lab's cycle-u1, 2026-11-14). So the same room is
 // left outside the heap too.
 //
-// Each collection's end sets both again, so the shell's Qt keeps the room
-// and leaves it after every one (qtdeclarative-room-after-every-sweep.patch),
-// and leaveRoom only asks it to there: the heap holds over twice what's live
-// straight after any sweep, not only the closing's, so a room that lasted
-// until the next collection let one opening of Joel's shell run two whole
-// collections 16 s apart, each inside a key, 115 ms of its 175 and 193
-// (2026-11-19). A miss never starts the collector later than twice the room
-// past what the chunks held at the first ask since a collection ended, and
-// twice what the sweeps kept beyond what the last kept then, nor sooner than Qt
-// itself would, so a heap whose sweeps keep a few items in each chunk it
-// grew into doesn't grow by the room at every one, and one kept past the
-// two rooms isn't collected at every miss: two of Joel's openings, their
-// items too large for the runs the sweeps left, spent 1955 and 1949 ms of
-// their 3269 and 3320 collecting once for each chunk (2026-11-25); an ask
-// with no collection since the last, the opening's after the closing's or
-// one for another room, shares its ceiling; and it reckons from what each
-// sweep left, not from where leaveRoom set it, so asking twice leaves the
-// room once. weigh() says where the next starts. Every ask after a
-// collection moves the ceiling, so such a heap may climb by twice the room
-// at each, and twice what its sweeps kept: four rooms between closings when
-// one ran while the launcher was shut, six with the census, besides what
-// was kept, where main let it climb by the room at each ask. The closing's line says what it holds.
+// The room is what may be made before a miss starts the collector, counted
+// from the ask and again from each collection's end, and the shell's Qt
+// keeps it (qtdeclarative-room-in-what-is-made.patch); leaveRoom only asks
+// it to. The heap holds over twice what's live straight after any sweep,
+// not only the closing's, so a room that lasted until the next collection
+// let one opening of Joel's shell run two whole collections 16 s apart,
+// each inside a key, 115 ms of its 175 and 193 (2026-11-19). And a burst
+// kept past where the collector starts is collected once for each room
+// made, not at every miss: two of Joel's openings, their items too large
+// for the runs the sweeps left, spent 1955 and 1949 ms of their 3269 and
+// 3320 collecting once for each chunk (2026-11-25).
+//
+// Until 2026-12-18 the room was new chunks the heap could take past what it
+// held, and every collection, and every ask after one, let it take them
+// again whatever was free inside them. A new chunk's remainder fills with
+// small items, a few of them live on, and Qt frees a chunk only once it's
+// empty, so what was held climbed while what was live didn't: Joel's shell
+// held 124 MB at its first closing and 229 at one 71 minutes on, with 92
+// live from the 43rd. So once a room or free slots are asked for, the
+// chunks may hold only those beyond what the last sweep left in use before
+// a miss starts the collector, where Qt lets them hold twice it, and
+// keepFree starts it early enough that an opening finds its room in slots
+// the heap already holds. Items too large for a bin of their own size are
+// made in chunks apart (qtdeclarative-large-items-apart.patch), so a
+// chunk taken for one is freed when it goes, and every count here reads
+// those chunks beside the small items'. standing() says where the heap
+// stands against each, and the closing's line what it holds.
 //
 // What jemalloc holds is read because the shell's memory outside its heap
 // and files was 165 to 200 MB on Joel's shell, against 126 in the lab,
@@ -140,12 +142,14 @@
 #include <QUrl>
 #include <QVariantList>
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <dlfcn.h>
+#include <limits>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -178,6 +182,13 @@ constexpr std::size_t BYTES_PER_KB = 1024;
 constexpr double MOST_ROOM_MB = 1024;
 
 double megabytes(std::size_t bytes) { return static_cast<double>(bytes) / BYTES_PER_MB; }
+
+// The allocators whose chunks hold items by the slot: the small items',
+// the one for items too large for a bin of their own size, and the
+// shapes'. Huge items have a chunk each and are read apart.
+std::array<const QV4::BlockAllocator *, 3> slotAllocators(const QV4::MemoryManager &manager) {
+    return {&manager.blockAllocator, &manager.largeRunAllocator, &manager.icAllocator};
+}
 
 // Each span of an allocator's pages that hold no item and no free run's
 // header, given to `each` as its start, its length and how many of its
@@ -276,7 +287,7 @@ std::size_t spanOf(const QV4::HugeItemAllocator::HugeChunk &huge) {
 // nothing when the kernel won't say for any of them.
 std::optional<std::size_t> residentHeld(const QV4::MemoryManager &manager) {
     std::size_t bytes = 0;
-    for (const QV4::BlockAllocator *allocator : {&manager.blockAllocator, &manager.icAllocator})
+    for (const QV4::BlockAllocator *allocator : slotAllocators(manager))
         for (QV4::Chunk *chunk : allocator->chunks) {
             const std::optional<std::size_t> resident = residentAt(chunk, QV4::Chunk::ChunkSize);
             if (!resident)
@@ -324,23 +335,17 @@ std::size_t givenBack(const QV4::BlockAllocator &allocator, int advice) {
     return bytes;
 }
 
-// Which limit sets where the collector starts, as standing() says it:
-// `sweep`, Qt's own, from what the last sweep kept; `room`, the room past
-// what the chunks held when it was last kept; `rooms`, the two rooms past
-// what they held at the ask; `kept`, those and what the sweeps kept since.
-QString collectsByName(QV4::MemoryManager::CollectsBy by) {
-    switch (by) {
-    case QV4::MemoryManager::CollectsBy::Sweep:
-        return QStringLiteral("sweep");
-    case QV4::MemoryManager::CollectsBy::Room:
-        return QStringLiteral("room");
-    case QV4::MemoryManager::CollectsBy::Rooms:
-        return QStringLiteral("rooms");
-    case QV4::MemoryManager::CollectsBy::Kept:
-        return QStringLiteral("kept");
-    }
-    return QString();
+// Every slot allocator's free pages given back with `advice`, as
+// givenBack() says of one.
+std::size_t givenBackAll(const QV4::MemoryManager &manager, int advice) {
+    std::size_t bytes = 0;
+    for (const QV4::BlockAllocator *allocator : slotAllocators(manager))
+        bytes += givenBack(*allocator, advice);
+    return bytes;
 }
+
+// The megabytes a count of slots takes.
+double slotMegabytes(std::size_t count) { return megabytes(count * QV4::Chunk::SlotSize); }
 
 } // namespace
 
@@ -356,22 +361,22 @@ QVariantMap Heap::weigh() const {
     // Large items have chunks of their own, as big as each, so they're
     // live and held alike.
     const std::size_t large = manager->getLargeItemsMem();
-    // Not `slots`, which is Qt's keyword macro.
-    const std::size_t chunkSlots =
-        manager->blockAllocator.totalSlots() + manager->icAllocator.totalSlots();
     const std::optional<std::size_t> resident = residentHeld(*manager);
-    const std::optional<std::size_t> freeObjects = freePages(manager->blockAllocator);
-    const std::optional<std::size_t> freeShapes = freePages(manager->icAllocator);
     // A chunk the kernel won't say the pages of makes free unknown, rather
     // than nothing, as it does resident.
-    const double freeMB =
-        freeObjects && freeShapes ? megabytes(*freeObjects + *freeShapes) : -1.0;
+    std::optional<std::size_t> freeBytes = 0;
+    for (const QV4::BlockAllocator *allocator : slotAllocators(*manager)) {
+        const std::optional<std::size_t> pages = freePages(*allocator);
+        freeBytes = freeBytes && pages ? std::optional<std::size_t>(*freeBytes + *pages)
+                                       : std::nullopt;
+    }
+    const double freeMB = freeBytes ? megabytes(*freeBytes) : -1.0;
     return {
         {QStringLiteral("live"), megabytes(manager->getRegularItemsMem() + large)},
         {QStringLiteral("held"), megabytes(manager->getAllocatedMem())},
         {QStringLiteral("resident"), resident ? megabytes(*resident) : -1.0},
-        {QStringLiteral("chunks"), megabytes(chunkSlots * QV4::Chunk::SlotSize)},
-        {QStringLiteral("collectsAt"), megabytes(manager->heldBeforeCollecting())},
+        {QStringLiteral("chunks"), slotMegabytes(manager->heldSlots())},
+        {QStringLiteral("collectsAt"), slotMegabytes(manager->limitSlots())},
         {QStringLiteral("collectsOutsideAt"), megabytes(manager->unmanagedHeapSizeGCLimit)},
         {QStringLiteral("outside"), megabytes(manager->unmanagedHeapSize)},
         {QStringLiteral("free"), freeMB},
@@ -380,19 +385,22 @@ QVariantMap Heap::weigh() const {
 
 QVariantMap Heap::standing() const {
     const QV4::MemoryManager *manager = engine->handle()->memoryManager;
-    const std::size_t chunkSlots =
-        manager->blockAllocator.totalSlots() + manager->icAllocator.totalSlots();
-    // Twice the room past what the chunks held at the ask, where the
-    // ceiling sits until the sweeps keep more than the sweep before the ask
-    // did; none while no room is left, as keepRoom leaves none.
-    const std::size_t room = manager->roomAfterSweep / QV4::Chunk::SlotSize;
-    const std::size_t roomsCap = manager->slotsHeldWhenRoomLeft + 2 * room;
+    // What's still to be made before a collection starts early, none where
+    // none is due early, and nothing once it's due and waits only for the
+    // collector to be free to start.
+    const bool early = manager->collectsEarlyAt != std::numeric_limits<std::size_t>::max();
+    const std::size_t earlyIn = manager->collectsEarlyAt > manager->madeSinceSweep
+                                    ? manager->collectsEarlyAt - manager->madeSinceSweep
+                                    : 0;
     return {
-        {QStringLiteral("chunks"), megabytes(chunkSlots * QV4::Chunk::SlotSize)},
-        {QStringLiteral("collectsAt"), megabytes(manager->heldBeforeCollecting())},
-        {QStringLiteral("roomsCapAt"),
-         manager->roomAfterSweep == 0 ? -1.0 : megabytes(roomsCap * QV4::Chunk::SlotSize)},
-        {QStringLiteral("collectsBy"), collectsByName(manager->collectsBy())},
+        {QStringLiteral("chunks"), slotMegabytes(manager->heldSlots())},
+        {QStringLiteral("collectsAt"), slotMegabytes(manager->limitSlots())},
+        {QStringLiteral("room"),
+         manager->roomAfterSweep == 0 ? -1.0 : megabytes(manager->roomAfterSweep)},
+        {QStringLiteral("made"), slotMegabytes(manager->madeSinceRoomLeft())},
+        {QStringLiteral("madeInAll"),
+         slotMegabytes(manager->madeBeforeSweep + manager->madeSinceSweep)},
+        {QStringLiteral("collectsEarlyIn"), early ? slotMegabytes(earlyIn) : -1.0},
         {QStringLiteral("outside"), megabytes(manager->unmanagedHeapSize)},
         {QStringLiteral("collectsOutsideAt"), megabytes(manager->unmanagedHeapSizeGCLimit)},
         {QStringLiteral("collecting"), manager->gcStateMachine->inProgress()},
@@ -403,6 +411,12 @@ void Heap::leaveRoom(double megabytes) {
     // A room that isn't a number is none, and any other is held to the most.
     const double asked = std::isnan(megabytes) ? 0.0 : std::clamp(megabytes, 0.0, MOST_ROOM_MB);
     engine->handle()->memoryManager->leaveRoom(static_cast<std::size_t>(asked * BYTES_PER_MB));
+}
+
+void Heap::keepFree(double megabytes) {
+    // As a room: what isn't a number is none, and any other is held to the most.
+    const double asked = std::isnan(megabytes) ? 0.0 : std::clamp(megabytes, 0.0, MOST_ROOM_MB);
+    engine->handle()->memoryManager->keepFree(static_cast<std::size_t>(asked * BYTES_PER_MB));
 }
 
 QVariantMap Heap::allocator() const {
@@ -433,16 +447,14 @@ double Heap::giveBack() {
     QV4::MemoryManager *manager = engine->handle()->memoryManager;
     if (manager->gcStateMachine->inProgress())
         return 0;
-    return megabytes(givenBack(manager->blockAllocator, MADV_DONTNEED) +
-                     givenBack(manager->icAllocator, MADV_DONTNEED));
+    return megabytes(givenBackAll(*manager, MADV_DONTNEED));
 }
 
 double Heap::lendBack() {
     QV4::MemoryManager *manager = engine->handle()->memoryManager;
     if (manager->gcStateMachine->inProgress())
         return 0;
-    return megabytes(givenBack(manager->blockAllocator, MADV_FREE) +
-                     givenBack(manager->icAllocator, MADV_FREE));
+    return megabytes(givenBackAll(*manager, MADV_FREE));
 }
 
 double Heap::lent() const {
@@ -622,6 +634,7 @@ QVariantMap Heap::census(int top) const {
             tally(byPlace[function], bytes);
     };
     walk(manager->blockAllocator, count);
+    walk(manager->largeRunAllocator, count);
     // The shapes themselves live in an allocator of their own, and are
     // counted as one class without reading them as objects.
     walk(manager->icAllocator,
@@ -717,10 +730,12 @@ std::vector<Marked> markedChunks(const QV4::MemoryManager *manager) {
     std::vector<Marked> chunks;
     for (QV4::Chunk *chunk : manager->blockAllocator.chunks)
         chunks.push_back({chunk, 0, true});
+    for (QV4::Chunk *chunk : manager->largeRunAllocator.chunks)
+        chunks.push_back({chunk, 0, false});
     for (QV4::Chunk *chunk : manager->icAllocator.chunks)
         chunks.push_back({chunk, 0, false});
     // Qt makes every string in the items' allocator, a few slots each, so
-    // no large item is one.
+    // none is among the items made apart for their size, nor a large one.
     for (const auto &huge : manager->hugeItemAllocator.chunks)
         chunks.push_back({huge.chunk, huge.size, false});
     return chunks;
@@ -918,6 +933,8 @@ enum class Found { Context, Object, Storage };
 template <typename OnFound, typename OnHeld>
 void eachHolder(QV4::ExecutionEngine *v4, OnFound onFound, OnHeld onHeld) {
     QSet<const QObject *> found;
+    // A wrapper or a context is a few slots, so none is among the items made
+    // apart for their size.
     walk(v4->memoryManager->blockAllocator, [&](QV4::Heap::Base *item, double) {
         if (item->internalClass == nullptr)
             return;
@@ -983,8 +1000,8 @@ Premarked premarked(QV4::ExecutionEngine *v4) {
     QV4::MemoryManager *manager = v4->memoryManager;
     Premarked from;
     const auto weigh = [&from](QV4::Heap::Base *, double bytes) { from.total += bytes; };
-    walk(manager->blockAllocator, weigh);
-    walk(manager->icAllocator, weigh);
+    for (const QV4::BlockAllocator *allocator : slotAllocators(*manager))
+        walk(*allocator, weigh);
     for (const auto &huge : manager->hugeItemAllocator.chunks)
         from.total += static_cast<double>(huge.size);
     eachHolder(

@@ -73,7 +73,7 @@ use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
 use agents::unreached;
 use agents::wants::kept::Gave;
-use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
+use agents::wants::{self, PutOff, Wants};
 use agents::watching;
 use agents::windows;
 use daemon_serve::asks::Domain;
@@ -330,13 +330,13 @@ fn own(
             return Some(answer);
         }
         // Joel's Not Now on the ask a session's row showed him, refused
-        // once it asks anew: kept for an hour, which the want's record
-        // says, ringing for nothing.
+        // once it asks anew: kept for an hour or, saved, until he brings
+        // it back, which the want's record says, ringing for nothing.
         if let Some(named) = wants.put_off(said) {
             return Some(match named {
-                Ok((known, sum)) => {
-                    let _ = told.send(Heard::PutOffWant(known.clone(), sum, now));
-                    json!({"putOff": known, "forMs": u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0)})
+                Ok((known, sum, how)) => {
+                    let _ = told.send(Heard::PutOffWant(known.clone(), sum, now, how));
+                    how.answered(&known)
                 }
                 Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
             });

@@ -1,6 +1,6 @@
 //! What a steer says only of an answer: the ask or the look it answers,
-//! what it gives, and which showing of that it names; and what a laid
-//! says of the ask it names.
+//! what it gives or that it clears its ask and gives nothing, and which
+//! showing of that it names; and what a laid says of the ask it names.
 
 use serde_json::{Map, Value};
 
@@ -12,6 +12,13 @@ use super::acts::{ANSWERING, LAID};
 /// taken back isn't taken for the one that stands. The harness refuses
 /// an answer naming none where the ask or the look says one.
 const RAISED: &str = "raised";
+
+/// The field of an answer that clears its ask with no yes and no no,
+/// said in place of a choice and of words. Such an answer grants
+/// nothing a choice or the person's words would: it is no pick
+/// ([`super::Steer::picks`]), and no steer that does an act is said as
+/// typed.
+const CLEARED: &str = "cleared";
 
 /// The most a showing counts to: the largest whole number the harness
 /// reads as a count, so the node writes none its session then reads
@@ -54,8 +61,29 @@ fn laid(body: &Map<String, Value>) -> Result<(), String> {
     }
 }
 
+/// Whether `body`, an answer's that says [`CLEARED`], clears a want by
+/// the showing it names and gives nothing, or what is wrong with it. A
+/// showing that is no count is kept out of `body` ([`keep_showing`]),
+/// so one said so reads here as none said.
+fn clears(body: &Map<String, Value>) -> Result<(), String> {
+    if body.get(CLEARED) != Some(&Value::Bool(true)) {
+        return Err("an answer is cleared only as `\"cleared\": true`".to_owned());
+    }
+    if body.contains_key("value") || body.contains_key("other") {
+        return Err("a cleared answer gives no choice and no words".to_owned());
+    }
+    if body.contains_key("look") {
+        return Err("only a want is cleared, never a look".to_owned());
+    }
+    if !body.contains_key(RAISED) {
+        return Err("a cleared answer names the showing it clears, as `raised`".to_owned());
+    }
+    Ok(())
+}
+
 /// Whether `body`, an answer's, names the one thing it answers and
-/// gives the one thing that takes, or what is wrong with it.
+/// gives the one thing that takes, a choice, the person's words or a
+/// clearing ([`clears`]), or what is wrong with it.
 fn answers(body: &Map<String, Value>) -> Result<(), String> {
     let named = |field: &str| {
         body.get(field)
@@ -66,6 +94,9 @@ fn answers(body: &Map<String, Value>) -> Result<(), String> {
         (false, false) => return Err("an answer names the want or the look it answers".to_owned()),
         (true, true) => return Err("an answer answers a want or a look, not both".to_owned()),
         _ => {}
+    }
+    if body.contains_key(CLEARED) {
+        return clears(body);
     }
     match (named("value"), named("other")) {
         (false, false) => Err("an answer gives a choice's value or the person's words".to_owned()),

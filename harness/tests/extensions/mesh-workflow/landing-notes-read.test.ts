@@ -55,6 +55,38 @@ describe("a landing's note, read back", () => {
 		expect(landingNoted(noteOf(LANDING))).toEqual(SAID);
 	});
 
+	// What a merge said of its own landing stands between the line for
+	// the person and the page, and is the session's own words: the
+	// page is still the note's last word, whatever those words hold.
+	it("names them where the note says what it landed as, what undoes it and what is known wrong", () => {
+		const note = noteOf({
+			...LANDING,
+			commit: "a7ba8cf6a4d2c0ffee11",
+			undo: "git revert -m 1 a7ba8cf6a4d2c0ffee11",
+			wrong: "gears#9 never ran; see https://example.test/pull/3 for why",
+		});
+
+		expect(note.text).toContain("Known wrong: gears#9 never ran");
+		expect(landingNoted(note)).toEqual(SAID);
+	});
+
+	it("says none of a session's words of its landing where the quest keeps its words home", () => {
+		const note = noteOf(
+			{
+				...LANDING,
+				commit: "a7ba8cf6a4d2c0ffee11",
+				undo: "put the setting back",
+				wrong: "no machine ran it",
+			},
+			"GEC99M",
+			true,
+		);
+
+		expect(note.text).not.toContain("Undo:");
+		expect(note.text).not.toContain("Known wrong");
+		expect(note.text).not.toContain("Merged as");
+	});
+
 	it("names them where the quest keeps its words home", () => {
 		const note = noteOf(LANDING, "GEC99M", true);
 
