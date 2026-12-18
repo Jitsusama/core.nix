@@ -282,7 +282,35 @@ describe("the first run's wait for the servers a session had", () => {
 		expect(began).toBe("after the wait");
 	});
 
-	it("still waits for one the project's file of servers names", async () => {
+	it("still waits for one the file of servers of a project pi trusts names", async () => {
+		const ctx = { ...had("mcp__docs"), isProjectTrusted: () => true };
+		mkdirSync(join(ctx.cwd, ".pi"), { recursive: true });
+		writeFileSync(
+			join(ctx.cwd, ".pi", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("after the wait");
+	});
+
+	it("holds no run for one only the file of a project pi doesn't trust names", async () => {
+		const ctx = { ...had("mcp__docs"), isProjectTrusted: () => false };
+		mkdirSync(join(ctx.cwd, ".pi"), { recursive: true });
+		writeFileSync(
+			join(ctx.cwd, ".pi", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("at once");
+	});
+
+	it("still waits for a project's where pi can't say whether it trusts it", async () => {
 		const ctx = had("mcp__docs");
 		mkdirSync(join(ctx.cwd, ".pi"), { recursive: true });
 		writeFileSync(

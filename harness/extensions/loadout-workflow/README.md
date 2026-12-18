@@ -76,9 +76,9 @@ declaration.
   each time. A session that had no MCP server never waits, and nor
   does one whose servers this pi was never given: only a server an
   extension registered here, or one `mcp.json` names in pi's folder or
-  the project's, can come back. A session carried from a machine that
-  ran another server was held the whole 10 seconds on every arrival
-  until the wait was kept to those.
+  in a project pi trusts, can come back. A session carried from a
+  machine that ran another server was held the whole 10 seconds on
+  every arrival until the wait was kept to those.
 
 ## Listing Skills and Tools Where They Apply
 

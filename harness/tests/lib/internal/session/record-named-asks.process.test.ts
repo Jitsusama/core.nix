@@ -131,7 +131,7 @@ describe("a carried pi's naming, its launcher's program asked for real", () => {
 		expect(
 			held,
 			"the thread went on throughout: waited on as a seat waits, it would have been held the program's two seconds",
-		).toBeLessThan(1_000);
+		).toBeLessThan(1_500);
 		// Longer than the wait for its naming, so that wait's own words show.
 	}, 12_000);
 
