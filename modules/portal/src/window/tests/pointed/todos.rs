@@ -68,6 +68,107 @@ fn a_to_do_is_listed_among_the_looks_and_done_a_level_in_tells_its_session() {
     assert_eq!(under(&opened), telling);
 }
 
+/// Goes a level in to the to-do listed and says it is done, by
+/// keys pressed `after` seconds from now and two on: its session's
+/// thread is handed the word.
+fn says_it_is_done(opened: &mut Opened, after: u64) {
+    let went = Instant::now() + Duration::from_secs(after);
+    opened.returns(went);
+    opened.type_in("j");
+    opened.returns(went + Duration::from_secs(2));
+    assert_eq!(opened.lowered.try_iter().count(), 1, "its session is told");
+}
+
+/// Whether the to-do is a row of the list that floats.
+fn is_listed(opened: &Opened) -> bool {
+    let rows = opened.rows();
+    rows.iter().any(|row| row.contains("To do: Sign in"))
+}
+
+#[test]
+fn a_to_do_he_said_is_done_is_listed_no_more_unless_its_session_says_it_a_minute_on() {
+    let mut opened = lists_the_to_do();
+    says_it_is_done(&mut opened, 2);
+    assert!(!is_listed(&opened), "listed still: {:#?}", opened.rows());
+    // Its session may be that long in taking his word, the node
+    // listing the to-do all the while.
+    opened.window.clock = || NOW + 59;
+    let held = || mirror_holds(&["QEST-1:sign-in"]);
+    opened.window.hear(held()).expect("it hears");
+    assert!(!is_listed(&opened), "his again too soon");
+    // One listed still a minute on had a word that reached nobody.
+    opened.window.clock = || NOW + 60;
+    opened.window.hear(held()).expect("it hears");
+    assert!(is_listed(&opened), "gone for good: {:#?}", opened.rows());
+}
+
+/// Hears the node hand his Done on with the talk `talk`, and then
+/// say of that talk what its session `made` of it.
+fn hears_what_became(opened: &mut Opened, talk: &str, made: (&str, Value)) {
+    let lowered = answer::Lowered {
+        by: "The Mirror Builds".to_owned(),
+        went: Ok(talk.to_owned()),
+        picked: Some("Done".to_owned()),
+    };
+    let handed = Pointed::Done(lowered, "to-do:QEST-1:sign-in".to_owned());
+    opened.window.hear(Told::Opened(handed)).expect("it hears");
+    assert!(!is_listed(opened), "listed while its session is told");
+    let mut record = json!({"key": format!("said:{talk}"), "kind": "said", "id": talk,
+        "address": "MIRROR", "act": "answer", "at": "2026-12-08T11:42:00Z"});
+    record[made.0] = made.1;
+    let heard = Told::Node(Heard::Said(json!({"changed": [record]})));
+    opened.window.hear(heard).expect("it hears");
+}
+
+/// What a session says of a Done it turns back.
+fn failed() -> (&'static str, Value) {
+    let failed = json!({"at": "2026-12-08T11:42:09Z", "why": "the key isn't on the ring"});
+    ("failed", failed)
+}
+
+#[test]
+fn a_done_its_session_turned_back_lists_its_to_do_again_and_its_row_says_so() {
+    let mut opened = lists_the_to_do();
+    says_it_is_done(&mut opened, 2);
+    // The node hands it on, and its session refuses it.
+    hears_what_became(&mut opened, "t-9", failed());
+    let said = "The Mirror Builds turned your Done back: the key isn't on the ring";
+    notes(&opened, &[said]);
+    // It is his again at once, and says what became of his word
+    // over all else it says: when is as his machine reads it.
+    let rows = opened.rows();
+    assert!(is_listed(&opened), "his word is lost: {rows:#?}");
+    let says = |words: &str| rows.iter().any(|row| row.contains(words));
+    assert!(says("Turned Back: "), "its row doesn't say so: {rows:#?}");
+    let why = "Its Session Said: the key isn't on the ring";
+    assert!(says(why), "its row doesn't say why: {rows:#?}");
+}
+
+#[test]
+fn a_done_its_session_took_after_one_it_turned_back_is_said_turned_back_no_more() {
+    let mut opened = lists_the_to_do();
+    says_it_is_done(&mut opened, 2);
+    hears_what_became(&mut opened, "t-8", failed());
+    let turned = |opened: &Opened| {
+        let rows = opened.rows();
+        rows.iter().any(|row| row.contains("Turned Back"))
+    };
+    assert!(turned(&opened), "its row doesn't say so");
+    // He says it again, and this time its session takes it.
+    says_it_is_done(&mut opened, 8);
+    hears_what_became(
+        &mut opened,
+        "t-9",
+        ("answered", json!("2026-12-08T11:43:00Z")),
+    );
+    // The same to-do said again later is one never turned back.
+    opened.window.clock = || NOW + 60;
+    let held = mirror_holds(&["QEST-1:sign-in"]);
+    opened.window.hear(held).expect("it hears");
+    assert!(is_listed(&opened), "said again and not listed");
+    assert!(!turned(&opened), "turned back still: {:#?}", opened.rows());
+}
+
 #[test]
 fn the_first_row_a_level_in_goes_to_the_cell_a_to_do_waits_for() {
     let mut opened = lists_the_to_do();
