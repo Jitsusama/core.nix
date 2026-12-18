@@ -54,10 +54,12 @@
 //! the oldest of `KEPT`, which keeps each as unheard.
 //!
 //! All of this rests on each round comparing with the head before
-//! it. A round that fails with a folder's gate unpassed keeps its
-//! base (`folded.rs`), so the next head builds the base's tests and
-//! not this head's: what passed here mends no break and judges no
-//! test for a later head (`Wait::chain`).
+//! it, which every round that ended does (`watch/handed.rs`). Until
+//! 18 December a round that failed with a folder's gate unpassed
+//! kept its base, so the next head built the base's tests and not
+//! that head's; a file a build of then left may hold such a head,
+//! off the chain, and what passed there mends no break and judges
+//! no test for a later head (`Wait::chain`).
 //!
 //! What is kept is said, never obeyed: no round, hold or search reads
 //! it, so a file that can't be read or written costs a line in the
@@ -713,32 +715,17 @@ fn broken(state: &State) -> Vec<String> {
 
 /// The round at `head` failed, which the round says of each test. Of
 /// its tests `passed` did, which mends each that was broken, and no
-/// builder took `unsent`: the next round compares with this head and
-/// runs them no more, so they are kept as unheard.
+/// builder took `unsent`: the next round compares with this head, and
+/// until it has run them at its own they are kept as unheard.
 pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[String])) {
-    failed(state, head, Some(passed), unsent);
-}
-
-/// The round at `head` failed and left a folder's gate unpassed, so
-/// the next round compares with the base before it and not with
-/// this head: nothing that passed here is taken to mend a break or
-/// to judge a test for a later head.
-pub fn failed_aside(state: &State, head: &str, unsent: &[String]) {
-    failed(state, head, None, unsent);
-}
-
-fn failed(state: &State, head: &str, passed: Option<&[String]>, unsent: &[String]) {
     change(state, |kept| {
         let at = kept.at(head);
-        if let Some(passed) = passed {
-            kept.waits[at].chain = true;
-            let ended = kept.ended(at);
-            let mended = |test: &str| passed.iter().chain(&ended).any(|passed| passed == test);
-            kept.forget(head, &mended);
-        }
-        let how = if passed.is_some() { UNHEARD } else { ASIDE };
+        kept.waits[at].chain = true;
+        let ended = kept.ended(at);
+        let mended = |test: &str| passed.iter().chain(&ended).any(|passed| passed == test);
+        kept.forget(head, &mended);
         for test in unsent {
-            kept.unheard(test, head, how);
+            kept.unheard(test, head, UNHEARD);
         }
         if kept.waits[at].dead {
             return Vec::new();
