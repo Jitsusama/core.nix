@@ -1962,7 +1962,8 @@ impl Places {
     /// made this one on its own first word ([`Self::maker_said_first`]):
     /// its name in a file beside the record, written through to the
     /// disk before the record is put in place, so no record stands
-    /// without its mark.
+    /// without its mark. Its own sync keeps the name it is made under;
+    /// the folder's would empty what another renamed into it unsynced.
     ///
     /// # Errors
     ///
@@ -1979,12 +1980,7 @@ impl Places {
                  couldn't be written: {error}"
             );
             io::Error::new(error.kind(), unmarked)
-        })?;
-        // A folder that won't sync only leaves the mark's name to the
-        // system's own time, as it leaves the record's after it; no
-        // first word is lost to that where a person works.
-        let _ = fs::File::open(&self.state).and_then(|folder| folder.sync_all());
-        Ok(())
+        })
     }
 
     /// Which machine is kept as the one that made this, as `other`,

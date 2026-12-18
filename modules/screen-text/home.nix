@@ -26,6 +26,10 @@ let
   screenshots = "${config.home.homeDirectory}/Pictures/Screenshots";
 in
 {
+  # screen-text on the path, to be typed in a terminal. Its package holds
+  # the crate's other programs too, which their modules put there the same.
+  home.packages = [ dictation ];
+
   systemd.user.services.screen-text = {
     Unit = {
       Description = "Reads the words in each screenshot";

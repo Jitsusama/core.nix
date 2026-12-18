@@ -10,8 +10,8 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Instant;
 
-use dictation::openvino::Priority;
-use dictation::tidy::Tidier;
+use dictation_service::openvino::Priority;
+use dictation_service::tidy::Tidier;
 
 use crate::service::next;
 

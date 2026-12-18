@@ -154,18 +154,18 @@ const TUG = 10;
 // scratch, five a second. Its head down at the lip before each tug, a
 // forepaw's wind-up before each sweep, and its breath after a shove.
 // Each drawing of its slide down, and back up the other way about.
-// Nothing it does in place shows under 125 ms, eight frames, the floor
-// of her plays in place, a wag's drawing longer and the drawing it
-// comes back to; its squat is her crouch's 110 ms (Joel, 2026-12-17:
-// "the puppy currently has way less care and attention than the kitty
-// in so many ways, timing, sizing, animation quality": on the spot it
-// was two and three times quicker than she is). A turn's drawings are
-// hers; a shove's and a slide's step with what moves, as a stride's.
+// Nothing it does in place shows under 125 ms, eight frames, the floor of her plays in
+// place, a wag's drawing longer and the drawing it comes back to; its squat is her crouch's
+// 110 ms (Joel, 2026-12-17: "the puppy currently has way less care and attention than the
+// kitty in so many ways, timing, sizing, animation quality": on the spot it was two and
+// three times quicker than she is). A turn's drawings are hers; a shove's and a slide's
+// step with what moves, as a stride's; and down to its nose-push and up from it (`noses`)
+// its three drawings are twelve frames, hers seven (E6N55C, 2026-12-18, of twenty-four).
 const HELD = {
     lowers: [8, 8], lets: 8, stands: 8, crouches: 8, gathers: [10, 16], pushes: 4, shoves: 3,
     rests: 10, settles: 10, sits: 30, wags: [12, 8], glances: 24, slides: 2,
     turns: 5, veers: 4, squats: 7, halts: 8, looks: 72, scratches: [10, 8],
-    tugs: 8, sweeps: 8, eases: 8, sinks: [8, 8], heaves: 4
+    tugs: 8, sweeps: 8, eases: 8, sinks: [8, 8], heaves: 4, noses: 4
 };
 
 // The ledge with nothing on it: the `side` of her it's on, 0 for neither;
@@ -341,9 +341,9 @@ function rises(to, beat) {
         show(to, HELD.lowers[0], beat, { puppy: posed(DRAWN.lowers[0], x) });
     } else if (set === "nosing") {
         for (const pose of DRAWN.crouches.slice().reverse()) {
-            show(to, HELD.crouches, beat, { puppy: posed(pose, x - PUSH) });
+            show(to, HELD.noses, beat, { puppy: posed(pose, x - PUSH) });
         }
-        show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, x - PUSH) });
+        show(to, HELD.noses, beat, { puppy: posed(DRAWN.stands, x - PUSH) });
     }
 }
 
@@ -354,10 +354,10 @@ function crouches(to, beat, back) {
     const { x, set } = to.now.puppy;
     const by = (back ?? 0) / (DRAWN.crouches.length + 1);
     if (set !== "bowed") {
-        show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, x) });
+        show(to, HELD.noses, beat, { puppy: posed(DRAWN.stands, x) });
     }
     DRAWN.crouches.forEach((pose, down) => {
-        show(to, HELD.crouches, beat, { puppy: posed(pose, x + Math.round(by * (down + 1))) });
+        show(to, HELD.noses, beat, { puppy: posed(pose, x + Math.round(by * (down + 1))) });
     });
     to.now.puppy.x = x + (back ?? 0);
 }

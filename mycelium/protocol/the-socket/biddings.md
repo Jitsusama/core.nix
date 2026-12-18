@@ -75,11 +75,13 @@ record's is wider, so one written where that word is longer still
 reads here.
 
 The node keeps its biddings in `biddings-<realm>.json` beside
-`carries.jsonl`, written whole and flushed to the disk with its
-folder before the ask is answered. A bid the file can't take is
+`carries.jsonl`, written whole, flushed to the disk, renamed into
+place and flushed once more under its name before the ask is
+answered. Its folder is never flushed: that would empty each file
+another writer renamed into it unflushed. A bid the file can't take is
 refused and what the node held stands, in memory as in the file, so
-what it answers as kept is what its next start reads. Where the
-folder alone can't be flushed the bid is kept all the same and the
+what it answers as kept is what its next start reads. Where the file
+can't be flushed under its name the bid is kept all the same and the
 node's log says so; a power loss before the disk settles may then
 bring back what stood there. Each stands 30 days from its `at`, and
 at most 4096 stand, the one bid longest ago going first; a bidding

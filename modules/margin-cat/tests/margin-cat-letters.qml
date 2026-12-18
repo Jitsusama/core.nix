@@ -406,13 +406,14 @@ QtObject {
         const leaving = Posts.shows(Ledge.plan(Mail.bare(), 1, false).done,
             Ledge.want(0, false), Ledge.pace);
         expect("he turns through a step, never on the spot with a creep after: away from her "
-            + "a pixel, a pixel and none short of a pivot's three, his trot whole from there; "
+            + "a pixel, a pixel and none short of a pivot's three, his trot whole from there, "
+            + "a pixel a frame out to his seat and two a drawing with a letter; "
             + "round to her two, two and one on, and down; with a letter in his jaws and "
             + "with his bag on the same",
             [turns(Ledge.plan(Mail.bare(), 3, false), Mail.DRAWN.turned),
                 turns(Ledge.plan(Mail.bare(), 1, true), Mail.DRAWN.fronts),
                 turns(leaving, Mail.DRAWN.abouts)],
-            [[[[0, -1, -1, -1, -1, 1], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
+            [[[[0, -1, -1, -1, -1, 0], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
                 [[[0, -1, -1, -1, 0, 2], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
                 [[[0, -1, -1, -1, 0, 2], [4, 5, 4]]]]);
         expect("the theme's slowdown stretches every drawing's hold",

@@ -45,10 +45,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use dictation::openvino::Priority;
-use dictation::speech::Speech;
-use dictation::tidy::{self, Tidier};
-use dictation::wav;
+use dictation_service::openvino::Priority;
+use dictation_service::speech::Speech;
+use dictation_service::tidy::{self, Tidier};
+use dictation_service::wav;
 use terminal_kit::{Exit, Failure, Help};
 
 fn help() -> Help {
