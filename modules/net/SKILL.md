@@ -95,13 +95,21 @@ on their own machine: never in a mesh message, a title, a commit, a
 change description, a public file or a status line. To another cell, say
 only that a kind of home device moved.
 
-## Where a Session Can't Reach It
+## In a Fenced Session
 
-A fenced session reaches the house only where the machine lets net's
-socket and record through its fence. Where it doesn't, `net home devices`
-fails to read the record or reach the socket: say so plainly to the
-person, and name the unfenced session that can act, rather than working
-round the fence.
+A fenced session can't open the keys net keeps sealed or reach the
+system's Bluetooth, so its typed acts go to net's daemon on its socket,
+as a launcher row's do, and answer `net.asked/1` (the device, the ask and
+`done`). The daemon takes a thermostat's settings, a TV's power and its
+remote's keys but power, a TV's app opened or closed, and a lock's bolt,
+whose unlock it refuses a session's command as the command line does.
+A live `read`, a pairing, forgetting one, a lock's code and a TV's apps
+listed are refused there with why; `home devices NAME` still says the
+last reading.
+
+This works only where the machine lets net's socket and record through
+its fence. Where it doesn't, the record can't be read or the daemon
+asked: say so plainly to the person rather than working round the fence.
 
 ## The Network Too
 
