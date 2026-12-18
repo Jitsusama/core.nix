@@ -8,13 +8,17 @@
 // every quest and sending its row with the answer.
 // Each wears its status's glyph, and says its kind unless it's a quest,
 // its priority while it's open or when it was last touched once it's not,
-// and the session that has it loaded, if one does, all as the daemon
-// says it. The selected one reads its summary's first paragraph below the
-// rows, for what it's about.
+// whether its session waits, and how long, or is parked, and the session
+// that has it loaded, if one does, all as the daemon says it. The selected
+// one reads below the rows what its cell is for and what its session says
+// it waits on, does now and last landed, so he asks no cell; one that
+// states no purpose opens on its summary's first paragraph in its place,
+// and one that has ended reads that alone.
 // Return goes to that session's window, or opens pi on it in a new
 // terminal, autoloaded as the harness's spawn does, in the folder the
 // harness picks and its lists say; the right arrow steps into what's known
-// of it, each fact a row Return copies. Start a Session there lists the
+// of it, its purpose and each line its session says among them, each fact
+// a row Return copies. Start a Session there lists the
 // machines the node places on, each saying how it stands as Machines says
 // it, from the same records.
 import qs
