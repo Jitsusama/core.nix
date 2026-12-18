@@ -9,10 +9,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-	createGitPublisher,
-	refspecCovers,
-} from "../../../lib/core/work/publish.ts";
+import { createGitPublisher } from "../../../lib/core/work/publish.ts";
+import { refspecCovers } from "../../../lib/core/work/publish-tracking.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
 
 const TREE = "/trees/topic";

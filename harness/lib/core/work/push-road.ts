@@ -54,7 +54,7 @@ import { withoutTrailingSlash } from "./fetch-rules.ts";
 import { type PushCheck, parseWorkRuns } from "./push-checks.ts";
 import { boundedTail, lastLines } from "./said-tail.ts";
 import { oneLine } from "./stranded.ts";
-import { ask } from "./tree-git.ts";
+import { ask, ONE_REF } from "./tree-git.ts";
 
 /**
  * How a checkout's pushes are carried: shell text, how long it may
@@ -80,21 +80,6 @@ const COMMIT_ENV = "PI_PUSH_COMMIT";
 
 /** Where a road reads the remote the push is for. */
 const REMOTE_ENV = "PI_PUSH_REMOTE";
-
-/**
- * How the remote is asked what it holds of one branch: by protocol 2,
- * under which it answers with that ref alone where an older protocol
- * sends every ref it has, and stopping rather than waiting on a link
- * sending under a kilobyte a second for half a minute.
- */
-const ONE_REF = [
-	"-c",
-	"protocol.version=2",
-	"-c",
-	"http.lowSpeedLimit=1024",
-	"-c",
-	"http.lowSpeedTime=30",
-];
 
 /** How many of a road's last lines are said when it fails or is refused. */
 const ROAD_TAIL_LINES = 10;

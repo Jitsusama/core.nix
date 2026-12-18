@@ -24,6 +24,11 @@
  * push carried by it, after the check and in place of git's own push;
  * only where the road itself fails does git push, and the answer says
  * that it did.
+ *
+ * A push stopped on this machine, as a hook run before the push stops
+ * one, is tried once more where the tree lacked the tip of the
+ * remote's trunk and it was fetched (`trunk-held.ts`), and the answer
+ * says that too.
  */
 
 import { quote } from "../../shell/parse.ts";
@@ -34,10 +39,12 @@ import {
 	spawnExec,
 } from "../exec/index.ts";
 import { saidMachineRefused } from "../exec/machine-refused.ts";
+import { fetchesBranch, recordRemote } from "./publish-tracking.ts";
 import type { PushCheck } from "./push-checks.ts";
 import type { RoadOutcome, RoadPush } from "./push-road.ts";
 import { boundedTail, lastLines, TAIL_LINES } from "./said-tail.ts";
 import { ask, WHOLE_IDS } from "./tree-git.ts";
+import { type BringsTrunk, stoppedHere } from "./trunk-held.ts";
 
 /** Where a branch went, or why it did not. */
 export type PushOutcome =
@@ -65,6 +72,12 @@ export type PushOutcome =
 			roadFailed?: string;
 			/** How the person's own machine was asked, where it pushed it. */
 			byHome?: string;
+			/**
+			 * The remote's trunk, fetched after a first push was stopped on
+			 * this machine with the tree lacking its tip, where the second
+			 * went.
+			 */
+			trunkBrought?: string;
 			/** Why the branch was pushed but could not be given its upstream. */
 			untracked?: string;
 	  }
@@ -102,89 +115,6 @@ export interface WorkPublisher {
 /** The remote a tree pushes to when nothing says otherwise. */
 const DEFAULT_REMOTE = "origin";
 
-/** Whether one fetch refspec brings a remote's ref in. */
-export function refspecCovers(refspec: string, ref: string): boolean {
-	const spec = refspec.trim().replace(/^\+/, "");
-	// A negative refspec leaves refs out rather than bringing them in.
-	if (spec.startsWith("^")) return false;
-	const source = spec.split(":")[0] ?? "";
-	const star = source.indexOf("*");
-	if (star === -1) return source === ref;
-	const before = source.slice(0, star);
-	const after = source.slice(star + 1);
-	return (
-		ref.length >= before.length + after.length &&
-		ref.startsWith(before) &&
-		ref.endsWith(after)
-	);
-}
-
-/**
- * Have the remote's fetch bring the branch in, when it does not yet.
- *
- * Git keeps a branch's tracking ref, resolves its upstream and works out
- * a lease only through the remote's fetch refspec. A checkout whose fetch
- * is narrowed to a few branches, as a large repository's often is, left a
- * published branch with none of the three, so every later lease was
- * refused as stale, saying the remote had moved when nothing had. This
- * is what `git remote set-branches --add` is for, and it adds one branch,
- * the one being published, so the checkout stays narrow.
- */
-async function fetchesBranch(
-	exec: Exec,
-	treePath: string,
-	remote: string,
-	branch: string,
-): Promise<void> {
-	const listed = await exec("git", [
-		"-C",
-		treePath,
-		"config",
-		"--get-all",
-		`remote.${remote}.fetch`,
-	]);
-	const refspecs = listed.code === 0 ? listed.stdout.split("\n") : [];
-	const ref = `refs/heads/${branch}`;
-	if (refspecs.some((refspec) => refspecCovers(refspec, ref))) return;
-	await exec("git", [
-		"-C",
-		treePath,
-		"remote",
-		"set-branches",
-		"--add",
-		remote,
-		branch,
-	]);
-}
-
-/**
- * Record what the remote now holds of a branch, as its tracking ref.
- *
- * A push writes it where the fetch covers the branch, but a push that
- * found the remote already there writes nothing, and a branch whose
- * fetch was only just added then had no tracking ref until the next
- * fetch. After a push that succeeded the remote holds exactly what was
- * pushed, so this writes no guess.
- */
-async function recordRemote(
-	exec: Exec,
-	treePath: string,
-	remote: string,
-	branch: string,
-	pushed: string | undefined,
-): Promise<void> {
-	if (pushed === undefined) return;
-	const ref = `refs/remotes/${remote}/${branch}`;
-	const recorded = await ask(exec, treePath, [
-		"rev-parse",
-		"--verify",
-		"-q",
-		ref,
-	]);
-	if (recorded === pushed) return;
-	await exec("git", ["-C", treePath, "update-ref", ref, pushed]);
-}
-
 /** What publishing runs: git, and a checkout's push check where it has one. */
 export interface PublisherDeps {
 	exec: Exec;
@@ -205,6 +135,11 @@ export interface PublisherDeps {
 	 * refused git's own push by this machine's address.
 	 */
 	home?: (push: RoadPush) => Promise<ByHome>;
+	/**
+	 * Brings the remote's trunk into a tree lacking its tip, asked where
+	 * git's own push was stopped on this machine (`trunk-held.ts`).
+	 */
+	trunk?: BringsTrunk;
 }
 
 /** How a push the person's own machine was asked for fared. */
@@ -501,7 +436,15 @@ function checkFailed(
 
 /** Publish with plain git. */
 export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
-	const { exec, checks, runCheck = runInTree, unrunnable, road, home } = deps;
+	const {
+		exec,
+		checks,
+		runCheck = runInTree,
+		unrunnable,
+		road,
+		home,
+		trunk,
+	} = deps;
 
 	return {
 		async push(treePath, options = {}) {
@@ -655,14 +598,24 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 			}
 			const byRoad = carried?.kind === "sent" || carried?.kind === "held";
 			const roadFailed = carried?.kind === "failed" ? carried.why : undefined;
-			const refused = (reason: string): PushOutcome => ({
-				kind: "refused",
-				branch,
-				reason:
-					roadFailed === undefined
+			// The remote's trunk, once a refused push had it fetched.
+			let trunkBrought: string | undefined;
+			const refused = (reason: string): PushOutcome => {
+				const twice =
+					trunkBrought === undefined
 						? reason
-						: `${branch} was not pushed. First ${roadFailed}\n\nThen git's own push was tried:\n\n${reason}`,
-			});
+						: `A first push was stopped on this machine, so ${remote}'s ${trunkBrought}, whose tip this tree lacked, was fetched and the push tried again:\n\n${reason}`;
+				return {
+					kind: "refused",
+					branch,
+					reason:
+						roadFailed !== undefined
+							? `${branch} was not pushed. First ${roadFailed}\n\nThen git's own push was tried:\n\n${twice}`
+							: trunkBrought !== undefined
+								? `${branch} was not pushed. ${twice}`
+								: reason,
+				};
+			};
 
 			const args = ["-C", treePath, ...WHOLE_IDS, "push"];
 			// Lease, never bare force. The lease is what turns "overwrite it"
@@ -698,6 +651,16 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 			);
 
 			let result = byRoad ? CARRIED : await exec("git", args);
+			// A hook run before a push may read what it sends against the
+			// remote's tips the tree holds, so a trunk moved since the last
+			// fetch has its own merges read as the branch's, and the push is
+			// refused for lines its writer never wrote (`trunk-held.ts`).
+			// Once, and only where the trunk's tip was lacking and is now held:
+			// with it held already the refusal is of the branch itself.
+			if (trunk !== undefined && stoppedHere(result)) {
+				trunkBrought = await trunk(treePath, remote);
+				if (trunkBrought !== undefined) result = await exec("git", args);
+			}
 			let byHome: string | undefined;
 			if (home && result.code !== 0 && saidMachineRefused(result.stderr)) {
 				const went = await home({
@@ -794,6 +757,7 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 				...(carried?.kind === "sent" ? { byRoad: carried.road } : {}),
 				...(roadFailed !== undefined ? { roadFailed } : {}),
 				...(byHome !== undefined ? { byHome } : {}),
+				...(trunkBrought !== undefined ? { trunkBrought } : {}),
 			};
 		},
 	};

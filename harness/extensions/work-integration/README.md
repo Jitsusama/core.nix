@@ -607,6 +607,41 @@ safe: the host holds the commit, and that machine says so. A
 configured road is tried first, as before, and a refusal of any
 other kind stays git's.
 
+## A Push Refused With the Trunk's Tip Lacking
+
+A machine may run a hook before every push that reads what the push
+would send. One such hook reads a new branch's commits as those no
+tip of the remote's reaches: it asks the remote for its tips and
+keeps the ones the checkout holds, and never reads the checkout's
+own record of the trunk. A trunk that takes a merge every few
+minutes has, at most pushes, a tip the checkout has not fetched. Its
+merges since the newest tip that is held are then read as the
+branch's own, and on 18 December 2026 a push of one commit was
+refused for a line a merge on the trunk had added, in a file the
+commit never touched. The way on was a fetch of the trunk, which
+only a session that had read the hook's own steps knew.
+
+Where git's own push is stopped on this machine, which git says by
+its refs having failed with none the remote rejected, `work push`
+asks the remote which branch its HEAD names and where
+that stands (`lib/core/work/trunk-held.ts`). Where the tree lacks
+that commit the trunk is fetched into its tracking ref and the push
+is made once more, as it was made first. The answer says the push
+went at a second try and which trunk was fetched. A second refusal
+is said with both tries, and no third is made.
+
+Where the tree holds the trunk's tip nothing is fetched and the
+refusal stands as git said it, since the hook then read the branch
+as it is. The same holds where the remote can't be read or names
+no branch as its HEAD. A remote never reached, a sign-in it refused
+and a ref it rejected are no such stop, and ask nothing. Nor is one
+asked in a checkout whose fetches the `work`
+section rules (`fetches`): a trunk too heavy to fetch unasked moves
+under every push, so a fetch at each refusal there would cost much
+and mend nothing. A push that takes the trunk in by a merge is not
+helped: such a hook reads a merge against its first parent, so the
+trunk's lines are the merge's own whatever the tree holds.
+
 ## A Snapshot the Host Refuses This Machine
 
 A snapshot is cut from a checkout this machine keeps, and a commit
