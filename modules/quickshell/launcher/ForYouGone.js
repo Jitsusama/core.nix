@@ -13,19 +13,11 @@
 // kept in never grows without end.
 const KEPT = 500;
 
-// How long a name stands unlisted, whole read after whole read, before
-// its thing is taken as ended, in milliseconds: half a minute. A file
-// replaced takes its thing away for an instant, and a daemon starting
-// again says it has read a moment before its looks are taken, and
-// neither has ended anything.
-const ENDED_AFTER = 30_000;
-
 // What the name of a session's ask shown as a look starts with
-// (LookWants.js). It's listed from the sessions' presence, which says
-// nothing of a whole read, so it's never let go as unlisted.
+// (LookWants.js), listed from the sessions' presence.
 const WANT_LOOK = "look:want:";
-// And of a look a session's presence says stands (LookStands.js), listed from the same
-// presence, so never let go as unlisted either: a seat started again is unheard a while.
+// And of a look a session's presence says stands (LookStands.js), listed
+// from the same presence.
 const STOOD_LOOK = "look:stood:";
 
 // What a given row says that matters to Joel: what its source names as
@@ -121,34 +113,23 @@ function read(text) {
     return next;
 }
 
-// Whether a row says an ending of its own among its actions, as the safe
-// word's Leave It is, which d does and nothing here is added to.
-function endsItself(row, actions) {
-    return row?.act === "ending" || (actions ?? []).some(one => one?.act === "ending");
-}
-
-// A row that holds rows, as For You's Agents, To Look At, To Try and To
-// Read do, is taken out as a row too, nothing it holds ended: kept by its
-// key with the names of what it held then, it stays out while it holds
-// nothing that wasn't there (Joel, 2026-12-06: every row at the top goes
-// on one key "and stays gone"). A kind's is back holding only what comes
-// that wasn't, the rest staying out name by name: back whole, an ask he
-// had cleared led again once another session asked (WCJQSG, 2026-12-07).
+// What the key of a record kept by names starts with: the names of what
+// was held as he took it out, under one key. Sessions to Reopen is kept
+// so, and the looks he read (LOOKS_READ). Until no row in For You held
+// rows but a menu, each row that did (Agents, To Look At, To Try and To
+// Read) was taken out so too, and what an older record keeps under their
+// keys is carried (carried).
 const HELD = "on:waitingOnYou:kind:";
 
-// How many names a kind's row keeps at most of what it no longer holds,
-// the newest kept, so its record never grows without end as what he
-// clears comes and goes. What it holds now is kept however many, so
-// what the row holds never decides how much of the rest is forgotten.
+// How many looks he read are kept at most, the newest kept, so the
+// record never grows without end as looks come and go.
 const HELD_NAMES = 200;
 
-// One of Lately's rows, Desktop's or Slack's, stands in For You while
-// its source holds a critical notice unread, and is taken out the same
-// way, by the critical notices it held then: out, it stands among Now's
-// own rows again, nothing read, and is back in For You once a critical
-// notice comes that wasn't there. Mail's row never stands there so: a
-// notice is Slack's or the desktop's (Lately.js's sourceOf), so one
-// about mail lifts Desktop.
+// What the key started with that one of Lately's rows, Desktop's or
+// Slack's, was kept out of For You by, while such a row stood there for
+// its source's critical notices unread: kept by the notices it held
+// then. Each critical notice is an entry of its own now, and what an
+// older record keeps under these keys is carried (carried).
 const LATELY = "on:waitingOnYou:lately:";
 
 // Sessions to Reopen stands at For You's top as one row, and says an
@@ -157,8 +138,7 @@ const LATELY = "on:waitingOnYou:lately:";
 // It's taken out as a row that holds rows is, by the sessions it held
 // then: out while it holds none that wasn't there, none of them
 // forgotten, and back whole once another comes, being one row whatever
-// it holds. Its key reads as a kind's, so the same record and counts
-// hold it.
+// it holds.
 const REOPEN = `${HELD}reopen`;
 
 // What For You bands Sessions to Reopen as: one thing, however many
@@ -184,29 +164,6 @@ function reopenItem() {
 function reopenNamed(session, boot) {
     const apart = session?.carried?.at ?? session?.released?.at ?? session?.shut?.at;
     return `${session?.id} ${apart === undefined ? `boot ${boot}` : `apart ${apart}`}`;
-}
-
-// The name a critical notice is kept by: its id, when it came and when
-// it was last raised, none of its words. A store begun afresh gives an
-// old id again at another time, and a notice that tells something new
-// while it's open is said again under its id and raised (Notices.qml's
-// raise), so each of those is one that wasn't there. One said again in
-// place and not raised is the same notice, as the notices daemon holds
-// it, its place and whether it's read staying: the shell's own count
-// their minutes down that way (Arrivals.qml's follow), and a row he
-// cleared mustn't come back at every tick.
-function noticeNamed(notice) {
-    return `${notice?.id} ${notice?.at ?? ""} ${notice?.raisedAt ?? ""}`;
-}
-
-// The key one of Lately's rows is kept out of For You by, for its source.
-function latelyKey(source) {
-    return `${LATELY}${source}`;
-}
-
-// Whether he took any of Lately's rows out of For You.
-function anyLately(gone) {
-    return Object.keys(gone ?? {}).some(key => key.startsWith(LATELY));
 }
 
 // The names a row held when Joel took it out, or null where he didn't.
@@ -241,107 +198,25 @@ function heldWithout(gone, key, left) {
     return left.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, left);
 }
 
-// Whether a key is a row's that holds rows, a kind's or one of Lately's,
-// which alone is kept by the names it held: a given row's record, in the
-// same file, says its own words, which read as names too.
+// Whether a key is a record's kept by the names it held, which alone is
+// read as names: a given row's record, in the same file, says its own
+// words, which read as names too.
 function holdsRows(key) {
     return String(key).startsWith(HELD) || String(key).startsWith(LATELY);
 }
 
-// Whether what the row `key` holds stays out name by name, as a kind's
-// does: Sessions to Reopen and each of Lately's rows are out or back whole.
-function partly(key) {
-    return String(key).startsWith(HELD) && String(key) !== REOPEN;
-}
-
-// Those taken out with the row `key` kept as holding `names`.
+// Those taken out with the row `key` kept as holding `names`, as dd on
+// Sessions to Reopen takes it out holding its sessions.
 function heldKept(gone, key, names) {
     return taken(gone, { key, forYou: { says: JSON.stringify(names) } });
 }
 
-// Those taken out with the row `key`, holding `names`, taken out too.
-// A kind's row keeps what it held before beside them: of `names` only
-// those that weren't there are new to it. Of what it kept, what it
-// holds no more goes first, the oldest of those dropped past the most.
-function heldTaken(gone, key, names) {
-    const before = partly(key) ? heldThen(gone, key) ?? [] : [];
-    const there = Asks.thereIn(before);
-    const fresh = names.filter(name => !there(name));
-    const [anew, live] = [Asks.among(fresh), Asks.among(names)];
-    const kept = before.filter(old => !anew(old));
-    const left = kept.filter(old => !live(old));
-    return heldKept(gone, key, left.slice(Math.max(0, left.length - HELD_NAMES))
-        .concat(kept.filter(live), fresh));
-}
-
 // Those taken out with what one d took of the row `key` put back, `was`
-// what the row said before that d and `took` what it said after: what u
-// puts back. Of a kind's row only what that d added leaves, and what it
-// took the place of returns, so a
-// look a link put back stays as it is now, the row's whole record
-// where links put back all of it. Left keeping nothing, the row is kept
-// no more, as a link leaves it. Any other row is as it was.
-function heldUntaken(gone, key, was, took) {
-    const [before, after, now] = [{ [key]: was }, { [key]: took }, gone]
-        .map(kept => partly(key) ? heldThen(kept, key) : null);
-    if (after === null) {
-        const next = putBack(gone, { key });
-        return typeof was === "string" ? Object.assign(next, { [key]: was }) : next;
-    }
-    const earlier = before ?? [];
-    const added = Asks.among(after.filter(name => !earlier.includes(name)));
-    const left = (now ?? []).filter(name => !added(name));
-    const still = Asks.among(left);
-    // What returns goes first, as the older it is: his next d forgets the
-    // oldest of what the row holds no more, never a newer one in its place.
-    const next = earlier.filter(name => !(after.includes(name) || still(name))).concat(left);
-    return next.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, next);
-}
-
-// Those taken out without the names whose things have ended, as
-// `gone`, and the names found unlisted with since when, as `absent`,
-// to be given again at the next asking. `listed` gives, by what a name
-// starts with ("item:", "look:"), the names its source lists at `now`,
-// in milliseconds, and only where its last read was whole. A kept name
-// starting so and unlisted from one asking to another half a minute on
-// is a thing that ended, kept no more, so the same id listed again is
-// one that wasn't there. A start `listed` doesn't give ends nothing,
-// and it is the caller's to leave out a source that can't tell having
-// read nothing from having nothing: a daemon that blinks must bring no
-// cleared row back. A kind's row left keeping nothing is kept no more.
-// A name kept before names were stamped takes the stamp its thing is
-// listed with, so it's unlisted only once its thing is.
-function heldEnded(gone, listed, absent, now) {
-    const starts = Object.keys(listed ?? {});
-    const lists = starts.map(start => Asks.among(listed[start]));
-    const all = [].concat(...starts.map(start => listed[start]));
-    const unlisted = name => {
-        const at = name.startsWith(WANT_LOOK) || name.startsWith(STOOD_LOOK) ? -1
-            : starts.findIndex(start => name.startsWith(start));
-        return at >= 0 && !lists[at](name);
-    };
-    const since = Object.create(null);
-    let next = gone ?? {};
-    for (const key of Object.keys(next).filter(partly)) {
-        const kept = heldThen(next, key) ?? [];
-        const then = Asks.restamped(kept, all);
-        const out = then.filter(unlisted);
-        const ended = out.filter(name => now - (absent?.[name] ?? now) >= ENDED_AFTER);
-        for (const name of out.filter(one => !ended.includes(one))) {
-            since[name] = absent?.[name] ?? now;
-        }
-        const left = then.filter(name => !ended.includes(name));
-        if (ended.length > 0 || then !== kept) {
-            next = left.length === 0 ? putBack(next, { key }) : heldKept(next, key, left);
-        }
-    }
-    return { gone: next, absent: since };
-}
-
-// How long a name stands unlisted before its thing is taken as ended,
-// for what asks again once that has passed.
-function endedAfter() {
-    return ENDED_AFTER;
+// what its record said before that d: the row as it was kept then, or
+// not at all where it wasn't. What u puts back.
+function heldUntaken(gone, key, was) {
+    const next = putBack(gone, { key });
+    return typeof was === "string" ? Object.assign(next, { [key]: was }) : next;
 }
 
 // Those taken out with `name` no longer among what the row `key` keeps,
@@ -357,54 +232,20 @@ function heldBack(gone, key, name) {
     return left.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, left);
 }
 
-// Those that still stand, given what each row that holds rows holds now,
-// `held` the names by its key. A kind's always does, what he took out of
-// it staying out as other things arrive. One that is a single thing is let
-// go once it holds something that wasn't there, so it can't go out again
-// as that leaves, and kept holding nothing, since the same may come back.
+// Those that still stand, given what Sessions to Reopen holds now,
+// `held` its sessions' names by its key. Being one thing whatever it
+// holds, it is let go once it holds a session that wasn't there, so it
+// can't go out again as that one leaves, and kept holding nothing, since
+// the same may come back. Every other record stands whatever is held.
 function heldStanding(gone, held) {
     const next = {};
     for (const key of Object.keys(gone ?? {})) {
         const names = held?.[key] ?? [];
-        const stands = !holdsRows(key) || partly(key) || names.length === 0;
-        if (stands || holdsOnly(gone, key, names)) {
+        if (key !== REOPEN || names.length === 0 || holdsOnly(gone, key, names)) {
             next[key] = gone[key];
         }
     }
     return next;
-}
-
-// Whether he took any kind's row out, so nothing is asked of what each
-// holds in the bands while he took none; one of Lately's holds notices,
-// which the bands never do (anyLately).
-function anyHeld(gone) {
-    return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
-}
-
-// The names the row `key` leaves out of what it holds now, `names`: of a
-// kind's row those that were there as he took them out, of one that is a
-// single thing all or none, and of Sessions to Reopen the one item it is.
-function heldOut(gone, key, names) {
-    if (partly(key)) {
-        const then = heldThen(gone, key);
-        return then === null ? [] : names.filter(Asks.thereIn(then));
-    }
-    if (!holdsOnly(gone, key, names)) {
-        return [];
-    }
-    return key === REOPEN ? [REOPEN_ITEM] : names;
-}
-
-// The names of everything the rows taken out leave out, each true, given
-// what each holds now (`held`): what For You and its counts leave out.
-function hiddenBy(gone, held) {
-    const hidden = {};
-    for (const key of Object.keys(held ?? {})) {
-        for (const name of heldOut(gone, key, held[key])) {
-            hidden[name] = true;
-        }
-    }
-    return hidden;
 }
 
 // A look he read that waits only on its session hearing so leaves his
@@ -480,8 +321,8 @@ function carried(gone) {
 }
 
 // The name a critical notice's own entry is cleared by, from the name
-// one of Lately's rows kept it by (noticeNamed): its id, when it came
-// and when it was last raised, each as that name spelt it.
+// one of Lately's rows kept it by: its id, when it came and when it was
+// last raised, a space between each, as that name spelt them.
 function noticeEntry(kept) {
     const [id, at, raisedAt] = String(kept).split(" ");
     return Asks.noticeNamed({ id, at: at ?? "", raisedAt: raisedAt ?? "" });

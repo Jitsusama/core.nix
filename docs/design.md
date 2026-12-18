@@ -4011,7 +4011,13 @@ What each studio round settled, newest first, with the reason.
   entries and nothing else, the one number the bar, the tray and
   the portal say. With nothing needing him home's Now row says the
   same run less that figure, and short of room of interest gives
-  way first, then important. `:filter` offers the four kinds and no
+  way first, then important. Each figure is its menu's entries, so
+  an answer that reached nobody counts among those of interest, a
+  figure that differed from the menu he steps into being the
+  confusion his line names; the word of 17 December that it counts
+  nowhere is narrowed to what needs him: it lifts nothing, rings
+  nothing and is none of the first figure, the tray, the bar, the
+  portal or the letters. `:filter` offers the four kinds and no
   other, "Asks", "To-Dos", "Looks" and "Notices". A critical
   notice read anywhere leaves Needs You at once, the launcher open
   or not, since it needs him no more; dd clears one, read as

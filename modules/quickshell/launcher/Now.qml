@@ -4216,20 +4216,18 @@ Provider {
             return plain;
         });
     }
-    // Clear It on a row For You takes out itself, a given row or one that
-    // holds rows: `taking` gives those taken out with it (ForYouGone.js),
-    // and u puts back what that d took out and no more, so what an
-    // earlier d took out of a kind's row stays out (ForYouGone.js's
-    // heldUntaken).
-    // `moved`, where given, is told once it's out (true) or back (false),
-    // as one of Lately's rows changes where it stands at once: a row
-    // History lists has the moment kept so (clearedStamps).
+    // Clear It on a row For You takes out itself, a given row or Sessions
+    // to Reopen: `taking` gives those taken out with it (ForYouGone.js),
+    // and u puts its record back as it was before that d, or takes it
+    // away where it had none (ForYouGone.js's heldUntaken).
+    // `moved`, where given, is told once it's out (true) or back (false):
+    // a row History lists has the moment kept so (clearedStamps).
     // Its d lasts on a foot short of room, the colon giving way before it
     // (Standing.restYielding), since taking a row out is what For You's
     // rows are for beside opening them: its words say so, as the words of
     // each ending a row here brings of its own do (Words.ending).
     function clearIt(key, taking, moved) {
-        const before = { said: undefined, took: undefined };
+        const before = { said: undefined };
         return thing(Object.assign({
             key: `verb:on:look:clear:given:${key}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -4240,14 +4238,12 @@ Provider {
             cleared: true,
             run: () => {
                 before.said = provider.givenGone[key];
-                const taken = taking(provider.givenGone);
-                before.took = taken[key];
-                provider.givenLeaves(taken);
+                provider.givenLeaves(taking(provider.givenGone));
                 moved?.(true);
             },
             undo: () => {
                 provider.givenLeaves(ForYouGone.heldUntaken(provider.givenGone, key,
-                    before.said, before.took));
+                    before.said));
                 moved?.(false);
             }
         }, Words.ending("verb:on:look:clear")));
@@ -4335,7 +4331,7 @@ Provider {
         const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
         const key = ForYouGone.reopenKey();
         return unending(own).concat([clearIt(key,
-            gone => ForYouGone.heldTaken(gone, key, provider.reopenNames()),
+            gone => ForYouGone.heldKept(gone, key, provider.reopenNames()),
             provider.clearedStamps(key))]);
     }
     readonly property string first: toReopen !== null ? toReopen.name
@@ -6303,7 +6299,7 @@ Provider {
     // One of For You's menus, a place's row kept while it says the same:
     // after its name what leads it and how many more it holds, as home's
     // Now row says them ("Receipts Filed by Trip \u00b7 2 more"), and at its
-    // side how many, a bare count as a kind's row has. Holding none of
+    // side how many, a bare count as a place's row has. Holding none of
     // what it counts it is there still and says so in its own words, and
     // its list stepped into says its own empty line (Held.js's offers), so
     // the five never move under his cursor. Needs You alone is drawn
