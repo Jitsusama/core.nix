@@ -614,8 +614,15 @@ in
                 termination sent to `nix-offload` is passed on to it as the signal
                 it was, since the run it started is its to stop. Told to stop
                 either way it has ten seconds to end and is then ended, the run
-                said as one that may still be going. A kill of `nix-offload` is
-                never heard, and leaves the program as it was. It's
+                said as one that may still be going, as it is where the stop
+                itself ends the program. What it ends with once a stop was
+                passed on is said as its word on the stop, not the words' own
+                end. A caller that stops the whole group, as a terminal's
+                interrupt and pi's fence do, tells the program itself too: it
+                may hear one stop twice and must read the repeat as the same
+                stop, and such a caller may end both before the ten seconds
+                pass, with nothing said. A kill of `nix-offload` is never heard,
+                and leaves the program as it was. It's
                 handed only a commit a branch of the tree's origin holds, and
                 both are the tree's own word, read from its git folder: the
                 program holds the origin to a list of its own, and is handed it
