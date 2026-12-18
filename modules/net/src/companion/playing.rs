@@ -68,7 +68,7 @@ pub fn playing_in(archive: &[u8], now: f64) -> Option<Playing> {
     };
     let root = named(whole.get("$top")?.as_dictionary()?.get("root")?)?;
     let info = root.as_dictionary()?;
-    let field = |of: &Dictionary, key: &str| of.get(key).and_then(&named);
+    let field = |of: &Dictionary, key: &str| of.get(key).and_then(named);
     let rate = field(info, "playbackRate").and_then(|rate| number(&rate));
     let metadata = field(info, "metadata")
         .and_then(Plist::into_dictionary)
