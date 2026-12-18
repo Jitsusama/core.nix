@@ -51,11 +51,17 @@ def named(program: str, root: Path, into: Path) -> Path:
     return into
 
 
-def lay(program: str, root: Path, before: Path, counts: str) -> dict[str, object]:
-    """Lay the file from these counts, and give what it holds."""
+def lay(
+    program: str, root: Path, before: Path, counts: str, index: str | None = None
+) -> dict[str, object]:
+    """Lay the file from these counts, and the index's where given, and give what it holds."""
     kept = before.with_name("counts")
     kept.write_text(counts)
-    said = run(program, "lay", str(root), str(before), str(kept), str(SECONDS))
+    beside: list[str] = []
+    if index is not None:
+        before.with_name("index").write_text(index)
+        beside = [str(before.with_name("index"))]
+    said = run(program, "lay", str(root), str(before), str(kept), str(SECONDS), *beside)
     assert said.returncode == 0, said.stderr
     held: dict[str, object] = json.loads(said.stdout)
     return held
@@ -177,6 +183,147 @@ def past_the_first_forty_the_rest_are_summed(program: str, here: Path) -> None:
     assert held["pages"] == sum(pages), held
 
 
+def sent(device: str, command: str, blocks: int, *, root: bool, synced: bool) -> dict[str, object]:
+    """Give a row of the tree blocks sent down, as the file says one."""
+    return {
+        "device": device,
+        "root": root,
+        "synced": synced,
+        "command": command,
+        "blocks": blocks,
+    }
+
+
+def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> None:
+    root = here / "cgroup"
+    ids = tree(root, "/agents.slice", "/build.slice")
+    before = named(program, root, here / "before")
+    agents, build = ids["/agents.slice"], ids["/build.slice"]
+    dirtied = f"@dirtied[{agents}, pi]: 3\n"
+    # With no index's counts given, the file is as it was before there were any.
+    assert "index" not in lay(program, root, before, dirtied)
+    log, home = 2**64 - 6, 257
+    # An encrypted volume's number and the drive's under it, as the kernel packs each.
+    volume, drive = (254 << 20) | 0, (259 << 20) | 5
+    # A name that would read as commits of its own is the one count it is, as a dirtier's is.
+    forged = "x]: 1\n@commits"
+    counts = (
+        "\n"
+        f"@copied[{log}, false, {agents}, pi]: 600\n"
+        f"@copied[{home}, false, {build}, nix-daemon]: 90\n"
+        f"@copied[2, true, {ids['/']}, kworker/u32:7]: 30\n"
+        f"@copied[2, true, {ids['/']}, kworker/u32:10]: 20\n"
+        f"@copied[7, false, {agents}, {forged}]: 4\n"
+        f"@landed[{home}, false, {build}]: 200\n"
+        f"@landed[7, false, {max(ids.values()) + 10**12}]: 6\n"
+        "@again[2, true]: 25\n"
+        f"@again[{home}, false]: 40\n"
+        f"@extents[{build}]: 900\n"
+        f"@syncs[{agents}, pi]: 240\n"
+        f"@sent[{volume}, true, false, kworker/u32:5]: 700\n"
+        f"@sent[{volume}, true, true, btrfs-transacti]: 900\n"
+        f"@sent[{volume}, false, true, pi]: 600\n"
+        f"@sent[{drive}, true, false, kworker/3:1H]: 1300\n"
+        f"@sent[{drive}, true, false, kworker/5:0H]: 900\n"
+        "WARNING: a line that is no count\n"
+        "@commits: 6\n"
+    )
+    held = lay(program, root, before, dirtied, counts)
+    assert held["dirtiers"] == [{"cgroup": "/agents.slice", "command": "pi", "pages": 3}], held
+    assert held["index"] == {
+        "commits": 6,
+        "copied": {
+            "blocks": 950,
+            "most": [
+                {
+                    "tree": "log",
+                    "node": False,
+                    "cgroup": "/agents.slice",
+                    "command": "pi",
+                    "blocks": 600,
+                },
+                # Copied as a file's written data landed: its cgroup's, and no command's.
+                {
+                    "tree": "subvolume 257",
+                    "node": False,
+                    "cgroup": "/build.slice",
+                    "command": None,
+                    "blocks": 200,
+                },
+                {
+                    "tree": "subvolume 257",
+                    "node": False,
+                    "cgroup": "/build.slice",
+                    "command": "nix-daemon",
+                    "blocks": 90,
+                },
+                # Every kernel worker is the one kind of hands, whatever its number.
+                {
+                    "tree": "extent",
+                    "node": True,
+                    "cgroup": "/",
+                    "command": "kworker",
+                    "blocks": 50,
+                },
+                {
+                    "tree": "checksum",
+                    "node": False,
+                    "cgroup": None,
+                    "command": None,
+                    "blocks": 6,
+                },
+                {
+                    "tree": "checksum",
+                    "node": False,
+                    "cgroup": "/agents.slice",
+                    "command": forged,
+                    "blocks": 4,
+                },
+            ],
+            "rest": {"rows": 0, "blocks": 0},
+        },
+        "again": {
+            "blocks": 65,
+            "most": [
+                {"tree": "subvolume 257", "node": False, "blocks": 40},
+                {"tree": "extent", "node": True, "blocks": 25},
+            ],
+            "rest": {"rows": 0, "blocks": 0},
+        },
+        "extents": {
+            "extents": 900,
+            "most": [{"cgroup": "/build.slice", "extents": 900}],
+            "rest": {"rows": 0, "extents": 0},
+        },
+        "syncs": {
+            "syncs": 240,
+            "most": [{"cgroup": "/agents.slice", "command": "pi", "syncs": 240}],
+            "rest": {"rows": 0, "syncs": 0},
+        },
+        "sent": {
+            "blocks": 4400,
+            "most": [
+                sent("259:5", "kworker", 2200, root=True, synced=False),
+                sent("254:0", "btrfs-transacti", 900, root=True, synced=True),
+                sent("254:0", "kworker", 700, root=True, synced=False),
+                sent("254:0", "pi", 600, root=False, synced=True),
+            ],
+            "rest": {"rows": 0, "blocks": 0},
+        },
+        "unread": 1,
+    }, held
+    # A span in which the index was left alone is still a count of it, and says so.
+    still = lay(program, root, before, dirtied, "")["index"]
+    assert isinstance(still, dict), still
+    assert (still["commits"], still["copied"]["blocks"], still["unread"]) == (0, 0, 0), still
+    # Past the first forty of a list its rest are summed, as the dirtiers' are.
+    many = "".join(f"@syncs[{agents}, c{place:02}]: {place + 1}\n" for place in range(NAMED + 2))
+    syncs = lay(program, root, before, dirtied, many)["index"]
+    assert isinstance(syncs, dict), syncs
+    assert len(syncs["syncs"]["most"]) == NAMED, syncs
+    assert syncs["syncs"]["rest"] == {"rows": 2, "syncs": 3}, syncs
+
+
 def what_it_cant_do_fails_and_prints_no_file(program: str, here: Path) -> None:
     root = here / "cgroup"
     tree(root, "/user.slice")
@@ -195,6 +342,8 @@ def what_it_cant_do_fails_and_prints_no_file(program: str, here: Path) -> None:
         (USAGE, ["count"]),
         (USAGE, ["lay", str(root), str(before), str(counts), "3m"]),
         (USAGE, ["lay", str(root), str(before), str(counts), "0"]),
+        (USAGE, ["lay", str(root), str(before), str(counts), str(SECONDS), "index", "more"]),
+        (FAILED, ["lay", str(root), str(before), str(counts), str(SECONDS), str(here / "none")]),
         (FAILED, ["lay", str(root), str(before), str(here / "no-counts"), str(SECONDS)]),
         (FAILED, ["lay", str(root), str(torn), str(counts), str(SECONDS)]),
         (FAILED, ["lay", str(root), str(before), str(other), str(SECONDS)]),
@@ -218,6 +367,7 @@ def main() -> None:
         a_cgroup_that_ended_keeps_its_name_and_one_never_seen_has_none,
         a_name_holding_a_lines_end_charges_no_other_cgroup,
         past_the_first_forty_the_rest_are_summed,
+        the_index_names_who_made_its_blocks_be_copied,
         what_it_cant_do_fails_and_prints_no_file,
     ]
     for case in cases:
