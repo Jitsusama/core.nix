@@ -67552,9 +67552,9 @@ esac
         );
     }
 
-    /// Waits, no longer than ten seconds, until `done`.
+    /// Waits, no longer than [`PATIENCE`], until `done`.
     async fn eventually(what: &str, done: impl Fn() -> bool) {
-        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        let waited = tokio::time::timeout(PATIENCE, async {
             while !done() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
