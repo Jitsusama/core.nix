@@ -10025,12 +10025,17 @@ asked is of an earlier stay, which a session that left here and is
 carried back had, and says nothing of this arrival. One that says
 no time, or a time that doesn't read, is a no; and where the ask
 names no hold, or the book keeps no start of it, so is any of the
-three, whenever it was kept. Nor did this node carry the session
-on from here, by its record of carries: since the arrival's start
-in `held` was asked, as its book of starts keeps that, and else
-within a day. A session that leaves for a carry is let go as its
-hold ends and is kept among those that left only once that carry
-is done, so between the two that record alone says it ran here.
+three, whenever it was kept. Both times are read off this
+machine's one clock. A KNOWN WRONG: where that clock was set back
+between the start being asked and what the session it began next
+says, that session reads as the earlier stay, the answer is yes,
+and it could be started on both machines. Nor did this node carry
+the session on from here, by its record of carries: since the
+arrival's start in `held` was asked, as its book of starts keeps
+that, and else within a day. A session that leaves for a carry is
+let go as its hold ends and is kept among those that left only
+once that carry is done, so between the two that record alone
+says it ran here.
 Anything else fails saying which,
 `MACHINE can't say that arrival began no session: WHY`, and is no
 yes; a node that can't read what it keeps says no. Of a hold that

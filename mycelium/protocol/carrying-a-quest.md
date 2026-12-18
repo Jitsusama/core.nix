@@ -1286,8 +1286,10 @@ was asked, and says nothing of the arrival. A carry asked after
 by its session alone, one that failed at `start`, names no start
 to read them by: whatever that machine keeps of the session's
 presence refuses it, whenever it was kept, and so does a carry on from
-there within the day. And an asked node from before a start in
-hand was read
+there within the day. And a machine whose clock was set back
+between the start being asked and what its session next said
+takes that session for the earlier stay (The Socket). And an
+asked node from before a start in hand was read
 (The Socket) may say none began of a start it took 65 seconds or
 more before, where no hold stands of it yet: the session then
 runs on both machines.
