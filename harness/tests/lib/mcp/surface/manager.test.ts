@@ -168,8 +168,59 @@ describe("createSurfaceManager", () => {
 		expect(conn.callTool).toHaveBeenCalledWith(
 			"slack_read",
 			{ a: 1 },
-			{ signal: undefined },
+			{ signal: undefined, onlyReads: false },
 		);
+	});
+
+	// What a call is told decides whether it may be asked again after a fault
+	// that may have sent it, so a tool is said to only read on two words, the
+	// server's and the write gate's, and on neither alone.
+	describe("says whether a call only reads", () => {
+		/** What the connection was told of a call of a tool hinted as `hints`. */
+		async function toldOf(
+			hints: McpTool["annotations"],
+			policy?: { writeSignal(tool: McpTool): boolean },
+		): Promise<unknown> {
+			const conn = fakeConnection([
+				{ ...tool("notes_fetch"), annotations: hints },
+			]);
+			const m = createSurfaceManager({
+				server,
+				connection: conn,
+				config: () => config(),
+				registry: createFrontEndRegistry({
+					backendOf: defaultBackendOf,
+					defaults: defaultResolved({ writeSignal: () => false }),
+				}),
+				policy,
+			});
+			const descriptor = at((await m.reconcile()).added, 0);
+			await descriptor.execute("id", {}, undefined, undefined, ctx);
+			return at(vi.mocked(conn.callTool).mock.calls, 0)[2];
+		}
+
+		it("where its server says it does", async () => {
+			expect(await toldOf({ readOnlyHint: true })).toMatchObject({
+				onlyReads: true,
+			});
+		});
+
+		it("never where its server says it doesn't, or says nothing", async () => {
+			expect(await toldOf({ readOnlyHint: false })).toMatchObject({
+				onlyReads: false,
+			});
+			expect(await toldOf({})).toMatchObject({ onlyReads: false });
+			expect(await toldOf(undefined)).toMatchObject({ onlyReads: false });
+		});
+
+		it("never where the server's policy calls it a write", async () => {
+			expect(
+				await toldOf({ readOnlyHint: true }, { writeSignal: () => true }),
+			).toMatchObject({ onlyReads: false });
+			expect(
+				await toldOf({ readOnlyHint: true }, { writeSignal: () => false }),
+			).toMatchObject({ onlyReads: true });
+		});
 	});
 
 	it("caps an oversized result through dispatch, regardless of shaper", async () => {

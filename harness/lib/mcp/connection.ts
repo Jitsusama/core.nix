@@ -1,5 +1,7 @@
 import { loadOnce } from "../internal/process/single-flight.ts";
 import { isRecord } from "../internal/record.ts";
+import { type Asked, askedAgain, type Pause } from "./asked-again.ts";
+import { codeOf, faultWords } from "./fault.ts";
 import {
 	type McpContent,
 	McpError,
@@ -29,10 +31,17 @@ export interface McpConnection {
 	 */
 	close(): Promise<void>;
 	listTools(): Promise<McpTool[]>;
+	/**
+	 * Call a tool, never throwing: a failure is an errored result. A call a
+	 * connection fault fails is asked again where that can't run it twice
+	 * (`asked-again.ts`): always where the connection never opened, and
+	 * where it was lost mid-call only for a tool `onlyReads` says only
+	 * reads. `signal` stops the call, and the asking again with it.
+	 */
 	callTool(
 		name: string,
 		args: Record<string, unknown>,
-		opts?: { signal?: AbortSignal; timeoutMs?: number },
+		opts?: { signal?: AbortSignal; timeoutMs?: number; onlyReads?: boolean },
 	): Promise<McpToolResult>;
 	onToolsListChanged(handler: () => void): () => void;
 }
@@ -74,14 +83,52 @@ export function mcpErrorFrom(err: unknown): McpError {
 }
 
 /**
+ * The errored result of a call that failed. A connection fault is said in
+ * words a session can act on, since the failure's own message for one is
+ * only "fetch failed"; any other failure keeps its message, with the
+ * code its causes carry beside it where they carry one.
+ */
+function failedResult(
+	tool: string,
+	onlyReads: boolean,
+	ended: Exclude<Asked<unknown>, { answered: true }>,
+): McpToolResult {
+	const error = mcpErrorFrom(ended.failure);
+	const { fault, asked } = ended;
+	const transportError = { status: error.status, code: error.code };
+	if (fault !== undefined) {
+		return {
+			content: [
+				{ type: "text", text: faultWords({ tool, fault, asked, onlyReads }) },
+			],
+			isError: true,
+			_meta: { transportError: { ...transportError, fault, asked } },
+		};
+	}
+	const code = codeOf(ended.failure);
+	const message = error.message || "Tool call failed.";
+	return {
+		content: [
+			{
+				type: "text",
+				text: code === undefined ? message : `${message} (${code})`,
+			},
+		],
+		isError: true,
+		_meta: { transportError },
+	};
+}
+
+/**
  * Create a connection to `config`. Injected `client`/`transport` are for
- * tests; production builds the SDK client, and a `config.url` that isn't a
- * URL throws here, before anything loads. Closing is final: a later use is
- * refused without loading the SDK.
+ * tests, as is `pause`, the wait between a call's asks; production builds
+ * the SDK client, and a `config.url` that isn't a URL throws here, before
+ * anything loads. Closing is final: a later use is refused without
+ * loading the SDK.
  */
 export function createMcpConnection(
 	config: McpServerConfig,
-	deps: { client?: SdkClientLike; transport?: unknown } = {},
+	deps: { client?: SdkClientLike; transport?: unknown; pause?: Pause } = {},
 ): McpConnection {
 	if (!deps.client && !URL.canParse(config.url)) {
 		throw new TypeError(`MCP server ${config.id} has no valid url.`);
@@ -146,8 +193,9 @@ export function createMcpConnection(
 			});
 		},
 		async callTool(name, args, opts) {
-			try {
-				return await using(async ({ sdk, client }) => {
+			const onlyReads = opts?.onlyReads === true;
+			const ask = () =>
+				using(async ({ sdk, client }): Promise<McpToolResult> => {
 					const { LooseCallResult } = sdk;
 					const raw = await client.request(
 						{ method: "tools/call", params: { name, arguments: args } },
@@ -170,16 +218,14 @@ export function createMcpConnection(
 						_meta: parsed._meta,
 					};
 				});
-			} catch (err) {
-				const error = mcpErrorFrom(err);
-				return {
-					content: [
-						{ type: "text", text: error.message || "Tool call failed." },
-					],
-					isError: true,
-					_meta: { transportError: { status: error.status, code: error.code } },
-				};
-			}
+			const ended = await askedAgain(ask, {
+				onlyReads,
+				signal: opts?.signal,
+				pause: deps.pause,
+			});
+			return ended.answered
+				? ended.answer
+				: failedResult(name, onlyReads, ended);
 		},
 		onToolsListChanged(handler) {
 			subscribers.add(handler);

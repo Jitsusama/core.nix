@@ -16,7 +16,7 @@ import {
 } from "../ceiling.ts";
 import type { McpConnection } from "../connection.ts";
 import { joinTextContent } from "../content.ts";
-import { toAgentContent } from "../frontend/defaults.ts";
+import { defaultWriteSignal, toAgentContent } from "../frontend/defaults.ts";
 import type { FrontEndRegistry } from "../frontend/registry.ts";
 import type { FrontEndRenderContext, Invoke } from "../frontend/types.ts";
 import {
@@ -169,7 +169,10 @@ export function createSurfaceManager(deps: {
 	): Promise<McpToolResult> {
 		const resolved = registry.resolve(tool);
 		const invoke: Invoke = (callArgs, callSignal) =>
-			connection.callTool(tool.name, callArgs, { signal: callSignal });
+			connection.callTool(tool.name, callArgs, {
+				signal: callSignal,
+				onlyReads: onlyReads(tool),
+			});
 		const result = await resolved.wrap(invoke, tool)(args, ctx, signal);
 		const shaped = resolved.shape(result, tool);
 		const { content: enriched, view } = maybeSummarizeJson(
@@ -188,6 +191,16 @@ export function createSurfaceManager(deps: {
 			content: capped,
 			structuredContent: withView(result, view),
 		};
+	}
+
+	// Whether a call of `tool` may be asked again after a fault that may have
+	// sent it. It takes two words: the server's own, that the tool only reads,
+	// and the write gate's judge, that it is no write. A server can hint a
+	// tool read only that its policy knows to write, such as one that runs
+	// whatever statement it is handed, and a call sent twice there runs twice.
+	function onlyReads(tool: McpTool): boolean {
+		const writes = policy?.writeSignal ?? defaultWriteSignal;
+		return tool.annotations?.readOnlyHint === true && !writes(tool);
 	}
 
 	// The render view rides on structuredContent, which the renderer reads but the

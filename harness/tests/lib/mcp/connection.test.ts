@@ -1,3 +1,4 @@
+import * as http from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createMcpConnection,
@@ -22,12 +23,19 @@ function fakeClient(responses: {
 	toolsList?: unknown;
 	call?: unknown;
 	callThrows?: unknown;
+	/** Failures the next calls throw, one each, before `call` answers. */
+	callFails?: unknown[];
 	onRequest?: () => void;
 }): SdkClientLike & {
 	notify(): void;
+	/** How many times a tool's call reached the client. */
+	calls(): number;
 } {
 	let notifyHandler: () => void = () => {};
+	const failing = [...(responses.callFails ?? [])];
+	let called = 0;
 	return {
+		calls: () => called,
 		connect: vi.fn(async () => {}),
 		close: vi.fn(async () => {}),
 		setNotificationHandler(_schema: unknown, handler: () => void) {
@@ -37,6 +45,8 @@ function fakeClient(responses: {
 			responses.onRequest?.();
 			if (request.method === "tools/list") return responses.toolsList;
 			if (request.method === "tools/call") {
+				called += 1;
+				if (failing.length > 0) throw failing.shift();
 				if (responses.callThrows) throw responses.callThrows;
 				return responses.call;
 			}
@@ -256,6 +266,265 @@ describe("createMcpConnection", () => {
 		client.notify();
 		expect(a).toHaveBeenCalledOnce();
 		expect(b).not.toHaveBeenCalled();
+	});
+});
+
+/** A failure as node's fetch throws one, with `code` on its cause. */
+function fetchFailed(code: string): TypeError {
+	return new TypeError("fetch failed", {
+		cause: Object.assign(new Error("free text"), { code }),
+	});
+}
+
+/** The text of a result's first block. */
+function textOf(result: { content: unknown[] }): string {
+	const [first] = result.content;
+	return typeof first === "object" && first !== null && "text" in first
+		? String(first.text)
+		: "";
+}
+
+describe("a call that fails before it reaches its server", () => {
+	const answer = { content: [{ type: "text", text: "done" }] };
+	/** Waits that end at once, so a case takes no second of the clock. */
+	const pause = async () => {};
+
+	it("is asked again and answers, for a tool that may write", async () => {
+		const client = fakeClient({
+			callFails: [
+				fetchFailed("UND_ERR_CONNECT_TIMEOUT"),
+				fetchFailed("UND_ERR_CONNECT_TIMEOUT"),
+			],
+			call: answer,
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_post", {});
+		expect(result).toMatchObject({ isError: false, content: answer.content });
+		expect(client.calls()).toBe(3);
+	});
+
+	it("says what failed where it never opens, not only that a fetch failed", async () => {
+		const client = fakeClient({
+			callThrows: fetchFailed("UND_ERR_CONNECT_TIMEOUT"),
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_read", {});
+		expect(result).toMatchObject({ isError: true });
+		expect(textOf(result)).toBe(
+			"This machine could not reach notes_read's server: the connection timed out before it opened (UND_ERR_CONNECT_TIMEOUT), each of the 4 times it was asked. The call never left this machine, so nothing was run. Ask it again; where it still fails this way, tell the person, since the machine's network is not a session's to mend.",
+		);
+		expect(client.calls()).toBe(4);
+		expect(result._meta).toEqual({
+			transportError: {
+				status: undefined,
+				code: undefined,
+				fault: {
+					kind: "timed-out-opening",
+					code: "UND_ERR_CONNECT_TIMEOUT",
+					sent: "never",
+				},
+				asked: 4,
+			},
+		});
+	});
+
+	it("asks a call that may have been sent and may write once", async () => {
+		const client = fakeClient({
+			callFails: [fetchFailed("ECONNRESET")],
+			call: answer,
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_post", {});
+		expect(client.calls(), "times a write that may have run was sent").toBe(1);
+		expect(result).toMatchObject({ isError: true });
+		expect(textOf(result)).toContain(
+			"notes_post may write, so it was asked once and not again",
+		);
+	});
+
+	it("asks a cut call again only for a tool said to only read", async () => {
+		const client = fakeClient({
+			callFails: [fetchFailed("ECONNRESET")],
+			call: answer,
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_read", {}, { onlyReads: true });
+		expect(result).toMatchObject({ isError: false, content: answer.content });
+		expect(client.calls()).toBe(2);
+	});
+
+	it("asks no more once its call is stopped, and says the stop", async () => {
+		const stop = new AbortController();
+		const client = fakeClient({
+			callThrows: fetchFailed("UND_ERR_CONNECT_TIMEOUT"),
+			onRequest: () => stop.abort(new Error("stopped by its caller")),
+		});
+		// No pause is injected: the real one would hold a second unstopped.
+		const conn = createMcpConnection(config, { client, transport: {} });
+		const result = await conn.callTool(
+			"notes_read",
+			{},
+			{ signal: stop.signal, onlyReads: true },
+		);
+		expect(client.calls()).toBe(1);
+		expect(result).toMatchObject({ isError: true });
+	});
+
+	it("keeps a failure with a code it doesn't know in the failure's words, code beside them", async () => {
+		const client = fakeClient({
+			callThrows: fetchFailed("CERT_HAS_EXPIRED"),
+		});
+		const conn = createMcpConnection(config, { client, transport: {}, pause });
+		const result = await conn.callTool("notes_read", {}, { onlyReads: true });
+		expect(textOf(result)).toBe("fetch failed (CERT_HAS_EXPIRED)");
+		expect(client.calls()).toBe(1);
+	});
+});
+
+/**
+ * A server on this machine that speaks enough of the protocol for the SDK's
+ * own client to open a connection and call a tool: no stream to listen on,
+ * and an answer to each request as JSON. `onCall` is handed each call of a
+ * tool before it is answered, and may end the connection in its place.
+ */
+function standIn(onCall: (response: http.ServerResponse) => boolean) {
+	const seen = { calls: 0 };
+	const server = http.createServer((request, response) => {
+		if (request.method !== "POST") {
+			response.writeHead(405).end();
+			return;
+		}
+		const chunks: Buffer[] = [];
+		request.on("data", (chunk: Buffer) => chunks.push(chunk));
+		request.on("end", () => {
+			const asked: unknown = JSON.parse(Buffer.concat(chunks).toString());
+			const { id, method, params } = asked as {
+				id?: number;
+				method: string;
+				params?: { protocolVersion?: string };
+			};
+			if (id === undefined) {
+				response.writeHead(202).end();
+				return;
+			}
+			if (method === "tools/call") {
+				seen.calls += 1;
+				if (!onCall(response)) return;
+			}
+			const result =
+				method === "initialize"
+					? {
+							protocolVersion: params?.protocolVersion,
+							capabilities: { tools: {} },
+							serverInfo: { name: "stand-in", version: "0" },
+						}
+					: { content: [{ type: "text", text: "done" }] };
+			response
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+		});
+	});
+	const listen = (port: number) =>
+		new Promise<number>((resolve) => {
+			server.listen(port, "127.0.0.1", () => {
+				const address = server.address();
+				resolve(typeof address === "object" && address ? address.port : 0);
+			});
+		});
+	const stop = () =>
+		new Promise<void>((resolve) => {
+			server.close(() => resolve());
+			server.closeAllConnections();
+		});
+	return { seen, listen, stop };
+}
+
+// These go through the SDK's own client and transport and this runtime's
+// fetch, so they hold what the cases above take as given: that a failed
+// fetch reaches the connection with its cause, code and all.
+describe("a call over the SDK's own transport", { timeout: 30_000 }, () => {
+	it("is asked again once its server can be reached, and sent once", async () => {
+		const server = standIn(() => true);
+		const port = await server.listen(0);
+		const pauses: number[] = [];
+		const conn = createMcpConnection(
+			{ id: "gw", url: `http://127.0.0.1:${port}/mcp` },
+			{
+				// The server is back by the second wait's end: two asks find the
+				// port refusing, the third is answered.
+				pause: async (ms) => {
+					pauses.push(ms);
+					if (pauses.length === 2) await server.listen(port);
+				},
+			},
+		);
+		try {
+			await conn.connect();
+			await server.stop();
+			const result = await conn.callTool("notes_post", {});
+			expect(result).toMatchObject({
+				isError: false,
+				content: [{ type: "text", text: "done" }],
+			});
+			expect(pauses).toHaveLength(2);
+			expect(server.seen.calls, "calls that reached the server").toBe(1);
+		} finally {
+			await conn.close();
+			await server.stop();
+		}
+	});
+
+	it("says a refused connection in words, asked the most it may be", async () => {
+		const server = standIn(() => true);
+		const port = await server.listen(0);
+		const conn = createMcpConnection(
+			{ id: "gw", url: `http://127.0.0.1:${port}/mcp` },
+			{ pause: async () => {} },
+		);
+		try {
+			await conn.connect();
+			await server.stop();
+			const result = await conn.callTool("notes_post", {});
+			expect(textOf(result)).toContain(
+				"This machine could not reach notes_post's server: the connection was refused (ECONNREFUSED), each of the 4 times it was asked.",
+			);
+			expect(server.seen.calls, "calls that reached the server").toBe(0);
+		} finally {
+			await conn.close();
+		}
+	});
+
+	it("sends a write its server hung up on once, and a read again", async () => {
+		let hangUps = 1;
+		const server = standIn((response) => {
+			if (hangUps === 0) return true;
+			hangUps -= 1;
+			response.destroy();
+			return false;
+		});
+		const port = await server.listen(0);
+		const conn = createMcpConnection(
+			{ id: "gw", url: `http://127.0.0.1:${port}/mcp` },
+			{ pause: async () => {} },
+		);
+		try {
+			await conn.connect();
+			const written = await conn.callTool("notes_post", {});
+			expect(textOf(written)).toContain(
+				"notes_post may write, so it was asked once and not again",
+			);
+			expect(server.seen.calls, "times the write was sent").toBe(1);
+
+			hangUps = 1;
+			const read = await conn.callTool("notes_read", {}, { onlyReads: true });
+			expect(read).toMatchObject({ isError: false });
+			expect(server.seen.calls, "the write, the read and the read again").toBe(
+				3,
+			);
+		} finally {
+			await conn.close();
+			await server.stop();
+		}
 	});
 });
 
