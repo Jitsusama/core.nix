@@ -326,10 +326,10 @@ function reworded(asked, settled) {
         const id = identity(one);
         const word = wordOn(settled, one);
         const on = settled?.doneOn?.[id];
-        const kept = !word.gone ? settled?.notNow?.[id]
+        const given = !word.gone ? settled?.notNow?.[id]
             : on?.at === settled?.done?.[id] ? on : undefined;
-        const stands = (word.gone || word.putOff) && typeof kept?.said === "string"
-            && Word.steady(kept.said) !== Word.steady(said(one));
+        const stands = (word.gone || word.putOff) && typeof given?.said === "string"
+            && Word.steady(given.said) !== Word.steady(said(one));
         return stands ? (word.gone ? "done" : "notNow") : null;
     };
     return asked.map(one => ({ id: identity(one), how: held(one),
