@@ -73,7 +73,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "give", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -6897,12 +6897,12 @@ counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
 
-Where a worker machine's node from before this relays a sprout to
-a worker machine beside it, and gives that machine the quest the
-lane works to write on its own word, `asked` says `"gives": ID`
-beside its other keys: that quest's id. Only such a node gives so
-(The Worker Socket, a sprout's `quest`), so no other says the key.
-It is the
+Where a worker machine's node relays a sprout to a worker machine
+beside it, and gave that machine the quest the lane works to write
+on its own word, as the sprout asked (The Worker Socket, a sprout's
+`give`), `asked` says `"gives": ID` beside its other keys: that
+quest's id. A node from before a quest took one session says it
+too, of its asker's own quest, given unasked. It is the
 node's word and no asker's: nothing asked at either of a node's
 sockets sets it, and a node keeps none of one relayed to it. It is
 held to an `asked` otherwise kept, of a cell's ask and as a quest's
@@ -8018,9 +8018,9 @@ judge. A plain `"Start"` here whose command opens a new pi told the
 quest to load, `QUEST_WORKFLOW_AUTOLOAD_ID=ID` among the variables
 a harness's held spawn sets, is as much that quest's second
 session, and is refused in the same words before anything starts,
-with no line in the log. One the person asks himself is refused
-nothing and starts: the refusal's way is a sprout, which a cell
-takes and a hand at a launcher can't. A start that reopens a
+with no line in the log. One the person asks is refused nothing
+and starts: the refusal's way is a sprout, which a session takes
+and a hand at a launcher can't. A start that reopens a
 session, as a
 regrow's, a carry's arrival and one the node brings back are, opens
 no new pi and is refused nothing by this; nor is a sprout or a
@@ -8029,7 +8029,22 @@ as there, so an ask again is answered the session its first ask
 began. KNOWN WRONG: a start
 relayed here from another machine is not held to this by the node
 it lands on, and `mycelium fork` begins a second session on its
-source's quest. The session is told `Work them in
+source's quest. `give`, by which a worker's sprout asks that the
+machine its lane lands on be given the quest (The Worker Socket),
+is refused here, where no machine is given a quest on a sprout:
+`<here> gives no hypha on a sprout at its own socket, so nothing
+was started: ask again without `give`, and its session is told the
+hypha all the same`, which the log says whole after `a sprout is
+refused at the node's socket: `. It is a yes or a no, written only
+where it is a yes, and any other shape is no sprout. A node from
+before `give` refuses a sprout that says it, as any field it
+doesn't know, and begins nothing; `mycelium sprout --give`, which
+goes only beside `--quest`, then asks nothing more, since the same
+ask without the word starts a session where its quest isn't held,
+and ends ``the node here is older than --give, so nothing was
+started: `mycelium sprout -- WORDS`, with no --quest and no --give,
+starts a lane that makes a hypha of its own``, at a worker socket
+as at the node's own. The session is told `Work them in
 hypha ID: extend it now, with hypha extend ID, and make none. If that
 is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,

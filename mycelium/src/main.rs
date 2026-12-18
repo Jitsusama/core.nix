@@ -77,6 +77,8 @@ use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
+#[path = "main/sprout_gives.rs"]
+mod sprout_gives;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -10328,10 +10330,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
-/// as it does of one from before `--unattended`, whose word goes
-/// only where it is said ([`sprouting::below_before_unattended`]),
-/// and of one from before `--tolerate`
-/// ([`sprouting::below_before_tolerate`]).
+/// as it does of one from before `--give`, `--unattended` or
+/// `--tolerate`, each word going only where it is said
+/// ([`sprouting::below_before`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -10387,11 +10388,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     if before_quest(&ask, &answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
     }
-    if sprouting::below_before_unattended(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_unattended());
-    }
-    if sprouting::below_before_tolerate(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_tolerate());
+    if let Some(before) = sprouting::below_before(&ask, &answer) {
+        return quest_refused(&asked.output, before);
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(

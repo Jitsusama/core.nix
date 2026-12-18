@@ -31,6 +31,7 @@ mod cut_here;
 mod early;
 mod emptied;
 mod ends_with;
+mod gives;
 mod lanes;
 pub(super) mod maker;
 mod placed;
@@ -85,8 +86,9 @@ use within::{asks_none, folder_within};
 /// the machine that made this one is asked of it so too, strict and with no
 /// repository ([`maker`]). One that names a hypha a session this node
 /// holds extends, its asker's own among them, starts nothing
-/// ([`Shared::lane_extended`]). With the lane it says the fence it
-/// declared for the lane's start.
+/// ([`Shared::lane_extended`]). One that asks it has the machine its lane
+/// lands on given the hypha it names first, or starts nothing ([`gives`]).
+/// With the lane it says the fence it declared for the lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -117,7 +119,7 @@ pub(super) async fn sprout<S: Store>(
     let apart = told_apart(shared, &session.id, beside);
     let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
-    let start = Start {
+    let mut start = Start {
         work: Work {
             needs: needs.chain(asked.needs.iter().cloned()).collect(),
             prefers: Vec::new(),
@@ -159,6 +161,7 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
+    let gift = gives::gift(shared, &session, (asked, names.1), &mut start).await?;
     let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
@@ -175,7 +178,7 @@ pub(super) async fn sprout<S: Store>(
             Err(why)
         }
     };
-    began.map(|lane| (lane, fence))
+    gift.settled(shared, began).await.map(|lane| (lane, fence))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:

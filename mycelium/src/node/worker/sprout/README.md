@@ -38,6 +38,13 @@ What `../sprout.rs` keeps apart from itself for its length:
   session, which the node keeps beside the held sessions as it is
   asked; the sweep that ends them; and the end of a lane held here
   for the cell that sprouted it.
+- `gives.rs`: the hypha a sprout gives the worker machine beside
+  this one that its lane lands on, on this machine's own word,
+  where the sprout asks so: a ramus of the hypha its asker works
+  and no other, within a carry's bounds, said in the start so that
+  machine's end of the link keeps it, or nothing started; and what
+  becomes of the gift once the start is answered, taken back where
+  that end answers that nothing started.
 - `lanes.rs`: the lanes a cell sprouted, told to it from the book of
   starts, here and on a machine beside: those an end asked as their
   starter would take, less each that ended by what this node keeps
