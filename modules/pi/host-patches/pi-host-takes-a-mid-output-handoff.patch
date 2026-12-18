@@ -1,0 +1,208 @@
+pi takes a provider's handoff to another model after output began.
+
+pi sends each request for a model that has them with the provider's list
+of the models it may fall back to. Where the provider's classifier
+declines the asked model before any output, the next model answers on
+the same stream and pi takes it. Where it declines after output began,
+the provider closes the open block, sends a content block of type
+fallback and the next model carries on from the text so far. pi threw
+there: the turn ended in "Anthropic performed an unsupported mid-output
+model fallback" with nothing kept, though both attempts are billed. A
+session of 18 December 2026 was counted losing five replies so in
+eleven minutes. pi's own issue 9074 asks for the handoff to be kept, and
+no release up to 1.10.0 keeps it.
+
+The handoff is now taken as Anthropic documents it (Refusals and
+fallback: Streaming, and Continuing the conversation). The turn is kept.
+The declining model's text stays, since the serving model went on from
+it. Its thinking, redacted thinking and tool calls go at the marker,
+each to an empty text block in its place, so no content index a consumer
+was told of moves: Anthropic rejects a later request that echoes
+thinking from both sides of a boundary it isn't shown, and no model goes
+on from a dropped call, so it never runs and no result is owed it. The
+marker is kept as it came, on an empty text block of its own where it
+stood, and goes back from there in each later request that carries the
+fallback beta to the model the turn was asked of. A request without the
+beta, or to another model, leaves it out, which Anthropic accepts where
+no thinking stands before the boundary, and none is kept there. A turn
+handed on twice keeps both markers, and only what followed the last
+keeps its thinking. The model that served and its price are read from
+the marker's to.model, as message_start gives them for a handoff before
+output; the turn's own model stays the one asked.
+
+A screen that drew a call's row while it streamed takes the row away
+when the call leaves the message, so none waits on a result that never
+comes.
+
+Nothing else moves. A handoff before any output is taken as before, its
+marker unkept. A refusal (stop_reason refusal) is the error it was, and
+nothing is retried, reworded or sent again. The list of fallback models
+is pi's own. A marker that comes while a block is still open, or that
+names no model, is no shape the provider documents and fails with the
+old error.
+
+Two things it leaves. The declined attempt's tokens, which the provider
+bills too, aren't added to the turn's cost, which is the serving
+attempt's alone, as for a handoff before output. And a caller that
+rebuilds a message from the stream's events and never takes the final
+one, as pi-agent-core's proxy does, still holds the dropped blocks; pi's
+own sessions and a host's keep the final message.
+
+Apply to the host's private pi build and to a windowed session's;
+every other pi stays unchanged.
+
+--- a/packages/ai/src/api/anthropic-messages.ts
++++ b/packages/ai/src/api/anthropic-messages.ts
+@@ -24,6 +24,7 @@ import type {
+ 	AssistantMessage,
+ 	CacheRetention,
+ 	ImageContent,
++	JsonObject,
+ 	Message,
+ 	Model,
+ 	ProviderEnv,
+@@ -978,9 +979,38 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
+ 					calculateCost(usageModel, output.usage);
+ 				} else if (event.type === "content_block_start") {
+ 					if (event.content_block.type === "fallback") {
+-						if (output.content.length > 0) {
++						if (output.content.length === 0) continue;
++						// pi-host: a handoff after output began is taken as Anthropic documents it. The
++						// provider closes the open block before it marks the boundary, so one still open,
++						// or a marker naming no model, is no shape it documents and fails as it did.
++						const served = event.content_block.to?.model;
++						if (openBlocks.size > 0 || typeof served !== "string" || served.length === 0) {
+ 							throw new Error("Anthropic performed an unsupported mid-output model fallback");
+ 						}
++						// The declining model's thinking and tool calls go, each to an empty text block in
++						// its place so no index a consumer holds moves: its thinking echoed beside the
++						// serving model's gets every later request rejected, and no model goes on from
++						// its calls, so none may run. Its text stays; the serving model went on from it.
++						for (let index = 0; index < output.content.length; index++) {
++							if (output.content[index]!.type !== "text") output.content[index] = { type: "text", text: "" };
++						}
++						// The marker stands where it came, on an empty text block of its own, and is sent
++						// back from there. A consumer hears of the block as of any empty text.
++						output.content.push({
++							type: "text",
++							text: "",
++							anthropicFallback: event.content_block as unknown as JsonObject,
++						});
++						const contentIndex = output.content.length - 1;
++						stream.push({ type: "text_start", contentIndex, partial: output });
++						stream.push({ type: "text_end", contentIndex, content: "", partial: output });
++						// message_start named the model asked; the marker names the one that serves.
++						output.responseModel = served;
++						const servedCost = model.compat?.allowedFallbackModels?.find(
++							(fallback) => fallback.provider === model.provider && fallback.model === served,
++						)?.cost;
++						usageModel = servedCost ? { ...model, id: served, cost: servedCost } : model;
++						calculateCost(usageModel, output.usage);
+ 						continue;
+ 					}
+ 					if (event.content_block.type === "text") {
+@@ -1472,6 +1502,7 @@ function buildParams(
+ 		compat.allowEmptySignature,
+ 		effortMessages ? model.provider : undefined,
+ 		nativeToolChanges ? convertToolDefinitions : undefined,
++		shouldUseServerSideFallbackBeta(model),
+ 	);
+ 	const activeEffort = options?.effort ?? "high";
+ 	const betaFeatures = getBetaFeatures(model, context, options, {
+@@ -1624,6 +1655,8 @@ function convertMessages(
+ 	managedProvider?: string,
+ 	/** Converts tool definitions for native `tool_addition` blocks; undefined when tool changes are not native. */
+ 	convertToolDefinitions?: (tools: Tool[]) => BetaTool[],
++	/** pi-host: whether the request carries the fallback beta, so a kept `fallback` marker may be sent back. */
++	echoFallbacks = false,
+ ): ConvertedAnthropicMessages {
+ 	const params: MessageParam[] = [];
+ 	const assistantLevels = new Map<number, AnthropicEffort>();
+@@ -1701,6 +1734,13 @@ function convertMessages(
+ 
+ 			for (const block of msg.content) {
+ 				if (block.type === "text") {
++					// pi-host: a handoff's marker goes back as it came, where it came. Left out, for a
++					// request without the beta, it is no loss: Anthropic rejects a turn only where
++					// thinking stands on both sides of an unmarked boundary, and none is kept before one.
++					if (block.anthropicFallback !== undefined) {
++						if (echoFallbacks) blocks.push(block.anthropicFallback as unknown as ContentBlockParam);
++						continue;
++					}
+ 					if (block.text.trim().length === 0) continue;
+ 					blocks.push({
+ 						type: "text",
+@@ -1750,7 +1790,8 @@ function convertMessages(
+ 					});
+ 				}
+ 			}
+-			if (blocks.length === 0) continue;
++			// pi-host: a turn of markers alone says nothing, as an empty one.
++			if (blocks.every((block) => block.type === "fallback")) continue;
+ 			flushPendingSystemMessages();
+ 			const messageIndex = params.length;
+ 			params.push({
+--- a/packages/ai/src/types.ts
++++ b/packages/ai/src/types.ts
+@@ -431,6 +431,12 @@ export interface TextContent {
+ 	type: "text";
+ 	text: string;
+ 	textSignature?: string; // e.g., for OpenAI responses, message metadata (legacy id string or TextSignatureV1 JSON)
++	/**
++	 * pi-host: Anthropic's `fallback` block as it came, on an empty text block standing where one
++	 * model's output gave way to the next after output began. It is sent back from there to the
++	 * model the turn was asked of, and to no other.
++	 */
++	anthropicFallback?: JsonObject;
+ }
+ 
+ export interface ThinkingContent {
+--- a/packages/coding-agent/src/modes/interactive/interactive-mode.ts
++++ b/packages/coding-agent/src/modes/interactive/interactive-mode.ts
+@@ -528,6 +528,9 @@ export class InteractiveMode {
+ 
+ 	// Tool execution tracking: toolCallId -> component
+ 	private pendingTools = new Map<string, ToolExecutionComponent>();
++	// pi-host: the calls the message now streaming put on the screen, so one a provider's handoff
++	// drops from it leaves the screen with it, and no other message's call is touched.
++	private streamedToolCalls = new Set<string>();
+ 
+ 	// Tool output expansion state
+ 	private toolOutputExpanded = false;
+@@ -3640,6 +3643,7 @@ export class InteractiveMode {
+ 						this.getMarkdownTransformers(),
+ 					);
+ 					this.streamingMessage = event.message;
++					this.streamedToolCalls.clear();
+ 					this.chatContainer.addChild(this.streamingComponent);
+ 					this.streamingComponent.updateContent(this.streamingMessage, true);
+ 					this.ui.requestRender();
+@@ -3651,8 +3655,11 @@ export class InteractiveMode {
+ 					this.streamingMessage = event.message;
+ 					this.streamingComponent.updateContent(this.streamingMessage, true);
+ 
++					const stillCalled = new Set<string>();
+ 					for (const content of this.streamingMessage.content) {
+ 						if (content.type === "toolCall") {
++							stillCalled.add(content.id);
++							this.streamedToolCalls.add(content.id);
+ 							if (!this.pendingTools.has(content.id)) {
+ 								const component = new ToolExecutionComponent(
+ 									content.name,
+@@ -3678,6 +3685,16 @@ export class InteractiveMode {
+ 							}
+ 						}
+ 					}
++					// pi-host: a call the message streamed and no longer holds was dropped by a handoff
++					// to another model and never runs, so its row goes rather than wait for a result.
++					for (const id of this.streamedToolCalls) {
++						if (stillCalled.has(id)) continue;
++						this.streamedToolCalls.delete(id);
++						const dropped = this.pendingTools.get(id);
++						if (dropped === undefined) continue;
++						this.chatContainer.removeChild(dropped);
++						this.pendingTools.delete(id);
++					}
+ 					this.ui.requestRender();
+ 				}
+ 				break;

@@ -109,6 +109,19 @@ in
         ${tests}/pi-hosted-keyed-late-imports.mjs ${windowedPi}/lib/node_modules/pi-monorepo
       touch $out
     '';
+
+  # A windowed pi takes a provider's handoff to another model after output
+  # began as a host's does: the host's patch, which the windowed build
+  # takes as it stands, holds over the windowed patches too. The host's
+  # own test of it, run on the windowed build.
+  pi-windowed-takes-a-mid-output-handoff =
+    pkgs.runCommandLocal "pi-windowed-takes-a-mid-output-handoff" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+          ${../tests/pi-hosted-takes-a-mid-output-handoff.mjs} \
+          ${windowedPi}/lib/node_modules/pi-monorepo
+        touch $out
+      '';
 }
 // onLinux {
   # A session's pi takes what the harness's build made ahead for its
