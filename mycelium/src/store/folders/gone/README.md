@@ -9,5 +9,5 @@ What `../gone.rs` keeps apart from itself:
   the file holds; the file is written whole while it is under a page,
   where over half of it would say nothing any more, and where it
   doesn't end as written. Its writers take turns by a lock on the
-  file, and its reader keeps each session whole before a cut.
+  file, and its reader keeps each session whole before a tear.
 - `tests/`: its cases, whose own note says each file.

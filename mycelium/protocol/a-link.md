@@ -7326,13 +7326,17 @@ Three seams shape a link:
   it is under 4096 bytes, where over half of it would be of
   sessions past their week or said again later, and where it
   doesn't end as it was written. A write at the file's end is no
-  rename, so a reader may find the file cut short: in the instant
-  of a write, and after a writer that died in one until that
+  rename, so a reader may find the file torn: cut short, in the
+  instant of a write and after a writer that died in one, or as
+  long as it was to be and ending in bytes that are no words,
+  after a machine that reset in one. It stays so until that
   machine's next session is let go, which writes the file whole.
-  Each session laid in place begins a line of its own, so the cut
-  is in the last line. The node's own readers take each session
-  whole before the cut, and a harness takes a file that doesn't
-  parse as saying none. The writers of one file, the node and a
+  Each session laid in place begins a line of its own, so the
+  tear is in the last line. The node's own readers take each
+  session whole before the first fault in the object's words,
+  whatever the fault, and none of a file that opens no object; a
+  harness takes a file that doesn't parse as saying none. The
+  writers of one file, the node and a
   link that runs apart from it, take turns by a lock on the file
   (`flock`), and one that waited opens the file again where a whole
   write took its name. A harness reads it
@@ -7343,7 +7347,7 @@ Three seams shape a link:
   its group to read (mode 0640), by the node and by a link that
   runs apart from it alike: the same words at the copy's end where
   the copy is as long as the claims' file was, and the file whole
-  where it isn't, so a copy ends cut short only where the claims'
+  where it isn't, so a copy ends torn only where the claims'
   file does. Where the claims are the node's
   account's alone, as on a worker machine, a session reads them from
   that folder. Whoever makes the machine makes the folder and the

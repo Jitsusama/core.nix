@@ -22,9 +22,9 @@
 //! A session let go is laid at the end of its machine's file, and
 //! the file is written whole only now and then ([`written`]): so a
 //! file may say a session twice, hold one past its week, and be
-//! found cut short, and its reader there takes the later word, passes
+//! found torn, and its reader there takes the later word, passes
 //! over what is past its week and keeps each session whole before a
-//! cut.
+//! tear.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -66,12 +66,13 @@ impl Folders {
     /// Each session kept among those gone and let go in the last
     /// [`GONE_KEPT`], with the time its file keeps of that, by the file
     /// of each machine that ran one, in the order of the files' names.
-    /// A file that can't be read, or whose entries aren't as
-    /// [`Self::keep_gone`] writes them, says none, and one cut short
-    /// says each session whole before the cut; a presence in one
-    /// that can't be read is answered as null, and costs its file no
-    /// other session. Each file is opened only where it moved since
-    /// it was last read ([`Kept`]).
+    /// A file that can't be read, or that opens no object, says none;
+    /// one cut short, ending in no words or holding an entry that
+    /// isn't as [`Self::keep_gone`] writes them says each session
+    /// whole before that; a presence in one that can't be read is
+    /// answered as null, and costs its file no other session. Each
+    /// file is opened only where it moved since it was last read
+    /// ([`Kept`]).
     pub(super) fn let_go(&self) -> Vec<LetGo> {
         let since = now() - GONE_KEPT;
         let mut gone = Vec::new();

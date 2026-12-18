@@ -22,12 +22,16 @@
 //! taken together, under twice their own words, a short file's page
 //! aside.
 //!
-//! A write in place is no rename, so a file may be found cut short:
-//! by a reader in the instant of the write, and by every reader after
-//! a writer that died in it. Each session laid in place begins a line
-//! of its own, so the cut is in the last line. The readers here take
-//! each session whole before the cut ([`said`]), and the next session
-//! of that machine let go writes the file whole from them.
+//! A write in place is no rename, so a file may be found torn: cut
+//! short, by a reader in the instant of the write and by every
+//! reader after a writer that died in it, or as long as it was to
+//! be and ending in bytes that are no words, after a machine that
+//! reset in it. Each session laid in place begins a line of its own,
+//! so the tear is in the last line. The readers here take each
+//! session whole before the first fault of an object that opened
+//! ([`said`]), and the next session of that machine let go writes the
+//! file whole from them: a file that named a week of sessions is
+//! never written anew from none for its last line.
 //!
 //! A whole write takes the place of the file a write in place would
 //! add to, so the writers of one file take turns: each holds a lock
@@ -67,16 +71,18 @@ const TURNS: usize = 4;
 enum Ends {
     /// As one object, closed.
     Closed,
-    /// Short of its close, as a writer that died laying a session
-    /// leaves it.
-    CutShort,
-    /// In words that are no object of sessions.
+    /// In a fault, once an object opened: short of its close, as a
+    /// writer that died laying a session leaves it, or in words
+    /// that are none.
+    Torn,
+    /// In words that open no object.
     Otherwise,
 }
 
 /// Takes each entry of an object as it is read, so those read before
-/// the object's words run out are kept.
-struct Each<'a, T>(&'a mut BTreeMap<String, T>);
+/// a fault in the object's words are kept: none until an object
+/// opens.
+struct Each<'a, T>(&'a mut Option<BTreeMap<String, T>>);
 
 impl<'de, T: Deserialize<'de>> Visitor<'de> for Each<'_, T> {
     type Value = ();
@@ -86,31 +92,33 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for Each<'_, T> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut said: A) -> Result<(), A::Error> {
+        let kept = self.0.insert(BTreeMap::new());
         while let Some((session, one)) = said.next_entry::<String, T>()? {
-            self.0.insert(session, one);
+            kept.insert(session, one);
         }
         Ok(())
     }
 }
 
 /// The sessions `bytes` say, by their ids, the later word of one said
-/// twice, and how the words end. Of a file cut short they are each
-/// session whole before the cut; of one that is no object of
-/// sessions, none.
+/// twice, and how the words end. Of a file torn they are each session
+/// whole before the first fault, whatever the fault: words that run
+/// out, bytes that are no words, a session of another shape. Of one
+/// that opens no object, none.
 fn read<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> (BTreeMap<String, T>, Ends) {
-    let mut said = BTreeMap::new();
+    let mut said = None;
     let mut text = serde_json::Deserializer::from_slice(bytes);
     let read = serde::Deserializer::deserialize_map(&mut text, Each(&mut said));
-    match read.and_then(|()| text.end()) {
-        Ok(()) => (said, Ends::Closed),
-        Err(fault) if fault.is_eof() => (said, Ends::CutShort),
-        Err(_) => (BTreeMap::new(), Ends::Otherwise),
+    match (read.and_then(|()| text.end()), said) {
+        (Ok(()), Some(said)) => (said, Ends::Closed),
+        (Err(_), Some(said)) => (said, Ends::Torn),
+        (_, None) => (BTreeMap::new(), Ends::Otherwise),
     }
 }
 
 /// The sessions a machine's file of `bytes` says that were let go
-/// after `since`: none where its words are no object of sessions, and
-/// each whole before the cut where it is cut short. One past its week
+/// after `since`: none where its words open no object, and each whole
+/// before the first fault where it is torn. One past its week
 /// as the file is read is not kept, so a file that holds such
 /// sessions until it is next written whole costs its reader no memory
 /// for them.
