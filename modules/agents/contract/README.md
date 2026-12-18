@@ -882,17 +882,31 @@ On a cell's page as the daemon makes it today:
     end. The cell's drawer says those kinds beside Spent Today too, in
     place of the watch's book of runs in words, which names the own
     turns of a session that is itself an agent as a run it started. A
-    day that holds its own and no runs is a far cell's, whose
-    runs are recorded on its own machine alone. The watch's book of
-    runs in words (`helpers`, which the cell's drawer says beside
-    Spent Today) still names those its brought logs do, and Its Runs
-    says them as a floor, each marked ("councils $1.86+"), its drawer
-    saying that these are the ones its brought logs name; where that
-    book says none of the cell it says "…", and why.
+    day that holds its own and no runs is a far cell's: the watch
+    reads runs from its own machine's table alone, so Its Runs says
+    "…", its runs being recorded on its own machine alone. Its book
+    of runs in words (`helpers`) names none of them either: what it
+    words of a far session is that session's own turns as an agent,
+    which Its Own counts, so the cell's drawer says no kind beside
+    Spent Today, as its page says none. A session carried to another
+    machine and gone on there keeps the watch's machine's name in its
+    books, so its runs are served and hold only those recorded on the
+    watch's machine: of a cell the node says runs elsewhere a served
+    figure is a floor, as TIDE01's is on heron ("$1.86+", each kind
+    marked, "councils $1.86+", in both drawers), its drawer saying
+    that the runs it started on the other machine are recorded there
+    alone.
   - A Turn says the watch's words, "$0.16", with a drawer that says it
     is its last answer at list price as the watch's ledger holds it,
-    and when it answered (`"… · {time}"`, `at`, `as` `moment`). Where
-    the watch says none, the cell's own harness may (A Turn, below).
+    and when it answered (`"… · {time}"`, `at`, `as` `moment`). The
+    ledger holds what the watch's last pass read, so the figure can be
+    a pass behind the cell's Last Turn, and more of a far cell, whose
+    log is brought: the time says how old it is. Where the watch says
+    none, the cell's own harness may (A Turn, below).
+  - A figure the watch serves with no words at all says "…", its
+    reading saying no such figure of the cell: one under a cent it
+    says in empty words. A "+" the watch wrote is kept, a floor
+    whatever else it says of the figure.
   - A day that holds none of the three was written by a watch older
     than them: Its Own and A Turn say "…", the spend watch being older
     than the figure, and Its Runs says that watch's book of runs in
@@ -904,11 +918,17 @@ On a cell's page as the daemon makes it today:
     that does, the floor its own harness counts where its Today is
     that floor, which is its own calls alone, the cause its Today
     waits on, and else that the watch's reading says no such figure
-    of the cell. Its Runs says what the book of runs in words does
-    where that names the cell, "none" only of a cell a month's sum
-    counts as nothing, which is on the watch's own machine, and else
-    "…" with why the watch says none: a far cell's runs are in no
-    figure of the watch's, and its harness counts no run.
+    of the cell; "…" too beside a Today that is a floor of nothing,
+    which leaves out what an earlier id spent. Its Runs says what the
+    book of runs in words does where that names the cell. Beside a
+    Today of "none" it says "none" of a cell on the watch's own
+    machine, whose Today counts its runs (the book of today names
+    each session that spent a cent, so one it leaves out started no
+    run that ended today), still saying that a run going is in
+    neither; of a far cell, whose runs are in no figure of the
+    watch's, it says "…", its runs being recorded on its own machine
+    alone. Beside a floor of nothing it is that mark, and else "…"
+    with why the watch says none: its harness counts no run.
 - A cell is its address, and a session's id is not. Beside its book by
   session the watch keeps one by quest (`questsOver`: a quest's own
   spend over the four spans, whatever sessions spent it, by the quest's

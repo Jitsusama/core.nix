@@ -4014,7 +4014,7 @@
     "row": {
       "acts": [
         {
-          "copy": "councils $1.86+",
+          "copy": "$1.86+",
           "key": "verb:copy"
         },
         {
@@ -4027,7 +4027,7 @@
         "facts": [
           {
             "name": "Its Runs",
-            "said": "its runs are recorded on its own machine alone: these are the ones its brought logs name"
+            "said": "councils $1.86+ · it went on at another machine: the runs it started there are recorded there alone · a run still going is in neither its runs nor its Today until its agents end"
           }
         ],
         "title": "Its Runs"
@@ -4040,7 +4040,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "councils $1.86+"
+          "said": "$1.86+"
         }
       ]
     }
@@ -5017,7 +5017,7 @@
             "warn": false
           },
           "name": "Spent Today",
-          "said": "$7.88 · councils $1.86"
+          "said": "$7.88 · councils $1.86+"
         },
         {
           "figure": {

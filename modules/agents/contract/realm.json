@@ -207,6 +207,18 @@
           "floor": false,
           "said": "$6.02"
         },
+        "runs": {
+          "dollars": 1.86,
+          "estimated": false,
+          "said": "$1.86",
+          "kinds": {
+            "councils": {
+              "dollars": 1.86,
+              "estimated": false,
+              "said": "$1.86"
+            }
+          }
+        },
         "turn": {
           "at": "2026-12-14T11:45:00Z",
           "list": 0.1637,

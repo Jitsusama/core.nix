@@ -319,25 +319,27 @@ impl<'a> Page<'_, 'a> {
     /// What the cell's last answer cost, and when the watch says it
     /// answered: the watch's figure where its ledger holds one, which
     /// then alone speaks, else what its own harness says of it
-    /// (`own_cost.rs`), after why the watch says none. No amount on a
-    /// shared screen, and the mark where neither says one, with the
-    /// watch's cause and then its harness's: it has counted no answer
-    /// yet, or is older than the figure.
+    /// (`own_cost.rs`), after why the watch says none. The mark where
+    /// neither says one, with the watch's cause and then its
+    /// harness's: it has counted no answer yet, or is older than the
+    /// figure. Nothing at all on a shared screen, an amount or why
+    /// there is none, as each figure beside it.
     fn turn(&self) -> (Says, Option<i64>) {
         let inputs = self.realm.inputs;
+        if inputs.sharing {
+            return (Says::Unsaid, None);
+        }
         let word = |key: &str| self.words().spend.word(key).to_owned();
         let cause = match day_figures::turn(inputs.spend.as_ref(), self.session().id()) {
-            Figure::Said(amount) => {
-                let at = amount.at.filter(|_| !inputs.sharing);
+            Ok(amount) => {
+                let at = amount.at;
                 return (self.served(amount), at);
             }
-            Figure::Waits(cause) => word(cause),
-            Figure::Unnamed => self.unspent(),
+            Err(cause) => word(cause),
         };
         let with = |key: &str| Spoken::dotted(&[cause.clone(), word(key)]);
         let usage = &self.presence()["usage"];
         let says = match own_cost::last(usage) {
-            Some(_) if inputs.sharing => Says::Unsaid,
             Some(cost) => Says::Noted(Self::about(cost, false), with("turnOwn")),
             None if own_cost::counts(usage) => Says::Waits(with("turnNone")),
             None if usage.is_object() => Says::Waits(with("harnessOlder")),
@@ -901,28 +903,42 @@ impl<'a> Page<'_, 'a> {
             Figure::Said(amount) => self.served(amount),
             Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
             // What is known of its Today is known of its own: none of
-            // a day under a cent, its harness's floor, which counts
-            // its own calls alone, or the cause its Today waits on.
+            // a day under a cent, the mark of a floor of nothing, its
+            // harness's floor, which counts its own calls alone, or
+            // the cause its Today waits on. An amount its Today says
+            // is no figure of its own: its runs are in it.
             Figure::Unnamed => match &today {
                 Says::Noted(said, cause) => Says::Noted(said.clone(), cause.clone()),
                 Says::Waits(cause) => Says::Waits(cause.clone()),
                 Says::Words(said) if said.is_empty() => Says::words(""),
+                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
                 _ => unseen(self.unspent()),
             },
         };
-        let runs = match day_figures::runs(inputs.spend.as_ref(), id, began) {
+        // The watch runs on this machine and reads its run table alone.
+        let far = !session.here();
+        let runs = match day_figures::runs(inputs.spend.as_ref(), id, began, far) {
             Figure::Said(amount) => self.served(amount),
             Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
-            // None only of a cell a month's sum counts as nothing,
-            // which is on the watch's own machine: a far cell's runs
-            // are in no figure of the watch's, a Today under a cent
-            // among them, and its harness counts no run.
-            Figure::Unnamed
-                if watch.is_some_and(|watch| cell_spend::nothing(watch, who, quiet)) =>
-            {
-                Says::words("")
-            }
-            Figure::Unnamed => unseen(self.unspent()),
+            // The book of today names each session that spent a cent,
+            // so one it leaves out whose Today is whole and under a
+            // cent started no run that ended today, where the watch
+            // counts its runs at all: on its own machine. A far
+            // cell's are in no figure of the watch's, a Today under a
+            // cent among them, and its harness counts no run. A floor
+            // of nothing leaves out what an earlier id's runs cost.
+            Figure::Unnamed => match &today {
+                Says::Words(said) if said.is_empty() && !far => {
+                    let notes = vec![day_figures::GOING];
+                    self.served(Amount {
+                        notes,
+                        ..Amount::default()
+                    })
+                }
+                Says::Words(said) if said.is_empty() => why(day_figures::ELSEWHERE),
+                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
+                _ => unseen(self.unspent()),
+            },
         };
         // When the watch says its last answer came is said after what
         // the figure is, in its drawer.

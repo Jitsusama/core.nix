@@ -870,7 +870,7 @@
         "watchOlder": "the spend watch is older than this figure",
         "ownFloor": "the spend watch is reading its log again and hasn't reached its end: what it has read so far",
         "runsElsewhere": "its runs are recorded on its own machine alone",
-        "runsBrought": "its runs are recorded on its own machine alone: these are the ones its brought logs name",
+        "runsCarried": "it went on at another machine: the runs it started there are recorded there alone",
         "runsGoing": "a run still going is in neither its runs nor its Today until its agents end",
         "turnUnheld": "the spend watch's ledger holds no turn of it",
         "turnKept": "its last answer at list price, as the spend watch's ledger holds it",

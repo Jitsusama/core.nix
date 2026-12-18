@@ -994,7 +994,13 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // What went on its councils and fleets is a part of what it
         // spent, so it shares that line rather than taking its own
         // (VKCF3Z, 2026-11-13).
-        joined(&[&spent, &helpers(collection, id, runs_short)], DOT)
+        joined(
+            &[
+                &spent,
+                &helpers(collection, id, runs_short, !session.here()),
+            ],
+            DOT,
+        )
     };
     let budget = if known.sharing {
         String::new()
@@ -1076,9 +1082,11 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 /// after an earlier one held its address (`cell_spend.rs`). Where the
 /// watch serves its runs as figures these are their kinds, as its
 /// page's Its Runs says them (`day_figures.rs`), so the two never say
-/// different things of one reading.
-pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool) -> String {
-    if let Some(kinds) = crate::day_figures::kinds(collection, id, short) {
+/// different things of one reading: floors too where `carried`, the
+/// cell running on another machine than the watch's, and none of a
+/// far cell the watch serves no runs of.
+pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool, carried: bool) -> String {
+    if let Some(kinds) = crate::day_figures::kinds(collection, id, short || carried) {
         return kinds.join(DOT);
     }
     let said: Vec<String> = collection

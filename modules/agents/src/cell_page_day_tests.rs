@@ -34,7 +34,10 @@ pub(super) fn day() -> Value {
     })
 }
 
-/// A day of a session that spent under a cent and started no run.
+/// A day whose own and whose runs are each under a cent, as the watch
+/// writes either: it names a session that spent a cent today, so it
+/// writes one of them so beside the other's amount, and the two are
+/// together here only to say both in one page.
 pub(super) fn idle() -> Value {
     json!({
         "own": {"dollars": 0.0, "estimated": false, "floor": false, "said": ""},
@@ -47,6 +50,13 @@ pub(super) fn idle() -> Value {
 fn near(day: Value) -> Inputs {
     contract::inputs_but(|realm| realm["spend"]["sessionsToday"]["s-lamp01"] = day)
 }
+
+/// What a far cell's runs wait on.
+const ELSEWHERE: &str = "its runs are recorded on its own machine alone";
+
+/// Why the runs served of a cell on another machine are a floor.
+const CARRIED: &str = "it went on at another machine: the runs it started there are recorded \
+                       there alone";
 
 /// The three rows on `cell`'s page: Its Own, Its Runs and A Turn.
 fn three(inputs: &Inputs, cell: &str) -> [Value; 3] {
@@ -131,50 +141,37 @@ fn a_figure_the_watch_leaves_out_says_the_mark_and_its_true_cause() {
     let silent = |realm: &mut Value| {
         realm["session"]["s-tide01"]["presence"]["usage"] = Value::Null;
     };
+    // The watch reads runs from its own machine's table alone, so its
+    // book of runs in words names none a far session started: what it
+    // words of one is its own turns as a swarm's agent, which its own
+    // counts. Its Runs said those as a floor of runs it never started.
     let far = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsToday"]["s-tide01"]["runs"] = Value::Null;
         realm["spend"]["sessionsToday"]["s-tide01"]["turn"] = Value::Null;
-        realm["spend"]["helpers"] = json!({});
+        realm["spend"]["helpers"]["s-tide01"] = json!([{"on": "swarms", "spent": "$6.02"}]);
         silent(realm);
     });
     assert_eq!(
         said(&far, "TIDE01"),
         [
             (json!("$6.02"), Value::Null),
-            (
-                mark.clone(),
-                json!("its runs are recorded on its own machine alone")
-            ),
+            (mark.clone(), json!(ELSEWHERE)),
             (
                 mark.clone(),
                 json!("the spend watch's ledger holds no turn of it")
             ),
         ],
-        "a day with its own and no runs is a far cell's, and one with no turn is of a \
-         ledger that holds none, where its harness says no usage either"
+        "a day with its own and no runs is a far cell's, whatever the book of runs in \
+         words says of its session, and one with no turn is of a ledger that holds \
+         none, where its harness says no usage either"
     );
-    // No figure in hand is hidden behind the mark: the watch's book
-    // of runs in words still names what its brought logs do, which
-    // its drawer says beside Spent Today.
-    let row = page(&contract::inputs(), "TIDE01")("spend:runs");
     assert_eq!(
-        (
-            &row["side"],
-            &row["acts"][0],
-            &row["drawer"]["facts"][0]["said"]
-        ),
-        (
-            &json!([{"said": "councils $1.86+"}]),
-            &json!({"key": "verb:copy", "copy": "councils $1.86+"}),
-            &json!(
-                "its runs are recorded on its own machine alone: these are the ones its \
-                 brought logs name"
-            ),
-        ),
-        "a far cell's runs its brought logs name are a floor, which says what it is"
+        fact(&far, "TIDE01", "Spent Today"),
+        Some("$7.88".to_owned()),
+        "and its drawer names no kind of run beside Spent Today, as its page names none"
     );
     let older = contract::inputs_but(|realm| {
-        realm["spend"]["sessionsToday"]["s-tide01"]["own"] = Value::Null;
-        realm["spend"]["sessionsToday"]["s-tide01"]["turn"] = Value::Null;
+        realm["spend"]["sessionsToday"]["s-tide01"] = json!({"rebuilt": "$1.20"});
         silent(realm);
     });
     let aged = (
@@ -192,7 +189,7 @@ fn a_figure_the_watch_leaves_out_says_the_mark_and_its_true_cause() {
          its own and its turn wait on it, and its runs are said as that watch words them"
     );
     let bookless = contract::inputs_but(|realm| {
-        realm["spend"]["sessionsToday"]["s-tide01"]["own"] = Value::Null;
+        realm["spend"]["sessionsToday"]["s-tide01"] = json!({"rebuilt": "$1.20"});
         realm["spend"]["helpers"] = Value::Null;
     });
     assert_eq!(
@@ -217,6 +214,75 @@ fn a_figure_the_watch_leaves_out_says_the_mark_and_its_true_cause() {
     for inputs in [&far, &older, &bookless, &counted] {
         contract::page_caused(inputs, "cell/TIDE01");
     }
+    // A cause the collection gives is of the collection, which a
+    // shared screen says nothing of: A Turn opened why it said none.
+    for mut inputs in [far, older, counted] {
+        inputs.sharing = true;
+        assert_eq!(
+            three(&inputs, "TIDE01").map(|row| {
+                (
+                    row["side"].clone(),
+                    row["acts"].clone(),
+                    row.get("drawer").cloned(),
+                )
+            }),
+            [(); 3].map(|()| (json!([]), json!([]), None)),
+            "while the screen is shared a figure left out says no amount, no mark and \
+             no cause, as one served says no amount"
+        );
+    }
+}
+
+// The book of today names each session that spent a cent today, so
+// one it leaves out that the spans name spent under a cent: Its Runs
+// said the mark of a cell whose runs the watch counts, and none is
+// said of no cell whose runs it doesn't.
+#[test]
+fn a_cell_the_spans_name_that_spent_under_a_cent_today_says_none_only_of_runs_it_counts() {
+    let quiet = |key: &'static str| {
+        move |realm: &mut Value| {
+            realm["spend"]["sessionsOver"][key] = json!({
+                "hour": {"dollars": 0.0, "estimated": false, "said": ""},
+                "today": {"dollars": 0.0, "estimated": false, "said": ""},
+                "week": {"dollars": 3.0, "estimated": false, "said": "$3.00"},
+                "month": {"dollars": 3.0, "estimated": false, "said": "$3.00"},
+            });
+            realm["spend"]["sessions"][key] = Value::Null;
+            realm["spend"]["sessionsToday"][key] = Value::Null;
+            realm["spend"]["helpers"][key] = Value::Null;
+        }
+    };
+    let near = contract::inputs_but(quiet("s-lamp01"));
+    assert_eq!(
+        said(&near, "LAMP01")[..2],
+        [(json!("none"), Value::Null), (json!("none"), json!(GOING))],
+        "on the watch's own machine its Today counts its runs, so both are none, its \
+         runs still saying what none leaves out"
+    );
+    let far = contract::inputs_but(quiet("s-tide01"));
+    assert_eq!(
+        said(&far, "TIDE01")[..2],
+        [
+            (json!("none"), Value::Null),
+            (json!("\u{2026}"), json!(ELSEWHERE))
+        ],
+        "a far cell's own is none with its Today, and its runs, which no figure of the \
+         watch's counts, are the mark"
+    );
+    let resumed = contract::inputs_but(|realm| {
+        quiet("s-lamp01")(realm);
+        let id = contract::resumed(realm, "s-lamp01", contract::now_ms() - 30 * 60 * 1000);
+        realm["spend"]["sessionsToday"][&id] = Value::Null;
+    });
+    assert_eq!(
+        said(&resumed, "LAMP01")[..2],
+        [(); 2].map(|()| (json!("\u{2026}"), json!(EARLIER))),
+        "and an id begun today after an earlier one says none of neither: each is a \
+         floor of nothing, short of what the earlier id spent"
+    );
+    for (inputs, cell) in [(&near, "LAMP01"), (&far, "TIDE01"), (&resumed, "LAMP01")] {
+        contract::page_caused(inputs, &format!("cell/{cell}"));
+    }
 }
 
 // A floor where a part is known: a log the watch forgot and hasn't
@@ -240,8 +306,9 @@ fn a_log_read_short_and_an_id_begun_today_say_floors_with_why() {
         "a log read short of its end is a floor, marked once, and the mark where what \
          was read is under a cent: never none"
     );
+    let begun = contract::now_ms() - 30 * 60 * 1000;
     let resumed = contract::inputs_but(|realm| {
-        let id = contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
+        let id = contract::resumed(realm, "s-tide01", begun);
         realm["spend"]["sessionsToday"][&id]["runs"] = day()["runs"].clone();
     });
     assert_eq!(
@@ -251,7 +318,8 @@ fn a_log_read_short_and_an_id_begun_today_say_floors_with_why() {
             (
                 json!("$1.86+"),
                 json!(format!(
-                    "fleets $1.20+ \u{b7} councils $0.66+ \u{b7} {EARLIER} \u{b7} {GOING}"
+                    "fleets $1.20+ \u{b7} councils $0.66+ \u{b7} {CARRIED} \u{b7} {EARLIER} \u{b7} \
+                     {GOING}"
                 ))
             ),
             (
@@ -266,6 +334,25 @@ fn a_log_read_short_and_an_id_begun_today_say_floors_with_why() {
          kind with them, and a turn is one answer, whole"
     );
     contract::page_caused(&resumed, "cell/TIDE01");
+    // A floor of nothing is no none: the earlier id may have spent.
+    let idle = contract::inputs_but(|realm| {
+        let id = contract::resumed(realm, "s-tide01", begun);
+        let day = &mut realm["spend"]["sessionsToday"][&id];
+        (day["own"], day["runs"]) = (idle()["own"].clone(), idle()["runs"].clone());
+    });
+    assert_eq!(
+        said(&idle, "TIDE01")[..2],
+        [
+            (json!("\u{2026}"), json!(EARLIER)),
+            (
+                json!("\u{2026}"),
+                json!(format!("{CARRIED} \u{b7} {EARLIER} \u{b7} {GOING}"))
+            ),
+        ],
+        "and where such an id's own or its runs are under a cent each is the mark, \
+         with why: never none"
+    );
+    contract::page_caused(&idle, "cell/TIDE01");
 }
 
 // Two places never say different things of one reading: a cell the
@@ -322,12 +409,18 @@ fn a_cells_drawer_says_the_kinds_of_run_its_page_does() {
         realm["spend"]["sessionsToday"]["s-lamp01"] = day;
         realm["spend"]["helpers"]["s-lamp01"] = json!([{"on": "swarms", "spent": "$4.50"}]);
     };
-    let agent = contract::inputs_but(|realm| todays(realm, idle()));
+    // As the watch writes a swarm's agent: its turns its own, and no
+    // run of its starting.
+    let mut swarmed = idle();
+    swarmed["own"] = json!({"dollars": 4.5, "estimated": false, "floor": false,
+        "said": "$4.50"});
+    let agent = contract::inputs_but(|realm| todays(realm, swarmed));
+    let [own, runs, _] = said(&agent, "LAMP01");
     assert_eq!(
-        (spent(&agent), said(&agent, "LAMP01")[1].0.clone()),
-        (Some("$4.50".to_owned()), json!("none")),
-        "an agent the book of runs words as a swarm of its own started no run, on its \
-         page and in its drawer alike"
+        (spent(&agent), own.0, runs.0),
+        (Some("$4.50".to_owned()), json!("$4.50"), json!("none")),
+        "an agent the book of runs words as a swarm of its own spent its Today as its \
+         own and started no run, on its page and in its drawer alike"
     );
     let started = contract::inputs_but(|realm| todays(realm, day()));
     assert_eq!(

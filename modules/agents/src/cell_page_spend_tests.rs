@@ -85,21 +85,14 @@ fn every(said: &Value) -> Vec<Value> {
 #[test]
 fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_cent() {
     let (none, unread) = (json!(["none"]), json!(["\u{2026}"]));
-    let read = [
-        "$7.88 today",
-        "$7.88",
-        "$212",
-        "$1,040",
-        "$6.02",
-        "councils $1.86+",
-    ];
+    let read = ["$7.88 today", "$7.88", "$212", "$1,040", "$6.02", "$1.86+"];
     assert_eq!(
         both(&contract::inputs()),
         (read.map(|said| json!([said])).to_vec(), every(&unread)),
-        "of a day spend-watch read a cell says its amounts, its own among them and, of \
-         a cell on another machine, the runs its brought logs name as a floor; one it \
-         says nothing of is unread, its month, its own and its runs too: its spans \
-         name only those that spent this month or in the last seven days"
+        "of a day spend-watch read a cell says its amounts, its own and its runs among \
+         them, a floor of a cell gone on at another machine; one it says nothing of \
+         is unread, its month, its own and its runs too: its spans name only those \
+         that spent this month or in the last seven days"
     );
     let spans = json!({"today": {"said": ""}, "week": {"said": ""}, "month": {"said": "$40"}});
     let under = contract::inputs_but(|realm| {
@@ -117,15 +110,14 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
     });
     assert_eq!(
         spend(&unnamed, "SKIF01")[4..],
-        [none.clone(), unread.clone()],
+        [none.clone(), none.clone()],
         "beside a Today of none its own is none whatever the book of today names, and \
-         its runs are unread: none is said only of runs the watch says"
+         so are its runs on the watch's own machine, where its Today counts them"
     );
     let older = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOver"] = json!({});
         realm["spend"]["helpers"] = Value::Null;
-        realm["spend"]["sessionsToday"]["s-tide01"]["own"] = Value::Null;
-        realm["spend"]["sessionsToday"]["s-tide01"]["turn"] = Value::Null;
+        realm["spend"]["sessionsToday"]["s-tide01"] = json!({"rebuilt": "$1.20"});
     });
     let days = [
         "$7.88 today",
@@ -318,7 +310,7 @@ fn a_cells_row_its_drawer_and_its_pages_today_say_one_amount_or_none_of_them_doe
     assert_eq!(
         ["TIDE01", "REEF02", "KELP01", "SKIF01"].map(|cell| amounts(&inputs, COSTLIEST, cell)),
         [
-            with("$7.88", "$7.88 \u{b7} councils $1.86"),
+            with("$7.88", "$7.88 \u{b7} councils $1.86+"),
             all("$12"),
             all("$3.00"),
             [None, None, None]
@@ -667,12 +659,13 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
         ],
         "no book of budgets read, and one that names none for the cell"
     );
-    let runless = contract::inputs_but(|realm| realm["spend"]["helpers"] = Value::Null);
+    let runless = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsToday"]["s-tide01"]["runs"] = Value::Null;
+    });
     assert_eq!(
         why(&runless, "TIDE01", "spend:runs"),
         said("its runs are recorded on its own machine alone"),
-        "a day that holds its own and no runs, as a far cell's does, with none its \
-         brought logs name"
+        "a day that holds its own and no runs, as a far cell's does"
     );
 
     let held = contract::inputs_but(|realm| {
