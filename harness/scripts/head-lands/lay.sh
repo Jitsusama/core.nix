@@ -192,21 +192,28 @@ WAITS
 # knows a pid for a waiter and not a number used again. The road
 # then says nothing of that end. A lay that can't write the file
 # waits all the same, and is told the end as any asker is.
+#
+# A waiter that ends with no end laid and the wait not run out, as
+# one killed under the lay does, is started again and said anew: a
+# lay that went on waiting with none was told its end by the road
+# as well as reading it.
 await() {
   local ended=$road/ended/$tag out came waits=$road/waits/$tag
   local until=$((EPOCHSECONDS + secs)) first='' word=''
-  bash -c "$WAITER" "head-lands-waits-$tag" "$ended" "$until" &
-  { mkdir -p "$road/waits" && echo "$!" > "$waits"; } 2> /dev/null || true
-  # However the waiter ended, the file below is what says the end.
-  wait "$!" || true
-  rm -f "$waits"
+  # However a waiter ended, the file below is what says the end.
   until [[ -s $ended ]]; do
     if [[ $EPOCHSECONDS -ge $until ]]; then
+      rm -f "$waits"
       echo "head-lands: $tag has no end laid after $secs s; it runs still, and this run again waits on"
       exit 3
     fi
-    sleep 5
+    bash -c "$WAITER" "head-lands-waits-$tag" "$ended" "$until" &
+    { mkdir -p "$road/waits" && echo "$!" > "$waits"; } 2> /dev/null || true
+    # The pause keeps a waiter that can't run from being started over
+    # and over with nothing between.
+    wait "$!" || sleep 2
   done
+  rm -f "$waits"
   echo "head-lands: $tag ended"
   plain < "$ended"
   out=$carried/$tag/out
