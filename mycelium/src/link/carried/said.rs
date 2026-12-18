@@ -50,6 +50,8 @@ pub enum Newer {
     Stops,
     /// An ask that a room's starts be stopped, resumed or listed.
     StartsOf,
+    /// Such an ask that names the machine whose starts they are.
+    StartsNamed,
     /// An ask for a session's entries.
     Entries,
     /// A run's input, a piece a line.
@@ -119,6 +121,7 @@ impl Carries {
             uses,
             stops,
             starts_of,
+            starts_named,
             entries,
             feeds,
             entries_as,
@@ -149,6 +152,7 @@ impl Carries {
             (Newer::Uses, *uses),
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
+            (Newer::StartsNamed, *starts_named),
             (Newer::Entries, *entries),
             (Newer::Feeds, *feeds),
             (Newer::EntriesAs, *entries_as),
@@ -232,6 +236,12 @@ impl Carries {
                 crate::link::stands::sessions_here::AN_OLDER_LINK_CARRIES_NO,
             ),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
+            // A link from before a machine was named reads no such
+            // line, so it is handed the ask that names none alone.
+            Carried::StartsOf(of) if of.machine.is_some() => (
+                Newer::StartsNamed,
+                crate::starts_of::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.

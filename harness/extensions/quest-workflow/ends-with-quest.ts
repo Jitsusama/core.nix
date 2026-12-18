@@ -54,6 +54,7 @@ import {
 	entriesEndOnOwnWords,
 	ownWordsAsk,
 } from "../../lib/internal/quest/sessions/necromass.ts";
+import { endsForGood } from "../../lib/internal/session/ended-for-good.ts";
 import {
 	askWake,
 	isParkAsk,
@@ -172,7 +173,17 @@ export function watchForQuestEnd(
 		// refused, starts the count again, rather than leaving the session
 		// open for good with nothing left to end it.
 		tick = () => undefined;
+		// What it leaves on the machine goes only with an end for good,
+		// which a close that fails is not (sessions/lane-ends.ts).
+		const back =
+			self === undefined
+				? () => undefined
+				: endsForGood(
+						self,
+						`its hypha ${state.questId ?? "unknown"} has ended (${state.questStatus ?? "ended"})`,
+					);
 		const again = (): void => {
+			back();
 			tick = endingCount(look, end);
 		};
 		try {

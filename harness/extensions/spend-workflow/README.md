@@ -76,7 +76,11 @@ cells a cell started in the last whole UTC day, by the hyphae the
 machine keeps and by its own record of tellings, and how many of them
 came after their maker was told its work had outgrown one cell
 (`scripts/splits-on-sign.ts`, which prints the same for any day with
-`--day`).
+`--day`), and then that day's overlaps between cells: the hyphae whose
+sessions a harness told they share it and whether each said what it
+holds, who found each overlap a cell settled, and how long a telling
+stood before its cell said (`scripts/overlaps-day.ts`, with `--day`
+too; `extensions/mesh-workflow/notes/overlaps.md` says what it reads).
 
 ## What the Spend Delivered
 

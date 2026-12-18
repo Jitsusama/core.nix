@@ -35,8 +35,10 @@
  * A file in it that was never added goes only where it was made or
  * changed since the session began (older-files.ts): an older one is
  * left out of its patch, and the session is told how many stayed and
- * their names. A checkout holding nothing but such files goes with no
- * carry, and its session is told the same.
+ * their names. One that would go is read for a credential first
+ * (credential-files.ts), and stays the same way where it reads as
+ * one or can't be read. A checkout holding nothing but such files
+ * goes with no carry, and its session is told the same.
  *
  * A checkout the carry can't bring whole keeps the session where it
  * is, saying why, where before the session left without it. A folder
@@ -52,11 +54,13 @@ import { automatedText } from "../automated.ts";
 import { sandboxFor } from "../sandbox/sandbox.ts";
 import { shellHere } from "../shell/shell-here.ts";
 import { nameFor } from "./carry-away.ts";
+import { type Kept, keptSaid } from "./credential-files.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { fencedFor } from "./fenced-run.ts";
 import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 import { messageOf } from "./message.ts";
+import type { Went } from "./never-added.ts";
 import { type Older, olderSaid } from "./older-files.ts";
 import { fencedRead } from "./start-fenced.ts";
 import type { StartFolder, StartPlaces } from "./start-folder.ts";
@@ -81,6 +85,8 @@ export interface StartTaken extends StartPlaced {
 	readonly added: number;
 	/** Those never added that stay in it for their age; absent where none does. */
 	readonly older?: Older;
+	/** Those that would have gone and stay as read for a credential, or unread; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /** Why a checkout only a fenced read may read stays, where no fence is laid. */
@@ -108,14 +114,24 @@ async function readFenced(
 	place: { readonly session: string; readonly cwd: string },
 	folder: string,
 	began: StartPlaces["began"],
+	reads: boolean,
 ): Promise<
 	{ readonly read: StartFolder; readonly fenced?: FencedFor } | undefined
 > {
 	let fenced: FencedFor | undefined;
 	try {
 		const runs = await fence(place);
+		// A read for a credential is asked after a start: where none is
+		// said it is asked as unknown, and every file never added stays.
+		const since = began ?? (reads ? "unknown" : undefined);
 		fenced =
-			runs === undefined || began === undefined ? runs : { ...runs, began };
+			runs === undefined || since === undefined
+				? runs
+				: {
+						...runs,
+						began: since,
+						...(reads ? { reads: true as const } : {}),
+					};
 	} catch (error) {
 		return {
 			read: {
@@ -161,12 +177,24 @@ export async function startTakenBy(
 		return real === folder || real.startsWith(`${folder}/`);
 	};
 	if (taken.some(holds)) return undefined;
-	const stands = await startFolderRead(exec, cwd, places);
+	let went: readonly Went[] | undefined;
+	const stands = await startFolderRead(exec, cwd, {
+		...places,
+		went: (files) => {
+			went = files;
+		},
+	});
 	let read: StartFolder = stands;
 	let fenced: FencedFor | undefined;
 	if (stands.kind === "fenced") {
 		const place = { session, cwd: real };
-		const inside = await readFenced(fence, place, stands.folder, places.began);
+		const inside = await readFenced(
+			fence,
+			place,
+			stands.folder,
+			places.began,
+			places.reads !== undefined,
+		);
 		if (inside === undefined) return { folder: stands.folder, stays: NO_FENCE };
 		({ read, fenced } = inside);
 	}
@@ -174,20 +202,26 @@ export async function startTakenBy(
 	if (read.kind === "clean" && read.left !== undefined) {
 		return {
 			folder: read.left.folder,
-			stays: `It holds no commit of its own and no change to a file git tracks for a carry to take.${olderSaid(read.left)}`,
+			stays: `It holds no commit of its own and no change to a file git tracks for a carry to take.${olderSaid(read.left)}${keptSaid(read.left.kept)}`,
+			...(read.left.kept === undefined ? {} : { kept: read.left.kept }),
 		};
 	}
 	if (read.kind !== "brought") return undefined;
 	const place = join(places.trees, nameFor(read.folder, session));
-	const { folder, linked, added, older } = read;
+	const { folder, linked, added, older, kept } = read;
 	return {
 		folder,
 		place,
 		linked,
-		inside: [...read.inside, ...(older?.names ?? [])],
+		inside: [...read.inside, ...(older?.names ?? []), ...(kept?.names ?? [])],
 		added,
 		...(older === undefined ? {} : { older }),
+		...(kept === undefined ? {} : { kept }),
 		...(fenced === undefined ? {} : { fenced }),
+		...(fenced !== undefined || went === undefined ? {} : { went }),
+		...(fenced !== undefined || places.reads === undefined
+			? {}
+			: { read: true as const }),
 	};
 }
 
@@ -211,7 +245,7 @@ export function saidOfStart(
 	if ("stays" in start) {
 		return `${began}, and its carry took nothing of it: its branch, its commits no remote has and its changes stay on the machine it left, in that checkout as it is. ${start.stays}`;
 	}
-	return `${began}, so its carry takes it by its folder: its branch, its commits no remote has and its changes${addedSaid(start.added)} arrive as a tree of this session's own at ${codesShown(withinHome(start.place, home))}, where it starts. The checkout on the machine it left stays as it is${linkedSaid(start.linked)}.${olderSaid(start.older)}`;
+	return `${began}, so its carry takes it by its folder: its branch, its commits no remote has and its changes${addedSaid(start.added)} arrive as a tree of this session's own at ${codesShown(withinHome(start.place, home))}, where it starts. The checkout on the machine it left stays as it is${linkedSaid(start.linked)}.${olderSaid(start.older)}${keptSaid(start.kept)}`;
 }
 
 /**

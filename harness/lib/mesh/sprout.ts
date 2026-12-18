@@ -85,6 +85,14 @@ export interface Sprouting {
 	 */
 	readonly behind?: true;
 	/**
+	 * The models the person named in lines they typed to the session,
+	 * each with when (lib/internal/session/asked-models.ts): its word
+	 * alone, which the session started takes as their naming only
+	 * where its node says a person is behind its start. None is said
+	 * as no list at all.
+	 */
+	readonly personsModel?: readonly { model: string; at: number }[];
+	/**
 	 * The fence its session's commands must run in, where its asker
 	 * says one: only the strict one, for work that reads or runs what a
 	 * stranger wrote. It can only tighten what the node would declare,
@@ -351,8 +359,9 @@ function patienceFor(sprouting: Sprouting): number {
  * own, and the words after `--`, so no value a model writes that opens
  * with a dash starts an option. A
  * worker's session names no cell it comes from. The session's word
- * that the person is behind it goes as a flag alone, and never beside
- * the cell that asks, which mycelium refuses with it. The id its
+ * that the person is behind it goes as a flag alone, and the models
+ * they named to it as one list in JSON, neither beside the cell
+ * that asks, which mycelium refuses its word with. The id its
  * hypha is made under goes after the cell that asks, whose refusal
  * by a mycelium from before both starts nothing.
  */
@@ -360,6 +369,11 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
 		value?.trim() ? [`${flag}=${value.trim()}`] : [];
 	const asker = sprouting.worker ? [] : named("--asker", sprouting.asker);
+	// A name and a time and nothing beside, as a node reads each.
+	const models = sprouting.personsModel?.map(({ model, at }) => ({
+		model,
+		at,
+	}));
 	return [
 		"sprout",
 		"-o",
@@ -379,6 +393,9 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...named(MADE_AS_FLAG, sprouting.madeAs),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
+		...(models?.length && asker.length === 0
+			? [`--persons-model=${JSON.stringify(models)}`]
+			: []),
 		"--",
 		sprouting.words.trim(),
 	];

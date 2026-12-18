@@ -153,7 +153,7 @@ holds = "his Return answers it"
 
 [[act]]
 name = "sprout"
-says = "start new work from a link or words, in a folder or a World zone"
+says = "start new work from a link or words, in a folder or a place by name"
 through = "mycelium sprout, its folder or a zone by name"
 
 [act.cli.has]

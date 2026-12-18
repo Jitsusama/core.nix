@@ -119,7 +119,8 @@ pub(super) struct Running {
 /// process `client`: why it isn't asked, in one line ([`asking`]); or
 /// where it runs and then what it says as it goes, each as the node's
 /// own socket writes it, until it ends ([`hand_on_run`]). An asker
-/// that hangs up, or says anything more on `lines`, stops it.
+/// that hangs up, or says anything more on `lines`, stops it, and so
+/// does this node's stop, which its asker is told.
 pub(super) async fn run<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -130,8 +131,10 @@ pub(super) async fn run<S: Store>(
     match asking(shared, client, asked) {
         Ok((node, run, None)) => hand_on_run(&node, run, lines, writing).await,
         Ok((node, run, Some((maker, named)))) => {
-            let running = through::asked(&node, (&maker, &named), run).await;
-            run_asked::told(running, lines, writing).await;
+            let mut stops = node.hears_stop(&run);
+            let placing = Box::pin(through::asked(&node, (&maker, &named), run));
+            let running = stops.unless_stopped(placing).await;
+            run_asked::told(running, lines, writing, stops).await;
         }
         Err(why) => {
             // An asker that hung up already hears nothing either way.

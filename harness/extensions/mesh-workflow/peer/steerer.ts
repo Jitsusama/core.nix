@@ -452,7 +452,7 @@ export function createSteerer(m: MeshState) {
 				sessionKeyOf(at),
 				tell,
 				(words, to) => talkedInAnswer(one, words, at.isIdle?.() ?? true, to),
-				(want, raised) => askingsOf(m).of(want, raised),
+				askingsOf(m),
 			);
 		}
 		if (!(m.paths.looks && m.peer)) {
