@@ -23,10 +23,10 @@ import {
 	recordStructuralOp,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { gitToGiveBack } from "../../../lib/internal/quest/workspace/carried-git.ts";
 import {
 	carriedTo,
 	type GiveBackGit,
-	gitToGiveBack,
 	givenBack,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
@@ -63,7 +63,7 @@ import { recordBreakage } from "../record-watch.ts";
 import {
 	sessionsOnRecord as readSessionsFromQuest,
 	releaseTreesAtEnd,
-} from "../sessions/trees-at-end.ts";
+} from "../sessions/trees/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { sproutedLanesAtEnd } from "./lanes.ts";

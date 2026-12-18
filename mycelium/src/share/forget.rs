@@ -78,6 +78,14 @@ impl Ledger {
         self.files.insert(key, entry);
     }
 
+    /// Holds file `key` no longer, keeping the state it was held at
+    /// ([`Self::away`]).
+    pub(super) fn holds_no_longer(&mut self, key: &str) {
+        if let Some(entry) = self.files.remove(key) {
+            self.away.insert(key.to_owned(), entry.state());
+        }
+    }
+
     /// Enters that `machine`, the other end, holds file `key` deleted, at
     /// `theirs`, where this machine holds it deleted too or never held
     /// it, as settling leaves both. Answers the state to tell it back

@@ -33,6 +33,7 @@ import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
 import { nodeSocket, servedAt, tiesAmong } from "../../../lib/mesh/node.ts";
 import { wakeParked } from "../../../lib/mesh/parked.ts";
 import { questEnded } from "../../../lib/mesh/presence.ts";
+import { NEED_PUT } from "../../../lib/mesh/strain.ts";
 import { answeredBy } from "../../../lib/mesh/thread.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import {
@@ -250,7 +251,14 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 	};
 	// This peer's own overload, counted as it hears and put as a need
 	// by the same road, under the same stop.
-	m.strained = strainHearer(local, { dir: m.paths.mesh, stopStands });
+	m.strained = strainHearer(local, {
+		dir: m.paths.mesh,
+		stopStands,
+		log: {
+			entries: () => m.ctx?.sessionManager.getEntries() ?? [],
+			keep: (put) => m.pi.appendEntry(NEED_PUT, put),
+		},
+	});
 	m.needOn = async (message) => {
 		const at = local();
 		if (!at || stopStands()) return undefined;

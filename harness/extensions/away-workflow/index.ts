@@ -201,7 +201,7 @@ import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
-import { ASKED_AGAIN_ENTRY, tellWritten } from "./written-to.ts";
+import { askLog } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -247,10 +247,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		taken: readTaken,
 		save: (session, wants, taken) =>
 			writeKept(session, raisings.onto(wants), undefined, taken),
-		// Said in the log, to explain a launcher that stayed quiet for an ask.
-		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
-		// Said with their line, in the turn that answers it (written-to.ts).
-		written: (ask) => tellWritten(pi, latest, ask),
+		// Its log of a line written to an ask, and what it is told with one.
+		...askLog(pi, () => latest, raisings.unsaid),
 		// A question kept under a look, or said beside some (folded.ts).
 		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});

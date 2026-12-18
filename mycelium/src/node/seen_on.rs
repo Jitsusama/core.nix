@@ -111,7 +111,7 @@ fn pi_id<'a>(presence: &'a serde_json::Value, id: &'a str) -> &'a str {
 /// ended, though another sighting says it is.
 pub(super) fn sightings_of(
     sessions: impl IntoIterator<Item = impl Borrow<Session>>,
-    gone: &[store::Presence],
+    gone: &[store::LetGo],
     now: i64,
 ) -> kept::Sightings {
     let mut sightings = held(sessions, now, None);
@@ -126,7 +126,7 @@ pub(super) fn sightings_of(
 /// parked, since one that is isn't taken as ended.
 fn sightings_named(
     sessions: impl IntoIterator<Item = impl Borrow<Session>>,
-    gone: impl FnOnce() -> Vec<store::Presence>,
+    gone: impl FnOnce() -> Vec<store::LetGo>,
     now: i64,
     named: &Named<'_>,
 ) -> kept::Sightings {
@@ -178,14 +178,14 @@ fn held(
 
 /// Adds to `sightings` each session of `gone`, let go here, as ended
 /// on the machine that ran it, those `named` names alone where it is
-/// given.
-fn let_go(sightings: &mut kept::Sightings, gone: &[store::Presence], named: Option<&Named<'_>>) {
+/// given: by the id its pi names it by, which the store keeps beside
+/// its presence, so none is read for it.
+fn let_go(sightings: &mut kept::Sightings, gone: &[store::LetGo], named: Option<&Named<'_>>) {
     for one in gone {
-        let id = pi_id(&one.body, &one.session);
-        let of_session = named.is_none_or(|named| named.sessions.contains(id));
-        if let Some(machine) = one.elsewhere.as_ref().filter(|_| of_session) {
+        let id = one.pi_id();
+        if named.is_none_or(|named| named.sessions.contains(id)) {
             let ended_on = sightings.ended_on.entry(id.to_owned()).or_default();
-            ended_on.insert(machine.clone());
+            ended_on.insert(one.machine.clone());
         }
     }
 }
@@ -208,7 +208,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.shared_sessions();
         sightings_of(
             sessions,
-            &self.store.gone(),
+            &self.store.gone_when(),
             jiff::Timestamp::now().as_millisecond(),
         )
     }
@@ -229,7 +229,7 @@ impl<S: Store> Shared<S> {
         }
         let sessions = self.lock().state.shared_sessions();
         let now = jiff::Timestamp::now().as_millisecond();
-        sightings_named(sessions, || self.store.gone(), now, &named)
+        sightings_named(sessions, || self.store.gone_when(), now, &named)
     }
 
     /// Where each of `sessions` seen running, or parked, runs, by its
@@ -262,5 +262,46 @@ impl<S: Store> Shared<S> {
     pub(super) fn stand_here(&self) -> HashSet<String> {
         let named = |one: &store::Presence| pi_id(&one.body, &one.session).to_owned();
         self.standing().iter().map(named).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::store::{LetGo, Written};
+
+    // A carry keeps its session by the id its pi names it by, and the
+    // carries are judged at each word a session says: so a session
+    // let go is laid down by that id, which the store keeps beside
+    // what its presence says, and no presence is read for it.
+    #[test]
+    fn a_session_let_go_is_laid_down_by_its_pis_id_with_no_presence_read() {
+        let gone_as = |session: &str, said: serde_json::Value| LetGo {
+            session: session.to_owned(),
+            machine: "tern".to_owned(),
+            at: 0,
+            written: Written::of(&said),
+        };
+        let gone = [
+            gone_as("lane-1", json!({"session": "pi-1"})),
+            gone_as("lane-2", json!({"title": "none said"})),
+        ];
+        let before = Written::reads();
+        let sightings = sightings_of(Vec::<Session>::new(), &gone, 0);
+        assert_eq!(
+            Written::reads(),
+            before,
+            "no presence is read to lay them down"
+        );
+        let ended: BTreeSet<&str> = sightings.ended_on.keys().map(String::as_str).collect();
+        assert_eq!(
+            ended,
+            BTreeSet::from(["lane-2", "pi-1"]),
+            "each by its pi's id where its presence says one, else by its own"
+        );
     }
 }

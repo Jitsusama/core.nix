@@ -11,6 +11,10 @@
 //! comes to sense what another senses moves no cover. So each case
 //! here has a looser cell's ask answered and reads what a stricter
 //! cell's record tells.
+//!
+//! Two cases read the looser cell's record instead: what it is told
+//! once the maker shuts to the stricter cell a unit it holds, which
+//! is nothing where the unit moved nothing.
 
 use super::unread::{cell, line, made_by_wren};
 use super::*;
@@ -300,6 +304,108 @@ async fn the_maker_is_asked_again_as_a_stricter_cell_comes_to_sense_what_a_loose
         "wren is asked of it again at the strict cell's fence, from the count 0: {again}"
     );
     reading.abort();
+}
+
+/// A line of all [`CHANGE`] holds, a draft or not as `draft` says.
+fn whole(draft: &str) -> Value {
+    json!({"unit": CHANGE, "fields": {"draft": draft, "state": "open"}})
+}
+
+/// Has skiff ask wren of [`CHANGE`] at `fence`, and wren answer the
+/// ask with `lines`, shutting each of `shut`: the task that asks.
+async fn answered(
+    carried: &mut Carried,
+    fence: Kind,
+    lines: &[Value],
+    shut: &[&str],
+) -> JoinHandle<()> {
+    let task = asking(&carried.skiff, &[(CHANGE, fence)]);
+    let (ask, _) = asked(&mut carried.hears).await;
+    answer(&mut carried.answering, ask, lines, shut).await;
+    task
+}
+
+/// The count the one sense of the cell at `address` last moved at,
+/// with all it was told.
+fn stood(skiff: &Shared<Memory>, address: &str) -> Value {
+    let session = address.to_ascii_lowercase();
+    let records = skiff.sensing.tray.of(&session, address, 0, Proof::Alone);
+    assert_eq!(records.len(), 1, "{address} holds one sense: {records:?}");
+    json!({"seq": records[0]["seq"], "told": records[0]["told"]})
+}
+
+/// What the looser cell AAAAAA, which holds [`CHANGE`], stood as
+/// before a strict cell came to sense the change too, and what it
+/// stands as once wren has shut the change to that cell and then
+/// answered the looser one's ask of it again, the change a draft
+/// no more where it `moved` and as it was where not.
+async fn shut_to_a_stricter_cell(moved: bool) -> (Value, Value) {
+    let alone: [(&str, Kind, &[&str]); 2] = [
+        ("AAAAAA", Kind::Fence, &[CHANGE]),
+        ("BBBBBB", Kind::Strict, &[]),
+    ];
+    let both: [(&str, Kind, &[&str]); 2] = [alone[0], ("BBBBBB", Kind::Strict, &[CHANGE])];
+    let dir = tempfile::tempdir().expect("a folder");
+    let mut carried = carrying_wren(dir.path()).await;
+    sense(&carried.skiff, &alone);
+    let first = answered(&mut carried, Kind::Fence, &[whole("yes")], &[]).await;
+    told_of(&carried.skiff, "AAAAAA", CHANGE).await;
+    first.abort();
+    let held = stood(&carried.skiff, "AAAAAA");
+
+    sense(&carried.skiff, &both);
+    let shut = answered(&mut carried, Kind::Strict, &[], &[CHANGE]).await;
+    let shut = tokio::time::timeout(PATIENCE, shut).await;
+    let ended = shut.expect("the ask ends in time, its one unit shut");
+    ended.expect("and ends whole");
+    // The gathering then refuses the strict cell its sense, so the
+    // looser cell alone senses the change, and wren is asked of it
+    // at that cell's fence from the count 0.
+    sense(&carried.skiff, &alone);
+    let said = whole(if moved { "no" } else { "yes" });
+    let again = answered(&mut carried, Kind::Fence, &[said], &[]).await;
+    let (_, next) = asked(&mut carried.hears).await;
+    assert_eq!(
+        next["after"],
+        json!(1),
+        "wren's answer is taken, so it is asked next of what moves after it: {next}"
+    );
+    again.abort();
+    (held, stood(&carried.skiff, "AAAAAA"))
+}
+
+// A stricter cell that comes to sense a unit a looser one holds has
+// wren asked of it at the stricter fence, and wren may shut it
+// there. The tray let go of all it held of a unit so shut, so the
+// line wren next answered for the looser cell read as the unit's
+// first word: the cell that held it all along was told it again,
+// every field named as moved though none had, and a telling is a
+// turn its cell pays for.
+#[tokio::test(start_paused = true)]
+async fn a_cell_that_holds_a_unit_is_told_nothing_as_it_is_shut_to_a_stricter_one_unmoved() {
+    let (held, told) = shut_to_a_stricter_cell(false).await;
+    assert_eq!(
+        told, held,
+        "a cell that holds a change is told nothing of it, at no new count, where wren \
+         shut it to a stricter cell and it moved nothing"
+    );
+}
+
+// Where the unit did move meanwhile, the cell that holds it is told
+// that move as any other: the fields that moved and no more.
+#[tokio::test(start_paused = true)]
+async fn a_cell_that_holds_a_unit_shut_to_a_stricter_one_is_told_only_what_moved_of_it() {
+    let (held, told) = shut_to_a_stricter_cell(true).await;
+    assert_ne!(
+        told["seq"], held["seq"],
+        "a cell that holds a change is told once it moves: {told}"
+    );
+    assert_eq!(
+        told["told"][0]["changed"],
+        json!(["draft"]),
+        "wren having shut the change to a stricter cell meanwhile, the cell that holds \
+         it is told only the field that moved: {told}"
+    );
 }
 
 // What wren held back from a strict cell is no secret of this

@@ -188,11 +188,16 @@ that stands finished.
 
 Only some replies are read again:
 
+- one in a session pi runs in a terminal of its own. A hosted
+  conversation's replies are left as they are: its host's agent
+  does not go on to the second reply. On 18 December two asks in
+  one got none; each draft was shown after all, but the run
+  settled as one that said nothing, which kept on its person's
+  list an ask their line had answered;
 - one in a run that a line the person typed started or joined,
   since a run a peer or a finished job woke writes to nobody
-  waiting. A line typed in the session's terminal counts, and one
-  a client sends a hosted conversation, but not the first words a
-  host starts a conversation with. A typed line that starts no
+  waiting. A line typed in the session's terminal counts, but
+  not words a program wrote. A typed line that starts no
   run, as a command's, marks no later run: a run is the person's
   when it starts within ten seconds of their line;
 - one of 60 words or more, about four lines, since on a short

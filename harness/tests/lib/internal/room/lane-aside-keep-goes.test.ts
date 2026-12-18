@@ -33,10 +33,9 @@ import {
 	workKept,
 } from "../../../../lib/internal/room/lane-aside-work.ts";
 import { commit, folder, lies } from "../carry/support/machines.ts";
-import { keepOf, NAME, NOTE, NOW } from "./support/aside.ts";
+import { DAY, keepOf, NAME, NOTE, NOW } from "./support/aside.ts";
 import {
 	BY_WENT,
-	DAY,
 	folderWent,
 	iso,
 	keepsKept,
@@ -86,7 +85,7 @@ describe("a keep whose folder went", () => {
 			stayed: [],
 		});
 		expect(journal).toEqual([
-			`${at.record}: The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is past the 30 days it is kept for, counted from ${iso(went)}, ${BY_WENT}: this machine's sweep names it now, ${bytes} bytes, and takes it whole at a pass a day or more after this one, once this machine has run 24 hours with it named. Until then ${join(at.keep.at, KEEP_NOTE)} says how each repository in it comes back, and a copy of the keep made elsewhere stays. It holds its repositories' heads by their commits: ${heads.join(", ")}.`,
+			`${at.record}: The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is past the 30 days it is kept for, counted from ${iso(went)}, ${BY_WENT}: this machine's sweep names it now, ${bytes} bytes, and takes it whole at a pass a day or more after this one, once 24 passes of this machine's sweep, each an hour or more after the last, have found it named. Until then ${join(at.keep.at, KEEP_NOTE)} says how each repository in it comes back, and a copy of the keep made elsewhere stays. It holds its repositories' heads by their commits: ${heads.join(", ")}.`,
 		]);
 		expect(markOf(at.keep.at)).toEqual({
 			named: iso(went + KEPT_FOR_MS),
@@ -123,13 +122,13 @@ describe("a keep whose folder went", () => {
 			stayed: [],
 		});
 		expect(took.lines).toEqual([
-			`The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is taken whole now, ${bytes} bytes: it stood past the 30 days it is kept for, counted from ${iso(NOW)}, ${BY_WENT}, a pass of this machine's sweep named it on ${iso(named)}, and it lay there still a day or more after, through 24 hours of this machine's running. It held its repositories' heads by their commits: ${heads.join(", ")}. Nothing of it is kept.`,
+			`The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is taken whole now, ${bytes} bytes: it stood past the 30 days it is kept for, counted from ${iso(NOW)}, ${BY_WENT}, a pass of this machine's sweep named it on ${iso(named)}, and it lay there still a day or more after, through 24 passes of this machine's sweep an hour or more apart. It held its repositories' heads by their commits: ${heads.join(", ")}. Nothing of it is kept.`,
 		]);
 		expect(lies(at.keep.at)).toBe("gone");
 		expect(lies(join(at.kept, NAME))).toBe("gone");
 		expect(lies(at.kept)).toBe("there");
 		expect(keepsSaid(took.went, at.kept)).toBe(
-			`1 keeps of their git work stood in ${at.kept} (0 past the 30 days they are kept for named now, which a pass a day or more after this one takes; 0 named before, not yet through a day of this machine's running; 1 taken now, holding ${bytes} bytes: ${at.keep.at}, ${bytes} bytes, counted from ${iso(NOW)}, ${BY_WENT}, its repositories' heads by their commits: ${heads.join(", ")}; 0 past them that stay)`,
+			`1 keeps of their git work stood in ${at.kept} (0 past the 30 days they are kept for named now, which a pass a day or more after this one takes; 0 named before, not yet a day and 24 hourly passes ago; 1 taken now, holding ${bytes} bytes: ${at.keep.at}, ${bytes} bytes, counted from ${iso(NOW)}, ${BY_WENT}, its repositories' heads by their commits: ${heads.join(", ")}; 0 past them that stay)`,
 		);
 	});
 
@@ -291,14 +290,32 @@ describe("a keep left beside a fresher one", () => {
 
 		expect(before.went).toMatchObject({ stand: 2, named: [] });
 		expect(named.went.named).toMatchObject([
-			{ at: at.keep.at, from: iso(went), by: BY_WENT },
 			{
 				at: fresher.at,
 				from: iso(went),
 				by: `the later day the keep beside it at ${at.keep.at} goes by`,
 			},
+			{ at: at.keep.at, from: iso(went), by: BY_WENT },
 		]);
 	});
+
+	it.each(["fresher", "older"] as const)(
+		"is taken with the other at one pass, the one by whose day both go last, where the pass that took the folder told the %s one",
+		async (told) => {
+			const { at, fresher, went } = await twoKeeps(told);
+			const [first, last] =
+				told === "fresher"
+					? [at.keep.at, fresher.at]
+					: [fresher.at, at.keep.at];
+			await namedADay(at, went + KEPT_FOR_MS);
+
+			const took = await passAt(at, went + KEPT_FOR_MS + NAMED_FOR_MS);
+
+			expect(took.went.stayed).toEqual([]);
+			expect(took.went.gone).toMatchObject([{ at: first }, { at: last }]);
+			expect(lies(join(at.kept, NAME))).toBe("gone");
+		},
+	);
 
 	it.each(["fresher", "older"] as const)(
 		"stays, as does the other, where the %s one doesn't read: either may go by the other's day",
@@ -465,7 +482,7 @@ describe("a pass over many keeps", () => {
 		expect(lies(other)).toBe("there");
 	});
 
-	it("tries no more where one can't be removed whole, tells its Journey it was not taken after all, and names what is left of it afresh", async () => {
+	it("tries no more where one can't be removed whole, tells its Journey what lies there still, and names what is left of it afresh", async () => {
 		const { at, other, now } = await twoNamed();
 		chmodSync(join(at.kept, NAME), 0o555);
 
@@ -486,7 +503,7 @@ describe("a pass over many keeps", () => {
 		expect(took.lines).toHaveLength(2);
 		expect(took.lines[0]).toContain("is taken whole now");
 		expect(took.lines[1]).toBe(
-			`The git work kept at ${at.keep.at} was not taken after all: ${why}.`,
+			`The git work kept at ${at.keep.at} was not removed whole: 0 bytes of it lie there still, since ${why}.`,
 		);
 		expect(untried).toBe("there");
 		expect(again.went.named).toMatchObject([{ at: at.keep.at }]);

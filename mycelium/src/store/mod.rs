@@ -39,7 +39,7 @@ pub use dropped::{ended_unmarked, last_linked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
 pub(crate) use marked_left::{Staying, held_left};
-pub use presences::{LetGo, Presence, Reading};
+pub use presences::{LetGo, Presence, Reading, Written};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
@@ -926,12 +926,12 @@ pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// folders, so no session here reads it.
     fn gone_when(&self) -> Vec<LetGo>;
 
-    /// The presences of [`Self::gone_when`], in its order, for a reader
-    /// that asks nothing of when.
+    /// The presences of [`Self::gone_when`], in its order, each read
+    /// whole: for the cases, which ask nothing of when.
+    #[cfg(test)]
     fn gone(&self) -> Vec<Presence> {
-        (self.gone_when().into_iter())
-            .map(|one| one.presence)
-            .collect()
+        let gone = self.gone_when();
+        gone.iter().map(LetGo::presence).collect()
     }
 
     /// Every holding of leases kept here, as the mesh writes them: one per

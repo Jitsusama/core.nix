@@ -961,7 +961,62 @@ group = "selecting"
 [[key]]
 chord = "g x"
 does = "Open what the look he came to this cell for points at"
-group = "cells"
+group = "cells/asks"
+
+# The keys that answer what the cell shown asks, where it asks him to
+# pick: the row under the line names each answer with its key as he
+# comes to the cell, and the key gives that answer from where he
+# stands (he typed his yes into such a cell twice on 18 December 2026,
+# and neither was taken as the pick). A figure alone is a count, as
+# his editor's, so each is held with Alt, which nothing here, his
+# editor or his desktop takes with a figure. A key the row named no
+# answer for gives none and has the row name them. They are a group
+# of their own with the look's key, what a cell asks of him, so the
+# cells' level stays as long as it was.
+[[key]]
+chord = "Alt+1"
+does = "Give the first answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+2"
+does = "Give the second answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+3"
+does = "Give the third answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+4"
+does = "Give the fourth answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+5"
+does = "Give the fifth answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+6"
+does = "Give the sixth answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+7"
+does = "Give the seventh answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+8"
+does = "Give the eighth answer to what the cell asks"
+group = "cells/asks"
+
+[[key]]
+chord = "Alt+9"
+does = "Give the ninth answer to what the cell asks"
+group = "cells/asks"
 
 # Vim's own key for which file he is in: the cell's name, its address,
 # how many lines it holds and how far down them his cursor is. The

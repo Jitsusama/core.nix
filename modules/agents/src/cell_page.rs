@@ -143,19 +143,6 @@ impl Says {
     fn words(said: impl Into<String>) -> Self {
         Self::Words(said.into())
     }
-
-    /// What spend-watch says of a span: its words, none where it says
-    /// it in no words, unread for the cause `why` gives, and nothing at
-    /// all while shared.
-    fn of(span: Span, why: impl FnOnce() -> String) -> Self {
-        match span {
-            Span::Hidden => Self::Unsaid,
-            Span::Unread => Self::Waits(why()),
-            Span::Said(said, _) => Self::words(said),
-            Span::Short("", _) => Self::Floor(String::new()),
-            Span::Short(said, _) => Self::Floor(cell_spend::floored(said)),
-        }
-    }
 }
 
 /// How much an amount in the watch's words is, "about $1,590" as
@@ -266,6 +253,26 @@ impl<'a> Page<'_, 'a> {
             acts.insert(0, cells_place::step(place));
         }
         row
+    }
+
+    /// What spend-watch says of a span over `period`: its words, none
+    /// where it says it in no words, unread with why, and nothing at
+    /// all while shared. What its session spent, more than its quest's
+    /// book holds, is a floor whose drawer says that it is.
+    fn said(&self, span: Span, period: &str) -> Says {
+        match span {
+            Span::Hidden => Says::Unsaid,
+            Span::Unread => Says::Waits(self.unspent()),
+            Span::Said(said, _) => Says::words(said),
+            Span::Short("", _) => Says::Floor(String::new()),
+            Span::Short(said, _) => Says::Floor(cell_spend::floored(said)),
+            Span::Session(said, _) => {
+                let spend = &self.words().spend;
+                let span = spend.word(own_cost::span_word(period));
+                let why = spend.fill("sessionMore", &[("span", span)]);
+                Says::Noted(cell_spend::floored(said), why)
+            }
+        }
     }
 
     /// Why a span the watch gives no words of waits: the watch has no
@@ -486,7 +493,7 @@ impl<'a> Page<'_, 'a> {
             figure("last-turn", "last-turn", last),
             figure("turns", "turns", Says::words(self.usage("turns"))),
             context,
-            figure("rebuilt", "rebuilt", Says::of(rebuilt, || self.unspent())),
+            figure("rebuilt", "rebuilt", self.said(rebuilt, own_cost::TODAY)),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
             figure("since", "since", stood),
@@ -901,16 +908,16 @@ impl<'a> Page<'_, 'a> {
         // Where the watch says a figure of the cell it alone speaks;
         // where it says none, the cell's own harness may.
         // Today is inside the week and the month, so neither is said
-        // below what the watch says of it.
+        // below what the watch says of it, its session's among it.
         let day = match cell_spend::over(inputs, quiet, who, "today") {
-            Span::Said(said, _) if !said.is_empty() => Some(said),
+            Span::Said(said, _) | Span::Session(said, _) if !said.is_empty() => Some(said),
             _ => None,
         };
         let over = |period: &str| match cell_spend::over(inputs, quiet, who, period)
             .floor(short(period))
         {
             Span::Unread => self.own_over(period, day.filter(|_| period != "hour")),
-            span => Says::of(span, || self.unspent()),
+            span => self.said(span, period),
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread

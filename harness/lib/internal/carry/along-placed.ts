@@ -70,8 +70,10 @@
  * lists it where it stood, on the machine it left, and nothing lists
  * the place it arrived at, so the session is told
  * ({@link saidOfPlaced}); and a carry back, while the tree it left
- * still stands on its branch there, is refused for that branch,
- * since the machine it comes from marks the tree `own` no more. A
+ * still stands on its branch there, finds that branch held, since
+ * the machine it comes from marks the tree `own` no more: the tree
+ * left is let go first where it holds only what went, and the way
+ * back is refused where it holds more (left-placed.ts). A
  * carry of a hypha's rest (rest.ts) names no tree so, and such a
  * tree it takes is still refused where it arrives.
  */
