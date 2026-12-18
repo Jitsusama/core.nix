@@ -2821,6 +2821,12 @@ Provider {
     property var sproutChecking: ({})
     // The token of the start running, "" while none runs.
     property string sproutToken: ""
+    // The tokens of the starts the daemon serves a record of now, each of
+    // which that record ends (StartsLeft.heard).
+    function sproutsServed() {
+        return Object.values(rowsKind?.held ?? {}).filter(one => one?.kind === "start")
+            .map(one => String(one.start?.token ?? ""));
+    }
     function sproutsKept(held) {
         const kept = Object.values(held).filter(one => one?.kind === "start")
             .map(one => one.start ?? {});

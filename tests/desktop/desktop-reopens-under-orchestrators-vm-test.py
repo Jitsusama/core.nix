@@ -1413,6 +1413,12 @@ def test_a_start_no_shell_or_daemon_would_end_is_ended_by_the_shell_started_agai
     ended it, and, kept there no more, ends it as unanswered: journalled once, told once, and
     held by For You until he clears it (Joel, 2026-11-18: "things I send in must be seen
     through").
+
+    The daemon's socket is stopped with it, since systemd starts the daemon again for the
+    first to ask, and the shell still up asks within seconds: woken before its file went, it
+    would read the start there and end it by its own record, as one a restart cut off, which
+    reads the same here. Both stay down until the file is gone, so the daemon that comes back
+    has nothing of it to say, and this end is the shell's own.
     """
     machine = desktop.machine
     link = "https://github.com/harbour/nowhere/issues/11"
@@ -1439,16 +1445,21 @@ def test_a_start_no_shell_or_daemon_would_end_is_ended_by_the_shell_started_agai
     try:
         asked_from_a_link(desktop, link)
         starts_kept(desktop, 1)
-        desktop.as_account("systemctl --user stop agents")
+        desktop.as_account("systemctl --user stop agents.socket agents.service")
+        desktop.as_account("! systemctl --user is-active --quiet agents.service")
         desktop.as_account(f"rm -f {STARTS_KEPT}")
         desktop.as_account("systemctl --user restart quickshell")
         machine.wait_until_succeeds(
             desktop.in_session("qs ipc call launcher list > /dev/null"),
             timeout=dt.timedelta(seconds=120),
         )
-        desktop.as_account("systemctl --user start agents")
-        starts_kept(desktop, 0)
-        retry(journalled, timeout=ASKER_ANSWERS + dt.timedelta(seconds=60))
+        # No daemon came up since to read it: its file is still gone, which it writes only as
+        # a start is asked, ends or is told.
+        desktop.as_account(
+            f"! systemctl --user is-active --quiet agents.service && test ! -e {STARTS_KEPT}"
+        )
+        desktop.as_account("systemctl --user start agents.socket")
+        retry(journalled, timeout=ASKER_ANSWERS + dt.timedelta(seconds=120))
         noticed(desktop, None, before, dt.timedelta(seconds=30))
         shell_keeps(desktop, link, "unanswered")
         cleared_from_for_you(desktop, link)
@@ -1459,6 +1470,7 @@ def test_a_start_no_shell_or_daemon_would_end_is_ended_by_the_shell_started_agai
         journalled(last=True)
         assert link not in read[0], "the journal kept his words"
     finally:
+        desktop.as_account("systemctl --user start agents.socket")
         desktop.as_account("systemctl --user kill --signal=CONT mycelium")
         desktop.launcher_left_closed()
 

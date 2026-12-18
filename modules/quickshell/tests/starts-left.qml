@@ -142,6 +142,10 @@ QtObject {
                 StartsLeft.unheard(two, ["t-1", "t-2"], began + 2 * patience, patience)],
             [{ ask: [orphan], next: null }, { ask: [given], next: 1000 },
                 { ask: [], next: null }]);
+        Expect.same("this shell hears the end of those it's asking, checking, served a "
+            + "record of or putting to the daemon, and of none it has only named before",
+            StartsLeft.endsHeard({ "t-1": "asking", "t-2": "ended", "t-3": "told" },
+                { "t-4": true }, ["t-5"], { "t-6": true }), ["t-1", "t-4", "t-5", "t-6"]);
         Expect.same("with two too new, the next look is as the sooner of them is due",
             StartsLeft.unheard(two, [], began + patience - 500, patience),
             { ask: [], next: 500 });
@@ -309,6 +313,20 @@ QtObject {
                 ["/trees/harbour-pilot/checkouts/main/buoys"]),
                 StartsLeft.folderSaid("/a/x/main/buoys", ["/a/y/main/buoys"])],
             ["harbour-master/\u2026/buoys", "x/main/buoys"]);
+        const trees = ["master/checkouts/main", "master/checkouts/next", "pilot/checkouts/main",
+            "pilot/checkouts/next"].map(tree => `/trees/harbour-${tree}/buoys`);
+        Expect.same("cut, every part that tells it from another stays, so two told apart "
+            + "by a part between never read alike again",
+            trees.map(folder => StartsLeft.folderSaid(folder, trees)),
+            ["harbour-master/\u2026/main/buoys", "harbour-master/\u2026/next/buoys",
+                "harbour-pilot/\u2026/main/buoys", "harbour-pilot/\u2026/next/buoys"]);
+        const between = (many, under) => `/a/${under ?? "x"}/${"m".repeat(many)}/buoys`;
+        Expect.same("it's cut only past thirty-two letters, and never where each of its "
+            + "parts tells it apart",
+            [StartsLeft.folderSaid(between(24), [between(24, "y")]),
+                StartsLeft.folderSaid(between(25), [between(25, "y")]),
+                StartsLeft.folderSaid(`/a/${"x".repeat(30)}/buoys`, ["/a/y/buoys"])],
+            [`x/${"m".repeat(24)}/buoys`, "x/\u2026/buoys", `${"x".repeat(30)}/buoys`]);
         Expect.same("the folders one could be taken for are those of the starts kept",
             StartsLeft.folders([leftBar, given, Object.assign({}, refused[1],
                 { folder: buoys })]), ["", buoys]);

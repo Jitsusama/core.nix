@@ -44,9 +44,11 @@ const UNSHOWN_AT_MOST = 20;
 // The slashes a folder's path ends on, which its parts are read without.
 const ENDS_ON_SLASHES = /\/+$/u;
 
-// The most letters a folder is said by at a row's side with every part
-// that tells it apart; longer, only the first and last of them are said.
+// The most letters a folder is said by at a row's side whole from the
+// deepest part that tells it apart; longer, the parts that tell it from
+// nothing are left out.
 const FOLDER_AT_MOST = 32;
+const LEFT_OUT = "\u2026";
 
 // Whether a shell watches the starts kept coming up, and ends those nobody
 // will: one started alone does; one started held `beside` the shell it takes
@@ -265,17 +267,27 @@ function partsOf(folder) {
 // parts before it as tell it from each of `others`, the folders it could be
 // taken for, that ends on the same: two checkouts of one name read alike by
 // their last parts, and Start Again starts in one of them. Whole where
-// another ends on all of it. Past FOLDER_AT_MOST letters it's cut to the
-// part that tells it apart and its last, about an ellipsis.
+// another ends on all of it. Past FOLDER_AT_MOST letters it's cut to its
+// last part and each part that tells it from one of them, an ellipsis
+// where parts between are left out: every such part stays, since two
+// told apart only by a part between would read alike again without it,
+// and two folders compared with the same others keep the same parts
+// below the one that tells them apart, so they never read alike.
 function folderSaid(folder, others) {
     const parts = partsOf(folder);
-    const ending = (of, many) => of.slice(-many).join("/");
-    const rivals = others.map(partsOf).filter(each => each.join("/") !== parts.join("/"));
-    const alike = many => rivals.some(each => ending(each, many) === ending(parts, many));
-    const count = parts.map((_part, at) => at + 1).find(each => !alike(each)) ?? parts.length;
-    const told = parts.slice(-count);
-    return told.join("/").length > FOLDER_AT_MOST && told.length > 2
-        ? `${told[0]}/\u2026/${told[told.length - 1]}` : told.join("/");
+    const ending = (of, deep) => of.slice(-deep).join("/");
+    const depths = parts.map((_part, at) => at + 1);
+    // How deep from its end each other is first told from it: all of it where never.
+    const tells = others.map(partsOf).filter(each => each.join("/") !== parts.join("/"))
+        .map(each => depths.find(deep => ending(each, deep) !== ending(parts, deep))
+            ?? parts.length);
+    const told = parts.slice(-Math.max(1, ...tells));
+    if (told.join("/").length <= FOLDER_AT_MOST) {
+        return told.join("/");
+    }
+    const cut = told.map((part, at) => (at === told.length - 1
+        || tells.includes(told.length - at) ? part : LEFT_OUT));
+    return cut.filter((part, at) => !(part === LEFT_OUT && cut[at - 1] === LEFT_OUT)).join("/");
 }
 
 // What a start that failed says at its row's side: which end it came to, in
@@ -292,6 +304,18 @@ function sideSaid(one, said, others) {
 // could be taken for at a row's side.
 function folders(kept) {
     return kept.filter(begun).map(one => one.folder);
+}
+
+// The tokens of the starts this shell hears the end of by a road of its own,
+// which it never asks the daemon of as unheard: those it's `asking` Start
+// New Work for by `tokens` (Agents' sproutTokens), those it's `checking`
+// or putting to the daemon now (`put`), and those the daemon `served` it a
+// record of, which ends each. Not one it has only named before: a record
+// the daemon served and then let go untold, as it does a day on, leaves a
+// start this shell would otherwise pass over for as long as it runs.
+function endsHeard(tokens, checking, served, put) {
+    return Object.keys(tokens).filter(token => tokens[token] === "asking")
+        .concat(Object.keys(checking), served, Object.keys(put));
 }
 
 // The starts `kept` holds that no shell hears the end of: with no end and

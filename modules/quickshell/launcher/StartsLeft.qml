@@ -59,11 +59,19 @@ Scope {
         agents?.launcher?.serves)
     // The starts kept coming up are watched on from then, so each is told
     // as it stands or is lost, once: a moment on, so what holds this is whole.
+    // A shell released reads the file again first, as the shell before it
+    // wrote it last while it stopped, which the file's watch may not have
+    // said yet, and says in the journal that it watches from here, so a
+    // switch that left no shell watching reads as one with no such line.
     Timer {
         interval: 1
         running: root.watches
         onTriggered: {
             root.read();
+            if (String(Quickshell.env("QS_HELD") ?? "") !== "") {
+                root.followed();
+                console.info("launcher: released, this shell watches the starts kept from here");
+            }
             root.agents.openings = root.agents.openings.concat(
                 StartsLeft.watched(root.held, Date.now(), root.agents.openings));
             root.unheard();
@@ -84,7 +92,8 @@ Scope {
         const daemon = agents.rowsKind;
         if (!watches || !daemon || daemon.state !== "answering")
             return;
-        const known = () => Object.keys(agents.sproutTokens).concat(Object.keys(asking));
+        const known = () => StartsLeft.endsHeard(agents.sproutTokens, agents.sproutChecking,
+            agents.sproutsServed(), asking);
         const stood = StartsLeft.unheard(held, known(), Date.now(),
             Sprouting.ASKER_ANSWERS_MS);
         if (stood.next !== null)
