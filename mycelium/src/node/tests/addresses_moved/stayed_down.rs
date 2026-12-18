@@ -56,6 +56,8 @@ impl Dial for Dropped {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (drops, greets_after) = (Arc::clone(&self.drops), self.greets_after);
         tokio::spawn(async move {
+            // Nothing is said over the link meanwhile: its hello comes
+            // this long after its dial, on the case's own clock.
             tokio::time::sleep(greets_after).await;
             tokio::select! {
                 () = wrens_end(far, true) => {}
