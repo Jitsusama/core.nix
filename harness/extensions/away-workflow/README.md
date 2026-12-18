@@ -1111,6 +1111,42 @@ from the harness's top.
   the move being called off; the send-back then waits until the log
   next opens, or until you type.
 
+## When a Session Lands on an Ask
+
+A session carried to another machine, or opened again by the
+launcher, is started with a line that tells it to carry on, and the
+carry's own program tells it of its arrival. Pi reads each as it
+reads a typed line, so each began a run. A session that rested on a
+question to you or on a `Blocked:` had nothing to carry on with: on
+18 December 2026 one carried with a question standing answered three
+times in eleven seconds, the question again and `Blocked:` twice as
+your absence sent it back, and a `Blocked:` rose beside the question.
+
+So while a question of the session's own or a `Blocked:` stands,
+such a line begins no run (`lands-resting.ts`). It is laid to be
+read with the session's next turn, with the ask that stands beside
+it. The ask is the one it was: the same kind, from when it first
+stood, and under the count it was last said under, which its file
+keeps and its carry brings (`kept-raised.ts`), so nothing that knows
+an ask by its count takes it for a new one. A session resting on no
+ask, or on an answer kept for you to read, lands as it always did,
+and so does any other line: yours, a peer's, a job's result.
+
+Where a run begins all the same, since one was under way or
+something else starts one, the first run to end after the arrival is
+the landing's. Where it ends on the ask that stands, on its line or
+in near words for a question and word for word for a `Blocked:`, the
+ask stands as it stood and nothing is sent back over it while you
+are away. The session's log says it was said again
+(`away-ask-said-again-at-landing`), and the ask sensor counts those
+as "Asks said again at a carry's landing", which the aim is none of.
+Any other ending is judged as it always was.
+
+What is left: a start the session asked for itself, as a reload onto
+a tree or a hypha's inoculation, is no landing here and begins its
+run; and a count kept on a machine whose clock ran ahead of the one
+it lands on is counted anew there.
+
 ## Where It Lives
 
 The state is in `lib/internal/away/`, keyed by conversation on a host
