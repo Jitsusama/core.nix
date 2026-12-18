@@ -1285,8 +1285,22 @@ yes stands, in a file beside its gate's:
 { "status": "merge-net/ready", "minutes": 2 }
 ```
 
-in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It is a
-file of its own, not a key of the gate's, because a session that
+in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It may
+hold a third key, `wholeTree`: a list of paths whose checks weigh
+the whole tree, so a change that moves one keeps a yes only for the
+very base it was said with. Each is a path from the repository's
+top, a file or a folder with all under it, and no pattern:
+
+```json
+{
+  "status": "merge-net/ready",
+  "minutes": 2,
+  "wholeTree": ["counts/held.txt", "rules/"]
+}
+```
+
+The file is one
+of its own, not a key of the gate's, because a session that
 reads no such key refuses every merge of a gate file that holds
 one. It is read from the commit of origin's own branch the gate was
 read at, so under the same rules: never in a sandboxed session, and
@@ -1306,6 +1320,10 @@ the merge with the gate not run again where a yes stands
   checkout is asked this of its own objects, and fetches the base
   from origin first (`git fetch origin` of that one branch, whole)
   where it doesn't hold where the base stands now.
+- Where the change moves a path `wholeTree` names, that commit is
+  where the base stands on origin now, or the base has moved no path
+  at all since. A count such a path holds is weighed against every
+  file, so a base that moved any other is a pair nothing weighed.
 
 The answer then says the gate was not run again here, with the
 status's own words and the minute it was written, and its details
@@ -1313,13 +1331,21 @@ carry `mergeGate: "standing"`. The host still judges the merge, and
 the base is read once more after the merge is approved, as for any
 gate. Anything else runs the gate as before: no such status, a
 failure or a pending one, a yes past its minutes, a base that moved
-a path of the change's, a base that couldn't be fetched, a checkout
+a path of the change's, a base that moved at all under a change that
+moves a path `wholeTree` names, a base that couldn't be fetched, a checkout
 that still lacks one of the commits, a
 host that can't be read or reads no statuses, or a file that can't
 be read as one. Where the gate then refuses, the refusal opens with
-why the yes wasn't taken. It reads paths alone, not what a moved
+why the yes wasn't taken, and where it ran for a path `wholeTree`
+names and passed, the answer says so too. Past those paths it reads
+paths alone, not what a moved
 neighbour means to the change, which is why a yes stands for
-minutes only. Whoever holds the host's token can write the status
+minutes only. A session from before `wholeTree` reads a file that
+holds it as no yes at all, and runs the gate at every merge. The key
+came of 18 December, when a change lowered a held count to main's
+own figure, two merges after its yes added repeated lines in files
+it never touched, its yes was taken a minute old, and main failed
+the count for six minutes. Whoever holds the host's token can write the status
 by hand, as they could merge by hand: the host holds the gate, and
 this spares a second run of it. It came of 17 December, when a
 worker machine's gate program was older than its repository's own
@@ -1387,7 +1413,10 @@ nothing built. One move of the base goes on to the merge, since a
 busy base moves under nearly every read: a base that still holds
 the commit the gate read it at and has moved no path the change
 moves, asked of the checkout's own objects as a standing yes's base
-is, fetched the same way, and the answer says the move. A move that
+is, fetched the same way, and the answer says the move. Under a
+change that moves a path `wholeTree` names, a base that moved any
+path has the gate read the head again, three reads at most, as a
+base that moved a path of the change's does. A move that
 couldn't be read, as where that fetch fails, is refused in words of
 its own: merge again as it stands, with no word of a rebase, which
 would cost the head its gate. A backend that doesn't report the head can't be
