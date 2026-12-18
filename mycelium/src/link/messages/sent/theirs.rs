@@ -244,19 +244,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::link::tests::makers::presence;
     use crate::store::Presence;
-
-    /// A presence of `session`, living, as `machine` said it, or this
-    /// machine's own where it names none.
-    fn presence(session: &str, machine: Option<&str>) -> Presence {
-        Presence {
-            session: session.to_owned(),
-            body: Arc::new(json!({ "session": session })),
-            elsewhere: machine.map(str::to_owned),
-            lives: true,
-            unreachable_since: None,
-        }
-    }
 
     /// The names `said`, each owned, as a set.
     fn names_of(said: &[&str]) -> BTreeSet<String> {
