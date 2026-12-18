@@ -6409,7 +6409,10 @@ its make said, the `sessions_at_most` its
 offer's `declared` promised, where it promised any, and its `marks`, the
 `reach` and `taints` that `declared` named, and
 `{"at", "released", "realm"}` with why, so what was made and for how
-long can be summed. Every realm's node on the machine keeps the one
+long can be summed. The release of a machine made beside the book,
+of which it kept no make, says `"beside": true` in its `released`,
+and by that the book lets the machine go for good as it does a make
+released. Every realm's node on the machine keeps the one
 book, so each line names the realm whose node kept it. A node started
 again links each machine its realm's lines say is made and not let go,
 where it still asks the provider that made it, at its path or built
@@ -6481,7 +6484,20 @@ moves no record, so the machine reads as that dial says, and keeps
 no way for its asker. `released` has the book keep the make
 released, its why
 `its maker says it is released (BY)`, and the machine leave the
-realm's machines, where nothing keeps the make linked. `kept` is
+realm's machines, where nothing keeps the make linked. `released`
+of a place the book holds no make standing at, and says none
+released at, proves nothing, whoever says it: where a link over the
+way this node's provider has to the place named a machine there, the
+node asks. It dials the place once by that provider's program, sends
+nothing, and reads what the program says before any link. Only its
+line that the machine is gone, `mycelium-gone:`, has the book keep
+the machine released, as made beside it, its why
+`its provider says it is gone (LINE)`, so that the book lets it go
+for good; the machine's record stays as it reads. A program that
+says the machine is stopped, or nothing of it in 20 s, keeps
+nothing. The word is answered within 1.5 s: with what the provider
+said in that time, and otherwise that it is asked, the asking going
+on apart and the node's log saying how it ended. `kept` is
 false, and nothing is refused or lost, since the way in says the same
 at its next dial: for `stopped` of a machine a link holds, which reads
 as that link says, of one that declared nothing, which reads out of
@@ -6497,7 +6513,10 @@ the place is no part of that reading; a line cut short before it
 says its realm may hide this realm's make, whichever realm wrote
 it, and another realm's release ends no doubt here), the book
 saying so already, in words
-that name the place and no machine; for `started` while
+that name the place and no machine; for `released` of a machine
+made beside the node whose provider doesn't say it is gone, hasn't
+answered within 1.5 s or is being asked of that place by an earlier
+word, the first and the last losing the word; for `started` while
 this node is itself letting the make go, and for `started` of a
 machine made beside the node that a link holds, nothing
 more being dialled; for `stopped` and `started`
@@ -6508,17 +6527,20 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, a release said once more and a
-start that a way kept takes up, as above, apart, so a place the
-book never held is refused whatever is said of it, a start among
-them where no machine is known at the place, no way kept
-reaches that machine or its name is the one of the machine that
-keeps copies of the hyphae this machine shares, or
+holds no make standing at the place, a release said once more, a
+release of a machine made beside the node and a start that a way
+kept takes up, as above, apart, so a place the book never held is
+refused whatever is said of it, a start among them where no
+machine is known at the place, no way kept reaches that machine or
+its name is the one of the machine that keeps copies of the hyphae
+this machine shares, and a release among them where no machine is
+known at the place or its name is that one, or
 can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the
-quests this machine shares; and `released`, where it would be kept,
-from any but the person or the session the make was made for. Who asks
+quests this machine shares; and `released` of a make the book holds
+standing, where it would be kept, from any but the person or the
+session the make was made for. Who asks
 is judged as a make's asker is, above: by the session the kernel and
 pi's records prove the asking process runs under, never by what the
 asker says of itself, and an agent they prove no session for is

@@ -5,7 +5,11 @@
 //!
 //! And the newest make of each name a realm's book keeps, released
 //! or not: what a line sworn for a machine long let go is judged by.
+//!
+//! And that a release of a machine made beside the book, of which
+//! it kept no make, lets that machine go for good.
 
+use std::collections::BTreeSet;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
@@ -678,5 +682,52 @@ fn a_book_not_there_says_no_newest_make() {
         newest_places(&book),
         placed(&[]),
         "no book says no make, and no error"
+    );
+}
+
+/// Writes into `book` a line of `realm`'s that `machine` was
+/// released at `place` though the book kept no make of it, as the
+/// release of a machine made beside the book is kept.
+fn released_beside_by(book: &Book, realm: &str, machine: &str, place: &str) {
+    let released = json!({ "machine": machine, "place": place, "why": "gone", "beside": true });
+    let line = json!({ "at": jiff::Timestamp::now(), "realm": realm, "released": released });
+    cut_short(&book.path, &line.to_string());
+}
+
+// The harm this stands against: a machine a links file names has
+// no make in the node's book, so its release took no make out and
+// the book let nothing go for good. 65 such machines kept their
+// columns in 199 of one node's ledgers, more with each one ended.
+#[test]
+fn a_machine_made_beside_the_book_and_released_is_let_go_for_good() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+    released_beside_by(&book, "work", "osprey", "osprey-place");
+    released_beside_by(&book, "home", "wren", "wren-place");
+    book.released(
+        &made_at("kestrel", "kestrel-place", later),
+        "never made here",
+    )
+    .expect("a release is kept");
+
+    let let_go = || book.standing().expect("the book reads").let_go;
+    assert_eq!(
+        let_go(),
+        BTreeSet::from(["osprey".to_owned()]),
+        "the one this realm's line says was made beside the book: not another realm's, \
+         and not one whose release says no such thing"
+    );
+    assert_eq!(
+        released_at(&book, "osprey-place"),
+        Some("osprey".to_owned()),
+        "and its place reads released, so the word said once more is known"
+    );
+
+    book.made(&made_at("osprey", "osprey-again", later))
+        .expect("a make is kept");
+    assert!(
+        let_go().is_empty(),
+        "a make of its name since stands, so the name is let go no longer"
     );
 }

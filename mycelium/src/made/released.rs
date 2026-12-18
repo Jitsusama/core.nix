@@ -1,16 +1,48 @@
 //! A make's release as the book keeps it: the line a release
 //! writes, the name it takes off the lists of agents' machines, the
 //! reading of what was last released at a place, and that of each
-//! name's newest make, released or not.
+//! name's newest make, released or not. And the release of a
+//! machine made beside the book, which kept no make of it.
 
 use std::collections::BTreeMap;
 use std::io;
 
+use serde::Deserialize;
 use serde_json::json;
 
 use super::{AGENTS, Book, Made, Torn, agent_machines, kept, named, pieces, torn};
 
+/// Which machine a release let go, and where.
+#[derive(Deserialize)]
+pub(super) struct Released {
+    pub(super) machine: String,
+    pub(super) place: String,
+    /// Whether the machine was made beside the book, which kept no
+    /// make of it ([`Book::released_beside`]). A line kept by a
+    /// node from before this says nothing of it, and so none was.
+    #[serde(default)]
+    pub(super) beside: bool,
+}
+
 impl Book {
+    /// Keeps that `machine` was released at `place`, and why,
+    /// where the book kept no make of it: a machine made beside
+    /// the node, which a way the node was given reached. Its line
+    /// says so, `"beside": true`, and by that alone the book lets
+    /// the machine go for good ([`Book::standing`]), as it does a
+    /// make released, until a make of its name stands. A node from
+    /// before this reads the line as a release of no make.
+    ///
+    /// # Errors
+    ///
+    /// When the book can't be written.
+    pub fn released_beside(&self, machine: &str, place: &str, why: &str) -> io::Result<()> {
+        let released = json!({ "machine": machine, "place": place, "why": why, "beside": true });
+        self.keep(json!({ "at": jiff::Timestamp::now(), "released": released }))?;
+        self.unname_released(machine);
+        Ok(())
+    }
+
     /// Keeps that `made` was released, or let end, and why.
     ///
     /// # Errors
