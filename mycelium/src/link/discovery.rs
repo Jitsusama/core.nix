@@ -57,15 +57,17 @@ pub struct Found<D> {
 /// How a found machine is named still: for good, as one named up front
 /// is, or by a file, which may take it out, ending its link, or change
 /// the note under its line, or its text where the line has none, which
-/// names again a machine its provider said is stopped.
+/// names again a machine its provider said is stopped. Beside it, the
+/// write at which the note under its line said its machine is stopped
+/// ([`Self::noted_stopped`]).
 #[derive(Debug, Clone)]
-pub struct Named(Option<watch::Receiver<Option<u64>>>);
+pub struct Named(Option<watch::Receiver<Option<u64>>>, Option<u64>);
 
 impl Named {
     /// A machine named for as long as the node runs.
     #[must_use]
     pub fn for_good() -> Self {
-        Self(None)
+        Self(None, None)
     }
 
     /// Whether a file names the machine, which may take it out again;
@@ -112,18 +114,19 @@ impl Named {
     /// This, the note under its line saying its machine is stopped
     /// as the write that names it now named it.
     #[must_use]
-    pub fn said_stopped(self) -> Self {
-        todo!()
+    pub fn said_stopped(mut self) -> Self {
+        self.1 = Some(self.write());
+        self
     }
 
     /// Whether the note under the machine's line says it is stopped:
-    /// it said so as the line was named ([`Self::said_stopped`]), and
+    /// it said so as the line was found ([`Self::said_stopped`]), and
     /// nothing has named the line afresh since, which that note
-    /// changing does. So a way noted stopped is dialled by whatever
-    /// names it afresh, and is noted so no longer.
+    /// saying anything else does. So a way noted stopped is dialled
+    /// by whatever names it afresh, and is noted so no longer.
     #[must_use]
     pub fn noted_stopped(&self) -> bool {
-        todo!()
+        self.0.is_some() && self.1 == Some(self.write())
     }
 
     /// What names the machine afresh, as a log says it.
@@ -162,7 +165,7 @@ impl Naming {
 #[must_use]
 pub fn naming(write: u64) -> (Naming, Named) {
     let (naming, named) = watch::channel(Some(write));
-    (Naming(naming), Named(Some(named)))
+    (Naming(naming), Named(Some(named), None))
 }
 
 /// Machines named up front.
@@ -516,7 +519,7 @@ fn follow(
                         ended.insert(ends);
                     }
                 }
-                let (file, text) = (&mut files[at], taken.said);
+                let (file, text, mut noted) = (&mut files[at], taken.said, 0);
                 for dial in dials {
                     let (described, known) = (dial.describe(), dial.known());
                     if ended.contains(&known) || !dialled.takes(&dial, &file.file) {
@@ -535,14 +538,19 @@ fn follow(
                         }
                         dial @ Way::Program(_) => dial,
                     };
-                    let from = file.file.display();
-                    said!("the links file {from} names {described}, dialled now");
                     let named = file.filed.names(known);
+                    if named.noted_stopped() {
+                        noted += 1;
+                    } else {
+                        let from = file.file.display();
+                        said!("the links file {from} names {described}, dialled now");
+                    }
                     if sender.send(Found { dial, named }).is_err() {
                         // The node has stopped.
                         return;
                     }
                 }
+                filing::left_undialled(&file.file, noted);
             }
         }
     });

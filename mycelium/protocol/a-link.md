@@ -5710,7 +5710,17 @@ Three seams shape a link:
   comment under a line that says neither word is no note, as the
   one a node's own file lays above the next machine's way. A line
   the file says twice under two notes has none, and a note a read
-  caught part-way reads as a note changed. A last line with no
+  caught part-way reads as a note changed. A note whose word is
+  `stopped`, as `# NAME stopped` and whatever its writer likes
+  after, says its line's machine is stopped, and a line found under
+  one isn't dialled: no `the links file FILE names WAY, dialled
+  now` is said of it, and the read that found it says once, for all
+  it found so, `the links file FILE notes N of the ways it names as
+  stopped, so each is left undialled until the note under its line
+  changes, a take names its machine or that machine's start is
+  said`; a note that comes to say `stopped`, or that says it with
+  other words after, does not name its line afresh, so nothing is
+  dialled at a stop. A last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
@@ -5827,9 +5837,9 @@ Three seams shape a link:
   finds the note under its line changed, or, where its line has no
   note, the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its note or its line, or says the start at the node's own
-  socket (a maker's word, The Socket), or it reads stopped until the node
-  starts again or a take names it.
+  rewrites its note or its line, or says the start at the node's
+  own socket (a maker's word, The Socket), or the machine reads
+  stopped until the node starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5916,7 +5926,20 @@ Three seams shape a link:
   one said stopped reads stopped from then on the words kept. It is
   dialled once it is named afresh, as a take names it where it was
   said stopped, or N seconds on, 300 to 600 by its way so that such
-  ways are dialled one after another:
+  ways are dialled one after another, except that a way whose
+  line's note says its machine is stopped (above) waits no N
+  seconds and has no such log line: a node that starts leaves it
+  undialled, whatever its way said earlier, until its note says
+  something else, a take names its machine or that machine's start
+  is said at the node's own socket (a maker's word, The Socket). It
+  reads stopped meanwhile where a link over its way named its
+  machine before, on the words `the note under its line in the
+  links file says its machine is stopped`. What that gives up is
+  the dial below for such a line: a machine a hand starts while its
+  note says stopped is not dialled as a node starts, so that hand
+  says the start (`mycelium made --by WORDS -- PLACE started`) or
+  waits for whoever writes the file to change its note. Of the N
+  seconds:
   it may have been started again by a hand that left what names it
   as it was, and until that dial such a machine reads stopped though
   it runs. A stop nothing kept reads out of reach. A stop is ended by

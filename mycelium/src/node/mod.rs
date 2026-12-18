@@ -203,6 +203,7 @@ mod dial_turn;
 mod machines_made;
 mod machines_read;
 mod machines_stopped;
+mod noted_stopped;
 mod rested;
 mod rests;
 mod stayed_down;
@@ -3826,21 +3827,19 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
     }
 }
 
-/// Waits, where the way in `dial` dials by `words` said earlier that
-/// its machine is stopped or gone, before this node started or before
-/// a rest of the machine's link that dropped the way with that word
-/// kept, a machine `whose` says a file names, until what names it
-/// names it afresh, a take names one said stopped or
-/// [`refused::looked_after`] has passed, saying so first: what
-/// [`linking`] does before its first dial, once any refusal kept is
-/// withdrawn ([`turned_away_before`]). So a
-/// node that starts dials none of them with the ways that are up, and
-/// each is still dialled once, since it may have been started again
-/// by a hand that left what names it as it was. Meanwhile one said
-/// stopped reads stopped on the words kept, as it did before the node
-/// stopped ([`stood_aside`]). The word kept is dropped as the wait
-/// ends ([`rest_ended`]). One given for good waits for nothing: the
-/// node's start is all that names it afresh.
+/// Waits, where the way in `dial` dials by `words` said earlier that its
+/// machine is stopped or gone, before this node started or before a rest
+/// of the machine's link that dropped the way with that word kept, a
+/// machine `whose` says a file names, until what names it names it
+/// afresh, a take names one said stopped or [`refused::looked_after`]
+/// has passed, saying so first: what [`linking`] does before its first
+/// dial, once any refusal kept is withdrawn ([`turned_away_before`]) and
+/// no note says its machine is stopped ([`noted_stopped::waited`]). So a
+/// node that starts dials none of them with the ways that are up, yet
+/// each once, as a hand may have started it and left what names it as it
+/// was. One said stopped reads so meanwhile on the words kept
+/// ([`stood_aside`]), dropped as the wait ends ([`rest_ended`]); one
+/// given for good waits for nothing, named afresh by the node's start.
 async fn rested_before(
     dial: &impl Dial,
     store: &impl Store,
@@ -3848,6 +3847,7 @@ async fn rested_before(
     whose: &Whose,
 ) {
     turned_away_before(dial, refusals, words).await;
+    noted_stopped::waited(dial, store, (refusals, words), whose).await;
     let Whose::Given(named) = whose else {
         return;
     };

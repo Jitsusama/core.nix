@@ -15,8 +15,16 @@
 //! A node's own file of the machines it started lays each machine's
 //! comment above its way, so the comment under a way there is the
 //! next machine's: it says neither word, and is no note.
+//!
+//! A note whose word is `stopped` says its line's machine is
+//! stopped. A line found under one is named as noted stopped, which
+//! its node leaves undialled, and a read says how many it found so in
+//! one line ([`left_undialled`]). A note that comes to say it, or
+//! says it with other words after, names no line afresh: nothing is
+//! dialled at a stop.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use super::{Named, Naming, naming};
 
@@ -127,17 +135,18 @@ impl Filing {
 
     /// Names afresh each line the file, which says `said` and names
     /// `still`, still has, where its text changed since the last read:
-    /// but one whose note ([`Self::noted`]) is the note it had then.
+    /// but one whose note ([`Self::noted`]) is the note it had then,
+    /// or says its machine is stopped ([`says_stopped`]).
     pub(super) fn written(&mut self, said: &str, still: &HashSet<String>) {
         if self.said.as_deref() != Some(said) {
             self.said = Some(said.to_owned());
             self.writes += 1;
             let reads = std::mem::take(&mut self.reads);
             for (line, naming) in &self.naming {
-                let as_it_was = reads
+                let left_be = reads
                     .get(line)
-                    .is_some_and(|note| self.noted.get(line) == Some(note));
-                if still.contains(line) && !as_it_was {
+                    .is_some_and(|note| self.noted.get(line) == Some(note) || says_stopped(note));
+                if still.contains(line) && !left_be {
                     naming.afresh(self.writes);
                 }
             }
@@ -156,11 +165,34 @@ impl Filing {
         self.naming.insert(line, naming);
     }
 
-    /// What names `line`, dialled now, as of the last read.
+    /// What names `line`, found now, as of the last read: as one whose
+    /// machine is stopped ([`Named::said_stopped`]) where the note
+    /// under it says so ([`says_stopped`]).
     pub(super) fn names(&mut self, line: String) -> Named {
         let (naming, named) = naming(self.writes);
+        let stopped = self.noted.get(&line).is_some_and(|note| says_stopped(note));
         self.missing.remove(&line);
         self.naming.insert(line, naming);
-        named
+        if stopped { named.said_stopped() } else { named }
     }
+}
+
+/// Says, where a read of the links file `file` found `noted` of its
+/// lines noted stopped, that they are left undialled: one line for
+/// them all, since a file may keep every machine that ever stopped.
+pub(super) fn left_undialled(file: &Path, noted: usize) {
+    if noted > 0 {
+        said!(
+            "the links file {} notes {noted} of the ways it names as stopped, so each is left \
+             undialled until the note under its line changes, a take names its machine or \
+             that machine's start is said",
+            file.display()
+        );
+    }
+}
+
+/// Whether `note`, the note under a line, says the line's machine
+/// is stopped: its word ([`word`]) is [`STOPPED`].
+fn says_stopped(note: &str) -> bool {
+    word(note) == Some(STOPPED)
 }
