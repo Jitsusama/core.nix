@@ -6,7 +6,13 @@
  * public remote is never read.
  */
 
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
@@ -144,7 +150,7 @@ describe("a commit read against the machine's list", () => {
 
 		expect(await said("docs: see wiki.tideline.inner.example")).toBeUndefined();
 		expect(asked, "git is asked its remotes and nothing else").toEqual([
-			["-C", repo, "remote", "-v"],
+			["-C", repo, "-c", "core.fsmonitor=false", "remote", "-v"],
 		]);
 	});
 
@@ -256,6 +262,45 @@ describe("a commit read against the machine's list", () => {
 			expect(objection, written).toEqual({
 				refusal: expect.stringContaining(`finds no folder at ${dir}`),
 			});
+		}
+	});
+
+	it("starts no file monitor its repository's settings name, and reads what it takes by the reader it is given", async () => {
+		const marker = join(dirname(repo), `${basename(repo)}-monitor-ran`);
+		const program = join(dirname(repo), `${basename(repo)}-monitor.sh`);
+		writeFileSync(program, `#!/bin/sh\n: > '${marker}'\nexit 1\n`, {
+			mode: 0o755,
+		});
+		await git(repo, "config", "core.fsmonitor", program);
+		lay("notes.md", "plain\n");
+		const read: string[][] = [];
+		const reader: Exec = (command, args) => {
+			read.push(args);
+			return exec(command, args);
+		};
+		try {
+			expect(
+				await publicCommitObjection(
+					exec,
+					{ dir: repo, message: CLEAN, stages: [] },
+					TOLD,
+					reader,
+				),
+			).toBeUndefined();
+			expect(existsSync(marker), "whether the monitor ran").toBe(false);
+			// What the commit takes is asked of the reader: two diffs of the
+			// index, two of the tree and the files git doesn't track.
+			const asks = read.map((args) =>
+				args.includes("ls-files")
+					? "ls-files"
+					: args.includes("diff")
+						? "diff"
+						: "another",
+			);
+			expect(asks).toEqual(["diff", "diff", "diff", "diff", "ls-files"]);
+		} finally {
+			rmSync(marker, { force: true });
+			rmSync(program, { force: true });
 		}
 	});
 

@@ -5,7 +5,7 @@
  * and its config alone takes it away.
  */
 
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commitStages } from "../../../extensions/commit-guardian/parse.ts";
@@ -105,6 +105,28 @@ describe("the changes a commit stages as it is made", () => {
 		]) {
 			expect(commitStages(command), command).toEqual([]);
 		}
+	});
+});
+
+describe("a commit in a repository whose settings a fenced command could have written", () => {
+	it("is refused unread, and no filter the repository names is run to read it", async () => {
+		const marker = join(home, "filter-ran");
+		writeFileSync(join(repo, "notes.md"), "plain\n");
+		await git(repo, "add", "notes.md");
+		await git(
+			repo,
+			"config",
+			"filter.mark.clean",
+			`sh -c ': > ${marker}; cat'`,
+		);
+		writeFileSync(join(repo, ".gitattributes"), "*.md filter=mark\n");
+		writeFileSync(join(repo, "notes.md"), "plain, and more\n");
+		vi.stubEnv("PI_SANDBOX", "fence");
+
+		const words = await refused(`git -C ${repo} commit -am 'docs: x'`);
+
+		expect(words).toContain("can't be read against the machine's list");
+		expect(existsSync(marker), "whether the filter ran").toBe(false);
 	});
 });
 

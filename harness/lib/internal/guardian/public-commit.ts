@@ -31,11 +31,21 @@
  * naming the read that failed. Only a list the machine's config
  * tried to tell and couldn't be read holds no commit, and the
  * commit's result says it went unread.
+ *
+ * Git runs what a repository's settings name: a file monitor, a
+ * filter over a file it reads from the tree. No read here starts a
+ * file monitor, and which remotes a folder pushes to and where its
+ * top is are asked plainly, since git runs nothing to say them. What
+ * the commit takes is asked of the reader the caller gives, which a
+ * caller outside a fence holds to where no fenced command could have
+ * written what git runs (`lib/internal/sandbox/tree-git.ts`); where
+ * that reader refuses, the commit is refused as any half read.
  */
 
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
+import { NO_FSMONITOR } from "../../core/work/history.ts";
 import {
 	type PublicCommitRule,
 	type PublicCommits,
@@ -70,6 +80,9 @@ interface AddedLine {
 
 /** How many matches a refusal lists before the rest are counted. */
 const MATCHES_SHOWN = 10;
+
+/** How much of what a failed read said a refusal repeats. */
+const MOST_WHY = 600;
 
 /** How git ends where the folder it is asked in is no repository. */
 const NO_REPOSITORY = 128;
@@ -191,10 +204,17 @@ async function asked(
 	args: string[],
 	more: string[] = [],
 ): Promise<string> {
-	const said = await exec("git", ["-C", dir, ...more, ...args]);
+	const said = await exec("git", [
+		"-C",
+		dir,
+		...NO_FSMONITOR,
+		...more,
+		...args,
+	]);
 	if (said.code === 0) return said.stdout;
+	const why = said.stderr.trim().replace(/\s+/gu, " ").slice(0, MOST_WHY);
 	throw new ReadFailed(
-		`\`git ${args.join(" ")}\` ended ${said.code} in ${dir}`,
+		`\`git ${args.join(" ")}\` ended ${said.code} in ${dir}${why ? `, saying: ${why}` : ""}`,
 	);
 }
 
@@ -306,11 +326,14 @@ function refusal(
  * that it went unread where the machine's config tried to tell a list
  * and couldn't be read, and nothing otherwise. `told` is the list as
  * the machine's config settles it, unless the home folder's own.
+ * `reads` runs the git that says what the commit takes, `exec`
+ * itself unless the caller holds those reads to somewhere.
  */
 export async function publicCommitObjection(
 	exec: Exec,
 	commit: CommitToRead,
 	told: SettledKey<PublicCommits> = toldPublicCommits(),
+	reads: Exec = exec,
 ): Promise<PublicCommitObjection | undefined> {
 	if (told.unread !== undefined) {
 		return {
@@ -341,7 +364,13 @@ export async function publicCommitObjection(
 	// In no repository git ends 128 and names no remote, and the commit
 	// fails there too. A remote git fetches part of is named with its
 	// filter after.
-	const remotes = await exec("git", ["-C", dir, "remote", "-v"]);
+	const remotes = await exec("git", [
+		"-C",
+		dir,
+		...NO_FSMONITOR,
+		"remote",
+		"-v",
+	]);
 	if (remotes.code === NO_REPOSITORY) return undefined;
 	if (remotes.code !== 0) {
 		return {
@@ -359,7 +388,7 @@ export async function publicCommitObjection(
 	let takes: Taken;
 	try {
 		const top = await asked(exec, dir, ["rev-parse", "--show-toplevel"]);
-		takes = await taken(exec, top.trim(), commit.stages);
+		takes = await taken(reads, top.trim(), commit.stages);
 	} catch (error) {
 		if (!(error instanceof ReadFailed)) throw error;
 		return {

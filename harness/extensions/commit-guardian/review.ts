@@ -38,6 +38,8 @@ import {
 	publicCommitObjection,
 } from "../../lib/internal/guardian/public-commit.ts";
 import { sessionGateDeps } from "../../lib/internal/guardian/session-deps.ts";
+import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
+import { guardedExec } from "../../lib/internal/sandbox/tree-git.ts";
 import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import { currentVerificationFailure } from "../../lib/internal/verification/signal.ts";
 import { toldPublicCommits } from "../../lib/internal/workplace/public-commits.ts";
@@ -169,9 +171,19 @@ export function createCommitGuardian(
 				message: parsed.message,
 				...(parsed.stages ? { stages: parsed.stages } : {}),
 			};
+			// What a commit takes is read outside any fence, so held to
+			// where a fenced command couldn't have set what git runs
+			// (tree-git.ts): elsewhere the read is refused, and the commit
+			// with it.
+			const reads = guardedExec(exec, gitRules);
 			let unread: string | undefined;
 			for (const commit of [first, ...(parsed.later ?? [])]) {
-				const bound = await publicCommitObjection(exec, commit);
+				const bound = await publicCommitObjection(
+					exec,
+					commit,
+					undefined,
+					reads,
+				);
 				if (bound && "refusal" in bound) {
 					const refused = refusalUnder(
 						GUARDS.publicCommit.name,
