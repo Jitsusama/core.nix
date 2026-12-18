@@ -224,41 +224,45 @@ describe("the first run's wait for the servers a session had", () => {
 	};
 	const run = { messageType: "user", systemPromptOptions: { sections: {} } };
 
-	it("holds no run for a server this pi knows nothing of, as a session carried from a machine that ran it has", async () => {
-		const { fire } = activate(["bash"], { servers: () => [] });
-		const began = performance.now();
-
-		await fire("before_agent_start", run, had("mcp__tool_gateway"));
-
-		expect(
-			performance.now() - began,
-			"the run began at once: waited for, the server would have held it ten seconds",
-		).toBeLessThan(1_000);
-	});
-
-	it("still waits for one an extension registered here", async () => {
+	/**
+	 * When a run begins whose server never registers a tool: at once,
+	 * or only once the ten seconds the wait gives it are spent.
+	 */
+	const begins = async (start: () => unknown) => {
 		vi.useFakeTimers();
 		try {
-			const { fire } = activate(["bash"], {
-				servers: () => [{ name: "tool-gateway" }],
-			});
 			let began = false;
-
-			const waits = Promise.resolve(
-				fire("before_agent_start", run, had("mcp__tool_gateway")),
-			).then(() => {
+			const waits = Promise.resolve(start()).then(() => {
 				began = true;
 			});
 			await vi.advanceTimersByTimeAsync(5_000);
 			const midway = began;
 			await vi.advanceTimersByTimeAsync(6_000);
 			await waits;
-
-			expect(midway, "held while the server may still come").toBe(false);
-			expect(began).toBe(true);
+			return midway ? "at once" : "after the wait";
 		} finally {
 			vi.useRealTimers();
 		}
+	};
+
+	it("holds no run for a server this pi knows nothing of, as a session carried from a machine that ran it has", async () => {
+		const { fire } = activate(["bash"], { servers: () => [] });
+		const ctx = had("mcp__tool_gateway");
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("at once");
+	});
+
+	it("still waits for one an extension registered here", async () => {
+		const { fire } = activate(["bash"], {
+			servers: () => [{ name: "tool-gateway" }],
+		});
+		const ctx = had("mcp__tool_gateway");
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("after the wait");
 	});
 
 	it("still waits for one a file of servers in pi's own folder names", async () => {
@@ -268,53 +272,38 @@ describe("the first run's wait for the servers a session had", () => {
 			join(ctx.cwd, "agent", "mcp.json"),
 			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
 		);
-		vi.useFakeTimers();
-		try {
-			const { fire } = activate(["bash"], { servers: () => [] });
-			let began = false;
+		const { fire } = activate(["bash"], { servers: () => [] });
 
-			const waits = Promise.resolve(fire("before_agent_start", run, ctx)).then(
-				() => {
-					began = true;
-				},
-			);
-			await vi.advanceTimersByTimeAsync(5_000);
-			const midway = began;
-			await vi.advanceTimersByTimeAsync(6_000);
-			await waits;
+		const began = await begins(() => fire("before_agent_start", run, ctx));
 
-			expect(midway, "held while the server may still come").toBe(false);
-			expect(began).toBe(true);
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(began).toBe("after the wait");
+	});
+
+	it("still waits for one the project's file of servers names", async () => {
+		const ctx = had("mcp__docs");
+		mkdirSync(join(ctx.cwd, ".pi"), { recursive: true });
+		writeFileSync(
+			join(ctx.cwd, ".pi", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		const { fire } = activate(["bash"], { servers: () => [] });
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("after the wait");
 	});
 
 	it("waits as it did where pi can't say what it has registered", async () => {
-		vi.useFakeTimers();
-		try {
-			const { fire } = activate(["bash"], {
-				servers: () => {
-					throw new Error("not bound");
-				},
-			});
-			let began = false;
+		const { fire } = activate(["bash"], {
+			servers: () => {
+				throw new Error("not bound");
+			},
+		});
+		const ctx = had("mcp__tool_gateway");
 
-			const waits = Promise.resolve(
-				fire("before_agent_start", run, had("mcp__tool_gateway")),
-			).then(() => {
-				began = true;
-			});
-			await vi.advanceTimersByTimeAsync(5_000);
-			const midway = began;
-			await vi.advanceTimersByTimeAsync(6_000);
-			await waits;
+		const began = await begins(() => fire("before_agent_start", run, ctx));
 
-			expect(midway).toBe(false);
-			expect(began).toBe(true);
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(began).toBe("after the wait");
 	});
 });
 
