@@ -70,6 +70,7 @@ import { holdSessionLog } from "./held-log.ts";
 import { hearAgainSaid } from "./peer/again.ts";
 import { onBus } from "./peer/bus.ts";
 import { registerCommands } from "./peer/commands.ts";
+import { onFreeze } from "./peer/frozen.ts";
 import { createHanding } from "./peer/handing.ts";
 import { createHearing } from "./peer/hearing.ts";
 import { watchHeavyWork } from "./peer/heavy.ts";
@@ -84,7 +85,7 @@ import {
 import { createOverlaps, OVERLAP_STANDS } from "./peer/overlap/overlaps.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
-import { onSessionStart } from "./peer/start.ts";
+import { nodeAt, onSessionStart } from "./peer/start.ts";
 import { createState } from "./peer/state.ts";
 import { createSteerer } from "./peer/steerer.ts";
 import { createWaits } from "./peer/waits.ts";
@@ -230,6 +231,8 @@ export function meshWorkflow(
 		});
 		onRuns(m, { ...handing, ...hearing, ...heavy, ...sensing });
 		onBus(m, handing);
+		// A park its room's node freezes it at, lived through (peer/frozen.ts).
+		onFreeze(m, nodeAt(env));
 		// What its seat's follower answers an ask from outside to begin
 		// again goes to the cell that asked.
 		hearAgainSaid(m);

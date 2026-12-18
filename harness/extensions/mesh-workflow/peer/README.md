@@ -82,6 +82,11 @@ add a level every import then names.
   inbox's first look.
 - `runs.ts`: the session through its runs, and letting go as it
   shuts down.
+- `frozen.ts`: a peer its room's node freezes at a park in place of
+  its quit: what its log keeps for its next start, written before
+  the freeze by the function its shutdown calls, then no connection
+  to its node; and at the thaw, awake, present and linked again,
+  with one look at its steer inboxes.
 - `stuck.ts`: the session's own stuck word, weighed from its runs,
   its guards' refusals, its questions, its jobs and the calls held
   for its person, and said in its presence.

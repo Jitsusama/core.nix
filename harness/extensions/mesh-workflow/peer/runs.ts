@@ -9,7 +9,6 @@ import {
 	closeLanded,
 } from "../../../lib/internal/carry/under-way.ts";
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
@@ -27,11 +26,6 @@ import { RUN_KINDS } from "../../../lib/mesh/lease.ts";
 import { opensWithStartWords } from "../../../lib/mesh/own-window.ts";
 import { toolDetail } from "../../../lib/mesh/step.ts";
 import { localDay, noUsage, withCall } from "../../../lib/mesh/usage.ts";
-import { LEASES_KEPT } from "../../../lib/mesh/worker-leases.ts";
-import {
-	PRESENCE_KEPT,
-	presenceToKeep,
-} from "../../../lib/mesh/worker-presences.ts";
 import { GLANCE, NOTED, noted } from "../delivery.ts";
 import {
 	parkAskingCalls,
@@ -43,6 +37,7 @@ import { assistantText, endsForGood, userText } from "../talks.ts";
 import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import { endAsks } from "./asks-end.ts";
+import { keepForNextStart } from "./frozen.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
@@ -391,44 +386,10 @@ export function onRuns(
 			m.own?.releaseAll(new Set([...RUN_KINDS, "heavy" as const]));
 			m.unowned.length = 0;
 		}
-		// The node takes a session's lease file away as its connection
-		// closes, so what it still holds is left in its log for its next
-		// start (lib/mesh/worker-leases.ts).
-		if (m.workerLink && m.own) {
-			try {
-				m.pi.appendEntry(LEASES_KEPT, { leases: m.own.leases });
-			} catch {
-				// A runtime with no log to write to starts again holding nothing.
-			}
-		}
-		// The node removes its presence file then too, and nothing else on
-		// a room says the groups it had joined: its log keeps what its file
-		// would have said of this end (lib/mesh/worker-presences.ts).
-		// Its words held for their time are told first, so what is kept
-		// holds them (lib/mesh/presence-pace.ts).
-		m.peer?.tellHeld();
-		const said =
-			m.peer && m.nodeKeepsPresence()
-				? m.presences.of(m.peer.session)
-				: undefined;
-		const keep =
-			said &&
-			presenceToKeep(
-				said,
-				{
-					reload: reloading(event),
-					hosted: hosted() !== undefined,
-					parked: isParked(said.session),
-				},
-				thisMachine(m.env),
-			);
-		if (keep) {
-			try {
-				m.pi.appendEntry(PRESENCE_KEPT, keep);
-			} catch {
-				// A runtime with no log to write to starts again in no group.
-			}
-		}
+		// Its node takes its lease file and its presence file away as its
+		// connection closes, so its log keeps both for its next start, as
+		// it does before its node freezes it at a park (frozen.ts).
+		keepForNextStart(m, { reload: reloading(event), parked: isParked });
 		m.takenUnowned.length = 0;
 		f.heavyCalls.clear();
 		m.stopWatching?.();

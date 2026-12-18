@@ -56,7 +56,7 @@ export const CARRY_NAME = MESH_CARRY;
  * the connection keeps it past this load, and a closure made in
  * session_start would keep that session and its harness with it.
  */
-function nodeAt(env: NodeJS.ProcessEnv): () => string | undefined {
+export function nodeAt(env: NodeJS.ProcessEnv): () => string | undefined {
 	return () => nodeSocket(env);
 }
 
