@@ -13,7 +13,12 @@
  * its hypha's id before it starts, when its session's id isn't known,
  * and under its session's id once it does (`settleBegun`), so each way
  * back into the session reads the same word: a holder's restart, a
- * wake, a reopen.
+ * wake, a reopen. The session's start settles it, by the hypha it was
+ * handed to load (quest-workflow's lifecycle.ts): a host's conversation
+ * is handed its hypha as a hint and never in its environment, so a
+ * settle that read the environment left every hosted start listed
+ * under its hypha, its none unsaid in the census and its refusals
+ * ending on no way back (the proof on the desktop, 18 December).
  *
  * A session listed as begun with none has `PI_SANDBOX=fence` lifted as
  * it starts (fence-lifted.ts), so a session begun fenced by default is
@@ -171,19 +176,19 @@ export function begunHere(
 }
 
 /**
- * List `session` as the start listed under the hypha this pi was
- * started to load was, once it stands, and take that listing off, so
+ * List `session` as the start listed under `hypha`, the one it was
+ * started to load, was, once it stands, and take that listing off, so
  * the next start on the hypha says its own. A session already listed
  * keeps its word, and a listing too old to be this start's is taken off
  * unread. Answers whether it listed it.
  */
 export function settleBegun(
-	env: NodeJS.ProcessEnv,
+	handedHypha: string | undefined,
 	session: string,
 	folder: string = begunFolder(),
 	now: Date = new Date(),
 ): boolean {
-	const hypha = env[HYPHA_VARIABLE]?.trim();
+	const hypha = handedHypha?.trim();
 	if (!hypha || !KEY.test(session)) return false;
 	const begun = begunAs(hypha, folder, now);
 	const listed = begunAs(session, folder) !== undefined;
@@ -212,6 +217,19 @@ export const FENCED_AT_HOME =
  * refuses a fenced session stays refused to this one, whose commands
  * alone run free; a fresh session with none is the way to those.
  */
+/**
+ * What a refusal in `session` ends on, read as the refusal is said: by
+ * the session's own listing, which its start settles after its shell
+ * is drawn, else `started`, what its start read before it stood.
+ */
+export function wayBackOf(
+	session: string,
+	started?: string,
+	folder: string = begunFolder(),
+): string | undefined {
+	return wayBack(begunAs(session, folder)) ?? started;
+}
+
 export function wayBack(begun: Begun | undefined): string | undefined {
 	if (begun?.fence !== "default") return undefined;
 	const starter = begun.by

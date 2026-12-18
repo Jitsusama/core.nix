@@ -15,6 +15,7 @@ import {
 	sayBegun,
 	settleBegun,
 	wayBack,
+	wayBackOf,
 } from "../../../../lib/internal/fence/fence-begun.ts";
 import { routedSigning } from "../../../../lib/internal/fence/fence-git-route.ts";
 import { liftFence } from "../../../../lib/internal/fence/fence-lifted.ts";
@@ -73,13 +74,15 @@ describe("how a start was begun", () => {
 
 	it("lists a session under its id once it stands, and takes its hypha's listing off", () => {
 		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
-		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
-		expect(settleBegun(env, SESSION, folder), "its listing is moved").toBe(
+		expect(settleBegun(HYPHA, SESSION, folder), "its listing is moved").toBe(
 			true,
 		);
 		expect(begunAs(SESSION, folder)).toEqual({ fence: "default", by: STARTER });
 		expect(readdirSync(folder)).toEqual([`${SESSION}.json`]);
-		expect(settleBegun(env, SESSION, folder), "nothing left to settle").toBe(
+		expect(settleBegun(HYPHA, SESSION, folder), "nothing left to settle").toBe(
+			false,
+		);
+		expect(settleBegun(undefined, SESSION, folder), "handed no hypha").toBe(
 			false,
 		);
 	});
@@ -98,7 +101,7 @@ describe("how a start was begun", () => {
 		const later = new Date("2026-12-18T05:16:00Z");
 		expect(begunHere(env, argv, folder, later)).toBeUndefined();
 		expect(
-			settleBegun(env, SESSION, folder, later),
+			settleBegun(HYPHA, SESSION, folder, later),
 			"an old one is not settled",
 		).toBe(false);
 		expect(begunAs(SESSION, folder)).toBeUndefined();
@@ -116,10 +119,10 @@ describe("how a start was begun", () => {
 	it("keeps a session's own word over its hypha's next start", () => {
 		sayBegun(SESSION, { fence: "none", why: "the desktop" }, folder);
 		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
-		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
-		expect(settleBegun(env, SESSION, folder), "nothing is moved over it").toBe(
-			false,
-		);
+		expect(
+			settleBegun(HYPHA, SESSION, folder),
+			"nothing is moved over it",
+		).toBe(false);
 		expect(begunAs(SESSION, folder)?.fence).toBe("none");
 	});
 });
@@ -131,6 +134,33 @@ describe("a refusal in a session begun fenced by default", () => {
 	const refused = [
 		{ type: "text", text: "error: gpg failed to sign the data" },
 	] as const;
+
+	// Red for a host: on 18 December a session the background host held on
+	// the desktop, begun fenced by default, had its refused command end on
+	// no way back. Its shell read how it was begun from an environment
+	// that names no hypha, before its start had listed it under its id.
+	it("ends on the way back in a hosted session, whose environment names no hypha", () => {
+		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
+		const hosted = { PI_SESSION_ID: SESSION };
+		const started = wayBack(begunHere(hosted, ["node", "pi"], folder));
+		expect(started, "as its shell is drawn, nothing is read").toBeUndefined();
+		expect(
+			wayBackOf(SESSION, started, folder),
+			"nor before its start settles it",
+		).toBeUndefined();
+
+		settleBegun(HYPHA, SESSION, folder);
+
+		expect(wayBackOf(SESSION, started, folder)).toContain(
+			`its starter, ${STARTER}, by address`,
+		);
+	});
+
+	it("keeps what its start read where its id is listed nowhere", () => {
+		expect(wayBackOf(SESSION, "as its start read it", folder)).toBe(
+			"as its start read it",
+		);
+	});
 
 	it("ends on its starter's address and how that cell begins it again with none", () => {
 		sayBegun(SESSION, { fence: "default", by: STARTER }, folder);

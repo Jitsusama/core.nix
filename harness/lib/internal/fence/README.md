@@ -199,7 +199,11 @@ would miss what another binds over it.
   it again with none. A hypha's listing speaks only for the start it
   was written for, within minutes of it, and the next start there
   that says no none takes it off, so a none said once lifts no fence
-  declared later.
+  declared later. The session's own start moves its listing under
+  its id, by the hypha it was handed to load
+  (`extensions/quest-workflow/lifecycle.ts`), which a host's
+  conversation has as a hint and never in its environment; a refusal
+  reads its way back by the session's id as it is said.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
