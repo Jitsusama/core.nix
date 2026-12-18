@@ -106,6 +106,21 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		});
 	});
 
+	// A parked session packed in its fence stages there while it packs
+	// its hypha's scratch, and that is no file of the session's.
+	it("counts nothing of what a pack in the hypha's fence stages in its tmp", async () => {
+		const at = scratch();
+		mkdirSync(join(at, "tmp", ".carrying", "carrying-abc"), {
+			recursive: true,
+		});
+		mkdirSync(join(at, "tmp", "jiti"));
+
+		expect(
+			await scratchIn(at, QUEST, []),
+			"nothing of the scratch stays",
+		).toBeUndefined();
+	});
+
 	// A session that knows only how many it left can't tell whether one
 	// of them was a result: the first by name say what was there.
 	it("names the first eight its tmp holds, a folder as a folder", async () => {

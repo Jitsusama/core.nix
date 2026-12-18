@@ -89,17 +89,17 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
         (set("cool", "25"), changed("cool", "25")),
         (set("power", "standby"), changed("power", "standby")),
         (press("volume-up"), pressed("volume-up")),
-        (press("pause"), pressed("pause")),
+        (press("up"), pressed("up")),
         (app("open", "3201907018807"), opened("3201907018807", true)),
         (app("close", "111299001912"), opened("111299001912", false)),
         // An id a URL's path wouldn't carry as it is reaches no TV.
         (app("open", "../apps"), None),
         (app("open", ""), None),
-        // A key no row presses, the power key above all, is no ask of a
-        // row's: power is set, as on or standby.
+        // A power key, a TV's or an Apple TV's, is no ask: power is set,
+        // as on or standby, nor is a word no remote has.
         (press("power"), None),
-        (press("up"), None),
-        (press(""), None),
+        (press("sleep"), None),
+        (press("--yes"), None),
         (set("fan", "on"), None),
         (set("heat", ""), None),
         (

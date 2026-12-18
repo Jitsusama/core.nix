@@ -61,8 +61,9 @@ export interface KeptWant {
 	readonly parts?: WantParts;
 	/**
 	 * When a line of its person's came for it, as an ISO time, where
-	 * the reply to that line has not ended yet: the run under way
-	 * settles it, so a session starting takes the mark off.
+	 * no reply has settled that line yet: only a reply does, so the
+	 * mark stands through a run stopped and a start of its session,
+	 * and crosses a carry with its want.
 	 */
 	readonly writtenTo?: string;
 	/**
@@ -176,9 +177,8 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isKept(kind)) return undefined;
 	if (typeof said !== "string" || typeof since !== "string") return undefined;
 	if (Number.isNaN(Date.parse(since))) return undefined;
-	// Only a question is asked again: a block that ends is over.
-	const firstSince =
-		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
+	// Each is asked again by the reply to a line written to it.
+	const firstSince = firstSinceOf(data.firstSince, since);
 	// Only a question is put whole: a block says what it is in its line.
 	const parts = kind === "question" ? partsOf(data.parts) : undefined;
 	// A question and a block each stand through a line written to it.
@@ -439,7 +439,12 @@ export function writeKept(
  * was asked by is left out: whether that look stands where the
  * session lands is not known here, so the question is said there.
  * The count it was raised under goes with it, a whole number or
- * none, so it lands as the raising it was.
+ * none, so it lands as the raising it was. So do when its person
+ * wrote to it and when its ask first stood, each spelled afresh as
+ * a time that could be: the line no earlier than the want and no
+ * later than `now`, the first start earlier than the want and no
+ * earlier than a kept file lies. Left behind until 18 December 2026,
+ * an ask its person had answered landed waiting on them again.
  */
 export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 	const carried: KeptWant[] = [];
@@ -457,12 +462,26 @@ export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 		const parts = partsOf(want.parts, (part) =>
 			scrubSecrets(part).text.replace(LONE_HALF, " "),
 		);
+		const began = new Date(since).toISOString();
+		const first = Date.parse(want.firstSince ?? "");
+		const firstSince = Number.isNaN(first)
+			? undefined
+			: firstSinceOf(
+					new Date(Math.max(first, now - KEPT_FOR_MS)).toISOString(),
+					began,
+				);
+		const wrote = Date.parse(want.writtenTo ?? "");
+		const writtenTo = Number.isNaN(wrote)
+			? undefined
+			: new Date(Math.min(Math.max(wrote, since), now)).toISOString();
 		carried.push({
 			kind: want.kind,
 			said,
 			...(asked === undefined ? {} : { asked }),
-			since: new Date(since).toISOString(),
+			since: began,
+			...(firstSince === undefined ? {} : { firstSince }),
 			...(parts === undefined ? {} : { parts }),
+			...(writtenTo === undefined ? {} : { writtenTo }),
 			...(want.answered === true ? { answered: want.answered } : {}),
 			...countFrom(want.raised),
 		});

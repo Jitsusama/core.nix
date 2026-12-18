@@ -50,6 +50,30 @@ function stores(): Stores & { root: string } {
 	};
 }
 
+/** Writes {@link QUEST}'s README in `at`, its front matter saying `said` too. */
+function readme(
+	at: Stores,
+	said: Pick<Parameters<typeof serializeQuestFrontMatter>[0], "sessions"> &
+		Partial<Parameters<typeof serializeQuestFrontMatter>[0]>,
+): void {
+	mkdirSync(join(at.quests, QUEST), { recursive: true });
+	writeFileSync(
+		join(at.quests, QUEST, "README.md"),
+		`${serializeQuestFrontMatter({
+			id: QUEST,
+			kind: "quest",
+			parent: null,
+			status: "active",
+			priority: "active",
+			rank: 1,
+			started: "2026-11-07",
+			updated: "2026-11-07",
+			aliases: [],
+			...said,
+		})}\n# Carry\n`,
+	);
+}
+
 /** A session record as the quest workflow writes one. */
 function record(
 	at: Stores,
@@ -91,22 +115,7 @@ describe("what a quest has on this machine", () => {
 			join(folder, "2026-11-07T20-00-00-000Z_s-rest.jsonl"),
 			"{}\n",
 		);
-		mkdirSync(join(at.quests, QUEST));
-		writeFileSync(
-			join(at.quests, QUEST, "README.md"),
-			`${serializeQuestFrontMatter({
-				id: QUEST,
-				kind: "quest",
-				parent: null,
-				status: "active",
-				priority: "active",
-				rank: 1,
-				started: "2026-11-07",
-				updated: "2026-11-07",
-				aliases: [],
-				sessions: [{ id: "s-rest", name: "Resting" }],
-			})}\n# Carry\n`,
-		);
+		readme(at, { sessions: [{ id: "s-rest", name: "Resting" }] });
 
 		const here = questHere(QUEST, at, {
 			runs: (one) => one.sessionId === "s-runs",
@@ -250,6 +259,69 @@ describe("what a quest has on this machine", () => {
 		]);
 	});
 
+	// A pack in a fence can't ask after a pi outside it, and says each
+	// session it is asked of as one that stays (pack-parked-asked.ts).
+	it("asks whether a pi runs only of the sessions that would otherwise rest", () => {
+		const at = stores();
+		const lost = {
+			closedAt: "2026-11-13T22:40:01.238Z",
+			endReason: "signalled" as const,
+		};
+		record(at, "s-continued", lost);
+		record(at, "s-never-ran");
+		record(at, "s-rests");
+		record(at, "s-quit", {
+			closedAt: "2026-11-13T22:40:01.238Z",
+			endReason: "quit",
+		});
+		const folder = join(at.sessionStore, "--home-joel--");
+		mkdirSync(folder);
+		const log = (id: string, entries: object[], parent?: string) => {
+			const file = join(folder, `2026-11-13T10-00-00-000Z_${id}.jsonl`);
+			const header = {
+				type: "session",
+				id,
+				timestamp: "2026-11-13T10:00:00.000Z",
+				...(parent ? { parentSession: parent } : {}),
+			};
+			writeFileSync(
+				file,
+				`${[header, ...entries].map((one) => JSON.stringify(one)).join("\n")}\n`,
+			);
+			return file;
+		};
+		const turn = { type: "message", timestamp: "2026-11-13T11:00:00.000Z" };
+		log("s-next", [turn], log("s-continued", [turn]));
+		log("s-rests", [turn]);
+		log(
+			"s-never-ran",
+			[
+				{ type: "message", timestamp: "2026-11-13T09:23:08.603Z" },
+				{
+					type: "custom",
+					customType: "session-rollover",
+					timestamp: "2026-11-13T09:24:49.262Z",
+				},
+			],
+			"/sessions/parent.jsonl",
+		);
+		const asked: string[] = [];
+
+		const here = questHere(QUEST, at, {
+			...STILL,
+			runs: (one) => {
+				asked.push(one.sessionId);
+				return false;
+			},
+		});
+
+		expect(
+			here.resting.map((one) => one.id),
+			"the one session that rests",
+		).toEqual(["s-rests"]);
+		expect(asked, "and no other was asked after").toEqual(["s-rests"]);
+	});
+
 	it("names every session it has had, its trees here and the broker's", () => {
 		const at = stores();
 		record(at, "s-now");
@@ -267,32 +339,19 @@ describe("what a quest has on this machine", () => {
 			providerId: "git",
 			sessions: ["s-moved-on"],
 		});
-		mkdirSync(join(at.quests, QUEST));
-		writeFileSync(
-			join(at.quests, QUEST, "README.md"),
-			`${serializeQuestFrontMatter({
-				id: QUEST,
-				kind: "quest",
-				parent: null,
-				status: "active",
-				priority: "active",
-				rank: 1,
-				started: "2026-11-07",
-				updated: "2026-11-07",
-				aliases: [],
-				sessions: [{ id: "s-readme" }],
-				trees: [
-					{ path: here, providerId: "git", host: hostname() },
-					// A host that can't be this one: the check host's own name was
-					// this machine's when the check ran there (Y9XISP, 8 November).
-					{
-						path: "/elsewhere/tree",
-						providerId: "git",
-						host: `${hostname()}-elsewhere`,
-					},
-				],
-			})}\n# Carry\n`,
-		);
+		readme(at, {
+			sessions: [{ id: "s-readme" }],
+			trees: [
+				{ path: here, providerId: "git", host: hostname() },
+				// A host that can't be this one: the check host's own name was
+				// this machine's when the check ran there (Y9XISP, 8 November).
+				{
+					path: "/elsewhere/tree",
+					providerId: "git",
+					host: `${hostname()}-elsewhere`,
+				},
+			],
+		});
 
 		const found = questHere(QUEST, at, STILL);
 
@@ -319,27 +378,14 @@ describe("what a quest has on this machine", () => {
 		// one level down.
 		const bare = join(at.root, "trees", "bare");
 		mkdirSync(join(bare, "src"), { recursive: true });
-		mkdirSync(join(at.quests, QUEST));
-		writeFileSync(
-			join(at.quests, QUEST, "README.md"),
-			`${serializeQuestFrontMatter({
-				id: QUEST,
-				kind: "quest",
-				parent: null,
-				status: "active",
-				priority: "active",
-				rank: 1,
-				started: "2026-11-27",
-				updated: "2026-11-27",
-				aliases: [],
-				sessions: [],
-				trees: [
-					{ path: world, providerId: "dev-tree", host: hostname() },
-					{ path: own, providerId: "git", host: hostname() },
-					{ path: bare, providerId: "git", host: hostname() },
-				],
-			})}\n# Carry\n`,
-		);
+		readme(at, {
+			sessions: [],
+			trees: [
+				{ path: world, providerId: "dev-tree", host: hostname() },
+				{ path: own, providerId: "git", host: hostname() },
+				{ path: bare, providerId: "git", host: hostname() },
+			],
+		});
 
 		const found = questHere(QUEST, at, STILL);
 
@@ -434,22 +480,7 @@ describe("what a quest has on a room, whose sessions lie beside the README", () 
 			"{}\n",
 		);
 		const questDir = join(at.quests, QUEST);
-		mkdirSync(questDir);
-		writeFileSync(
-			join(questDir, "README.md"),
-			`${serializeQuestFrontMatter({
-				id: QUEST,
-				kind: "quest",
-				parent: null,
-				status: "active",
-				priority: "active",
-				rank: 1,
-				started: "2026-11-07",
-				updated: "2026-11-07",
-				aliases: [],
-				sessions: [{ id: "s-home" }, { id: "s-left" }],
-			})}\n# Carry\n`,
-		);
+		readme(at, { sessions: [{ id: "s-home" }, { id: "s-left" }] });
 		keepSeatSessions(questDir, {
 			sessions: [{ id: "s-rest", name: "Resting" }, { id: "s-attached" }],
 			gone: ["s-left"],
@@ -569,24 +600,7 @@ describe("what a quest has on this machine beside a host", () => {
 	// no record here, and a host may keep one all the same.
 	it("names a hosted session the quest only lists", () => {
 		const at = stores();
-		const questDir = join(at.quests, QUEST);
-		mkdirSync(questDir, { recursive: true });
-		writeFileSync(
-			join(questDir, "README.md"),
-			`${serializeQuestFrontMatter({
-				id: QUEST,
-				kind: "quest",
-				parent: null,
-				status: "active",
-				priority: "active",
-				rank: 1,
-				started: "2026-11-07",
-				updated: "2026-11-07",
-				aliases: [],
-				sessions: [{ id: "s-listed" }],
-				trees: [],
-			})}\n# Listed\n`,
-		);
+		readme(at, { sessions: [{ id: "s-listed" }], trees: [] });
 
 		const here = questHere(QUEST, at, {
 			...STILL,

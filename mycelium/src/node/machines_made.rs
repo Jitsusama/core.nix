@@ -44,6 +44,10 @@ use super::Shared;
 use crate::starts_of::Short;
 use crate::store::Store;
 
+/// The moves this node holds, said to a machine its book says it
+/// made.
+mod moves;
+
 /// The most the person's answer is held for the book of makes. Their
 /// stop is done before the book is read and its answer is owed at
 /// once, so a book on a disk that stalls must not hold it as long as

@@ -3894,7 +3894,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Placements(asked) => placements(reads, asked),
-        Action::Timings(asked) => timings(&realm, &asked),
+        Action::Timings(asked) => timings(&realm, &asked, via_worker),
         Action::Swarm {
             words,
             output,
@@ -4389,7 +4389,7 @@ fn processes_here(unattended: bool) -> node::Processes {
 /// How the node settles carries for `realm`, kept under `state`.
 fn settles_kept(state: &Path, realm: &str) -> Settles {
     Settles {
-        kept: state.join("settles.jsonl"),
+        kept: state.join(carry::settle::ended::SETTLES),
         program: carry::PI_CARRY.into(),
         realm: realm.to_owned(),
         answers_within: carry::settle::ANSWERS_WITHIN,
@@ -4717,7 +4717,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         state: state.clone(),
         holds: Some(holds.0.clone()),
         processes,
-        carries: state.join("carries.jsonl"),
+        carries: state.join(carry::settle::ended::CARRIES),
         runs: mycelium::run::Given::at(&state).knowing(trees),
         hosts: place::hosts(),
         logs: place::logs(),
@@ -7161,8 +7161,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), &bound, socket)
     };
-    let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
-    let reached = &reached;
+    let reached = &reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let attachments = marks.given_attachments(&to, &quest).then_some("given");
     print_line(&Shared {
         reached,
@@ -7171,6 +7170,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         lifted_taking_back: lifted.map(|at| at.to_string()),
     })?;
     scratch_left(reached, writing, socket);
+    sharing::above_behind_told(reached);
     match &reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),

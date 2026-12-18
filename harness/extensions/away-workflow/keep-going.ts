@@ -42,6 +42,9 @@
  * leaves it standing (block-stands.ts): it is not sent back for
  * ending unmarked, or on a `Done:` or `Waiting:` that says nothing
  * of the block. One that asks them something is sent back as any is.
+ * A question of the session's that stands through such a run rests
+ * nothing: the run is judged as any is, and what is sent back names
+ * the question (question-stands.ts).
  */
 
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
@@ -52,6 +55,7 @@ import {
 } from "../../lib/internal/session/ending.ts";
 import { askIn, needsNothing } from "./asking.ts";
 import { blockStandsText, stoodThrough } from "./block-stands.ts";
+import { askedThrough, questionStandsText } from "./question-stands.ts";
 import { absentAskText, restsAskingText } from "./settle-first.ts";
 
 /** Idle runs in a row before the nudging stops. */
@@ -168,6 +172,11 @@ export interface Absence {
 	 * or to background work, which is no word on the block.
 	 */
 	readonly block?: string;
+	/**
+	 * The line of the question the session asked them that stands as
+	 * the run settles, where no line of theirs began the run.
+	 */
+	readonly question?: string;
 }
 
 /** What the nudger remembers between runs of one absence. */
@@ -406,6 +415,9 @@ export function afterRun(
 				? ""
 				: absentAskText(line, askIn(run.lastText) === undefined),
 			stood && absence.block ? blockStandsText(absence.block) : "",
+			absence.question && askedThrough(run.lastText, absence.question)
+				? questionStandsText(absence.question)
+				: "",
 			opening,
 			RULE,
 			lastChance,
@@ -472,7 +484,8 @@ function said(message: unknown, now: number): RunSummary | undefined {
  * in the same run, so one run can hold several replies: each is
  * counted as a run's end is ({@link combine}), after what the runs
  * `before` it in the same settling did. Messages in which nothing was
- * said leave no last text, as a run that said nothing does.
+ * said leave no last text, as a run that said nothing does, but for
+ * those after a reply that ended, which stays the last.
  */
 export function summarize(
 	messages: readonly unknown[],
@@ -531,9 +544,25 @@ function blockedAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
  * reply that ended `Needs you:` with a reply to a peer after it was
  * read by nothing. Not where a reply of `later` before its last took
  * that ask back or asked anew. A `Blocked:` is kept the same way.
+ *
+ * An end in which nothing was said is no reply: where `earlier` ended
+ * on a reply and `later` said no words and was not stopped, as a
+ * continuation that never ran or failed, that reply stays the run's
+ * last and only what was done since is added. Before 18 December 2026
+ * the empty end was judged in its place, so a reply that answered a
+ * line of its person's settled nothing.
  */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
 	const counted = earlier.changes !== undefined && later.changes !== undefined;
+	const wordless = !later.aborted && later.lastText.trim() === "";
+	if (wordless && earlier.repliedAt !== undefined) {
+		const { changes: _, ...replied } = earlier;
+		return {
+			...replied,
+			toolCalls: earlier.toolCalls + later.toolCalls,
+			...(counted ? { changes: earlier.changes + later.changes } : {}),
+		};
+	}
 	const before = askAfter(earlier);
 	const carried = later.askCleared === true ? undefined : before.ask;
 	const earlierAsk = later.earlierAsk ?? carried;

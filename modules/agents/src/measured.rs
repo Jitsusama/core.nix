@@ -9,8 +9,9 @@
 //!
 //! The node's machines are followed by daemon-serve, asking only for the
 //! fields a row shows, so a measure that moves none of them is not told.
-//! Nothing the old rows read moves by any of this, so an answer
-//! makes no row of theirs again: it is counted, and the places' keeper
+//! Of all this the old rows read only what each machine is called
+//! (called.rs), so an answer makes a row of theirs again only where it
+//! moved a name: it is counted, and the places' keeper
 //! (watching.rs) asks of the count whether what is watched is owed a
 //! making, which machines' measures owe only ten seconds apart while no
 //! place is on screen.
@@ -25,6 +26,7 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::{Held, Stood, follow_standing};
 use serde_json::{Value, json};
 
+use crate::called::Called;
 use crate::clock;
 use crate::heads;
 use crate::holds::{self, Reading, Wanted};
@@ -229,6 +231,8 @@ pub struct Measured {
     open_work_heard: bool,
     shared_at: Option<Instant>,
     heard: Tellings,
+    /// How many tellings moved what a machine is called.
+    renamed: u64,
     read: Option<Reading>,
     slice: Option<holds::Held>,
     wanted: Arc<Wanted>,
@@ -251,9 +255,28 @@ impl Measured {
         }
     }
 
-    /// Takes what was told at `now`. Nothing the old rows read moves by
-    /// it, so it says nothing of whether they are made again.
-    pub fn hear(&mut self, told: Told, now: Instant) {
+    /// What each machine the node lists is said as (called.rs).
+    pub fn called(&self) -> Called {
+        let machines = self.machines.records();
+        let machines: Vec<&Value> = machines.map(|(_, machine)| machine).collect();
+        Called::among(&machines)
+    }
+
+    /// Takes what was told at `now`, and says whether the old rows are
+    /// owed a making: only where a machine is called otherwise by it.
+    pub fn hear(&mut self, told: Told, now: Instant) -> bool {
+        let was = matches!(told, Told::Machines(_)).then(|| self.called());
+        self.take(told, now);
+        let renamed = was.is_some_and(|was| was != self.called());
+        self.renamed += u64::from(renamed);
+        renamed
+    }
+    /// The count Landed's records are kept by (inputs.rs).
+    pub fn renamed(&self) -> u64 {
+        self.renamed
+    }
+
+    fn take(&mut self, told: Told, now: Instant) {
         if matches!(told, Told::Machines(_)) {
             self.heard.machines += 1;
         } else {

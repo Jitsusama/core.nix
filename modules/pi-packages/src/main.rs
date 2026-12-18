@@ -448,7 +448,8 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
             text.push(line);
             fact
         });
-        // What became of its last swap: a move, a wait or a turn back.
+        // What became of its last swap: a move, a wait or a turn back,
+        // or that one goes and isn't read yet.
         let moved = match moves::last(&place) {
             Ok(last) => last.as_ref().map(|last| last_move(&name, last)),
             Err(why) => Some((

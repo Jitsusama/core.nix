@@ -43,6 +43,12 @@ let
       none = { };
     };
   };
+  # The keys the first machine's list is signed by, as a repository
+  # names them.
+  signers = [
+    "made-signer-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG="
+    "made-signer-2:ABCDEFG0123456789abcdefghijklmnopqrstuvwxyz="
+  ];
   # The module beside nixpkgs' own Compute Engine image, which a made
   # machine is built as and which turns on what the module turns off:
   # alone, a machine has no OS Login or guest agent for it to force off.
@@ -80,6 +86,8 @@ let
           mark = "/run/made-mark/signs";
           trusted = "/run/made-list/keys";
           dropped = "/run/made-list/dropped";
+          signed = "/run/made-list/signed";
+          inherit signers;
           only = "/run/made-mark/believes";
         };
       };
@@ -109,6 +117,7 @@ in
     mycelium
     node
     once
+    signers
     watched
     ;
 }

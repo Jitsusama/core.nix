@@ -11,7 +11,11 @@
  * it. So the cut leaves a mark, and the arrival takes a marked tree
  * up as one it cut itself a moment before (arrive-tree.ts): its
  * commits, its branch and its changes beside the others', and taken
- * out again where it won't settle.
+ * out again where it won't settle. Nothing is cut for it, so one of
+ * the shape made beside the others is taken up beside them too,
+ * where each once waited out the taking up of every tree before it:
+ * 0.94 to 1.01 seconds for twenty on 18 December, before any was
+ * given its commits.
  *
  * The mark lies in the folder git keeps for the worktree, inside the
  * checkout's own git folder, which the fence keeps from every fenced

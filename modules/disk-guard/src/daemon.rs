@@ -80,6 +80,16 @@ pub struct Senses {
 struct Watched {
     path: PathBuf,
     band: Band,
+    /// The band its young generations are judged in, as the last step
+    /// that measured it found: its own, or the next where a rate that
+    /// has held brings it there (`decide::judged`).
+    judged: Band,
+    /// The band they were judged in as this guard's last whole survey
+    /// began, or at the first step to measure the disk where it has
+    /// walked none: a survey offers them by that band, so one judged
+    /// worse since has young generations no pass was offered
+    /// (`spacing::Guard::space_surveys`).
+    offered: Option<Band>,
     fill: Fill,
     space: Option<Space>,
     /// After a pass that fell short: no other until this monotonic time,

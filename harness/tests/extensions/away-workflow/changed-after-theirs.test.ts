@@ -71,12 +71,12 @@ function kept() {
 	return { wants, said, again, onDisk: () => readKept("sess-1", dir) };
 }
 
-/** An ask their line came for, which the reply to that line kept. */
+/** An ask their line came for, whose run ended with no reply to settle it. */
 function writtenToAndKept() {
 	const all = kept();
 	all.wants.say("question", ASK, AT);
 	all.wants.written(WROTE);
-	all.wants.unwritten("reply", new Date(WROTE.getTime() + 60_000));
+	all.wants.unreplied("stopped", new Date(WROTE.getTime() + 60_000));
 	all.said.length = 0;
 	all.again.length = 0;
 	return all;

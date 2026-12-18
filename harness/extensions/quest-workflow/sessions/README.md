@@ -47,14 +47,17 @@ of every session is here.
 - `lanes-kept-go.ts`: what outlasts such a folder, at the same
   pass and under its lock: a keep of git work past its thirty days
   is named in the pass's line and its hypha's Journey, and taken
-  by a pass a day or more of this machine's running later, never
-  while a folder of its name lies aside
+  by a pass a day or more later, once twenty-four passes an hour
+  or more apart have found it named, never while a folder of its
+  name lies in either folder a pass moves one to, which this file
+  names with the keeps' own
   (`lib/internal/room/lane-aside-keep-goes.ts`); and a row of who
   asked a folder back is dropped once that folder lies nowhere
   (`lib/internal/room/lane-asked-back.ts`). A keep whose notes
   name no hypha this machine keeps is said in the Journey of the
   one its folder was named for, and stays where the machine's
-  records of hyphae can't be read. Neither by a pass that only
+  records of hyphae can't be read, which a pass reads once.
+  Neither by a pass that only
   lists or stands down.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
@@ -68,7 +71,8 @@ of every session is here.
   else the hypha its session is on, whose work it then is and whose
   session closes it on its own word; in a session on no hypha, the
   person where a line of theirs stands in its log, else the cell
-  below.
+  below. A ramus names the hypha that leads it wherever a line of
+  theirs would name them.
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
@@ -81,10 +85,11 @@ of every session is here.
   that only answered what a session asked them, which its Journey
   names as it closes.
 - `says-at-close.ts`: what a hypha's record says of whose it is as
-  it closes: one that names the person is read again by the log of
-  the session that made it, and closes as the work of the hypha
-  that session was on where it was made in a run no line of theirs
-  began, which its Journey then says.
+  it closes: one that names the person is read again, a ramus as
+  the work of the hypha that leads it while that hypha stands, and
+  any other by the log of the session that made it, closing as the
+  work of the hypha that session was on where it was made in a run
+  no line of theirs began. Its Journey then says which.
 - `own-line-word.ts`: a session says its own word of the lines the
   person typed in it (never, answered, unanswered) beside the README
   of each hypha that lists it, as the word changes: what a close on
@@ -124,33 +129,9 @@ of every session is here.
   own (`lib/internal/fence/fence-begun.ts`).
 - `living-hyphae.ts`: when each live hypha last had a living session
   on this machine, by every realm's records, and so which of them
-  somebody still works on: the one reading the two rules below and
-  the taking of kept work go by, whole or saying why it isn't.
-- `trees-at-end.ts`: the one release both askers of a hypha's end
-  make: for each tree the hypha scaffolded on this machine it asks
-  the provider its record names, telling it the tree's work has
-  ended only where `../verbs/tree-ended.ts` says the hypha may speak
-  for the whole tree, never with force, and drops the hypha's record
-  of a tree once its provider has answered. A sealing asks it from a
-  session (`../verbs/seal.ts`). Here, and not among the acts, since
-  that folder is full.
-- `ended-trees-swept.ts`: the same release asked from the machine's
-  sweeper, outside every session, for a tree no session will ever
-  ask for: one whose hypha is sealed, or is live and has had no live
-  cell on any machine for seven days (`living-hyphae.ts`). A session
-  moved to another machine leaves its tree behind, and a sealing
-  there releases only that machine's trees, so without this pass
-  such a tree stood for good. The pass lists each tree before it
-  takes any: asked only to list, it changes nothing, and otherwise
-  it writes down each tree it would release and releases it only at
-  a pass a day or more after the one that first listed it. It takes
-  nothing where this machine's node doesn't answer, or a hypha's
-  record or the cells present go unread. A cell present that says it
-  extends the hypha, or stands at its address, keeps its trees. A
-  tree whose provider refuses it, couldn't be told its work has
-  ended, or is one the sweeper loads no module for, stays and is
-  said with why; where the word is withheld a sealing asks a plain
-  release, and this pass, which nobody watches, asks none.
+  somebody still works on: the one reading the sweep of ended
+  hyphae's trees (`trees/ended-trees-swept.ts`), the rule below
+  and the taking of kept work go by, whole or saying why it isn't.
 - `sessionless-claims.ts`: the trees of the hyphae that have had no
   living session for a week, by every realm's records, named for the
   work sweep, whose idle rules a claim then keeps no clean snapshot

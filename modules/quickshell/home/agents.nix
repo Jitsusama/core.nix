@@ -14,6 +14,9 @@
   "Ostioles.js"
   "PiSource.qml"
   "PiSource.js"
+  # What the shell does with a rehearsal's want, read by Sessions.qml and the
+  # launcher's Agents.
+  "Rehearsals.js"
   "Reopening.js"
   "Rides.js"
   "Sessions.qml"
@@ -53,6 +56,8 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # What each to-do asked as its last notice was given, read by WaitingRises.js.
+  "WaitingAsked.js"
   # When a to-do's notice is given, read by WaitingOnYou.qml.
   "WaitingRises.js"
   # The dones their sessions turned back, read by WaitingWord.js.

@@ -181,9 +181,11 @@ export function questHere(
 		.filter((record) => record.quest === quest)
 		.filter((record) => !kept.holds.has(record.sessionId))
 		.filter((record) => !record.closedAt || wasLost(record))
-		.filter(idle)
 		.filter((record) => !continued.has(record.sessionId))
-		.filter((record) => !neverRan(files.get(record.sessionId)));
+		.filter((record) => !neverRan(files.get(record.sessionId)))
+		// Last: a pack in a fence says each it can't ask after as one
+		// that stays (pack-parked-asked.ts), and these alone would go.
+		.filter(idle);
 	// One that closed is over whatever can be seen of its pi.
 	const mayRun = (record: SessionRecord) =>
 		!record.closedAt && liveness.unseen(record);

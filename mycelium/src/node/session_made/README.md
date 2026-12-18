@@ -23,6 +23,11 @@ What `../session_made.rs` keeps apart from itself, each a module of it:
   say a want or a look, each a session of the machine its stub
   names, which rows it listed, so each stays listed while its stub
   is told, and whether those rows moved since the last judgement.
+- `written.rs`: the line a list of the sessions writes of each
+  session, kept while that session stands, so a list asked over and
+  over writes anew only the sessions that moved and says the bytes
+  the answer written whole says. Its cases are in
+  `../tests/held_shared/uses_said/lines_kept.rs`.
 - `tests/`: the cases of the rows a node lists of the stubs it was
   told, and of the words that open each, over a node whose store
   holds a stub another's node relayed.

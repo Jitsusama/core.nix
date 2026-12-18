@@ -70,7 +70,7 @@
  * own account closed stays as before; and a temporary folder apart
  * that was only listed, or that stayed, under an ask whose scratch
  * went is asked for by no node again, and waits on the machine's own
- * sweep of such folders.
+ * sweep of such folders (quest/workspace/temps-swept.ts).
  */
 
 import {
@@ -468,6 +468,33 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 		}
 	}
 	return why;
+}
+
+/**
+ * Takes the temporary folder that lies apart of the ended hypha `at`
+ * names, and nothing of its scratch, for the machine's own sweep of
+ * such folders (quest/workspace/temps-swept.ts): by the terms an
+ * ask's taking of it keeps to, said as that line. `before` is
+ * whether a pass of that sweep had listed one on this machine when
+ * this pass began, read once for every folder of the pass, so the
+ * pass that lists a machine's first takes none. The mark an ask's
+ * own listing leaves is neither read nor left: the sweep keeps its
+ * own, so neither's first listing is spent by the other's. Answers
+ * why it stays, or nothing once it is gone or let go.
+ */
+export async function shedEndedTemp(
+	at: EndedShed & { readonly temps: string },
+	before: boolean,
+): Promise<string | undefined> {
+	const pass: Pass = { at, before, listed: false };
+	let scratch: string | undefined;
+	try {
+		scratch = liesAt(at.root, at.hypha, "scratch");
+	} catch {
+		// No folder of scratches to follow: none is in use beside it.
+		scratch = undefined;
+	}
+	return shedOne(pass, at.temps, "temp", scratch);
 }
 
 /**

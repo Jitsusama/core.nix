@@ -52,8 +52,10 @@ name.
 - **Bands.** Each filesystem a source or the store lies on is healthy,
   filling, nearly full or critically full by its free space (25%, 10% and 4% by
   default), and a pass reclaims towards the target (35%). A forecast starts a pass
-  before the next band arrives. Btrfs pools are one filesystem however many
-  subvolumes they hold. A writable subvolume reached through the same mount, as
+  before the next band arrives; a profile's generations under a week old
+  go by a rule of their own («Young generations», below). Btrfs pools
+  are one filesystem however many subvolumes they hold. A writable
+  subvolume reached through the same mount, as
   the work broker clones each tree, is walked into and reclaimed from as any
   folder is, and one that is what goes or lies in it, as each hypha's
   scratch is made and as a work snapshot moved into one does, goes whole;
@@ -691,6 +693,35 @@ name.
   what can't be read holds: a folder of handovers or this
   machine's in it that won't list, and a mark listed that can't be
   looked at.
+  A hypha that is over gives up its whole workspace, unless a carry
+  from this machine left trees here that still stand. The done file
+  its session wrote, in this machine's folder of the handover, names
+  each tree by its path as that machine wrote it, under `~` within
+  the home, and the node reads that file a day and more after the
+  carry arrived to take those trees away: taken with the workspace
+  first, it left them standing for good, a carry's to nothing. Such
+  a hypha is read as one at work that a mark holds, so it keeps all
+  it left beside `tmp/` and is counted with the held, until the
+  trees go, by the node or by any hand, or the done file is
+  fourteen days old. The mark alone would hold every hypha once
+  carried for good, as nothing takes one away, and so would a tree
+  the node leaves for good, as one a session came back to or one
+  holding work nobody pushed: the node looks at a carry for a week,
+  so a done file twice that old serves nothing. A tree is one that
+  stands as a folder, through any link, outside the workspace by
+  where both truly are: one inside goes with the workspace, which
+  prunes it. A .going alone holds nothing of a hypha that is over,
+  as it names no tree. A done file that won't read as one holds,
+  for those fourteen days: over a mebibyte, where its writer allows
+  sixty-four, no JSON object, `trees` unsaid or no list, a tree's
+  `path` no text or relative, a tree that can't be looked at, or
+  one under `~` where the guard knows no home. The home is the one
+  the guard runs with, and known only where it's a folder of the
+  account that owns the workspace, so a pass under another
+  account's reads no tree under `~` as gone. A pass asks the same
+  again of a workspace just before it goes, and says it kept for a
+  tree that stands. The check named below holds the two keys read,
+  `trees` and `path`, to the lines of the harness that write them.
   `src/carried.rs` holds the reading, and repeats the two endings
   mycelium's carry gives its marks and how its writers name a
   machine's folder; the check `disk-guard-reads-the-marks-a-carry-writes`
@@ -737,7 +768,15 @@ name.
   dated ahead is never old. The guard removes none and tells nobody
   beyond its journal. A hypha
   that is over gives up
-  its whole workspace, marks and all, unless its ledgers share it;
+  its whole workspace, marks and all, unless its ledgers share it
+  or a carry's trees stand, as above, so trees still standing when
+  the done file is fourteen days old are held by nothing after, and
+  a tree a carry left inside the workspace goes with it, unjudged
+  for work since the carry; a done file is one a fenced command
+  can write, so one may hold a finished workspace for fourteen
+  days, or longer by a file dated ahead, or let one go; a tree's
+  path is looked at on whatever mount it names, and a tree on a
+  disk not mounted then reads as gone;
   a machine given a new name reads the marks of its earlier carries
   as another machine's once its node has started under it, so what
   those hyphae left goes by age, and a survey that couldn't tell the
@@ -1897,7 +1936,8 @@ name.
   batch runs at most half an hour over all its Nix runs, and keeps the
   paths it deleted when stopped, as Nix deletes each in turn. It expires
   generations, never the current, running or booted one, the
-  newest five, or one with a boot entry. It links the store's identical
+  newest five, or one with a boot entry, and one under a week old only
+  as «Young generations», below, says. It links the store's identical
   files weekly in a scope of its own at idle priority, only while nothing
   stalls on the disk or memory, since it can wait without cost, stopping
   when the moment ends. It runs only in the night's hours, 01:30 to 07:00
@@ -1914,6 +1954,94 @@ name.
   An account's guard on the same filesystem asks it to
   collect rather than collecting itself; with no system daemon answering, it
   collects with `nix store gc --max` once nearly full.
+- **Young generations.** A generation under a week old
+  (`nix.generations.young`) is a way back to a system or a home, which
+  nothing makes again, so it goes by what the guard's own last step read
+  of its store's disk and never by the band a pass is aimed in or an
+  account asks a collect in. It stays while that disk is healthy, and
+  goes once the disk is past its filling line by its free space, or once
+  the rate that has held brings it there within a pass and five minutes,
+  or within fifteen minutes where a pass is longer: a held rate is
+  carried no further ahead than it has held, since a forecast's lead
+  grows with the passes a guard has learned, to two hours and more, and
+  fifteen minutes of a build's 20 MB/s carried that far judged a disk
+  filling at 64% used. A disk that won't measure is judged in the band
+  its last pass left it in, and a plan (`disk-guard plan`) in the band
+  it pretends. The rate that has held is the least the two-minute rate has been at
+  any reading of the last fifteen minutes, no two of them over five
+  minutes apart (`Fill::sustained` in `src/decide.rs`), since a pass
+  steps nothing while it runs and the reading after a long one can't say
+  when in it the bytes came. A forecast by the two-minute rate alone
+  still sends its pass, which takes everything else a filling disk
+  takes. On 18 December 2026 a memory trial wrote 18 GiB to a laptop's
+  disk in 41 seconds, at 62% used with its filling line at 70%, and
+  deleted them three minutes on. The two-minute rate forecast filling,
+  the account's guard asked the machine's to collect as a filling disk's
+  does, and every system generation under a week old but the newest five
+  went, about a hundred, on a disk that never passed 63.4% used. A burst
+  leaves the least rate where the rate stood before it, and fifteen
+  minutes after a burst of a minute began the two-minute rate is a
+  thousandth of where the burst left it: on a disk still before it, a
+  burst nine tenths of the way to the line holds no rate, beside a guard
+  whose passes take two hours too. An average over fifteen minutes would
+  read a burst as its bytes over the span, and beside such a guard
+  forecast the line from a burst a tenth of the way there. A burst
+  written over a rate that had held is judged by that rate, from where
+  the burst left the disk: over a download's 2 MB/s and 6 GiB short of
+  the line it is healthy still, and over a rate that crosses what is
+  left within the lead it is filling, as is one that itself carries the
+  disk past its line.
+
+  What that costs a disk that truly fills is the forecast's lead, a pass
+  and five minutes, for its young generations alone, and only where it
+  fills too fast for a rate to have held. A disk of 1000 GiB still for
+  twenty minutes and then written steadily from 62% used, its line at
+  70%, beside a guard whose passes take a minute, in seconds from the
+  first byte:
+
+  | Written at | Its pass is sent | Its young are judged filling's | It is at its line |
+  | ---------- | ---------------- | ------------------------------ | ----------------- |
+  | 10 MB/s    | 8230             | 8230                           | 8590              |
+  | 20 MB/s    | 3935             | 3935                           | 4295              |
+  | 50 MB/s    | 1360             | 1370                           | 1720              |
+  | 80 MB/s    | 715              | 955                            | 1075              |
+  | 100 MB/s   | 505              | 860                            | 860               |
+  | 440 MB/s   | 60               | 200                            | 200               |
+
+  A disk whose rate has held by the time its forecast sends a pass loses
+  nothing, as the two slowest here, over an hour from their line. At
+  half an hour the judgement comes ten seconds after that pass is sent,
+  and a faster disk's as it reaches its line, at most a pass and five
+  minutes after, 355 seconds here, and never past the line. A disk
+  whose builds write and free gigabytes between readings holds no rate,
+  so its young generations are judged at its line too, as are those of
+  a guard whose passes run over five minutes, which begin its fifteen
+  minutes again each time, and of one just started, which holds no
+  reading from before. `tests/guard/sustained.rs` holds these figures.
+
+  They go in the pass that judgement sends. The pass the forecast sent
+  was offered none of them, and the survey it walked spaces the next up
+  to three hours off, while that pass, having fallen short, rests its
+  disk a minute or more: left to those, a disk written at 100 MB/s
+  passed its line with every one of them kept, until it was forecast
+  nearly full. So the first step to judge them in a worse band than
+  this guard's last whole survey offered them by sends the disk's
+  reach through both, once (`Watched::young_unoffered` in
+  `src/daemon/spacing.rs`): its young generations go after that pass's
+  own survey, five minutes' walk on the laptop of 8 December, and an
+  account's guard asks the machine's for the store's share from that
+  pass as from any. A guard that has walked no whole survey since it
+  started sends none early: a switch restarts the guard, and a survey
+  at each restart on a filling disk is what the spacing is kept across
+  restarts to stop.
+
+  Of those under a week old, the last made in each local day stays
+  until the disk is nearly full, by the same reading, so a disk that
+  sits past its filling line keeps a way back to each day it was
+  switched in: at most seven more than the newest five. On 9 December
+  2026 eleven passes on a laptop each took every generation under a week
+  old but the newest five, on a disk read that day at 22.4% free against
+  a line at 25%.
 - **Footprint.** A file's size and blocks are what it holds once read; on a
   compressed disk it can take a third of that or less, as Go's build cache
   does. Only root can read what each run of a file takes, from the extent

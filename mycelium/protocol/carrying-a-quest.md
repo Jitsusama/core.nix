@@ -575,6 +575,15 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   The carry looks at what its machine's node lists of those
+   sessions: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. For as long as it waits
+   it keeps a watch on that node's socket (The Socket), and the
+   wait for the next look ends as the watch says a session it
+   started runs, or is parked, on the machine it was started on;
+   the look judges by what the node lists, as every look does.
+   Where the socket serves no watch, or the watch ends, a session
+   that comes up is found by the next look.
    Ahead of that wait, the carry asks this machine's node to send
    the parts of the scratch of each session started whose done file
    here names any (The Bulk Road), once the machine says it holds
@@ -1606,6 +1615,83 @@ of it took, left out where no line says, `end` is `ok`,
 `failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
 step that didn't happen is left out.
 
+### A Worker Machine Asks for the Hour's Moves
+
+`mycelium timings --moves` reads the folders of the account that runs
+it, and a session on a worker machine runs as an account of its own,
+whose folders hold none of them. So there, wherever it names no folder
+with `--state`, the command asks the machine's node at the worker
+socket it is told (The Worker Socket): `{"Moves": {"hours"}}`, the
+one line of a connection of its own. That node asks the machine that
+made it, over the link that reaches it (A Link, `Moves`), and
+that machine's node reads its own folders as the command does there
+and writes the lines itself, so a worker machine prints what the same
+command prints on the machine that made it. The answer is `{"Ok":
+{"Moves": {"by", "line"?, "moves", "left_out"?, "alone"?, "why"?}}}`:
+`by` the machine whose node read them, `line` the one line, left out
+where there were no moves, and `moves` a line a move, the oldest
+first. It says 256 moves at most, the newest, and `left_out` how many
+older ones it leaves out, which the one line counts too. The command
+prints `line` and after it each of `moves` as its output and nothing
+else there; of moves left out it says on its error stream `mycelium:
+BY left the N oldest moves of these hours out of the lines above,
+which its one line counts; ask for fewer hours to read each`.
+
+Each node reads as it is asked and keeps, counts and reads nothing
+for it between asks, and a worker machine's node asks only when a
+session does. `hours` is from 1 to 336, the fourteen days timings
+are kept, and any other is refused whole, never cut to fit: `HERE
+says the moves of 1 to 336 hours, and was asked for N: ask for hours
+within that`. An ask that says a word beside `hours` is refused,
+since a later word would narrow what is read and a node that dropped
+it would answer more than was asked.
+
+The machine asked answers by what it reads itself. The asker is a
+link's end. Where no person works on the machine, that is the end of
+its link with `from`, proved as an asker that relays a start is, on
+a machine whose sessions run as an account apart from its node's.
+Where one does, sessions run as the node's own account and no claim
+tells a link's end from them, so it is an asker the node judges the
+person's, as a link's end is there and no agent's process is: what
+hands up a worker machine's ask of a machine's starts is judged so
+too. Any other is refused, ``HERE's node says the moves it holds only
+to the end of its link with a machine it made, which this asker isn't
+proved to be: run `mycelium timings --moves` on HERE``; a client, which
+says no `from`, is refused in the same words. And its book
+(`made.jsonl`) holds `from` standing, made by its realm's node or by
+a make that names no realm, else ``HERE's book of the machines it
+made holds none standing as "FROM", so it says its moves to none by
+that name: run `mycelium timings --moves` on HERE``. The log says
+nothing of a refusal, since whoever reaches the socket chooses how
+often it asks; it says each ask it answers, `FROM's node asks of the
+moves HERE holds over N hours: N said`.
+
+Where the machine that made it can't be asked, the worker machine's
+node answers the moves it holds itself, read as the command reads
+them, with `"alone": true` and in `why` one sentence saying why.
+The command prints those lines the same and says the sentence on its
+error stream, `mycelium: WHY`, so such an hour never reads as one in
+which nothing moved; and it ends well. The sentence opens `MAKER,
+which made HERE,` and goes on `runs a node from before this ask`,
+where that machine's node or a link to it doesn't know the ask;
+`wasn't reached`, where no link reaches it or the link dropped before
+it answered, the link's own word of which following; or `was asked
+and answered nothing in 30 s`; after that `so these are the moves HERE's
+own node holds and no other machine's`. Where the node can't tell
+which machine made it, the sentence opens `HERE reads no machine as
+the one that made it`. The machine that made a worker machine is the
+one machine it asks, so while that machine is out of reach a worker
+machine reads no other machine's moves.
+
+Any other refusal fails the command, which prints no line: the worker
+machine's node's own, as of a strict hold; one the machine that made
+it said, passed on in its words; and an answer the node passes on to
+no session (The Worker Socket). Of a node from before the ask the
+command says `this machine's node is from before this ask of the
+hour's moves, so none are printed; ask again once it runs a build
+that takes the ask`, and of one that answers nothing in sixty seconds
+that it didn't, and to ask again.
+
 ### A Node Tells a Session to Carry Itself
 
 No session orders another's carry. A steer `{"act": "ordered-carry",
@@ -2394,6 +2480,47 @@ while its session runs nowhere or on a third machine, where it read
 `stuck` half an hour after it was kept, until it is seen back. A node
 from before this word shows the record as it is told it.
 
+A carry whose quest has ended is settled inside its day. The trees a
+carried session left are let go by its done file, which lies in the
+quest's scratch on the machine it left, and an end of a link that
+finds a quest ended at both ends takes that scratch away (A Shared
+Quest). So before it does, that end, which may be a process apart
+from the node, reads `carries.jsonl` and, under its lock held two
+seconds at most, `settles.jsonl` in the node's state folder. Where a
+carry from this machine of that quest, the newest of its session and
+kept within the week, has no line that stands for good, and its
+session's done file lies in the quest's handover folder for this
+machine, the scratch stays and is asked of again a minute on: through
+a `kept` line with `again`, since `pi-carry` is asked again by the
+same file, and until the week from the carry's order has passed.
+Where no handover folder for this machine is in the scratch, neither
+file is read and nothing is held. Where either can't be read, or the
+lock isn't had, the scratch stays until they read, the log saying so
+once a process. The end that holds a scratch so lays a mark,
+`settles-ended/<quest>.jsonl` beside `settles.jsonl`: one line,
+`at`, when it found the quest ended with a carry waited on, and
+`waits`, at most eight of those carries, each `carry` and `address`.
+It is written whole aside, for its own account alone, and moved into
+place, with neither it nor its folder synced, since a mark lost is
+laid again at the next try; and only where none stands that reads or
+a carry waited on was kept after its `at`, never once a try. At each
+look the node settles a carry from here that stands `arrived` and
+was kept before the `at` of its quest's mark, whatever its day; one
+kept after it, of a quest grown again, waits its day. A mark that
+isn't there, is empty or says no time hurries nothing, and at most
+its first 4096 bytes are read. The try that finds no carry waited on
+takes the mark away, the log naming each carry it named that never
+settled, whose trees stay for good; so does one that finds the
+handover folder gone. At most 64 marks stand: past that none is
+laid, the log saying so once, the scratch stays all the same and its
+carry is settled at its day. A carry this node never saw arrive is
+not hurried, so its scratch stays until the week has passed and its
+trees stay after. A quest a session ends on the machine a carry left
+has its scratch taken by that session's own program, which asks
+nothing here. An end from before this word lays no mark and takes
+the scratch as it did; a node from before it reads none and settles
+at its day, the scratch held until that day.
+
 A `pi-carry settle` of a whole carry says one line more, last, of
 the record its machine keeps of the session it carried:
 `{"kind": "record", "session", "whole"}`, with `lacks`, a list, where
@@ -2406,10 +2533,12 @@ a line that says whole and names something is kept as not whole. A
 program that ran to its end and said no such line of the session, as
 one from before this word does, is kept as a line with no `whole`,
 which is not said whole. A settling of one tree keeps no such line,
-and neither does a program that refused the form, with its exit 2
-or 64, one that didn't run or one a signal ended, so the file is
-written only as a carry settles and a node that settles none makes
-none. Each carry's newest line stands, lines fade as those of
+nor does the taking of a scratch left that said none (A Node Asks
+the Machine a Session Left to Take Its Scratch), and neither does
+a program that refused the form, with its exit 2 or 64, one that
+didn't run or one a signal ended, so the file is written only as a
+carry settles or a taking says a record, and a node that settles
+none makes none. Each carry's newest line stands, lines fade as those of
 `settles.jsonl` do, and the file is kept under a lock on
 `carried-whole.jsonl.lock` and moved into place whole. The node
 keeps the program's own line and reads no file of that record, which
@@ -2421,18 +2550,25 @@ lines it says in its machine's record (The Socket,
 
 The node writes down each carry it counts as left unwhole, a line
 of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
-`session` as `settles.jsonl` says them, and `at`, when it was first
-counted. A line leaves by no age: it goes where a settling of its
-carry says whole and where a newer carry of its session is kept.
-The node reads the file once, as it first counts, and holds it
-from there on; it adds a line at the file's end as a carry is first
-counted, and makes the file aside and moves it into place as a
-line leaves, and waits for neither to reach the disk, since a line
-a stop loses is a carry counted again at the next count that finds
-it. The file keeps 256 lines at the most. A line that reads as no
-carry is passed over, and where the file can't be read or written
-the node goes by what this run of it read and wrote: the log says
-each once.
+`session` as `settles.jsonl` says them, `at`, when it was first
+counted, and `back_at`, when its session was seen back on this
+machine, where it was. A line leaves by no age: it goes where a
+settling of its carry says whole and where a newer carry of its
+session is kept. A line marked `back_at` stays, its carry out of
+the count, and loses the mark where its session is seen running
+on another machine; a `back_at` that is no time written as `at`
+is makes no mark. A build from before the mark makes the file
+anew without it, and counts those carries. The node reads the
+file once, as it first counts, and holds it from there on; it adds
+a line at the file's end as a carry is first counted, and makes
+the file aside and moves it into place as a line leaves or a mark
+moves, and waits for neither to reach the disk, since a line a
+stop loses is a carry counted again at the next count that finds
+it. The file keeps 256 lines at the most, and where it holds as
+many a line marked `back_at` gives way to a carry found left. A
+line that reads as no carry is passed over, and where the file
+can't be read or written the node goes by what this run of it read
+and wrote: the log says each once.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held
@@ -3565,10 +3701,30 @@ doesn't change sends no new pass, and one whose pass went unnamed
 for a day finds it taken away: a lay asked after that answers why,
 with `whole_next`.
 
+A pass dropped may leave its hypha held here for nothing. A machine
+that takes a pass ahead of a hypha it holds nothing of holds the
+hypha on `from`'s own word, one of the 32 it holds on one machine's
+word. So once a drop, one `from` asked or one this node ran by
+itself, answers that it dropped, the node asks its share to let the
+hypha go, in a task apart from the drop's own ask. The share lets it
+go where nothing stands of the hypha here but what a pass leaves:
+the mark of that word, the ahead files in `from`'s own folder of the
+handover, and folders that hold nothing. The node asks only where
+its book keeps no other session's pass of that hypha from that
+machine, since each ahead file there goes with the hold. Where the
+share holds more of the hypha, it stays held and the log says what,
+`carry: QUEST is held on FROM's own word still: this machine holds
+WHAT`.
+
 KNOWN WRONG: a node whose state folder is lost keeps no word of the
 passes it laid and takes none of them away. A start of the session
 that comes while its drop runs is kept from the folder only by what
-`pi-carry` holds of it while it places or drops one.
+`pi-carry` holds of it while it places or drops one. A session whose
+ahead file crossed, with no part here and no lay asked, is in no
+book: a drop of another session's pass of that hypha and machine
+takes its ahead file with the hold, and its next pass sends the file
+again. A letting go the share couldn't end is asked again only by
+the next drop of that hypha and machine.
 
 KNOWN WRONG: the node reads that the session neither stands nor
 starts here once, before the run, and holds no start of it behind
@@ -3577,6 +3733,138 @@ hand starts beside it, so a drop asked as the carry was ordered can
 take the pass ahead away under the session that lands on it. What
 keeps the two apart is whoever asks: it asks no drop of a pass ahead
 it has ordered a carry to follow.
+
+### A Node Asks the Machine a Session Left to Take Its Scratch
+
+A carried session leaves its scratch on the machine it left, and
+that machine is never told that what it sent was laid where the
+session landed, so a settling lets the carry's trees go and the
+scratch stays until its hypha ends. The machine landed on knows:
+the harness there writes the session's arrival file,
+`handover/outbox/<session>.arrival.json` in the hypha's scratch
+folder, which says `"whole": true` once all the session was sent is
+in place. So that machine's node asks the node of the machine left
+to take the scratch, handing the file. No session and no client
+asks it.
+
+At each minute's look the node reads that file of each arrival it
+holds from another machine, where its own book says that machine
+relayed the arrival here with the carry kept and a link reaches
+that machine. The file is read only as a plain file reached
+through no link, of 262144 bytes at the most, that is an object
+saying `whole`; any other is passed over until it is one. The file
+is a session's words, so it is handed on only where a carry of that
+session to that machine would take nothing unshown off a person's
+machines; where it would, nothing is asked, and the log says once a
+writing of the file `the scratch SESSION's carry left on MACHINE is
+asked taken of no one: its arrival file may not leave this machine,
+so that scratch stays until its hypha ends`.
+
+The node hands the ask to the link that reaches the machine left,
+which carries it as `SettleLanded` (A Link, frame 50) to an end
+that hands its own node `{"SettleLanded": {"session", "arrival",
+"from"}}`, `from` the machine its link proved. The answer is waited
+on thirty minutes. An arrival is asked of once as its file turns
+whole, again at each new writing of the file, and once more as
+another link reaches the machine left. An ask that took no scratch
+is made again a minute on and after that at twice the wait each
+time, an hour at the most, and sixteen times in all of one writing; one
+refused because that machine's node, its end or the link here is
+from before this word is asked again only over another link. Asks
+go one at a time, in the order of their sessions' ids. The log says
+each ask's end and never the file: `the scratch SESSION's carry left
+on MACHINE is taken, at ask N: WHAT`, `isn't taken, at ask N of 16
+at the most: WHY`, or `isn't taken at ask N, the last this node
+makes of it, so it stays until its hypha ends: WHY`. WHAT is how
+many entries were let go, their bytes, how many were kept and why
+the first of those stays; WHY opens `nothing was asked:` where no
+link took the ask and `no answer was heard:` where it went and its
+link dropped or thirty minutes passed. KNOWN WRONG: what the node
+keeps of having asked is in memory alone, so a node started afresh
+asks again of each whole arrival it holds, sixteen times at the
+most, and a scratch not taken by its last ask stays until its
+hypha ends. KNOWN WRONG: a machine that is no worker writes no
+such file, so nothing is asked for a session that landed on one.
+
+The node asked honours the ask by what it reads itself, and by no
+word of the asker's but the session. The asker is the end of its
+link with `from`, proved as an asker that relays a start is, else
+`HERE takes the scratch a carry left only as the end of its link
+with the machine that asks, and this asker isn't proved that end`;
+so a machine whose sessions run as its node's account, which proves
+no end, takes none. The ask names a session within 128 bytes and
+hands an arrival within its bound, else `HERE takes no ask to take
+a scratch that names no session or one past 128 bytes, or hands an
+arrival past 262144 bytes`. The arrival says `"whole": true`,
+else `HERE takes no scratch on an arrival that doesn't say it was
+laid whole; it is asked again once that session's arrival file says
+so`. The newest carry of the session it keeps is one from this
+machine, refused in a settling's own words
+where it isn't, and that carry left for `from`, else `HERE's own
+record says that session left for another machine than FROM, so it
+takes none of its scratch as FROM asks`. It doesn't see the session
+running here, else `HERE sees that session running on HERE, so the
+scratch its carry left there is in use and stays`. And it sees the
+session running on `from`, else `HERE doesn't see that session
+running on FROM now, so it takes none of its scratch as FROM asks;
+it is asked again`. And since the scratch is the hypha's, it sees
+no other session that says it extends the carry's hypha running or
+parked here, else `HERE sees another session of the same hypha
+running on HERE, so the scratch that carry left there is in use
+and stays; it is asked again`. A carry kept for good, and one a
+settling or another taking holds, is refused as a settling asked
+is. The node reads nothing else in the arrival, which is a claim:
+the harness holds it against the done file this machine's own
+carry wrote. The log says nothing of a refusal; it says each ask
+it honours, `FROM's
+node asks that the scratch ADDRESS's carry left here be taken: its
+session landed there`. KNOWN WRONG: a scratch whose session was
+carried on from `from`, or ended there, before the ask was honoured
+stays until its hypha ends. KNOWN WRONG: where the session is seen
+is read once, before the run, and nothing holds an arrival behind a
+taking, so a session carried back here while its scratch is being
+taken lands under the run.
+
+An ask it honours has the node run `pi-carry settle <quest>
+--session <session> --landed`, the hypha and the session its own
+record of the carry says, with `{"on": FROM, "arrival": ARRIVAL}`
+on its input. It runs as a session in no fence does, through the
+launcher the machine declares for one and never as the node's
+account: where sessions run as an account of their own the node's
+can't empty what a session made, and a fenced run sees none of the
+machine's processes, so it couldn't tell a folder one stands in. A
+machine that declares no such launcher takes nothing, `HERE couldn't run
+its pi-carry as its sessions' account, so nothing of that scratch
+was taken; it is asked again. It said: WHY`. No line of the day's
+settling is kept, since no tree is touched. Where the run took the
+ask as put and ends on a `record` line of the session, the node
+keeps what it said in `carried-whole.jsonl` as a settling's is
+kept; where it says none, no line of the carry is written there,
+so what a settling said of the carry stands.
+
+The answer is `{"Settled": {"trees", "scratch_left", "let"}}`,
+`trees` empty and `let` nought. `scratch_left` holds each entry
+right in that scratch `pi-carry` spoke of, which so asked says a
+`scratch` line of each and of nothing else, as `{"path", "did",
+"bytes", "why"}`: `did` is `let go`, `listed` where it would be
+let go at the next ask, `stays`, with `why`, or `kept` where its
+removal began and didn't finish. It is left out
+where it spoke of none, and rows that can't be read, or more than
+1024, read as none said. The scratch is taken where one row or
+more came and each says `let go`. Where `pi-carry` ended with 1
+and said no row, the answer is `HERE's pi-carry took nothing of
+that scratch: WHY`; where it refused the ask as put, exiting 2 or
+64 as one from before `--landed` does, `HERE's pi-carry refused the
+ask as put, exiting CODE, so nothing of that scratch was taken; it
+is asked again once HERE runs a harness that holds this ask. It
+said: WHY`; and where it ended otherwise, `HERE's pi-carry ended
+with CODE and said nothing of that scratch, so nothing is known
+taken; it is asked again`. WHY, where a sentence here quotes what
+`pi-carry` or the launcher said, is those words with no control
+character as itself, cut to 240 characters with a mark where they
+were cut, and said last. A node from before this word answers
+`SettleLanded` as it answers any line it can't read, and takes
+nothing.
 
 ### A Machine Easing Itself
 

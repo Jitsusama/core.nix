@@ -205,6 +205,26 @@ fn a_file_the_tests_speak_for_that_git_cant_join_or_main_moved_since_lets_no_hea
         matches!(&since, Err(Unweighed::Not(why)) if why.ends_with(&of)),
         "a test file main moved again since the run was let by on that run: {since:?}"
     );
+    // Main moves again both the helper and a list the rules alone hold:
+    // the list lets the run stand, and the helper still doesn't.
+    let lists: Listed<'_> = &[(BY_RULES, "data/*.txt\n"), (BY_TESTS, NAMED)];
+    let two = crossed_at("tests-past-both", &["data/list.txt", HELPER], lists, &[]);
+    let again = "one\ntwo\nthree\nmain's again\nfive\nmain's\n";
+    fs::write(two.repo.join("harness/data/list.txt"), again).unwrap();
+    let later = rewrote(&two.repo, again);
+    let folder = laid(
+        "tests-past-both",
+        &two.head,
+        &left(&two, &two.main, Some(2)),
+    );
+    let since = lets(&two.repo, &two.head, &later, Some(&folder));
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&two.repo).unwrap();
+    assert!(
+        matches!(&since, Err(Unweighed::Not(why)) if why.ends_with(&of)),
+        "a test file main moved again since the run was let by beside a path the rules \
+         alone hold, or that path was counted against the run: {since:?}"
+    );
     // Main writes the line the head wrote, another way.
     let two = crossed_at("tests-torn", &[HELPER], &[(BY_TESTS, NAMED)], &[]);
     let torn = rewrote(&two.repo, "main's\ntwo\nthree\nfour\nfive\nmain's\n");

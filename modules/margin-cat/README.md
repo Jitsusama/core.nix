@@ -190,15 +190,20 @@ goes, its tail going on a drawing as it stops, and sets the bag down.
 The bag goes on and comes off through its sit, its own size and in
 sight all the way (Joel, 2026-12-17: "Even his bag changes sizes when
 it is on or off him"; it popped onto its back in one drawing). Setting
-it down it squats with the bag on, sits, and the bag slides down behind
-its rump to the ground where it stays; it rises out of it through its
-half-sit and its squat, bare, the bag lying behind it. Taking it up is
-that backwards: it sits down against the bag and gets up wearing it.
+it down it squats with the bag on, sits, and the bag slides down its
+near side to the ground where it stays, whole before its haunch; it
+rises out of it through its half-sit and its squat, bare, behind the
+bag where it lies, a foreleg planted on the ledge before the bag's near
+edge and no paw up on it. Taking it up is that backwards: it sits down
+against the bag and gets up wearing it.
 Seven drawings each way (`Rounds.SLINGS`), each four frames but the sat
 one, held ten, about a quarter of a second more than the two drawings
-it had. Worn, its head and tail are before the bag and its body behind
-it, so no bag is carried over it as a drawing of its own: the worn
-bag's pixels land on the laid bag's, and the ledge's own bag goes as
+it had. Worn, its head is before the bag and its body and tail behind
+it, the tail's tip up over it as it wags; in each of the seven the bag
+is on its near side, every pixel of it in sight where it lies (under
+the puppy it was a sliver, and so a smaller bag). No bag is carried
+over it as a drawing of its own: the worn bag's pixels land on the laid
+bag's, and the ledge's own bag goes as
 the first of the seven takes it up and comes back as the last has set
 it down. A letter in its jaws stays there, following its head down and
 up (`Rounds.SLINGS.jaws`).
@@ -209,16 +214,37 @@ smaller than the letters"; 2026-12-17: "Even his bag changes sizes when
 it is on or off him"). Worn, it rides across the puppy's back, eight
 rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
 on his back doesn't look great");
-it comes down the puppy's far side as its head goes down, and
-lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. A letter in its jaws is drawn
-over the puppy, whole: under it the end at its chest was hidden, up to
-a fifth of its ink, and it read as a smaller letter than the laid ones
-(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
+it comes down the puppy's near side as its head goes down, and
+lies over the puppy from then on, and over the pile (`MarginCatRow.qml`,
+held by the view's case), so the lying bag is seen whole wherever the
+puppy stands and a letter tugged out comes from under its lip. Two
+things are drawn before the bag. One is its head, the 20 columns of it,
+in the drawings it crouches back and noses a letter in with: its head is
+over the bag's place there, and under the bag all that showed of the
+nudge was its tail (Joel, 2026-12-14: "i like the puppy nudging the
+lteters in"); its body stays behind the bag, so nothing changes side.
+The other is a letter in its jaws, drawn
+over the puppy and the bag, whole: under the puppy the end at its chest
+was hidden, up to a fifth of its ink, and it read as a smaller letter
+than the laid ones (Joel, 2026-12-16 16:33Z). With its bag on, the
+letter is drawn two pixels further out the way it faces than where its
+jaws are (`MarginCatHolds.js`), so two columns of its chest show between
+the letter's end and the bag: the two met edge to edge and read as one
+shape, the bag the larger for it. Three quarters round and sat looking
+up it's one pixel, and square on to him none, the letter laid over it.
+Only the drawing moves: the ledge hands the row the letter so and keeps
+where its jaws are, which every script plans from. Sat holding a letter out
+it sits eight pixels further out than at ease (`Posts.OFFERS`), so the
+letter is two clear pixels off the bag; on a top with less than 110
+pixels out from her middle it holds it out from its seat, the letter
+over the bag's last six columns. The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
-The cost is that it hides most of the bag while it packs and unpacks.
+Drawn under the puppy, as it was until 18 December, the bag showed
+three of its 20 columns past the puppy's rump while it stood there, so
+it seemed to shrink to nothing and grow back; over it, the bag hides
+the puppy's hind feet and the foot of its haunch instead.
 
 The letters it has brought come out from under the bag's lip by a tug:
 its head goes right down to the lip and it draws back over planted
@@ -240,9 +266,11 @@ does"). Once it's in, no laying takes over seven seconds.
 
 Then it goes to its seat in one arc: turned about, out past its seat
 a pixel a frame, each stride's drawing kept over four of them
-(`Trots.PACES`), and turned to her as it sits, square on to him for one
-drawing of each turn and never held so (Joel, 2026-12-15: "he just
-starees at me"). At two pixels a drawing held four frames, a quarter of
+(`Trots.PACES`), and turned to her as it sits, stood square on to him
+for one drawing of each turn (`puppyFacing`, `Mail.turns`) and never
+held so (Joel, 2026-12-15: "he just starees at me"). That drawing was
+its front-on sit until 18 December, so it bobbed down and up through
+each turn. At two pixels a drawing held four frames, a quarter of
 her walk's pace, it was over two seconds from the row laid to its seat,
 a third of her whole walk between two windows (E6N55C, 2026-12-18:
 "slower than she is for no reason a dog has"). It
@@ -415,7 +443,11 @@ whatever gap its pack left it until then, up to 240 pixels, and halted
 a second and a half after she sat. By what her plan said it's never within 62 pixels of
 her and stops no sooner than a quarter of a second after she sits;
 where that needs it, it stands and watches her go first, its tail
-wagging now and then. Once she has sat it gallops to 64 pixels short of
+wagging now and then. How long it stands is found by halving between
+none and her whole walk, each way made once (`Rests.fewest`, in
+`Follows.paces` and `Leaps.bides`): tried four frames at a time, a long
+slow walk of hers held the shell's main thread nine seconds on his
+laptop (2026-12-18), and two cases count the tries. Once she has sat it gallops to 64 pixels short of
 its stop, no pile lying there yet. It gallops once in a run: of closing
 first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only
@@ -687,7 +719,11 @@ their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Taken back
+floor. A fall is for ground truly gone: a window closed. Her screen
+says `borne` in the turn it plans the ride, also where she was on a
+walk already (`Shown.borne`, by the plan's first beat until a frame
+steps it): said a turn late, the ledge heard the tiles moved first
+and the row fell as she rode. Taken back
 into a column it rides in the same, since her screen keeps the tiles
 that last held her window while niri parks its tile (a real niri,
 2026-12-18: letters and puppy as far out from her before, through and
@@ -1223,3 +1259,26 @@ launcher's card they go at once, as no frame of the slide is asked
 there; asleep, in the overview or on a workspace two screens share she
 is still held to the glass; and nothing rides in with the window she
 arrives on, where the puppy's following begins as it did.
+
+## What a Change of Drawing Costs
+
+Inside a walk of hers the shell's own thread ran at a fifth of a core on Joel's laptop, half
+of it under a frame's step, and his keys landed late (2026-12-18: a chord 55 ms behind his
+fingers). The step itself was not the cost. Each drawing was a `Repeater` whose model was the
+drawing's runs of one shade, a new list at each change, so Qt let go every rectangle and made
+them all again: 238 to 254 for a drawing of her walk, 177 to 231 for one of the puppy's, eight
+drawings to a stride, about a thousand rectangles a second. Run in Qt's engine over her eight
+walking drawings, a change cost 8 to 10.6 ms.
+
+Now a drawing that changes is a `PixelCells` (`modules/quickshell/PixelCells.qml`): it keeps
+the last twelve drawings it showed laid, each in a place of its own, and only shows one and
+hides the rest, 0.04 ms a change by the same run. A drawing is known by its rows' text, since
+a turned drawing is a new list each time it's turned, the laid bag's among them. Her own
+drawing, the yarn's, the butterfly's and the visiting puppy's are each one on her screen, and
+every drawing of the ledge's row is one (`MarginCatRow.qml`'s `Drawn`). Past twelve the one
+shown longest ago gives way (`Pixels.kept`), and is laid again when it next comes.
+
+Known wrong, and owed: it's not measured on his laptop yet; a drawing's first showing costs
+what every showing did; a dozen laid drawings to each thing is about 3,000 rectangles held for
+her and as many for her puppy; and what a frame's step still wakes that makes nothing (the
+ledge's `doing`, her report) is not cut by this.

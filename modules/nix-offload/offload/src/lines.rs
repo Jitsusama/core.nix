@@ -449,7 +449,7 @@ pub fn carried(published: &str) -> Option<String> {
 }
 
 /// `bytes` in standard base64, padded, as `base64 -w0` writes it.
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
@@ -1459,12 +1459,9 @@ fn trusted(
 
 /// The line [`LENT`] holds for `instance`, lent through `uri` with
 /// `host_key` as a machines line carries it, when that key is an ed25519
-/// key, the only kind the fence's agent signs a login for. The lender is
-/// the URI's host, as `there` reaches it by name.
+/// key, the only kind the fence's agent signs a login for.
 fn lent_line(uri: &str, instance: &str, host_key: &str) -> Option<String> {
-    let after = uri.split_once("://").map_or(uri, |(_, rest)| rest);
-    let host = after.split(['?', '/']).next().unwrap_or(after);
-    let lender = host.rsplit('@').next().unwrap_or(host);
+    let lender = lender_of(uri);
     let key = crate::there::decoded(host_key)?;
     let blob = key.trim().strip_prefix("ssh-ed25519 ")?;
     // Each field is one word of its own characters, so no line can hold
@@ -1477,6 +1474,15 @@ fn lent_line(uri: &str, instance: &str, host_key: &str) -> Option<String> {
     };
     (made_of(lender, "-.") && made_of(instance, "-") && made_of(blob, "+/="))
         .then(|| format!("{lender} {instance} ssh-ed25519 {blob}\n"))
+}
+
+/// The lender a builder's `uri` is lent through: the URI's host without
+/// its user, as `there` reaches it by name, and as [`LENT`] and root's
+/// bringing back (`bring.rs`) name it.
+pub(crate) fn lender_of(uri: &str) -> &str {
+    let after = uri.split_once("://").map_or(uri, |(_, rest)| rest);
+    let host = after.split(['?', '/']).next().unwrap_or(after);
+    host.rsplit('@').next().unwrap_or(host)
 }
 
 /// What each lender's own files carry, read from the folder it names its

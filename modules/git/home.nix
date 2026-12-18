@@ -85,6 +85,10 @@ in
           "xargs -r git branch -D"
         ];
         core.autocrlf = "input";
+        # A branch's change ends and its remote drops the branch, hundreds a week
+        # where agents cut them: a fetch that only adds kept 10,336 of origin's
+        # branches in one clone on 18 December 2026, where origin held 994.
+        fetch.prune = true;
         filter.lfs = {
           clean = "git-lfs clean -- %f";
           smudge = "git-lfs smudge -- %f";

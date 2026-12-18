@@ -14,7 +14,11 @@
 # takes them as judged. After each crate it looks at its clone again,
 # and a tracked file changed there (a test writing one, or cargo
 # rewriting a stale Cargo.lock) ends the run, since the mutants after it
-# would run on a tree that isn't the commit. It takes no turn of its own
+# would run on a tree that isn't the commit. A file a crate's tests read
+# that no commit holds, as the launcher's words are joined by nix, is
+# made in the clone before any crate is tried, each as the commit's own
+# made.txt says, and the tests' temporary folder is a short one of its
+# own, gone with the clone. It takes no turn of its own
 # and builds everything where it runs, an hour's heavy work for a large
 # change, so run it on a lender, or while the machine has room; and on
 # the platform the crate is built for, since a mutant in code another
@@ -66,9 +70,9 @@ EXAMPLES
 EXIT
   0 every mutant was caught, or couldn't build · 1 a mutant no test failed ·
   3 none was missed, but one timed out, so a test may not fail without it ·
-  64 asked wrongly · 66 not a clean git checkout · 69 cargo-mutants, or a
-  crate's own tests before any mutant, failed · 70 a run changed a tracked
-  file in its clone
+  64 asked wrongly · 66 not a clean git checkout · 69 cargo-mutants, a
+  crate's own tests before any mutant, or nix making a file the commit's
+  list names, failed · 70 a run changed a tracked file in its clone
 EOF
   exit 0
   ;;
@@ -141,11 +145,17 @@ if [[ -z $out ]]; then
   out=$scratch/out
   mkdir "$out"
 fi
-# The clone always goes, and the scratch folder with it, unless it holds
-# the results of a run that stopped short, which clears `keep`.
+# The tests' temporary folder is a short one of red-here's own, whatever
+# the caller's is: a socket's path holds some hundred bytes, and a test
+# that binds one in its temporary folder fails before any mutant where a
+# nix shell's folder under a session's own has spent them.
+brief=$(mktemp -d /tmp/red-here.XXXXXX)
+# The clone always goes, and the tests' folder, and the scratch folder
+# with them, unless it holds the results of a run that stopped short,
+# which clears `keep`.
 keep=1
 tidy() {
-  rm -rf "$scratch/tree"
+  rm -rf "$scratch/tree" "$brief"
   if [[ -n $keep || $out != "$scratch"/* ]]; then
     rm -rf "$scratch"
   fi
@@ -229,6 +239,32 @@ common=$(git rev-parse --path-format=absolute --git-common-dir)
 git clone -q --shared --no-checkout "$common" "$tree"
 git -C "$tree" checkout -q --detach "$head"
 
+# The files a crate's tests read that no commit holds, each made in the
+# clone as the commit's own list says (made.txt), before any crate's
+# hour: nix is asked at the clone's top, so a file is made of what the
+# commit holds and nothing the checkout does. A copy keeps the store's
+# read-only mode, so no test rewrites it for the mutants after, and the
+# clone's git is told to leave it out of what a run changed. A path the
+# commit holds is left its own.
+list=$tree/tools/red-here/made.txt
+if [[ -e $list ]]; then
+  mkdir -p "$tree/.git/info"
+  while read -r path expression; do
+    if [[ -z $path || $path == '#'* || -e $tree/$path ]]; then
+      continue
+    fi
+    if ! from=$(cd "$tree" && nix eval --impure --raw --expr "$expression" 2> "$out/making") ||
+      ! mkdir -p "$(dirname "$tree/$path")" 2>> "$out/making" ||
+      ! cp "$from" "$tree/$path" 2>> "$out/making"; then
+      printf '%s\n' "✕ red-here: nix can't make $path, which the commit's list names" \
+        "  (tools/red-here/made.txt), so nothing was judged" >&2
+      sed 's/^/  /' "$out/making" >&2
+      exit 69
+    fi
+    printf '/%s\n' "$path" >> "$tree/.git/info/exclude"
+  done < "$list"
+fi
+
 # How many mutants cargo-mutants put in `kind`'s list, as `counted`.
 count() {
   counted=0
@@ -262,7 +298,7 @@ for i in "${!names[@]}"; do
   within=${within:+$within/}
   (cd "$tree/$within" && patch --relative "$base" "$head") > "$kept/change.diff"
   status=0
-  (cd "$tree/$crate" && cargo mutants --in-place --no-config --in-diff "$kept/change.diff" \
+  (cd "$tree/$crate" && TMPDIR=$brief cargo mutants --in-place --no-config --in-diff "$kept/change.diff" \
     --output "$kept" --exclude-re "$whole_main") \
     > "$kept/said" 2>&1 || status=$?
   left=$(differs "$tree")

@@ -83,6 +83,7 @@ import { fillPrompt } from "./fill-prompt.ts";
 import { createFirstLook } from "./first-look.ts";
 import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
+import { tookWake } from "./room-wake.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
 import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
@@ -646,6 +647,8 @@ export function createSteerer(m: MeshState) {
 					noTurn.hand(one, inbox);
 					return;
 				}
+				// A room's wake points at what the mesh keeps (room-wake.ts).
+				if (tookWake(m, one, inbox, noTurn.hand)) return;
 				// A resume, a talk or typing says the person is at the desk; a
 				// cell's resume says only that a cell woke it.
 				if ((one.act === "resume" && isFromPerson(one.from)) || !one.act) {

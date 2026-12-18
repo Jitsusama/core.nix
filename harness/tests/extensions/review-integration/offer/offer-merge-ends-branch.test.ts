@@ -18,7 +18,7 @@ import {
 	clearTargetBindings,
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
-import { stateDir } from "../../../../lib/internal/paths.ts";
+import { packageConfigPath, stateDir } from "../../../../lib/internal/paths.ts";
 import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	MERGES_ONLY,
@@ -34,6 +34,8 @@ import {
 	PLAIN_FORGE,
 	proposedHere,
 	remoteBesideCheckout,
+	scratchUnder,
+	settingsName,
 	stands,
 	tidyChange,
 } from "../../support/forge-beside-checkout.ts";
@@ -68,6 +70,7 @@ afterEach(() => {
 	clearTargetBindings();
 	rmSync(root, { recursive: true, force: true });
 	rmSync(ownChangesBeside(stateDir("looks")), { recursive: true, force: true });
+	rmSync(packageConfigPath(), { force: true });
 });
 
 /** The change as its forge reports it. */
@@ -176,6 +179,24 @@ describe("merging a change through the tool", () => {
 			{ state: "merged", base: BRANCH, limit: 1 },
 			{ state: "merged", head: BRANCH, limit: 2 },
 		]);
+	});
+
+	it("takes its branch by a checkout the machine's settings name, where it was asked from a folder that is none", async () => {
+		proposedHere();
+		registerReviewProvider(forge().provider);
+		settingsName(checkout);
+
+		const { said } = await offered({
+			...MERGE,
+			expectedHead: head,
+			repo: scratchUnder(root),
+		});
+
+		expect(said).toContain(
+			`Its branch ${BRANCH} (${head.slice(0, 12)}) went from origin and from this checkout.`,
+		);
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(false);
+		expect(stands(checkout, `refs/heads/${BRANCH}`), "local").toBe(false);
 	});
 
 	it("leaves the branch of a change no tool here put up, and says why", async () => {

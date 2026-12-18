@@ -1,0 +1,74 @@
+Keeps awake whoever isn't idle, and wakes nobody
+
+smithay's idle notifier has one call for input, notify_activity, which
+tells every listener already told the seat is idle that it resumed and
+begins every listener's wait again. That's right for input of the
+person's and wrong for a program's: a key typed through a virtual
+keyboard with nobody at the machine told a shell he was back (15:13:30Z
+on 18 December 2026). Its listeners are private, so a compositor can't
+do otherwise from outside.
+
+This adds keep_awake beside it, for input a program made: it begins
+again the wait of each listener not yet told the seat is idle, so
+typing through a program keeps a session awake, and tells none the seat
+resumed. It gives how many waits it began again. niri calls it from
+programs-wake-no-idle-seat.patch, whose tests hold it. Ours, to
+smithay, the one patch here to a crate niri builds on.
+
+diff --git a/src/wayland/idle_notify/mod.rs b/src/wayland/idle_notify/mod.rs
+index 75452e4..535f34b 100644
+--- a/src/wayland/idle_notify/mod.rs
++++ b/src/wayland/idle_notify/mod.rs
+@@ -180,6 +180,32 @@ impl<D: IdleNotifierHandler> IdleNotifierState<D> {
+         }
+     }
+ 
++    /// Should be called for input a program made on a seat, eg. a virtual keyboard's key.
++    ///
++    /// It restarts the timer of each notification that isn't idle and resumes none, so such
++    /// input keeps awake whoever is and tells nobody the person came back. It gives how many
++    /// notifications it kept from going idle.
++    ///
++    /// You may want to use [`Self::keep_awake`] instead which accepts a [`Seat`].
++    pub fn keep_awake_for_wl_seat(&mut self, seat: &WlSeat) -> usize {
++        let Some(notifications) = self.notifications.get(seat) else {
++            return 0;
++        };
++
++        let mut kept = 0;
++        for notification in notifications {
++            let data = notification.data::<IdleNotificationUserData>().unwrap();
++
++            if data.is_idle() {
++                continue;
++            }
++
++            self.reinsert_timer(notification);
++            kept += 1;
++        }
++        kept
++    }
++
+     /// Returns the [`ExtIdleNotifierV1`] global.
+     pub fn global(&self) -> GlobalId {
+         self.global.clone()
+@@ -233,6 +259,19 @@ impl<D: IdleNotifierHandler + SeatHandler> IdleNotifierState<D> {
+             }
+         }
+     }
++
++    /// Should be called for input a program made on a seat, eg. a virtual keyboard's key: it
++    /// keeps each notification that isn't idle from going idle and resumes none, and gives how
++    /// many it kept.
++    pub fn keep_awake(&mut self, seat: &Seat<D>) -> usize {
++        let mut kept = 0;
++        for seat in &seat.arc.inner.lock().unwrap().known_seats {
++            if let Ok(seat) = seat.upgrade() {
++                kept += self.keep_awake_for_wl_seat(&seat);
++            }
++        }
++        kept
++    }
+ }
+ 
+ impl<D> GlobalDispatch<ExtIdleNotifierV1, (), D> for IdleNotifierState<D>
