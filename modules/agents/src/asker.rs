@@ -627,6 +627,8 @@ pub fn terminal_above(parent: u32, kin: impl Fn(u32) -> Option<(u32, String)>) -
 /// account's to read.
 fn kin_in(procs: &Path, pid: u32) -> Option<(u32, String)> {
     let of = procs.join(pid.to_string());
+    // A process that has ended has no status left to read: nothing
+    // is its kin, and the walk that asked ends with no terminal.
     let above = parent_in(&std::fs::read_to_string(of.join("status")).ok()?)?;
     let exe = std::fs::read_link(of.join("exe")).ok();
     let exe = exe.map(|exe| exe.to_string_lossy().into_owned());
