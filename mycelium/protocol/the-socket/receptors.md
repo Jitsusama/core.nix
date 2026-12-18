@@ -1979,7 +1979,11 @@ the day a unit is kept.
 Past its first whole write in a run, a rest appends to `sensed.moves`
 beside it only what moved: one line holding each unit and record
 whose text moved, by its unit or its session and want, and each gone
-since the rest before. The file is written whole again at the first
+since the rest before. A record's text that moved only by the node's
+count it rests at (`as`) is no move: the line names each record that
+rested before the node and waits to be taken up (`again`), and every
+other record in the file is laid at the line's count as it is read.
+The file is written whole again at the first
 of three: once those lines pass it in size, an hour after it was last
 written whole, or as the node stops. The lines go then. A node that
 starts again reads the file and lays each line over it in turn,
