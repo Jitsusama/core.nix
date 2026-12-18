@@ -8,8 +8,8 @@ use super::*;
 use crate::chain::Plugins;
 use crate::records::a_run_begins_later_by;
 use crate::testing::{
-    PLAN, PNG, QUEST, Scene, TOKEN, back_up_with, files, hidden_at_both_looks, scans,
-    taken_for_an_image, write,
+    PLAN, PNG, QUEST, Scene, TOKEN, back_up_with, files, hidden_at_both_looks, on_the_path, scans,
+    script_written_by_a_shell, taken_for_an_image, write,
 };
 
 /// A line holding a token, as a record does that should be held back.
@@ -184,6 +184,66 @@ fn test_commits_an_attachment_no_look_reads_once_cleared_by_hand() {
     assert_eq!(
         scene.git(&["show", &format!("main:quests/{QUEST}/attachments/a.md")]),
         hidden
+    );
+}
+
+/// The scene's tools with a gitleaks that reads nothing it is given, and
+/// reports that it found nothing.
+fn gitleaks_that_reads_nothing(scene: &Scene) -> Tools {
+    let stand_in = scene.root().join("gitleaks-reads-nothing");
+    std::fs::create_dir_all(&stand_in).unwrap();
+    script_written_by_a_shell(
+        &stand_in.join("gitleaks"),
+        &format!(
+            "[ \"$1\" = dir ] || exec '{gitleaks}' \"$@\"\nbefore=\nfor word; do\n  \
+             if [ \"$before\" = --report-path ]; then\n    printf '[]' > \"$word\"\n  fi\n  \
+             before=$word\ndone",
+            gitleaks = on_the_path("gitleaks").display(),
+        ),
+    );
+    let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
+    let mut places = vec![stand_in];
+    places.extend(std::env::split_paths(&path));
+    scene.tools.with(
+        "PATH",
+        std::env::join_paths(places).unwrap().to_str().unwrap(),
+    )
+}
+
+#[test]
+fn test_a_gitleaks_that_reads_nothing_passes_nothing() {
+    let scene = Scene::new();
+    scene.home.quest(
+        QUEST,
+        files!["README.md" => "`attachments/a.md`\n", "attachments/a.md" => "clean\n"],
+    );
+    scene.home.facts(&["a fact"], "s");
+    let tools = gitleaks_that_reads_nothing(&scene);
+
+    let outcome = scene.back_up_by(&tools).unwrap();
+
+    // Everything a scan must pass is held back, the memory dump after it
+    // was given whole, and the one document is committed, and named.
+    assert_eq!(
+        outcome.held,
+        [
+            ("governance/rules.json".to_owned(), Problem::Unscanned),
+            ("memory/facts.sql".to_owned(), Problem::Unscanned),
+            (
+                format!("quests/{QUEST}/attachments/a.md"),
+                Problem::Unscanned
+            ),
+        ]
+    );
+    assert_eq!(outcome.unscanned, [format!("quests/{QUEST}/README.md")]);
+    assert_eq!(
+        scene.backed_up("main", true),
+        [format!("quests/{QUEST}/README.md")]
+    );
+    assert!(
+        describe(&outcome).contains("then the memory dump whole"),
+        "{}",
+        describe(&outcome)
     );
 }
 
