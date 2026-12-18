@@ -10,16 +10,28 @@
  * on one machine in the day to 2026-12-17, 2 to 6 KB each. A line that
  * holds what was asked whole still wins, and only where none does are
  * the lines holding the most of its words found.
+ *
+ * Every word it asks for is counted, the short ones and the marks too.
+ * Only those of three letters or more were at first, so a search for
+ * `bound by` had one word to count and was told no line held it, of a
+ * line that said `bound, by`: one of 5 searches of a plan that 3
+ * sessions on one machine then made from the shell, in the day to
+ * 2026-12-18.
  */
 
 /** How well a line holds what a search asks for whole, above any count of words. */
 export const WHOLE: number = Number.POSITIVE_INFINITY;
 
 /**
- * How long a word must be to be counted: `a`, `an` and `of` are inside
- * nearly every line, and would make every line hold some of any search.
+ * How long a word must be to be held wherever its letters are, inside
+ * another word too. A shorter one, or a mark, is held only where it
+ * stands by itself: `a`, `an` and `of` are inside nearly every line,
+ * and would make every line hold some of any search.
  */
-const COUNTED_LETTERS = 3;
+const HELD_INSIDE_LETTERS = 3;
+
+/** A letter or a digit, which a short word may not stand against. */
+const LETTER = "[\\p{L}\\p{N}]";
 
 /** What a search asks for, read once and put to every line. */
 export interface Sought {
@@ -30,9 +42,8 @@ export interface Sought {
 	readonly alternatives: readonly string[];
 	/**
 	 * The words counted where no line holds it whole, in lower case and
-	 * each once: those of three letters or more, on either side of an
-	 * `a|b`. None where it has fewer than two, since one word is held
-	 * whole or not at all.
+	 * each once, on either side of an `a|b`. None where it has fewer
+	 * than two, since one word is held whole or not at all.
 	 */
 	readonly words: readonly string[];
 	/**
@@ -41,6 +52,12 @@ export interface Sought {
 	 * 0 where that is not most of them: fewer than two, or half or less.
 	 */
 	held(line: string): number;
+	/**
+	 * Where `line` first holds it, for a long line cut round that: an
+	 * alternative as written, else the first of its longer words, else
+	 * of its short ones; -1 where it holds none.
+	 */
+	firstAt(line: string): number;
 }
 
 /**
@@ -51,13 +68,10 @@ export interface Sought {
 export function soughtBy(query: string): Sought {
 	const alternatives = alternativesOf(query);
 	const counted = [
-		...new Set(
-			alternatives
-				.flatMap((one) => one.split(/\s+/))
-				.filter((word) => word.length >= COUNTED_LETTERS),
-		),
-	];
+		...new Set(alternatives.flatMap((one) => one.split(/\s+/))),
+	].filter(Boolean);
 	const words = counted.length > 1 ? counted : [];
+	const places = words.map(placeOf);
 	const fewest = Math.max(2, Math.floor(words.length / 2) + 1);
 	return {
 		alternatives,
@@ -65,10 +79,43 @@ export function soughtBy(query: string): Sought {
 		held(line) {
 			const lower = line.toLowerCase();
 			if (alternatives.some((one) => lower.includes(one))) return WHOLE;
-			const count = words.filter((word) => lower.includes(word)).length;
+			const count = places.filter((at) => at(lower) >= 0).length;
 			return count >= fewest ? count : 0;
 		},
+		firstAt(line) {
+			const lower = line.toLowerCase();
+			const first = (found: readonly number[]) =>
+				Math.min(...found.filter((at) => at >= 0));
+			const long = (word: string) => [...word].length >= HELD_INSIDE_LETTERS;
+			const at = [
+				alternatives.map((one) => lower.indexOf(one)),
+				places.filter((_, n) => long(words[n] ?? "")).map((one) => one(lower)),
+				places.map((one) => one(lower)),
+			]
+				.map(first)
+				.find(Number.isFinite);
+			return at ?? -1;
+		},
 	};
+}
+
+/**
+ * Where a line in lower case first holds `word`, or -1: anywhere, for
+ * one of three letters or more, and for a shorter one or a mark only
+ * where no letter or digit stands against a letter or digit at its
+ * edge, so `by` is not held by `nearby`, nor `§3` by `§31`.
+ */
+function placeOf(word: string): (lower: string) => number {
+	if ([...word].length >= HELD_INSIDE_LETTERS) {
+		return (lower) => lower.indexOf(word);
+	}
+	const edge = new RegExp(LETTER, "u");
+	const letters = [...word];
+	const before = edge.test(letters[0] ?? "") ? `(?<!${LETTER})` : "";
+	const after = edge.test(letters.at(-1) ?? "") ? `(?!${LETTER})` : "";
+	const written = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const alone = new RegExp(`${before}${written}${after}`, "u");
+	return (lower) => lower.search(alone);
 }
 
 /**
