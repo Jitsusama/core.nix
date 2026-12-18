@@ -729,13 +729,24 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 		// directory pi happened to be started in. It answered "not rebasing" for
 		// a tree that was mid-rebase, which is the answer that makes resume and
 		// abandon refuse to work at the exact moment they are needed.
-		for (const what of ["rebase-merge", "rebase-apply"]) {
-			const said = await ask(exec, treePath, ["rev-parse", "--git-path", what]);
-			if (said === undefined) continue;
-			if (existsSync(isAbsolute(said) ? said : join(treePath, said)))
-				return true;
-		}
-		return false;
+		//
+		// Both asked of one git, a line each: a carry asks this of every
+		// tree a session holds before it may leave.
+		const said = await ask(exec, treePath, [
+			"rev-parse",
+			"--git-path",
+			"rebase-merge",
+			"--git-path",
+			"rebase-apply",
+		]);
+		if (said === undefined) return false;
+		return said
+			.split("\n")
+			.some(
+				(path) =>
+					path !== "" &&
+					existsSync(isAbsolute(path) ? path : join(treePath, path)),
+			);
 	}
 
 	/**

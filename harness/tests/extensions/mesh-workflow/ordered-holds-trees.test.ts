@@ -131,6 +131,21 @@ describe("a session whose trees can't be told", () => {
 			reading.trees = undefined;
 		}
 	});
+
+	// Its trees are looked at several at a time on a room, and what is
+	// said is still the first of them as they were given.
+	it("names the first tree given with a rebase halted, of several, whichever git answers first", async () => {
+		const trees = Array.from({ length: 12 }, gitTree);
+		for (const at of [3, 7, 11]) {
+			mkdirSync(join(trees[at] ?? "", ".git", "rebase-apply"));
+		}
+		reading.trees = trees;
+		try {
+			expect(await holds()).toBe(`a rebase is halted part-way in ${trees[3]}`);
+		} finally {
+			reading.trees = undefined;
+		}
+	});
 });
 
 describe("a session holding a tree a room doesn't take", () => {
