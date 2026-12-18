@@ -1,8 +1,9 @@
 /**
  * Compares two recordings of a parity scenario: what the provider was sent
  * and every event pi's extensions heard. Before comparing, each side's own
- * folders, ports, times and generated ids are replaced by stable labels, an
- * id keeping one label wherever it recurs, so only behaviour differs.
+ * folders, ports, times, generated ids and sums keyed by its own key are
+ * replaced by stable labels, an id or a sum keeping one label wherever it
+ * recurs, so only behaviour differs.
  * Events are aligned by type first, so one missing event reads as missing
  * rather than as every event after it differing.
  */
@@ -54,6 +55,12 @@ const REFERENCES = new Set([
 
 /** A generated id in an `id` field: a uuid's first part, or a call or message id. */
 const GENERATED_ID = /^(?:[a-f0-9]{8}(?:-|$)|call_|msg_)/;
+/**
+ * A keyed sum in a `ref` field: how a queued line is named when it
+ * leaves (observability-workflow's queued.ts), under a key each side
+ * makes for itself, so compared by where it recurs.
+ */
+const KEYED_SUM = /^[0-9a-f]{64}$/;
 const HTTP_DATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} .* GMT$/;
 const LOCAL_PORT = /http:\/\/127\.0\.0\.1:\d+/g;
 const ISO_TIME = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\b/g;
@@ -98,7 +105,11 @@ export function normalise(
 			);
 		if (typeof item !== "string") return item;
 		if (key === "date" && HTTP_DATE.test(item)) return "<time>";
-		if (REFERENCES.has(key) || (key === "id" && GENERATED_ID.test(item)))
+		if (
+			REFERENCES.has(key) ||
+			(key === "id" && GENERATED_ID.test(item)) ||
+			(key === "ref" && KEYED_SUM.test(item))
+		)
 			return identity(item);
 		let text = item;
 		for (const [path, label] of roots) text = text.replaceAll(path, label);

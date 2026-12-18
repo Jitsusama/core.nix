@@ -138,6 +138,18 @@ afterEach(() => {
 });
 
 describe("a typed line that leaves pi's queue", () => {
+	it("is in the log the instant it leaves, before pi saves the message a hand-over starts", async () => {
+		const session = new Session();
+		const { entries, fire, type } = load(session);
+		await fire("session_start");
+
+		type("carry on with the second one", "steer");
+		session.hand("carry on with the second one");
+
+		// Nothing awaited: a host and a plain pi then log it at one place.
+		expect(entries.map((entry) => entry.type)).toEqual([LEFT_ENTRY]);
+	});
+
 	it("is handed: one entry, with its keyed sum, its length and both times, and no word of it", async () => {
 		const session = new Session();
 		const { fire, left, type } = load(session);

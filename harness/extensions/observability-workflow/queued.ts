@@ -247,26 +247,38 @@ export function queuedLeaves(pi: ExtensionAPI, given: Given = {}) {
 	const writing = new Set<Promise<void>>();
 	/** The lines a session's end dropped that this start may find queued. */
 	let ended: EndedQueued = new Map();
-	/** The key, once read, for naming what is queued with no typed line awaiting. */
+	/**
+	 * The key, read as the session starts, so an entry is written the
+	 * instant its line leaves: before pi saves the message a hand-over
+	 * starts, on a plain pi and in a host alike.
+	 */
 	let keyNow: Buffer | undefined;
 	/** The session this load hears, with what stops the hearing. */
 	let hearing: { readonly heard: Heard; stop(): void } | undefined;
 
 	const write = (line: Line, at: Date, cause: Cause) => {
-		const entry = (async () => {
+		const append = (key: Buffer) => {
 			const left: Left = {
 				v: 1,
 				at: at.toISOString(),
 				typedAt: line.typedAt,
-				ref: lineRef(await keyed(), line.text),
+				ref: lineRef(key, line.text),
 				chars: line.text.length,
 				queued: line.queued,
 				...cause,
 			};
-			pi.appendEntry(LEFT_ENTRY, left);
-		})().catch(() => {
-			// A load pi replaced can't append: the entry is lost with it.
-		});
+			try {
+				pi.appendEntry(LEFT_ENTRY, left);
+			} catch {
+				// A load pi replaced can't append: the entry is lost with it.
+			}
+		};
+		if (keyNow !== undefined) {
+			append(keyNow);
+			return;
+		}
+		// A line typed before the session's start had read the key.
+		const entry = keyed().then(append, () => undefined);
 		writing.add(entry);
 		void entry.finally(() => writing.delete(entry));
 	};
@@ -399,7 +411,7 @@ export function queuedLeaves(pi: ExtensionAPI, given: Given = {}) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		ended = endedQueued(ctx.sessionManager.getEntries());
-		if (ended.size > 0) keyNow = await keyed();
+		keyNow = await keyed().catch(() => undefined);
 		hear(ctx);
 	});
 	pi.on("session_shutdown", async (event) => {
