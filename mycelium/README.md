@@ -644,10 +644,11 @@ The harness mesh's messages and presence, carried between machines:
   too, as the placer's machine says its list (`runs_listed`),
   so one that stands idle between two runs while a placer's
   count stands on it is never the one to go. The one a list
-  lets go (`lets_go`) is read past no more; a list is taken
-  only from a machine a link reaches at that look, so it keeps
-  nothing past its placer's machine; and where two machines say
-  a list each, what either names is kept and none is let go.
+  lets go (`lets_go`) isn't read past. A list is taken only
+  from a machine a link reaches at that look, so it keeps no
+  machine up once its placer's machine is out of reach; and
+  where two machines say a list each, what either names is
+  kept and none is let go.
   And it reads past a machine that says it booted within
   twenty minutes, so one started at need has that long for
   what it was started for to reach it, or for a placer to list

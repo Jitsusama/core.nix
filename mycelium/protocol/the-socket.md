@@ -2613,7 +2613,7 @@ the second the placer said it, counted from 1970, as a whole
 number, `machines` as a list of names and, where one is let go,
 `lets_go`, a name of that list, with any other key passed over. A
 placer that lists none lays it with an empty list. The file's
-second is read to judge the file by and is not said: a placer lays
+second is read to judge the file by and isn't said: a placer lays
 the file each minute, and the same list laid afresh is the same
 word, so a machine's record moves by its list only when the list
 does. The whole word is the worker account's word and no measure
