@@ -27,6 +27,11 @@
  * (host/engine/headless.ts). A session with no interface for another
  * reason, a print run or a subagent, has nobody reading its node for
  * panels, and waits on none.
+ *
+ * Its presence says it too, as `drawsNothing` beside its host
+ * (extensions/mesh-workflow/in-place.ts), so that window shows the
+ * session's record where joining it would show a blank hold. The word
+ * grants nothing, and nothing here acts on it.
  */
 
 import { type SessionRef, sessionCell } from "../../core/session/index.ts";
