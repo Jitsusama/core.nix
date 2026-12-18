@@ -377,7 +377,10 @@ to a pick is not listed as answering you):
   is not the reply's own. As a reply's last line, `Needs you: nothing`
   is its word that nothing of it waits on you, and takes back a
   question an earlier reply left standing, as `Done:` and `Waiting:`
-  do, away or not. On 9 December a seat's question was answered
+  do, away or not; but for a `Done:` or `Waiting:` at the end of a
+  reply to a peer while you are away, which takes it back only where
+  it says so
+  ([below](#a-question-stands-through-a-reply-to-a-peer)). On 9 December a seat's question was answered
   through a peer and its row stood on your list, since a session you
   are not away from is taught neither ending. It is read narrowly,
   since a model may close on it by habit:
@@ -424,7 +427,8 @@ to a pick is not listed as answering you):
     back a question ninety minutes old and asked it again twelve
     minutes on, as new. A run that ends `Done:` or `Waiting:`
     takes a question back as `Needs you: nothing` does, and is
-    remembered the same way.
+    remembered the same way; in a reply to a peer while you are
+    away, only where its line says `no longer asked`.
   - The two are one where their words are the same, case and
     marks aside; or where they open with the same whole words,
     through forty characters or through the whole of the shorter
@@ -1206,6 +1210,56 @@ It is taught, not guessed: a block wrongly kept costs a stale row,
 and one wrongly taken down costs you the ask. A run sent back by
 your absence is no line of yours either, so a session that works on
 with a block standing rests where it ends unmarked.
+
+## A Question Stands Through a Reply to a Peer
+
+A question a session asked you had the same leak. While you are away
+a `Done:` or `Waiting:` at the end of any run took it back as saying
+nothing is left for you, whoever began the run, so a reply to a peer
+that said nothing of the question took it off your list. An ask
+leaves your list by your act, or by its session taking it back in
+words that say so of that ask (ruled 18 December 2026).
+
+So while you are away a question that stands is held through every
+run no line of yours began (`question-stands.ts`; `asks-stand.ts`
+reads it beside the block as a run settles and as one starts):
+
+- **a `Done:` or `Waiting:` line takes it back only where that line
+  says `no longer asked`.** The words are read on the reply's last
+  line and nowhere else, and what they take back is said in the
+  session's log as a `Needs you: nothing` line's is.
+- **`Needs you: nothing` takes it back as before,** and so does your
+  own answer.
+- **a reply listed as answering you unseen is taken back by none of
+  this.** It is no ask of the session's, and such a run is judged as
+  before.
+
+A question parts from a block on one point. A block says everything
+left needs you, so a reply that leaves it standing rests on it. A
+question leaves the session its other work, so nothing else of the
+run's judging changes: a run that ends unmarked is sent back as any
+is, and one that ends `Done:` or `Waiting:` rests or is sent back as
+any does. The question stands either way, and what is sent back
+names it.
+
+A run your own words began is judged as before: it answers you, so
+its `Done:` or `Waiting:` takes the question back. With you here
+nothing changes.
+
+The session is told as it needs it: while a question of its own
+stands in your absence its context says the question's line and the
+rule above beside the block's (`told.ts`), the away tool teaches the
+rule in a line of its own, and a send-back names the question. Each
+run a question stood through leaves an `away-question-stood` entry
+in the session's log, with the question's line and how the run ended
+(`unmarked`, `done` or `waiting`), so the rows a `Done:` or
+`Waiting:` kept without a word of the question can be counted.
+
+Known wrong: a `Done:` or `Waiting:` that means the question is
+answered and doesn't say the words keeps a row that asks you
+something already settled, until a later run says them, ends on
+`Needs you: nothing`, or you answer. It is taught, not guessed, for
+the reason the block's words are.
 
 ## When a Session Lands on an Ask
 

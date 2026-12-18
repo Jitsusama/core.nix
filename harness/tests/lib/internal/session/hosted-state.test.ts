@@ -11,6 +11,7 @@ import {
 	takeCarriedModel,
 } from "../../../../lib/internal/session/carried-model.ts";
 import {
+	afterFirstPrompt,
 	FIRST_PROMPT_MS,
 	firstPromptHandedOn,
 	firstPromptPending,
@@ -167,6 +168,28 @@ describe("hosted first prompt", () => {
 			withSession("b", firstPromptPending),
 			"B's words stay pending when A's are handed on",
 		).toBe(true);
+	});
+
+	// Words a host's open took as a command never become a run, and a
+	// host's uptime says nothing of one conversation: only the host's
+	// hand-on ends that wait.
+	it("tells what waits on a conversation's words as its host hands them on, or as it runs, and on no clock", () => {
+		vi.useFakeTimers();
+		const told: string[] = [];
+		for (const id of ["a", "b", "c"]) {
+			withSession(id, () => noteFirstPrompt(`${id} words`));
+			withSession(id, () => afterFirstPrompt(() => told.push(id), [], 1));
+		}
+		withSession("d", () => noteFirstPrompt(undefined));
+		withSession("d", () => afterFirstPrompt(() => told.push("d"), [], 1));
+		expect(told, "one opened with no words waits on nothing").toEqual(["d"]);
+
+		vi.advanceTimersByTime(2 * FIRST_PROMPT_MS);
+		expect(told, "no lapse ends a hosted conversation's wait").toEqual(["d"]);
+		withSession("a", firstPromptHandedOn);
+		withSession("b", runStarted);
+
+		expect(told, "C's words are on their way still").toEqual(["d", "a", "b"]);
 	});
 });
 

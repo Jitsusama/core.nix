@@ -4718,6 +4718,102 @@ ShellRoot {
                 Sessions.wentTo],
             [true, [["xdg-open", "http://sites.localhost:8484/disk/"]],
                 [["STOODR", "read-2", "seen"]], [], null]);
+        // A look its session's presence says, its want gone, that names a place of the
+        // launcher's is shown that place from its row as its want's was (LookStands.js's
+        // record): before, only a page on the web was opened of a presence's, so once
+        // its session started again a look of Footprint that asked nothing was no row
+        // at all, and one that asked led to its session's window (V668RG, 2026-12-18).
+        // The doors are those the want's cases stand in.
+        const saidPlaceStood = [theLauncher.sources, theLauncher.toldShut,
+            theLauncher.walkTold, theLauncher.hereTold, theLauncher.stayAsked, agents.answered];
+        theLauncher.sources = placeSources.concat([placeDoors]);
+        const saidPlaceIs = one => one.id === "stood:STOODP:place-1";
+        const saidPlaced = more => {
+            now.givenLeaves({});
+            now.lookAnswers = {};
+            now.wholeTold = {};
+            Sessions.running = heldBefore[0].concat([{ address: "STOODP", title: "Session P",
+                reachable: true, presence: { session: "s-p", wants: null,
+                    quest: "QEST-1-ABCDEF", looks: [Object.assign({ id: "place-1",
+                        title: "Its Footprint", at: root.lookedAt, state: "waiting",
+                        kind: "page", target: "mycelium:footprint", asks: false,
+                        choices: [] }, more)] } }]);
+            return now.looks.waiting.concat(now.looks.reading).find(saidPlaceIs) ?? null;
+        };
+        // What a press on `look` did, as placePressed says it, with what its session was
+        // sent as his answer and whether it is his to read still. None for no look.
+        const saidPlaceTold = "The launcher couldn't show the place of your look "
+            + "\"Its Footprint\" when the person pressed it: ";
+        const saidPlacePressed = (look, goes, walked) => {
+            if (look === null)
+                return null;
+            const from = Sessions.steered.length;
+            const pressed = placePressed(look, goes, walked);
+            return { opened: pressed.opened, walk: pressed.walk, asked: pressed.asked,
+                opens: pressed.opens, told: pressed.told,
+                tells: pressed.tells.map(one => [one[0], one[1],
+                    String(one[2]).startsWith(saidPlaceTold)]),
+                sent: Sessions.steered.slice(from).map(one => [one.address,
+                    one.fields?.look, one.fields?.value]),
+                read: now.bandsAt(Date.now()).read.filter(item => item.look
+                    === "stood:STOODP:place-1").length };
+        };
+        const saidPlace = saidPlaced({});
+        root.same("a look a presence says that names a place of the launcher's is his to "
+            + "read, of that place",
+            [saidPlace?.kind ?? null, saidPlace?.target ?? null, saidPlace?.place ?? null],
+            ["page", "mycelium:footprint", "footprint"]);
+        const saidPlaceRow = saidPlace === null ? null : now.lookRow(saidPlace, Date.now());
+        const saidPlaceActs = saidPlaceRow?.verbs() ?? [];
+        const saidPlaceAct = saidPlaceRow === null ? {} : placeOpens(saidPlaceRow);
+        root.same("its row's Return shows its place with the launcher kept, its act named "
+            + "for the collection its place is in, and it ends by Clear It, as a look a "
+            + "presence says does, never Put It Off",
+            [saidPlaceRow?.verb ?? null, saidPlaceRow?.stays ?? null,
+                saidPlaceRow?.changes ?? null, saidPlaceRow?.through ?? null,
+                saidPlaceAct.name ?? null, saidPlaceAct.wordsId ?? null,
+                saidPlaceActs.some(act => act.name === "Put It Off"),
+                saidPlaceActs.some(act => act.name === "Clear It")],
+            ["show", true, false, true, "Show in Agents", "verb:on:look:place", false, true]);
+        root.same("pressed, it is shown inside the launcher and never by the desktop, its "
+            + "session is told he saw it, and it leaves his list",
+            saidPlacePressed(saidPlace, "went"),
+            { opened: true, walk: null, asked: ["footprint"], opens: [], told: [], tells: [],
+                sent: [["STOODP", "place-1", "seen"]], read: 0 });
+        root.same("a place that isn't here opens nothing and tells its session nothing seen: "
+            + "his foot says what isn't here, its session is told so as the machine's own "
+            + "line, at its own address, and it stays his to read",
+            saidPlacePressed(saidPlaced({}), "unlisted"),
+            { opened: false, walk: null, asked: ["footprint"], opens: [],
+                told: ["Agents \u203a Footprint isn't here to show \u00b7 its session is told "
+                    + "\u00b7 \u21b5 tries again"],
+                tells: [["STOODP", "machine", true]], sent: [], read: 1 });
+        root.same("a walk from outside is shown no place and told why; nothing goes, is "
+            + "sent or told, and it stays his to read",
+            saidPlacePressed(saidPlaced({}), "went", true),
+            { opened: false, walk: ["a look's place is shown only by Return on its row in "
+                + "the launcher \u00b7 nothing asked from outside shows one"], asked: [],
+                opens: [], told: [], tells: [], sent: [], read: 1 });
+        // One that waits on a pick is shown its place and told nothing seen: only his
+        // pick answers it, so it stays.
+        const saidPlacePicks = saidPlaced({ asks: true, choices: [
+            { value: "Keep", label: "Keep" }, { value: "Drop", label: "Drop" }] });
+        const saidPlacePicked = saidPlacePressed(saidPlacePicks, "went");
+        root.same("one with choices is stepped into at Return, Show in Agents after them; "
+            + "shown from there its session is sent nothing, and it stays on his list",
+            [saidPlacePicks === null ? null : now.lookRow(saidPlacePicks, Date.now()).verb,
+                saidPlacePicked?.opened ?? null, saidPlacePicked?.asked ?? null,
+                saidPlacePicked?.sent ?? null,
+                now.looks.waiting.filter(saidPlaceIs).length],
+            ["pick", true, ["footprint"], [], 1]);
+        theLauncher.sources = saidPlaceStood[0];
+        theLauncher.toldShut = saidPlaceStood[1];
+        theLauncher.walkTold = saidPlaceStood[2];
+        theLauncher.hereTold = saidPlaceStood[3];
+        theLauncher.stayAsked = saidPlaceStood[4];
+        agents.answered = saidPlaceStood[5];
+        theLauncher.heard = [];
+        now.wholeTold = {};
         now.givenLeaves(readStood[0]);
         Sessions.wentTo = readStood[1];
         now.lookAnswers = readStood[2];

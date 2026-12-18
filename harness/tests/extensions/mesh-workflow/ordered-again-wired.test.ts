@@ -204,7 +204,7 @@ const saidStarts = (told: readonly string[]) =>
 	told.filter((text) => text.includes("starts again on that one")).length;
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
-// its inbox three seconds after it starts, as it does for a person.
+// its inbox as its start ends, as it does for a person.
 describe("an ordered carry of a session whose follower can start it again", () => {
 	it("asks the follower, which finds the order back in its inbox as it quits", async () => {
 		const one = await seated();

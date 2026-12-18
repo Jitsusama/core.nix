@@ -12,7 +12,9 @@
 //! A lane that ended is told no more, by what this node keeps of an
 //! end: one held here once nothing of it lies among the held
 //! sessions or how it ended is kept there, one beside while this node
-//! keeps that its machine answered an end this node relayed. One
+//! keeps that its machine answered an end this node relayed, or that
+//! the machine a carry moved it to did, which is kept of the machine
+//! it began on and the id its sprout was answered as well. One
 //! beside whose end went to the link unanswered may have ended or may
 //! run on: it is told with when that end was asked, until an answer
 //! comes or this node keeps the end no more. A machine beside says
@@ -106,7 +108,8 @@ pub(super) fn untold(sessions: &[Session], machine: &str, hold: &str, several: b
 /// sessions, or neither its record nor its socket lies there; one
 /// that can't be looked for is taken to live, so its cell is told of
 /// it and an end asked of it says what stands. Beside, this node
-/// keeps that it relayed an end of it, answered or not.
+/// keeps that it relayed an end of it, answered or not, or one
+/// answered where a carry moved it.
 pub(super) fn ended(looks: &Looks, machine: &str, held: &str) -> bool {
     #[cfg(test)]
     looked_on(&looks.held);

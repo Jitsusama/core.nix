@@ -153,6 +153,18 @@ in order and says each step:
    in all,
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
+   The carry finds a done file, or a session's refusal, by looking at
+   that handover: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. Where the machine's kernel
+   gives a watch on a folder, as Linux does, one landing in the
+   handover ends the wait for the next look. A handover is made by
+   the first session that carries into it, so where none stands as
+   the carry begins the watch is kept on the nearest folder above it
+   that stands, no higher than the folder of every quest's scratch,
+   and is laid on the handover as that is made. That folder is
+   opened by its own name in the one above, never through a link,
+   since each is the sessions' to write. What lands where no watch
+   is laid is found by the next look.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held.
    A done file may say as `sessionParent` the log its session's file
@@ -1395,11 +1407,14 @@ once never interleave.
   the node holds the machine's own record, said now, of a boot it
   hadn't before), `ready` (until that record's room lacks nothing a
   session there would want), and `run` or `session` (until its queue
-  first holds a run, or its node a session); `ms` is their sum. The
-  node reads what it holds of the machine each second meanwhile, in one
-  watch with an end: a machine that took no work ten minutes after it
-  was ready is kept with the steps it reached, a step that didn't
-  happen left out, and one not ready twenty minutes after its asking
+  first holds a run, or its node a session); `ms` is their sum. A run
+  ends the line whatever the record says it lacks, with no `ready`
+  where it came to none, since no lack keeps a run off a machine; a
+  session ends it once the record lacks nothing. The node reads what
+  it holds of the machine each second meanwhile, in one watch with an
+  end: a machine that took no work ten minutes after it was ready is
+  kept with the steps it reached, a step that didn't happen left out,
+  and one neither ready nor at a run twenty minutes after its asking
   is kept as failed at `heard` or `ready`, the step it never reached.
   A start its provider refused is kept at once, failed at `provider`.
   A node that restarts meanwhile keeps no line of that start.
@@ -2378,6 +2393,47 @@ when the arrival was kept. Such a carry reads `arrived` from then on
 while its session runs nowhere or on a third machine, where it read
 `stuck` half an hour after it was kept, until it is seen back. A node
 from before this word shows the record as it is told it.
+
+A carry whose quest has ended is settled inside its day. The trees a
+carried session left are let go by its done file, which lies in the
+quest's scratch on the machine it left, and an end of a link that
+finds a quest ended at both ends takes that scratch away (A Shared
+Quest). So before it does, that end, which may be a process apart
+from the node, reads `carries.jsonl` and, under its lock held two
+seconds at most, `settles.jsonl` in the node's state folder. Where a
+carry from this machine of that quest, the newest of its session and
+kept within the week, has no line that stands for good, and its
+session's done file lies in the quest's handover folder for this
+machine, the scratch stays and is asked of again a minute on: through
+a `kept` line with `again`, since `pi-carry` is asked again by the
+same file, and until the week from the carry's order has passed.
+Where no handover folder for this machine is in the scratch, neither
+file is read and nothing is held. Where either can't be read, or the
+lock isn't had, the scratch stays until they read, the log saying so
+once a process. The end that holds a scratch so lays a mark,
+`settles-ended/<quest>.jsonl` beside `settles.jsonl`: one line,
+`at`, when it found the quest ended with a carry waited on, and
+`waits`, at most eight of those carries, each `carry` and `address`.
+It is written whole aside, for its own account alone, and moved into
+place, with neither it nor its folder synced, since a mark lost is
+laid again at the next try; and only where none stands that reads or
+a carry waited on was kept after its `at`, never once a try. At each
+look the node settles a carry from here that stands `arrived` and
+was kept before the `at` of its quest's mark, whatever its day; one
+kept after it, of a quest grown again, waits its day. A mark that
+isn't there, is empty or says no time hurries nothing, and at most
+its first 4096 bytes are read. The try that finds no carry waited on
+takes the mark away, the log naming each carry it named that never
+settled, whose trees stay for good; so does one that finds the
+handover folder gone. At most 64 marks stand: past that none is
+laid, the log saying so once, the scratch stays all the same and its
+carry is settled at its day. A carry this node never saw arrive is
+not hurried, so its scratch stays until the week has passed and its
+trees stay after. A quest a session ends on the machine a carry left
+has its scratch taken by that session's own program, which asks
+nothing here. An end from before this word lays no mark and takes
+the scratch as it did; a node from before it reads none and settles
+at its day, the scratch held until that day.
 
 A `pi-carry settle` of a whole carry says one line more, last, of
 the record its machine keeps of the session it carried:
@@ -3363,6 +3419,62 @@ chooses how often it asks; it says each run it begins, `FROM's node
 asks that a pass ahead of its session be laid here` or `FROM's node asks
 that its session's landing here be dropped`.
 
+The node keeps a book of the passes it laid ahead, one file beside
+its record of carries, `laid-ahead-REALM.json`, a list with one
+`{"quest", "session", "from", "fence", "at", "since", "bytes",
+"failed_at"}` for each session: the hypha, the session, the machine
+that asked, the fence its last pass ran in, `at` when its first
+pass was laid, `since` when an ask last named it, the `bytes` its
+passes said they laid, added up, and `failed_at`, left out where
+nothing failed, when the node last tried to take it away and
+couldn't. The file is made by the first lay a machine honours and
+is read and written only as such an ask is honoured, by no clock:
+written whole beside itself, flushed to the disk and moved into
+place, so a machine that stops hard keeps the book it had or the
+one it wrote. An entry of it whose hypha, session or machine no ask
+could have named is read as not there, so nothing is run for it.
+It reads nothing
+`pi-carry` keeps of a pass, which is another account's where
+sessions run apart. An ask is written there before anything runs
+for it, as naming its session's passes, and a pass is laid only
+where it could be written: one the node kept no word of would never
+be taken away. So a book that can't be read or written refuses a
+lay, `HERE lays no pass ahead, since it couldn't write down that it
+laid one and so could never take it away; ask for it again, or
+carry the session with no pass: WHY`, and one that keeps 512
+sessions' passes refuses the first pass of another, `HERE keeps the
+passes laid ahead of 512 sessions and lays no more until one is
+followed or dropped; drop a pass ahead no carry will follow, or
+send this one to another machine`. Neither refuses a drop. What a
+book that can't be read costs is every pass ahead on that machine
+and never a carry, which goes with no pass. A pass ahead dropped is
+forgotten, as is a session's first pass whose `pi-carry` never ran.
+A lay for a session that arrived in its kept passes and left begins
+them again, `at` that ask and with no byte: what was laid before is
+that arrival's own scratch.
+
+A lay is weighed against this machine's disk, and a drop never
+is. The bulk road counts the pass before its first part lands
+(The Bulk Road, The Disk), so the parts that lie here are counted,
+and what laying them adds is one part, each being taken away as it
+is laid. But parts may lie a while before their lay is asked, and a
+disk fills meanwhile. So the node takes the largest file named
+`<session>.ahead.<pass>.<n>.tar` in `<scratch>/<quest>/bulk/<from>`,
+where the bulk road lays what `from` sends of that hypha, each piece
+of that path opened by its bare name through no link, reads how
+full the disk under the scratch is, and lays nothing where the
+bytes in use and that part would pass 63 hundredths of the disk:
+`HERE's disk is N% used, and the B bytes one part of a pass ahead
+adds would take it past 63%; drop that pass ahead and send it to
+another machine, or carry the session with no pass`. A disk that
+can't be read lays nothing, `HERE lays no pass ahead, since how
+full its disk is couldn't be read; ask for it again, or carry the
+session with no pass: WHY`. Where no such part lies there, as for a pass
+that stands and is asked laid again, the lay adds nothing and the
+disk is not read; a machine that keeps no scratch weighs none. The
+log says the run it begins only once the ask is written down and
+weighed.
+
 An ask it honours has the node run `pi-carry ahead <quest> --session
 <session> --from <from>`, with `--dropped` where the ask says `drop`,
 and never as its own account: through the words this machine
@@ -3431,10 +3543,93 @@ with no control character as itself and cut to 480 characters. A
 node from before this word answers `LayAhead` and `LayAheadAsked`
 as it answers any line it can't read.
 
-KNOWN WRONG: a pass laid stands on the landing machine as a second
-copy of its scratch until its session arrives or the pass is
-dropped, and nothing takes away one that no carry followed and no
-node asked dropped.
+A pass laid stands on the landing machine as a second copy of its
+scratch until its session arrives or the pass is dropped. A session
+that ends where it runs, or whose machine is lost, does neither, so
+the node that laid the pass takes it away. As it honours an ask to
+lay or to drop, whichever machine's and of whichever session, once
+the asker is proved, its names read, its session read as not
+standing here and that ask answered, it reads its book for
+each other session's passes that no ask has named for a day, and
+runs `pi-carry ahead <quest> --session <session> --from <from>
+--dropped` for each, as a drop asked of it runs: through the words
+this machine declares for the fence the book keeps, raised as a
+lay's is, so as the account its sessions run as and never as the
+node's own where the two differ. A machine that declares no words
+for that fence runs nothing and forgets nothing. The asker waits on
+none of it: the taking away runs apart from the ask that set it
+going, one at a time on a node, and an ask honoured while it runs
+begins no other. Four sessions'
+passes at the most go by one ask; the rest go by the asks after
+it. The log says `HERE took away the pass ahead of
+SESSION that FROM sent, of hypha QUEST, B bytes as laid: that
+session didn't arrive here, and no ask named the pass since TIME,
+over a day`, B being what its passes said they laid. No clock looks
+for them: the
+day is read at an ask, so a machine nobody asks holds what it held.
+
+It takes away none a session arrived in. A session of that id that
+stands here, or has a start in hand, a hold or a turn here, or that
+was present here or carried on from here since its first pass was
+laid, holds what was laid as its own scratch: the book forgets it,
+nothing runs, and the log says `HERE forgets the pass ahead of
+SESSION that FROM sent, of hypha QUEST: that session arrived here,
+so what was laid is the session's and is not taken away`. A pass
+whose session stands here, or was present here since the pass was
+first laid, is forgotten by the next ask honoured, however lately
+an ask named it. That is
+read inside the session's turn, right before the
+word runs, so an ask of that session waits on the taking away, and a
+run in hand for it, which names it, leaves it alone. Where the
+record of carries can't be read, nothing is taken away or
+forgotten, `HERE leaves the pass ahead of SESSION that FROM sent, of
+hypha QUEST as it stands, B bytes as laid: its record of carries
+couldn't be read, so whether that session arrived isn't known, and
+an ask a day on reads again: WHY`. The node keeps word for thirty
+days of a session that was here, so a pass first laid longer ago,
+which nothing says a session arrived in, is left as it stands, and
+the log says so once a day at the most: `HERE leaves the pass ahead
+of SESSION that FROM sent, of hypha QUEST as it stands, B bytes as
+laid: it was first laid TIME, longer ago than HERE keeps word of a
+session that was here, so whether that session arrived can't be
+told; only a drop FROM's node asks takes it away`. A drop that
+fails leaves the pass kept, `HERE couldn't take away the pass ahead
+of SESSION that FROM sent, of hypha QUEST, B bytes as laid, which
+that session didn't arrive in and no ask named since TIME, over a
+day, so an ask a day on tries again: WHY`, and no ask inside that
+day tries it again.
+
+So the machine a session runs on asks a lay of each pass it means a
+carry to follow, one that stands here too: the ask lays
+nothing twice and names the pass anew. A session whose scratch
+doesn't change sends no new pass, and one whose pass went unnamed
+for a day finds it taken away: a lay asked after that answers why,
+with `whole_next`.
+
+A pass dropped may leave its hypha held here for nothing. A machine
+that takes a pass ahead of a hypha it holds nothing of holds the
+hypha on `from`'s own word, one of the 32 it holds on one machine's
+word. So once a drop, one `from` asked or one this node ran by
+itself, answers that it dropped, the node asks its share to let the
+hypha go, in a task apart from the drop's own ask. The share lets it
+go where nothing stands of the hypha here but what a pass leaves:
+the mark of that word, the ahead files in `from`'s own folder of the
+handover, and folders that hold nothing. The node asks only where
+its book keeps no other session's pass of that hypha from that
+machine, since each ahead file there goes with the hold. Where the
+share holds more of the hypha, it stays held and the log says what,
+`carry: QUEST is held on FROM's own word still: this machine holds
+WHAT`.
+
+KNOWN WRONG: a node whose state folder is lost keeps no word of the
+passes it laid and takes none of them away. A start of the session
+that comes while its drop runs is kept from the folder only by what
+`pi-carry` holds of it while it places or drops one. A session whose
+ahead file crossed, with no part here and no lay asked, is in no
+book: a drop of another session's pass of that hypha and machine
+takes its ahead file with the hold, and its next pass sends the file
+again. A letting go the share couldn't end is asked again only by
+the next drop of that hypha and machine.
 
 KNOWN WRONG: the node reads that the session neither stands nor
 starts here once, before the run, and holds no start of it behind

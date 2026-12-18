@@ -191,6 +191,10 @@ What `../wire.rs` keeps apart from itself for its length:
   such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
+- `stays.rs`: why the session a sprout starts stays on the machine
+  it starts on, one line, as a sprout says it and its start's seed
+  holds it, and how that line is read or refused; a module of
+  `sprout.rs`.
 - `take.rs`: a signed build a machine is asked to take, as a client
   or the end of a link asks it of a node.
 - `take_stood.rs`: the ask how the take of the build a machine

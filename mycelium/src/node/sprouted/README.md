@@ -16,3 +16,7 @@ What `../sprouted.rs` keeps apart from itself:
   reach, how it is asked again, as one that needs the cloud, what
   its answer is where that ask is refused, and how the person's own
   is then asked once more, naming that machine.
+- `stays.rs`: where a sprout that says why its session stays may
+  start, at either socket: on a machine a person works at, which
+  its start names. The machine a start names, and the sentence
+  that refuses one that lands anywhere else or names none.

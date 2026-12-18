@@ -8,9 +8,8 @@ what the file said before the reload. Each waits for its view to say
 fails on a file holding more than it waits with, and on one holding fewer
 until its count is lowered, so the list only shrinks.
 
-`launcher/StartsLeft.qml`'s one, in `followed`, is mended by the change that
-proves it on a machine, a kept start's change taken at once, which takes its
-entry off as it lands.
+None waits now: `launcher/StartsLeft.qml`'s one, in `followed`, was the last,
+and its view says `blockAllReads: true`.
 
 Each entry is a file of its own, named for the path it waits on with each
 "/" as "+", as `tests/rules/waiting.nix` reads them.

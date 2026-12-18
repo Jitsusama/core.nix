@@ -25,6 +25,7 @@ shopt -s inherit_errexit
 # as a run first asks.
 : "${stopped?}" "${unlisted?}" "${halt-}" "${out[*]-}" "${standing[*]-}" "${ungiven[*]-}"
 : "${carried-}" "${answer-}" "${unheard-}" "${fits?}" "${those?}" "${group[*]-}"
+: "${group_at[*]-}" "${#full_of[@]}"
 
 # The gifts waited for, by their quest, in the order they were begun.
 # Of each: what `gathers` takes of its sessions (the first one's id
@@ -46,6 +47,26 @@ gift_most=15
 # and what it said beside (`noted`); whether it is waited for
 # (`gift_waits_on`); and, of a gift just ended, what `gathers` takes.
 gave=0 given="" noted="" gift_waits_on=0 gift_with=""
+
+# The words the node of the machine left refuses a carry by where
+# that machine sent the landing machine as many hyphae on its own
+# word as a machine takes on one machine's: what it says of the
+# count, and the way on it ends with. Another landing machine may
+# take such a session, which no other refusal says.
+sent_most=" hyphae on its own word, its most to one machine, "
+asks_another=": ask for another machine"
+
+# Notes each of those asked together, of a quest, as one the landing
+# machine took no more of, where the refusal of their carry says so
+# in those words: what the run keeps of each as it closes (ends.sh).
+took_no_more() {
+	local n id
+	[[ "$2" == *"$sent_most"*"$asks_another"* ]] || return 0
+	for n in "${!group[@]}"; do
+		id=${group[n]}
+		full_of["$id"]="${group_at[n]}$tab$1$tab$2"
+	done
+}
 
 # How many of a quest's files the landing machine holds, by the
 # answer a giving printed: nought where it says none.
@@ -260,7 +281,10 @@ asks_given() {
 	done
 	# A refusal a minute may end is asked again as the run next goes
 	# round: a turn the node keeps, and a gift the machine left still
-	# hadn't heard of. Any other is the node's word for the whole run.
+	# hadn't heard of. Any other is the node's word for the whole run,
+	# and one that says the landing machine takes no more of what the
+	# machine left sends on its own word is kept for another landing
+	# machine (`took_no_more`).
 	# A turn it keeps for another quest with no carry of this run out
 	# is one nothing here ends, so no other is asked that time round.
 	# A carry of several the node made in part moved those it told,
@@ -285,6 +309,7 @@ asks_given() {
 			each later "$quest" "its carry was refused, and nothing moved: $said"
 		else
 			each pass "$quest" "its carry was refused, and nothing moved: $refused"
+			took_no_more "$quest" "$refused"
 		fi
 		denied "$quest"
 		return 0

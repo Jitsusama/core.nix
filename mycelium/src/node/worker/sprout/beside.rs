@@ -634,7 +634,8 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// words the node's own socket answers a session in. A lane a carry
 /// moved is asked to end where this node hears it stand now
 /// ([`moved_on::stands_now`]), and answered of the id asked and the
-/// machine it ended on.
+/// machine it ended on; its end is kept of the machine it began on
+/// and the id asked too, as the book names it ([`super::lanes`]).
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -660,6 +661,7 @@ async fn end_started<S: Store>(
             ending,
         });
     }
+    let began = moved.is_some().then(|| on.clone());
     let (on, ends) = moved.unwrap_or_else(|| (on, held.to_owned()));
     said!("{address} in {below} asks {on} to end {ends}, whose start it is");
     let by = Asker::Starter(address.clone());
@@ -675,6 +677,9 @@ async fn end_started<S: Store>(
             if !shared.lost.end_answered((&on, &ends), (&machine, &ended)) {
                 said!("{on} answered {address} in {below} of another hold than {ends}, refused");
                 return Err(crate::node::ended::answered_another(&on, &ends));
+            }
+            if let Some(began) = &began {
+                shared.lost.relayed_end(began, held);
             }
             said!("{on} ended {ends} for {address} in {below}, {ending:?}");
             Ok(Ended {

@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	findQuests,
 	locateOwner,
@@ -9,60 +8,34 @@ import {
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { homeFolder, recordedCtx } from "../_helpers.ts";
 
-let tmpRoot: string;
-
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: {
-			getSessionId: () => "sess-1",
-			isPersisted: () => true,
-			getEntries: () => [],
-		},
-	} as unknown as Parameters<typeof handle>[2];
-}
+const folder = homeFolder("quest-locate-");
 
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
-
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "quest-locate-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 describe("locateOwner", () => {
 	it("resolves a quest id, its document id and its alias to the owning quest", async () => {
 		const state = buildState();
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "create",
 			kind: "quest",
 			title: "Owner",
 		});
 		const questId = state.questId as string;
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "think",
 			kind: "plan",
 			note: "investigate",
 		});
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "draft",
 			title: "The Plan",
 		});
 		const docId = state.documentId as string;
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "alias-add",
 			ref: "github-pr:Harbour/wharf#123",
 		});
@@ -87,12 +60,12 @@ describe("locateOwner", () => {
 
 	it("resolves a session id to the quest tracking it", async () => {
 		const state = buildState();
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "create",
 			title: "Session Owner",
 		});
 		const questId = state.questId as string;
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "load",
 			id: questId,
 		});
@@ -105,7 +78,7 @@ describe("locateOwner", () => {
 	it("resolves a tree's path, bare or as the old alias, once per tree", () => {
 		const state = buildState();
 		const write = (id: string, aliases: string) => {
-			const dir = join(tmpRoot, "quests", id);
+			const dir = join(folder.root, "quests", id);
 			mkdirSync(dir, { recursive: true });
 			writeFileSync(
 				join(dir, "README.md"),
@@ -151,7 +124,7 @@ describe("locateOwner", () => {
 		// locate must return both rather than hiding the ambiguity.
 		const state = buildState();
 		const write = (id: string) => {
-			const dir = join(tmpRoot, "quests", id);
+			const dir = join(folder.root, "quests", id);
 			mkdirSync(dir, { recursive: true });
 			writeFileSync(
 				join(dir, "README.md"),

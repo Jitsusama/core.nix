@@ -1,23 +1,15 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ancestorsOf } from "../../../../extensions/quest-workflow/lookup.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { fakeCtx, homeFolder } from "../_helpers.ts";
 
-let tmpRoot: string;
+const folder = homeFolder("ancestors-");
 
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
 
 async function createQuest(
@@ -25,7 +17,7 @@ async function createQuest(
 	title: string,
 	parent?: string,
 ): Promise<string> {
-	const result = await handle(state, fakePi(), fakeCtx(), {
+	const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 		action: "create",
 		title,
 		...(parent ? { kind: "subquest", parent } : {}),
@@ -33,21 +25,6 @@ async function createQuest(
 	if (!result.ok) throw new Error(result.guidance);
 	return (result.details as { id: string }).id;
 }
-
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "ancestors-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 describe("ancestorsOf", () => {
 	it("traces the parent chain nearest-first", async () => {
@@ -75,7 +52,7 @@ describe("ancestorsOf", () => {
 		const state = buildState();
 		const root = await createQuest(state, "Root");
 		const child = await createQuest(state, "Child", root);
-		const result = await handle(state, fakePi(), fakeCtx(), {
+		const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "ancestors",
 			id: child,
 		});

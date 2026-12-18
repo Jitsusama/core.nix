@@ -6,6 +6,7 @@
 //! proved against (`sprout_said::surface`). What it keeps of a bidding
 //! a link's end hands it is in `heard.rs`.
 
+use super::sprout_said::surface::the_portals::{in_the_window, portal_asks};
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 use crate::node::bidding::Biddings;
@@ -214,6 +215,29 @@ async fn a_bid_from_a_surface_that_isnt_proved_is_refused_and_nothing_is_kept() 
              bidding is kept only of a press at a surface this node proves"
         ),
         "the refusal says the unit found, the one declared and what is kept"
+    );
+}
+
+// A bid lets something go out in the person's name, and the portal
+// is proved by less than a surface's own program is. So the word
+// `portal`, which the node keeps of a sprout and a steer the portal
+// asks, is kept of no bid: said by the very program the machine
+// declares as saying where the person's keys go, from a terminal
+// the person opened, it is refused as any surface no unit proves,
+// and nothing is kept.
+#[tokio::test]
+async fn a_bid_the_proved_portal_asks_is_not_kept_as_a_surfaces() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    portal_asks(&dir);
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "portal")).await);
+    assert_eq!(
+        why,
+        format!(
+            "no bidding is kept: the surface portal isn't proved: {}; a bidding is kept \
+             only of a press at a surface this node proves",
+            in_the_window()
+        ),
+        "the refusal says why no surface is proved, as of any other asker"
     );
 }
 

@@ -4,7 +4,6 @@
  * that is no footer not heard at all.
  */
 
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import {
 	type FooterSaid,
@@ -15,18 +14,7 @@ import {
 	sayFooter,
 	sayFooterLaid,
 } from "../../../../lib/internal/session/footer.ts";
-
-/** A bus as pi's: emit and on, with a disposer. */
-function bus() {
-	const emitter = new EventEmitter();
-	return {
-		emit: (channel: string, data: unknown) => emitter.emit(channel, data),
-		on: (channel: string, handler: (data: unknown) => void) => {
-			emitter.on(channel, handler);
-			return () => emitter.off(channel, handler);
-		},
-	};
-}
+import { bus } from "./bus.ts";
 
 const session = "the-session";
 

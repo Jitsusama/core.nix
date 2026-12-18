@@ -3,7 +3,6 @@
  * heard with its session, and anything else left out.
  */
 
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import {
 	onPersonWord,
@@ -11,18 +10,7 @@ import {
 	SESSION_PERSON_WORD,
 	sayPersonWord,
 } from "../../../../lib/internal/session/person-word.ts";
-
-/** A bus as pi's: emit and on, with a disposer. */
-function bus() {
-	const emitter = new EventEmitter();
-	return {
-		emit: (channel: string, data: unknown) => emitter.emit(channel, data),
-		on: (channel: string, handler: (data: unknown) => void) => {
-			emitter.on(channel, handler);
-			return () => emitter.off(channel, handler);
-		},
-	};
-}
+import { bus } from "./bus.ts";
 
 const LEFT = "2026-12-11T08:00:00.000Z";
 

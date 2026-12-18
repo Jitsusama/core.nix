@@ -8,7 +8,7 @@
 # bottom centre says so (Speaking.qml), so what's heard is never heard unseen.
 #
 # Whisper runs whole on the NPU through GenAI's static pipeline
-# (src/genai.rs), whose plugin finds Level Zero only on the library path,
+# (service/src/genai.rs), whose plugin finds Level Zero only on the library path,
 # and whose tokenizer is a library GenAI looks for beside its own unless
 # it's named; on a machine with no NPU the encoder runs on the CPU and the
 # decoder after it, several times slower. What's compiled is kept in the
@@ -17,15 +17,22 @@
 #
 # Whisper writes a name it doesn't know as a word it does, Sarnia as
 # "Sanita", so the words Joel uses that it gets wrong are declared, and it
-# reads them before each transcription as what came before (src/words.rs).
+# reads them before each transcription as what came before (service/src/words.rs).
 #
 # Where the account names a device for it, a small model there tidies each
 # take that lands as prose before it's typed: punctuation, capitals, filler
 # words and false starts, never a word of its own (tidy-model.nix, and
-# src/tidy.rs on what it may change). A take waits 2 s at most for it, and
+# service/src/tidy.rs on what it may change). A take waits 2 s at most for it, and
 # a terminal's never does. Elsewhere nothing is tidied and the model isn't
 # fetched. It reads the take and nothing else, and what it compiles is
 # kept in a cache of its own.
+#
+# Where there's an NPU the service loads its models once as it starts,
+# 1.3 GiB, and a switch restarts it whenever the store path its unit names
+# moves. So it names a package built from its own crate alone
+# (service/package.nix), which a change to call-transcripts, screen-text,
+# meaning or noise-cancelled leaves as built: such a switch leaves it
+# running, and nothing is loaded.
 { quickshell }:
 {
   config,
@@ -34,7 +41,7 @@
   ...
 }:
 let
-  dictation = pkgs.callPackage ./package.nix { };
+  dictation = pkgs.callPackage ./service/package.nix { };
   model = pkgs.callPackage ./model.nix { };
   inherit (config.jitsusama.dictation) words tidyDevice;
   wordsFile = pkgs.writeText "dictation-words" (lib.concatLines words);
@@ -96,7 +103,8 @@ in
         # Stopped before a switch reloads the units, the shell's watch
         # starts it again through the socket at once, from the old unit,
         # and the switch's start then finds it running; restarted after the
-        # reload, it comes back as the new one.
+        # reload, it comes back as the new one. A switch restarts it only
+        # where this unit changed, which is where what it runs did.
         X-SwitchMethod = "restart";
       };
       Service = {

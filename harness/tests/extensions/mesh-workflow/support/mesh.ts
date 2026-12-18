@@ -58,6 +58,10 @@ export const fixture: {
 	// The header of the session's log, for a test that reads which log
 	// it was made from; with none, the log says no header.
 	header?: { readonly parentSession?: string };
+	// Whether a start's extensions are starting still as the session is
+	// answered: its start then ends when the case fires pi's
+	// `resources_discover`; with none, every start ends as it is made.
+	starting?: boolean;
 } = {
 	root: "",
 	paths: { mesh: "", sessions: "", quests: "" },
@@ -76,6 +80,7 @@ beforeEach(() => {
 	fixture.exec = undefined;
 	fixture.unsent = undefined;
 	fixture.header = undefined;
+	fixture.starting = undefined;
 	mkdirSync(fixture.paths.sessions, { recursive: true });
 	writeFileSync(
 		join(fixture.paths.sessions, `${session}.json`),
@@ -271,19 +276,25 @@ export async function startSession(
 		},
 		...ctx,
 	};
-	await lifecycle.get("session_start")?.({ reason: "startup" }, started);
+	// pi asks for resources once every extension's start has finished,
+	// which is what says a start is over.
+	const begin = async (reason: "startup" | "reload") => {
+		await lifecycle.get("session_start")?.({ reason }, started);
+		if (fixture.starting) return;
+		await lifecycle.get("resources_discover")?.({ reason }, started);
+	};
+	await begin("startup");
 	stops.push(async () => {
 		await lifecycle.get("session_shutdown")?.({}, {});
 	});
 	const fire = (event: string, payload: unknown = {}, at: unknown = {}) =>
 		lifecycle.get(event)?.(payload, at);
 	// The same session starting again in this runtime, as after it ends.
-	const restart = () =>
-		lifecycle.get("session_start")?.({ reason: "startup" }, started);
+	const restart = () => begin("startup");
 	// The same session reloading: its shutdown, then its start as one.
 	const reload = async () => {
 		await lifecycle.get("session_shutdown")?.({ reason: "reload" }, {});
-		await lifecycle.get("session_start")?.({ reason: "reload" }, started);
+		await begin("reload");
 	};
 	return {
 		sent,

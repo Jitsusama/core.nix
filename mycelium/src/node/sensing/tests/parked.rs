@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod late;
+
 /// Past the longest a wake is put off by its draw, by one turn of the
 /// gathering.
 const PAST_A_DRAW: Duration = rousing::DRAWN_WITHIN.saturating_add(GATHERED_EVERY);

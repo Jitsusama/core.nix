@@ -95,6 +95,7 @@ HIDDEN = "it lets this run read none of its session logs"
 UNSHOWN = "it lists no log, though one is known of there"
 ELSEWHERE = "it lists no log of the run's own account, and another's home there holds one"
 BARE = "it has no necromass to read its logs with"
+UNLISTED = "the node named no such machine as its pass began"
 # A pause long enough to tell from none, and short enough to sit out several of.
 PAUSE = 0.4
 
@@ -780,6 +781,23 @@ def a_machine_being_emptied_is_read_though_its_refusal_names_no_flag(realm: Real
     assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
     assert realm.asked_of("far-one") == ["lists", "about", "reads"], realm.asked_of("far-one")
     assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+    # So does one whose work disk is too full to take new work, which a keeper would let
+    # go: it is read all the same, and with it what else it minds, by the flag it names.
+    full = realm.machine("far-full")
+    full.log(2, written=LONG_QUIET)
+    full.log(3, written=LONG_QUIET - 5)
+    (full.home / "minds").write_text("disk-full\nstepping\n")
+    # A log whose line that machine's own humus has no room for is that log's, unwritten,
+    # and the log beside it is read all the same.
+    realm.fails_on({3: "x its necromass couldn\\047t be written\\n  no room"})
+    read = realm.gather("far-full")["far-full"]
+    logs = {log["session"]: (log["did"], log["why"]) for log in read.logs}
+    assert (read.reached, logs[session(3)]) == (True, ("unwritten", "no room")), read
+    assert logs[session(2)][0] == "wrote", logs
+    assert [line["session"] for line in realm.humus("far-full")] == [session(2)]
+    # Its first ask is refused for what it names a flag for, and asked again saying so.
+    asked = realm.asked_of("far-full")
+    assert asked[:3] == ["lists", "lists", "about"], asked
 
 
 def a_machine_out_of_reach_costs_no_other_its_lines(realm: Realm) -> None:
@@ -1754,6 +1772,33 @@ def it_gathers_when_the_node_says_a_session_elsewhere_ended(realm: Realm) -> Non
     assert {line["session"] for line in realm.humus("far-one")} == {session(1), session(4)}
 
 
+def a_machine_owed_a_pass_that_the_node_names_to_none_is_tried_again(realm: Realm) -> None:
+    # Two machines the watch's starting pass can't read: each node ran the ask as an account
+    # of its own, and the sessions' home beside it holds the log.
+    back = realm.machine("far-back")
+    for number, far in enumerate((back, realm.machine("far-lost")), start=1):
+        Far(far.name, far.home.parent / "sessions-account").log(number, written=LONG_QUIET)
+    with watched(realm, "--json", f"--settled={SETTLE}") as watching:
+        unread = {one["machine"]: one["why"] for one in watching.passed()}
+        assert unread == dict.fromkeys(("far-back", "far-lost"), ELSEWHERE), unread
+        # Each is owed a pass more. As it begins the node names neither: one's node is down
+        # while it takes a build, and the other is let go. As the next begins the node names
+        # the first again, whose run now looks where its sessions' logs lie.
+        back.log(3, written=LONG_QUIET)
+        realm.lists_in_turn({}, {"far-back": "ready"})
+        came = watching.passed()
+        assert [one["machine"] for one in came] == ["far-back"], came
+        assert fates(came[0]) == {session(3): "wrote"}, came
+        undone = f"a pass of far-back, for 1 machines a pass wasn't done with, pass 3 of {TRIES}"
+        assert watching.began == undone, watching.began
+        left = watching.said.line_with("is left to the daily pass: ")
+    unnamed = f"is left to the daily pass: far-lost, {UNLISTED}"
+    assert left == f"a machine a pass wasn't done with {unnamed}", left
+    # The pass the node named neither to asked neither anything.
+    asked = {name: realm.asked_of(name).count("lists") for name in ("far-back", "far-lost")}
+    assert asked == {"far-back": 2, "far-lost": 1}, asked
+
+
 def a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look(realm: Realm) -> None:
     back = realm.machine("far-back")
     back.log(1, written=LONG_QUIET)
@@ -2374,6 +2419,7 @@ def main() -> None:
         the_watch_says_each_machine_as_it_is_done,
         the_watch_says_a_log_left_alone_again_only_once_its_fate_changes,
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
+        a_machine_owed_a_pass_that_the_node_names_to_none_is_tried_again,
         a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look,
         a_machine_started_as_the_watch_starts_is_gathered_by_its_first_look,
         a_machine_booted_since_its_pass_is_gathered_though_no_look_found_it_out,

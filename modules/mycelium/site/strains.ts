@@ -102,8 +102,22 @@ interface Placed {
  */
 const BARB_GAP = 16;
 const PHONE_BARB_GAP = 12;
-/** How far apart a tie's two chevrons stand, along it, in px. */
-const BARB_STEP = 4;
+/**
+ * How long either arm of a chevron is, in px, and how wide its stroke: long
+ * enough that a chevron spans more than 5 px across and reads as pointing at
+ * the whole view, where a shorter one read as a dot.
+ */
+const BARB_ARM = 5;
+const PHONE_BARB_ARM = 4;
+const BARB_WIDTH = 1.4;
+const PHONE_BARB_WIDTH = 1.2;
+/** How far either arm of a chevron turns off the tie it stands on, in radians. */
+const BARB_TURN = (35 * Math.PI) / 180;
+/**
+ * How far apart a tie's two chevrons stand, along it, in px: past the depth
+ * of one and its stroke, so the two are seen as two and never as one blot.
+ */
+const BARB_STEP = 6;
 /** How bright a chevron is drawn whose tie stepped back, as talk that steps back is. */
 const RECEDED_BARB = 0.22;
 /**
@@ -136,8 +150,8 @@ function barbsOf(
   how: { readonly phone: boolean; readonly recedes: (a: string, b: string) => boolean },
 ): Barb[] {
   const gap = how.phone ? PHONE_BARB_GAP : BARB_GAP;
-  const arm = how.phone ? 2.4 : 3.2;
-  const width = how.phone ? 1 : 1.3;
+  const arm = how.phone ? PHONE_BARB_ARM : BARB_ARM;
+  const width = how.phone ? PHONE_BARB_WIDTH : BARB_WIDTH;
   const pressings: Pressing[] = [];
   // Read as the keys walk a web of thousands of ties, so a tie with neither end strained
   // costs two lookups and nothing more.
@@ -203,4 +217,4 @@ function roomedOf(pressings: readonly Pressing[], room: number): Barb[] {
 }
 
 export type { Barb };
-export { barbsOf, strainsOf };
+export { BARB_TURN, barbsOf, strainsOf };

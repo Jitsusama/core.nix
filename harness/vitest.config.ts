@@ -69,6 +69,26 @@ const HOST_ENTRIES = [
 const MAX_WORKERS = Math.max(1, Math.min(4, Math.floor(cpus().length / 2)));
 
 /**
+ * How many unit files run at once: MAX_WORKERS, unless
+ * `PI_UNIT_WORKERS` names a count, and then that count, held to the
+ * machine's cores. Only a merge gate's own run on a cloud room names
+ * one (scripts/gate-lanes.sh, through the first run of the unit lane
+ * of scripts/lent-check-run.sh): there the gate holds this lane's
+ * workers and the other lanes' together to the room's cores. Four
+ * left twelve of a room's sixteen cores idle for the 1,300 s one
+ * gate's unit tests took on 17 December 2026. A plain `vitest` a
+ * session runs names none and keeps the cap above, since the machine
+ * it runs on is shared.
+ */
+const UNIT_WORKERS = Math.min(
+	cpus().length,
+	Math.max(
+		1,
+		Number.parseInt(process.env.PI_UNIT_WORKERS ?? "", 10) || MAX_WORKERS,
+	),
+);
+
+/**
  * A process test names its lane in its own file name,
  * `<what it shows>.process.test.ts`, anywhere under tests/, and is
  * added to no list. The list below took each new test at its one last
@@ -317,7 +337,7 @@ export default defineConfig({
 		// option and sizes the pool itself underneath the cap. The
 		// "never below one worker" part of the note above is the
 		// Math.max on the cap, which still holds.
-		maxWorkers: Math.max(MAX_WORKERS, PROCESS_WORKERS),
+		maxWorkers: Math.max(UNIT_WORKERS, PROCESS_WORKERS),
 		projects: [
 			{
 				plugins: [scriptsAsText()],
@@ -353,7 +373,7 @@ export default defineConfig({
 						PI_QUEUE_RECORD_COPY: "/planted-by-the-config/queue.json",
 						PI_PERSON_ZONE: "Asia/Tokyo",
 					},
-					maxWorkers: MAX_WORKERS,
+					maxWorkers: UNIT_WORKERS,
 				},
 			},
 			{

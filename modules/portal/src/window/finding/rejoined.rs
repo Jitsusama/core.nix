@@ -132,7 +132,7 @@ const CLOSES: &str = ":q closes";
 const ASKING: &str = "asking for it again";
 
 /// What a failure says and why, as the parts of a line.
-fn told(failure: &Failure) -> Vec<String> {
+pub(super) fn told(failure: &Failure) -> Vec<String> {
     let said = failure.json(false);
     let part = |key: &str| said[key].as_str().filter(|part| !part.is_empty());
     let parts = [part("what"), part("why")].into_iter().flatten();
@@ -673,6 +673,9 @@ impl<Out: Write> Window<Out> {
         cell: &Cell,
         words: Result<Vec<String>, Failure>,
     ) -> io::Result<()> {
+        let Some(words) = self.joins_pi_s_screen(cell, words)? else {
+            return Ok(());
+        };
         let shown = cell.address == self.cell.address;
         let waits = |waited: &Waited| waited.address == cell.address && !waited.joined;
         let waited = self.rejoins.waited.as_mut().filter(|waited| waits(waited));

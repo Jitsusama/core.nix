@@ -144,6 +144,24 @@ describe("the work a repository in a folder set aside holds that no remote has",
 		expect(await git(back, "rev-parse", "refs/kept/main")).toBe(head);
 	});
 
+	it("names in its note where its machine kept the record of the folder's hypha, for the line that the keep goes, and none where the folder's note names none", async () => {
+		const { at, clone, asking } = await aside();
+		await commit(clone, "work.txt", "only here\n");
+		const record = "/quests/QEST-20261205-ABC123";
+
+		const unnamed = keepOf(await workKept(asking, at, NOTE));
+		await commit(clone, "more.txt", "and this\n");
+		const named = keepOf(
+			await workKept({ ...asking, now: () => NOW + 1 }, at, {
+				...NOTE,
+				record,
+			}),
+		);
+
+		expect(Object.keys(unnamed)).not.toContain("record");
+		expect(named.record).toBe(record);
+	});
+
 	it("is kept of a commit only a ref of its own outside its branches and tags holds, as a history guard's under refs/kept-aside", async () => {
 		const { at, origin, clone, asking } = await aside();
 		const head = await commit(clone, "work.txt", "thrown away since\n");

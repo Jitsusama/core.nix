@@ -171,8 +171,9 @@ impl Telling {
     }
 
     /// Notes that this node relayed an end of the hold `held` on
-    /// `machine`, which that machine took. One that can't be kept is
-    /// said, and held for this node's life.
+    /// `machine`, which that machine took, or the machine a carry
+    /// moved its lane to did. One that can't be kept is said, and
+    /// held for this node's life.
     pub fn relayed_end(&self, machine: &str, held: &str) {
         let noted = self.relayed.noted(machine, held, jiff::Timestamp::now());
         unanswered::said_unkept(noted, machine, held);
