@@ -227,10 +227,9 @@ function unworded(words, key) {
 // Everything that waits, the folder's own as Waiting.js sorted them
 // (`home`) with those said on other machines (`afar`) among them, in the
 // order he does them. `asked` is every item the folder holds, whose keys
-// are the folder's. One his word (`words`) holds on is as his word says,
-// done or put off; any other is as the daemon tells it, one he cleared
-// gone unless he put it off since, and one that waits again under a
-// word of his that holds no longer says so (`back`).
+// are the folder's. One his word (`words`) holds on is as it says, done
+// or put off; any other is as the daemon tells it, one he cleared gone
+// unless he put it off since, and one back under a word spent says so (`back`).
 function weighed(home, asked, afar, words) {
     const folders = {};
     for (const one of asked) {
