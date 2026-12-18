@@ -8,7 +8,8 @@ it. A host left down starts the
 notice that says so, whose words the journal keeps too, which is what the tests read: the machine
 shows no notices. It also starts the unit that says its pain into the harness's count, a stand-in
 here that keeps the words it was given, as does the unit that follows alice's journal for the pains
-her programs write there. Each test starts the background host afresh, its start
+her programs write there. The reading a swap of the harness is given once it is made is run
+over both hosts too, as its guard runs it. Each test starts the background host afresh, its start
 limit cleared, so any test runs alone with `-k`. The tests need no value from Nix.
 """
 
@@ -111,6 +112,15 @@ SAID_WHILE_DOWN = "met|failed|portal|A window failed"
 FOLLOWER_SAID = f"journalctl --user --no-pager _SYSTEMD_USER_UNIT={FOLLOWER}"
 # Where the follower keeps the cursor of the last line it handled.
 CURSOR = "/home/alice/.local/state/pi/journal-pain/cursor"
+# The realm's other host, which no test but a swap's reading starts.
+ATTENDED = "pi-host-test-attended.service"
+# Both hosts of the realm, as a swap's reading is given them.
+HOSTS = f"{ATTENDED} {UNIT}"
+# The reading of a swap of the harness over those hosts, for thirty seconds: the word after it
+# says which reading, the one before the swap or the one after.
+READING = f"/etc/harness-swap-reading /run/current-system/sw/bin/systemctl 30 {HOSTS}"
+# Where a test keeps what the reading before said, which the reading after is given.
+READ_BEFORE = "/home/alice/read-before-the-swap"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -259,6 +269,47 @@ def test_a_host_whose_loop_stops_pinging_is_killed_and_started_again(host: Host)
     assert first not in host.starts()[1:]
     # It came back by itself, so nobody is told it's down.
     assert DOWN not in host.said(NOTICE)
+
+
+def test_a_swap_s_reading_keeps_hosts_started_by_hand_whatever_systemd_counted(host: Host) -> None:
+    """Hosts restarted by hand since a swap are kept, the count systemd held before put back."""
+    # systemd starts the host again once, so its count stands at one as the swap is made.
+    host.run(f"touch {FOLDER}/hang")
+    host.until(f"test -e {FOLDER}/hung && test $(wc -l < {STARTS}) -gt 1")
+    host.until(f"systemctl --user is-active {UNIT}")
+    counted = host.show("NRestarts")
+    assert counted == "1", counted
+    # The attended host runs for this reading alone, started once the background one has hung:
+    # the two share the stand-in's folder, so left up it would take what a later test tells.
+    host.run(f"systemctl --user start {ATTENDED}")
+    try:
+        host.run(f"{READING} before > {READ_BEFORE}")
+        # A host that restarts itself for new code asks systemd to, as a hand does.
+        host.run(f"systemctl --user restart {HOSTS}")
+        # The reading ends 0, which keeps the swap: run() fails the test on any other ending.
+        host.run(f"PI_PACKAGES_BEFORE={READ_BEFORE} {READING} after")
+    finally:
+        host.run(f"systemctl --user stop {ATTENDED}")
+    # A start by hand flushes the count, which is why a host on a new process is held to none.
+    counted = host.show("NRestarts")
+    assert counted == "0", counted
+
+
+def test_a_swap_s_reading_turns_back_for_a_host_systemd_started_again_since(host: Host) -> None:
+    """A host systemd itself started again since a swap, as after a crash, turns the swap back.
+
+    The attended host is down here, and a host that wasn't up before a swap is asked nothing.
+    """
+    host.run(f"{READING} before > {READ_BEFORE}")
+    host.run(f"touch {FOLDER}/hang")
+    host.until(f"test -e {FOLDER}/hung && test $(wc -l < {STARTS}) -gt 1")
+    host.until(f"systemctl --user is-active {UNIT}")
+    ended, said = host.machine.execute(
+        as_alice(f"PI_PACKAGES_BEFORE={READ_BEFORE} {READING} after 2>&1")
+    )
+    # 1 is the one ending that turns a swap back.
+    assert ended == 1, said
+    assert f"systemd restarted {UNIT} 1 times since the swap" in said, said
 
 
 def test_a_host_deaf_to_the_watchdogs_abort_is_killed_soon_after(host: Host) -> None:

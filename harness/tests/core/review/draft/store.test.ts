@@ -16,9 +16,9 @@ const hosted: ReviewTarget = {
 	kind: "change",
 	change: {
 		provider: "elsewhere",
-		repo: { key: "longshore:quay/world" },
+		repo: { key: "longshore:quay/wharf" },
 		id: "2000970",
-		label: "quay/world#2000970",
+		label: "quay/wharf#2000970",
 	},
 };
 

@@ -113,12 +113,19 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # with nothing else of the repository. A `.jiti` folder is left out
   # too, should one ever be committed: the build makes its own from the
   # source, and would take one found there for files already made, so
-  # code nobody read as source would run in its place.
+  # code nobody read as source would run in its place. A `built` folder
+  # is left out for the same reason: the build makes its own, and one a
+  # trial of the bundler left in a checkout is in no commit, so with it
+  # a tree with changes would build another harness than its commit does.
   src = lib.fileset.toSource {
     root = harness;
     fileset = lib.fileset.difference harness (
       lib.fileset.unions (
-        [ (lib.fileset.maybeMissing (harness + "/.jiti")) ] ++ map (name: harness + "/${name}") leftOut
+        map (name: lib.fileset.maybeMissing (harness + "/${name}")) [
+          ".jiti"
+          "built"
+        ]
+        ++ map (name: harness + "/${name}") leftOut
       )
     );
   };
@@ -198,7 +205,12 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   '';
 
   passthru = {
-    inherit nodejs pi pnpm;
+    inherit
+      nodejs
+      pi
+      pnpm
+      rolldown
+      ;
     # The manifest the source has, which names the extensions' source
     # where the built one names what was built, for a check that holds
     # the two to each other under another pi.
@@ -211,9 +223,11 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # node, that its own-pain command runs the count, that nothing left
   # out is there, that pi loads every extension
   # of it, that the built extensions register with pi what their source
-  # does, that each name the manifest exports loads under pi's loader
-  # with the names its source hands on, and that what was made ahead is
-  # what pi looks for. For the
+  # does, that neither they nor their source is turned again by pi's
+  # loader, that each name the manifest exports loads under pi's loader
+  # with the names its source hands on, each the kind of thing its source
+  # hands on, that every built file loads there once the extensions have, and that what
+  # was made ahead is what pi looks for. For the
   # last, the control comes first: started with this harness and an
   # empty temporary folder, pi keeps there what it turns, so a pi that
   # loads no harness for these words, or keeps what it turns elsewhere,
@@ -319,14 +333,16 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     fi
     # The built extensions register what their source does, under the
     # manifest the source has, which still lies in the build's own
-    # folder, and on the warm start's folders, so neither load turns
-    # the harness again.
+    # folder, and on the warm start's folders, where neither load may
+    # turn a file again: the source is still made ahead, whole, for the
+    # pis started on it by path.
     ${lib.getExe pkgs.bash} ${./built-registers-as-source.sh} ${lib.getExe nodejs} \
       ${./registered.mjs} ${pi}/${piFolder} "$out" "$PWD/package.json" "$PWD/warm"
     # Each name the manifest exports, imported by the harness's name as
     # another package's extension imports it, from a folder that names
     # the harness as a machine's does: pi loads the one extension that
-    # imports them all, which says how many it held.
+    # imports them all and then every built file by its path, and says
+    # how many of each it held.
     mkdir -p named
     ln -s "$out" named/${lib.escapeShellArg importedAs}
     exported=0
@@ -335,8 +351,8 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       timeout -k 10 300 ${pi}/bin/pi --offline --no-extensions -e ${./exported-load.ts} --help \
       >exported.said 2>exported.errors || exported=$?
     if [ "$exported" != 0 ] ||
-      ! grep -qE '^harness-exported-load: [1-9][0-9]* names load as their source does$' exported.errors; then
-      echo "the names the harness exports did not all load as built under pi's loader (ended $exported), saying:" >&2
+      ! grep -qE '^harness-exported-load: [1-9][0-9]* names load as their source does, and [1-9][0-9]* built files load$' exported.errors; then
+      echo "the names the harness exports and its built files did not all load under pi's loader (ended $exported; 124 is five minutes passed), saying:" >&2
       tail -n 20 exported.errors >&2
       exit 1
     fi

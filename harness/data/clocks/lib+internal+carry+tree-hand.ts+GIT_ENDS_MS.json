@@ -1,0 +1,7 @@
+{
+	"name": "GIT_ENDS_MS",
+	"where": "lib/internal/carry/tree-hand.ts",
+	"number": 1000,
+	"unit": "ms",
+	"why": "How long the git a stopped hand was running has to end before the hand kills it: its carry kills the hand itself two seconds after telling it to stop, so the git must be gone in half that, or it would outlive the hand in a group of its own that nothing stops."
+}

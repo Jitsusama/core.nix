@@ -165,11 +165,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// What may be sensed here by an asker judged by `fence`, or by
     /// the person where none is given, under the table as the node
-    /// last read it; one it hasn't read yet opens no row.
+    /// last read it; one it hasn't read yet opens no row. With it, as
+    /// `unmet`, what the sessions here want and are refused, the same
+    /// to every asker, where any is ([`Self::unmet`]).
     fn senseable_by(&self, fence: Option<Kind>) -> Response {
         let open = self.sensing.tray.open();
         let shut = Open::shut();
         let open = open.as_deref().unwrap_or(&shut);
-        Response::Senseable(crate::sense::senseable(open, fence, &self.machine))
+        let mut said = crate::sense::senseable(open, fence, &self.machine);
+        if let Some(unmet) = self.unmet(open) {
+            said["unmet"] = unmet;
+        }
+        Response::Senseable(said)
     }
 }

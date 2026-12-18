@@ -149,11 +149,16 @@ ShellRoot {
                 onRead: line => {
                     const ask = JSON.parse(line);
                     root.asked = root.asked.concat([String(ask.ask)]);
-                    if (ask.ask === "watch")
+                    // The asks he answered are watched on a line apart (Sessions.qml's
+                    // answersHeld): none is held here, and what the daemon serves is
+                    // told on the other, whichever of the two asks last.
+                    const held = JSON.stringify(ask.kind) === '["answer-held"]';
+                    if (ask.ask === "watch" && !held)
                         root.watched = asking;
                     const answer = ask.ask === "hello"
                         ? { id: ask.id, version: 1, domain: "agents", state: "answering" }
-                        : ask.ask === "watch" ? { id: ask.id, records: root.records() }
+                        : ask.ask === "watch"
+                            ? { id: ask.id, records: held ? [] : root.records() }
                         : { id: ask.id };
                     asking.write(`${JSON.stringify(answer)}\n`);
                     asking.flush();

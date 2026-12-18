@@ -12,7 +12,12 @@
  * (seat-sessions.ts).
  *
  * A session whose log is not on this machine, or can't be read there,
- * says nothing either way, and what can't be read is theirs. On a
+ * says nothing either way, and what can't be read is theirs. A hypha
+ * a cell asked for is held by less ({@link unansweredInAnother}): by
+ * a session of it other than the one that closes it only where the
+ * newest line they typed there has no finished reply, as the closing
+ * session's own log is read (../../session/line-unanswered.ts), since
+ * a line that had its reply is delivered (VV0WMB's ruling b20f55a8). On a
  * worker machine's 85 open hyphae that cells asked for, on 16
  * December, one listed a session it had no log of.
  *
@@ -44,7 +49,12 @@ import {
 import type { QuestSession } from "../../../quest/types.ts";
 import { sessionsDir } from "../../paths.ts";
 import { isRecord } from "../../record.ts";
-import { personWroteIn, START_HANDED } from "../../session/person-behind.ts";
+import { newestLineUnanswered } from "../../session/line-unanswered.ts";
+import {
+	personWroteIn,
+	START_ASKED,
+	START_HANDED,
+} from "../../session/person-behind.ts";
 import { ROLLOVER_RECORD } from "../../session/rollover.ts";
 import {
 	type AfterAsk,
@@ -99,7 +109,26 @@ const MAY_COUNT = [
 const REPLY = {
 	said: Buffer.from('"role":"assistant"'),
 	called: Buffer.from('"type":"toolCall"'),
+	went: Buffer.from('"stopReason":"toolUse"'),
 } as const;
+
+/** All that is kept of a reply that went on to a tool, which ends no run. */
+const WENT_ON = {
+	type: "message",
+	message: { role: "assistant", stopReason: "toolUse" },
+} as const;
+
+/**
+ * What a log's line holds where whether a line of the person's had
+ * its reply is read from it, beside a reply: a user's message, and
+ * what says which words a start handed and who vouched them.
+ */
+const MAY_BE_TYPED = [
+	Buffer.from('"role":"user"'),
+	...[START_HANDED, START_ASKED].map((kind) =>
+		Buffer.from(`"customType":"${kind}"`),
+	),
+];
 
 /** The byte that ends a log's line. */
 const LINE_END = 0x0a;
@@ -179,11 +208,37 @@ function entryIn(line: Buffer): unknown {
 }
 
 /**
- * The entries of the log at `path` a line of the person's is read
- * from, or nothing where it is no file that can be read. It is read
- * a piece at a time, so a long log is never held whole.
+ * The entry the log's line `line` holds, where whether the newest
+ * line the person typed had its finished reply is read from it: a
+ * user's message, what a start handed or was asked, or a reply, one
+ * that went on to a tool kept only as that. Nothing for any other,
+ * and nothing for a line cut short.
  */
-function entriesIn(path: string): unknown[] | undefined {
+function turnIn(line: Buffer): unknown {
+	const reply = line.includes(REPLY.said);
+	if (reply && line.includes(REPLY.went)) return WENT_ON;
+	if (!reply && !MAY_BE_TYPED.some((mark) => line.includes(mark))) {
+		return undefined;
+	}
+	try {
+		const entry: unknown = JSON.parse(line.toString("utf8"));
+		return isRecord(entry) ? entry : undefined;
+	} catch {
+		// A line cut short holds no entry.
+		return undefined;
+	}
+}
+
+/**
+ * The entries of the log at `path` that `entryOf` reads from its
+ * lines, as a line of the person's is read from them ({@link entryIn},
+ * the default), or nothing where it is no file that can be read. It
+ * is read a piece at a time, so a long log is never held whole.
+ */
+function entriesIn(
+	path: string,
+	entryOf: (line: Buffer) => unknown = entryIn,
+): unknown[] | undefined {
 	let file: number;
 	try {
 		file = openSync(path, "r");
@@ -193,7 +248,7 @@ function entriesIn(path: string): unknown[] | undefined {
 	}
 	const entries: unknown[] = [];
 	const take = (line: Buffer) => {
-		const entry = entryIn(line);
+		const entry = entryOf(line);
 		if (entry !== undefined) entries.push(entry);
 	};
 	try {
@@ -274,15 +329,9 @@ export function wroteInAnother(
 	closing: string | undefined,
 	leftOut?: (session: string, lines: readonly LeftOut[]) => void,
 ): WroteInAnother | undefined {
-	const beside = keptBeside(questDir);
-	const others = new Set(
-		[...listed.map((one) => one.id), ...(beside ?? [])].filter(
-			(id) => id !== closing,
-		),
-	);
-	let unread = beside === undefined;
+	const { others, logs, ...on } = othersOn(questDir, listed, closing);
+	let { unread } = on;
 	if (others.size === 0) return unread ? "unread" : undefined;
-	const logs = indexSessionFiles(sessionsDir());
 	let after: AfterAsk | undefined;
 	for (const id of others) {
 		const log = logs.get(id);
@@ -296,4 +345,55 @@ export function wroteInAnother(
 		if (said.wrote !== undefined) after = newerAsk(after, said.wrote);
 	}
 	return after ?? (unread ? "unread" : undefined);
+}
+
+/**
+ * The sessions on the hypha at `questDir` other than `closing`, by
+ * id: each its record lists, as `listed`, and each another machine
+ * keeps beside its README; where this machine keeps the log of each;
+ * and whether one is `unread` already, a file naming another
+ * machine's sessions not to be opened.
+ */
+function othersOn(
+	questDir: string,
+	listed: readonly QuestSession[],
+	closing: string | undefined,
+) {
+	const beside = keptBeside(questDir);
+	const others = new Set(
+		[...listed.map((one) => one.id), ...(beside ?? [])].filter(
+			(id) => id !== closing,
+		),
+	);
+	const logs =
+		others.size === 0
+			? new Map<string, string>()
+			: indexSessionFiles(sessionsDir());
+	return { others, logs, unread: beside === undefined };
+}
+
+/**
+ * What the sessions on the hypha at `questDir` other than `closing`
+ * say of the newest line the person typed in each: the first, by its
+ * id, where that line has no finished reply, read as a session's own
+ * log is; else `unread`, where one can't be read, its log not here
+ * or not to be read, or a file naming another machine's sessions not
+ * to be opened; else nothing, each line of theirs there having had
+ * its reply. `listed` is its record's sessions as this machine reads
+ * them. No words a start handed this process are another session's.
+ */
+export function unansweredInAnother(
+	questDir: string,
+	listed: readonly QuestSession[],
+	closing: string | undefined,
+): { readonly session: string } | "unread" | undefined {
+	const { others, logs, ...on } = othersOn(questDir, listed, closing);
+	let { unread } = on;
+	for (const session of others) {
+		const log = logs.get(session);
+		const turns = log === undefined ? undefined : entriesIn(log, turnIn);
+		if (turns === undefined) unread = true;
+		else if (newestLineUnanswered(turns, [])) return { session };
+	}
+	return unread ? "unread" : undefined;
 }

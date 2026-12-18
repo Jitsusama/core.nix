@@ -36,7 +36,9 @@ next hour. No count of quests bounds them: several hundred end in three weeks, m
 nothing, and one that left nothing costs a line. A quest may end with work nobody took up, as one
 that ends as its last change merges, before what it made has reached anyone; the reader
 elsewhere shows what such a quest left until someone says whose it is, and takes no line of
-it as an instruction, as it takes none of an open quest's.
+it as an instruction, as it takes none of an open quest's. Where the hypha tool put those
+lines to cells as it sealed the quest, its README keeps their addresses and the message's
+id, and the quest's line says both as `put`, for that reader to weigh each cell named.
 
 A quest's README doesn't say when it ended, and the harness's own record of status changes
 holds only those made on this machine, so a pass puts the end at the earliest of what bounds
@@ -266,6 +268,12 @@ TIE_FIELD = re.compile(r"^  [ -] (cause|to):\s*(\S+)")
 CAUSES = ("fuses", "nourishes", "draws")
 # A hypha is tied to a handful of others; a README naming more than this is read no further.
 MOST_TIES = 64
+# What a seal keeps in a README of the cells it put the hypha's unticked lines to, and the
+# message that did. The keys hold a hyphen, so no field of the front matter is one of them.
+PUT = re.compile(r"^unticked-put-(to|as):[ \t]*(.*)$")
+MESSAGE = re.compile(r"[0-9a-f]{8}")
+# A seal puts lines to whoever asked and a holder or two; more than this names no cells.
+MOST_PUT_TO = 16
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY"
     r"|AGE-SECRET-KEY-1"
@@ -624,6 +632,27 @@ def ties(head: list[str]) -> list[Json]:
         if whole["cause"] in CAUSES and QUEST.fullmatch(whole["to"] or "") and whole not in said:
             said.append(whole)
     return said[:MOST_TIES]
+
+
+def put(head: list[str]) -> Json:
+    """Give the cells a hypha's seal put its unticked lines to, and the message that did.
+
+    The hypha tool keeps both in the README of a hypha it seals with lines unticked, and
+    only where those lines reached a cell. A list holding a name in no shape an address
+    has, or more names than a seal writes, names nobody: whoever reads this weighs each
+    cell named, so a list short of one would settle lines a cell it can't see was put.
+    """
+    said: dict[str, str] = {}
+    for line in head:
+        field = PUT.match(line)
+        if field:
+            said.setdefault(field.group(1), field.group(2).strip().strip("\"'"))
+    names = [name.strip() for name in said.get("to", "").split(",")]
+    to = list(dict.fromkeys(names))
+    if len(to) > MOST_PUT_TO or not all(ADDRESS.fullmatch(name) for name in to):
+        return {}
+    message = said.get("as", "")
+    return {"to": to} | ({"as": message} if MESSAGE.fullmatch(message) else {})
 
 
 def room(path: pathlib.Path, machine: str) -> tuple[list[Json], list[str]]:
@@ -997,6 +1026,7 @@ def read(path: pathlib.Path, clock: Clock) -> Json:
         "title_withheld": withheld,
         "sessions": sessions(head) if path.name == "README.md" else [],
         "ties": ties(head) if path.name == "README.md" else [],
+        "put": put(head) if path.name == "README.md" else {},
         "items": open_lines(lines, body, clock),
     }
 
@@ -1568,6 +1598,9 @@ def quest(folder: pathlib.Path, seen: Seen, readme: Json, ended: str | None = No
     if not over and readme.get("ties"):
         # Said of one kept home too: a tie is another hypha's id, as its parent is.
         line["ties"] = readme["ties"]
+    if over and readme.get("put"):
+        # Said of one that ended alone: one grown again keeps the keys of its last seal.
+        line["put"] = readme["put"]
     if readme["home"]:
         # Its documents stay home: no title and no line, only how much it leaves open.
         return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
