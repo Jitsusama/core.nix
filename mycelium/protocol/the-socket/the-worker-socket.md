@@ -1143,6 +1143,18 @@ may each hold a different quest whose id ends in one tag, and a round
 takes the first that answers, so what a tag read from another machine
 is the record's whole id says.
 
+A hypha is asked for by the id of a document too, as a plan's, which
+is all a session handed a plan may know:
+`{"Hyphae": {"quest": "PLAN-20261116-HOVERS"}}` reads the record of
+the one hypha this node's index holds whose record names a document
+by that id. The record says the hypha's id, by which the document
+itself is then asked for. Where two records name it none is answered,
+as where none does, and the id is asked of each machine a tag would
+be, only a record that names the document being taken. A record names
+128 documents at the most, so one past them is found only by its
+hypha's id. A node from before this refuses such an id as one shaped
+as no hypha's.
+
 `{"Chemosense": {"words", "most"}}`, a connection's first and only
 ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
