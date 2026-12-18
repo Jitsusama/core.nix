@@ -23,6 +23,8 @@ fn every() -> Vec<u32> {
 /// letters, and the process that started it: none for one that has
 /// gone.
 fn named(pid: u32) -> Option<(String, u32)> {
+    // A process that went between the listing and this read has no
+    // file here: it runs no more, so nothing of it is counted.
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // The name stands in brackets and may hold any letter, a bracket
     // too: it runs from the first opened to the last closed.
@@ -33,8 +35,6 @@ fn named(pid: u32) -> Option<(String, u32)> {
 
 /// The processes any of `parents` started that still run.
 pub fn children(parents: &[u32]) -> Vec<u32> {
-    // A process that went between the listing and its read is none of
-    // the parent's any more.
     (every().into_iter())
         .filter(|&pid| named(pid).is_some_and(|(_, parent)| parents.contains(&parent)))
         .collect()
