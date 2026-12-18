@@ -834,6 +834,20 @@ or a file that doesn't read, nothing is posted. The reader ends
 without a line where no node lists the kind, so no post is made on
 a guess of what the person said.
 
+The person may decline, or bid to be shown the review, while the
+program reads the host. So it asks their say twice: once to judge,
+and again as its last step before the record's line and the post,
+judging again by that answer. A socket answers what stands then.
+The two files are read again, and each line says when its reader
+asked the node: one read more than ten seconds from that step
+posts nothing and ends 9, and the act asked again has its readers
+read anew. Ten runs of the reader and the program on a real node
+and a real host, with no fence, took 2.1 to 2.5 seconds from the
+first read to the post. So in a fence that lays the files once,
+the longest between the read and the post is ten seconds, and a
+decline made inside them is not seen; where the files are laid
+again as they are read, it is.
+
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
 because nothing lets a post go is sent to the person's steward

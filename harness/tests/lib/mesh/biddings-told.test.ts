@@ -105,10 +105,8 @@ describe("the person's say as a fenced program reads it from the files laid", ()
 	const file = (line: string, replaceable = false, at = NOW) =>
 		`${JSON.stringify({ line, replaceable, at })}\n`;
 	/** What the files say, read at `now`. */
-	const readAt = (
-		{ env, read }: ReturnType<typeof laid>,
-		now: number = NOW,
-	) => toldReads(env, read, () => now)?.();
+	const readAt = ({ env, read }: ReturnType<typeof laid>, now: number = NOW) =>
+		toldReads(env, read, () => now)?.();
 	const of = (told: ReturnType<typeof readAt>) =>
 		told !== undefined && "reads" in told ? told.reads : undefined;
 
@@ -175,8 +173,13 @@ describe("the person's say as a fenced program reads it from the files laid", ()
 			}),
 			`${TOLD_ARRANGEMENTS} names /told/a, which holds no line its reader wrote`,
 		],
+		[
+			"a file is in no shape and the other was read too long before",
+			laid({ "/told/b": file(post, false, NOW - 60_000), "/told/a": "{}\n" }),
+			`${TOLD_ARRANGEMENTS} names /told/a, which holds no line its reader wrote`,
+		],
 	])("says why where %s", (_what, { env, read }, why) => {
-		expect(toldReads(env, read)?.()).toEqual({ why });
+		expect(toldReads(env, read, () => NOW)?.()).toEqual({ why });
 	});
 
 	it("reads the files again each time it is asked, so a decline laid between two reads is heard", async () => {

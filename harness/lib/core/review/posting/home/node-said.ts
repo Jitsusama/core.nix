@@ -14,6 +14,14 @@
  * be shown does; an arrangement that says post lets it go. Nothing is
  * read where no node lists their biddings: an arrangement might then
  * let a post go over a decline that was not heard.
+ *
+ * The program asks twice, the second time as its last step before
+ * its post (`at-home.ts`), so what they said while it read the host
+ * is heard. At a socket that is the node's answer then. From the two
+ * files a fenced act's row laid it is the files read again
+ * (lib/mesh/biddings-told.ts): one read more than ten seconds before
+ * posts nothing, and in a fence that lays them once a decline made
+ * inside those seconds is not seen.
  */
 
 import type {
@@ -21,6 +29,7 @@ import type {
 	Arrangement,
 	BiddingHeard,
 } from "../../../../mesh/biddings.ts";
+import type { ToldRead } from "../../../../mesh/biddings-told.ts";
 import { arrangedBy } from "../bidden.ts";
 import type { NodeSaid, PullSaid } from "./judge.ts";
 
@@ -39,6 +48,26 @@ export interface SaidOf {
 	/** Its repository, as `owner/name`. */
 	readonly repository: string;
 	readonly pull: PullSaid & { readonly account?: string };
+}
+
+/** What asking after the person's say came to, at one ask. */
+export type SayAsked =
+	| NodeSaid
+	/** What was to be read of it did not read: its reason, in a line. */
+	| { readonly says: "unread"; readonly why: string }
+	/** It was read too long before to post by: so, and a way on. */
+	| { readonly says: "old"; readonly why: string }
+	/** They said nothing that decides. */
+	| undefined;
+
+/**
+ * What `read`, one read of the two files a fenced act's row laid,
+ * means for a post on the pull `of` names.
+ */
+export async function laidSaid(read: ToldRead, of: SaidOf): Promise<SayAsked> {
+	if ("why" in read) return { says: "unread", why: read.why };
+	if ("old" in read) return { says: "old", why: read.old };
+	return nodeSaid(read.reads, of);
 }
 
 /**

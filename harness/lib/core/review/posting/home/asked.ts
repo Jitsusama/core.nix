@@ -94,6 +94,8 @@ export type HomePostRefusal =
 	| "again"
 	/** This road's approval of the pull stands. */
 	| "approved"
+	/** What that machine read of the person's say was too old to post by. */
+	| "old"
 	/** That machine was posting for others each time it was asked. */
 	| "busy"
 	/** The node began no post: home not reached, or no such act taken. */
@@ -186,6 +188,12 @@ function refused(page: string, ran: Ran, asks: number): HomePostRefused {
 		return new HomePostRefused(
 			"approved",
 			`The person's own machine posted nothing on ${page}: "${line}". ${none} An approval stays as it was given until the person is asked to review again, so leave it standing. Where the author must hear something of the new commits, set the verdict to comment and publish.`,
+		);
+	}
+	if (ran.code === ENDS.old) {
+		return new HomePostRefused(
+			"old",
+			`The person's own machine posted nothing on ${page}: "${line}". ${none} It reads what the person bid of a post before it reads the host, and posts by no read more than a few seconds old, since they may have declined since. Publish again: each ask has that machine read the person's say anew, and the draft is kept.`,
 		);
 	}
 	if (ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN)) {

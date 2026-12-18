@@ -24,7 +24,8 @@ says and writes it.
   from what the host says of the change and what that machine
   keeps, never from what the asker says of itself.
 - **`node-said.ts`**: what the person bid or arranged at that
-  machine's node, as it bears on such a post.
+  machine's node, as it bears on such a post, asked once to judge
+  and again as the post would leave.
 - **`at-home.ts`**: what the program the review's act runs
   (`scripts/pi-review-at-home.ts`) does: its words, its read of the
   change, the gates each body passes, the one review it posts and
