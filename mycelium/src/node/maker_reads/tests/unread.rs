@@ -66,8 +66,8 @@ pub(super) fn made_by_wren(dir: &Path) -> Shared<Memory> {
     skiff
 }
 
-/// Has the cell AAAAAA of `skiff` sense each of `units`.
-fn senses(skiff: &Shared<Memory>, units: &[&str]) {
+/// The cell at `address` as one that senses each of `units`.
+pub(super) fn cell(address: &str, units: &[&str]) -> Cell {
     let wanting: Vec<Value> = units
         .iter()
         .enumerate()
@@ -75,13 +75,17 @@ fn senses(skiff: &Shared<Memory>, units: &[&str]) {
         .collect();
     let asked = crate::sense::asked(&json!({"wanting": wanting}));
     assert_eq!(asked.taken.len(), units.len(), "each sense is sound");
-    let cell = Cell {
-        address: "AAAAAA".to_owned(),
+    Cell {
+        address: address.to_owned(),
         taken: asked.taken,
         ..Cell::default()
-    };
-    let now = jiff::Timestamp::now().as_millisecond();
-    let _ = (skiff.sensing).keep(BTreeMap::from([("aaaaaa".to_owned(), cell)]), now);
+    }
+}
+
+/// Has the cell AAAAAA of `skiff` sense each of `units`.
+fn senses(skiff: &Shared<Memory>, units: &[&str]) {
+    let cells = BTreeMap::from([("aaaaaa".to_owned(), cell("AAAAAA", units))]);
+    let _ = (skiff.sensing).keep(cells, jiff::Timestamp::now().as_millisecond());
 }
 
 /// A line of what the change `unit` holds.

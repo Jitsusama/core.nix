@@ -12,7 +12,7 @@
 //! here has a looser cell's ask answered and reads what a stricter
 //! cell's record tells.
 
-use super::unread::{line, made_by_wren};
+use super::unread::{cell, line, made_by_wren};
 use super::*;
 use crate::declared::Kind;
 use crate::node::asker::Proof;
@@ -35,20 +35,11 @@ const PACED: Duration = Duration::from_secs(5 * 60);
 /// fence.
 fn sense(skiff: &Shared<Memory>, cells: &[(&str, Kind, &[&str])]) {
     let held = |(address, fence, units): &(&str, Kind, &[&str])| {
-        let wanting: Vec<Value> = units
-            .iter()
-            .enumerate()
-            .map(|(at, unit)| json!({"id": format!("sense@{at}"), "kind": "sense", "said": unit}))
-            .collect();
-        let asked = crate::sense::asked(&json!({"wanting": wanting}));
-        assert_eq!(asked.taken.len(), units.len(), "each sense is sound");
-        let cell = Cell {
-            address: (*address).to_owned(),
-            taken: asked.taken,
+        let held = Cell {
             fence: *fence,
-            ..Cell::default()
+            ..cell(address, units)
         };
-        (address.to_ascii_lowercase(), cell)
+        (address.to_ascii_lowercase(), held)
     };
     let now = jiff::Timestamp::now().as_millisecond();
     let _ = skiff.sensing.keep(cells.iter().map(held).collect(), now);
@@ -198,6 +189,31 @@ async fn a_stricter_cell_is_told_of_a_unit_only_once_its_maker_answers_at_its_fe
     }
 }
 
+/// Whether BBBBBB is told of the change once AAAAAA is: `skiff` holds
+/// `cells`, asks wren of each of `units` at its fence, and wren
+/// answers with the change's line, shutting each of `shut`.
+async fn the_other_is_told(
+    cells: &[(&str, Kind, &[&str])],
+    units: &[(&str, Kind)],
+    shut: &[&str],
+) -> bool {
+    let dir = tempfile::tempdir().expect("a folder");
+    let Carried {
+        skiff,
+        mut hears,
+        mut answering,
+        carrying: _carrying,
+    } = carrying_wren(dir.path()).await;
+    sense(&skiff, cells);
+    let task = asking(&skiff, units);
+    let (ask, _) = asked(&mut hears).await;
+    answer(&mut answering, ask, &[line(CHANGE)], shut).await;
+    told_of(&skiff, "AAAAAA", CHANGE).await;
+    let told = is_told(&skiff, "BBBBBB", CHANGE);
+    task.abort();
+    told
+}
+
 // An ask stands as it was made until the node makes it again, so its
 // answer may come once a stricter cell senses its unit. Whatever
 // fence the line was asked for, only a cell held no stricter is told
@@ -210,29 +226,16 @@ async fn a_line_its_maker_was_asked_for_a_looser_cell_is_told_to_no_stricter_cel
         .iter()
         .flat_map(|one| fences.map(|other| (*one, other)))
     {
-        let dir = tempfile::tempdir().expect("a folder");
-        let Carried {
-            skiff,
-            mut hears,
-            mut answering,
-            carrying: _carrying,
-        } = carrying_wren(dir.path()).await;
         let cells: [(&str, Kind, &[&str]); 2] = [
             ("AAAAAA", asked_for, &[CHANGE]),
             ("BBBBBB", held, &[CHANGE]),
         ];
-        sense(&skiff, &cells);
-        let task = asking(&skiff, &[(CHANGE, asked_for)]);
-        let (ask, _) = asked(&mut hears).await;
-        answer(&mut answering, ask, &[line(CHANGE)], &[]).await;
-        told_of(&skiff, "AAAAAA", CHANGE).await;
         assert_eq!(
-            is_told(&skiff, "BBBBBB", CHANGE),
+            the_other_is_told(&cells, &[(CHANGE, asked_for)], &[]).await,
             held <= asked_for,
             "a cell that runs {held} is told a line wren was asked for a cell that runs \
              {asked_for} only where it is held no stricter"
         );
-        task.abort();
     }
 }
 
@@ -245,30 +248,18 @@ async fn a_line_its_maker_was_asked_for_a_looser_cell_is_told_to_no_stricter_cel
 #[tokio::test]
 async fn a_change_asked_for_a_looser_cell_tells_a_stricter_ones_repository_only_where_open() {
     for shut in [true, false] {
-        let dir = tempfile::tempdir().expect("a folder");
-        let Carried {
-            skiff,
-            mut hears,
-            mut answering,
-            carrying: _carrying,
-        } = carrying_wren(dir.path()).await;
         let cells: [(&str, Kind, &[&str]); 2] = [
             ("AAAAAA", Kind::None, &[CHANGE]),
             ("BBBBBB", Kind::Strict, &[REPOSITORY]),
         ];
-        sense(&skiff, &cells);
-        let task = asking(&skiff, &[(REPOSITORY, Kind::Strict), (CHANGE, Kind::None)]);
-        let (ask, _) = asked(&mut hears).await;
+        let units = [(REPOSITORY, Kind::Strict), (CHANGE, Kind::None)];
         let shuts: &[&str] = if shut { &[REPOSITORY] } else { &[] };
-        answer(&mut answering, ask, &[line(CHANGE)], shuts).await;
-        told_of(&skiff, "AAAAAA", CHANGE).await;
         assert_eq!(
-            is_told(&skiff, "BBBBBB", CHANGE),
+            the_other_is_told(&cells, &units, shuts).await,
             !shut,
             "a strict cell that senses the repository is told of the change only where wren \
              answers the repository at its fence (wren shuts it: {shut})"
         );
-        task.abort();
     }
 }
 
