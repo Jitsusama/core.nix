@@ -7912,6 +7912,233 @@ onLinux {
       "Of what a machine says of sensing how its runs ended: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
+  # A module outside this one says a source to the node and names what
+  # reads it, and gets the changes reader's rounds of that source with
+  # no file of this module: while the machine opens a unit of it, on
+  # Linux, for the nodes of the realms the source names or of every
+  # realm. A source nothing opens has no reader, so naming one changes
+  # no machine's units until a cell may sense it. What would leave a
+  # cell's sense taken and told nothing is said at the switch: a first
+  # part opened that no program reads is warned of, and a source no
+  # table says, one a reader of core's own reads, a first part no unit
+  # can hold and a realm the machine has no node in are refused. Such a
+  # module is also told whether the machine's nodes read a level said
+  # as `name`, so it says a shape holding one only where they do.
+  mycelium-reads-a-source-a-module-says =
+    let
+      grammar.senses.sources.builds = {
+        units = [
+          [
+            [
+              "harbour"
+              "quay"
+            ]
+            "name"
+            "id"
+          ]
+        ];
+        fields = {
+          number = "count";
+          state = [
+            "running"
+            "passed"
+          ];
+        };
+      };
+      reader = {
+        reads = "the builds a build service ran";
+        readsShort = "the builds";
+        hosts.harbour = {
+          programs = [ "/bin/harbour-builds" ];
+          credential = "harbour-token";
+        };
+      };
+      # A machine saying the source and naming the reader, with what
+      # else it says of mycelium, opening the units given.
+      machine =
+        others: settings: opened:
+        linux (
+          both
+          // others
+          // {
+            readers.sources.builds = reader // settings;
+            senses = grammar.senses // {
+              unfenced = opened;
+            };
+          }
+        );
+      named = machine { };
+      # The sound machine whole, for its own pkgs, and its account.
+      sound = bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.mycelium = both // {
+            readers.sources.builds = reader;
+            senses = grammar.senses // {
+              unfenced = [ "builds/harbour" ];
+            };
+          };
+        }
+      ];
+      reading = account sound;
+      narrowed = named {
+        realms = [ "other" ];
+        every = 300;
+      } [ "builds/harbour/ship" ];
+      unopened = named { } [ ];
+      strayed = named { } [
+        "builds/harbour"
+        "builds/quay/ship"
+      ];
+      onMac = mac (
+        both
+        // {
+          readers.sources.builds = reader;
+          senses = grammar.senses // {
+            unfenced = [ "builds/harbour" ];
+          };
+        }
+      );
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-builds
+        || home.systemd.user.services ? sense-reader-builds-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-builds;
+      warned = home: lib.filter (lib.hasInfix "which no program reads") home.warnings;
+      # The messages of what a machine naming the reader so is refused
+      # for.
+      refused =
+        settings: said:
+        map (check: check.message) (
+          lib.filter (check: !check.assertion)
+            (linux (
+              both
+              // said
+              // {
+                readers.sources = settings;
+              }
+            )).assertions
+        );
+      refusedFor =
+        words: settings: said:
+        map (lib.hasInfix words) (refused settings said) == [ true ];
+      typeRefuses =
+        settings:
+        let
+          read = (named settings [ ]).jitsusama.mycelium.readers.sources;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      round = home: home.systemd.user.services.sense-reader-builds;
+      started = home: lib.splitString " " (toString (round home).Service.ExecStart);
+      after =
+        home: flag:
+        lib.elemAt (started home) (lib.lists.findFirstIndex (word: word == flag) null (started home) + 1);
+      realmsOf =
+        home:
+        map (at: lib.elemAt (started home) (at + 1)) (
+          lib.filter (at: lib.elemAt (started home) at == "--realm") (
+            lib.range 0 (lib.length (started home) - 2)
+          )
+        );
+      # The file the sound machine's reader is to be told, made as the
+      # module makes its own and held to it by its path: reading the
+      # file would build it inside the evaluation.
+      told = sound.pkgs.writeText "sense-reader-builds.json" (
+        builtins.toJSON {
+          hosts.harbour = {
+            programs = [ "/bin/harbour-builds" ];
+            credential = "harbour-token";
+            every = 60;
+          };
+        }
+      );
+      held = {
+        "a machine opening a unit of a source a module reads has no reader of it with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader builds --hosts /nix/store/" (
+            toString (round reading).Service.ExecStart
+          )
+          && (round reading).Service.StateDirectory == "sense-reader/builds"
+          && reading.systemd.user.services ? sense-reader-builds-stands
+          && lib.elem "timers.target" reading.systemd.user.timers.sense-reader-builds.Install.WantedBy;
+        "its reader isn't told the programs, credential and pace the module names for each first part" =
+          after reading "--hosts" == "${told}"
+          && lib.any (lib.hasPrefix "harbour-token") (
+            lib.toList ((round reading).Service.LoadCredential or [ ])
+          );
+        "its reader doesn't ask the node of every realm the machine has, a round a minute after the last" =
+          lib.sort lib.lessThan (realmsOf reading) == [
+            "home"
+            "other"
+          ]
+          && after reading "--every" == "60"
+          && reading.systemd.user.timers.sense-reader-builds.Timer.OnUnitInactiveSec == "60s";
+        "one naming a realm and a pace isn't read for that realm's node alone, at that pace" =
+          realmsOf narrowed == [ "other" ]
+          && after narrowed "--every" == "300"
+          && narrowed.systemd.user.timers.sense-reader-builds.Timer.OnUnitInactiveSec == "300s";
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) reading.assertions && warned reading == [ ];
+        "one opening no unit of the source, or a Mac, has a reader" =
+          !hasReader unopened
+          && !hasReader bothOn
+          && !(onMac.launchd.agents ? sense-reader-builds)
+          && warned unopened == [ ];
+        "one opening a first part no program reads isn't warned of exactly that part" =
+          hasReader strayed
+          && map (lib.hasInfix "opens builds of quay to this machine's cells") (warned strayed) == [ true ];
+        "a source no table says isn't refused" = refusedFor "names a source no table says: builds." {
+          builds = reader;
+        } { };
+        "a source a reader of core's own reads isn't refused" =
+          refusedFor "names a source a reader of core's own reads: changes."
+            {
+              changes = reader;
+            }
+            { };
+        "a first part no unit can hold isn't refused" =
+          refusedFor "names a first part no unit can hold: builds/Harbour."
+            {
+              builds = {
+                inherit (reader) reads;
+                hosts.Harbour = { };
+              };
+            }
+            grammar;
+        "a realm the machine has no node in isn't refused" =
+          refusedFor "names a realm this machine has no node in: elsewhere."
+            {
+              builds = reader // {
+                realms = [
+                  "home"
+                  "elsewhere"
+                ];
+              };
+            }
+            grammar;
+        "a pace under a minute, or a program by no absolute path, isn't refused" =
+          typeRefuses { every = 59; }
+          && !typeRefuses { every = 60; }
+          && typeRefuses { hosts.harbour.programs = [ "bin/harbour-builds" ]; };
+        "a machine doesn't say whether its nodes read a level said as a name" =
+          reading.jitsusama.mycelium.readers.readsNames
+          &&
+            lib.all
+              (name: !(machine { nodeFrom = standIn name; } { } [ ]).jitsusama.mycelium.readers.readsNames)
+              [
+                "without"
+                "reads-no-name"
+              ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-reads-a-source-a-module-says"
+      "Of a source a module says and names a reader for: ${lib.concatStringsSep "; " wrong}. A sound machine is refused for: ${
+        builtins.toJSON (
+          map (check: check.message) (lib.filter (check: !check.assertion) reading.assertions)
+        )
+      }; warned: ${builtins.toJSON (warned reading)}."
+      (wrong == [ ]);
+
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
   # machine names none, so it is never asked there; there both words are
