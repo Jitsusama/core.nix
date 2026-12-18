@@ -196,8 +196,10 @@ def burst(
     longest: float,
 ) -> None:
     """Picture a move as fast as niri writes, until `done` and two more, or its time is up."""
+    note(f"SWITCH {scene} begins at {time.monotonic() * 1000:.0f}")
     if BURSTS and scene.split("-")[0] not in BURSTS.split("+"):
-        waited(heard, done, longest, f"{scene}, unpictured, is at its rest")
+        reached = waited(heard, done, longest, f"{scene}, unpictured, is at its rest")
+        note(f"SWITCH {scene} ends at {time.monotonic() * 1000:.0f} reached={reached}")
         return
     start = time.monotonic()
     count, after_done = 0, 0
@@ -216,6 +218,7 @@ def burst(
             if after_done > 2:
                 break
     reached = "to its rest" if after_done else "NOT TO ITS REST"
+    note(f"SWITCH {scene} ends at {time.monotonic() * 1000:.0f} reached={bool(after_done)}")
     note(f"burst {scene}: {count} pictures in {time.monotonic() - start:.1f} s, {reached}")
 
 
@@ -900,6 +903,9 @@ def test_a_plain_move_on_his_halves(shell: Shell) -> None:
         heard = Heard(shell)
         shell.as_account(f"niri msg output winit scale {SCALE}")
         time.sleep(3)
+        for leftover in shell.windows():
+            shell.close(leftover)
+        time.sleep(2)
         left = shell.opened("the left half")
         right = shell.opened("the right half")
         say_letters(shell, 1)

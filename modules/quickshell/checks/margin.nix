@@ -508,6 +508,48 @@
       "PICTURED_ONLY=plain move"
     ];
   };
+  # SCRATCH too: the stack on his halves and her window's ride, four times slower.
+  the-puppy-stack-pictured-slowly-on-niri = launcherOnNiri {
+    name = "the-puppy-stack-pictured-slowly-on-niri";
+    tests = ../tests/puppy-pictured-on-niri-test.py;
+    size = "2880x1800";
+    slowdown = "4";
+    inputs = [ pkgs.imagemagick ];
+    shell.cat = {
+      dozes = 3600;
+      pace = 1.0e-2;
+    };
+    shell.notices.reach = "count";
+    given = [
+      "QT_QUICK_BACKEND=rhi"
+      "QSG_RHI_BACKEND=opengl"
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      "PICTURED_SLOWDOWN=4"
+      "PICTURED_ONLY=lone stack+stack on his halves+her window rides"
+      "PICTURED_BURSTS=t1+t2+r1+r2"
+    ];
+  };
+  # SCRATCH too: every scene at the theme's pace with no picture taken, so the shell's
+  # thread is timed across each switch with nothing else at work (the ledge's probe).
+  the-puppy-timed-on-niri = launcherOnNiri {
+    name = "the-puppy-timed-on-niri";
+    tests = ../tests/puppy-pictured-on-niri-test.py;
+    size = "2880x1800";
+    inputs = [ pkgs.imagemagick ];
+    shell.cat = {
+      dozes = 3600;
+      pace = 1.0e-2;
+    };
+    shell.notices.reach = "count";
+    given = [
+      "QT_QUICK_BACKEND=rhi"
+      "QSG_RHI_BACKEND=opengl"
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      "PICTURED_SLOWDOWN=1"
+      "PICTURED_ONLY=lone stack+stack on his halves+her window rides+plain move"
+      "PICTURED_BURSTS=none"
+    ];
+  };
   # SCRATCH too: his one bound in to a lone half column and out, thirty-two
   # times slower, so niri's screenshots, one in 0.46 s, catch every drawing.
   the-puppy-bound-pictured-on-niri = launcherOnNiri {

@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import KeyTimes
+import Heap
+import "MarginCatProbe.js" as Probe
 import "MarginCat.js" as MarginCat
 import "MarginCatCarried.js" as Carried
 import "MarginCatChases.js" as Chases
@@ -2179,6 +2181,14 @@ PanelWindow {
     FrameAnimation {
         id: walker
         onTriggered: {
+            const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+            try {
+                walker.stepped();
+            } finally {
+                Probe.add("cat walk frame", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
+            }
+        }
+        function stepped(): void {
             const t = walker.elapsedTime * 1000;
             const kind = window.going.kind;
             const now = kind === undefined ? Paths.frame(window.going, t)
@@ -2211,6 +2221,14 @@ PanelWindow {
     FrameAnimation {
         id: mover
         onTriggered: {
+            const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+            try {
+                mover.stepped();
+            } finally {
+                Probe.add("cat move frame", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
+            }
+        }
+        function stepped(): void {
             const t = mover.elapsedTime * 1000;
             window.rodeTo(t);
             const now = Paths.frame(window.moving, t);

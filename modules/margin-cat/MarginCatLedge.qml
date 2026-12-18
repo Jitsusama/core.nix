@@ -30,6 +30,9 @@
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
+import KeyTimes
+import Heap
+import "MarginCatProbe.js" as Probe
 import "MarginCat.js" as MarginCat
 import "MarginCatComes.js" as Comes
 import "MarginCatFollows.js" as Follows
@@ -504,6 +507,14 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
+        const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+        try {
+            settled(read);
+        } finally {
+            Probe.add("ledge settle", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
+        }
+    }
+    function settled(read: var): void {
         if (rode.on || (!read && rides(true)))
             return;
         const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
@@ -733,6 +744,11 @@ Item {
         // that hears Joel's keys a frame: cut short, it's made on next frame (`slice`).
         const sliced = Rests.slices(plans, wants, fresh ? { enters, fresh } : quits, Date.now());
         let plan = null;
+        const [p0, q0] = [KeyTimes.now(), Heap.standing().madeInAll];
+        const planned = late => console.warn("PLAN " + JSON.stringify({
+            at: Math.round(p0), ms: Math.round((KeyTimes.now() - p0) * 10) / 10,
+            mb: Math.round((Heap.standing().madeInAll - q0) * 1000) / 1000, late,
+            cuts: sliced.cuts, steps: plan?.steps.length ?? -1, wants: wants.slice(0, 200) }));
         try {
             plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(), row
                 ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
@@ -740,10 +756,12 @@ Item {
         } catch (late) {
             if (late !== Rests.LATER)
                 throw late;
+            planned(true);
             plans = sliced;
             slice.restart();
             return;
         }
+        planned(false);
         plans = null;
         cutShort += sliced.cuts;
         wantedFor = wants;
@@ -823,9 +841,51 @@ Item {
     }
     // Borne with her it goes in this very turn, never a frame behind.
     onDoingChanged: {
+        const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
         slides();
         if (rode.on || !rides(false))
             later();
+        Probe.add("ledge doing", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
+    }
+    // SCRATCH, never merged: the thread's held turns of 8 ms or more, what the heap made
+    // and the collector spent, and each named piece's sum, said twice a second.
+    Timer {
+        id: probe
+
+        property real from: KeyTimes.now()
+        property real made: Heap.standing().madeInAll
+        property real spent: Heap.collected()
+        property real ran: KeyTimes.ran()
+
+        interval: 500
+        repeat: true
+        running: true
+        onTriggered: {
+            const now = KeyTimes.now();
+            const turns = KeyTimes.heldTurns(from, now);
+            const held = [];
+            let busy = 0;
+            for (let at = 0; at < turns.length; at += 1) {
+                const [began, ended] = [turns[at][0], turns[at][1]];
+                if (ended <= from || ended >= now)
+                    continue;
+                busy += ended - began;
+                if (ended - began >= 8)
+                    held.push([Math.round(began), Math.round((ended - began) * 10) / 10]);
+            }
+            const [makes, spends, runs] = [Heap.standing().madeInAll, Heap.collected(),
+                KeyTimes.ran()];
+            console.warn("THREAD " + JSON.stringify({ at: Math.round(now), held,
+                turns: turns.length, busy: Math.round(busy),
+                made: Math.round((makes - made) * 1000) / 1000,
+                collected: Math.round((spends - spent) * 10) / 10,
+                ran: Math.round((runs - ran) * 10) / 10, beat: ledge.beat,
+                walks: !!ledge.doing?.walk, sums: Probe.take() }));
+            probe.from = now;
+            probe.made = makes;
+            probe.spent = spends;
+            probe.ran = runs;
+        }
     }
     onLiesChanged: later()
     onCardedChanged: {
@@ -846,6 +906,14 @@ Item {
         id: clock
 
         onTriggered: {
+            const [t0, m0] = [KeyTimes.now(), Heap.standing().madeInAll];
+            try {
+                framed();
+            } finally {
+                Probe.add("ledge frame", KeyTimes.now() - t0, Heap.standing().madeInAll - m0);
+            }
+        }
+        function framed(): void {
             // Read half a frame in, so a frame that comes a hair early
             // or late shows the drawing it falls in: read on the frame's
             // edge, which is each drawing's edge too, a hold of four
