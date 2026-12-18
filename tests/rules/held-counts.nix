@@ -603,6 +603,15 @@
 # the crate's cases. By the figure's reviewer VM tests' lines are held
 # 255 higher, at 51947, the one file of that test and no more, so the
 # room main had stays what it was.
+# Start Again, Return on a failed start's row in For You, was pressed
+# by no test, and a start whose shell and agents daemon both went before
+# any answer had no end. Each is shown only where a real shell is
+# started again under systemd beside a real agents daemon, its socket
+# and a node that has fallen silent, which is a desktop in a machine:
+# by the figure's reviewer VM tests' lines are held 99 higher, at 52046,
+# what jitsusama/start-again-is-pressed adds to the one file
+# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
+# more, so the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -619,7 +628,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 51947;
+    vm-test-lines = 52046;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
