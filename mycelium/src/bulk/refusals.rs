@@ -95,9 +95,9 @@ pub fn no_done_file(here: &str, from: &str, file: &str) -> String {
 }
 
 /// The most of the file of a pass's part a refusal says: a session's
-/// id of 36 letters with `.ahead.`, two numbers of three digits and
-/// `.tar`.
-const FILE_AHEAD: usize = 54;
+/// id of 36 letters with `.ahead.`, two numbers of two digits and
+/// `.tar`, which keeps the sentence under its bound.
+const FILE_AHEAD: usize = 52;
 
 /// What `here` says of a part of a pass ahead that no ahead file it
 /// holds from `from` names so, at that pass: the same whatever is
