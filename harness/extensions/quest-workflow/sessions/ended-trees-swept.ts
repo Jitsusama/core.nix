@@ -38,6 +38,23 @@
  * goes unread, the pass takes nothing, sealed hyphae's trees too,
  * since a sealing may have been undone where this machine can't see.
  *
+ * The node is asked how sessions stand, by the reader the system's own
+ * profile holds (`lanes-node.ts`). The pass runs in the sweep's unit,
+ * outside every session's hold, and a worker socket lists its sessions
+ * only to a process in one: asked for that list, a cloud machine's
+ * node refused «this process runs in no hold here» at every pass, so
+ * the pass took none there for good. How a session stands is the one
+ * thing a worker socket says to a process in no hold. The ask is never
+ * of none, so a node that says nothing is told from one with nothing
+ * to say, and its word is held to the tree sweep's check of how it was
+ * asked, which the runner hands in: without it the pass takes nothing.
+ *
+ * A presence file that holds no presence a reader here reads, torn or
+ * written by a build this one can't read, may be a cell's that extends
+ * one of these hyphae. The node is asked of the session each is named
+ * for, and unless it says it watched that session leave, every tree
+ * stays that pass, the file named.
+ *
  * It lists before it takes. Asked only to list, it says each tree, its
  * hypha, why the hypha is nobody's, its size and what a pass would do,
  * and changes nothing. Otherwise a tree it would release is written
@@ -46,26 +63,41 @@
  * LISTED_FIRST_MS}), judged afresh then. Takes are paced by what the
  * sweeper hands in, stop for what stands the sweep down, and each is
  * written to the sweep's log as it is asked and as it ends, and to the
- * hypha's Journey once the tree has gone.
+ * hypha's Journey once the tree has gone. A provider told a tree's
+ * work has ended may keep what the tree held uncommitted aside and
+ * says where; the Journey's line of the take, and the log's, carry
+ * what it said, so a tree that went holding work has one line saying
+ * that it went and where the work is.
+ *
+ * A machine is held to listing by a file in the work state folder
+ * ({@link HELD_FILE}): while it stands, a pass that would take lists
+ * as one asked only to list does, counting as an hourly pass counts,
+ * and writes nothing, so no tree's day begins. Its first line is said
+ * with the hold, for who laid it and why. Removing it lifts the hold;
+ * where it can't be told whether it stands, the machine is held.
  *
  * Known wrong: a cell on a machine this one's node has never linked,
  * or relayed past another link under an address that isn't its
- * hypha's, is seen by neither reading; a presence file that won't
- * parse reads as no cell; a machine that was off past a tree's day
+ * hypha's, is seen by neither reading; a presence file left torn for
+ * a session its node never watched leave keeps every tree until the
+ * file is gone; a session's own command can remove the file that holds
+ * a machine to listing, as it can write the list of what was first
+ * listed when; a machine that was off past a tree's day
  * releases it at its first pass back; a provider's release that never
  * answers holds the run to its unit's own bound; and a tree whose
  * provider this sweeper loads no module for stays for good, said at
  * every pass.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { getTreeProvider } from "../../../lib/core/tree/index.ts";
 import {
 	type Measured,
 	measured,
 	megabytes,
 } from "../../../lib/core/work/set-aside/folders.ts";
+import { oneLine } from "../../../lib/core/work/stranded.ts";
 import { SWEEP_NUMBERS } from "../../../lib/core/work/sweep-numbers.ts";
 import {
 	everyRealmsDir,
@@ -80,12 +112,14 @@ import { appendJourneyByPath } from "../../../lib/internal/quest/documents/appen
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
 import { writeWhole } from "../../../lib/internal/write-whole.ts";
-import { sessionsAt } from "../../../lib/mesh/node.ts";
-import { createPresences } from "../../../lib/mesh/presence.ts";
+import {
+	createPresences,
+	presenceFileName,
+} from "../../../lib/mesh/presence.ts";
 import type { QuestTree } from "../../../lib/quest/index.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { createQuestState, type QuestState } from "../state.ts";
-import { socketsHere } from "./lanes-node.ts";
+import { isSessionId, type NodeSight, nodeSays } from "./lanes-node.ts";
 import { hyphaeLastLiving, type LivingSight } from "./living-hyphae.ts";
 import { releaseTreesAtEnd } from "./trees-at-end.ts";
 
@@ -98,12 +132,33 @@ export const LISTED_FIRST_MS = 24 * 60 * 60 * 1000;
 /** The file, in the work state folder, of the trees listed and when each first was. */
 const LISTED_FILE = "hypha-trees-listed.json";
 
+/**
+ * The file, in the work state folder, that holds this machine's passes
+ * to listing for as long as it stands.
+ */
+const HELD_FILE = "hypha-trees-list-only";
+
+/** The most of that file read for the line it says. */
+const HELD_SAYS_BYTES = 4096;
+
+/** The most of its first line a pass says. */
+const HELD_SAYS_CHARS = 200;
+
+/**
+ * An id no session bears, asked of beside the rest: the node's reader
+ * is asked of one id at least, so a node that answers of this one is a
+ * node that answers.
+ */
+const NO_SESSION = "00000000-0000-0000-0000-000000000000";
+
 /** What the pass reads of the machine; each left out is the machine's own. */
 export interface EndedTreesSight extends LivingSight {
-	/** This machine's nodes' answer, or nothing where one didn't answer. */
-	readonly node?: () => Promise<unknown>;
+	/** How this machine's nodes are asked how sessions stand. */
+	readonly node?: Pick<NodeSight, "reader" | "workers" | "exec">;
 	/** The cells present on this machine's mesh, from every machine its node brings. */
 	readonly presences?: () => readonly Present[];
+	/** The presence files there that hold no presence a reader here reads. */
+	readonly unread?: () => readonly string[];
 	/** A state over the hyphae under `questsRoot`, loaded with none. */
 	readonly state?: (questsRoot: string) => QuestState;
 	/** What the folder at `path` holds, walking `most` entries at most. */
@@ -126,6 +181,14 @@ export interface EndedTreesAsking {
 	readonly standsDownFor?: () => Promise<string | undefined>;
 	/** Where the list of trees first listed is kept; the work state folder by default. */
 	readonly listedAt?: string;
+	/** The file that holds this machine to listing while it stands; in the work state folder by default. */
+	readonly heldAt?: string;
+	/**
+	 * Why the node's word, asked as it was, lets nothing go, or nothing
+	 * where it may: the tree sweep's own check. Left out, the pass
+	 * takes nothing.
+	 */
+	readonly frees?: NodeSight["frees"];
 	readonly env?: NodeJS.ProcessEnv;
 	readonly sight?: EndedTreesSight;
 }
@@ -137,12 +200,20 @@ interface Present {
 	readonly addresses?: readonly string[];
 }
 
+/** What this machine's mesh shows of who is present. */
+interface Shown {
+	readonly present: readonly Present[];
+	/** Each presence file that holds no presence a reader here reads. */
+	readonly unread: readonly string[];
+}
+
 /**
  * Every cell present on this machine's mesh, in every realm it keeps
- * one for. Throws where a realm may go unnamed or a folder of
- * presences can't be listed, which would read as nobody present.
+ * one for, and each presence file there that reads as none. Throws
+ * where a realm may go unnamed or a folder of presences can't be
+ * listed, which would read as nobody present.
  */
-function cellsPresent(): Present[] {
+function meshShown(): Shown {
 	const unlisted = whyRealmsUnlisted("state");
 	if (unlisted !== undefined) throw new Error(unlisted);
 	const folders = new Set(
@@ -151,13 +222,28 @@ function cellsPresent(): Present[] {
 			...everyRealmsDir("state", "mesh-workflow"),
 		].map((dir) => join(dir, "presence")),
 	);
-	return [...folders].flatMap((folder) => {
+	const present: Present[] = [];
+	const unread: string[] = [];
+	for (const folder of folders) {
 		// A realm no session has stood in yet keeps no such folder.
-		if (!existsSync(folder)) return [];
-		readdirSync(folder);
-		return createPresences(folder).all();
-	});
+		if (!existsSync(folder)) continue;
+		// Listed before they are read: a file laid between the two is
+		// read, and one listed that then reads as none is asked after.
+		const listed = readdirSync(folder).filter((name) => name.endsWith(".json"));
+		const read = createPresences(folder).all();
+		present.push(...read);
+		const whole = new Set(read.map((one) => presenceFileName(one.session)));
+		for (const name of listed) {
+			const file = join(folder, name);
+			// One taken away since it was listed is a presence let go.
+			if (!whole.has(name) && existsSync(file)) unread.push(file);
+		}
+	}
+	return { present, unread };
 }
+
+/** The session a presence file is named for, which may be no session's id. */
+const sessionNamed = (file: string): string => basename(file, ".json");
 
 /** The address a hypha's cell stands at: its id's last part. */
 const addressOf = (id: string): string =>
@@ -188,14 +274,59 @@ function cutHere(entry: QuestEntry): QuestTree[] {
 	);
 }
 
-/** Whether every node this machine runs answers at the socket a session of it asks. */
-async function nodesAnswer(env: NodeJS.ProcessEnv): Promise<unknown> {
-	const sockets = socketsHere({ env });
-	if (sockets.length === 0) return undefined;
-	for (const socket of sockets) {
-		if ((await sessionsAt(socket)) === undefined) return undefined;
+/**
+ * Why trees stay for the presence files in `unseen`, which read as
+ * none while no node says their sessions ended, and what lifts it.
+ */
+function keptForUnseen(unseen: readonly string[]): {
+	none: string;
+	once: string;
+} {
+	const more = unseen.length - 1;
+	const others =
+		more > 0 ? `, and ${more} more ${more === 1 ? "reads" : "read"} so` : "";
+	return {
+		none: `the presence file ${unseen[0]} holds no presence a reader here reads and its node doesn't say its session ended${others}, so a cell that extends a hypha may stand unseen`,
+		once:
+			more > 0
+				? "those files read, or their sessions are known ended,"
+				: "that file reads, or its session is known ended,",
+	};
+}
+
+/**
+ * Why this machine's passes only list, said with what lifts it, or
+ * nothing where the file at `file` doesn't stand. A file that can't be
+ * told to stand or not holds the machine.
+ */
+function heldToListing(
+	file: string,
+): { why: string; once: string } | undefined {
+	let text: string;
+	try {
+		const held = lstatSync(file);
+		text =
+			held.isFile() && held.size <= HELD_SAYS_BYTES
+				? readFileSync(file, "utf8")
+				: "";
+	} catch (error) {
+		const missing =
+			error instanceof Error && "code" in error && error.code === "ENOENT";
+		if (missing) return undefined;
+		const why = error instanceof Error ? error.message : String(error);
+		return {
+			why: `since whether ${file} stands couldn't be read (${oneLine(why)})`,
+			once: "it can be read, and no such file stands,",
+		};
 	}
-	return sockets;
+	const [first = ""] = text.split("\n");
+	const says = [...oneLine(first).replace(/\.+$/, "")]
+		.slice(0, HELD_SAYS_CHARS)
+		.join("");
+	return {
+		why: `while ${file} stands${says === "" ? "" : `, which says: ${says}`}`,
+		once: "that file is removed",
+	};
 }
 
 /** Why the hypha is nobody's, as a line says it. */
@@ -262,6 +393,7 @@ function keepListed(
 async function endedHyphae({
 	questsRoot,
 	env = process.env,
+	frees,
 	sight = {},
 }: EndedTreesAsking): Promise<Ended[] | { none: string; once: string }> {
 	const mended = "that is mended";
@@ -276,20 +408,22 @@ async function endedHyphae({
 		(entry) => cutHere(entry).length > 0,
 	);
 	if ("unread" in living) return { none: living.unread, once: mended };
-	if ((await (sight.node ?? (() => nodesAnswer(env)))()) === undefined) {
-		return {
-			none: "its node didn't answer, and it alone says which cells live on other machines",
-			once: "the node answers",
-		};
-	}
 	let extended: Set<string>;
+	let unread: readonly string[];
 	try {
+		// One look at the folders for both, where both are the machine's.
+		let shown: Shown | undefined;
+		const mesh = (): Shown => {
+			shown ??= meshShown();
+			return shown;
+		};
 		extended = new Set(
-			(sight.presences ?? cellsPresent)().flatMap((one) => [
+			(sight.presences ?? (() => mesh().present))().flatMap((one) => [
 				...(one.quest === undefined ? [] : [one.quest]),
 				...(one.addresses ?? []).map((address) => address.toUpperCase()),
 			]),
 		);
+		unread = (sight.unread ?? (() => mesh().unread))();
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return {
@@ -297,6 +431,23 @@ async function endedHyphae({
 			once: mended,
 		};
 	}
+	// A file named for no session's id is asked of no node, and so is
+	// never known ended.
+	const asked = new Set(unread.map(sessionNamed).filter(isSessionId));
+	const stands = await nodeSays({ env, frees, ...sight.node }, [
+		NO_SESSION,
+		...asked,
+	]);
+	if (typeof stands === "string") {
+		return {
+			none: `its node gave no word of how sessions stand, and it alone says which cells live on other machines: ${stands}`,
+			once: "the node answers",
+		};
+	}
+	const mayStand = unread.filter(
+		(file) => stands.get(sessionNamed(file)) !== "ended",
+	);
+	if (mayStand.length > 0) return keptForUnseen(mayStand);
 	const last = new Map(living.hyphae.map((one) => [one.id, one.last]));
 	const ended: Ended[] = [];
 	walks.forEach(({ index }, at) => {
@@ -320,7 +471,16 @@ async function endedHyphae({
  * unless asked only to list, release those listed a day before.
  */
 export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
-	const { tell, log = () => undefined, listOnly, sight = {} } = asking;
+	const { tell, log = () => undefined, sight = {} } = asking;
+	const held = asking.listOnly
+		? undefined
+		: heldToListing(asking.heldAt ?? join(stateDir("work"), HELD_FILE));
+	if (held !== undefined) {
+		tell(
+			`hypha trees: this machine's pass only lists, writing no list and releasing nothing, ${held.why}; a pass once ${held.once} lists for a day and then releases.`,
+		);
+	}
+	const listOnly = asking.listOnly || held !== undefined;
 	const ended = await endedHyphae(asking);
 	if (!Array.isArray(ended)) {
 		tell(
@@ -337,8 +497,9 @@ export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
 		return state;
 	};
 	// The whole of a tree is walked only for a list somebody asked for:
-	// an hourly pass counts as far as the sweep's other counts do.
-	const most = listOnly
+	// an hourly pass, held to listing or not, counts as far as the
+	// sweep's other counts do.
+	const most = asking.listOnly
 		? Number.POSITIVE_INFINITY
 		: SWEEP_NUMBERS.countedEntries;
 	const rows: Row[] = [];
@@ -444,7 +605,7 @@ async function take(
 			due.filter((row) => row.of === of).map((row) => [row.path, row]),
 		);
 		const state = stateOf(of);
-		const { pruned, blocked } = await releaseTreesAtEnd(state, {
+		const { pruned, blocked, said } = await releaseTreesAtEnd(state, {
 			signal: stop.signal,
 			onlyEnded: true,
 			leaves: async (tree) => {
@@ -468,21 +629,37 @@ async function take(
 				return unloaded(tree);
 			},
 		});
+		// What its provider said it did with a tree beyond removing it,
+		// as where it kept the work the tree held uncommitted.
+		const saidOf = (path: string): string[] =>
+			said.filter((one) => one.path === path).map((one) => one.line);
 		for (const path of pruned) {
 			const row = mine.get(path);
+			const lines = saidOf(path);
+			const spoke = lines.join("; ");
 			taken.push(path);
-			log({ hyphaTreeReleased: path, hypha: of.id });
+			log({ hyphaTreeReleased: path, hypha: of.id, said: lines });
 			appendJourneyByPath(
 				of.dir,
-				`The machine's sweep released the tree at ${path}, since the hypha ${of.sealed ? "is sealed" : "has had no live cell for seven days"}.`,
+				`The machine's sweep released the tree at ${path}, since the hypha ${of.sealed ? "is sealed" : "has had no live cell for seven days"}. ${spoke === "" ? "Its provider said nothing of keeping any of it aside" : `Its provider said: ${spoke}`}.`,
 			);
-			if (row) tell(`${named(row)}: released.`);
+			if (row) {
+				tell(
+					`${named(row)}: released${spoke === "" ? "" : `; its provider said: ${spoke}`}.`,
+				);
+			}
 		}
 		for (const { path, reason, refused } of blocked) {
 			const row = mine.get(path);
 			if (row === undefined || reason === NOT_DUE) continue;
+			const lines = saidOf(path);
 			kept.push(path);
-			log({ hyphaTreeKept: path, hypha: of.id, why: reason });
+			log({
+				hyphaTreeKept: path,
+				hypha: of.id,
+				why: reason,
+				...(lines.length > 0 ? { said: lines } : {}),
+			});
 			tell(
 				stopped(
 					`${named(row)}: stays, since ${refused ? "its provider refused it: " : ""}${reason}`,

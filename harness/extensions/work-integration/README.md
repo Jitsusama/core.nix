@@ -2411,15 +2411,51 @@ day on and
 said with the provider's own words, as
 `pi-sweep: hypha tree PATH (512 MB), of ID, which is sealed: stays,
 since its provider refused it: WHY`. It takes nothing where this
-machine's node doesn't answer, since the node alone says which cells
-live on other machines, or where a hypha, the cells present on its
-mesh or the list can't be read or written. A cell present in any
+machine's node gives no word of how sessions stand, since the node
+alone says which cells live on other machines, or where a hypha, the
+cells present on its mesh or the list can't be read or written. The
+node is asked by the reader the system's own profile holds, at the
+sockets and under the check a word that frees a tree is held to
+(`node-word-frees.ts`), which the runner hands the pass; it is asked
+how sessions stand since that is the one thing a worker socket says
+to a process in no hold, as the sweep's unit is. Until 18 December
+2026 the pass asked for the node's list of sessions, which a worker
+socket refused it, «this process runs in no hold here», so on a
+cloud machine it took none at any pass. A cell present in any
 realm that says it extends the hypha, or stands at the hypha's own
-address, keeps its trees, the hypha sealed or not. Each take waits as an idle take does, none is begun
+address, keeps its trees, the hypha sealed or not. A presence file
+that holds no presence a reader here reads may be such a cell's, so
+the node is asked of the session it is named for, and unless the
+node says it watched that session leave every tree stays that pass,
+said as `pi-sweep: hypha trees: this machine took none, since the
+presence file PATH holds no presence a reader here reads and its
+node doesn't say its session ended`. Each take waits as an idle take does, none is begun
 under an armed act or a call the person is on, and `sweep.log` gets
 a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
-size) and as it ends (`hyphaTreeReleased` or `hyphaTreeKept`, with
-why). `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
+size) and as it ends (`hyphaTreeReleased`, with what its provider
+said, or `hyphaTreeKept`, with why). A provider told a tree's work
+has ended may keep what the tree held uncommitted aside, and says
+where: the line the pass writes in the hypha's Journey as the tree
+goes carries those words, as `The machine's sweep released the tree
+at PATH, since the hypha is sealed. Its provider said: WHERE`, or
+says that its provider said nothing of keeping any of it aside, so
+one line says that a tree went and where its work is.
+
+A machine is held to listing by a file: while
+`hypha-trees-list-only` stands beside `sweep.log`, in the work state
+folder (`~/.local/state/pi/agentic-harness.pi/work/`), every pass
+that would take only lists. It says each tree and what a pass would
+do, counting as an hourly pass counts, writes no list, so no tree's
+day begins, and releases nothing; its first line says so, with the
+file's own first line, which is for who holds the machine and why.
+Removing the file lifts the hold: the next pass lists for a day and
+the one after that day releases. Where it can't be told whether the
+file stands, the machine is held. The file is any session's to lay
+or remove, as the list beside it is any session's to write: it is a
+brake for a machine's owner to read its first list by, and keeps
+out nobody.
+
+`node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
 alone and only lists: each tree, its hypha, why the hypha is
 nobody's, its size walked whole, and what a pass would do; it
 changes nothing and writes no file, and anything else after the

@@ -350,10 +350,12 @@ shipped and tested.
   on any machine for seven days, and asks the same release, with
   no force, of those it listed a day or more before
   (`sessions/ended-trees-swept.ts`). It takes nothing where this
-  machine's node doesn't answer, a cell present that says it
-  extends the hypha keeps its trees, and a tree its provider
-  refuses, or couldn't be told its work has ended, stays, said
-  with why. `tree-adopt`'s
+  machine's node gives no word of how sessions stand, or a
+  presence file reads as none while no node says its session
+  ended; a cell present that says it extends the hypha keeps its
+  trees, and a tree its provider refuses, or couldn't be told its
+  work has ended, stays, said with why. The Journey's line of a
+  take carries what the provider said it kept and where. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving

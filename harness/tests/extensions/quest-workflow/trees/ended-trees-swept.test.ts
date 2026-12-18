@@ -23,7 +23,10 @@ import {
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { unregisterTreeProvider } from "../../../../lib/core/tree/index.ts";
-import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
+import {
+	SESSIONLESS_HYPHA_MS,
+	SWEEP_NUMBERS,
+} from "../../../../lib/core/work/sweep-numbers.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import { listTreesOnQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
@@ -53,6 +56,12 @@ const READER = "/run/current-system/sw/bin/mycelium";
 
 /** A session whose presence file a case leaves torn. */
 const TORN = "01a24551-25de-7528-af05-ab00eba482f1";
+
+/** That session's presence file, which the cases that name it leave holding no presence. */
+const tornFile = () => join(fixture.root, "presence", `${TORN}.json`);
+
+/** A sight of the mesh in which that file alone reads as no presence. */
+const tornSight = () => ({ unread: () => [tornFile()] });
 
 /** An end as a node that watched a session leave notes it. */
 const WATCHED_END = { is: "ended", by: ["seat", "spoke"] };
@@ -453,51 +462,32 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		expect(asked).toEqual([]);
 	});
 
-	it("keeps every tree, naming the file, where a presence file won't parse and its node doesn't say its session ended", async () => {
-		const { asked, path } = await sealedWithATreeLeft();
-		const torn = join(fixture.root, "presence", `${TORN}.json`);
-		await pass(MADE, { sight: { unread: () => [torn] } });
-
-		const heard = await pass(MADE + LISTED_FIRST_MS, {
-			sight: { unread: () => [torn] },
-			stands: { [TORN]: { is: "runs" } },
-		});
-
-		expect(heard.told).toEqual([
-			`hypha trees: this machine took none, since the presence file ${torn} holds no presence a reader here reads and its node doesn't say its session ended, so a cell that extends a hypha may stand unseen; a pass once that file reads, or its session is known ended, judges them.`,
-		]);
-		expect(heard.asked[0]?.slice(8)).toContain(TORN);
-		expect(asked).toEqual([]);
-		expect(standing(path)).toBe("stands");
-	});
-
-	it("keeps every tree where a presence file won't parse and its node knows nothing of its session", async () => {
-		const { asked } = await sealedWithATreeLeft();
-		const torn = join(fixture.root, "presence", `${TORN}.json`);
-		await pass(MADE);
-
-		const { told } = await pass(MADE + LISTED_FIRST_MS, {
-			sight: { unread: () => [torn] },
-		});
-
-		expect(told).toHaveLength(1);
-		expect(told[0]).toContain(`the presence file ${torn} holds no presence`);
-		expect(asked).toEqual([]);
-	});
-
-	it("keeps every tree where an end of that session is noted by fewer rules than a node that watched it leave notes", async () => {
-		const { asked } = await sealedWithATreeLeft();
-		const torn = join(fixture.root, "presence", `${TORN}.json`);
-		await pass(MADE);
-
-		const { told } = await pass(MADE + LISTED_FIRST_MS, {
-			sight: { unread: () => [torn] },
+	it.each([
+		{ node: "says its session runs", stands: { [TORN]: { is: "runs" } } },
+		{ node: "knows nothing of its session", stands: {} },
+		{
+			node: "notes its session's end by fewer rules than one that watched it leave",
 			stands: { [TORN]: { is: "ended", by: ["seat"] } },
-		});
+		},
+	])(
+		"keeps every tree, naming the file, where a presence file won't parse and its node $node",
+		async ({ stands }) => {
+			const { asked, path } = await sealedWithATreeLeft();
+			await pass(MADE);
 
-		expect(told).toHaveLength(1);
-		expect(asked).toEqual([]);
-	});
+			const heard = await pass(MADE + LISTED_FIRST_MS, {
+				sight: tornSight(),
+				stands,
+			});
+
+			expect(heard.told).toEqual([
+				`hypha trees: this machine took none, since the presence file ${tornFile()} holds no presence a reader here reads and its node doesn't say its session ended, so a cell that extends a hypha may stand unseen; a pass once that file reads, or its session is known ended, judges them.`,
+			]);
+			expect(heard.asked[0]?.slice(8)).toContain(TORN);
+			expect(asked).toEqual([]);
+			expect(standing(path)).toBe("stands");
+		},
+	);
 
 	it("keeps every tree where a presence file that won't parse is named for no session's id, and asks no node of it", async () => {
 		const { asked } = await sealedWithATreeLeft();
@@ -509,32 +499,29 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		});
 
 		expect(heard.told).toHaveLength(1);
-		expect(heard.told[0]).toContain(`the presence file ${odd} holds no presence`);
+		expect(heard.told[0]).toContain(
+			`the presence file ${odd} holds no presence`,
+		);
 		expect(heard.asked[0]?.slice(8)).toHaveLength(1);
 		expect(asked).toEqual([]);
 	});
 
 	it("counts the presence files that won't parse beside the first, where there are more", async () => {
 		await sealedWithATreeLeft();
-		const torn = join(fixture.root, "presence", `${TORN}.json`);
 		const other = join(fixture.root, "presence", "other.json");
 
 		const { told } = await pass(MADE, {
-			sight: { unread: () => [torn, other] },
+			sight: { unread: () => [tornFile(), other] },
 		});
 
 		expect(told).toEqual([
-			`hypha trees: this machine took none, since the presence file ${torn} holds no presence a reader here reads and its node doesn't say its session ended, and 1 more reads so, so a cell that extends a hypha may stand unseen; a pass once those files read, or their sessions are known ended, judges them.`,
+			`hypha trees: this machine took none, since the presence file ${tornFile()} holds no presence a reader here reads and its node doesn't say its session ended, and 1 more reads so, so a cell that extends a hypha may stand unseen; a pass once those files read, or their sessions are known ended, judges them.`,
 		]);
 	});
 
 	it("releases past a presence file that won't parse once its node says it watched that session leave", async () => {
 		const { asked, path } = await sealedWithATreeLeft();
-		const torn = join(fixture.root, "presence", `${TORN}.json`);
-		const ended = {
-			sight: { unread: () => [torn] },
-			stands: { [TORN]: WATCHED_END },
-		};
+		const ended = { sight: tornSight(), stands: { [TORN]: WATCHED_END } };
 		await pass(MADE, ended);
 
 		await pass(MADE + LISTED_FIRST_MS, ended);
@@ -651,8 +638,7 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 			},
 		});
 
-		expect(most.every((one) => Number.isFinite(one))).toBe(true);
-		expect(most).toHaveLength(1);
+		expect(most).toEqual([SWEEP_NUMBERS.countedEntries]);
 	});
 
 	it("takes nothing, and says why, where a hypha's record can't be read", async () => {

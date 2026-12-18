@@ -134,10 +134,16 @@ of every session is here.
   such a tree stood for good. The pass lists each tree before it
   takes any: asked only to list, it changes nothing, and otherwise
   it writes down each tree it would release and releases it only at
-  a pass a day or more after the one that first listed it. It takes
-  nothing where this machine's node doesn't answer, or a hypha's
-  record or the cells present go unread. A cell present that says it
-  extends the hypha, or stands at its address, keeps its trees. A
+  a pass a day or more after the one that first listed it. A file in
+  the work state folder holds a machine's passes to listing while it
+  stands. It takes nothing where this machine's node gives no word
+  of how sessions stand, asked by the system's own reader as a
+  process in no hold is answered (`lanes-node.ts`), or a hypha's
+  record or the cells present go unread, or a presence file reads as
+  none while no node says its session ended. A cell present that
+  says it extends the hypha, or stands at its address, keeps its
+  trees. The Journey's line of a take carries what the tree's
+  provider said it kept and where. A
   tree whose provider refuses it, couldn't be told its work has
   ended, or is one the sweeper loads no module for, stays and is
   said with why; where the word is withheld a sealing asks a plain
