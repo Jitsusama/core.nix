@@ -31,7 +31,14 @@
  * write one there, about a tenth of a second that nothing reads back:
  * a fence takes its mark off a command before it runs, so no start is
  * told it is inside one. And the first start after a boot, or after a
- * harness is laid, finds the folder empty and pays that tenth too.
+ * harness is laid, finds the folder empty and pays that tenth too:
+ * node writes what it compiled as the process ends, after an arrival's
+ * stopwatch has stopped, so a line says it in neither `loaded` nor a
+ * step, and `mycelium moves` counts it in the time pi took to answer.
+ *
+ * What it writes, about 3 MB for each harness laid, lies beside what
+ * every pi's node writes there, and is swept with it by a pi host as
+ * it starts (fence/compile-cache-sweep.ts).
  */
 
 import {
@@ -39,6 +46,9 @@ import {
 	loginRuntimeFolder,
 	runtimeCompileFolderOf,
 } from "../fence/compile-cache-place.ts";
+
+/** Finds the folder a start may keep its compiled code in, by its environment. */
+type FolderOf = (env: NodeJS.ProcessEnv) => string | undefined;
 
 /** The forms a carry runs inside a session's fence. */
 const FENCED_FORMS: readonly string[] = ["reads", "packs"];
@@ -59,16 +69,17 @@ export function runtimeFolder(
 /**
  * The folder a start of pi-carry asked `words` keeps its compiled code
  * in, or nothing where it keeps none of its own: its starter named
- * node a place, it runs inside a fence, or `folder` finds none.
+ * node a place, it runs inside a fence, or `folder`, asked of `env`,
+ * finds none.
  */
 export function compiledKeptIn(
 	words: readonly string[],
 	env: NodeJS.ProcessEnv = process.env,
-	folder: () => string | undefined = () => runtimeFolder(env),
+	folder: FolderOf = runtimeFolder,
 ): string | undefined {
 	if (env[COMPILE_CACHE_VARIABLE] !== undefined) return undefined;
 	if (FENCED_FORMS.includes(words[0] ?? "")) return undefined;
-	return folder();
+	return folder(env);
 }
 
 /** What {@link keepCompiled} works through; the process's own unless given. */
@@ -76,7 +87,7 @@ export interface KeepsThrough {
 	/** Turns node's compile cache on in a folder. */
 	readonly enable: (folder: string) => unknown;
 	readonly env?: NodeJS.ProcessEnv;
-	readonly folder?: () => string | undefined;
+	readonly folder?: FolderOf;
 }
 
 /**

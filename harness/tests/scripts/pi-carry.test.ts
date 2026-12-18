@@ -706,6 +706,12 @@ describe("pi-carry", () => {
 			expect(lines).toMatchObject([
 				{ act: "arrive", subject: SESSION, failed: "wait" },
 			]);
+			// The log is the one place a machine that is no room says how
+			// long the program took to load, first and counted in the whole.
+			const [{ ms, steps }] = lines;
+			expect(steps[0]).toEqual({ step: "loaded", ms: expect.any(Number) });
+			expect(steps[0].ms).toBeGreaterThan(0);
+			expect(ms).toBeGreaterThanOrEqual(steps[0].ms);
 			expect(said).toContain("Stopped while waiting for");
 		} finally {
 			arriving.kill("SIGKILL");

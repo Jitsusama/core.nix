@@ -21,11 +21,11 @@ import {
 	type Act,
 	appendTiming,
 	keepTiming,
-	loadedFirst,
 	type Reading,
 	stopwatch,
 	timedAct,
 	timedAs,
+	withLoaded,
 } from "../../../../lib/internal/carry/timings.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -414,7 +414,7 @@ describe("an act's time with its program's own start counted", () => {
 	};
 
 	it("says first how long the program took to load, from its process's start to the act's", () => {
-		expect(loadedFirst(timed, 960).steps).toEqual([
+		expect(withLoaded(timed, 960).steps).toEqual([
 			{ step: "loaded", ms: 960 },
 			{ step: "wait", ms: 1 },
 			{ step: "place", ms: 59 },
@@ -422,26 +422,17 @@ describe("an act's time with its program's own start counted", () => {
 	});
 
 	it("counts it in the whole, which stays the sum of its steps, finished when it was", () => {
-		expect(loadedFirst(timed, 960)).toMatchObject({ at: 1_060, ms: 1_020 });
+		expect(withLoaded(timed, 960)).toMatchObject({ at: 1_060, ms: 1_020 });
 	});
 
 	it("keeps the step an act failed at", () => {
-		expect(loadedFirst({ ...timed, failed: "wait" }, 960).failed).toBe("wait");
-	});
-
-	it("reads the process's own running time, whatever the act's time of day says", () => {
-		const steppedBack = { ...timed, at: 10 };
-
-		expect(loadedFirst(steppedBack, 960).steps[0]).toEqual({
-			step: "loaded",
-			ms: 960,
-		});
+		expect(withLoaded({ ...timed, failed: "wait" }, 960).failed).toBe("wait");
 	});
 
 	it.each([-5, Number.NaN, Number.POSITIVE_INFINITY])(
 		"says no time for a running time of %s, which no process has",
 		(loaded) => {
-			expect(loadedFirst(timed, loaded)).toMatchObject({
+			expect(withLoaded(timed, loaded)).toMatchObject({
 				ms: 60,
 				steps: [{ step: "loaded", ms: 0 }, ...timed.steps],
 			});

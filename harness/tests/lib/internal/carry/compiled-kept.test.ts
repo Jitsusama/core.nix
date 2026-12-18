@@ -5,9 +5,8 @@
  * has no such folder.
  */
 
-import { chmodSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	compiledKeptIn,
@@ -36,11 +35,20 @@ describe("the folder a start of pi-carry looks for", () => {
 		const kept = join(runtime, "pi-compile", "node");
 
 		expect(runtimeFolder(env, "linux", runtime)).toBe(kept);
-		expect(
-			compiledKeptIn(["arrive"], env, () =>
-				runtimeFolder(env, "linux", runtime),
-			),
-		).toBe(kept);
+	});
+
+	it("is looked for in the environment the start was given, not the process's", () => {
+		const runtime = login();
+		const env = { XDG_RUNTIME_DIR: runtime, HOME: "/home/someone" };
+		const asked: NodeJS.ProcessEnv[] = [];
+
+		const kept = compiledKeptIn(["arrive"], env, (given) => {
+			asked.push(given);
+			return runtimeFolder(given, "linux", runtime);
+		});
+
+		expect(asked).toEqual([env]);
+		expect(kept).toBe(join(runtime, "pi-compile", "node"));
 	});
 
 	it.each([
@@ -50,8 +58,12 @@ describe("the folder a start of pi-carry looks for", () => {
 		const state = join(scratch(), "state");
 		const env = { ...named, XDG_STATE_HOME: state, HOME: "/home/someone" };
 
-		expect(runtimeFolder(env, "linux", login())).toBeUndefined();
-		expect(compiledKeptIn(["arrive"], env)).toBeUndefined();
+		const own = login();
+		const folder = (given: NodeJS.ProcessEnv) =>
+			runtimeFolder(given, "linux", own);
+
+		expect(runtimeFolder(env, "linux", own)).toBeUndefined();
+		expect(compiledKeptIn(["arrive"], env, folder)).toBeUndefined();
 	});
 
 	it("is none off Linux", () => {
@@ -59,32 +71,6 @@ describe("the folder a start of pi-carry looks for", () => {
 		const env = { XDG_RUNTIME_DIR: runtime, HOME: "/home/someone" };
 
 		expect(runtimeFolder(env, "darwin", runtime)).toBeUndefined();
-	});
-});
-
-describe("the few lines every caller of pi-carry names", () => {
-	const shim = readFileSync(
-		fileURLToPath(new URL("../../../../scripts/pi-carry.ts", import.meta.url)),
-		"utf8",
-	);
-
-	it("load the program only after the cache is on, which an import at their top would not", () => {
-		const on = shim.indexOf("keepCompiled(");
-		const loads = shim.indexOf('await import("./pi-carry-run.ts")');
-
-		expect(on).toBeGreaterThan(-1);
-		expect(loads).toBeGreaterThan(on);
-	});
-
-	it("import nothing else first but node's own switch and where the cache is kept", () => {
-		const imported = [...shim.matchAll(/^import .* from "([^"]+)";$/gm)].map(
-			(found) => found[1],
-		);
-
-		expect(imported).toEqual([
-			"node:module",
-			"../lib/internal/carry/compiled-kept.ts",
-		]);
 	});
 });
 

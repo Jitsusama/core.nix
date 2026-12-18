@@ -227,7 +227,7 @@ const LOADED = "loaded";
  * sum of its steps, so a line from a build before the step reads about
  * that much shorter for the same act.
  */
-export function loadedFirst(timed: Timed, loaded: number): Timed {
+export function withLoaded(timed: Timed, loaded: number): Timed {
 	const ms = Number.isFinite(loaded) && loaded > 0 ? loaded : 0;
 	return {
 		...timed,

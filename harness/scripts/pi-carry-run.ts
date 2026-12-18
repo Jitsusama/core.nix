@@ -180,8 +180,8 @@ import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
 	keepTiming,
-	loadedFirst,
 	type Timed,
+	withLoaded,
 } from "../lib/internal/carry/timings.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
@@ -466,7 +466,7 @@ if (arriving) {
 		},
 		timed: (timed) => {
 			// The second this program took to load is the arrival's too.
-			howLong = loadedFirst(timed, loaded);
+			howLong = withLoaded(timed, loaded);
 			return logTiming(
 				{ act: "arrive", subject: session, from: thisMachine(), to: from },
 				howLong,
