@@ -113,7 +113,8 @@ function taken(lies, drawn, wide, puppy) {
 // with no seat said, as she does for the moment niri takes her window
 // into a column (a real niri, 2026-12-17: pile and puppy were gone in
 // that frame), though never while she's away, in the overview or a
-// shared screen, where it's gone with her as ever; and with none under it, it `falls` once she's left, but
+// shared screen, where it's gone with her as ever; and with none under
+// it, it `falls` once she's left, but
 // where her seat is said `level` with it yet: her window made narrower
 // is no ground gone, and it goes to her along her top as ever. A puppy
 // `afoot` (afoot()) is no row laid by her that waits for her to go: its
