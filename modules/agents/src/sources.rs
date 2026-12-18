@@ -4883,7 +4883,7 @@ pub(crate) mod tests {
         };
         let alone = stepped(&mut inputs, None);
         let want = "question@2026-12-15T12:00:00.000Z".to_owned();
-        let took = Heard::WantTaken("SKIFF".to_owned(), want, None);
+        let took = Heard::WantTaken("SKIFF".to_owned(), want, None, Value::Null);
         let taken = stepped(&mut inputs, Some(took));
         let window = Heard::Windows(json!({"changed": [{"key": "window:1", "title": "a"}]}));
         let moved = stepped(&mut inputs, Some(window));
