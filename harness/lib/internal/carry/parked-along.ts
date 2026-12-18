@@ -14,8 +14,9 @@
  *   addresses it answers to, when it parked, the idle limit it parked
  *   under and whether it goes on with a run. Its log's place, its
  *   folder, its boot and its process are the landing's own to say;
- * - the wake file the pack read here, which only this machine's
- *   settle reads, to retire that marker and no later one;
+ * - the wake file the pack read here, which names nothing on the
+ *   machine it lands on and is said only so a reader can tell a park
+ *   its node held, which names none, from one a launcher held;
  * - a timed wake as the instant its will names, never a count begun
  *   again;
  * - the cache carry, copied as it lay beside the done file, and the
@@ -31,26 +32,26 @@
  * carry nobody of that budget can warm, which keeps its claim for
  * good and must not keep its session here for good.
  *
- * The pack removes nothing here: where the carry then fails, the
- * session is parked as it was. What it copied into the handover is
- * taken back where no done file comes to name it.
+ * That guards the moment of the copy and no longer. The marker here
+ * says parked until the settle retires it, so a neighbour may warm
+ * the carry left here once more while the session moves: what lands
+ * is then a refresh behind, and that warm is paid for and lost. A
+ * warm is due about once an hour and a move takes seconds.
+ *
+ * The two files are written in the carry's own staging folder and
+ * placed with its done file (carry-away.ts), so the share never
+ * finds one that no done file names, and a carry that fails leaves
+ * none. The pack removes nothing here: where the carry fails, the
+ * session is parked as it was.
  */
 
-import { randomUUID } from "node:crypto";
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { willOf } from "../../mesh/own-wake.ts";
 import { CARRY_SUFFIX, nameFor } from "../cache/warming-carry.ts";
 import { isGone } from "../files/errno.ts";
 import type { Parked } from "../session/park-marker.ts";
+import { SHARE_TAKES } from "./log-copy.ts";
 
 /** What a done file says of its session's park. */
 export interface ParkedSaid {
@@ -78,11 +79,29 @@ export interface ParkedSaid {
 	readonly pendingWarmsBytes?: number;
 }
 
-/** What a carry is given, and its done file says, of a session that lands parked. */
-export interface ParkedCarried {
+/** What a done file says of a session that lands parked. */
+export interface ParkedHandover {
 	/** The landing parks it and starts no pi. */
 	readonly landsParked?: true;
 	readonly parked?: ParkedSaid | undefined;
+}
+
+/** What staging a park left in a carry's staging folder. */
+export interface ParkStaged {
+	/** What the done file says of it. */
+	readonly said: Required<ParkedHandover>;
+	/** The files staged, which are placed with the done file. */
+	readonly placed: readonly string[];
+}
+
+/** What a carry is given of a session that lands parked. */
+export interface ParkedCarried {
+	/**
+	 * Stages what its park keeps in the carry's staging folder, which
+	 * it is given ({@link parkedAlong}); it throws {@link ParkStays}
+	 * where the park can't go now, and the carry then places nothing.
+	 */
+	readonly park?: ((folder: string) => ParkStaged) | undefined;
 }
 
 /** This machine's folders a park is read from. */
@@ -121,30 +140,18 @@ export const warmAlong = (session: string): string =>
 export const pendingWarmsAlong = (session: string): string =>
 	`${nameFor(session)}.warms-pending.jsonl`;
 
-/** What a done file says of `carrying`'s park: both halves, or neither. */
-export function parkedSaid(carrying: ParkedCarried): ParkedCarried {
-	const { landsParked, parked } = carrying;
-	return landsParked === true && parked !== undefined
-		? { landsParked, parked }
-		: {};
-}
+/** The names a session's park may go under beside its done file. */
+export const parkFilesOf = (session: string): string[] => [
+	warmAlong(session),
+	pendingWarmsAlong(session),
+];
 
 /**
- * Where a pack stages what it places in the handover `into`: under
- * `tmp/` of the hypha's own scratch, which no archive of the scratch
- * packs and no share reads, and which a run in the session's fence
- * can write where it can't write the folder beside the scratches.
+ * Writes `held` in the staging folder `folder` as `name`, its
+ * owner's alone, and never through a file already of that name.
  */
-export const stagingOfPack = (into: string): string =>
-	join(dirname(dirname(into)), "tmp", ".carrying");
-
-/** Puts `held` in `into` as `name`, whole or not at all, its owner's alone. */
-function placed(into: string, name: string, held: Buffer): void {
-	const staging = stagingOfPack(into);
-	mkdirSync(staging, { recursive: true, mode: 0o700 });
-	const staged = join(staging, `${name}.${randomUUID()}`);
-	writeFileSync(staged, held, { mode: 0o600 });
-	renameSync(staged, join(into, name));
+function stagedAs(folder: string, name: string, held: Buffer): void {
+	writeFileSync(join(folder, name), held, { mode: 0o600, flag: "wx" });
 }
 
 /** When `file` was last written, or nothing where none is there. */
@@ -176,17 +183,22 @@ function warmIsOut(from: ParkedFrom, name: string, at: number): boolean {
 		});
 }
 
-/** A file a pack placed beside the done file: its name there and its bytes. */
+/** A file a pack staged to go beside the done file: its name there and its bytes. */
 interface Copied {
 	readonly name: string;
 	readonly bytes: number;
 }
 
-/** Copies the session's cache carry into `into` as it lay, or nothing where it kept none. */
+/**
+ * Stages the session's cache carry in `folder` as it lay, or nothing
+ * where it kept none; one larger than `largest`, which the share
+ * wouldn't take, keeps its session here.
+ */
 function warmCopied(
 	session: string,
 	from: ParkedFrom,
-	into: string,
+	folder: string,
+	largest: number,
 ): Copied | undefined {
 	const name = `${nameFor(session)}${CARRY_SUFFIX}`;
 	const file = join(from.warming, name);
@@ -203,15 +215,20 @@ function warmCopied(
 			`${session}'s cache carry was written again while it was read, so it stays parked here for this carry`,
 		);
 	}
-	placed(into, warmAlong(session), held);
+	if (held.length > largest) {
+		throw new ParkStays(
+			`${session}'s cache carry is ${held.length} bytes, more than the share takes (${largest}), so it stays parked here for this carry`,
+		);
+	}
+	stagedAs(folder, warmAlong(session), held);
 	return { name: warmAlong(session), bytes: held.length };
 }
 
-/** Copies the warms sent while it was parked into `into`, or nothing where none wait. */
+/** Stages the warms sent while it was parked in `folder`, or nothing where none wait. */
 function pendingCopied(
 	session: string,
 	from: ParkedFrom,
-	into: string,
+	folder: string,
 ): Copied | undefined {
 	let held: Buffer;
 	try {
@@ -220,27 +237,29 @@ function pendingCopied(
 		if (isGone(error)) return undefined;
 		throw error;
 	}
-	placed(into, pendingWarmsAlong(session), held);
+	stagedAs(folder, pendingWarmsAlong(session), held);
 	return { name: pendingWarmsAlong(session), bytes: held.length };
 }
 
 /**
  * What goes with the session `marker` says is parked here: what its
- * done file says of the park, its cache carry and its pending warms
- * copied into the handover `into`, which stands. Throws
- * {@link ParkStays}, having written nothing, where its carry can't be
- * copied now.
+ * done file says of the park, and its cache carry and its pending
+ * warms staged in the carry's staging folder `folder`, to be placed
+ * with that done file. Throws {@link ParkStays} where its carry can't
+ * be copied now, or is larger than `largest`.
  */
 export function parkedAlong(
 	marker: Parked,
 	from: ParkedFrom,
-	into: string,
-): Required<ParkedCarried> {
+	folder: string,
+	largest: number = SHARE_TAKES,
+): ParkStaged {
 	const { session } = marker;
-	const warm = warmCopied(session, from, into);
-	const pending = pendingCopied(session, from, into);
+	const warm = warmCopied(session, from, folder, largest);
+	const pending = pendingCopied(session, from, folder);
 	const wakesAt = willOf(from.flow, session)?.wakes_at;
-	return {
+	const placed = [warm, pending].flatMap((one) => (one ? [one.name] : []));
+	const said: Required<ParkedHandover> = {
 		landsParked: true,
 		parked: {
 			addresses: marker.addresses,
@@ -255,11 +274,5 @@ export function parkedAlong(
 				: { pendingWarms: pending.name, pendingWarmsBytes: pending.bytes }),
 		},
 	};
-}
-
-/** Takes away what {@link parkedAlong} copied into `into` for `session`, where no done file came to name it. */
-export function parkTakenBack(into: string, session: string): void {
-	for (const name of [warmAlong(session), pendingWarmsAlong(session)]) {
-		rmSync(join(into, name), { force: true });
-	}
+	return { said, placed };
 }

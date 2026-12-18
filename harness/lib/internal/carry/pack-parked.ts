@@ -13,39 +13,59 @@
  * resting session's carry is given no scratch and no fence, since
  * nothing says them for a session no pi runs; this one's are said by
  * its node's run, which lies in the session's own fence, so they go
- * as a pi carrying itself would send them.
+ * as a pi carrying itself would send them. Two things such a pi sends
+ * don't go: its hypha's remembered facts, and a checkout it was
+ * started in that no record of the work tool names. A node that
+ * knows a session holds either wakes it.
  *
- * That run is a fenced command, which reads the harness's state and
- * can't write it, nor the folder beside the scratches that carries
- * stage in. So this carry stages in its hypha's own scratch, under
- * `tmp/`, which no archive of the scratch packs and no share reads
- * (stage.ts's `stagingWithin`), and writes nowhere else.
- *
- * It packs the one session named, with the trees it holds, and
- * nothing else of its hypha: its other resting sessions, and the
- * trees no session holds, go only with `--hypha`, which the node
- * gives where its own word says the carry is whole. The pack never
- * judges that itself, since what none held stays with the sessions
- * that stay. Whatever else goes, the session's own done file is the
- * last written, since its node's wait ends on it and looks then for
- * the hypha's own.
+ * It goes whole or not at all, as a pi carrying itself asks: one
+ * tree refused and nothing of the session is placed. It packs the one
+ * session named, with the trees it holds, and nothing else of its
+ * hypha: its other resting sessions, and the trees no session holds,
+ * go only with `--hypha`, which the node gives where its own word
+ * says the carry is whole, and then they go first, so the session's
+ * own done file is the last written and its node's wait ends on it.
+ * Without `--hypha` the hypha's own done file of an earlier carry
+ * stays as it lies.
  *
  * It is refused, with nothing written, where no marker of this boot
  * says the session is parked, where the marker read is another
- * session's, and where the session doesn't rest here: a pi runs it,
- * a host keeps it, or it is none of this hypha's. A park that can't
- * be copied now (parked-along.ts's `ParkStays`) is refused the same.
- * So is one whose hypha's scratch holds more than one archive
- * carries: this pack is handed nothing of its node's order, so it
- * can't send a scratch in parts, and what is past an archive's
- * bounds would stay behind. Its node then wakes it and it carries
- * itself, as before, by an order that says how its scratch goes.
+ * session's or says no moment it parked, and where the session
+ * doesn't rest here: a host keeps it, or it is none of this hypha's.
+ * A park that can't be copied now (parked-along.ts's `ParkStays`) is
+ * refused the same. So is one whose hypha's scratch holds more than
+ * one archive carries: this pack is handed nothing of its node's
+ * order, so it can't send a scratch in parts, and what is past an
+ * archive's bounds would stay behind. Its node then wakes it and it
+ * carries itself, as before, by an order that says how its scratch
+ * goes.
  *
- * Where the session's own carry then doesn't go, what was copied of
- * its park is taken back, so the handover is as it was. The pack
- * removes nothing of the park here: a carry that fails later leaves
- * the session parked as it lay, and `pi-carry settle` retires what
- * is left once the session stands where it went.
+ * The fence its run lies in keeps the folder carries stage in,
+ * beside the scratches, read-only. So where the system says that
+ * folder can't be written, and only there, it stages in its hypha's
+ * own scratch, under `tmp/` (stage.ts says why that is safe for a
+ * fenced run and for no other), and takes that folder away when it
+ * ends with nothing left in it. Run unfenced, it stages where every
+ * carry does.
+ *
+ * A done file of the session's name that says this very park, by the
+ * moment it parked, is this pack asked again: nothing is packed and
+ * it answers as the first did. Any other file of that name is some
+ * earlier carry's, or nobody's, and goes aside as an earlier done
+ * file does. The answer is yes only where this park's done file
+ * stands at the end.
+ *
+ * Nothing here says whether a pi began on the session while it was
+ * packed: the run lies in a fence, which can't ask after a process
+ * outside it. Its node holds the session parked for as long as the
+ * pack runs, by the claim on its hold, and that is the only guard.
+ * With `--hypha`, a session of the hypha that this run can't ask
+ * after stays, and the pack answers that it isn't whole.
+ *
+ * The pack removes nothing of the park here: a carry that fails
+ * later leaves the session parked as it lay, and `pi-carry settle
+ * QUEST --retire ID` retires what is left once the session stands
+ * where it went.
  */
 
 import { dirname } from "node:path";
@@ -53,20 +73,14 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { Parked } from "../session/park-marker.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
 import { messageOf } from "./message.ts";
-import {
-	type ParkedFrom,
-	ParkStays,
-	parkedAlong,
-	parkTakenBack,
-	stagingOfPack,
-} from "./parked-along.ts";
+import { type ParkedFrom, parkedAlong } from "./parked-along.ts";
 import type { QuestHere } from "./quest-here.ts";
-import { type CarryingRest, carryRest } from "./rest.ts";
-import { handoverMade, stagingWithin } from "./stage.ts";
+import { type CarryingRest, carryRest, type RestLine } from "./rest.ts";
+import { stagesBeside, stagingInScratch, stagingWithin } from "./stage.ts";
 import { scratchIn } from "./stays-scratch.ts";
 
 /** What packing a parked session needs: a rest's carry, and the park. */
-export interface PackingParked extends Omit<CarryingRest, "alongOf"> {
+export interface PackingParked extends Omit<CarryingRest, "packs"> {
 	/** The session to pack. */
 	readonly session: string;
 	/** The hypha's own work goes with it (`--hypha`), as the node's word says the carry is whole. */
@@ -77,6 +91,11 @@ export interface PackingParked extends Omit<CarryingRest, "alongOf"> {
 	readonly from: ParkedFrom;
 	/** The fence this run lies in, which is the session's own. */
 	readonly fence: FenceKind;
+	/**
+	 * The hypha's other sessions this run can't ask after, each left
+	 * where it is as one a pi runs; none where it could ask of all.
+	 */
+	readonly unseen?: readonly string[];
 }
 
 /** The hypha's scratch a handover lies in: `SCRATCH/handover/MACHINE`. */
@@ -117,14 +136,51 @@ function ofSessionAlone(here: QuestHere, session: string): QuestHere {
 }
 
 /**
+ * Whether the done file at `file` is this pack's own: of `session`
+ * and its hypha, saying it lands parked from the park made at
+ * `parkedAt`. A fenced command can write a file of that name, and an
+ * earlier carry leaves one, so its name alone says nothing.
+ */
+function isThisParks(
+	file: string,
+	quest: string,
+	session: string,
+	parkedAt: string,
+): boolean {
+	const done: unknown = readHandover(file);
+	if (typeof done !== "object" || done === null) return false;
+	const said = done as Record<string, unknown>;
+	const parked = said.parked as Record<string, unknown> | undefined;
+	return (
+		said.session === session &&
+		said.quest === quest &&
+		said.landsParked === true &&
+		typeof parked === "object" &&
+		parked !== null &&
+		parked.parkedAt === parkedAt
+	);
+}
+
+/** `sessions` as a line names those this run couldn't ask after. */
+function unseenSaid(sessions: readonly string[]): string {
+	const named =
+		sessions.length === 1
+			? `session ${sessions[0]} of this hypha stays`
+			: `sessions ${sessions.join(", ")} of this hypha stay`;
+	return `${named} here: a run in a fence can't ask this machine whether a pi runs one, so the hypha's rest is left for its own carry`;
+}
+
+/**
  * Packs the parked session into its hypha's handover, its done file
- * last; answers whether all that was asked went. A refusal is said on
- * one `failed` line, having written nothing.
+ * last; answers whether all that was asked went and this park's done
+ * file stands. What didn't go is said on one `failed` line; a
+ * refusal writes nothing.
  */
 export async function packParked(packing: PackingParked): Promise<boolean> {
-	const { session, marker, into, say } = packing;
+	const { session, marker, into, hypha } = packing;
+	const { quest } = packing.here;
 	const refused = (why: string): false => {
-		say({ kind: "failed", why });
+		packing.say({ kind: "failed", why });
 		return false;
 	};
 	if (marker === undefined || marker.session !== session) {
@@ -132,53 +188,68 @@ export async function packParked(packing: PackingParked): Promise<boolean> {
 			`${session} isn't parked here by a marker of this boot, so it isn't packed where it lies; its node wakes it to carry itself`,
 		);
 	}
+	const { parkedAt } = marker;
+	if (typeof parkedAt !== "string" || parkedAt === "") {
+		return refused(
+			`${session}'s marker says no moment it parked, which is what tells its park from a later one, so it isn't packed where it lies; its node wakes it to carry itself`,
+		);
+	}
 	if (!packing.here.resting.some((one) => one.id === session)) {
 		return refused(
-			`${session} doesn't rest here as a session of ${packing.here.quest}: a pi runs it, a host keeps it or nothing of it is recorded, so it isn't packed where it lies`,
+			`${session} doesn't rest here as a session of ${quest}: a pi runs it, a host keeps it or nothing of it is recorded, so it isn't packed where it lies`,
 		);
 	}
 	const done = doneFileOf(into, session);
-	const written = () => readHandover(done)?.session === session;
+	const packed = () => isThisParks(done, quest, session, parkedAt);
 	// An ask that came again finds the first's done file and packs nothing.
-	const before = written();
+	const before = packed();
+	const scratch = scratchOf(into);
 	const heavy = before
 		? undefined
-		: await tooHeavy(scratchOf(into), packing.here, session);
+		: await tooHeavy(scratch, packing.here, session);
 	if (heavy !== undefined) {
 		return refused(
 			`${session}'s hypha's scratch ${heavy}, and this pack sends a scratch in one archive alone, so it isn't packed where it lies; its node wakes it to carry itself, by an order that says how its scratch goes`,
 		);
 	}
-	let along: ReturnType<typeof parkedAlong> | undefined;
-	if (!before) {
-		try {
-			handoverMade(into);
-			along = parkedAlong(marker, packing.from, into);
-		} catch (error) {
-			parkTakenBack(into, session);
-			if (error instanceof ParkStays) return refused(error.message);
-			return refused(
-				`${session}'s park couldn't be read to go with it: ${messageOf(error)}`,
-			);
-		}
-	}
-	const here = packing.hypha
-		? packing.here
-		: ofSessionAlone(packing.here, session);
-	const scratch = scratchOf(into);
-	const whole = await stagingWithin(stagingOfPack(into), () =>
+	// One line of why, whatever the carries under it each say.
+	const failed: string[] = [];
+	const say = (line: RestLine): void => {
+		if (line.kind === "failed") failed.push(line.why);
+		else packing.say(line);
+	};
+	const carries = () =>
 		carryRest({
 			...packing,
-			here,
-			// Its node's wait ends on its done file, so the hypha's own is written first.
-			last: session,
-			alongOf: (one) =>
-				one === session && along !== undefined
-					? { ...along, scratch, fence: packing.fence }
-					: undefined,
-		}),
-	);
-	// No done file names what was copied: nothing of it stays behind.
-	if (!before && !written()) parkTakenBack(into, session);
-	return whole;
+			say,
+			here: hypha ? packing.here : ofSessionAlone(packing.here, session),
+			packs: {
+				session,
+				alone: !hypha,
+				over: !before,
+				along: {
+					park: (folder) =>
+						parkedAlong(marker, packing.from, folder, packing.largestFile),
+					scratch,
+					fence: packing.fence,
+					whole: true,
+				},
+			},
+		});
+	let beside: boolean;
+	try {
+		beside = stagesBeside(into);
+	} catch (error) {
+		return refused(
+			`${session} isn't packed where it lies, since nowhere to stage its carry could be made: ${messageOf(error)}`,
+		);
+	}
+	const whole = beside
+		? await carries()
+		: await stagingWithin(stagingInScratch(into), carries);
+	const unseen = hypha ? (packing.unseen ?? []) : [];
+	if (unseen.length > 0) failed.push(unseenSaid(unseen));
+	if (failed.length > 0)
+		packing.say({ kind: "failed", why: failed.join("; ") });
+	return whole && failed.length === 0 && packed();
 }

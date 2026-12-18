@@ -145,28 +145,43 @@ export interface CarryingRest {
 	 * names one.
 	 */
 	readonly waitingFrom?: string;
-	/**
-	 * What more a resting session's carry is given, for one packed
-	 * where it lies parked (pack-parked.ts): what its done file says of
-	 * its park, its hypha's scratch and the fence it ran in, which a pi
-	 * carrying itself would give. None for any other.
-	 */
-	readonly alongOf?: (session: string) => RestAlong | undefined;
-	/**
-	 * A resting session carried after the hypha's own trees rather
-	 * than before them, so its done file is the last written: the node
-	 * that packs one where it lies (pack-parked.ts) ends its wait on
-	 * that file, and looks then for the hypha's own. Its trees go with
-	 * it, never under the hypha. None for any other carry.
-	 */
-	readonly last?: string;
+	/** The session this carry packs where it lies parked (pack-parked.ts); none for any other carry. */
+	readonly packs?: RestPacks | undefined;
 }
 
-/** What {@link CarryingRest.alongOf} gives a resting session's carry. */
-export type RestAlong = Pick<
-	Carrying,
-	"landsParked" | "parked" | "scratch" | "fence"
->;
+/**
+ * A resting session packed where it lies parked, and how its carry
+ * differs from the rest's.
+ *
+ * It is carried after the hypha's own trees rather than before them,
+ * so its done file is the last written: its node ends its wait on
+ * that file. The trees it holds go with it, never under the hypha.
+ */
+export interface RestPacks {
+	readonly session: string;
+	/**
+	 * What more its carry is given, which a pi carrying itself would
+	 * give: its park, its hypha's scratch, the fence it ran in, and
+	 * that it goes whole or not at all.
+	 */
+	readonly along: RestAlong;
+	/**
+	 * A done file of its name stands here that isn't this park's: it
+	 * is carried all the same, and that file goes aside as an earlier
+	 * carry's does. Left out, a done file of its name is this carry
+	 * asked again, and it is passed over as any session that went is.
+	 */
+	readonly over?: boolean;
+	/**
+	 * Nothing else of its hypha goes: the hypha's own trees stay, and
+	 * its earlier done file with what that names, which a carry of no
+	 * tree would take out.
+	 */
+	readonly alone?: boolean;
+}
+
+/** What {@link RestPacks.along} gives its session's carry. */
+export type RestAlong = Pick<Carrying, "park" | "scratch" | "fence" | "whole">;
 
 /**
  * Carries what the quest's steered sessions left, ending with the done
@@ -175,9 +190,10 @@ export type RestAlong = Pick<
 export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 	const { exec, into, home, here, say } = carrying;
 	const largest = carrying.largestFile ?? SHARE_TAKES;
-	const already = doneNames(listing(into)).filter(
-		(name) => !tooLargeToShare(into, name, largest),
-	);
+	const { packs } = carrying;
+	const already = doneNames(listing(into))
+		.filter((name) => !tooLargeToShare(into, name, largest))
+		.filter((name) => !(packs?.over && name === packs.session));
 	// By the folder each leads to, since two records may spell one
 	// folder two ways and a done file names it a third (held-once.ts).
 	const handled = new Set(
@@ -337,7 +353,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 					waiting: waitingAlong(session.id, here.quest, carrying.waitingFrom),
 					// What its quest put up is kept beside the looks the same.
 					proposed: proposedAlong(session.id, here.quest, carrying.looksFrom),
-					...carrying.alongOf?.(session.id),
+					...(session.id === packs?.session ? packs.along : {}),
 					largestFile: largest,
 					watch,
 				}),
@@ -353,7 +369,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 		tell(session.id, away.trees);
 	};
 	const last = here.resting.find(
-		(session) => session.id === carrying.last && carries(session),
+		(session) => session.id === packs?.session && carries(session),
 	);
 	for (const session of here.resting) {
 		if (session !== last && carries(session)) await carried(session);
@@ -370,32 +386,34 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 				.map((tree) => tree.path),
 		]),
 	].filter((path) => unhandled(path) && !waits.has(path));
-	try {
-		// Only a done file written, or a failure, is timed: with no tree
-		// left, or every tree skipped, nothing will arrive to pair with it.
-		const quest = await timing(
-			carrying,
-			here.quest,
-			(watch: Stopwatch) =>
-				carryQuestTrees(
-					exec,
-					left,
-					into,
-					home,
-					here.quest,
-					largest,
-					watch,
-					pinned,
-					carrying.room,
-				),
-			(carried) => carried.file !== undefined,
-		);
-		tell(here.quest, quest.trees);
-		if (quest.file !== undefined) files.push(quest.file);
-	} catch (error) {
-		// Its earlier carry was put back; mycelium hears why from the failed line.
-		refused.push(`the hypha's own trees: ${messageOf(error)}`);
-	}
+	// A pack of one session alone leaves the hypha's own as it lies.
+	if (!packs?.alone)
+		try {
+			// Only a done file written, or a failure, is timed: with no tree
+			// left, or every tree skipped, nothing will arrive to pair with it.
+			const quest = await timing(
+				carrying,
+				here.quest,
+				(watch: Stopwatch) =>
+					carryQuestTrees(
+						exec,
+						left,
+						into,
+						home,
+						here.quest,
+						largest,
+						watch,
+						pinned,
+						carrying.room,
+					),
+				(carried) => carried.file !== undefined,
+			);
+			tell(here.quest, quest.trees);
+			if (quest.file !== undefined) files.push(quest.file);
+		} catch (error) {
+			// Its earlier carry was put back; mycelium hears why from the failed line.
+			refused.push(`the hypha's own trees: ${messageOf(error)}`);
+		}
 	if (last !== undefined) await carried(last);
 	say({ kind: "done", files });
 	if (refused.length === 0) return true;

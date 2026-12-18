@@ -14,7 +14,8 @@
  * and no done file, its earlier carry stranded in `.before`. So each
  * folder keeps a record of whose carry it is, which process runs it and
  * what it placed, and the next carry beside it finishes the job for any
- * whose process is gone, or, in this process, whose carry has returned:
+ * whose process is gone (`running` says how that is told across pid
+ * namespaces), or, in this process, whose carry has returned:
  * where the owner's done file stands, the carry
  * did too, and its folder goes; where none does, what it placed comes
  * out and what it replaced goes back. Whatever takes a done file's name
@@ -34,17 +35,35 @@
  * gzipped left a session's whole log, would be copied whole to go aside,
  * so it stays where it is, replaced where the carry places its name, and
  * goes once the carry stands where the carry only drops it.
+ *
+ * One carry is itself a fenced command: a parked session packed by a
+ * run in its own fence (pack-parked.ts), which can't write the folder
+ * beside the scratches. It alone stages in its hypha's scratch, under
+ * `tmp/` ({@link stagingInScratch}), and only where the system itself
+ * says the folder beside the scratches is read-only, which is the fence
+ * proven and no claim of the run's ({@link stagesBeside}). What is
+ * staged there is as far from the hypha's other commands as the
+ * handover it is placed in, which they write already, and a run so
+ * fenced reaches nothing through a record or a link planted there that
+ * the planter couldn't reach itself. No carry that runs unfenced reads
+ * that folder, since to it a planted record would be a way out: so a
+ * pack killed part-way there is finished only by the next pack into
+ * its handover, and until then what it placed lies in the handover
+ * with no done file, which the session's own carry, woken, replaces.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
+	accessSync,
+	constants,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
+	rmdirSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -52,6 +71,7 @@ import { hostname } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { moveFile } from "../files/move-file.ts";
 import { removeTree, tidyTree } from "../files/remove-tree.ts";
+import { pidNamespaceHere } from "../process/pid-namespace.ts";
 import { processGlobal } from "../process/process-global.ts";
 import { CARRY_STAGING } from "../sandbox/quest-folders.ts";
 import { doneFileOf } from "./handover.ts";
@@ -83,27 +103,11 @@ const RECORD = ".carry.json";
 const live = processGlobal("pi.carry.staging.live", () => new Set<string>());
 
 /**
- * The folder the carries of the work in hand stage in, where it isn't
- * the one beside the scratches ({@link stagingWithin}).
+ * How long a carry whose process this one can't ask after counts as
+ * running, by when its record was last written: longer than a carry
+ * of large trees takes between two files placed.
  */
-const within = new AsyncLocalStorage<string>();
-
-/**
- * Runs `work` with each carry it makes staged in `root` and not
- * beside the quest scratches. That folder is kept out of a fenced
- * command's reach so nothing a session runs can change what a carry
- * has staged, which also keeps out a carry that is itself such a
- * command: a parked session packed by a run in its own fence
- * (pack-parked.ts). It names a folder of its hypha's own scratch, where
- * what is staged is as far from the hypha's other commands as the
- * handover it is placed in, which they can write already.
- */
-export function stagingWithin<T>(
-	root: string,
-	work: () => Promise<T>,
-): Promise<T> {
-	return within.run(root, work);
-}
+export const STAGED_APART_RUNS_MS = 30 * 60_000;
 
 /** A carry's staging folder, and how what is staged there is placed. */
 export interface Stage {
@@ -136,6 +140,12 @@ interface StageRecord {
 	readonly owner: string;
 	readonly machine: string;
 	readonly pid: number;
+	/**
+	 * The pid namespace that pid is counted in, as Linux names it
+	 * (../process/pid-namespace.ts); none off Linux, or from a harness
+	 * before records said one.
+	 */
+	readonly pidSpace?: string | undefined;
 	/** What it placed in the handover, each named before it lands. */
 	readonly placed: readonly string[];
 	/**
@@ -165,6 +175,65 @@ export function stagingBeside(scratch: string): string {
 }
 
 /**
+ * The folder the carries of the work in hand stage in, where it isn't
+ * the one beside the scratches ({@link stagingWithin}).
+ */
+const within = new AsyncLocalStorage<string>();
+
+/** The hypha's temporary folder in its scratch, which no archive packs and no share reads. */
+const SCRATCH_TMP = "tmp";
+
+/**
+ * Where a carry into the handover `into` stages when it is a fenced
+ * command that can't write the folder beside the scratches: in its
+ * hypha's own scratch, under `tmp/`.
+ */
+export function stagingInScratch(into: string): string {
+	return join(dirname(dirname(into)), SCRATCH_TMP, STAGING_ROOT);
+}
+
+/**
+ * Whether a carry into `into` can stage beside the scratches, as
+ * every carry does: false only where the system says that folder is
+ * read-only, as a fence binds it. A fenced command can't bring that
+ * about for a carry that runs unfenced, so one never stages where
+ * such a command writes. Anything else that keeps it from being
+ * written is thrown.
+ */
+export function stagesBeside(into: string): boolean {
+	try {
+		accessSync(stagingMade(stagingOf(into)), constants.W_OK);
+		return true;
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "EROFS") {
+			return false;
+		}
+		throw error;
+	}
+}
+
+/**
+ * Runs `work` with each carry it makes staged in `root` and not
+ * beside the quest scratches, and takes `root` away after where
+ * nothing is left in it. For the one carry that is a fenced command
+ * (this file's header says why it is safe there and nowhere else).
+ */
+export async function stagingWithin<T>(
+	root: string,
+	work: () => Promise<T>,
+): Promise<T> {
+	try {
+		return await within.run(root, work);
+	} finally {
+		try {
+			rmdirSync(root);
+		} catch {
+			// Another pack stages there, or one left what the next finishes.
+		}
+	}
+}
+
+/**
  * What `work` answers, given a staging folder beside the handover
  * `into` for `owner`'s carry. Where `work` throws, the files it placed
  * are taken out of `into` and what they replaced put back; either way
@@ -189,8 +258,7 @@ export async function staged<T>(
 		writeRecord(folder, {
 			into,
 			owner,
-			machine: hostname(),
-			pid: process.pid,
+			...ownProcess(),
 			placed,
 			...(failed ? { failed } : {}),
 		});
@@ -424,11 +492,7 @@ function sweep(tmp: string, into: string): void {
 			// this process's, so no other sweeps it while this one does.
 			const folder = join(tmp, `${STAGING}swept-${randomUUID()}`);
 			renameSync(found, folder);
-			writeRecord(folder, {
-				...record,
-				machine: hostname(),
-				pid: process.pid,
-			});
+			writeRecord(folder, { ...record, ...ownProcess() });
 			// Its done file standing means it stood, unless it failed and put
 			// that back itself: what waits aside is old.
 			if (record.failed || !isFile(doneFileOf(into, record.owner))) {
@@ -436,8 +500,7 @@ function sweep(tmp: string, into: string): void {
 				if (back.stuck.length > 0 || back.left.length > 0) {
 					writeRecord(folder, {
 						...record,
-						machine: hostname(),
-						pid: process.pid,
+						...ownProcess(),
 						placed: back.stuck,
 						failed: true,
 					});
@@ -496,10 +559,11 @@ function readRecord(folder: string): StageRecord | undefined {
 			readFileSync(join(folder, RECORD), "utf8"),
 		);
 		if (typeof read !== "object" || read === null) return undefined;
-		const { into, owner, machine, pid, placed, failed } =
+		const { into, owner, machine, pid, pidSpace, placed, failed } =
 			read as Partial<StageRecord>;
 		if (
 			(failed !== undefined && typeof failed !== "boolean") ||
+			(pidSpace !== undefined && typeof pidSpace !== "string") ||
 			typeof into !== "string" ||
 			!plain(owner) ||
 			typeof machine !== "string" ||
@@ -509,9 +573,30 @@ function readRecord(folder: string): StageRecord | undefined {
 		) {
 			return undefined;
 		}
-		return { into, owner, machine, pid, placed, failed };
+		return { into, owner, machine, pid, pidSpace, placed, failed };
 	} catch {
 		return undefined;
+	}
+}
+
+/** This process, as a staging folder's record names whose carry it is. */
+function ownProcess(): Pick<StageRecord, "machine" | "pid" | "pidSpace"> {
+	const pidSpace = pidNamespaceHere();
+	return {
+		machine: hostname(),
+		pid: process.pid,
+		...(pidSpace === undefined ? {} : { pidSpace }),
+	};
+}
+
+/** Whether the record in `folder` was written less than {@link STAGED_APART_RUNS_MS} ago. */
+function writtenLately(folder: string): boolean {
+	try {
+		const written = lstatSync(join(folder, RECORD)).mtimeMs;
+		return Date.now() - written < STAGED_APART_RUNS_MS;
+	} catch {
+		// Nothing says when, so nothing says it is old.
+		return true;
 	}
 }
 
@@ -519,9 +604,17 @@ function readRecord(folder: string): StageRecord | undefined {
  * Whether the carry `record` in `folder` names may still be running: its
  * process is alive, or it ran on another machine, where this one can't
  * tell. One of this process's own runs only while its carry does.
+ *
+ * A pid names a process only within its pid namespace, and each pi on
+ * a cloud room, and each fenced command, is in one of its own: asked
+ * from another, a live carry's pid names nobody, or somebody else. So
+ * a record of another namespace, or of none where this process is in
+ * one, is not asked after: its carry counts as running while its
+ * record was written lately, and as gone once it wasn't.
  */
 function running(record: StageRecord, folder: string): boolean {
 	if (record.machine !== hostname()) return true;
+	if (record.pidSpace !== pidNamespaceHere()) return writtenLately(folder);
 	if (record.pid === process.pid) return live.has(folder);
 	try {
 		process.kill(record.pid, 0);
