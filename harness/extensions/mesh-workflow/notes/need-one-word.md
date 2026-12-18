@@ -37,6 +37,18 @@ that word
   and that it was not woken. A word no cell was taken by is never
   said to be one no cell works on.
 
+A fit is counted in words of a cell's work, and the folder its
+session runs in is none
+([`lib/mesh/need-title.ts`](../../../lib/mesh/need-title.ts)). A
+cell's title is its window's, which ends in that folder's name, and
+routing read the whole of it: of 473 cells listed that day 207 held
+`worker`, the home folder a session on a worker machine starts in,
+so a need saying worker and one more word found a cell by two words
+where it worked on one. Now a window's title gives the words of the
+session's name alone, and a cell holds its repository's name only
+where its record names one, which a node's stub of a cell on another
+machine does not: such a cell says its repository in a subject.
+
 A need found by two words or more, or by a word fewer than six cells
 work on, goes where it went before. A cell named by address is no
 need and is woken as before. Nothing is added to a message, a
