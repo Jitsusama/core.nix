@@ -24,7 +24,7 @@ pub fn help() -> Help {
         "net devices Study",
         "one device in full, from each of its sources",
     )
-    .example("net --json", "the whole record, as net.network/1")
+    .example("net status --json", "the whole record, as net.network/1")
     .example(
         "net uplink",
         "who filled this machine's uplink over the last 5 s",
@@ -39,6 +39,8 @@ pub fn help() -> Help {
     ]
     .into_iter()
     .fold(root, Help::subcommand)
+    // Only a leaf acts: typed bare, net answers this help.
+    .group()
     .exit(Exit::Failed, "the daemon stopped")
     .exit(
         Exit::Unavailable,
@@ -47,7 +49,7 @@ pub fn help() -> Help {
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
-/// The network at a glance, which `net` typed bare answers too.
+/// The network at a glance.
 fn status() -> Help {
     Help::new(
         "status",
@@ -197,13 +199,39 @@ mod tests {
         (ending.exit, ending.stderr)
     }
 
-    /// `net status` is the leaf for what `net` typed bare still answers, so
-    /// the kit takes the word and both end the same way.
+    /// Only a leaf acts (docs/commands.md): `net` typed bare answers its
+    /// help and reads no record, where until 18 December 2026 it drew the
+    /// network as `net status` does. Asked for a record it is refused,
+    /// since help ending done would pass for one.
     #[test]
-    fn status_ends_as_net_typed_bare_does() {
+    fn net_typed_bare_answers_its_help_and_reads_no_record() {
+        let ending = terminal_kit::run(
+            &super::help(),
+            "0",
+            &terminal_kit::Environment::of([false; 3], &[]),
+            Vec::new(),
+            |_| panic!("net typed bare started its body"),
+        );
+        assert_eq!(ending.exit, terminal_kit::Exit::Done, "{}", ending.stderr);
+        assert!(
+            ending.stdout.starts_with("Usage:  net ") && ending.stdout.contains("\nCommands:\n"),
+            "bare net didn't answer its help: {}",
+            ending.stdout
+        );
+        let (exit, said) = ended(&["--json"]);
+        assert_eq!(exit, terminal_kit::Exit::Usage, "{said}");
+        assert!(
+            said.contains("net answers nothing typed bare") && said.contains("net --help"),
+            "a record asked of bare net wasn't refused in net's words: {said}"
+        );
+    }
+
+    /// `net status` is the leaf that draws the network, so the kit takes
+    /// the word and its body is what answers.
+    #[test]
+    fn status_is_the_leaf_that_draws_the_network() {
         let (exit, said) = ended(&["status"]);
         assert_ne!(exit, terminal_kit::Exit::Usage, "status is refused: {said}");
-        assert_eq!((exit, said), ended(&[]), "status and bare net part ways");
     }
 
     /// A line typed to `net devices NAME` before its act moved is handed

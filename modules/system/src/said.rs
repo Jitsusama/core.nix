@@ -501,7 +501,7 @@ mod tests {
 
     #[test]
     fn each_tie_says_its_own_owners_note() {
-        let net = "as read at 11:54; just now net --json gave no answer in 20 s";
+        let net = "as read at 11:54; just now net status --json gave no answer in 20 s";
         let repos = "as read at 11:55; just now repos --json gave no answer in 20 s";
         let ties = json!({
             "cells": {"busy": 2, "idle": 3, "ended": 0},
