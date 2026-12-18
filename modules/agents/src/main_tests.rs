@@ -495,7 +495,7 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
     let said: Vec<(String, String)> = heard
         .try_iter()
         .filter_map(|one| match one {
-            Heard::PutOffWant(known, sum, _) => Some((known, sum)),
+            Heard::PutOffWant(known, sum, ..) => Some((known, sum)),
             _ => None,
         })
         .collect();

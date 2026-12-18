@@ -77,6 +77,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::NotNow;
 use crate::address::capitals;
 use crate::by_page;
 use crate::clock;
@@ -1521,7 +1522,15 @@ impl Kept {
     /// again of its session, heard, as any put off is (`PutOff`). It
     /// is said of the thing as its record serves it, never of what is
     /// kept beside for an answer to it, which is served nowhere.
-    pub fn put_off(&mut self, known: &str) -> bool {
+    ///
+    /// What it says is what his Not Now meant (`how`): put off, and
+    /// saved for later too where he saved it (`later`, there only
+    /// then); or, brought back, neither, so it needs him again. One
+    /// refused for the most saved says nothing new.
+    pub fn put_off(&mut self, known: &str, how: NotNow) -> bool {
+        if how == NotNow::Full {
+            return false;
+        }
         let named = |thing: &Value| thing["known"].as_str() == Some(known);
         let asked = self
             .asks
@@ -1537,9 +1546,38 @@ impl Kept {
         let Some(thing) = asked else {
             return false;
         };
-        thing["putOff"] = json!(true);
+        thing["putOff"] = json!(how != NotNow::Back);
+        if how == NotNow::Later {
+            thing["later"] = json!(true);
+        } else if let Some(said) = thing.as_object_mut() {
+            let _ = said.remove("later");
+        }
         self.unwritten = true;
         true
+    }
+
+    /// Each record kept, as its session last made it or as a thing
+    /// kept beside a first: the asks that stand through a session's
+    /// silence, for whoever holds something for as long as its ask
+    /// stands (wants.rs's `PutOff::let_go_unasked`).
+    pub fn records(&self) -> impl Iterator<Item = &Value> {
+        self.asks.iter().map(|one| &one.record)
+    }
+
+    /// Who each ask kept that he answered is (`known`): one his
+    /// answer is kept for, owed or taken, and one the node took his
+    /// answer to as it was steered (left.rs). Read before the asks
+    /// heard leave, it says which of those that then left he had
+    /// answered.
+    #[must_use]
+    pub fn answered_names(&self) -> Vec<String> {
+        let answered = |one: &&Stood| one.answer.is_some() || self.steered.holds(one);
+        let known = |one: &Stood| one.record["known"].as_str().map(str::to_owned);
+        self.asks
+            .iter()
+            .filter(answered)
+            .filter_map(known)
+            .collect()
     }
 
     /// Notes the sessions that say a presence under `address` as what
@@ -2499,7 +2537,7 @@ mod tests {
     fn one_put_off_beside_the_first_stays_put_off_as_it_moves_up() {
         let (mut kept, second, _) = unheard_with_two_beside();
         let known = second["known"].as_str().unwrap_or("");
-        let put = kept.put_off(known);
+        let put = kept.put_off(known, NotNow::Hour);
         let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
         let answered = kept.answered("SKIFF", &answer, NOON + 2_000);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 3_000);
@@ -3309,12 +3347,12 @@ mod tests {
         let known = asked[0]["known"].as_str().unwrap_or("");
         let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
         assert!(
-            !kept.put_off(known),
+            !kept.put_off(known, NotNow::Hour),
             "an ask its session says was marked here, where its record is made anew"
         );
         let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
         assert!(
-            kept.put_off(known),
+            kept.put_off(known, NotNow::Hour),
             "an unheard ask he put off wasn't found"
         );
         let stood = kept.standing(Vec::new());
@@ -3325,6 +3363,65 @@ mod tests {
             back,
             asked.to_vec(),
             "heard again, it wasn't served as its session's presence makes it"
+        );
+    }
+
+    /// An unheard ask says what his Not Now meant, no presence making
+    /// its record anew to say it: saved for later it says so beside
+    /// being put off, and brought back it says neither and needs him.
+    /// Said put off alone, the shell told one he saved from one an
+    /// hour brings back by nothing, and one he brought back stayed put
+    /// off for as long as its session was unheard.
+    #[test]
+    fn an_unheard_ask_says_whether_he_saved_it_for_later_or_brought_it_back() {
+        let mut kept = Kept::default();
+        let asked = [asks("SKIFF", AT, "aa")];
+        let known = asked[0]["known"].as_str().unwrap_or("");
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let mut says = |how: NotNow| {
+            let found = kept.put_off(known, how);
+            let stood = kept.standing(Vec::new());
+            let first = stood.first().cloned().unwrap_or_default();
+            (found, first["putOff"].clone(), first["later"].clone())
+        };
+        assert_eq!(
+            [
+                NotNow::Later,
+                NotNow::Full,
+                NotNow::Hour,
+                NotNow::Later,
+                NotNow::Back
+            ]
+            .map(&mut says),
+            [
+                (true, json!(true), json!(true)),
+                (false, json!(true), json!(true)),
+                (true, json!(true), Value::Null),
+                (true, json!(true), json!(true)),
+                (true, json!(false), Value::Null),
+            ],
+            "whether the unheard ask was found, and whether it then says it is put off \
+             and saved for later: saved, refused for the most saved, put off for an \
+             hour, saved again, and brought back"
+        );
+        let names = |kept: &Kept| -> Vec<String> {
+            let known = |record: &Value| record["known"].as_str().map(str::to_owned);
+            kept.records().filter_map(known).collect()
+        };
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let unanswered = kept.answered_names();
+        let answered = kept.answered("SKIFF", &answer, NOON + 2);
+        assert_eq!(
+            (names(&kept), unanswered, answered, kept.answered_names()),
+            (
+                vec![known.to_owned()],
+                Vec::new(),
+                true,
+                vec![known.to_owned()]
+            ),
+            "who the asks kept are, and which of them he answered, before his answer \
+             to the one kept and after"
         );
     }
 

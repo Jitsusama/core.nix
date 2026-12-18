@@ -15,7 +15,9 @@
 //! rings once for each (Sessions.qml's stopped), so the shell judges no
 //! want itself (KRINS0 item 4, ending #3853's stopgap). Joel may put one
 //! off for an hour (`PutOff`), and it says so and rings for none of it, so
-//! the shell leaves it out of what needs him until then.
+//! the shell leaves it out of what needs him until then. He may save one
+//! for later too, which is put off with no hour: until he brings it back
+//! or it asks something new (`NotNow`).
 //!
 //! Long because a want's record, its putting off, its ring and the
 //! answer steered to it are each read from the same session's presence,
@@ -299,11 +301,19 @@ impl Wants {
     /// him is put off by itself, so the name is that of its first want or
     /// of one served beside it (`also`). With the name comes the sum of
     /// all that ask says, as its record serves it, which what is put off
-    /// is kept with (`PutOff`).
-    pub fn put_off(&self, said: &Value) -> Option<Result<(String, String), String>> {
+    /// is kept with (`PutOff`), and what the ask means for it (`NotNow`),
+    /// refused where it says two things at once. One to save an ask for
+    /// later, with `SAVED_AT_MOST` of the things served saved already
+    /// and this none of them, means only that it is refused for that
+    /// (`NotNow::Full`).
+    pub fn put_off(&self, said: &Value) -> Option<Result<(String, String, NotNow), String>> {
         if said["ask"] != "not-now" {
             return None;
         }
+        let how = match NotNow::asked(said) {
+            Ok(how) => how,
+            Err(why) => return Some(Err(why)),
+        };
         // Only by an address of an address's shape, as an act is asked
         // (acts.rs): the long s reads as S in Unicode's capitals.
         let address = match asked_by("not-now", &said["address"]) {
@@ -325,6 +335,8 @@ impl Wants {
         let asked = std::iter::once(record)
             .chain(beside)
             .find(|one| one["known"].as_str() == Some(seen));
+        let saved = things(&held.records).filter(|(_, thing)| thing["later"] == true);
+        let full = how == NotNow::Later && saved.count() >= SAVED_AT_MOST;
         Some(asked.map_or_else(
             || {
                 Err(format!(
@@ -335,10 +347,80 @@ impl Wants {
                 Ok((
                     seen.to_owned(),
                     one["sum"].as_str().unwrap_or("").to_owned(),
+                    if full && one["later"] != true {
+                        NotNow::Full
+                    } else {
+                        how
+                    },
                 ))
             },
         ))
     }
+}
+
+/// What a Not Now means for the ask it names (`Wants::put_off`). With
+/// no more said it puts the ask off for an hour, as it always did. One
+/// that says `"later": true` saves the ask for later: put off with no
+/// hour, until he brings it back or it asks something new, since For
+/// You's Later is a list he comes back to and an hour's end put what
+/// he had saved there among what needs him now. One that says
+/// `"back": true` brings back an ask he put off, either way, which
+/// needs him again from the next making: without it, one he took out
+/// of Later stayed hidden for the rest of its hour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotNow {
+    /// Put off for `PUT_OFF_FOR_MS`.
+    Hour,
+    /// Saved for later, with no hour.
+    Later,
+    /// Brought back: put off no longer.
+    Back,
+    /// Asked to be saved for later and refused, `SAVED_AT_MOST` being
+    /// saved already: nothing changes, and the ask needs him still.
+    Full,
+}
+
+impl NotNow {
+    /// What `said`, a not-now, means for its ask, refused where it says
+    /// both `later` and `back`. Only a field that is true says a thing.
+    fn asked(said: &Value) -> Result<Self, String> {
+        match (said["later"] == true, said["back"] == true) {
+            (true, true) => Err("not-now says both later and back, which no ask means".to_owned()),
+            (true, false) => Ok(Self::Later),
+            (false, true) => Ok(Self::Back),
+            (false, false) => Ok(Self::Hour),
+        }
+    }
+
+    /// What a not-now of this meaning is answered for the ask `known`:
+    /// that it is put off, for how long where it has an hour and that
+    /// it is saved for later where it has none; that it is back; or,
+    /// refused for the most saved, an error of a code of its own with
+    /// that most (`most`), which the shell words for him.
+    #[must_use]
+    pub fn answered(self, known: &str) -> Value {
+        match self {
+            Self::Hour => {
+                json!({"putOff": known, "forMs": u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0)})
+            }
+            Self::Later => json!({"putOff": known, "later": true}),
+            Self::Back => json!({"back": known}),
+            Self::Full => json!({"error": {"code": "later-full", "most": SAVED_AT_MOST,
+                "message": format!("{SAVED_AT_MOST} are saved for later, the most")}}),
+        }
+    }
+}
+
+/// The journal's line of an ask saved for later, by the name it was
+/// saved under as `named` says it, that is saved no longer, and `why`.
+/// A row of his that leaves Later or comes back to what needs him
+/// says here which it was, so someone asked why can tell him from the
+/// journal (DM2UB0's ruling, 2026-12-18).
+fn saved_no_longer(name: &str, why: &str) -> String {
+    format!(
+        "agents: {} is saved for later no longer: {why}",
+        named(name)
+    )
 }
 
 /// Each thing the want `records` ask, with its session's address: the
@@ -596,8 +678,45 @@ fn shown_alone(thing: &Value) -> bool {
 pub const PUT_OFF_FOR_MS: u128 = 3_600_000;
 
 /// The file beside the daemon's others that keeps the wants put off, so a
-/// daemon started again within the hour still holds them off.
+/// daemon started again within the hour still holds them off, and holds
+/// one saved for later however long it was down.
 pub const PUT_OFF_FILE: &str = "wants-put-off.json";
+
+/// How long an ask put off is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Until {
+    /// Until this moment, in milliseconds: Not Now's hour.
+    Hour(u128),
+    /// Until he brings it back or it asks something new: saved for
+    /// later, which no clock ends. The longer of any two.
+    Later,
+}
+
+impl Until {
+    /// Whether it still holds at `now_ms`.
+    fn holds(self, now_ms: u128) -> bool {
+        match self {
+            Self::Hour(until) => until > now_ms,
+            Self::Later => true,
+        }
+    }
+
+    /// The moment its hour ends, none for one with no hour.
+    fn hour(self) -> Option<u128> {
+        match self {
+            Self::Hour(until) => Some(until),
+            Self::Later => None,
+        }
+    }
+}
+
+/// The most asks he may have saved for later at once, as his list
+/// shows them: past these another is refused, in words his launcher
+/// can show, and stays among what needs him until he brings one back
+/// or answers one. None saved is ever let go to make room, which
+/// would drop an ask of his or put back a row that had not changed
+/// (DM2UB0's ruling, 2026-12-18).
+pub const SAVED_AT_MOST: usize = 64;
 
 /// The table of names the put-off file at `path` holds, none where
 /// there is no file, or why it can't be read.
@@ -614,13 +733,26 @@ fn tabled(path: &Path) -> Result<Option<serde_json::Map<String, Value>>, String>
     }
 }
 
-/// What one entry of the put-off file keeps at `now_ms`, its time and
-/// its sum, or none where it is left out. One kept as a time alone is
-/// read with no sum. One kept in braces whose sum is no sum as the
-/// daemon writes one, or that says none, is left out, as one that says
-/// no time is: read with no sum it held every ask under its name, where
-/// its writer meant one (a council, 2026-12-12).
-fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
+/// What one entry of the put-off file keeps at `now_ms`, how long it is
+/// held and its sum, or none where it is left out. One kept as a time
+/// alone is read with no sum. One kept in braces whose sum is no sum as
+/// the daemon writes one, or that says none, is left out, as one that
+/// says no time is: read with no sum it held every ask under its name,
+/// where its writer meant one (a council, 2026-12-12).
+///
+/// One in braces that says `later` is saved for later: it says no time
+/// and is held to none, so no hour's cap from this start ends it. It
+/// alone may say no sum, which is how the daemon writes one saved by
+/// its name, there being no time to write bare; one whose sum is said
+/// and is no sum is left out as any is.
+fn entry(kept: &Value, now_ms: u128) -> Option<(Until, String)> {
+    if kept["later"] == true {
+        let sum = match &kept["sum"] {
+            Value::Null => "",
+            sum => sum.as_str().filter(|sum| summed::is_sum(sum))?,
+        };
+        return Some((Until::Later, sum.to_owned()));
+    }
     let (until, sum) = match kept {
         Value::Object(_) => {
             let sum = kept["sum"].as_str().filter(|sum| summed::is_sum(sum));
@@ -629,7 +761,7 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
         _ => (kept, ""),
     };
     let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
-    Some((until, sum.to_owned()))
+    Some((Until::Hour(until), sum.to_owned()))
 }
 
 /// How many characters of a name from the put-off file a line takes,
@@ -673,10 +805,13 @@ fn named(name: &str) -> String {
 /// `now_ms`. Left out, such a one is no news: read whole it would ask
 /// again all the same, and said with the rest it stood among the
 /// three named, ahead of the one that rang (a council, 2026-12-12).
+/// Never one that says `later`, whose time, if it says one, is not
+/// what it is held by.
 fn over(kept: &Value, now_ms: u128) -> bool {
-    kept["until"]
-        .as_u64()
-        .is_some_and(|until| u128::from(until) <= now_ms)
+    kept["later"] != true
+        && kept["until"]
+            .as_u64()
+            .is_some_and(|until| u128::from(until) <= now_ms)
 }
 
 /// What a line says of the `spent` entries a reading left out whose
@@ -726,8 +861,9 @@ fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
     })
 }
 
-/// The wants Joel put off, by who each is (`known`), each until when, in
-/// milliseconds, and with the sum of all it said as he put it off
+/// The wants Joel put off, by who each is (`known`), each until when
+/// (`Until`: an hour's end in milliseconds, or, saved for later, until
+/// he brings it back), and with the sum of all it said as he put it off
 /// (`summed::summed`), "" where it said none. A want that offers no
 /// answers keeps its name through every ask its session raises over
 /// it, so held by the name alone a new question under the name of one
@@ -740,8 +876,25 @@ fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
 /// of those its file keeps with a sum and every one kept without: a
 /// switch back inside the hour shows each summed one as needing him
 /// again, and its next put-off writes the file without them.
+///
+/// One saved for later is kept in braces saying `later` and no time. A
+/// daemon from before that, the one at `b16a4459`, reads each entry in
+/// braces for a time and leaves out one that says none, naming it in
+/// its line of what it left out: a switch back shows each saved ask as
+/// needing him again at once, and its next put-off writes the file
+/// without them.
+///
+/// No clock lets a saved one go. One leaves as he brings it back
+/// (`take_back`), and once no ask stands that it holds, made of a
+/// session now or kept through its silence (`let_go_unasked`): he
+/// answered it, its session took it back, or it asks something new
+/// under its name. A session that is only away keeps its save, since
+/// wants/kept.rs keeps what it asks however long it is away, and the
+/// same ask said on its return is the one he saved. So there are
+/// never more saved than things asked of him that stand, which that
+/// keep bounds.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct PutOff(BTreeMap<String, (u128, String)>);
+pub struct PutOff(BTreeMap<String, (Until, String)>);
 
 /// How far past the count of an ask he put off another raising of its
 /// want counts from a later start of its session. A harness counts its
@@ -761,10 +914,10 @@ fn numbered(known: &str) -> Option<(&str, u64)> {
 }
 
 impl PutOff {
-    /// What `path` keeps at `now_ms`, each held at most an hour from then
-    /// whatever the file says or the clock did, or none put off when it
-    /// isn't there or can't be read whole; what each entry is read as,
-    /// `entry` says. The cases' alone: it says nothing of what it left
+    /// What `path` keeps at `now_ms`, each with an hour held at most an
+    /// hour from then whatever the file says or the clock did, or none
+    /// put off when it isn't there or can't be read whole; what each
+    /// entry is read as, `entry` says. The cases' alone: it says nothing of what it left
     /// out, and the daemon's start reading through it again would be
     /// silent with nothing red (a council, 2026-12-12).
     #[cfg(test)]
@@ -814,7 +967,9 @@ impl PutOff {
 
     /// Writes what's put off to `path` whole, renamed into place: each
     /// name with its time and its sum, or with its time alone where it
-    /// has no sum, as the file kept every one before sums.
+    /// has no sum, as the file kept every one before sums; and one
+    /// saved for later with `later` in its time's place, in braces
+    /// with or without a sum.
     pub fn write(&self, path: &Path) -> io::Result<()> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
@@ -824,11 +979,12 @@ impl PutOff {
             .0
             .iter()
             .map(|(known, (until, sum))| {
-                let until = u64::try_from(*until).unwrap_or(0);
-                let kept = if sum.is_empty() {
-                    json!(until)
-                } else {
-                    json!({"until": until, "sum": sum})
+                let count = |ms: u128| u64::try_from(ms).unwrap_or(0);
+                let kept = match (*until, sum.is_empty()) {
+                    (Until::Hour(until), true) => json!(count(until)),
+                    (Until::Hour(until), false) => json!({"until": count(until), "sum": sum}),
+                    (Until::Later, true) => json!({"later": true}),
+                    (Until::Later, false) => json!({"later": true, "sum": sum}),
                 };
                 (known.clone(), kept)
             })
@@ -852,30 +1008,182 @@ impl PutOff {
     /// the press prints.
     #[must_use = "its line is the journal's"]
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
-        self.0.retain(|_, (until, _)| *until > now_ms);
+        self.keep(known, sum, Until::Hour(now_ms + PUT_OFF_FOR_MS), now_ms)
+    }
+
+    /// Keeps the want `known`, which sums as `sum`, put off `until`,
+    /// from `now_ms`, letting go those whose hour is over, with the
+    /// line `put` says of.
+    fn keep(&mut self, known: &str, sum: &str, until: Until, now_ms: u128) -> Option<String> {
+        self.0.retain(|_, (until, _)| until.holds(now_ms));
         // A sum that is no sum as one is written is kept as none: kept
         // as said it held by that sum until the daemon started again
         // and was left out of the reading after, so his press held for
         // less than its hour (a council, 2026-12-12).
         let kept = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
-        self.0
-            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, kept.to_owned()));
+        self.0.insert(known.to_owned(), (until, kept.to_owned()));
+        let how_long = match until {
+            Until::Hour(_) => "for the hour",
+            Until::Later => "until the person brings it back",
+        };
         (kept != sum).then(|| {
             format!(
                 "agents: put off {} by its name alone, the sum said of it being no sum as \
-                 this daemon writes one, so every ask under that name is held for the hour",
+                 this daemon writes one, so every ask under that name is held {how_long}",
                 named(known)
             )
         })
     }
 
+    /// Joel saves the want `known`, which sums as `sum`, for later at
+    /// `now_ms`: put off as `put` puts one off and with its line, but
+    /// with no hour, so only `take_back` and `let_go_unasked` end it.
+    #[must_use = "its line is the journal's"]
+    pub fn save(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
+        self.keep(known, sum, Until::Later, now_ms)
+    }
+
+    /// Joel brings back the want `known`, which sums as `sum`: what
+    /// he put off under its name is put off no longer, for an hour or
+    /// saved for later, and neither is one of an earlier start of its
+    /// session that held it by that sum (`earlier_starts`), so the
+    /// next making serves it as needing him. It hands back the
+    /// journal's line for each saved for later that this ended.
+    #[must_use = "its lines are the journal's"]
+    pub fn take_back(&mut self, known: &str, sum: &str) -> Vec<String> {
+        let mut held: Vec<String> = self
+            .earlier_starts(known, 0)
+            .filter(|(_, (_, kept))| kept == sum)
+            .map(|(other, _)| other.clone())
+            .collect();
+        held.push(known.to_owned());
+        let gone = held.iter().filter_map(|name| {
+            let (until, _) = self.0.remove(name)?;
+            (until == Until::Later).then(|| saved_no_longer(name, "the person brought it back"))
+        });
+        gone.collect()
+    }
+
+    /// What a Not Now that means `how` does with the want `known`,
+    /// which sums as `sum`, at `now_ms` (`put`, `save`, `take_back`),
+    /// with the journal's lines of it. One refused for the most saved
+    /// changes nothing and is said.
+    #[must_use = "its lines are the journal's"]
+    pub fn heard(&mut self, how: NotNow, known: &str, sum: &str, now_ms: u128) -> Vec<String> {
+        match how {
+            NotNow::Hour => self.put(known, sum, now_ms).into_iter().collect(),
+            NotNow::Later => self.save(known, sum, now_ms).into_iter().collect(),
+            NotNow::Back => self.take_back(known, sum),
+            NotNow::Full => vec![format!(
+                "agents: refused to save {} for later, {SAVED_AT_MOST} being saved already, \
+                 the most, so it needs the person still, and can be saved once the person \
+                 brings one back or answers one",
+                named(known)
+            )],
+        }
+    }
+
+    /// Whether any ask is saved for later, which most makings find
+    /// none is, so what `let_go_unasked` reads is gathered only then.
+    #[must_use]
+    pub fn saves(&self) -> bool {
+        self.0.values().any(|(until, _)| *until == Until::Later)
+    }
+
+    /// Lets go each ask saved for later that stands no more: none of
+    /// `records`, the want records made of the sessions now and those
+    /// kept through their silence (wants/kept.rs), says a thing under
+    /// its name that it holds, nor a later start's saying of it. It
+    /// hands back the journal's line of each, which says how it was
+    /// read to have left: he answered it, where its name is among
+    /// `answered`, read of the asks kept before any left; it asks
+    /// something new under its name, or its session says it again
+    /// under another, either of which needs him and is saved no
+    /// longer though it is worded back; its session, `there` by its
+    /// address in capitals, asks it no more; or its session is unheard
+    /// and the keep let its ask go.
+    ///
+    /// One whose session is only away is never let go here: parked,
+    /// moving, out of reach or between two harnesses, what it asks is
+    /// kept, and the same ask said on its return is the one he saved,
+    /// which nothing but his word brings back to what needs him
+    /// (DM2UB0's ruling, 2026-12-18).
+    #[must_use = "its lines are the journal's"]
+    pub fn let_go_unasked<'a>(
+        &mut self,
+        records: impl Iterator<Item = &'a Value>,
+        answered: &[String],
+        there: impl Fn(&str) -> bool,
+    ) -> Vec<String> {
+        let things: Vec<(&str, [&str; 2])> = records
+            .flat_map(|record| {
+                let beside = record["also"].as_array().into_iter().flatten();
+                std::iter::once(record).chain(beside)
+            })
+            .filter_map(|thing| {
+                let sums = [&thing["sum"], &thing["sumWas"]].map(|sum| sum.as_str().unwrap_or(""));
+                Some((thing["known"].as_str()?, sums))
+            })
+            .collect();
+        let mut asked: Vec<&String> = Vec::new();
+        for (known, sums) in &things {
+            let alike = |kept: &str| kept.is_empty() || sums[0].is_empty() || sums.contains(&kept);
+            let own = self.0.get_key_value(*known);
+            asked.extend(
+                own.filter(|(_, (_, kept))| alike(kept))
+                    .map(|(name, _)| name),
+            );
+            let earlier = self.earlier_starts(known, 0);
+            let held = earlier.filter(|(_, (_, kept))| sums.contains(&kept.as_str()));
+            asked.extend(held.map(|(name, _)| name));
+        }
+        let saved = self
+            .0
+            .iter()
+            .filter(|(_, (until, _))| *until == Until::Later);
+        let gone: Vec<(String, String)> = saved
+            .filter(|(name, _)| !asked.contains(name))
+            .map(|(name, (_, sum))| {
+                let address = name.split(' ').next().unwrap_or("");
+                let its = |other: &str| other.split(' ').next() == Some(address);
+                let again = |(other, sums): &&(&str, [&str; 2])| {
+                    !sum.is_empty() && its(other) && sums.contains(&sum.as_str())
+                };
+                let why = if answered.contains(name) {
+                    "the person answered it".to_owned()
+                } else if things.iter().any(|(other, _)| other == name) {
+                    "it asks something new under its name, so it needs the person again".to_owned()
+                } else if let Some((other, _)) = things.iter().find(again) {
+                    format!(
+                        "its session says it again under another name, {}, so it needs the \
+                         person again",
+                        named(other)
+                    )
+                } else if there(&capitals(address)) {
+                    "its session asks it no more".to_owned()
+                } else {
+                    "its session is unheard and what it asked is kept no more".to_owned()
+                };
+                (name.clone(), why)
+            })
+            .collect();
+        let said = gone.iter().map(|(name, why)| saved_no_longer(name, why));
+        let lines = said.collect();
+        for (name, _) in gone {
+            let _ = self.0.remove(&name);
+        }
+        lines
+    }
+
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
     /// needs Joel again though no wait for it ended, as a sleep or a
-    /// session said first leaves it.
+    /// session said first leaves it. One saved for later has no hour
+    /// and ends none.
     pub fn ended_between(&self, after_ms: u128, by_ms: u128) -> bool {
         self.0
             .values()
-            .any(|(until, _)| *until > after_ms && *until <= by_ms)
+            .filter_map(|(until, _)| until.hour())
+            .any(|until| until > after_ms && until <= by_ms)
     }
 
     /// Whether the want `known`, which sums as `sum`, is put off at
@@ -887,7 +1195,7 @@ impl PutOff {
     }
 
     /// As `holds`, the ask's sum made by `sum` only where the name is
-    /// kept with a sum inside its hour, since nothing else reads it: a
+    /// kept with a sum inside its time, since nothing else reads it: a
     /// sum reads all an ask says, a look's carried text too, and each
     /// making asks this of every session that needs him, most often
     /// with nothing put off (a council, 2026-12-12).
@@ -901,19 +1209,42 @@ impl PutOff {
     /// its hour, each time its cloud machine took a new harness
     /// (K205V7's read at home, 2026-12-16, three raisings of one
     /// approval in 79 minutes). It is held for what is left of the hour
-    /// he gave the first, and no longer.
+    /// he gave the first, and no longer, or, the first saved for later,
+    /// for as long as that one is.
     pub fn holds_by(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> bool {
-        if let Some((_, kept)) = self.0.get(known).filter(|(until, _)| *until > now_ms) {
-            return kept.is_empty() || {
+        self.held_until(known, sum, now_ms).is_some()
+    }
+
+    /// Until when the want `known` is put off at `now_ms`, as
+    /// `holds_by` reads whether it is, none where it isn't: the time
+    /// of its own name's entry, else the longest of those an earlier
+    /// start's saying of it is held for.
+    fn held_until(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> Option<Until> {
+        if let Some((until, kept)) = self.0.get(known).filter(|(until, _)| until.holds(now_ms)) {
+            let holds = kept.is_empty() || {
                 let sum = sum();
                 sum.is_empty() || *kept == sum
             };
+            return holds.then_some(*until);
         }
-        let before = self.before_this_start(known, now_ms);
-        !before.is_empty() && before.contains(&sum().as_str())
+        let mut before = self.earlier_starts(known, now_ms).peekable();
+        before.peek()?;
+        let sum = sum();
+        before
+            .filter(|(_, (_, kept))| *kept == sum)
+            .map(|(_, (until, _))| *until)
+            .max()
     }
 
-    /// The sums of the asks he put off, each inside its hour, that the
+    /// Until when the want `known` is put off at `now_ms`, by the sum
+    /// it has (`sum`) or by the one it had (`was`, `summed::summed_was`),
+    /// none where it is put off by neither.
+    fn held_as(&self, known: &str, sum: &str, was: Option<&str>, now_ms: u128) -> Option<Until> {
+        let by = |sum: &str| self.held_until(known, || sum.to_owned(), now_ms);
+        by(sum).or_else(|| was.and_then(by))
+    }
+
+    /// The asks he put off, each inside its time at `now_ms`, that the
     /// ask `known` may be, said again by a later start of its session:
     /// those under its want, kept with a sum, whose count this one's
     /// is past by `START_APART`. One kept with no sum holds its own
@@ -922,19 +1253,21 @@ impl PutOff {
     /// again, worded as one he put off, counts a few past it and needs
     /// him as ever, the same call asked anew being another ask (a
     /// council, 2026-12-12).
-    fn before_this_start(&self, known: &str, now_ms: u128) -> Vec<&str> {
-        let Some((named, raised)) = numbered(known) else {
-            return Vec::new();
-        };
-        self.0
-            .iter()
-            .filter(|(_, (until, kept))| *until > now_ms && !kept.is_empty())
-            .filter_map(|(other, (_, kept))| {
-                let (name, went) = numbered(other)?;
-                let apart = raised.checked_sub(went)?;
-                (name == named && apart >= START_APART).then_some(kept.as_str())
-            })
-            .collect()
+    fn earlier_starts(
+        &self,
+        known: &str,
+        now_ms: u128,
+    ) -> impl Iterator<Item = (&String, &(Until, String))> {
+        let later = numbered(known);
+        self.0.iter().filter(move |(other, (until, kept))| {
+            let earlier = later.zip(numbered(other));
+            until.holds(now_ms)
+                && !kept.is_empty()
+                && earlier.is_some_and(|((named, raised), (name, went))| {
+                    let apart = raised.checked_sub(went);
+                    name == named && apart.is_some_and(|apart| apart >= START_APART)
+                })
+        })
     }
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`, by
@@ -972,12 +1305,12 @@ impl PutOff {
     /// How long from `now_ms` until the soonest want still put off needs
     /// Joel again, so its record is made anew then, and at most a minute,
     /// since a sleep stops the wait's clock but not the hour's; none while
-    /// none is.
+    /// none is. One saved for later has no hour, so nothing waits for it.
     pub fn wait(&self, now_ms: u128) -> Option<Duration> {
         self.0
             .values()
-            .map(|(until, _)| until)
-            .filter(|until| **until > now_ms)
+            .filter_map(|(until, _)| until.hour())
+            .filter(|until| *until > now_ms)
             .min()
             .map(|until| Duration::from_millis(u64::try_from(until - now_ms).unwrap_or(u64::MAX)))
             .map(|wait| wait.min(Duration::from_mins(1)))
@@ -1095,6 +1428,10 @@ pub(crate) fn changed_after_word(wants: &Value) -> Option<&str> {
 /// from one that isn't; and, for a look that says a kind of notice,
 /// the sum it had while that was summed (`sumWas`,
 /// `summed::summed_was`), which what was kept of it then is under.
+/// One he put off says so (`putOff`) and rings for nothing, and one
+/// of those he saved for later says that too (`later`, there only
+/// then), by which the shell tells what is held until he brings it
+/// back from what an hour brings back.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -1105,8 +1442,8 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     let known = known(address, wants);
     let sum = summed::summed(wants);
     let was = summed::summed_was(wants);
-    let held_off = put_off.holds(&known, &sum, now_ms)
-        || put_off.holds_as_it_was(&known, was.as_deref(), now_ms);
+    let held = put_off.held_as(&known, &sum, was.as_deref(), now_ms);
+    let held_off = held.is_some();
     let mut record = json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
@@ -1133,6 +1470,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     }
     if let Some(parts) = parts::parts(wants) {
         record["parts"] = parts;
+    }
+    if held == Some(Until::Later) {
+        record["later"] = json!(true);
     }
     record
 }
@@ -3715,7 +4055,11 @@ mod tests {
         assert_eq!(
             held.put_off(&json!({"ask": "not-now", "address": "skiff",
                 "known": "SKIFF approval-1"})),
-            Some(Ok(("SKIFF approval-1".to_owned(), String::new()))),
+            Some(Ok((
+                "SKIFF approval-1".to_owned(),
+                String::new(),
+                NotNow::Hour
+            ))),
             "the ask Joel saw, by its address whatever its case, and no sum of one that \
              says nothing"
         );
@@ -3755,9 +4099,14 @@ mod tests {
             [
                 Some(Ok((
                     "BUOY question-1".to_owned(),
-                    summed::summed(&question)
+                    summed::summed(&question),
+                    NotNow::Hour
                 ))),
-                Some(Ok(("BUOY approval-2".to_owned(), summed::summed(&look)))),
+                Some(Ok((
+                    "BUOY approval-2".to_owned(),
+                    summed::summed(&look),
+                    NotNow::Hour
+                ))),
                 Some(Err(
                     "BUOY asks something new, which still needs Joel".to_owned()
                 )),
@@ -3796,6 +4145,229 @@ mod tests {
             held.put_off(&json!({"ask": "answer"})),
             None,
             "another ask is none of this"
+        );
+    }
+
+    /// A Not Now says what it means for its ask: nothing more, the
+    /// hour it always gave; `later`, saved until he brings it back;
+    /// `back`, put off no longer. Only a field that is true says a
+    /// thing, and one that says both is refused. With as many saved
+    /// as may be, another is refused for that, but one saved already.
+    #[test]
+    fn not_now_says_whether_it_saves_an_ask_for_later_or_brings_it_back() {
+        let question = json!({"id": "question-1", "kind": "question", "said": "which tide?"});
+        let sum = summed::summed(&question);
+        let held = Wants::default();
+        let _ = held.hold(served(&[asking("SKIFF", "running", &question)]).iter(), 0);
+        let meant = |held: &Wants, address: &str, more: Value| {
+            let mut said = json!({"ask": "not-now", "address": address,
+                "known": format!("{address} question-1")});
+            for (field, value) in more.as_object().into_iter().flatten() {
+                said[field] = value.clone();
+            }
+            held.put_off(&said)
+                .map(|named| named.map(|(_, _, how)| how))
+        };
+        let both = "not-now says both later and back, which no ask means".to_owned();
+        assert_eq!(
+            [
+                json!({}),
+                json!({"later": true}),
+                json!({"back": true}),
+                json!({"later": false, "back": "yes"}),
+                json!({"later": true, "back": true}),
+            ]
+            .map(|more| meant(&held, "SKIFF", more)),
+            [
+                Some(Ok(NotNow::Hour)),
+                Some(Ok(NotNow::Later)),
+                Some(Ok(NotNow::Back)),
+                Some(Ok(NotNow::Hour)),
+                Some(Err(both)),
+            ],
+            "what a Not Now means that says no more, later, back, neither as a truth, \
+             and both"
+        );
+        assert_eq!(
+            held.put_off(&json!({"ask": "not-now", "address": "SKIFF",
+                "known": "SKIFF question-1", "later": true})),
+            Some(Ok(("SKIFF question-1".to_owned(), sum, NotNow::Later))),
+            "one saved for later is named with its sum as one put off is"
+        );
+        // As many sessions as may have an ask saved, each with one
+        // that is, and two more: one saved too, one not.
+        let mut many: Vec<Value> = (0..SAVED_AT_MOST)
+            .map(|at| asking(&format!("S{at}"), "running", &question))
+            .collect();
+        many.push(asking("BUOY", "running", &question));
+        let mut records = served(&many);
+        for record in &mut records {
+            record["later"] = json!(true);
+        }
+        let most = Wants::default();
+        let kelp = served(&[asking("KELP", "running", &question)]);
+        let _ = most.hold(records.iter().skip(1).chain(&kelp), 0);
+        assert_eq!(
+            [
+                meant(&most, "KELP", json!({"later": true})),
+                meant(&most, "BUOY", json!({"later": true})),
+                meant(&most, "KELP", json!({})),
+                meant(&most, "BUOY", json!({"back": true})),
+            ],
+            [
+                Some(Ok(NotNow::Full)),
+                Some(Ok(NotNow::Later)),
+                Some(Ok(NotNow::Hour)),
+                Some(Ok(NotNow::Back)),
+            ],
+            "with the most saved: what a Not Now means that saves one more, saves one \
+             saved already, puts one off for the hour, and brings one back"
+        );
+        let count = u64::try_from(SAVED_AT_MOST).unwrap_or(0);
+        assert_eq!(
+            [NotNow::Hour, NotNow::Later, NotNow::Back, NotNow::Full]
+                .map(|how| how.answered("A q")),
+            [
+                json!({"putOff": "A q", "forMs": 3_600_000}),
+                json!({"putOff": "A q", "later": true}),
+                json!({"back": "A q"}),
+                json!({"error": {"code": "later-full", "most": count,
+                    "message": "64 are saved for later, the most"}}),
+            ],
+            "what each is answered: the hour it has, that it is saved, that it is back, \
+             and a refusal of its own code that says the most"
+        );
+    }
+
+    /// What he saved for later leaves only by his word or as its ask
+    /// does, and the journal says which: he brought it back; he
+    /// answered it; it asks something new under its name; its session
+    /// says it again under another name; its session asks it no more;
+    /// or, its session unheard, the keep let its ask go. One a later
+    /// start says again stands, as does one whose ask is kept through
+    /// its session's silence. Let go by a clock, or with its session
+    /// only away, the same ask said again came back to what needs him.
+    #[test]
+    fn a_save_leaves_by_his_word_or_with_its_ask_and_says_which() {
+        let sum = "00000000000000a1";
+        let other = "00000000000000b2";
+        let thing = |known: &str, sum: &str| json!({"known": known, "sum": sum});
+        let names = [
+            "A q-1",
+            "B q-1",
+            "C q-1",
+            "D q raised:5",
+            "E q-1",
+            "F q-1",
+            "G q-1",
+        ];
+        let mut put_off = PutOff::default();
+        for name in names {
+            let _ = put_off.save(name, sum, 1_000);
+        }
+        let _ = put_off.save("H q-1", "", 1_000);
+        let _ = put_off.put("I q-1", sum, 1_000);
+        let mut first = thing("B q-1", other);
+        first["also"] = json!([thing("C q-2", sum), thing("H q-1", other)]);
+        let standing = [
+            first,
+            thing("D q raised:1005", sum),
+            json!({"known": "G q-1", "sum": other, "sumWas": sum}),
+        ];
+        let answered = ["A q-1".to_owned()];
+        let day = 24 * PUT_OFF_FOR_MS;
+        let lines = put_off.let_go_unasked(standing.iter(), &answered, |address| address == "E");
+        let gone =
+            |name: &str, why: &str| format!("agents: {name:?} is saved for later no longer: {why}");
+        assert_eq!(
+            lines,
+            [
+                gone("A q-1", "the person answered it"),
+                gone(
+                    "B q-1",
+                    "it asks something new under its name, so it needs the person again"
+                ),
+                gone(
+                    "C q-1",
+                    "its session says it again under another name, \"C q-2\", so it needs \
+                     the person again"
+                ),
+                gone("E q-1", "its session asks it no more"),
+                gone(
+                    "F q-1",
+                    "its session is unheard and what it asked is kept no more"
+                ),
+            ],
+            "the journal's line of each save let go, and of none that stands: a later \
+             start's saying of one, one whose ask sums as it did, one saved by its name \
+             alone, and one put off for an hour"
+        );
+        assert_eq!(
+            [
+                "D q raised:1005",
+                "D q raised:5",
+                "G q-1",
+                "H q-1",
+                "I q-1",
+                "A q-1"
+            ]
+            .map(|name| put_off.holds(name, sum, 1_000 + day)),
+            [true, true, true, true, false, false],
+            "whether each is put off a day on: a later start's saying of one saved, that \
+             one, one that sums as it did, one saved by its name alone, one put off for \
+             an hour, and one let go"
+        );
+        let none = put_off.let_go_unasked(standing.iter(), &answered, |_| true);
+        assert_eq!(
+            none,
+            Vec::<String>::new(),
+            "asked again, nothing more leaves"
+        );
+        let back = [
+            put_off.take_back("D q raised:1005", sum),
+            put_off.take_back("I q-1", sum),
+            put_off.take_back("I q-1", sum),
+        ];
+        assert_eq!(
+            (
+                back,
+                put_off.holds("D q raised:1005", sum, 2_000),
+                put_off.holds("I q-1", sum, 2_000)
+            ),
+            (
+                [
+                    vec![gone("D q raised:5", "the person brought it back")],
+                    Vec::new(),
+                    Vec::new()
+                ],
+                false,
+                false
+            ),
+            "the lines of bringing back a later start's saying of one saved, one put off \
+             for an hour, and that one again, and whether either is put off after"
+        );
+        let said = [NotNow::Later, NotNow::Full, NotNow::Back]
+            .map(|how| put_off.heard(how, "K q-1", "its words", 2_000));
+        assert_eq!(
+            said,
+            [
+                vec![
+                    "agents: put off \"K q-1\" by its name alone, the sum said of it being no \
+                     sum as this daemon writes one, so every ask under that name is held \
+                     until the person brings it back"
+                        .to_owned()
+                ],
+                vec![
+                    "agents: refused to save \"K q-1\" for later, 64 being saved already, the \
+                     most, so it needs the person still, and can be saved once the person \
+                     brings one back or answers one"
+                        .to_owned()
+                ],
+                vec![gone("K q-1", "the person brought it back")],
+            ],
+            "what the journal is told of a Not Now that saves an ask whose sum is no sum, \
+             one refused for the most saved, which changes nothing, and one that brings \
+             the saved ask back"
         );
     }
 
