@@ -17893,31 +17893,19 @@ impl<S: Store> Shared<S> {
             id.to_owned(),
         ]);
         command.extend(words);
+        let work = Work {
+            needs: vec![Need::Machine(self.machine.clone())],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: declaring_at_least(None, Some(kind)),
+        };
         let start = Start {
-            title: None,
-            owner: None,
-            work: Work {
-                needs: vec![Need::Machine(self.machine.clone())],
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: declaring_at_least(None, Some(kind)),
-            },
             folder,
             strict: true,
-            command,
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
-            arrival_kept: false.into(),
             unattended: self.runs_unattended(source).into(),
-            behind: false.into(),
+            ..Start::bare(work, command)
         };
         Ok((start, resumes))
     }
@@ -24749,25 +24737,7 @@ mod tests {
     /// its own. A case writes over it only what it is about
     /// (`..bare_start()`), so a word a start gains is said here once.
     fn bare_start() -> Start {
-        Start {
-            behind: false.into(),
-            work: work(Vec::new()),
-            folder: None,
-            strict: false,
-            command: Vec::new(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            title: None,
-            owner: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
-            arrival_kept: false.into(),
-            unattended: crate::wire::Unattended::Unsaid,
-        }
+        Start::bare(work(Vec::new()), Vec::new())
     }
 
     #[test]

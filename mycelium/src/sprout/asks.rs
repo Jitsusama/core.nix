@@ -44,37 +44,26 @@ pub(super) fn start_as(
     // says its letters, so its seed names it as its asker is proved.
     let other = from.filter(|from| asker.is_none_or(|asker| !from.eq_ignore_ascii_case(asker)));
     let Seeded { data, mut left_out } = seeded(seed, other.or(asker), quest, id);
+    let work = Work {
+        needs: machine
+            .map(|machine| Need::Machine(machine.to_owned()))
+            .into_iter()
+            .collect(),
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
+    let command = command(&asker::first(seed, asker, from, quest), data.as_deref());
+    // Nothing of who attends it here: what its sprout says of it is
+    // laid over this ([`super::starting`]), and the node that counts
+    // the start says it where the sprout was asked from a hold it
+    // keeps so.
     let mut start = Start {
-        title: None,
-        owner: None,
-        work: Work {
-            needs: machine
-                .map(|machine| Need::Machine(machine.to_owned()))
-                .into_iter()
-                .collect(),
-            prefers: Vec::new(),
-            tolerates: Vec::new(),
-            may_wait: false,
-            lasts: None,
-            fence: None,
-        },
         folder,
         strict: true,
-        command: command(&asker::first(seed, asker, from, quest), data.as_deref()),
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
-        arrival_kept: false.into(),
-        // Nothing here: what its sprout says of it is laid over this
-        // ([`super::starting`]), and the node that counts the start
-        // says it where the sprout was asked from a hold it keeps so.
-        unattended: crate::wire::Unattended::Unsaid,
-        behind: false.into(),
+        ..Start::bare(work, command)
     };
     if let Some(note) = note {
         told_too(&mut start.command, note, &mut left_out);
