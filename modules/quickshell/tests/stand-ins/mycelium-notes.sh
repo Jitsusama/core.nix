@@ -10,4 +10,5 @@ set -euo pipefail
 echo "$*" >>"$STARTED"
 case " $* " in
 *" start "*) echo '{"Err":"stood in"}' ;;
+*) ;;
 esac

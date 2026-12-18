@@ -706,22 +706,12 @@ in
   # A start on a quest a session holds already goes to that session, woken
   # first where it is parked, and starts none, here or on another machine
   # (modules/quickshell/tests/sessions-start-goes-to-holder.qml), with niri,
-  # the node, the harness's decider and the realm's mycelium stood in: the
-  # last laid on the PATH by its name, through bash, since the sandbox has
-  # no env at the path its first line names.
-  a-start-on-a-held-quest-goes-to-its-session =
-    goToCaseHeard "a-start-on-a-held-quest-goes-to-its-session"
+  # the node, the harness's decider and the realm's mycelium stood in
+  # (checks/held-start-laid.nix).
+  a-start-on-a-held-hypha-goes-to-its-session =
+    goToCaseHeard "a-start-on-a-held-hypha-goes-to-its-session"
       ../tests/sessions-start-goes-to-holder.qml
-      ''
-        export SPAWN_DECIDE=${../tests/stand-ins/spawn-decide.sh} DECIDED=$PWD/decided
-        export STARTED=$PWD/started-there
-        touch $DECIDED $STARTED
-        mkdir stood-in
-        printf '#!%s\nexec %s %s "$@"\n' ${lib.getExe pkgs.bash} ${lib.getExe pkgs.bash} \
-          ${../tests/stand-ins/mycelium-notes.sh} > stood-in/mycelium
-        chmod +x stood-in/mycelium
-        export PATH=$PWD/stood-in:${lib.makeBinPath [ pkgs.bash ]}:$PATH
-      ''
+      (import ./held-start-laid.nix { inherit lib pkgs; })
       (wroteIn ../tests/sessions-start-holder-ends.txt);
 
   # A fresh session the harness hands over is asked of its spawn decider before

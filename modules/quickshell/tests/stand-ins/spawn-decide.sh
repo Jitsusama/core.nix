@@ -27,23 +27,23 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-# The line naming the session that holds a quest, and whether one does.
-held() {
-	case "$1" in
-	QEST-HELD-LIVE) echo "held LIVEAA skiff s-live live" ;;
-	QEST-HELD-AWAY) echo "held AWAYBB elsewhere s-away live" ;;
-	QEST-HELD-NAP) echo "held NAPPCC skiff s-nap parked" ;;
-	# One with a record and no presence, named by its session alone.
-	QEST-HELD-BARE) echo "held - - s-live live" ;;
-	# Two the shell lists no row of, the second on no machine it can say.
-	QEST-HELD-GONE) echo "held GONEEE lighthouse s-gone live" ;;
-	QEST-HELD-ADRIFT) echo "held GONEFF - s-adrift parked" ;;
-	*) return 1 ;;
-	esac
-}
+# The line naming the session that holds the quest asked of, and none
+# where nobody holds it.
+quest=${QUEST_WORKFLOW_AUTOLOAD_ID:-}
+holding=""
+case "$quest" in
+QEST-HELD-LIVE) holding="held LIVEAA skiff s-live live" ;;
+QEST-HELD-AWAY) holding="held AWAYBB elsewhere s-away live" ;;
+QEST-HELD-NAP) holding="held NAPPCC skiff s-nap parked" ;;
+# One with a record and no presence, named by its session alone.
+QEST-HELD-BARE) holding="held - - s-live live" ;;
+# Two the shell lists no row of, the second on no machine it can say.
+QEST-HELD-GONE) holding="held GONEEE lighthouse s-gone live" ;;
+QEST-HELD-ADRIFT) holding="held GONEFF - s-adrift parked" ;;
+*) ;;
+esac
 
 if [ -n "$holder" ]; then
-	quest=${QUEST_WORKFLOW_AUTOLOAD_ID:-}
 	echo "asked who holds $quest" >>"$DECIDED"
 	case "$quest" in
 	QEST-OLD) exit 1 ;;
@@ -53,8 +53,10 @@ if [ -n "$holder" ]; then
 		trap 'kill "$mute"; exit 143' TERM
 		wait "$mute"
 		;;
+	*) ;;
 	esac
-	held "$quest" || exit 3
+	[ -n "$holding" ] || exit 3
+	echo "$holding"
 	exit 0
 fi
 
@@ -62,9 +64,9 @@ fi
 # shell waits on its answer however long it takes rather than racing
 # decidesWithin into a window of its own.
 if [ -n "$start" ]; then
-	quest=${QUEST_WORKFLOW_AUTOLOAD_ID:-}
 	echo "started $quest in $PWD" >>"$DECIDED"
-	if held "$quest"; then
+	if [ -n "$holding" ]; then
+		echo "$holding"
 		exit 0
 	fi
 	case "$quest" in

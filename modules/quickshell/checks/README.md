@@ -28,7 +28,8 @@ threw while it ran. The Wi-Fi cases and the Go To cases are built with it.
 
 `go-to-ends.nix` holds the journal lines the two Go To checks want of the
 shell, read by `sessions.nix` alone, which stays under its length without
-them.
+them. `held-start-laid.nix` holds what the check of a start on a hypha a
+session holds lays before its case, apart for the same reason.
 
 A check copies the shell's own files with `copied` from `helpers.nix`,
 naming only the ones it uses. `imports.nix` says what each file imports of
