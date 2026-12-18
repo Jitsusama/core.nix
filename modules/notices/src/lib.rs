@@ -15,6 +15,8 @@
 //! - [`front`]: the one in front, which the arrival line shows.
 //! - [`picture`]: a notice's own picture, one sent as pixels written out.
 //! - [`store`]: the history on disk, the shell's taken once.
+//! - [`keeper`]: the thread that writes the history, and whether a burst
+//!   of changes is told or kept first.
 //! - [`daemon`]: all of it behind one lock, an arrival and the shell's asks.
 //! - [`bus`]: the server on the session bus.
 //! - [`body`]: what a notice said, plain and styled, and its links.
@@ -30,6 +32,7 @@ pub mod daemon;
 pub mod front;
 pub mod held;
 pub mod judged;
+pub mod keeper;
 pub mod notice;
 pub mod picture;
 pub mod posted;

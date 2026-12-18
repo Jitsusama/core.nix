@@ -216,6 +216,10 @@ pub struct State {
     pub sharing: bool,
     /// Where pictures sent as pixels are written.
     pub pictures: PathBuf,
+    /// Whether a notice has arrived, anew or said again in place, since
+    /// the history's keeper last took this: a burst that holds an
+    /// arrival is kept before any watch is told of it (keeper.rs).
+    pub arrived: bool,
     /// Signals owed to senders, oldest first.
     pub owed: Vec<Signal>,
     /// What's to be asked of senders' daemons, by each notice's id and
@@ -268,6 +272,7 @@ impl State {
             quiet,
             sharing: false,
             pictures,
+            arrived: false,
             owed: Vec::new(),
             asking: Vec::new(),
             from_bots: Vec::new(),
@@ -548,6 +553,7 @@ impl State {
     /// whose conversation knocked with nothing of it read since makes no
     /// sound (`one_knock`), and is left for the journal to say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
+        self.arrived = true;
         let replacing = sent.replaces != 0 && self.holding.is_live(sent.replaces);
         let id = if replacing {
             sent.replaces
