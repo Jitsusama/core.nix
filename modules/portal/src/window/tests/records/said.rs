@@ -68,6 +68,15 @@ fn say_goes_to_the_session_he_reads_the_cell_shown_or_the_one_whose_record_is() 
     // What the window told him is no session's.
     runs(&mut opened, "messages");
     opened.until("all said in --notes");
+    // Words typed over it are told no road, there being none.
+    let rest = opened
+        .window
+        .recording(vec![Does::Send(b"this\n".to_vec())]);
+    assert_eq!(rest, [], "what was sent went on");
+    notes(
+        &opened,
+        &["nothing sent", "these are the ostiole's messages"],
+    );
     runs(&mut opened, "Say mend the tide's flake");
     assert_eq!(sent(&said), [], "over the window's own page");
     notes(
