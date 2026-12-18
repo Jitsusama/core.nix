@@ -41,11 +41,12 @@ const SAID_WITHIN: Duration = Duration::from_secs(20);
 /// How long a release said is kept waiting on what the provider
 /// says, under the two seconds a maker's program gives the node's
 /// answer.
-// In tests as long as the asking itself, so a stand-in's shell,
-// slow on a loaded machine, is waited out and each case reads the
-// provider's own answer.
+// In tests long enough that a stand-in's shell, slow on a loaded
+// machine, is waited out and each case reads the provider's own
+// answer, and short of the asking itself, so a case of a silent
+// provider is answered before its asking ends.
 const ANSWERED_WITHIN: Duration = if cfg!(test) {
-    SAID_WITHIN
+    Duration::from_secs(10)
 } else {
     Duration::from_millis(1500)
 };

@@ -6491,8 +6491,8 @@ the machine released, as made beside it, its why
 for good; the machine's record stays as it reads. A program that
 says the machine is stopped, or nothing of it in 20 s, keeps
 nothing. The word is answered within 1.5 s: with what the provider
-said by then, and otherwise that it is asked, the asking going on
-apart and the node's log saying how it ended. `kept` is
+said in that time, and otherwise that it is asked, the asking going
+on apart and the node's log saying how it ended. `kept` is
 false, and nothing is refused or lost, since the way in says the same
 at its next dial: for `stopped` of a machine a link holds, which reads
 as that link says, of one that declared nothing, which reads out of
@@ -6510,8 +6510,8 @@ it, and another realm's release ends no doubt here), the book
 saying so already, in words
 that name the place and no machine; for `released` of a machine
 made beside the node whose provider doesn't say it is gone, hasn't
-said so yet or is being asked of that place already, the first
-and the last losing the word; for `started` while
+answered within 1.5 s or is being asked of that place by an earlier
+word, the first and the last losing the word; for `started` while
 this node is itself letting the make go, and for `started` of a
 machine made beside the node that a link holds, nothing
 more being dialled; for `stopped` and `started`
