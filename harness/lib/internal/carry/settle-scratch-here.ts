@@ -11,7 +11,11 @@
  * machine's node pipes it in on standard input as one JSON object,
  * `{"on": <the machine landed on>, "arrival": <its word>}`, of at
  * most {@link HANDED_MOST} bytes, then closes it. Neither node
- * judges it: what it proves is asked here alone.
+ * judges it: what it proves is asked here alone. Where the landing's
+ * node counted, in no fence, what of the scratch's parts stands
+ * there (counts-here.ts), it hands that beside the two as
+ * `"counted"`, which is the node's own word and not the session's,
+ * and lets this machine's own parts go (settle-parts-spent.ts).
  *
  * With `--landed` the scratch alone is asked of: no tree, no folder a
  * session began in and no temporary folder is touched, so a settle
@@ -38,16 +42,18 @@ import { messageOf } from "./message.ts";
 import { WEIGHED_FOR_MS } from "./scratch-tagged.ts";
 import { holderIn, lsofCwds, type ProcessCwd, processCwds } from "./settle.ts";
 import { handoverHere } from "./settle-here.ts";
-import { type LeftAsked, type LeftLine, shedLeft } from "./settle-scratch.ts";
+import { type LeftAsked, type LeftSaid, shedLeft } from "./settle-scratch.ts";
 import { isHanded } from "./settle-scratch-rests.ts";
 import { openIn, shedsHere } from "./settle-temp.ts";
 
 /**
  * The most bytes that are read: what a landing said, which its node
- * holds to 256 KiB, and the machine's name and the object's own
- * words around it.
+ * holds to 256 KiB, what its node counted of the scratch's parts,
+ * a line of under 256 bytes for each of the 4,096 a carry packs at
+ * most, and the machine's name and the object's own words around
+ * them.
  */
-export const HANDED_MOST = 256 * 1024 + 1024;
+export const HANDED_MOST = 256 * 1024 + 1024 * 1024 + 1024;
 
 /** A session's id as a done file's name may hold it. */
 const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
@@ -62,7 +68,7 @@ interface Asking {
 	readonly hypha: string;
 	readonly session: string;
 	readonly handed: unknown;
-	readonly say: (line: LeftLine) => void;
+	readonly say: (line: LeftSaid) => void;
 }
 
 /** How a machine reads what was handed and lets a scratch go. */

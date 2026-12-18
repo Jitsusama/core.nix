@@ -107,7 +107,11 @@ Forms:
            tree: it lets go of what the session's scratch still
            holds here, by what its landing said, handed on
            standard input as {"on", "arrival"}; a machine's first
-           ask lists it and takes nothing. Where it ran it
+           ask lists it and takes nothing. The parts a scratch
+           left in go only where "counted" is handed beside
+           them, what the landing's node had counts say of each
+           part, and is what this machine counts of its own.
+           Where it ran it
            writes that record too, by the word handed, and
            says it last
   lands    say what this machine's arrival would refuse of a

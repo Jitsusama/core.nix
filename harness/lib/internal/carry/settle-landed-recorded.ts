@@ -146,7 +146,8 @@ export async function landedRecorded(
 			const became = await ways.shed({
 				...asking,
 				say: (line) => {
-					rows.push(line);
+					// The record is of the scratch's entries; a part is no entry.
+					if (line.kind === "scratch") rows.push(line);
 					asking.say(line);
 				},
 			});

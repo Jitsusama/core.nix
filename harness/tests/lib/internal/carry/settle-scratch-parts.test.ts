@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type LeftAsked,
-	type LeftLine,
+	type LeftSaid,
 	shedLeft,
 } from "../../../../lib/internal/carry/settle-scratch.ts";
 import { standsAsRead } from "../../../../lib/internal/carry/settle-scratch-parts.ts";
@@ -39,7 +39,7 @@ const FIRST =
 
 /** An asking of the carry in `from`, and what it said. */
 async function asked(at: Machine, from: string, over: Partial<LeftAsked> = {}) {
-	const lines: LeftLine[] = [];
+	const lines: LeftSaid[] = [];
 	const ran = await shedLeft({
 		from,
 		here: "kestrel",
@@ -94,7 +94,7 @@ const partsIn = (into: string) =>
 	);
 
 /** The one line an asking said, of the whole scratch staying, and why. */
-function staysWhole(lines: readonly LeftLine[], scratch: string) {
+function staysWhole(lines: readonly LeftSaid[], scratch: string) {
 	expect(lines).toHaveLength(1);
 	expect(lines[0]).toMatchObject({ path: scratch, did: "stays" });
 	return lines[0]?.why ?? "";

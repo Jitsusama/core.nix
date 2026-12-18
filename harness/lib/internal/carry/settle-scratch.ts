@@ -117,6 +117,7 @@ import {
 import { held, quoted } from "./scratch-held.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
 import { isTagged, WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
+import { countedFor, type PartLine, shedParts } from "./settle-parts-spent.ts";
 import {
 	type OwnCopy,
 	ownParts,
@@ -195,8 +196,11 @@ export interface LeftAsked {
 	readonly bounds?: Bounds;
 	/** The clock, in milliseconds; this machine's unless a test names one. */
 	readonly now?: () => number;
-	readonly say: (line: LeftLine) => void;
+	readonly say: (line: LeftSaid) => void;
 }
+
+/** A line a letting-go says: of the scratch's entries, or of a part of it. */
+export type LeftSaid = LeftLine | PartLine;
 
 const listedMark = (state: string): string => join(state, ".left-listed");
 
@@ -364,6 +368,8 @@ interface Pass extends Went {
 	/** Whether an asking before this one named an entry that would go. */
 	readonly listed: boolean;
 	readonly now: () => number;
+	/** What was handed counted of this carry's parts, and those parts here. */
+	readonly spent: Pick<Parameters<typeof shedParts>[0], "own" | "counted">;
 }
 
 /** Says `line` and writes it in the machine's record; answers whether it was written. */
@@ -371,9 +377,9 @@ function said(
 	asked: LeftAsked,
 	hypha: string,
 	now: () => number,
-	line: LeftLine | object,
+	line: LeftSaid | object,
 ): boolean {
-	if ("kind" in line) asked.say(line as LeftLine);
+	if ("kind" in line) asked.say(line as LeftSaid);
 	const { session, state } = asked;
 	return recorded(state, now(), { hypha, session, ...line });
 }
@@ -629,10 +635,12 @@ async function passOf(
 	if (seated !== undefined) return { why: seated };
 	if (asked.shared(hypha) === "unread") return { why: SHARE_UNREAD };
 	const listed = existsSync(listedMark(asked.state));
-	// Nothing is read where no entry is left to judge: an asking made
-	// again once all went would sum this machine's copy for no line.
-	const copy =
-		entriesOf(top).length === 0
+	const counted = countedFor(handed, done);
+	// Nothing is read where no entry is left to judge and no part to
+	// let go: an asking made again once all went would sum this
+	// machine's copy for no line.
+	const copy: OwnCopy | { readonly why: string } =
+		entriesOf(top).length === 0 && counted === undefined
 			? { holds: new Map<string, Stood>(), newer: [] }
 			: ownCopy(asked, done, top, rests);
 	if ("why" in copy) return copy;
@@ -648,6 +656,7 @@ async function passOf(
 		unlaid: unlaid ?? [],
 		listed,
 		now,
+		spent: { own: copy.parts, counted },
 		went: (path) => holds.has(path) || made.some((one) => within(path, one)),
 		asHeld: (path, stands) => {
 			const stood = holds.get(path);
@@ -705,6 +714,16 @@ export async function shedLeft(asked: LeftAsked): Promise<boolean | "kept"> {
 		if ("why" in pass) return stays(pass.why);
 		const became = new Set<Became>();
 		for (const name of entriesOf(top)) became.add(await shedOne(pass, name));
+		shedParts({
+			...pass.spent,
+			top,
+			here: asked.here,
+			on: pass.rests.on,
+			state: asked.state,
+			kept: became.has("kept"),
+			now,
+			said: (line) => said(asked, hypha, now, line),
+		});
 		if (became.has("listed")) {
 			mkdirSync(asked.state, { recursive: true });
 			writeWhole(listedMark(asked.state), `${new Date(now()).toISOString()}\n`);

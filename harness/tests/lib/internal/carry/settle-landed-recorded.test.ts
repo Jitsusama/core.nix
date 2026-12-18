@@ -24,6 +24,7 @@ import { settledRecorded } from "../../../../lib/internal/carry/settle-recorded.
 import { shedLeft } from "../../../../lib/internal/carry/settle-scratch.ts";
 import type { LandedWays } from "../../../../lib/internal/carry/settle-scratch-here.ts";
 import {
+	doneIn,
 	landed,
 	landedInParts,
 	left,
@@ -274,6 +275,20 @@ describe("the record a letting-go writes of the session that left", () => {
 			lacks: [],
 		});
 		expect(record().taken, "parts, and no one file").not.toHaveProperty("file");
+	});
+
+	it("says whole though a part stays here: a part is no entry of the scratch, and the record is of its entries", async () => {
+		const { settle, letGo, said, record, from } = await carried(true);
+		await settle();
+		const counted = { carry: String(doneIn(from).at), parts: [] };
+
+		await letGo({ ...landedInParts(from), counted } as Handed);
+
+		expect(said, "each part is said, as one that stays").toContainEqual(
+			expect.objectContaining({ kind: "part", did: "stays" }),
+		);
+		expect(said.at(-1)).toEqual(LINE);
+		expect(record()).toMatchObject({ whole: true, lacks: [] });
 	});
 
 	it("says a scratch in parts isn't known whole where the landing says no part taken", async () => {

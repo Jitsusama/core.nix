@@ -389,6 +389,36 @@ describe("the parts of a carried scratch, where an arrival is asked again", () =
 			[{ path: "b.md", holds: "second\n" }],
 		]);
 
+	it("keep the paths each held beside the laying's record, for a count of what stands of them", () => {
+		const at = landing();
+		const parts = partsIn(at.from, [
+			[
+				{ path: "labs/", type: "5" },
+				{ path: "labs/out.txt", holds: "ran\n" },
+			],
+			[{ path: "notes.md", holds: "read\n" }],
+		]);
+		const record = remembered();
+
+		laid(at, parts, undefined, record);
+
+		const kept = (n: number) =>
+			JSON.parse(
+				readFileSync(
+					join(
+						at.scratch,
+						"arrivals",
+						`${SESSION}@tern.parts.${named(n)}.json`,
+					),
+					"utf8",
+				),
+			);
+		expect([kept(1), kept(2)]).toEqual([
+			{ ...record, file: named(1), paths: ["labs", "labs/out.txt"] },
+			{ ...record, file: named(2), paths: ["notes.md"] },
+		]);
+	});
+
 	it("are said again as they were laid, and none is laid twice", () => {
 		const at = landing();
 		const parts = two(at.from);

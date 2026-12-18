@@ -330,6 +330,9 @@ holds, let go once its landing says it holds all of it,
 letting-go to rest on, `settle-scratch-parts.ts` for this machine's
 own parts of a scratch that left in parts, each summed and held
 against it, so its files go and its parts stay,
+`settle-parts-spent.ts` for those parts let go in their turn, each
+where the count the landing's node handed of it is the count of
+its own headers,
 `settle-scratch-here.ts` for that asking
 by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the

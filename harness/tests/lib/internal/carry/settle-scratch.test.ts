@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type LeftAsked,
-	type LeftLine,
+	type LeftSaid,
 	shedLeft,
 } from "../../../../lib/internal/carry/settle-scratch.ts";
 import {
@@ -42,7 +42,7 @@ const FIRST =
 
 /** An asking of the carry in `from`, and what it said and whether a carry lay there. */
 async function asked(at: Machine, from: string, over: Partial<LeftAsked> = {}) {
-	const lines: LeftLine[] = [];
+	const lines: LeftSaid[] = [];
 	const ran = await shedLeft({
 		from,
 		here: "kestrel",
@@ -80,7 +80,7 @@ function recorded(at: Machine, hypha = A) {
 }
 
 /** The lines of one asking that say an entry of `scratch` stays, by its name. */
-const stayed = (lines: readonly LeftLine[], scratch: string) =>
+const stayed = (lines: readonly LeftSaid[], scratch: string) =>
 	Object.fromEntries(
 		lines
 			.filter((line) => line.did === "stays")

@@ -34,8 +34,9 @@
  * letting-go's to take, so every such file that goes is still in
  * this machine's own parts, as it is in its own archive where the
  * scratch went in one. What lets the parts go is a count of the
- * laid scratch made outside the fence where it landed, which this
- * doesn't read.
+ * laid scratch made outside the fence where it landed
+ * (settle-parts-spent.ts), which is held against the count each
+ * part's own headers come to, made here as the part is read.
  *
  * Every part is summed and read through, and the files it holds
  * read beside it: three readings of the scratch's bytes in all, at
@@ -58,6 +59,11 @@ import { count } from "../../ui/count.ts";
 import { heldFolder } from "./held-folder.ts";
 import { BOUNDS, type Bounds, BULK } from "./scratch-goes.ts";
 import { held, quoted, sameFile } from "./scratch-held.ts";
+import {
+	countedOf,
+	type Entry,
+	type PartCounted,
+} from "./scratch-part-counted.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 
 /** A file as it stood when it was held against what it went in. */
@@ -82,6 +88,17 @@ export interface OwnCopy {
 	readonly holds: ReadonlyMap<string, Stood>;
 	/** The files it holds that stand newer here than they went. */
 	readonly newer: readonly string[];
+	/** Each part it is, where it is parts, as it was summed and counted. */
+	readonly parts?: readonly OwnPart[];
+}
+
+/** One of this machine's own parts, as an asking summed and counted it. */
+export interface OwnPart {
+	readonly part: Part;
+	/** What its own headers count to (scratch-part-counted.ts). */
+	readonly counted: PartCounted;
+	/** The part as it stood while it was summed. */
+	readonly stood: Stats;
 }
 
 /**
@@ -149,8 +166,10 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 	}
 	const holds = new Map<string, Stood>();
 	const newer: string[] = [];
+	const summed: OwnPart[] = [];
 	try {
 		for (const [at, part] of parts.entries()) {
+			const entries: Entry[] = [];
 			const nth = `Part ${at + 1} of ${count(parts.length, "part")}, ${quoted(lies + part.file)},`;
 			const proof = held({
 				archive: join(folder.at, part.file),
@@ -162,6 +181,8 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 				// Only a file that stands as it went has its copy in the part:
 				// a folder it names may stand here as a file made since.
 				leftHere: (entry, how, stood) => {
+					const { path, folder: is, size } = entry;
+					entries.push({ path, folder: is, size });
 					if (how === "same" && !entry.folder && stood !== undefined) {
 						holds.set(entry.path, stoodAs(stood));
 					}
@@ -187,6 +208,8 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 				return { why: `${nth} is no longer the file that was read.` };
 			}
 			newer.push(...proof.newer);
+			const counted = countedOf(part.file, entries);
+			summed.push({ part, counted, stood: proof.stood });
 		}
 		// Held by its name alone, it may have come to lead elsewhere.
 		if (folder.byName && folder.lies() !== partsFolderOf(top, here)) {
@@ -197,5 +220,5 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 	} finally {
 		folder.close();
 	}
-	return { holds, newer };
+	return { holds, newer, parts: summed };
 }

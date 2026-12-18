@@ -193,6 +193,24 @@ describe("what standard input hands a settle", () => {
 		expect(await handedOn(input([whole]))).toBe(whole);
 	});
 
+	it("is read whole with a count of the most parts a carry packs beside that arrival", async () => {
+		const arrival = JSON.stringify("x".repeat(256 * 1024 - 2));
+		const part = (n: number) => ({
+			file: `${"s".repeat(64)}.scratch.${n}.tar`,
+			entries: 16_384,
+			bytes: 1024 ** 3,
+			sha256: "a".repeat(64),
+		});
+		const parts = Array.from({ length: 4096 }, (_, n) => part(n + 1));
+		const counted = JSON.stringify({
+			carry: "2026-12-18T19:14:28.571Z",
+			parts,
+		});
+		const whole = `{"on":"${"m".repeat(253)}","arrival":${arrival},"counted":${counted}}`;
+
+		expect(await handedOn(input([whole]))).toBe(whole);
+	});
+
 	it.each([
 		["holds more than is read", () => input(["x".repeat(HANDED_MOST), "x"])],
 		["is a terminal", () => Object.assign(input(["{}"]), { isTTY: true })],
