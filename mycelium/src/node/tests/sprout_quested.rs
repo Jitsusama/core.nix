@@ -9,6 +9,7 @@
 //! one a socket makes names its node's own realm in that call.
 
 use super::*;
+use crate::declared::Kind;
 
 /// The hypha the sessions of these cases extend.
 const HYPHA: &str = "QEST-20261106-HARBOR";
@@ -233,14 +234,14 @@ async fn a_sprout_naming_a_hypha_a_live_session_extends_is_refused_and_told_to_n
 
 // A harness's held spawn asks no sprout: it asks a start whose
 // command opens a new pi told which hypha to load, and five of the
-// seven began so. That start is held to the same: a second session
-// of a hypha a session extends is refused in the same words before
-// anything starts.
+// seven began so. That start, a cell's, is held to the same: a
+// second session of a hypha a session extends is refused in the
+// same words before anything starts.
 #[tokio::test]
 async fn a_start_whose_new_pi_loads_a_hypha_a_live_session_extends_is_refused_the_same() {
     for (what, (address, machine), more, asked_by, named) in extenders() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let skiff = forking_skiff(dir.path(), &[], By::Agent(Kind::None));
         let id = if address.starts_with("s-") {
             address
         } else {
