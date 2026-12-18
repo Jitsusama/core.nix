@@ -4,6 +4,12 @@
 //! the machine it left as its hold ends, and that machine's record
 //! of ends keeps it only once the carry is done: between the two,
 //! nothing there but its record of carries says the session ran.
+//!
+//! And of an arrival on a machine its session stood on before and
+//! left: what that machine keeps of the earlier stay, a presence,
+//! its record of sessions and its record of ends, was last said
+//! before the arrival's start was asked there, and says nothing of
+//! the arrival.
 
 use super::still_arriving::{HOLD_RUNS_THERE, tern_says_no};
 use super::*;
@@ -57,6 +63,116 @@ async fn a_machine_says_no_of_an_arrival_whose_session_it_carried_on_from_here()
         asked_after(&machine, held).await,
         Err(no),
         "and one ordered since the arrival's start says so whatever names it"
+    );
+}
+
+/// What skiff answers where a session of the arrival's was present.
+fn was_present() -> String {
+    format!("{CANT_SAY}a session of it was present here, so its arrival began one")
+}
+
+/// The ask tern's node makes of HARBOR's session's arrival by the
+/// hold its start was answered with, which skiff's book keeps as a
+/// start asked now.
+fn by_its_hold(skiff: &Shared<Memory>) -> Value {
+    booked(skiff, "0a1b2c3d", MAKER, &arrival_of_harbour());
+    json!({"session": "s-harbour", "held": "0a1b2c3d", "from": MAKER})
+}
+
+/// Has skiff's look see HARBOR's session gone, having last said
+/// anything here at `at`, and where `left` says so as one that
+/// left for kestrel then.
+fn seen_gone(skiff: &Shared<Memory>, at: jiff::Timestamp, left: bool) {
+    use crate::node::ended::every::{ENDED, Gone, LEFT_WITHIN, Leaving, Left, by};
+    let gone = Gone {
+        session: "s-harbour".to_owned(),
+        at: at.to_string(),
+        spoke: None,
+        why: ENDED,
+    };
+    let leaving = |_: &Gone, _: Option<jiff::Timestamp>| Leaving {
+        left: left.then(|| Left {
+            until: by(at, LEFT_WITHIN),
+            to: Some("kestrel".to_owned()),
+        }),
+        ..Leaving::default()
+    };
+    let now = jiff::Timestamp::now();
+    let (stand, away) = (HashSet::new(), HashMap::new());
+    (skiff.ends)
+        .look(&stand, &[gone], &away, &leaving, (now, &[]))
+        .expect("the look is kept");
+}
+
+/// HARBOR's session as skiff's store holds it once ended there,
+/// having last said anything at `at`.
+fn ended_here(skiff: &Shared<Memory>, at: jiff::Timestamp) {
+    let said = json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
+                      "busy": false, "state": "idle", "quest": QUEST,
+                      "at": at.to_string()});
+    skiff.store.start_here("s-harbour", said, false);
+    skiff.read_sessions();
+}
+
+/// An hour before now, and a second after it.
+fn earlier_and_since() -> (jiff::Timestamp, jiff::Timestamp) {
+    let now = jiff::Timestamp::now();
+    (
+        now - jiff::SignedDuration::from_hours(1),
+        now + jiff::SignedDuration::from_secs(1),
+    )
+}
+
+// A session that stood on a machine, left it by a carry that was
+// done and was carried back there: its arrival refused a tree and
+// began no session, and the machine answered each ask after it that
+// a session of it was present there, by its record of the leaving.
+// The session ran on neither machine, for good. What a machine keeps
+// of a stay that ended before the arrival's start was asked there
+// says nothing of the arrival.
+#[tokio::test]
+async fn a_machine_says_an_arrival_began_none_whose_session_left_here_before_its_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_asked_by_tern(dir.path());
+    let (earlier, since) = earlier_and_since();
+    seen_gone(&skiff, earlier, true);
+    assert_eq!(
+        asked_after(&skiff, of_harbour()).await,
+        Err(was_present()),
+        "asked by its session alone, nothing says when its start was asked, so a leaving \
+         kept says it was here"
+    );
+    let held = by_its_hold(&skiff);
+    assert_eq!(
+        asked_after(&skiff, held.clone()).await,
+        Ok(json!("Noted")),
+        "a leaving kept from before the arrival's start was asked says nothing of it"
+    );
+    seen_gone(&skiff, since, false);
+    assert_eq!(
+        asked_after(&skiff, held).await,
+        Err(was_present()),
+        "one that said anything here since its start was asked began here"
+    );
+}
+
+#[tokio::test]
+async fn a_machine_says_so_of_a_presence_last_said_before_the_arrivals_start_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_asked_by_tern(dir.path());
+    let (earlier, since) = earlier_and_since();
+    ended_here(&skiff, earlier);
+    let held = by_its_hold(&skiff);
+    assert_eq!(
+        asked_after(&skiff, held.clone()).await,
+        Ok(json!("Noted")),
+        "a presence and a record of the session last said before the start was asked"
+    );
+    ended_here(&skiff, since);
+    assert_eq!(
+        asked_after(&skiff, held).await,
+        Err(was_present()),
+        "one said since the start was asked is a session the arrival began"
     );
 }
 
