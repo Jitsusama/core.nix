@@ -32,6 +32,7 @@
 //! Long because its tests sit beside it: each case drives a watch through
 //! looks and forgets with a counting watcher, and they share its helpers.
 
+mod covered;
 mod rest;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -790,6 +791,8 @@ mod tests {
 
     use super::*;
     use crate::watching::counting::Counting;
+
+    mod under_one_root;
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
 

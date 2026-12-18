@@ -42,6 +42,28 @@ pub struct Raised {
     pub to: Option<u64>,
 }
 
+/// How many descriptors this process holds open now, or none where the
+/// system lists none of them.
+#[must_use]
+pub fn open() -> Option<usize> {
+    None
+}
+
+/// The line a process says of a raise: what the soft limit rose from
+/// and to, and how many descriptors it holds `open` as it says so,
+/// where that was read.
+#[must_use]
+pub fn rose(raised: &Raised, _open: Option<usize>) -> String {
+    let said = |limit: Option<u64>| {
+        limit.map_or_else(|| "unlimited".to_owned(), |limit| limit.to_string())
+    };
+    format!(
+        "open files: the soft limit rose from {} to {}",
+        said(raised.from),
+        said(raised.to)
+    )
+}
+
 /// Raises this process's soft limit on open files to its hard limit, or
 /// to the most this system takes where that is lower, answering what it
 /// was raised from and to, or none where it was already there. A refusal
@@ -293,6 +315,31 @@ mod tests {
                 );
             }
         }
+    }
+
+    // A Mac starts no program with a pipe once it holds more than
+    // 10,240 descriptors, and a climb toward that shows nowhere else:
+    // the line that says the limit says how many are open beside it.
+    #[test]
+    fn the_line_of_a_raise_says_how_many_descriptors_are_open() {
+        let raised = super::Raised {
+            from: Some(256),
+            to: None,
+        };
+        assert_eq!(
+            super::rose(&raised, Some(41)),
+            "open files: the soft limit rose from 256 to unlimited, with 41 open now"
+        );
+        assert_eq!(
+            super::rose(&raised, None),
+            "open files: the soft limit rose from 256 to unlimited",
+            "a count the system didn't give is left out"
+        );
+        let open = super::open();
+        assert!(
+            open.is_some_and(|open| open >= 3),
+            "wanted this process's own count, its three streams at the least, and read {open:?}"
+        );
     }
 
     #[test]
