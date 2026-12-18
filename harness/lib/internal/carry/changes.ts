@@ -119,6 +119,13 @@ export async function patchChanges(
 				"-C",
 				treePath,
 				`--work-tree=${treePath}`,
+				// Minimal stat checks ignore the very fraction a git built
+				// for nanoseconds uses to pass over an older entry. Both
+				// refresh and add must see a same-size edit in that second.
+				"-c",
+				"core.checkStat=default",
+				"-c",
+				"core.trustctime=true",
 				...args,
 			]);
 		const looked = await git([
@@ -304,10 +311,17 @@ async function copyIndex(
 	]);
 	if (said.code !== 0) return refused("copy its index", said.stderr);
 	const from = resolve(treePath, said.stdout.trim());
+	let written: bigint;
 	try {
 		// Before the copy: an index written between the two is then read
 		// as older than it is, which only has git read more files.
-		const written = statSync(from, { bigint: true }).mtimeNs;
+		written = statSync(from, { bigint: true }).mtimeNs;
+	} catch (error) {
+		// Only a missing source lets git start from an empty index.
+		if (isGone(error)) return undefined;
+		return refused("copy its index", messageOf(error));
+	}
+	try {
 		copyFileSync(from, to);
 		// Give utimes whole microseconds as seconds. Both the conversion
 		// to a number and the scratch disk can round, so check what stuck.
@@ -317,8 +331,6 @@ async function copyIndex(
 			return refused("copy its index", "the copy is newer than the original");
 		}
 	} catch (error) {
-		// No index yet: git builds the copy from nothing, hashing every file.
-		if (isGone(error)) return undefined;
 		return refused("copy its index", messageOf(error));
 	}
 	return undefined;
