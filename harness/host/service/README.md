@@ -445,7 +445,10 @@ input pipeline or screen. No unit or running host is installed yet.
   attached viewer reads the count, the way back and those that cannot
   in one sentence, drawn on its window just before `restarting`, on the
   output frame a rolled child's notice uses, so the protocol gains
-  nothing. A restart refused, or queued and never run, drops the
+  nothing. The sentence is longer than a window is wide and pi draws
+  its screen with line wrap off, which cut it at the window's last
+  column, so `drawnWhole` turns the wrap on ahead of it; the screen the
+  next host draws turns it off again. A restart refused, or queued and never run, drops the
   sentence, and a stop no restart asked for says no step. What only
   the stop or the next start can find is said there: a park out of
   time, a start refused for its configuration, a signal that keeps a

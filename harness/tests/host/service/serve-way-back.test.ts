@@ -171,7 +171,7 @@ describe("a serving host's way back", () => {
 		expect(window.frames().slice(-2)).toEqual([
 			{
 				type: "output",
-				data: `\r\npi-host: this host restarts. It holds 1 conversation, 1 idle. Each is parked and comes back as the host starts again, and this window joins its own by itself. If the host doesn't start, each stays held in "${roster}".\r\n`,
+				data: `\r\n\u001b[?7hpi-host: this host restarts. It holds 1 conversation, 1 idle. Each is parked and comes back as the host starts again, and this window joins its own by itself. If the host doesn't start, each stays held in "${roster}".\r\n`,
 			},
 			{ type: "restarting" },
 		]);

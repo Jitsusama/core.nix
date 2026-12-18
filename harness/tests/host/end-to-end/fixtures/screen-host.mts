@@ -225,9 +225,12 @@ function stop(): void {
 	);
 }
 process.once("SIGTERM", stop);
-// What restart.ts does once systemd has queued the host's restart: say a
-// restart is coming, then take systemd's stop, which its restart sends.
+// What restart.ts does of a restart: say how what it holds comes back,
+// then that a restart is coming once systemd has queued it, then take
+// systemd's stop, which its restart sends.
 process.once("SIGUSR2", () => {
+	for (const line of serving.wayBack?.() ?? [])
+		process.stderr.write(`screen-host: ${line}\n`);
 	serving.restartComing(true);
 	stop();
 });

@@ -149,8 +149,9 @@ over what it is given to hold: a case each for an idle, a busy and a
 parked conversation, one in a process of its own, one whose session
 file is gone and one the roster doesn't hold, each named with why and
 counted, one the host could not resume named apart, a host holding
-nothing, and a file's own characters kept from ending a line; and the
-steps a restart says, on systemd's road, on a Mac's and refused.
+nothing, and a file's own characters kept from ending a line; the
+line wrap turned on ahead of the window's sentence; and the steps a
+restart says, on systemd's road, on a Mac's and refused.
 serve-way-back.test.ts serves whole hosts with a window attached: the
 sentence a restart's stop draws on it before `restarting`, the stop's
 steps in the journal, and none of either once the restart is refused
