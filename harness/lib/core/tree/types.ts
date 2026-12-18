@@ -62,6 +62,9 @@ export interface ReleaseTreeInput {
 	 * Whether the work the tree was made for has ended: its quest is
 	 * being concluded or retired, or is already sealed, no session of
 	 * it stands within the tree, and no other live quest tracks it.
+	 * The machine's sweep says it too of a live quest no cell on any
+	 * machine has extended for seven days, its tree listed a day before
+	 * (`extensions/quest-workflow/trees/ended-trees-swept.ts`).
 	 * Said before the sealing is known to go through, which a stop may
 	 * yet take back. It is the quest record's word: a provider still
 	 * checks, by a record of its own, that the tree is one it cut.
