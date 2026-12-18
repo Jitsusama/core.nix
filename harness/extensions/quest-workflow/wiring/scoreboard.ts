@@ -1,5 +1,6 @@
 /**
- * The loaded quest's one line on screen, the scoreboard: what it is
+ * The loaded quest's line on screen, the scoreboard, with the row
+ * under it that a narrow window gives its purpose: what it is
  * given and how it repaints. It changes when the line shows something
  * new, not when the quest does.
  */
@@ -30,7 +31,8 @@ interface UiSink {
 }
 
 /**
- * Paint the loaded quest into its widget, the quest's one line.
+ * Paint the loaded quest into its widget: the quest's line, and
+ * the row for its purpose where the line has no room for it.
  *
  * The widget uses pi's callback form, whose `render(width)` the TUI
  * re-invokes on every paint, including a resize, with the live width,

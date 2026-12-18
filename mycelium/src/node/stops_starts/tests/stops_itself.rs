@@ -40,7 +40,7 @@ fn arming(dir: &Path) -> std::path::PathBuf {
 /// Skiff as it measures itself `ago` seconds before now: taking
 /// work, its node holding `holds` programs running, its harness with
 /// `running` heavy runs in hand.
-fn skiff(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
+pub(super) fn skiff(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
     let mut machine = facts::measure("skiff", &facts::Sources::nowhere());
     machine.state = Readiness::Ready;
     machine.holds = holds;
@@ -55,7 +55,7 @@ fn tainted(machine: facts::Machine, effect: &str) -> facts::Machine {
 
 /// `machine` declaring a taint under each of `keys`, refusing as
 /// the word beside it says.
-fn declaring(mut machine: facts::Machine, keys: &[(&str, &str)]) -> facts::Machine {
+pub(super) fn declaring(mut machine: facts::Machine, keys: &[(&str, &str)]) -> facts::Machine {
     let taints: Vec<Value> = (keys.iter())
         .map(|(key, effect)| json!({"key": key, "effect": effect, "why": "its own word"}))
         .collect();

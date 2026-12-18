@@ -37,9 +37,17 @@
 //! time of the one written to last, which only refuses the other
 //! sooner. A node that starts again holds none, and says since when
 //! it has held any.
+//!
+//! Beside a line's time is kept how many runs this node began for
+//! it of each act whose row counts them (`most_a_line`,
+//! `../acted/most_a_line.rs`): a number for each such act's name,
+//! which a machine's declaration bounds, in memory alone as the
+//! line is and gone with it, so the newer line of an address begins
+//! every count of that address again.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::io;
+use std::num::NonZeroU32;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -66,6 +74,9 @@ struct Line {
     seen: Instant,
     /// The time of day it saw it, which a sleep doesn't stop.
     at: Timestamp,
+    /// The runs this node began for it, by the name of each act
+    /// whose row counts them.
+    runs: BTreeMap<String, u32>,
 }
 
 impl Line {
@@ -110,6 +121,7 @@ impl Marks {
             machine: machine.to_owned(),
             seen: Instant::now(),
             at: Timestamp::now(),
+            runs: BTreeMap::new(),
         });
         while kept.len() > MOST {
             kept.pop_front();
@@ -136,6 +148,54 @@ impl Marks {
     pub(in crate::node) fn written_since(&self) -> Timestamp {
         self.1.since
     }
+
+    /// How many runs of the act `name` this node began for the
+    /// newest line it saw the person write to the session listed as
+    /// `address`, in any case, on one of `machines`: none where it
+    /// holds no such line.
+    pub(in crate::node) fn begun_for(
+        &self,
+        name: &str,
+        address: &str,
+        machines: &[&str],
+    ) -> Option<u32> {
+        let mut kept = self.1.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let line = written_to(&mut kept, address, machines)?;
+        Some(line.runs.get(name).copied().unwrap_or_default())
+    }
+
+    /// Counts one run more of the act `name` for that line where
+    /// fewer than `most` are counted, and answers whether it did:
+    /// read and written in one step under the lock, so two asks at
+    /// once never both take a line's last run. None where this node
+    /// holds no such line.
+    pub(in crate::node) fn begins_for(
+        &self,
+        (name, most): (&str, NonZeroU32),
+        address: &str,
+        machines: &[&str],
+    ) -> Option<bool> {
+        let mut kept = self.1.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let line = written_to(&mut kept, address, machines)?;
+        let runs = line.runs.entry(name.to_owned()).or_default();
+        let more = *runs < most.get();
+        if more {
+            *runs += 1;
+        }
+        Some(more)
+    }
+}
+
+/// The line of `kept` the person wrote to the session listed as
+/// `address`, in any case, on one of `machines`.
+fn written_to<'a>(
+    kept: &'a mut VecDeque<Line>,
+    address: &str,
+    machines: &[&str],
+) -> Option<&'a mut Line> {
+    kept.iter_mut().find(|one| {
+        one.address.eq_ignore_ascii_case(address) && machines.contains(&one.machine.as_str())
+    })
 }
 
 impl<S: Store> Shared<S> {

@@ -287,10 +287,13 @@
     "v": 2,
     "at": 1797249600000,
     "machine": "harbour",
+    "unplaced": 0,
     "rows": [
       {
         "quest": "QEST-20261203-TIDE01",
         "title": "Chart the Tide Tables",
+        "here": 12,
+        "said": 30,
         "live": [
           {
             "url": "https://example.test/reef/pull/41",
@@ -311,7 +314,18 @@
         "unknown": [],
         "open": 1,
         "unread": 0,
-        "whole": true
+        "whole": true,
+        "under": {
+          "quests": 3,
+          "here": 96,
+          "said": 42,
+          "live": 4,
+          "merged": 1,
+          "unknown": 0,
+          "open": 2,
+          "unread": 0,
+          "whole": true
+        }
       }
     ]
   },

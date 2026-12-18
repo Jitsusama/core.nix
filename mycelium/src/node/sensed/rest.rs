@@ -367,7 +367,10 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             moved: 0,
             lanes_alone: false,
             here: None,
-            // Nothing read it while no node ran ([`super::unsensed`]).
+            // Nothing read it while no node ran ([`super::unsensed`]),
+            // so it is told to no sense until a line says it again,
+            // and bears what that line gives it ([`super::fenced`]).
+            told_to: None,
             unsensed: true,
             said_anew: 0,
         };

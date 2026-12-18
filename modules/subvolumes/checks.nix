@@ -23,6 +23,23 @@ onLinux {
     touch $out
   '';
 
+  # A folder moves only while none of the writers its move is told runs,
+  # and which of them counts as running is read from how systemd says
+  # each stands: every one that goes on running is said in one line, one
+  # only starting, stopping or mid-run is said when none goes on, and one
+  # standing with no process isn't running. What a move counted under
+  # other writers than it's told now is forgotten, so a machine whose
+  # move spent its tries before it knew a writer tries again
+  # (writers-check.sh, with standing-systemctl.sh standing in for the
+  # account's manager).
+  a-move-counts-its-writers-as-they-stand =
+    pkgs.runCommandLocal "a-move-counts-its-writers-as-they-stand"
+      { nativeBuildInputs = [ pkgs.gawk ]; }
+      ''
+        ${pkgs.bash}/bin/bash ${./writers-check.sh} ${./own-subvolumes.sh} ${./standing-systemctl.sh}
+        touch $out
+      '';
+
   # An account with folders named removes their kept copies by a timer,
   # two seconds each hour, ended at a minute whatever the clock does, in
   # the background's slice. The timer's

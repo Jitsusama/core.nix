@@ -18,7 +18,7 @@ const envGuard = createEnvGuard();
 const PURPOSE = "Keep the harness's gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const ANEW =
-	"It changes only on a new word from who asked for its cell: to state it anew, give `note`, `until` or `role` again, what is not given being kept, and as its cell give `reason` that word as it was said.";
+	"It changes only on a new word from who asked for its cell: to state it anew, give `note`, `until` or `role` again, what is not given being kept, and as its cell give `reason` that word as it was said; a name that word holds (an id, a cell's address, a path, code) is kept in `reason` alone: `note` and `until` say what the thing is, or are refused.";
 
 /**
  * The most characters a refusal written new may run to, by the
@@ -669,12 +669,12 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose past the bound",
 			{ note: "x".repeat(241), until: UNTIL },
-			"The purpose can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence, and give what ends it apart in `until`.",
+			"The purpose can't be kept: it is 241 bytes on one line, 1 past the most a node reads, 240; say it in one shorter sentence, and give what ends it apart in `until`.",
 		],
 		[
 			"an end past the bound",
 			{ note: PURPOSE, until: "x".repeat(241) },
-			"What ends it can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence.",
+			"What ends it can't be kept: it is 241 bytes on one line, 1 past the most a node reads, 240; say it in one shorter sentence.",
 		],
 		[
 			"a purpose left blank beside an end",

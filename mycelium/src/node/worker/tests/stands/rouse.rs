@@ -658,6 +658,71 @@ async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
     assert_eq!(says(unwoken), 0, "it is said once more as it mends");
 }
 
+// Taking the wake alone says nothing: the holder may be waiting
+// for its turn. A failed start tells the asker beside the book's
+// cells, by the question the node woke the hold for and nothing
+// the holder says.
+#[tokio::test(start_paused = true)]
+async fn a_parked_hold_that_could_not_start_tells_the_asker_whose_question_woke_it() {
+    for (intent, stale, fallback, booked, tells) in [
+        ("question", true, None, false, false),
+        ("hold", false, None, false, false),
+        ("question", false, Some("started"), false, false),
+        ("question", false, Some("unstarted"), true, true),
+        ("question", false, None, false, true),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, holdings) = parked_worker_machine(dir.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        if booked {
+            super::unsaid::booked(&shared);
+        }
+        let asked = lands(&shared, &line(1, "@3WRKR5", intent)).await;
+        assert_eq!(woken_for(&wake), Some(asked));
+        fs::remove_file(&wake).expect("the wake is spent");
+        let findings = || super::unsaid::told_saying(&shared, &["its holder couldn't start"]);
+        holdings.let_go_ended(&shared);
+        assert!(findings().is_empty(), "spending a wake proves no failure");
+        let at = if stale {
+            jiff::Timestamp::UNIX_EPOCH
+        } else {
+            jiff::Timestamp::now()
+        };
+        let failed = json!({
+            "id":"5e551011", "at":at.to_string(),
+            "program":"pi", "words":3, "error":"not found",
+            "failed":"program", "as_held":fallback,
+            "messageId":"123-OTHER1-4242-ab12cd", "from":"OTHER1"
+        });
+        fs::write(wake.with_extension("unstarted"), failed.to_string()).expect("what failed");
+        holdings.let_go_ended(&shared);
+        holdings.let_go_ended(&shared);
+        let said = findings();
+        let to: Vec<_> = said.iter().map(|(to, _)| to.as_str()).collect();
+        let mut wanted = Vec::new();
+        if tells {
+            wanted.push("peer.7wrkr1");
+        }
+        if booked {
+            wanted.extend(["peer.oar001", "peer.own001"]);
+        }
+        assert_eq!(
+            to, wanted,
+            "wanted: the asker's own notice once beside the book's: {said:?}"
+        );
+        if tells {
+            assert!(
+                said[0].1.contains("question"),
+                "why the asker is told: {said:?}"
+            );
+            assert!(
+                said.iter().all(|(_, text)| text == &said[0].1),
+                "one notice"
+            );
+        }
+    }
+}
+
 // A session woken still reads as parked while its holder waits its turn to
 // start it. A further line for it in that time is settled as the first was:
 // no second wake is written, which would start it once more for nothing

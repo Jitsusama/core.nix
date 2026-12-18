@@ -442,7 +442,9 @@ Scope {
     }
 
     // The keys of the rows held below its collection in the launcher, in
-    // order, or none while it's closed or holds none of this provider's.
+    // order, or none while it's closed or holds none of this provider's;
+    // and, held as the first step, the thing it leads by with those below
+    // it (stepsBelow).
     function heldKeys() {
         return keysBelow(launcher && launcher.open ? launcher.held ?? [] : []);
     }
@@ -457,17 +459,37 @@ Scope {
 
     // The keys of the steps held below this provider's own among these.
     function keysBelow(steps) {
+        return stepsBelow(steps).map(step => step.row.key ?? "");
+    }
+
+    // The key of a thing of its own that is asked what it holds while the
+    // launcher holds it as its first step, found by its name from home,
+    // as a row held below its collection is. The launcher holds such a
+    // row saying no source for it (Launcher.qml's fromTop), so no step
+    // held is this provider's own and, with none named here, the steps
+    // held are no keys of its: changedTo then compares only its own rows,
+    // and what the thing holds moves unsaid. Now names For You, whose
+    // one home it is (Now.qml); none otherwise.
+    property string leadsBy: ""
+
+    // The steps among these held below this provider's own rows: those
+    // after its collection's, or, with none of them its collection's, all
+    // of them where the first is the thing it leads by.
+    function stepsBelow(steps) {
         const from = steps.findIndex(step => step.row.from === provider);
-        return from < 0 ? [] : steps.slice(from + 1).map(step => step.row.key ?? "");
+        if (from >= 0)
+            return steps.slice(from + 1);
+        const first = steps.length > 0 ? steps[0].row : null;
+        const leads = leadsBy !== "" && first !== null && !first.from && !first.category
+            && first.key === leadsBy;
+        return leads ? steps : [];
     }
 
     // The rows the launcher shows in each step held below this provider's,
     // in order, those that left since aside, as heldKeys names the steps.
     function heldRows() {
         const steps = launcher && launcher.open ? launcher.held ?? [] : [];
-        const from = steps.findIndex(step => step.row.from === provider);
-        return from < 0 ? [] : steps.slice(from + 1)
-            .map(step => (step.rows ?? []).filter(row => !row.went));
+        return stepsBelow(steps).map(step => (step.rows ?? []).filter(row => !row.went));
     }
 
     // What rows show, as `changedTo` compares them; the first row keyed as

@@ -17,6 +17,7 @@ import {
 	wayBack,
 	wayBackOf,
 } from "../../../../lib/internal/fence/fence-begun.ts";
+import { afterNone } from "../../../../lib/internal/fence/fence-begun-again.ts";
 import { routedSigning } from "../../../../lib/internal/fence/fence-git-route.ts";
 import { liftFence } from "../../../../lib/internal/fence/fence-lifted.ts";
 import { endedOn } from "../../../../lib/internal/fence/fence-route.ts";
@@ -188,8 +189,8 @@ describe("a refusal in a session begun fenced by default", () => {
 		expect(back, "what a begin-again always frees").toContain(
 			"its commands run with no fence from its next",
 		);
-		expect(back, "what the node refuses, named").toContain(
-			"senses on a change or a Slack channel",
+		expect(back, "what the node refuses, by example").toContain(
+			"as a sense of Slack or mail where its table keeps those for unfenced cells, comes back",
 		);
 		expect(back, "what brings it back").toContain(
 			"comes back only where the node lowers the fence it kept",
@@ -207,7 +208,25 @@ describe("a refusal in a session begun fenced by default", () => {
 	});
 
 	it("names the senses among what a cell fenced at home is refused", () => {
-		expect(FENCED_AT_HOME).toContain("senses on changes and Slack");
+		expect(FENCED_AT_HOME).toContain("senses on Slack and mail.");
+	});
+
+	// 18 December: the words said a fenced cell at home is refused senses
+	// on changes, and the proof start there, fenced by default, was taken
+	// one: its node's table opens that repository's changes to every cell,
+	// and the forges a fence's own doors reach to a fenced one. Which
+	// senses a fence costs is the table's to say, so no words here say a
+	// change is refused, to a starter or in a refusal's way back.
+	it("says of no change that a fenced cell is refused a sense on it", () => {
+		const back = wayBack({ fence: "default", by: STARTER }) ?? "";
+		const none = afterNone({
+			session: SESSION,
+			lowering: { kind: "unknown" },
+		});
+		for (const said of [FENCED_AT_HOME, back, none]) {
+			expect(said).toMatch(/Slack (and|or) mail/);
+			expect(said).not.toMatch(/\bchanges?\b(?! host)/);
+		}
 	});
 
 	it("names the cell that started it where no address was kept", () => {

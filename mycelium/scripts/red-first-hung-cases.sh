@@ -2,39 +2,64 @@
 # The red-first check's cases of a run of the tests that ends with no
 # result of a test: one that never ends, which is ended at the bound
 # and said as hung, by cargo's word that it ran long, by the line a
-# test program on one thread left open, or by no name at all; what
-# is no such test, a build that says nothing for longer than the
-# bound and a test that ran long and then ended; a signal that ends
-# the check, which ends cargo with it; and a test that dies by a
-# signal. Sourced by red-first-test.sh once its repository stands
-# and it can keep a run's end.
+# test program on one thread left open, or by no name at all; that
+# word standing where the second turns, or the word lands, within
+# one look of the check's watch, and the watch looking again where
+# cargo's words have no file yet; what is no such test, a build
+# that says nothing for longer than the bound and a test that ran
+# long and then ended; a signal that ends the check, which ends
+# cargo with it; and a test that dies by a signal. Sourced by
+# red-first-test.sh once its repository stands and it can keep a
+# run's end.
 
 : "${check:?Source red-first-hung-cases.sh from red-first-test.sh}" "${work:?}" "${failed:?}"
 
-# A cargo that says what the file `says` holds, line by line, and then
-# stays for good, with a program it started staying beside it, as a
-# test that never ends does; it keeps both their numbers in `as`. A
-# line `(a build)` has it say nothing for longer than the bound each
-# case here names, `(a while)` for less than that, `(begun) NAME` has
-# it say the line libtest on one thread leaves open as it begins a
-# test, and `(ends)` ends it as a cargo whose tests failed. With a
-# file `deaf` beside those, neither program ends when asked to.
+# A cargo that says what the file `says` holds and then stays for
+# good, with a program it started staying beside it, as a test that
+# never ends does; it keeps both their numbers in `as`, the second
+# once it has said everything. A line `(a build)` has it say nothing
+# for longer than the bound each case here names, `(a while)` for
+# less than that, `(a look)` until a file `looked` is there, thirty
+# seconds at the most, `(begun) NAME` has it say the line libtest on
+# one thread leaves open as it begins a test, and `(ends)` ends it
+# as a cargo whose tests failed. With a file `deaf` beside those,
+# neither program ends when asked to.
+#
+# The lines between two of those are said whole, in one write of less
+# than a page, so the check reads all of them or none: said line by
+# line, a machine that held one back for the bound of a second had the
+# check end the run between them, by another reason or of another
+# test than the case asks. Bash writes at each line's end, so they
+# are laid in a file that `cat` says in one.
 export STAYS="${work}/stays"
 mkdir "${STAYS}"
 printf '#!%s\n' "${BASH}" > "${work}/staying-cargo"
 cat >> "${work}/staying-cargo" << 'EOF'
 [[ ! -e ${STAYS}/deaf ]] || trap '' TERM
 echo "$$" > "${STAYS}/as"
-echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+unsaid="   Compiling stand-in v0.1.0 ($(pwd -P))"$'\n'
+say() {
+  printf '%s' "${unsaid}" > "${STAYS}/unsaid"
+  cat "${STAYS}/unsaid"
+  unsaid=""
+}
 while IFS= read -r line; do
   case ${line} in
-    '(a build)') sleep 3 ;;
-    '(a while)') sleep 1 ;;
-    '(begun) '*) printf 'test %s ... ' "${line#* }" ;;
-    '(ends)') exit 101 ;;
-    *) echo "${line}" ;;
+    '(a build)') say && sleep 3 ;;
+    '(a while)') say && sleep 1 ;;
+    '(a look)')
+      say
+      for tries in {1..300}; do
+        [[ ! -e ${STAYS}/looked ]] || break
+        sleep 0.1
+      done
+      ;;
+    '(begun) '*) unsaid+="test ${line#* } ... " ;;
+    '(ends)') say && exit 101 ;;
+    *) unsaid+=${line}$'\n' ;;
   esac
 done < "${STAYS}/says"
+say
 sleep infinity &
 echo "$!" >> "${STAYS}/as"
 wait
@@ -49,6 +74,7 @@ stays_run() {
   local bound=$1
   shift
   printf '%s\n' "$@" > "${STAYS}/says"
+  rm -f "${STAYS}/as" "${STAYS}/looked" "${STAYS}/sized"
   got=0
   said=$(RED_FIRST_BOUND=${bound} RED_FIRST_CARGO="${work}/staying-cargo" \
     timeout -k 5 60 bash "${check}" main red 2>&1) || got=$?
@@ -79,16 +105,99 @@ hung() {
   done < "${STAYS}/as"
 }
 
-stays_run 1 "running 3 tests" "test tests::holds_and_more ... ok" \
-  "test tests::slow has been running for over 60 seconds" \
-  "test tests::holds has been running for over 60 seconds" "test tests::slow ... ok"
-hung "tests::holds" \
-  "Cargo said each had run for over 60 seconds, and none said a result in the 1 seconds after" \
-  "a test that says no result for the bound after cargo said it ran long is hung"
-if [[ ${said} != *$'\n'"hung: tests::holds"$'\n'* || ${said} == *"hung: tests::slow"* ]]; then
-  echo "FAIL and it alone is said as hung, on a line of its own: ${said}" >&2
+# The test cargo said ran long, and that said no result: it alone is
+# hung, and by cargo's word of it, however the check's looks at what
+# cargo said fall. `long_hung` asks that of the last run.
+long=("running 3 tests" "test tests::holds_and_more ... ok"
+  "test tests::slow has been running for over 60 seconds"
+  "test tests::holds has been running for over 60 seconds" "test tests::slow ... ok")
+long_hung() {
+  hung "tests::holds" \
+    "Cargo said each had run for over 60 seconds, and none said a result in the 1 seconds after" \
+    "$1"
+  if [[ ${said} != *$'\n'"hung: tests::holds"$'\n'* || ${said} == *"hung: tests::slow"* ]]; then
+    echo "FAIL $1, and it alone is said as hung, on a line of its own: ${said}" >&2
+    failed=1
+  fi
+}
+stays_run 1 "${long[@]}"
+long_hung "a test that says no result for the bound after cargo said it ran long is hung"
+
+# Two faults of a machine's own timing, each made to happen every
+# time by a stand-in for a program a look runs, since either had the
+# check say such a test was one its program had begun. Both stand in
+# only once this run's cargo has begun. A `sort` that takes a second,
+# so the second turns within each look; and a `wc` whose count, the
+# first that is the count before it, is held until cargo has said
+# the rest, thirty seconds at the most, so those words land between
+# a look's count and its reading of them. Cargo waits for that look
+# before it says them.
+mkdir "${work}/turns" "${work}/lands"
+sorts=$(command -v sort)
+counts=$(command -v wc)
+printf '#!%s\nsorts=%q\n' "${BASH}" "${sorts}" > "${work}/turns/sort"
+cat >> "${work}/turns/sort" << 'EOF'
+[[ ! -e ${STAYS}/as ]] || sleep 1
+exec "${sorts}" "$@"
+EOF
+printf '#!%s\ncounts=%q\n' "${BASH}" "${counts}" > "${work}/lands/wc"
+cat >> "${work}/lands/wc" << 'EOF'
+size=$("${counts}" "$@")
+before=""
+[[ ! -e ${STAYS}/sized ]] || before=$(< "${STAYS}/sized")
+if [[ -e ${STAYS}/as && ! -e ${STAYS}/looked && ${size} == "${before}" ]]; then
+  touch "${STAYS}/looked"
+  for tries in {1..300}; do
+    stood=$("${counts}" -l < "${STAYS}/as")
+    ((stood < 2)) || break
+    sleep 0.1
+  done
+fi
+[[ ! -e ${STAYS}/as ]] || echo "${size}" > "${STAYS}/sized"
+echo "${size}"
+EOF
+chmod +x "${work}/turns/sort" "${work}/lands/wc"
+PATH="${work}/turns:${PATH}" stays_run 1 "${long[@]}"
+long_hung "a test cargo said ran long is hung by that word where the second turns within a look"
+PATH="${work}/lands:${PATH}" stays_run 1 "(a look)" "${long[@]}"
+long_hung "a test cargo said ran long is hung by that word where the word lands within a look"
+if [[ ! -e ${STAYS}/looked ]]; then
+  echo "FAIL and such a look was made: no count was held until cargo had said the rest" >&2
   failed=1
 fi
+
+# The watch itself, asked of words that have no file at its first
+# look, as cargo's have none until cargo opens one: it looks again,
+# and ends the group at the bound once they are there. Its first
+# look comes a second on, so the file is laid two seconds on, and a
+# machine that makes that look later fails nothing here. The watch
+# is given thirty seconds from there. It is asked from a shell of its
+# own that nothing waits on the end of but `wait`, so a command that
+# fails in it ends it there, as one does in the check.
+(
+  RED_FIRST_BOUND=1
+  # shellcheck source=scripts/red-first-bound.sh
+  source "$(dirname "${check}")/red-first-bound.sh"
+  set -m
+  sleep infinity &
+  stays=$!
+  watch "${stays}" "${STAYS}/words" "${STAYS}/hung" > /dev/null 2>&1 &
+  eye=$!
+  set +m
+  sleep 2
+  echo "running 1 test" > "${STAYS}/words"
+  for tries in {1..150} never; do
+    [[ -e ${STAYS}/hung ]] && ! kill -0 "${stays}" 2> /dev/null && break
+    sleep 0.2
+  done
+  kill -KILL -- "-${stays}" "-${eye}" 2> /dev/null || true
+  [[ ${tries} != never ]]
+) &
+wait "$!" || {
+  echo "FAIL a watch that looks before cargo's words have a file looks again, and ends the run" \
+    "at the bound once they are there: thirty seconds on, the run stood or nothing said why" >&2
+  failed=1
+}
 stays_run 1 "running 1 test" "(begun) tests::holds"
 hung "tests::holds" "Its test program had begun it and said nothing more for 1 seconds" \
   "a test a program on one thread began and never ended is hung"

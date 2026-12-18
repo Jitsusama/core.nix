@@ -112,7 +112,8 @@
 //! - `causes`: why Health can't say Spec or Asked For, for its drawer.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
-//! - `delivered`: what a cell's own quest delivered, on its page.
+//! - `delivered`: what a cell's own quest delivered, and the hyphae under it, on
+//!   its page.
 //! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
 //! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.

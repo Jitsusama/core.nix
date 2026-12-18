@@ -76,7 +76,7 @@ keyed, and costs its ask that word alone.
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "give", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in", "relays"}}`, the folders the node was started with, the names it is told the machine that keeps copies says, and whether it relays |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
 | `{"TakenUp": {}}` | `{"TakenUp": {"made", "quests": {ID: {"began_on", "taken_up", "last_write", "named_by"}}}}`, the hyphae the node took up from the workers that began them, an empty `"quests"` where it shares none |
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine, or that session where no `held` is said, reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
@@ -5335,7 +5335,11 @@ no folder, or names home itself, as `` tern would begin this start
 at home, which its strict fence won't let it write, so the start
 must name the folder of the work it's for: `mycelium start --folder
 DIR -- COMMAND` ``; one where pi fences itself begins in its home as
-ever. The node that asked reads that refusal by how it opens, up to
+ever. Where the start is a sprout's, the node the sprout was asked
+of, at either socket, says that refusal to its asker ending on the
+sprout that names a folder, `` `mycelium sprout --in DIR -- WORDS`
+``, since its asker made no start; how it opens is the same word for
+word. The node that asked reads that refusal by how it opens, up to
 the colon, as nothing begun there, so it reads one that ends before
 the colon the same, as a node of an older kit says it. Known wrong:
 a node of an older kit reads only those shorter words so, and takes
@@ -9239,7 +9243,7 @@ the same, judged as on a machine that declares nothing, and the
 node's log says so by its id once it has started.
 `mycelium sprout` judges the sprout on its own disk first, so it
 refuses what the node would without asking it, printing the same
-`"Refused"` with `-o json`.
+`"Refused"` first with `-o json`.
 
 A `"Sprout"` is answered `"Started"` once a session of its start is
 present, busy or idle and in the hold that start began, as the
@@ -9400,6 +9404,15 @@ as for one on a worker machine beside it, where one session alone says
 its hold ([The Worker
 Socket](the-socket/the-worker-socket.md#the-worker-socket)).
 
+`mycelium sprout` ends as a failure wherever it is refused, however
+its answer is printed: by the command itself, by a node's own socket
+or by a worker socket, it ends 1, or 64 where its words asked
+wrongly, and the refusal is the last line of its error stream. With
+`-o json` the answer is printed first, as the socket said it or as
+one answers what the command refuses, `{"Err": WORDS}` or
+`"Refused"`, and the command ends the same, so a program that reads
+only how it ended takes no lane refused for one begun.
+
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
 whose view can't be read: each repository checked out at `~/src/<repo>`
@@ -9446,7 +9459,13 @@ said so, which an asker reads alike; and `copies_in`, the name
 it is told that machine says where the machine dials this node
 (A Link), by which a link that comes in lets that name in by a key
 whose line says so and keeps no record of it, left out as `copies`
-is. A folder the node was told
+is; and `relays`, true where the node is nobody's worker, so each
+link of its machine relays: it tells the far end of the sessions
+its other links reach, a stub of each (A Link). A link that comes
+in, a process of its own, tells stubs only where its node says so;
+it is left out by a node that is another's worker and by a node
+from before the key, which an asker reads alike, as relaying
+nothing. A folder the node was told
 from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
@@ -13558,9 +13577,11 @@ done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
 seconds, "hyphae": [ids], "takes": {"https": [hosts]}, "hands":
-true, "typed_within_s": seconds}}`, a name being one to 64 small
+true, "typed_within_s": seconds, "most_a_line": runs}}`, a name
+being one to 64 small
 letters, digits and dashes, `does`, `apart_s`, `hyphae`, `takes`,
-`hands` and `typed_within_s` each left out where the machine names
+`hands`, `typed_within_s` and `most_a_line` each left out where the
+machine names
 none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
@@ -13578,13 +13599,16 @@ words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, so is one whose
 `typed_within_s` is anything but such a number, which is never read
-as an act run for an asker the person didn't write to, and so is
+as an act run for an asker the person didn't write to, so is one
+whose `most_a_line` is anything but such a number, or that says
+`most_a_line` and no `typed_within_s`, which is never read as an
+act run as often as it is asked, and so is
 one that holds any
-key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands` and
-`typed_within_s`: a key read
+key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands`,
+`typed_within_s` and `most_a_line`: a key read
 past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
-than an act not run. The node's log says each of those three, once for
+than an act not run. The node's log says each of those five, once for
 what the row holds, again when that changes and again where the row
 was read in between, and not at each read: as `the act <name> isn't
 read, so it's left out: its "apart_s" holds <what it held>, and the
@@ -13592,14 +13616,23 @@ seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, as `the act <name> isn't read,
 so it's left out: its "typed_within_s" holds <what it held>, and the
 seconds since the person's line that it runs within are a whole
-number from 1 to 4294967295, or the key is left out`, and as `the
+number from 1 to 4294967295, or the key is left out`, as `the act
+<name> isn't read, so it's left out: its "most_a_line" holds <what
+it held>, and the runs it begins for one line of the person's are a
+whole number from 1 to 4294967295, or the key is left out`, as `the
+act <name> isn't read, so it's left out: its row holds
+"most_a_line" and no "typed_within_s", and its runs are counted for
+a line of the person's only where the row says the seconds since
+that line`, and as `the
 act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s", "hyphae", "takes", "hands" and
-"typed_within_s" and no other`, the
+"runs", "does", "apart_s", "hyphae", "takes", "hands",
+"typed_within_s" and "most_a_line" and no other`, the
 first such key as
-they sort, said before its `apart_s` where both are so, and its
-`apart_s` before its `typed_within_s`, what it held
+they sort, said before its `apart_s` where both are so, its
+`apart_s` before its `typed_within_s`, and that before its
+`most_a_line`, the shape of which is said before its lack of
+`typed_within_s`, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
 each once more. So a new key of a row goes in two steps: the nodes
@@ -13993,6 +14026,37 @@ so a row names few. A node from before the key leaves a row that
 says it out, above, so a row says it only once every node that
 reads it runs such a build.
 
+An act whose row says `most_a_line` beside its `typed_within_s`
+begins at most that many runs for one line of the person's to the
+session that asks: the node of the machine that declares the act
+counts the runs it began for the newest line it saw them write to
+that session, and refuses the ask past the number until they write
+to that session once more. It is for an act a session has no cause
+to run twice for one line, as one that raises a window, where
+seconds between runs (`apart_s`) would hold every other session's
+ask out as well. The count is one session's against its own line: a
+number for each act so declared, kept beside the time of that line,
+in memory alone, and gone with the line, so a newer line to a
+session begins each of its counts at none, a session that spent its
+line keeps no other session from the act, and a node that started
+again holds neither line nor count. It is judged where the act is
+declared, last of what the row holds an ask to, twice: where the
+line is spent the ask is refused and the act is held as running for
+no one; and as the act begins the run is counted, in one step with
+the reading of the count, so two asks made at once never both take
+a line's last run. An ask refused for anything else, as for its
+word, its file or the seconds the act's runs are held apart, began
+nothing and is not counted. The person asking at the node's own
+socket is no session and is counted against no line. The ask past
+the number is refused as `<machine> ran <name> <N> times for the
+person's newest line to <address>, its most a line. Tell their
+steward what it would do, or ask once they write to <address> from
+there`, `<N> times` said as `once` where the row says 1; and where
+that line is gone from the node as the run is counted, as a session
+it holds no line to is, above. A node from before the key leaves a
+row that says it out, above, so a row says it only once every node
+that reads it runs such a build.
+
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
 what would mend it and whose that is to bring about, that no ask
@@ -14020,10 +14084,12 @@ counted the same; as `<machine> declares an act
 named <name> that its node doesn't read, so it isn't run: <why>. What
 mends it is <what>, which is for whoever keeps <machine> to bring
 about. No ask runs <name> there until then:` then the telling, where
-its row is left out for its `apart_s`, for its `typed_within_s` or
+its row is left out for its `apart_s`, for its `typed_within_s`,
+for its `most_a_line` or
 for a key no row holds,
 `<why>` what the log's line says after its colon, and `<what>`
-`<machine>'s configuration declaring it so` for either's seconds and
+`<machine>'s configuration declaring it so` for either's seconds
+and for its `most_a_line`, and
 `<machine>'s configuration declaring it by those keys alone, or a
 build of mycelium there that reads that one` for a key; as
 `<machine> declares no acts,
