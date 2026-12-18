@@ -14,8 +14,8 @@ use crate::chain::Plugins;
 use crate::memory::memory_statements;
 use crate::records::a_run_begins_later_by;
 use crate::testing::{
-    OTHER, PLAN, QUEST, RSCH, Scene, TOKEN, back_up_with, files, hashed, on_the_path, scans,
-    script_written_by_a_shell, write,
+    OTHER, PLAN, QUEST, RSCH, Scene, TOKEN, back_up_with, files, hashed, hidden_at_both_looks,
+    on_the_path, scans, script_written_by_a_shell, taken_for_an_image, write,
 };
 
 const HELD_DUMP: (&str, Problem) = ("memory/facts.sql", Problem::Secret);
@@ -36,10 +36,8 @@ fn committed(scene: &Scene, words: &str) -> bool {
         .contains(words)
 }
 
-/// The text of a fact that hides from gitleaks any file its statement
-/// opens: gitleaks takes a file with DICM 128 bytes in for an image and
-/// passes over it, so the text is padded to put the letters there.
-fn a_fact_that_hides_a_file(scene: &Scene) -> String {
+/// How far into its statement a fact's text begins.
+fn lead_of_a_fact(scene: &Scene) -> usize {
     scene.home.facts(&["MARK"], "s");
     let statements = memory_statements(&scene.home.sources.memory).unwrap();
     let lead = statements
@@ -47,7 +45,51 @@ fn a_fact_that_hides_a_file(scene: &Scene) -> String {
         .find_map(|statement| statement.find("MARK"))
         .expect("the fact's statement");
     scene.home.forget("MARK");
-    format!("{}DICM", "x".repeat(128 - lead))
+    lead
+}
+
+/// The text of a fact that hides from gitleaks any file its statement
+/// opens, at both looks a scan takes.
+fn a_fact_that_hides_a_file(scene: &Scene) -> String {
+    hidden_at_both_looks(lead_of_a_fact(scene))
+}
+
+#[test]
+fn test_a_fact_gitleaks_takes_for_an_image_is_read_at_the_second_look() {
+    let scene = Scene::new();
+    scene.home.quest(QUEST, files!["README.md" => "# One\n"]);
+    scene.home.facts(&["a fact of the first hour"], "s");
+    scene.back_up().unwrap();
+    // The hour's first new fact opens what the scan is given, so the
+    // first look reads nothing of it. The second finds the token a line
+    // further down than it is, behind the line it opens the text with.
+    let image = taken_for_an_image(lead_of_a_fact(&scene));
+    let token = format!("the token is {TOKEN}");
+    scene
+        .home
+        .facts(&[&image, "a fact before it", &token, "a fact after"], "s");
+
+    let flagged = scene.back_up().unwrap();
+
+    assert_eq!(held(&flagged), [HELD_DUMP]);
+    assert!(
+        !describe(&flagged).contains("then the memory dump whole"),
+        "{}",
+        describe(&flagged)
+    );
+
+    // Laid to the fact before or after it, the finding would hold the
+    // dump with the token's own fact gone.
+    scene.home.forget("the token is");
+    let clean = scene.back_up().unwrap();
+
+    assert_eq!(held(&clean), []);
+    assert!(committed(&scene, "DICM"), "a clean dump was held");
+    assert!(
+        !describe(&clean).contains("then the memory dump whole"),
+        "{}",
+        describe(&clean)
+    );
 }
 
 #[test]

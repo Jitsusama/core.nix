@@ -32,6 +32,25 @@ pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0";
 /// Shaped like a GitHub token so gitleaks' github-pat rule fires on it.
 pub const TOKEN: &str = "ghp_R8x2Lq7Vt0Nw4Kz9Pb3Hj6Mc1Yd5Fs8Ga2Ue"; // not a real token # gitleaks:allow
 
+/// A text gitleaks takes for an image, and reads nothing of the file
+/// holding it, where the file holds it `lead` bytes in: the letters DICM
+/// 128 bytes into the file. Behind a line of the run's own, as a scan
+/// lays out what gitleaks passed over (secrets.rs), it reads as text.
+pub fn taken_for_an_image(lead: usize) -> String {
+    format!("{}DICM", "x".repeat(128 - lead))
+}
+
+/// A text gitleaks reads nothing of the file holding it, `lead` bytes in,
+/// at either look a scan takes: DICM 128 bytes into the file at the
+/// first, and at the second, behind the line the scan lays it out with,
+/// ustar 257 bytes in, which gitleaks takes for an archive.
+pub fn hidden_at_both_looks(lead: usize) -> String {
+    let opening = crate::secrets::OPENING.len();
+    let image = taken_for_an_image(lead);
+    let between = "x".repeat(257 - opening - lead - image.len());
+    format!("{image}{between}ustar")
+}
+
 /// The fixed P-256 tag recipient age's tagtest plugin answers for, the same
 /// kind of recipient a laptop's TPM and a Mac's Secure Enclave give.
 pub const TAG_RECIPIENT: &str =
