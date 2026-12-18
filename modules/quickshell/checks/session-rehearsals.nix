@@ -131,6 +131,34 @@ in
       touch $out
     '';
 
+  # A rehearsal session's own row in Agents stays and says it rehearses, as
+  # modules/quickshell/tests/rehearsal-rows.qml holds Rehearsals.js to the
+  # rows the agents daemon's seam serves and to the launcher's words for
+  # them, in Qt's own engine. Nothing runs Agents' view short of the
+  # desktop's, so the two views that wire the rewrite are read as text.
+  a-rehearsals-row-says-it-rehearses =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, under the name the case reads it by, or sets what Qt's engine
+    # runs it with.
+    pkgs.runCommandLocal "a-rehearsals-row-says-it-rehearses" { } ''
+      cp ${../tests/rehearsal-rows.qml} rehearsal-rows.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      ${copied [ "Rehearsals.js" ]}
+      cp ${../../agents/contract/places.json} places.json
+      cp ${../launcher/words/agents.json} agents-words.json
+      cp ${../launcher/Agents.qml} agents-view.txt
+      cp ${../launcher/MyceliumPlaces.qml} places-view.txt
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rehearsal-rows.qml
+      touch $out
+    '';
+
   # No watch of the shell's asks for a rehearsal's wants, each that asks for
   # wants turns away one bearing a rehearsal's mark, and only Sessions.qml
   # judges whether a presence's want is the person's, read from the shell's

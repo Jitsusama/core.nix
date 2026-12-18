@@ -102,3 +102,13 @@ function back(since, addresses, shown) {
         "sessions: back in what waits on the person, no longer left off as a "
         + `rehearsal's want, since ${since}: `, addresses, shown);
 }
+
+// A rehearsal session's own row in Agents, still to be said: no row is told
+// from another yet, and each is given back as served, so its cases
+// (tests/rehearsal-rows.qml) fail on what they hold and not on a name.
+function laid(_row, _heard) {
+    return null;
+}
+function rowed(row, _lays, _said) {
+    return row;
+}
