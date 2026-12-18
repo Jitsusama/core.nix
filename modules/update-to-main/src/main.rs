@@ -392,12 +392,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 seen = Some(heads.clone());
                 let ended = fs::read_to_string(&config.ended).unwrap_or_default();
                 follower.saw_ended(&heads, &ended, follow::wall());
-                if let Some(at) = follow::profile_changed(&config.profile, Instant::now()) {
-                    follower.saw_switch(at);
-                }
-                if let Some(wall) = follow::switched_at(&config.profile) {
-                    follower.saw_switched_at(wall);
-                }
+                saw_switch(&config, &mut follower);
                 follower.saw(follow::someone_here(), Instant::now());
                 let elsewhere = config.built_elsewhere.is_some();
                 let asking = match follower.look(&heads, &ended, Instant::now(), every, elsewhere) {
@@ -461,6 +456,19 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
         // again though nothing asks, and giving it needs no network.
         tell_any(&config, &mut follower);
         thread::sleep(follow::LOOK_EVERY);
+    }
+}
+
+/// Gives the follower when the machine last switched, as its system
+/// profile says: as an instant, for the spacing after a switch, and in
+/// seconds since 1970, for what it tells of a pause, since a switch
+/// before this boot is no instant.
+fn saw_switch(config: &Config, follower: &mut Follower) {
+    if let Some(at) = follow::profile_changed(&config.profile, Instant::now()) {
+        follower.saw_switch(at);
+    }
+    if let Some(wall) = follow::switched_at(&config.profile) {
+        follower.saw_switched_at(wall);
     }
 }
 
