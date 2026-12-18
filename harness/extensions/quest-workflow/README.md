@@ -1039,7 +1039,13 @@ while it waits its turn leaves without running.
   or more files than are asked for, the answer counts what
   was not read and names `mesh_recall` with the words sought,
   and says only of the part that was read that it holds
-  nothing. A
+  nothing. `show` also takes such a hypha with what is read
+  beneath it after a slash: a document's id, read in one call
+  with its hypha never shown; `attachments`, which lists what
+  the hypha attaches; or one of those by the name the list
+  gives, said whole where it is short and outlined as a
+  document is where it is long
+  (`lib/internal/quest/documents/far-attached.ts`). A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
   list or a `find` is still the room's own files alone. A

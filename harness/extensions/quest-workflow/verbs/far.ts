@@ -21,6 +21,17 @@
  * searched in its Journey too, asked for file by file
  * (lib/internal/quest/documents/far-journey.ts).
  *
+ * A session that held a document's id and its hypha's still paid two
+ * calls, and could read nothing a far hypha attaches, which no id
+ * names (4KG38Y's need, pain-6f906da69a). So `show` takes a hypha
+ * with what is read beneath it after a slash: a document's id, which
+ * is asked for at once; `attachments`, which lists what the hypha
+ * attaches; or one of those by the name the list gives
+ * (lib/internal/quest/documents/far-attached.ts). An attachment is
+ * said whole where it is short and outlined as a document is where it
+ * is long. A hypha this machine's own files hold is refused that way
+ * with where its files are.
+ *
  * The tool names a hypha by its tag, which says nothing of the day
  * the long id holds. On 17 December a session on a room showed ten
  * hyphae by the tags its peers go by and was told of nine that no
@@ -75,6 +86,11 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { isId } from "../../../lib/internal/quest/creation/id.ts";
 import { holding } from "../../../lib/internal/quest/documents/document-search.ts";
 import {
+	ATTACHMENTS,
+	attachedIn,
+	attachedName,
+} from "../../../lib/internal/quest/documents/far-attached.ts";
+import {
 	farJourney,
 	keptWhy,
 } from "../../../lib/internal/quest/documents/far-journey.ts";
@@ -89,6 +105,7 @@ import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { count } from "../../../lib/ui/count.ts";
+import { displayPath } from "../../../lib/ui/path.ts";
 import { ancestorsOf, getQuestEntry } from "../lookup.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
@@ -313,6 +330,8 @@ function recordLines(record: HyphaRecord, from: string | undefined): string[] {
 			return `- ${one.name} (${one.size.toLocaleString("en-CA")})${id ? `: show it with id ${id}` : ""}`;
 		}),
 		...(unlisted > 0 ? [`- and ${unlisted} more, not named here.`] : []),
+		"",
+		`What it attaches is listed by \`show\` with id ${record.id}/${ATTACHMENTS}.`,
 	];
 }
 
@@ -370,6 +389,23 @@ interface Far {
 	readonly ask: FarAsk;
 	readonly signal: AbortSignal | undefined;
 	readonly id: string;
+	/** What the call named beneath the hypha `id`, after a slash. */
+	readonly below?: string;
+}
+
+/**
+ * The hypha `given` names and what it names beneath it, where it is
+ * written as the one, a slash and the other. None for anything else.
+ */
+function beneath(
+	given: string,
+): { readonly hypha: string; readonly below: string } | undefined {
+	const at = given.indexOf("/");
+	const hypha = given.slice(0, Math.max(at, 0));
+	const below = given.slice(at + 1);
+	return below && (isTag(hypha) || isQuestId(hypha))
+		? { hypha, below }
+		: undefined;
 }
 
 /**
@@ -379,10 +415,11 @@ interface Far {
  * the mesh's cells extend, or that the node names when asked by the
  * tag, and is refused with what to give instead where neither names
  * one; `read` is given the long id. It answers `here` where no id is
- * named.
+ * named. A verb that `reads` beneath a hypha is given what the id
+ * names after a slash apart from the hypha before it.
  */
 const ofLongId =
-	(read: (far: Far) => Promise<QuestResult>) =>
+	(read: (far: Far) => Promise<QuestResult>, reads?: "beneath") =>
 	async (
 		state: QuestState,
 		params: QuestToolParams,
@@ -394,11 +431,97 @@ const ofLongId =
 		const given = params.id?.trim();
 		if (!given) return here;
 		const finding = { ask, present, signal };
-		const id = await longIdOf(state, given, here, finding);
-		return typeof id === "string"
-			? read({ state, params, here, ask, signal, id })
-			: id;
+		const cut = reads === undefined ? undefined : beneath(given);
+		const id = await longIdOf(state, cut?.hypha ?? given, here, finding);
+		if (typeof id !== "string") return id;
+		const far = { state, params, here, ask, signal, id };
+		return read(cut === undefined ? far : { ...far, below: cut.below });
 	};
+
+/** The longest attachment said whole, in bytes; a longer one is outlined. */
+const WHOLE_MOST = 24_000;
+
+/** What `show` reads beneath a hypha another machine keeps. */
+const READ_BENEATH = `a document by its id, \`${ATTACHMENTS}\` for the list of what it attaches, or one of those by the name the list gives`;
+
+/**
+ * What a hypha this machine's files hold is told of a call that named
+ * something beneath it: nothing is asked of a node for it.
+ */
+function heldHere(id: string, folder: string): QuestResult {
+	return refuse(
+		`${id} is kept on this machine, so nothing beneath it is asked of a node: show a document of it by the document's id alone, and read what it attaches as files under ${displayPath(join(folder, ATTACHMENTS))}.`,
+	);
+}
+
+/**
+ * Show what `below` names of the attachments of `far`'s hypha: their
+ * list, or one of them, whole where it is short and a call names no
+ * part of it, and else as a document is read.
+ */
+async function attached(far: Far, below: string): Promise<QuestResult> {
+	const { state, params, here, ask, signal, id } = far;
+	const name = attachedName(below);
+	if (name === undefined) {
+		return saidAfter(
+			here,
+			`Beneath a hypha another machine keeps, \`show\` reads ${READ_BENEATH}.`,
+		);
+	}
+	const heard = await ask(id, name, signal);
+	if (!("record" in heard)) return failed(`${id}/${name}`, heard) ?? here;
+	const { record, document, from } = heard;
+	remember(state, record);
+	const kept = keptElsewhere(from);
+	if (document === undefined || "kept" in document) {
+		return refuse(
+			document
+				? `${name} of ${id} stays on the machine that keeps it: ${keptWhy(document.kept)}. Its node answers only that it is there.`
+				: `This ${placeSaid()}'s node answered for ${id} with no text of ${name}. \`show\` with id ${id}/${ATTACHMENTS} lists what it attaches.`,
+		);
+	}
+	const details = { far: id, readOnly: true };
+	if (name === ATTACHMENTS) {
+		const { files, unnamed } = attachedIn(document.said);
+		const named = files.filter((one) => attachedName(one.name) !== undefined);
+		const unlisted = unnamed + files.length - named.length;
+		return ok(
+			[
+				`${id} attaches ${count(named.length + unlisted, "file")}, ${kept}, with their sizes in bytes:`,
+				...named.map(
+					(one) =>
+						`- ${one.name} (${one.bytes.toLocaleString("en-CA")}): show it with id ${id}/${one.name}`,
+				),
+				...(unlisted > 0 ? [`- and ${unlisted} more, not named here.`] : []),
+			].join("\n"),
+			{ ...details, attached: named },
+		);
+	}
+	const { said } = document;
+	const part = Boolean(params.title?.trim() || params.query?.trim());
+	const bytes = Buffer.byteLength(said);
+	if (!part && bytes <= WHOLE_MOST) {
+		return ok(
+			[
+				`${name} of ${id}, ${bytes.toLocaleString("en-CA")} bytes, ${kept}:`,
+				"",
+				said,
+			].join("\n"),
+			{ ...details, document: name, text: said },
+		);
+	}
+	const text = readText(
+		{
+			name: `${id}/${name}`,
+			where: kept,
+			text: said,
+			readOnly: true,
+			hypha: id,
+		},
+		params,
+	);
+	return text.ok ? ok(text.message, { ...text.details, ...details }) : text;
+}
 
 /**
  * Show the quest or document `params.id` names by asking this
@@ -407,19 +530,36 @@ const ofLongId =
  * is one from before the ask.
  */
 export const showFar = ofLongId(async (far) => {
-	const { state, params, here, ask, signal, id } = far;
-	const quest = isQuestId(id);
-	const named: Named | undefined = quest
+	const { state, here, id, below } = far;
+	if (below !== undefined) {
+		const held = getQuestEntry(state, id);
+		if (held) return heldHere(id, held.dir);
+		const folder = isId(below) ? subdirForDocumentId(below) : undefined;
+		return folder
+			? shown(far, below, { quest: id, name: `${folder}/${below}.md` })
+			: attached(far, below);
+	}
+	const named: Named | undefined = isQuestId(id)
 		? { quest: id, name: "README.md" }
 		: seen(state).get(id);
 	if (named === undefined) {
 		return isId(id) && subdirForDocumentId(id)
 			? saidAfter(
 					here,
-					"If it is a document of a hypha kept on another machine, show that hypha by its id first: its record names its documents, and this then finds it.",
+					`If it is a document of a hypha kept on another machine, give its hypha before it, as \`show\` with id <the hypha's tag>/${id}, or show that hypha by its id first: its record names its documents, and this then finds it.`,
 				)
 			: here;
 	}
+	return shown(far, id, named);
+}, "beneath");
+
+/**
+ * Show `id`, a far hypha or a document of one, by asking the node for
+ * the file `named` says it is: the hypha's README, or the document.
+ */
+async function shown(far: Far, id: string, named: Named): Promise<QuestResult> {
+	const { state, params, here, ask, signal } = far;
+	const quest = isQuestId(id);
 	const heard = await ask(named.quest, named.name, signal);
 	if (!("record" in heard)) return failed(id, heard) ?? here;
 	const { record, document, from } = heard;
@@ -479,7 +619,7 @@ export const showFar = ofLongId(async (far) => {
 		...(from === undefined ? {} : { from }),
 		readOnly: true,
 	});
-});
+}
 
 /**
  * `here`, the machine's own refusal to load `id`, saying too where a

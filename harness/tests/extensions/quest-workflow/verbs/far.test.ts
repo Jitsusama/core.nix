@@ -250,7 +250,7 @@ describe("showing a quest kept on another machine", () => {
 
 		expect(asked).toEqual([]);
 		expect(answer.guidance).toContain(
-			"show that hypha by its id first: its record names its documents",
+			"give its hypha before it, as `show` with id <the hypha's tag>/RSCH-20261201-ABCDEF, or show that hypha by its id first: its record names its documents",
 		);
 	});
 
@@ -669,6 +669,19 @@ describe("the quest tool on a machine with a node to ask", () => {
 		expect(asked.at(-1)).toEqual({
 			Hyphae: { quest: QUEST, document: `plans/${PLAN}.md` },
 		});
+		expect(shown.message).toContain(`${PLAN}: The Order of Work`);
+	});
+
+	it("shows a document named beneath its quest in one call", async () => {
+		const { asked, run } = await room();
+
+		const shown = succeeded(
+			await run({ action: "show", id: `${QUEST}/${PLAN}` }),
+		);
+
+		expect(asked).toEqual([
+			{ Hyphae: { quest: QUEST, document: `plans/${PLAN}.md` } },
+		]);
 		expect(shown.message).toContain(`${PLAN}: The Order of Work`);
 	});
 

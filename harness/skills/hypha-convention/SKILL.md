@@ -516,6 +516,13 @@ is refused with the `show` call that answers it. Asked
 again, it goes through, for the rare time the raw file is
 what you need.
 
+A hypha another machine keeps is read with `show` through
+this machine's node, and never written here. A document of
+it is read in one call by naming its hypha before it
+(`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
+listed with `id: F0BKO3/attachments`, and one attachment
+is read by the name that list gives.
+
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still
 growing ends at the hypha's own ending. You do not end

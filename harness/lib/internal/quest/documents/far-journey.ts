@@ -22,7 +22,7 @@
 import { JOURNEY_DAY_FILE_NAME } from "../../../core/internal/quest/record.ts";
 import type { Hypha, HyphaRecord } from "../../../mesh/hyphae.ts";
 import { count, noun } from "../../../ui/count.ts";
-import { isRecord } from "../../record.ts";
+import { ATTACHMENTS, type Attached, attachedIn } from "./far-attached.ts";
 import {
 	FORMER_JOURNEY_FILE,
 	type FoundJourneyLine,
@@ -59,9 +59,6 @@ const A_ROOM: FarPlace = {
 	kept: "kept on another machine and read through this room's node",
 	place: "room",
 };
-
-/** The name a node lists a hypha's attachments under. */
-const LISTED = "attachments";
 
 /**
  * How many of a Journey's files one search asks its node for: past a
@@ -103,23 +100,14 @@ function unsaid(heard: Hypha): string {
 		: "its node answered with no text of it";
 }
 
-/** The name of a Journey day file a list's `line` gives; none for another. */
-function dayFile(line: string): string | undefined {
-	let entry: unknown;
-	try {
-		entry = JSON.parse(line);
-	} catch {
-		// Another machine's text: a line that is no JSON names no file.
-		return undefined;
-	}
-	const name = isRecord(entry) ? entry.name : undefined;
-	if (typeof name !== "string") return undefined;
+/** Whether a list's `name` is a Journey day file's, or the former file's. */
+function ofJourney(name: string): boolean {
 	const under = `${JOURNEY_FOLDER}/`;
 	const day = name.startsWith(under) && name.slice(under.length);
-	return (day && JOURNEY_DAY_FILE_NAME.test(day)) ||
+	return (
+		(day !== false && JOURNEY_DAY_FILE_NAME.test(day)) ||
 		name === FORMER_JOURNEY_FILE
-		? name
-		: undefined;
+	);
 }
 
 /**
@@ -127,9 +115,11 @@ function dayFile(line: string): string | undefined {
  * each day's, the newest first, then the whole file beside its README
  * and the one at its former place.
  */
-function journeyFiles(record: HyphaRecord, list: string): string[] {
+function journeyFiles(record: HyphaRecord, { files }: Attached): string[] {
 	// The list is another machine's text: a name it says twice is one file.
-	const listed = new Set(list.split("\n").flatMap((l) => dayFile(l) ?? []));
+	const listed = new Set(
+		files.flatMap(({ name }) => (ofJourney(name) ? [name] : [])),
+	);
 	const former = listed.delete(FORMER_JOURNEY_FILE);
 	const whole = record.documents.some(({ name }) => name === JOURNEY_FILE);
 	return [
@@ -137,27 +127,6 @@ function journeyFiles(record: HyphaRecord, list: string): string[] {
 		...(whole ? [JOURNEY_FILE] : []),
 		...(former ? [FORMER_JOURNEY_FILE] : []),
 	];
-}
-
-/**
- * How many of a hypha's attachments its list leaves unnamed, as the
- * list's last line counts them: any of them may be a file of its
- * Journey, so a list that leaves some out is no whole Journey.
- */
-function unnamedIn(list: string): number {
-	let last: unknown;
-	try {
-		last = JSON.parse(list.trimEnd().split("\n").at(-1) ?? "");
-	} catch {
-		// A list that doesn't end on its count says of none that it is left out.
-		return 0;
-	}
-	if (!isRecord(last)) return 0;
-	const counted = (value: unknown) =>
-		typeof value === "number" && Number.isSafeInteger(value) && value > 0
-			? value
-			: 0;
-	return counted(last.unsaid) + counted(last.past);
 }
 
 /** How a search's asks for a Journey's files went, by count. */
@@ -224,7 +193,7 @@ export async function farJourney(
 ): Promise<JourneyRead> {
 	const { kept, place } = said;
 	const where = `${kept}, each numbered as its file counts them`;
-	const heard = await ask(LISTED);
+	const heard = await ask(ATTACHMENTS);
 	const list =
 		"record" in heard && heard.document && "said" in heard.document
 			? heard.document.said
@@ -236,12 +205,15 @@ export async function farJourney(
 			unread: `This ${place}'s node gave no list of its attachments, where its Journey is kept (${unsaid(heard)}), so its Journey was not read: ${RECALL}`,
 		};
 	}
-	const files = journeyFiles(record, list);
+	const attached = attachedIn(list);
+	const files = journeyFiles(record, attached);
 	const sought = files.slice(0, FILES_MOST);
 	const lines: FoundJourneyLine[] = [];
-	// A record that names no whole Journey file may leave it unnamed.
+	// Any attachment the list leaves unnamed may be a file of the
+	// Journey, and a record that names no whole Journey file may leave
+	// that unnamed, so either makes this no whole Journey.
 	const unnamed =
-		unnamedIn(list) + (files.includes(JOURNEY_FILE) ? 0 : record.more);
+		attached.unnamed + (files.includes(JOURNEY_FILE) ? 0 : record.more);
 	const asked = { total: files.length, read: 0, kept: 0, untold: 0, unnamed };
 	let stopped: Asked["stopped"];
 	for (const [at, file] of sought.entries()) {
