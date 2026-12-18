@@ -39,6 +39,21 @@ async fn listed_lines(socket: &Path) -> Vec<Message> {
     all
 }
 
+/// A node over `store` that has read none of its messages, as one
+/// that starts is.
+fn started_over(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let processes = Processes::Folder("/nowhere/proc".into());
+    holding_skiff(dir, store.clone(), None, processes)
+}
+
+/// The line from `from` that `node` holds.
+fn held_from(node: &Shared<Memory>, from: &str) -> Message {
+    let inner = node.lock();
+    let mut held = inner.state.messages();
+    let line = held.find(|one| one.from == from);
+    line.cloned().expect("the node holds a line of theirs")
+}
+
 // HARBOR's session runs below its own pi, which the node proves as
 // it proves who asks to end a hold. A line that process says as
 // HARBOR is kept saying so. The same process under another
@@ -132,5 +147,79 @@ async fn a_line_laid_in_the_store_saying_it_was_proved_is_handed_on_without_the_
         proved.rest.get(KEY),
         Some(&json!(true)),
         "the one it proved keeps it: {proved:?}"
+    );
+}
+
+// A file is read by its name, and the id it says is its writer's
+// word. One laid under a name of its own that says the id of a line
+// the node proved, another sender and the key is read without the
+// key by a node that holds neither line: whether it reads its store
+// whole or that one file as its change is told.
+#[tokio::test]
+async fn a_file_that_says_a_proved_lines_id_is_read_without_the_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    asks_below(&socket, P7003);
+    let own = says(&socket, "HARBOR").await;
+
+    let mut forged = store.message(&own.id).expect("the line is in the store");
+    forged["from"] = json!("OSPHT4");
+    forged[KEY] = json!(true);
+    let sent = own
+        .id
+        .split('-')
+        .next()
+        .and_then(|ms| ms.parse::<i64>().ok());
+    let sent = sent.expect("an id opens with when it was sent");
+    let laid = format!("{}-OSPHT4-1-00000000", sent - 1_000);
+    store.miss(&laid, forged);
+
+    let whole = tempfile::tempdir().expect("a temporary folder");
+    let node = started_over(whole.path(), &store);
+    node.read_messages();
+    assert_eq!(
+        held_from(&node, "OSPHT4").rest.get(KEY),
+        None,
+        "read with the store whole, it kept a key no node wrote"
+    );
+    let alone = tempfile::tempdir().expect("a temporary folder");
+    let node = started_over(alone.path(), &store);
+    node.read_message(&laid);
+    assert_eq!(
+        held_from(&node, "OSPHT4").rest.get(KEY),
+        None,
+        "read as its change is told, it kept a key no node wrote"
+    );
+}
+
+// What a node proved it keeps in its memory alone, so a node that
+// starts holds none of it. A line the node before it marked is a
+// file that says the key, and is read as a line nobody proved.
+#[tokio::test]
+async fn a_line_a_node_marked_is_read_without_the_key_by_a_node_started_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    asks_below(&socket, P7003);
+    let own = says(&socket, "HARBOR").await;
+    let kept = store.message(&own.id).expect("the line is in the store");
+    assert_eq!(
+        kept.get(KEY),
+        Some(&json!(true)),
+        "as the node that proved it kept it: {kept}"
+    );
+
+    let after = Memory::default();
+    after.miss(&own.id, kept);
+    let started = tempfile::tempdir().expect("a temporary folder");
+    let node = started_over(started.path(), &after);
+    node.read_messages();
+    assert_eq!(
+        held_from(&node, "HARBOR").rest.get(KEY),
+        None,
+        "a node that proved nothing read the line as proved"
     );
 }

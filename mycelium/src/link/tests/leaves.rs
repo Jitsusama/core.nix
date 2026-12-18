@@ -21,6 +21,7 @@
 //! stopped at each machine that is dialled).
 
 mod proved;
+mod struck;
 
 use super::node_away::goes;
 use super::said_stuck::{dialled_by_skiff, watched_node};
