@@ -16,14 +16,36 @@
 //! the book of starts keeps that, is of the earlier stay and says
 //! nothing of the arrival. What it said at or after that is a
 //! session the arrival may have begun, and is a no. A reading that
-//! says no time, a time that doesn't read, or an ask that names no
-//! hold the book keeps the start of, is a no as before. The start's
-//! time is this node's own, kept as it was asked. What a session
-//! last said is the session's own word, written on this machine by
-//! this machine's clock, so the two are read against each other.
+//! says no time, a time that doesn't read, or an ask the book keeps
+//! no such time for, is a no as before. The start's time is this
+//! node's own, kept as it was asked. What a session last said is
+//! the session's own word, written on this machine by this
+//! machine's clock, so the two are read against each other.
+//!
+//! The book keeps that time two ways ([`Shared::arrival_asked`]).
+//! An ask that names the hold its start was answered with is read
+//! by that start's own line. An ask that names none is of a start
+//! that was never answered, as where this node ended between
+//! asking the holder and keeping the line: it is read by the word
+//! the book laid as it made the id of the arrival's hold, the
+//! newest of that session relayed by the machine that asks, which
+//! names the hold as well. The asker's own time is never read: it
+//! is another clock's, and a clock set back there would call a
+//! session the arrival began an earlier stay.
 
 use super::super::Shared;
 use crate::store::Store;
+
+/// What this node's book of starts keeps of the arrival an ask is
+/// after ([`Shared::arrival_asked`]).
+#[derive(Debug)]
+pub(super) struct Asked {
+    /// The hold its start began in here: the one the ask names,
+    /// else the one whose id this node made for it.
+    pub(super) held: Option<String>,
+    /// When its start was asked here, by this machine's clock.
+    pub(super) at: Option<jiff::Timestamp>,
+}
 
 /// Whether `at`, when a session last said anything here, is before
 /// `asked`, when an arrival's start was asked here: it reads as a
@@ -35,24 +57,43 @@ fn before(at: Option<&str>, asked: Option<jiff::Timestamp>) -> bool {
 }
 
 impl<S: Store> Shared<S> {
-    /// Whether a session of `session` was present on this machine
-    /// since the arrival's start in `held` was asked here, or at any
-    /// time where the book of starts keeps no such start: a presence
-    /// of it stands among this machine's, the record of sessions
-    /// holds one here, or the record of sessions that ended for good
-    /// or left keeps one, and what that one last said here isn't
-    /// from before the start was asked ([`before`]).
-    pub(super) fn was_here(&self, session: &str, held: Option<&str>) -> bool {
-        let asked = held
-            .and_then(|held| self.starts.started(held, &self.machine))
-            .and_then(|start| jiff::Timestamp::from_millisecond(start.at).ok());
-        self.present_since(session, asked)
+    /// The hold the arrival of `session` began in here and when its
+    /// start was asked here, as this node's book of starts keeps
+    /// them for the machine `from`, whose carry asked it. Where the
+    /// ask names `held`, that hold and the time of its start's line.
+    /// Where it names none, the hold and the time of the word the
+    /// book laid as it made the id of the hold of that session's
+    /// newest arrival relayed by `from`
+    /// ([`crate::node::starts::Starts::arriving`]). A word dated
+    /// after this ask, as a clock set back since leaves one, names
+    /// its hold and no time: everything the session ever said here
+    /// would read as from before it.
+    pub(super) fn arrival_asked(&self, session: &str, held: Option<&str>, from: &str) -> Asked {
+        let time = |at: i64| jiff::Timestamp::from_millisecond(at).ok();
+        if let Some(held) = held {
+            let start = self.starts.started(held, &self.machine);
+            return Asked {
+                held: Some(held.to_owned()),
+                at: start.and_then(|start| time(start.at)),
+            };
+        }
+        let now = jiff::Timestamp::now();
+        let laid = self.starts.arriving(session, from, &self.machine);
+        Asked {
+            at: (laid.as_ref())
+                .and_then(|(_, at)| time(*at))
+                .filter(|at| *at <= now),
+            held: laid.map(|(held, _)| held),
+        }
     }
 
     /// Whether a session of `session` was present on this machine
-    /// since `asked`, or at any time where that is none, by the
-    /// three readings of [`Self::was_here`]: what each keeps of it
-    /// last said here isn't from before `asked` ([`before`]).
+    /// since `asked`, when the arrival's start was asked here, or at
+    /// any time where that is none: a presence of it stands among
+    /// this machine's, the record of sessions holds one here, or the
+    /// record of sessions that ended for good or left keeps one, and
+    /// what that one last said here isn't from before `asked`
+    /// ([`before`]).
     pub(in crate::node) fn present_since(
         &self,
         session: &str,

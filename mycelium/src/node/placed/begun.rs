@@ -459,19 +459,13 @@ impl<S: Store> Shared<S> {
         // to read it with the launcher ([`hold::launcher`]).
         let made = (tree.as_ref(), own.is_some());
         let follows = follows.map(|read| cut::of::told(read, declared.as_ref(), &within, made));
-        // A sprout's folder was judged within its asker's tree, which the
-        // asker writes, so the holder enters it only as it was judged.
-        let exactly = self
-            .vouched
-            .as_ref()
-            .is_some_and(|vouched| vouched.sprouted_from.is_some());
         // Kept as it started, for what a Mac tells of its session's
         // fence: never looser than the start named for itself.
         let kept_in = kept_fence(fence, asked.work.fence, &asked.command);
-        let how = (exactly, asked.none_joined.said());
         // Last of all, so an asker that hung up while this start
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
+        let how = self.held_how(&asked, &machine);
         let within = hold::launcher::Launched { within, follows };
         let command = super::super::worker::laid_before(self, asked.command);
         let told = (within, self.tells_its_realm(command));
@@ -501,6 +495,20 @@ impl<S: Store> Shared<S> {
             tree: self.tree_said(&held),
             ..Started::held_on(machine, held, attach)
         })))
+    }
+
+    /// How the holder is to hold `asked` on `machine`: whether it
+    /// enters its folder exactly as it was judged, as it does a
+    /// sprout's, which was judged within its asker's tree, which the
+    /// asker writes; whether a carry brings its session in saying none
+    /// joined it; and the id of its hold, which the book of starts
+    /// makes, keeping a word of a carried session's arrival before any
+    /// holder is asked under that id ([`super::super::starts::Starts::mints`]).
+    fn held_how(&self, asked: &Start, machine: &str) -> (bool, bool, String) {
+        let vouched = self.vouched.as_ref();
+        let exactly = vouched.is_some_and(|vouched| vouched.sprouted_from.is_some());
+        let held = self.starts.mints(asked, machine);
+        (exactly, asked.none_joined.said(), held)
     }
 
     /// The launcher this machine declares for the fence `kind` now, and

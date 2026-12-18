@@ -21246,11 +21246,11 @@ impl<S: Store> Shared<S> {
         matches!(kept, Ok(Some(())))
     }
 
-    /// Has `starter` hold `command` within `within`, begun in `begins`,
+    /// Has `starter` hold `command` as `id`, which the book of starts made
+    /// ([`starts::Starts::mints`]), within `within`, begun in `begins`,
     /// entered `exactly` as it was judged where that is so, told where
-    /// its session never had a terminal ([`Self::never_joined`]) or a
-    /// carry brings it in saying so (`none_joined`,
-    /// [`Self::none_joined_carried`]), and answers
+    /// its session never had a terminal ([`Self::never_joined`]) or a carry
+    /// brings it in saying so ([`Self::none_joined_carried`]), and answers
     /// the hold's id and, where the holder is this node's own child, its
     /// process and when that started, where this machine's tools list
     /// it ([`asker::started_as`]), read before anything waits for the
@@ -21268,7 +21268,7 @@ impl<S: Store> Shared<S> {
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (hold::launcher::Launched, Vec<String>),
-        (exactly, none_joined): (bool, bool),
+        (exactly, none_joined, id): (bool, bool, String),
         tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
@@ -21292,7 +21292,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let (id, told) = (hold::new_id(), (&within, command.as_slice()));
+            let told = (&within, command.as_slice());
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(

@@ -38,6 +38,7 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
+use super::arriving::Word;
 use super::ended::EndedOn;
 use super::first::{self, NamedFirst};
 use super::first_session::First;
@@ -62,7 +63,8 @@ const _: () = assert!(
 const ID_MOST: usize = crate::wire::Secret::SESSION_MOST;
 
 /// What the book's file says on a line of its own, apart from a
-/// start's: a naming, or how a hold ended ([`super::ended`]).
+/// start's: a naming, how a hold ended ([`super::ended`]), the
+/// first session to name a hold, or a word of an arrival.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(in crate::node::starts) enum Line {
@@ -72,6 +74,8 @@ pub(in crate::node::starts) enum Line {
     Ended(EndedOn),
     /// A session named a hold first ([`super::first_session`]).
     First(First),
+    /// The id of an arrival's hold was made ([`super::arriving`]).
+    Arriving(Word),
 }
 
 /// The hold named and the session that names it, with the session
@@ -192,12 +196,14 @@ impl Book {
     }
 
     /// Reads back what the file says on a line of its own: a
-    /// naming, or how a hold ended ([`Book::ended_back`]).
+    /// naming, how a hold ended ([`Book::ended_back`]), a first
+    /// naming, or a word of an arrival ([`Book::arriving_back`]).
     pub(in crate::node::starts) fn said_back(&mut self, line: Line) {
         match line {
             Line::Names(names) => self.named_back(names),
             Line::Ended(on) => self.ended_back(on),
             Line::First(first) => self.first_back(first),
+            Line::Arriving(word) => self.arriving_back(word),
         }
     }
 

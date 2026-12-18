@@ -302,7 +302,9 @@ impl<S: Store> Shared<S> {
     /// relayed here ([`Self::arrival_asked_by`]); of any other, one
     /// fixed line says so, whatever stands under that id. What it
     /// gives: an end that names a hold it was never answered with
-    /// learns nothing of that hold, not that it stands nor how. An
+    /// learns nothing of that hold, not that it stands nor how. One
+    /// that names none is read by the word this node's book laid of
+    /// that machine's arrival ([`Self::arrival_asked`]). An
     /// ask that names more than its bound is refused
     /// ([`Unbegun::named_within`]), and what the log says of the
     /// asks is paced ([`Asking::says`]).
@@ -350,10 +352,12 @@ impl<S: Store> Shared<S> {
             ));
         }
         let (shared, session, held) = (self.clone(), asked.session.clone(), asked.held);
+        let from = from.to_owned();
         // Apart from the node's one thread: it is files, as many as
         // this machine holds.
-        let read =
-            tokio::task::spawn_blocking(move || shared.began_none(&session, held.as_deref()));
+        let read = tokio::task::spawn_blocking(move || {
+            shared.began_none(&session, held.as_deref(), &from)
+        });
         match read.await {
             Ok(Ok(())) => {
                 if let Some(unsaid) = self.unbegun.says(&asked.session, "none did") {
@@ -397,14 +401,17 @@ impl<S: Store> Shared<S> {
         start.is_some_and(|start| start.arrives && start.relayed_from.as_deref() == Some(from))
     }
 
-    /// Why this node can't say that no session of `session` began on
-    /// this machine, or nothing where none did. Each reading is this
-    /// node's own, of what it keeps:
+    /// Why this node can't say that no session of `session`, whose
+    /// arrival the machine `from` relayed, began on this machine, or
+    /// nothing where none did. Each reading is this node's own, of
+    /// what it keeps:
     ///
     /// - no hold whose holder runs, parked ones among them, is the
-    ///   hold `held` the arrival started in, or names the session by
-    ///   its arrival or by pi's resume of it: one that does may run
-    ///   it yet, whichever ask of its start began it;
+    ///   hold the arrival started in, `held` or the one whose id
+    ///   this node made for it ([`Self::arrival_asked`]), or names
+    ///   the session by its arrival or by pi's resume of it: one
+    ///   that does may run it yet, whichever ask of its start began
+    ///   it;
     /// - no start that reopens it is in hand here, handed to this
     ///   node and not yet answered ([`Self::start_in_hand`]);
     /// - the node's record holds it neither running nor parked to
@@ -416,7 +423,7 @@ impl<S: Store> Shared<S> {
     ///   asked, nor ever where the book keeps no such start: no
     ///   presence of it among this machine's, no record of it
     ///   among the sessions and none among those that ended for
-    ///   good or left ([`Self::was_here`]), and this node carried
+    ///   good or left ([`Self::present_since`]), and this node carried
     ///   none on from here since ([`Self::carried_from_here`]). A
     ///   session that ran here a while and ended has its later
     ///   work here, and run again where it left it would go on
@@ -426,9 +433,15 @@ impl<S: Store> Shared<S> {
     /// What it gives: a yes is said only of a session nothing here
     /// could run or has run. A no says which reading it was, in a
     /// word the log paces it by and in the words the asker is told.
-    fn began_none(&self, session: &str, held: Option<&str>) -> Result<(), (&'static str, String)> {
-        self.stands_or_starts(session, held)?;
-        if self.was_here(session, held) || self.carried_from_here(session, held) {
+    fn began_none(
+        &self,
+        session: &str,
+        held: Option<&str>,
+        from: &str,
+    ) -> Result<(), (&'static str, String)> {
+        let asked = self.arrival_asked(session, held, from);
+        self.stands_or_starts(session, asked.held.as_deref())?;
+        if self.present_since(session, asked.at) || self.carried_from_here(session, asked.at) {
             let why = "a session of it was present here, so its arrival began one";
             return Err(("was present", why.to_owned()));
         }
@@ -470,8 +483,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// Whether this node's record of carries keeps one of `session`
-    /// from this machine, ordered since the arrival's start in
-    /// `held` was asked here, as the book of starts keeps that, and
+    /// from this machine, ordered since `asked`, when the arrival's
+    /// start was asked here as the book of starts keeps that
+    /// ([`Self::arrival_asked`]), and
     /// else inside [`ASKED_FOR`]: it was carried on from here, so it
     /// was here. A session that leaves for a carry is let go as its
     /// hold ends, and the record of ends keeps it only once that
@@ -479,11 +493,8 @@ impl<S: Store> Shared<S> {
     /// ran. One carried from here before the arrival was asked says
     /// nothing of the arrival. A record that can't be read says it
     /// was here.
-    fn carried_from_here(&self, session: &str, held: Option<&str>) -> bool {
+    fn carried_from_here(&self, session: &str, asked: Option<jiff::Timestamp>) -> bool {
         let now = jiff::Timestamp::now();
-        let asked = held
-            .and_then(|held| self.starts.started(held, &self.machine))
-            .and_then(|start| jiff::Timestamp::from_millisecond(start.at).ok());
         let since = asked.unwrap_or_else(|| now.checked_sub(ASKED_FOR).unwrap_or(now));
         kept::read(&self.carries, since).map_or(true, |carries| {
             (carries.iter())
