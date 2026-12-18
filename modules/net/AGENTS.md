@@ -414,10 +414,10 @@ controls tailored for each device, though of course, they should also be
 cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
-`net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats, TVs, game consoles, printers and locks in the
-record, as `net status` shows the network; `home devices NAME` shows one, its controls
-first, then what it says now, then its entry on the network (`net
+`net home`, where the network's help leads to it; `SKILL.md` teaches it
+to pi. `home` typed bare, or `home devices`, lists each device of the
+house in the record, as `net status` shows the network; `home devices
+NAME` shows one, its controls first, then what it says now, then its entry on the network (`net
 devices NAME`), whose page ends with the line back to its place, so
 each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
