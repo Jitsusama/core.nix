@@ -199,6 +199,7 @@
   ];
   "WaitingAsked.js" = [ "WaitingWord.js" ];
   "WaitingHome.js" = [
+    "QuestId.js"
     "Waiting.js"
     "WaitingAfar.js"
   ];

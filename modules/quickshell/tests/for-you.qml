@@ -1300,15 +1300,6 @@ QtObject {
                 notNow: { "Q:3": { said: "", at: now } } }, identity)
             .map(one => [one.item.id, one.resolved]),
         [["2", now - 30 * 60 * 1000], ["1", now - hour]]);
-        // One the to-do daemon told a record of is as that record says:
-        // there with where his done stands, and not there while the
-        // record says no done of his, whatever the file holds.
-        expect("one the daemon told of is as its record says, the file's word or not",
-            ForYou.settledItems(asked,
-                { done: { "Q:1": now - hour, "Q:2": now - 30 * 60 * 1000 } }, identity,
-                { "Q:2": null, "Q:3": { at: now - 2 * hour, stands: "resting" } })
-            .map(one => [one.item.id, one.resolved, one.stands]),
-        [["1", now - hour, undefined], ["3", now - 2 * hour, "resting"]]);
 
         // What an item's owner said of it, as its drawer's facts say it:
         // a fact for each, "" where nothing says it (VKCF3Z, 2026-11-08).

@@ -736,6 +736,8 @@ let
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
         function waitsFor(each) { return null; }
+        // How an item will be known done, which none here says.
+        function doneBy(each) { return null; }
         // What the index says of a quest a look names, which holds none here.
         function ownerOf(quest) { return null; }
       '';

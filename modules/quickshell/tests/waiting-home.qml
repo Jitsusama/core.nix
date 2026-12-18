@@ -13,24 +13,19 @@ import "folder-to-do.js" as FolderToDo
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml
-    // running, and says first each case that had failed by then.
+    // running; each case that had failed by then has said so.
     Component.onCompleted: {
         try {
             run();
         } catch (error) {
-            said();
             console.warn(`the test threw: ${error}`);
             Qt.exit(1);
         }
     }
 
-    // Each case that failed, as it is found. Plain, so adding one
-    // notifies nothing.
-    readonly property var failures: []
-    function said() {
-        for (const failure of failures)
-            console.warn(`FAIL ${failure}`);
-    }
+    // How many cases failed, each said as it is found, so every one
+    // that fails is read in one run.
+    property int failed: 0
 
     // When Joel gave his word, and the two raisings of the to-do.
     readonly property real at: Date.parse("2026-12-17T04:00:00Z")
@@ -53,13 +48,15 @@ QtObject {
     }
     // What waits of `items`, the index holding their hypha open.
     function lists(items, settled, says) {
-        return Waiting.sorted(items, {}, settled, { items: {} }, says);
+        return Home.sorted(items, {}, { settled: settled, verdicts: { items: {} } }, says);
     }
 
     function run() {
         const expect = (name, got, want) => {
-            if (JSON.stringify(got) !== JSON.stringify(want))
-                failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+            if (JSON.stringify(got) !== JSON.stringify(want)) {
+                console.warn(`FAIL ${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+                failed += 1;
+            }
         };
         const ids = list => list.map(item => item.id);
         const drawn = stood => [ids(stood.now), ids(stood.later)];
@@ -85,7 +82,7 @@ QtObject {
                     joel: his, awaiting: { since: "2026-12-17T04:00:00.000Z" } })], again))),
             [[], []]);
         expect("his word on it is the record's, and stands",
-            Waiting.wordNow(again, settled, told([done({})], again))[key],
+            Home.wordNow(again, settled, told([done({})], again))[key],
             { at: at, stands: true });
 
         // Nothing is read from a daemon that has said nothing, and one
@@ -111,8 +108,18 @@ QtObject {
             drawn(lists(asked({}), {}, told([FolderToDo.record({ ready: false },
                 { state: "later", ready: false })], asked({})))), [[], ["cable"]]);
         expect("one of a hypha the index holds no longer is gone, whatever its record says",
-            drawn(Waiting.sorted(asked({}), { "QEST-20261101-AAAAAA": null }, {}, { items: {} },
+            drawn(Home.sorted(asked({}), { "QEST-20261101-AAAAAA": null },
+                { settled: {}, verdicts: { items: {} } },
                 told([FolderToDo.record({}, {})], asked({})))), [[], []]);
+        // Those the daemon told a record of and those weighed from the
+        // files stand in one order, two alike as the node lists them.
+        const three = ["first", "cable", "last"].map(id => asked({ id: id })[0]);
+        expect("one told and those weighed from the files keep the order they came in",
+            ids(lists(three, {}, told([FolderToDo.record({}, {})], three)).now),
+            ["first", "cable", "last"]);
+        expect("and the quickest still leads, whichever says it",
+            ids(lists(three, {}, told([FolderToDo.record({ minutes: 1 }, {})], three)).now),
+            ["cable", "first", "last"]);
 
         // His word as the record says it.
         const put = lists(asked({}), {}, told([FolderToDo.record({}, { state: "later",
@@ -141,7 +148,7 @@ QtObject {
             { how: "done", at: null, anew: false, changed: [],
                 turned: { at: Date.parse(turned.at), why: turned.why, times: 2 } });
         expect("and his word on it is none",
-            Waiting.wordNow(again, settled, told([FolderToDo.record({ raisedAt: second },
+            Home.wordNow(again, settled, told([FolderToDo.record({ raisedAt: second },
                 { turnedBack: turned })], again))[key], undefined);
         expect("one he cleared is in no list, and one cleared that asks otherwise waits as"
             + " one never answered",
@@ -168,7 +175,7 @@ QtObject {
             lists(asked({}), Waiting.settle({}, asked({})[0], "notNow", at), plain)
                 .later.map(one => [one.id, one.putOff]), [["cable", true]]);
         expect("his word given here is his word on it meanwhile",
-            Waiting.wordNow(asked({}), settled, plain)[key], { at: at, stands: true });
+            Home.wordNow(asked({}), settled, plain)[key], { at: at, stands: true });
         const older = Waiting.settle({}, asked({})[0], "done", at - 1000);
         expect("a done on file given before the record's word is not read over the record",
             ids(lists(again, older, told([FolderToDo.record({ raisedAt: second },
@@ -200,7 +207,6 @@ QtObject {
             drawn(lists(asked({}), {}, told([FolderToDo.record({}, { owed: since })],
                 asked({})))), [[], []]);
 
-        said();
-        Qt.exit(failures.length === 0 ? 0 : 1);
+        Qt.exit(failed === 0 ? 0 : 1);
     }
 }

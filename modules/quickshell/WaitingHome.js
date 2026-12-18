@@ -20,18 +20,20 @@
 //   long as the node tells it: the daemon holds no record of a file it
 //   couldn't read for a turn, as one being replaced.
 // - One the daemon has told no record of is weighed as it was, from the
-//   node and settled.json (Waiting.js's sorted), so a to-do the daemon
+//   node and settled.json (Waiting.js's sorted, which `sorted` here
+//   hands them), so a to-do the daemon
 //   can't read, and a daemon that isn't there, hide nothing. That
 //   weighing can still show a done to-do said again for the moment
 //   before the file is read.
 // - His word given here that the record doesn't say yet stands over it
-//   (Waiting.js's toldWord), so a row goes at his press.
+//   (`wordOf`), so a row goes at his press.
 // - A clear of his keeps its to-do out of every list, as the daemon's
 //   `cleared` says. One cleared that asks otherwise waits again as one
 //   never answered: no surface says a clear yet.
 // Kept apart from Quickshell's types, so the `needs-you-is-true` check
 // runs it in Qt's own engine (tests/waiting-home.qml).
 .pragma library
+.import "QuestId.js" as QuestId
 .import "Waiting.js" as Waiting
 .import "WaitingAfar.js" as Afar
 
@@ -80,9 +82,9 @@ function backOf(his, turned) {
 // stands, for History (`answered`, WaitingAfar.js's answeredOf).
 function said(record) {
     const his = record.joel ?? null;
-    const answered = Afar.answeredOf(record);
+    const done = Afar.answeredOf(record);
     const gone = record.state === "done" || record.state === "cleared"
-        || answered?.stands === "owed";
+        || done?.stands === "owed";
     const putOff = !gone && his?.said === "not now" && his.current === true;
     // That nobody could be told his done is said on his word and on why
     // the row rose (modules/to-do's rose/untold.rs): either says it.
@@ -91,7 +93,7 @@ function said(record) {
     return { item: record.item, gone, now: record.state === "now",
         ready: record.ready === true, verdict: record.verdict ?? null, putOff,
         back: gone || putOff ? null : backOf(word, Afar.turnedOf(record)),
-        at: typeof his?.at === "number" ? his.at : null, answered };
+        at: typeof his?.at === "number" ? his.at : null, answered: done };
 }
 
 // What the daemon says of each to-do the folder holds (`asked`, as the
@@ -120,12 +122,92 @@ function served(held, asked, was, heard) {
 // Where his done stands on each to-do of the folder's the daemon tells
 // (`told`), by identity, for History: { at, stands } as the record says
 // it, null where it says no done of his. One the daemon tells nothing of
-// is absent, and read from settled.json (launcher/ForYou.js's
-// settledItems).
+// is absent, and read from settled.json (launcher/Now.qml's doneItems).
 function answered(told) {
     const stands = {};
     for (const id of Object.keys(told ?? {})) {
         stands[id] = told[id].answered;
     }
     return stands;
+}
+
+// One of the folder's as the to-do daemon's record tells it (`says`):
+// the item its file has, with the quest and the keeper the node gives
+// `one`, which the record's item may not say.
+function drawn(one, says) {
+    return Object.assign({}, says.item, { quest: one.quest, from: one.from });
+}
+
+// How his word stands on `one` of the folder's that the to-do daemon
+// told a record of (`says`): as the record says it, gone, put off or
+// back, and when he gave it (`at`, null for none). A word he gave here
+// since the one the record says, which holds on the to-do as the record
+// tells it, stands over the record until the daemon tells it too, so a
+// row goes at his press. One no later than the record's never does: the
+// daemon moves his done in settled.json to a new raising, and what was
+// read of that file before the move would bring the row back.
+function wordOf(settled, one, says) {
+    const id = Waiting.identity(one);
+    const given = Math.max(settled?.done?.[id] ?? 0, settled?.notNow?.[id]?.at ?? 0);
+    if (given > (says.at ?? 0)) {
+        const word = Waiting.wordOn(settled, one);
+        if (word.gone || word.putOff) {
+            return { gone: word.gone, putOff: word.putOff, back: null, at: given };
+        }
+    }
+    return { gone: says.gone, putOff: says.putOff, back: says.back, at: says.at };
+}
+
+// What waits on him of the folder's (`items`, as the node serves them),
+// as Waiting.js's sorted gives it: { now, later }. One the daemon told a
+// record of (`told`, as `served` gives them, or null) is drawn as that
+// record says, its item too, under the list the record names, and his
+// word there is the record's (`wordOf`); only whether its hypha has
+// ended is still the index's to say (`known`), and who keeps it the
+// node's. The rest are weighed from the `files`, { settled, verdicts },
+// as they were, each keeping its place among `items`.
+function sorted(items, known, files, told) {
+    const now = [];
+    const later = [];
+    const rest = [];
+    items.forEach((one, listed) => {
+        const says = told?.[Waiting.identity(one)];
+        if (says === undefined) {
+            rest.push(listed);
+            return;
+        }
+        const item = drawn(one, says);
+        const word = wordOf(files.settled, item, says);
+        if ((QuestId.shaped(one.quest) && Waiting.ended(known, one.quest)) || word.gone) {
+            return;
+        }
+        (says.now && !word.putOff ? now : later).push(Object.assign(item, { listed,
+            ready: says.ready, verdict: says.verdict, putOff: word.putOff, back: word.back }));
+    });
+    const weighed = Waiting.sorted(rest.map(listed => items[listed]), known, files.settled,
+        files.verdicts);
+    const placed = one => Object.assign(one, { listed: rest[one.listed] });
+    return { now: now.concat(weighed.now.map(placed)).sort(Waiting.before),
+        later: later.concat(weighed.later.map(placed)).sort(Waiting.before) };
+}
+
+// Each word he has given on the folder's, as Waiting.js's wordNow says
+// them of settled.json, for WaitingWord.js's tended. On one the daemon
+// told a record of (`told`, as `sorted` takes it) his word is the
+// record's, and none where it says none.
+function wordNow(asked, settled, told) {
+    const words = Waiting.wordNow(asked, settled);
+    for (const one of asked) {
+        const id = Waiting.identity(one);
+        const says = told?.[id];
+        if (says !== undefined) {
+            const word = wordOf(settled, drawn(one, says), says);
+            if (word.at === null) {
+                delete words[id];
+            } else {
+                words[id] = { at: word.at, stands: word.gone || word.putOff };
+            }
+        }
+    }
+    return words;
 }

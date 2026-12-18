@@ -9,11 +9,7 @@
 // stand, now or later:
 // one goes once its check passes or its signal comes, its quest ends, its
 // owner takes it out or Joel says it's done; one is ready once its owner or
-// a verdict says so. Nothing goes by its age. Where the to-do daemon has
-// told a record of one, that record says all of it in the files' place:
-// its item, whether he can do it now and how his word stands
-// (WaitingHome.js says why), and the files are read only for one it has
-// told nothing of. Kept apart from Quickshell's
+// a verdict says so. Nothing goes by its age. Kept apart from Quickshell's
 // types, so the `needs-you-is-true` check runs it in Qt's own engine
 // (tests/waiting-on-you.qml).
 .pragma library
@@ -292,29 +288,12 @@ function ended(known, quest) {
 // raises it anew (WaitingWord.js); one that waits again under his word
 // says so (`back`). The to do
 // daemon's `verdicts` are { items: { identity: { state, at, how } } }: one
-// done is gone, one ready is for now. One the to-do daemon told a record
-// of (`told`, by identity, as WaitingHome.js's served gives them, or
-// none) is drawn as that record says, its item too, under the list the
-// record names, and his word there is the record's (`toldWord`); only
-// whether its quest has ended is still the index's to say, and who keeps
-// it the node's.
-function sorted(items, known, settled, verdicts, told) {
+// done is gone, one ready is for now.
+function sorted(items, known, settled, verdicts) {
     const now = [];
     const later = [];
     const found = verdicts?.items ?? {};
     items.forEach((one, listed) => {
-        const says = told?.[identity(one)];
-        if (says !== undefined) {
-            const drawn = toldItem(one, says);
-            const word = toldWord(settled, drawn, says);
-            if ((QuestId.shaped(one.quest) && ended(known, one.quest)) || word.gone) {
-                return;
-            }
-            const item = Object.assign(drawn, { listed, ready: says.ready,
-                verdict: says.verdict, putOff: word.putOff, back: word.back });
-            (says.now && !word.putOff ? now : later).push(item);
-            return;
-        }
         const verdict = found[identity(one)] ?? null;
         const word = wordOn(settled, one);
         const gone = (QuestId.shaped(one.quest) && ended(known, one.quest))
@@ -327,33 +306,6 @@ function sorted(items, known, settled, verdicts, told) {
         (item.ready && !item.putOff ? now : later).push(item);
     });
     return { now: now.sort(before), later: later.sort(before) };
-}
-
-// One of the folder's as the to-do daemon's record tells it (`says`):
-// the item its file has, with the quest and the keeper the node gives
-// `one`, which the record's item may not say.
-function toldItem(one, says) {
-    return Object.assign({}, says.item, { quest: one.quest, from: one.from });
-}
-
-// How his word stands on `one` of the folder's that the to-do daemon
-// told a record of (`says`): as the record says it, gone, put off or
-// back, and when he gave it (`at`, null for none). A word he gave here
-// since the one the record says, which holds on the to-do as the record
-// tells it, stands over the record until the daemon tells it too, so a
-// row goes at his press. One no later than the record's never does: the
-// daemon moves his done in settled.json to a new raising, and what was
-// read of that file before the move would bring the row back.
-function toldWord(settled, one, says) {
-    const id = identity(one);
-    const given = Math.max(settled?.done?.[id] ?? 0, settled?.notNow?.[id]?.at ?? 0);
-    if (given > (says.at ?? 0)) {
-        const word = wordOn(settled, one);
-        if (word.gone || word.putOff) {
-            return { gone: word.gone, putOff: word.putOff, back: null, at: given };
-        }
-    }
-    return { gone: says.gone, putOff: says.putOff, back: says.back, at: says.at };
 }
 
 // How his word stands on `one` of the folder's, by what he `settled`
@@ -389,9 +341,8 @@ function reworded(asked, settled) {
 // whether it `stands` on that to-do as it is `asked` now. It is what
 // tells one back under his word that leaves For You as answered, as
 // under his word again, or as gone with no word of his (WaitingWord.js's
-// tended). On one the to-do daemon told a record of (`told`, as `sorted`
-// takes it) his word is the record's, and none where it says none.
-function wordNow(asked, settled, told) {
+// tended).
+function wordNow(asked, settled) {
     const done = settled?.done ?? {};
     const notNow = settled?.notNow ?? {};
     const words = {};
@@ -400,15 +351,7 @@ function wordNow(asked, settled, told) {
     }
     for (const one of asked) {
         const id = identity(one);
-        const says = told?.[id];
-        if (says !== undefined) {
-            const word = toldWord(settled, toldItem(one, says), says);
-            if (word.at === null) {
-                delete words[id];
-            } else {
-                words[id] = { at: word.at, stands: word.gone || word.putOff };
-            }
-        } else if (words[id] !== undefined) {
+        if (words[id] !== undefined) {
             const word = wordOn(settled, one);
             words[id].stands = word.gone || word.putOff;
         }

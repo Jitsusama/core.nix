@@ -480,18 +480,10 @@ function given(sources, now, notTried) {
 // { item, resolved }, when he said it, as settled.json keeps it. What's
 // kept of an item's words goes with its quest's file, so it's there only
 // while that is. One the to do daemon found done isn't Joel's word, and
-// its verdict says how in no words he reads, so it isn't here. One the
-// to-do daemon told a record of is as that record says (`told`, by
-// identity, WaitingHome.js's answered): there with where his done
-// `stands` while the record says a done of his, and not there, whatever
-// settled.json holds, while it says none.
-function settledItems(asked, said, identity, told) {
+// its verdict says how in no words he reads, so it isn't here.
+function settledItems(asked, said, identity) {
     const done = said?.done ?? {};
     const resolved = (asked ?? []).map(item => {
-        const says = told?.[identity(item)];
-        if (says !== undefined) {
-            return says === null ? null : { item, resolved: says.at, stands: says.stands };
-        }
         const at = when(done[identity(item)]);
         return at === null ? null : { item, resolved: at };
     }).filter(one => one !== null);

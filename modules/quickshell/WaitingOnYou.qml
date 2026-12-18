@@ -236,7 +236,8 @@ Singleton {
     // a time first, then the quickest. The folder's own are weighed first
     // (weighedHome), and those said on other machines stand among them
     // as the daemon and his word say each (WaitingAfar.js).
-    readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts, homeTold)
+    readonly property var weighedHome: Home.sorted(asked, owners,
+        { settled: settled, verdicts: verdicts }, homeTold)
     readonly property var weighed: Afar.weighed(weighedHome, asked, afarParted.stand, afarWords)
     readonly property var afarParted: Afar.parted(afar, wantsHeard ? wantedBy.split(" ") : null)
     // The addresses of the sessions the agents daemon serves a want of, in
@@ -578,7 +579,7 @@ Singleton {
             held: held.map(one => ({ id: one.id, name: named(one.item), far: far(one.item),
                 how: one.how, says: one.says })),
             whole,
-            words: { home: Waiting.wordNow(asked, settled, homeTold),
+            words: { home: Home.wordNow(asked, settled, homeTold),
                 afar: Afar.wordNow(afar, afarWords) }
         }, Date.now());
         for (const line of tended.lines)
