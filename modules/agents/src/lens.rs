@@ -16,7 +16,10 @@
 //!
 //! `lens/costliest` holds every cell that hasn't ended, the one that
 //! spent the most today first, each saying what it spent after how it
-//! stands; it shows its first twelve whatever they do. `lens/heaviest`
+//! stands; it shows its first twelve whatever they do. A cell the
+//! spend watch says nothing of is ordered among the rest by the floor
+//! its own harness counts, which its row says as one, "about $6.42+"
+//! (`cell_row.rs`'s `spent`). `lens/heaviest`
 //! is the same by what each uses of its machine: the one keeping the
 //! most processors busy first, then by the memory it holds, each saying
 //! both as its page's Footprint does (`cell_uses.rs`), the unread mark
@@ -106,7 +109,8 @@ impl By {
     /// What `cell` has of this figure: how much, as the lens orders by
     /// it and then by what breaks a tie, and what its row says of it
     /// after how it stands. None where nothing reads it: what it spent
-    /// where its row says none ([`cell_row::spent`]). What it uses is
+    /// where its row says none ([`cell_row::spent`]), which is the
+    /// watch's figure or the floor its own harness counts. What it uses is
     /// always said, and where no reading says how much it comes last.
     fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
         match self {
