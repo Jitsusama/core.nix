@@ -50,6 +50,15 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # those cases' too, and that both programs are told it that
     # check's.
     jitsusama.call-transcripts.summarizerLoadCovered = 0;
+    # And its asks are held to a wait of what a user touches that no
+    # round here comes to, a million seconds: this machine fills its
+    # memory with cache to have a room to make, so whatever alice runs
+    # may wait for it, and an asking ended for that is those cases' as
+    # well. Not 0, which reads the count without minding a failure:
+    # held to a most, root's unit makes no ask where it can't read a
+    # real kernel's count with the rights it's left, and the room made
+    # here shows it can.
+    jitsusama.call-transcripts.summarizerMostWaited = 1000000000000;
     virtualisation.memorySize = 4096;
     # Room for the files whose cache fills the machine's memory.
     virtualisation.diskSize = 8192;
