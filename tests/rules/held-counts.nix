@@ -665,6 +665,16 @@
 # figure's reviewer said yes to leaves this file alone while the room
 # lasts, and the figure comes back down toward what main counts once
 # the three have landed.
+# The same day VM tests' lines rose by 67 more, to 52487, for two subtests of
+# tests/vm/disks/subvolumes-vm-test.py and no more, so the room main had
+# stays what it was. A folder's move into a subvolume is told its
+# writers, and that a start a timer fires waits behind the move's own
+# start while a writer it isn't told keeps the folder, that a round
+# mid-run is waited out, and that a process left in a standing unit's
+# group counts where a group with none doesn't, are a real manager's,
+# the kernel's groups' and Btrfs's doing, which no stand-in shows; how
+# the writers are sorted and counted is held in a shell check
+# (modules/subvolumes/writers-check.sh).
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -681,7 +691,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52420;
+    vm-test-lines = 52487;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
