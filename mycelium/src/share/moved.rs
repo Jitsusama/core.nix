@@ -24,7 +24,8 @@
 //! passed over, a node keeping much else in its state, and a path
 //! it can't place counts as anything having moved.
 //!
-//! A folder of ledgers or of marks made after the watch began
+//! A folder of ledgers or of marks made after the watch began,
+//! or of one machine's gifts,
 //! is heard made and watched from the next look that reads
 //! this. What was written in it before then told nothing, so
 //! that look is told nothing, and looks whole.
@@ -37,6 +38,10 @@
 //! to look at what wakes it ([`Moved::wakes_since`]). A mark of
 //! who was given what names the machine given, so only the link
 //! with that machine is woken for it.
+//!
+//! What the marks said as a look last asked the disk of them is
+//! remembered with the table, and answered from while the table
+//! can say that none of them moved ([`remembered`]).
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -48,6 +53,11 @@ use tokio::sync::watch;
 use super::ledger::since::{Heard, is_journal};
 use super::watch::alters;
 use crate::watching::{self, Answer};
+
+mod remembered;
+
+use remembered::Writes;
+pub(super) use remembered::{Held, Marks, Writing, recalled, writing, wrote};
 
 /// The most things moved that are kept at once.
 pub(super) const MOST: usize = 4096;
@@ -70,6 +80,12 @@ const GIVEN: &str = "given";
 /// is written anew.
 const FILES: [&str; 4] = ["made-by", "said-made-by", "siblings-unkept", "given.new"];
 
+/// Whether the watch hears a folder made under one it watches
+/// whole only from a moment after it is made: Linux's does, each
+/// folder being watched by itself, where a Mac's hears all that
+/// lies under a path.
+const HEARD_BY_FOLDER: bool = cfg!(target_os = "linux");
+
 /// One thing that moved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum What {
@@ -90,6 +106,10 @@ pub(super) struct Moved {
     told: Arc<Told>,
     /// The watch of the state's folders, where one could be made.
     watcher: Mutex<Option<Box<dyn Watcher + Send>>>,
+    /// What the marks said as a look last asked the disk of them.
+    marks: Mutex<Marks>,
+    /// What this process writes of the state's gifts, counted.
+    writes: Arc<Writes>,
 }
 
 /// What a table keeps, apart from its watch, which holds it too.
@@ -120,6 +140,24 @@ struct Kept {
     /// Whether the log was told the watch doesn't hear every folder,
     /// since it last did.
     deaf: bool,
+    /// Whether a look is asking the watch again now: what a folder
+    /// just made holds tells nothing until that ask has ended.
+    asking: bool,
+}
+
+impl Kept {
+    /// What moved since the count read `at`, the oldest first, and
+    /// the count now, or none where the watch doesn't hear every
+    /// folder or more moved since than is kept.
+    fn since(&self, at: u64) -> Option<(Vec<What>, u64)> {
+        let since = usize::try_from(self.count.checked_sub(at)?).ok()?;
+        if !self.runs || since > self.moved.len() {
+            return None;
+        }
+        let from = self.moved.len() - since;
+        let moved = self.moved.iter().skip(from).cloned().collect();
+        Some((moved, self.count))
+    }
 }
 
 /// Whether a watch is to be asked again, and who was told so.
@@ -211,6 +249,8 @@ impl Moved {
         let table = Self {
             told,
             watcher: Mutex::new(watcher),
+            marks: Mutex::default(),
+            writes: remembered::writes_of(state),
         };
         table.watch();
         table
@@ -275,17 +315,26 @@ impl Moved {
     pub(super) fn since(&self, at: u64) -> Option<(Vec<What>, u64)> {
         let mut kept = self.told.kept();
         if std::mem::take(&mut kept.again) != Again::No {
+            kept.asking = true;
             drop(kept);
             self.watch();
+            self.told.kept().asking = false;
             return None;
         }
-        let since = usize::try_from(kept.count.checked_sub(at)?).ok()?;
-        if !kept.runs || since > kept.moved.len() {
+        kept.since(at)
+    }
+
+    /// What moved since the count read `at`, as [`Self::since`]
+    /// says it, for what is remembered of the marks: it asks
+    /// nothing of the watch and takes from no look the word that
+    /// the watch is to be asked again, and tells nothing until a
+    /// look has asked it and the ask has ended.
+    fn heard_since(&self, at: u64) -> Option<(Vec<What>, u64)> {
+        let kept = self.told.kept();
+        if kept.again != Again::No || kept.asking {
             return None;
         }
-        let from = kept.moved.len() - since;
-        let moved = kept.moved.iter().skip(from).cloned().collect();
-        Some((moved, kept.count))
+        kept.since(at)
     }
 
     /// What a link waits on to be told that something moved: it is
@@ -416,6 +465,10 @@ fn placed(state: &[PathBuf; 2], path: &Path) -> Option<(What, bool)> {
         [] => Some((What::Anything, true)),
         [folder] if *folder == LEDGERS || MARKS.contains(folder) => Some((What::Anything, true)),
         [file] if FILES.contains(file) => Some((What::Anything, false)),
+        // A machine's own folder of them, made or gone: on Linux a
+        // folder is heard from a moment after it is made, and marks
+        // laid in one before then tell nothing.
+        [GIVEN, machine] => Some((What::Gift((*machine).to_owned()), HEARD_BY_FOLDER)),
         [GIVEN, machine, ..] => Some((What::Gift((*machine).to_owned()), false)),
         [folder, ..] if MARKS.contains(folder) => Some((What::Anything, false)),
         _ => None,
