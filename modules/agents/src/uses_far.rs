@@ -187,10 +187,10 @@ impl Asking {
     /// home shows that another machine's node was ever read.
     fn ended(&self, machine: &str, why: Option<String>) {
         let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = unread.insert(machine.to_owned(), why.clone());
-        if let Some(line) = journalled(machine, before.as_ref(), why.as_deref()) {
+        if let Some(line) = journalled(machine, unread.get(machine), why.as_deref()) {
             eprintln!("{line}");
         }
+        unread.insert(machine.to_owned(), why);
         drop(unread);
         let mut out = self.out.lock().unwrap_or_else(PoisonError::into_inner);
         out.remove(machine);

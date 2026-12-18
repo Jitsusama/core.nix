@@ -577,28 +577,25 @@ impl<'s, 'a> Page<'s, 'a> {
         // What holds its disk, as its node last said it: a measure
         // cut short says floors, and its drawer that it does.
         let held = DiskUses::said(machine).filter(|_| survey::reached(machine));
-        let holds = match held {
-            Some(uses) => {
-                let said = Spoken::dotted(&uses.worded(spoken));
-                let row = self.under(PART, "holds", &name("holds-disk"), &said);
-                if uses.whole {
-                    row
-                } else {
-                    row.caused(&word("holdsCut"))
-                }
+        let holds = if let Some(uses) = held {
+            let said = Spoken::dotted(&uses.worded(spoken));
+            let row = self.under(PART, "holds", &name("holds-disk"), &said);
+            if uses.whole {
+                row
+            } else {
+                row.caused(&word("holdsCut"))
             }
-            None => {
-                // One its node says in a shape not read here is no older
-                // node's silence.
-                let misread = !machine["disk_uses"].is_null();
-                let cause = if misread {
-                    "usesMisread"
-                } else {
-                    "figureOlder"
-                };
-                let why = format!("agents:footprint/{}", unreached(cause));
-                self.read_or(PART, "holds", &name("holds-disk"), Err(why))
-            }
+        } else {
+            // One its node says in a shape not read here is no older
+            // node's silence.
+            let misread = !machine["disk_uses"].is_null();
+            let cause = if misread {
+                "usesMisread"
+            } else {
+                "figureOlder"
+            };
+            let why = format!("agents:footprint/{}", unreached(cause));
+            self.read_or(PART, "holds", &name("holds-disk"), Err(why))
         };
         let rest = [
             (

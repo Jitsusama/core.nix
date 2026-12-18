@@ -24,7 +24,7 @@ use crate::ready::Made;
 use crate::realm::Realm;
 use crate::rent::{self, Rent};
 use crate::session::Session;
-use crate::survey::{Cell, Hold, NO_TREES, NO_USAGE, Slice, SpendSeen, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, NO_USAGE, SpendSeen, Survey};
 use crate::{
     causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
     node_cost, signs, spend_spans,
@@ -171,9 +171,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let holds: HashMap<String, Hold> = held.collect();
     // A machine's node says its slice in its record; this machine's own
     // reader, fresher while a place shows it, says it over that.
-    let mut slices: HashMap<String, Slice> = measured.far_slices.said().collect();
-    let told = measured.told_slices.iter();
-    slices.extend(told.map(|(name, hold)| (name.clone(), Slice::from(*hold))));
+    let mut slices = measured.slices();
     let own = here.zip(measured.slice());
     slices.extend(own.map(|(here, slice)| (here.to_owned(), slice.into())));
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);

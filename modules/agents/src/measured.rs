@@ -418,6 +418,17 @@ impl Measured {
         self.open_work_heard || self.open_work.is_some()
     }
 
+    /// What the agents' slice takes of each machine but this one, by its
+    /// name: as its node's record says it, and over that as a reader
+    /// told this daemon of says it.
+    #[must_use]
+    pub fn slices(&self) -> HashMap<String, survey::Slice> {
+        let mut slices: HashMap<String, survey::Slice> = self.far_slices.said().collect();
+        let told = self.told_slices.iter();
+        slices.extend(told.map(|(name, hold)| (name.clone(), survey::Slice::from(*hold))));
+        slices
+    }
+
     /// What the agents' slice takes of this machine, once two readings
     /// say how busy it keeps processors.
     #[must_use]
