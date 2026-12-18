@@ -74,18 +74,19 @@ pub fn lines(package: &Package, outcome: &Outcome, now: SystemTime, named: bool)
             }
         ),
         Done::TurnedBack { commit, to, why } => format!(
-            "{name}: moved to {} and turned back to {}, which no update takes again \
-             until one names it: {why}",
-            short(commit),
-            short(to)
+            "{name}: moved to {moved} and turned back to {}: {why}; no update takes {moved}, \
+             or a commit that holds it, until `pi-packages update --now --at {name}=COMMIT` \
+             names one",
+            short(to),
+            moved = short(commit)
         ),
         Done::KeptFrom {
             commit,
             turned,
             why,
         } => format!(
-            "{name}: stays at {}, since {} was turned back: {why}; \
-             `pi-packages update --now --at {name}={turned}` takes it again",
+            "{name}: stays at {}, and {} isn't taken: {why}; \
+             `pi-packages update --now --at {name}={turned}` takes it",
             short(commit),
             short(turned)
         ),
@@ -104,14 +105,17 @@ pub fn lines(package: &Package, outcome: &Outcome, now: SystemTime, named: bool)
 fn beside_lines(package: &Package, outcome: &Outcome) -> Vec<String> {
     let name = name(package);
     let mut lines = Vec::new();
-    if let (
-        true,
-        Done::Moved {
-            from: Some(from), ..
-        },
-    ) = (outcome.crossed, &outcome.done)
-    {
+    // The commit a crossing left: for one turned back, where it is again.
+    let left = match &outcome.done {
+        Done::Moved { from, .. } => from.as_ref(),
+        Done::Unread { from, .. } | Done::TurnedBack { to: from, .. } => Some(from),
+        _ => None,
+    };
+    if let (true, Some(from)) = (outcome.crossed, left) {
         lines.push(follows::crossed(&name, &package.branch, short(from)));
+    }
+    if let Some(said) = &outcome.noted {
+        lines.push(format!("{name}: the reading after its swap said: {said}"));
     }
     if let Some(why) = &outcome.unfetched {
         lines.push(format!(
@@ -202,10 +206,115 @@ pub fn fact(package: &Package, outcome: &Outcome) -> Value {
         "restarts": restarts,
         "turned_back": turned,
         "unkept": outcome.unkept,
+        "noted": outcome.noted,
         "waits_until": waits_until,
         "hold": hold,
         "unfetched": outcome.unfetched,
         "unwarmed": outcome.unwarmed,
         "removed_versions": outcome.removed,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const INSTALLED: &str = "0123456789abcdef";
+    const BUILT: &str = "fedcba9876543210";
+
+    /// What an update that ended as `done` says, having noted `noted`.
+    fn said(done: Done, noted: Option<&str>) -> Vec<String> {
+        let package = Package::new("https://example.com/harness", "main").expect("a package");
+        let outcome = Outcome {
+            done,
+            crossed: true,
+            removed: 0,
+            unfetched: None,
+            unwarmed: Vec::new(),
+            unkept: None,
+            noted: noted.map(str::to_owned),
+        };
+        lines(&package, &outcome, SystemTime::now(), false)
+    }
+
+    #[test]
+    fn each_ending_of_a_guarded_swap_says_its_commits_and_what_takes_it_on() {
+        let why = "a host is gone".to_owned();
+        let crossed = "example.com/harness: main doesn't hold 01234567, which was installed, \
+                       so nothing says what it moved to is the newer";
+        assert_eq!(
+            said(
+                Done::Waits {
+                    commit: BUILT.to_owned(),
+                    why: why.clone(),
+                    restarts: true,
+                },
+                None
+            ),
+            [
+                "example.com/harness: fedcba98 is built and waits, since its swap restarts what \
+              its person meets: a host is gone"
+            ]
+        );
+        assert_eq!(
+            said(
+                Done::TurnedBack {
+                    commit: BUILT.to_owned(),
+                    to: INSTALLED.to_owned(),
+                    why: why.clone(),
+                },
+                None
+            ),
+            [
+                "example.com/harness: moved to fedcba98 and turned back to 01234567: a host is \
+                 gone; no update takes fedcba98, or a commit that holds it, until `pi-packages \
+                 update --now --at example.com/harness=COMMIT` names one",
+                crossed,
+            ]
+        );
+        assert_eq!(
+            said(
+                Done::KeptFrom {
+                    commit: INSTALLED.to_owned(),
+                    turned: BUILT.to_owned(),
+                    why: why.clone(),
+                },
+                None
+            ),
+            [
+                "example.com/harness: stays at 01234567, and fedcba98 isn't taken: a host is \
+              gone; `pi-packages update --now --at example.com/harness=fedcba9876543210` \
+              takes it"
+            ]
+        );
+        assert_eq!(
+            said(
+                Done::Unread {
+                    from: INSTALLED.to_owned(),
+                    to: BUILT.to_owned(),
+                    why,
+                },
+                None
+            ),
+            [
+                "example.com/harness: moved from 01234567 to fedcba98, and how it went wasn't \
+                 read: a host is gone",
+                crossed,
+            ]
+        );
+        assert_eq!(
+            said(
+                Done::Moved {
+                    from: Some(INSTALLED.to_owned()),
+                    to: BUILT.to_owned(),
+                },
+                Some("1 of 2 hosts have not restarted yet")
+            )[1..],
+            [
+                crossed,
+                "example.com/harness: the reading after its swap said: 1 of 2 hosts have not \
+                 restarted yet",
+            ]
+        );
+    }
 }

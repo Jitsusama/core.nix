@@ -10,8 +10,8 @@
 //!
 //! A commit turned back is kept apart, a file named for it holding why,
 //! since it must outlast the lines: no update that follows a ref or a
-//! branch takes it again, and one that names it by hand does, which
-//! takes the file away (run.rs).
+//! branch takes it again, nor a commit that holds it, and one that
+//! names it by hand does, which takes the file away (turned.rs).
 
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
@@ -70,7 +70,8 @@ pub struct Move {
     /// Whether its guard said it restarts something its person meets,
     /// where a guard was asked.
     pub restarts: Option<bool>,
-    /// Why it waits, was turned back or went unread.
+    /// Why it waits, was turned back or went unread, or what its
+    /// reading said as it kept a move.
     pub why: Option<String>,
 }
 
@@ -125,7 +126,12 @@ impl Move {
         let from = self.from.as_deref().map_or("nothing", &short);
         let why = self.why.as_deref().unwrap_or("why wasn't said");
         match self.what {
-            What::Moved => format!("{name}: last moved at {at}, from {from} to {to}"),
+            What::Moved => match &self.why {
+                Some(said) => format!(
+                    "{name}: last moved at {at}, from {from} to {to}, its reading saying: {said}"
+                ),
+                None => format!("{name}: last moved at {at}, from {from} to {to}"),
+            },
             What::Waits => format!("{name}: {to} waits since {at}: {why}"),
             What::TurnedBack => {
                 format!("{name}: turned back at {at}, from {to} to {from}: {why}")
@@ -143,7 +149,7 @@ pub fn file(place: &Place) -> PathBuf {
     place.dir.join("moves.jsonl")
 }
 
-fn line(moved: &Move) -> Value {
+pub(crate) fn line(moved: &Move) -> Value {
     json!({
         "at": moved.at,
         "what": moved.what.word(),
@@ -154,7 +160,7 @@ fn line(moved: &Move) -> Value {
     })
 }
 
-fn read(line: &str) -> Option<Move> {
+pub(crate) fn read(line: &str) -> Option<Move> {
     let value: Value = serde_json::from_str(line).ok()?;
     Some(Move {
         at: value["at"].as_u64()?,
@@ -317,6 +323,15 @@ mod tests {
         };
         assert_eq!(
             said(What::Moved),
+            "a/b: last moved at T, from 01234567 to fedcba98, its reading saying: \
+             a host didn't come back"
+        );
+        let unsaid = Move {
+            why: None,
+            ..base.clone()
+        };
+        assert_eq!(
+            unsaid.told("a/b", "T", short),
             "a/b: last moved at T, from 01234567 to fedcba98"
         );
         assert_eq!(

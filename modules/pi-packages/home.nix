@@ -302,7 +302,8 @@ in
         thing before it is swapped in, the update asks the guard's
         commands, each told the swap in its environment
         (`PI_PACKAGES_FROM` and `PI_PACKAGES_TO`, the two versions'
-        folders, with their commits, the package's key and its mirror).
+        folders, with their commits, the package's key, its mirror and
+        whether this update fetched it).
         A swap that waits leaves the version built and `current` where it
         is, and the next update asks again. A guard stands however an
         update runs, a switch's own included; a package's first install
@@ -316,7 +317,9 @@ in
                 The command that says whether the swap restarts something
                 the person meets: 0 that it does, 1 that it doesn't, and
                 anything else, or no answer in thirty seconds, read as
-                that it does. Left null, no swap is one that restarts.
+                that it does. Left null, no swap is one that restarts,
+                unless a wait is asked only of one that does: then every
+                swap is read as restarting, since nothing tells them apart.
               '';
               type = lib.types.nullOr words;
               default = null;
@@ -326,7 +329,9 @@ in
                 Commands that answer as `test` does: 0 while the swap
                 waits, 1 while it may go, and anything else, or no answer
                 in thirty seconds, as a wait it couldn't tell. The first
-                that waits ends the asking.
+                that waits ends the asking. A plain 1 is the one answer
+                that lets a swap go, so a command here ends 1 only where
+                it has decided so, and any failure of its own otherwise.
               '';
               type = lib.types.listOf (
                 lib.types.submodule {
@@ -358,11 +363,13 @@ in
                 the word `before` just ahead of the swap, which waits
                 unless it ends 0, and what it prints is kept in a file;
                 and with `after` once `current` has moved, given that
-                file as `PI_PACKAGES_BEFORE`: 0 keeps the swap, 1 turns
-                `current` back to the version it left and keeps the
-                commit from every update until one names it, and
-                anything else leaves the swap made and says it went
-                unread. A swap turned back or unread fails its run.
+                file as `PI_PACKAGES_BEFORE`: 0 keeps the swap, with the
+                last line it wrote to stderr kept beside the move, 1
+                turns `current` back to the version it left and keeps
+                the commit, and each commit that holds it, from every
+                update until one names it, and anything else leaves the
+                swap made and says it went unread. A swap turned back or
+                unread fails its run.
               '';
               type = lib.types.nullOr (
                 lib.types.submodule {

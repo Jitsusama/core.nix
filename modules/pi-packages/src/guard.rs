@@ -14,7 +14,9 @@
 //!   meets: 0 that it does, 1 that it doesn't. Anything else, a command
 //!   that can't start or one that runs past [`ANSWERS_WITHIN`] among
 //!   them, reads as that it does. A guard that names none restarts
-//!   nothing.
+//!   nothing, unless it asks something only of a swap that restarts:
+//!   then every swap reads as one that does, since nothing tells them
+//!   apart.
 //! - `waitsWhile` is commands that answer as `test` does: 0 while the
 //!   swap waits, 1 while it may go, and anything else as a wait it
 //!   couldn't tell. Each has its why, said with the last line the
@@ -22,16 +24,18 @@
 //!   restarts. The first that waits ends the asking.
 //! - `after` is run with the word `before` just ahead of the swap, its
 //!   words kept in a file, and with `after` once `current` has moved,
-//!   given that file: 0 keeps the swap, 1 turns it back, and anything
-//!   else says the swap went unread and turns nothing, since a reader
-//!   that broke says nothing of the version.
+//!   given that file: 0 keeps the swap, with the last line it wrote to
+//!   stderr kept beside the move, 1 turns it back, and anything else
+//!   says the swap went unread and turns nothing, since a reader that
+//!   broke says nothing of the version.
 //!
 //! Each command is given the swap in its environment: `PI_PACKAGES_KEY`,
 //! the package as status names it; `PI_PACKAGES_FROM` and
 //! `PI_PACKAGES_TO`, the folders of the version `current` names and the
 //! one built; `PI_PACKAGES_FROM_COMMIT` and `PI_PACKAGES_TO_COMMIT`;
 //! `PI_PACKAGES_MIRROR`, the package's mirror, for a check that asks git
-//! of a commit; `PI_PACKAGES_RESTARTS`, yes or no, but for `restarts`
+//! of a commit, and `PI_PACKAGES_FETCHED`, yes or no, whether this
+//! update fetched it; `PI_PACKAGES_RESTARTS`, yes or no, but for `restarts`
 //! itself; and for `after`, `PI_PACKAGES_BEFORE`, the file of what
 //! `before` said. It keeps the environment the update was started in,
 //! since what it reads is the account's own: its runtime folder, its
@@ -174,8 +178,9 @@ pub struct Swap<'a> {
     pub to: &'a Path,
     pub from_commit: &'a str,
     pub to_commit: &'a str,
-    /// The package's mirror.
+    /// The package's mirror, and whether this update fetched it.
     pub mirror: &'a Path,
+    pub fetched: bool,
     /// A folder of the package's for what the commands say.
     pub scratch: &'a Path,
 }
@@ -252,6 +257,10 @@ fn ran(words: &[String], swap: &Swap, given: Given, within: Duration) -> Ran {
         .env("PI_PACKAGES_FROM_COMMIT", swap.from_commit)
         .env("PI_PACKAGES_TO_COMMIT", swap.to_commit)
         .env("PI_PACKAGES_MIRROR", swap.mirror)
+        .env(
+            "PI_PACKAGES_FETCHED",
+            if swap.fetched { "yes" } else { "no" },
+        )
         .env_remove("PI_PACKAGES_RESTARTS")
         .env_remove("PI_PACKAGES_BEFORE")
         .stdin(Stdio::null())
@@ -331,10 +340,13 @@ fn told(why: &str, last: Option<String>) -> String {
 /// first thing it waits on, if anything.
 #[must_use]
 pub fn asked(guard: &Guard, swap: &Swap) -> Asked {
-    let restarts = guard.restarts.as_ref().is_some_and(|words| {
+    let restarts = match &guard.restarts {
         // Only a plain no is one: what can't be told restarts.
-        ran(words, swap, Given::default(), ANSWERS_WITHIN).code != Some(1)
-    });
+        Some(words) => ran(words, swap, Given::default(), ANSWERS_WITHIN).code != Some(1),
+        // With no way to tell, a wait asked only of a swap that
+        // restarts is asked of every swap, never of none.
+        None => guard.waits_while.iter().any(|check| check.restarting),
+    };
     let given = Given {
         restarts: Some(restarts),
         ..Given::default()
@@ -389,8 +401,9 @@ pub fn before(after: &After, swap: &Swap, restarts: bool) -> Result<PathBuf, Str
 /// What the reading after a swap said of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Read {
-    /// The swap stands.
-    Kept,
+    /// The swap stands, with what the reading said of it as it ended,
+    /// where it said anything: that it saw less than it was to.
+    Kept(Option<String>),
     /// The swap is to be turned back, and why.
     TurnBack(String),
     /// The reading couldn't tell, and why: the swap stands, unread.
@@ -409,7 +422,7 @@ pub fn after(after: &After, swap: &Swap, restarts: bool, before: &Path) -> Read 
     };
     let ran = ran(&after.command, swap, given, after.within);
     let read = match ran.code {
-        Some(0) => Read::Kept,
+        Some(0) => Read::Kept(ran.last),
         Some(1) => Read::TurnBack(
             ran.last
                 .unwrap_or_else(|| "its reading after said so, and no more".to_owned()),
@@ -478,6 +491,7 @@ mod tests {
             from_commit: "0123",
             to_commit: "4567",
             mirror: folder,
+            fetched: true,
             scratch: &folder.join("guard"),
         };
         let mark = folder.join("outlived");

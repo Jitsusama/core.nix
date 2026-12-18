@@ -518,6 +518,7 @@ mod tests {
             unfetched: None,
             unwarmed: Vec::new(),
             unkept: None,
+            noted: None,
         };
         (package, outcome)
     }

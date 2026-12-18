@@ -10,10 +10,10 @@ use crate::crossing::{self, Crossing};
 use crate::environment;
 use crate::follows::{self, Followed, Names};
 use crate::hold::{self, Hold};
-use crate::moves;
 use crate::swap::{Again, Built, swap_built};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
+use crate::{owed, turned};
 
 /// The least time between two swaps on this machine, across every package.
 ///
@@ -129,6 +129,28 @@ pub enum Done {
     },
 }
 
+impl Done {
+    /// Whether `current` moved to another commit: a swap that went
+    /// unread stands, and one turned back was made, so each crossed
+    /// where one kept would have, and is filed as it.
+    fn swapped(&self) -> bool {
+        matches!(
+            self,
+            Self::Moved { .. } | Self::Unread { .. } | Self::TurnedBack { .. }
+        )
+    }
+}
+
+/// Keep what a run before this noted and didn't keep, as one stopped
+/// once the link had moved, before anything moves again: a crossing
+/// (crossing.rs), and a guarded swap made and never read (owed.rs).
+fn settle(place: &Place) -> Result<(), String> {
+    crossing::settle(place)
+        .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
+    owed::settle(place)
+        .map_err(|why| format!("a swap noted before this run as unread couldn't be kept: {why}"))
+}
+
 /// What an update did for one package, with what it removed and what it
 /// could not fetch.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,6 +171,24 @@ pub struct Outcome {
     /// Why what became of the swap couldn't be kept among the package's
     /// lines (moves.rs), when it couldn't; the swap went as it says.
     pub unkept: Option<String>,
+    /// What the reading after a swap said as it kept it, where it said
+    /// anything: that it saw less than it was to (guard.rs).
+    pub noted: Option<String>,
+}
+
+impl Outcome {
+    /// What an update that found another holding the package did.
+    fn busy() -> Self {
+        Self {
+            done: Done::Busy,
+            crossed: false,
+            removed: 0,
+            unfetched: None,
+            unwarmed: Vec::new(),
+            unkept: None,
+            noted: None,
+        }
+    }
 }
 
 /// Update each package in turn; one failing never stops the next.
@@ -303,7 +343,7 @@ fn chosen(
     )
 }
 
-/// Swap `folder` in as `current` and mark the swap. A move that is a
+/// Swap in what the link `target` says as `current` and mark the swap. A move that is a
 /// crossing, given as the commit left and the one taken, is noted
 /// before the link moves and kept on file once `current` reads the
 /// commit taken, whatever failed after the link moved: a crossing
@@ -314,7 +354,7 @@ pub(crate) fn swap_in(
     config: &Config,
     package: &Package,
     place: &Place,
-    folder: &str,
+    target: &Path,
     now: SystemTime,
     crossing: Option<(&str, &str)>,
 ) -> Result<(), String> {
@@ -332,7 +372,7 @@ pub(crate) fn swap_in(
             )
         })?;
     }
-    let swapped = version::swap(place, folder, now);
+    let swapped = version::swap(place, target, now);
     if let Some((from, to)) = crossing {
         crossing::settle(place).map_err(|why| {
             format!(
@@ -380,19 +420,9 @@ fn update_to(
 ) -> Result<Outcome, String> {
     let place = Place::of(config, package);
     let Some(_held) = hold(&place)? else {
-        return Ok(Outcome {
-            done: Done::Busy,
-            crossed: false,
-            removed: 0,
-            unfetched: None,
-            unwarmed: Vec::new(),
-            unkept: None,
-        });
+        return Ok(Outcome::busy());
     };
-    // A crossing a run before this noted and didn't keep, as one stopped
-    // once the link had moved, is kept before anything moves again.
-    crossing::settle(&place)
-        .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
+    settle(&place)?;
     let env = environment::build_env(config);
     let by_hand = named.is_some();
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
@@ -414,12 +444,14 @@ fn update_to(
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
     let mut unkept = None;
+    let mut noted = None;
     let installed = from.as_deref() == Some(commit.as_str());
-    // A commit turned back is taken again only where an update names
-    // it, which is somebody's word that it may be (moves.rs).
+    // A commit turned back, and each that holds it, is taken again
+    // only where an update names it, which is somebody's word that it
+    // may be (turned.rs).
     let turned_back = match &from {
-        Some(_) if by_hand => moves::take_again(&place, &commit).map(|_| None)?,
-        Some(_) if !installed => moves::turned_back(&place, &commit),
+        Some(_) if by_hand => turned::take_again(config, &place, &commit, &env).map(|()| None)?,
+        Some(_) if !installed => turned::keeps(config, &place, &commit, &env),
         _ => None,
     };
     // A version that stays is made again, for its links or as its
@@ -469,10 +501,12 @@ fn update_to(
                     from: from.as_deref(),
                     crosses,
                     again,
+                    fetched: unfetched.is_none(),
                 };
                 let swapped = swap_built(config, package, &place, &built, now, &env)?;
                 unwarmed = swapped.unwarmed;
                 unkept = swapped.unkept;
+                noted = swapped.noted;
                 swapped.done
             }
             Err(why) => Done::Failed { commit, why },
@@ -480,12 +514,13 @@ fn update_to(
     };
     let removed = version::sweep(&place, first_pi_started(config), &caches(config))?;
     Ok(Outcome {
-        crossed: crosses && matches!(done, Done::Moved { .. }),
+        crossed: crosses && done.swapped(),
         done,
         removed,
         unfetched,
         unwarmed,
         unkept,
+        noted,
     })
 }
 

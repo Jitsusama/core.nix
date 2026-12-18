@@ -81,8 +81,10 @@
 //! that reads how the swap went and turns it back (guard.rs). They are
 //! asked once the version is built, so a swap that waits keeps it, and
 //! stand however an update runs, as a hold does. What became of each
-//! swap is kept beside the versions, and a commit turned back is taken
-//! by no update again until one names it (moves.rs).
+//! swap is kept beside the versions (moves.rs), one whose run ended
+//! before its reading as unread (owed.rs), and a commit turned back is
+//! taken by no update again, nor any commit that holds it, until one
+//! names it (turned.rs).
 //!
 //! Versions were first kept in `releases/`, a word that names giving a
 //! tree back here. That folder is still read, so each version in it goes
@@ -100,7 +102,9 @@ pub mod inuse;
 pub mod jiti;
 pub mod loaded;
 pub mod moves;
+mod owed;
 pub mod run;
 mod swap;
+mod turned;
 pub mod version;
 pub mod warm;
