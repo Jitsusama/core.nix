@@ -432,6 +432,10 @@ fn open(
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
     });
+    // Which asks he answered is the agents daemon's to say.
+    let kept = tell.clone();
+    let answered = move |said| kept.send(Told::Reach(reach::Answered::Kept(said))).is_ok();
+    reach::kept::follow(runtime.as_deref(), answered);
     let reach = Reach { node, socket };
     let (cell, words, came, shut, waits) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;

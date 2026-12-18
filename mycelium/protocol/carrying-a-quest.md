@@ -1523,7 +1523,12 @@ is read from the file the session sent home,
 `<session>.arrival.json` in `outbox.from-<machine>/` of the machine it
 went to, or from `arrivals/<session>.json` where it landed on the
 machine that reads, and only one stamped from a minute before the
-carry was asked until a minute after it ended. A move landed `whole`
+carry was asked until a minute after it ended. The file names no
+carry, and a session carried to that machine again inside the minute
+leaves the one file for both carries. The file is read as the
+carry's whose time its stamp is nearest, among the carries the
+machine that reads holds a line of, and as no other's; a carry whose
+end wasn't said lies where it was asked. A move landed `whole`
 where that file says `whole`, and of a scratch that it was laid with
 nothing needed left; `short` where it says otherwise or says
 `scratchLate`, a scratch laid only after; and `unknown` where it says
@@ -2094,6 +2099,22 @@ reads. One that says no time the person wrote in it is carried, and
 the node's log says so. Any other unit's carry of it, any on a
 machine that declares none, and any that would land a session on
 the machine it is typed on, is refused as an agent's carry.
+
+A cell carries a lane it sprouted on a machine beside its own
+with `mycelium holds <id> carry --to <machine> --why <why>`, the
+id its sprout was answered, from the hold it sprouted the lane
+in. Its node holds the ask to the terms of that cell's end of the
+lane and asks the machine the lane stands on (The Worker Socket,
+`CarryStarted`), whose node carries the lane's hypha only where
+its own book says the cell began every hold a session of it
+stands in there: it tells each session an ordered carry under its
+own name, the reason opening `asked by its starter <cell> on
+<machine>:`, keeps each with `askedByStarter` in a line of its
+own, and carries them on as one carry (The Socket,
+`"CarryStart"`). It gives no machine the hypha: the lane lands
+where its machine's maker gave the hypha, or where that machine
+may carry it on its own word. `self`, and a hold on the cell's own
+machine, are refused: a session carries itself with `--itself`.
 
 The quests' records are read only for an ordered carry, which is
 refused when they can't be. With no session of the quest here, or only
@@ -3983,9 +4004,10 @@ and each carry the record of carries keeps `by`
 A node run with `--eases-carry` writes such a carry, and so does a
 made machine's node that carries its session at the asking of a program
 on the machine that made it (`CarryAsked`, The Socket), whose line
-says `askedBy` beside: that one counts here as the node's own
-does, and starts the five minutes and pins its session as one
-does below. Its own
+says `askedBy` beside, or of the cell that started its lane
+(`CarryStart`), whose line says `askedByStarter`: each counts here
+as the node's own does, and starts the five minutes and pins its
+session as one does below. Its own
 lines are read from each day's file from yesterday's on, a name
 that isn't a day's passed over, and a line it can't read, torn
 by a stop part way, counting for none; a line kept after a torn one

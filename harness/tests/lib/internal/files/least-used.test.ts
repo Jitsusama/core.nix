@@ -5,56 +5,31 @@
  * did. What it takes and leaves under each cache's own rule is held
  * beside that cache (fence/temp-code-aging and fence/compile-cache-sweep).
  */
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	ageLeastUsed,
-	type LeastUsedRule,
 	leastUsedDue,
 	leastUsedLine,
 	leastUsedStamp,
 } from "../../../../lib/internal/files/least-used.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
+import { agedFile, UNUSED_A_DAY as RULE } from "./support/aged.ts";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** A rule that takes any name unused for a day, and bounds nothing else. */
-const RULE: LeastUsedRule = {
-	idleMs: DAY,
-	mostBytes: Number.MAX_SAFE_INTEGER,
-	usedLatelyMs: HOUR,
-	everyMs: HOUR,
-	most: { entries: Number.MAX_SAFE_INTEGER, bytes: Number.MAX_SAFE_INTEGER },
-	named: () => true,
-};
-
+const scratch = scratchFolder("least-used-");
 let folder = "";
 
 beforeEach(() => {
-	folder = mkdtempSync(join(tmpdir(), "least-used-"));
-});
-
-afterEach(() => {
-	rmSync(folder, { recursive: true, force: true });
+	folder = scratch();
 });
 
 /** A file at `path` in the folder, last read and written so long ago. */
 function file(path: string, ago: number): string {
-	const at = join(folder, path);
-	mkdirSync(join(at, ".."), { recursive: true });
-	writeFileSync(at, "compiled");
-	utimesSync(at, new Date(Date.now() - ago), new Date(Date.now() - ago));
-	return at;
+	return agedFile(join(folder, path), ago);
 }
 
 describe("ageLeastUsed", () => {

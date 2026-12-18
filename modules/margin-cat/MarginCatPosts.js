@@ -406,8 +406,14 @@ function sits(to) {
         // a step (Mail.TURNED): three quarters round, square on for one
         // drawing, three quarters the other way, and down, its last
         // drawing of the turn where it settles, so the sit is shown once.
+        // Out at a pixel a frame (Trots.PACES): at half that it was two
+        // seconds and more from the row laid to its seat, a third of her
+        // whole walk to it (E6N55C, 2026-12-18).
         Mail.turns(to, "sits", Mail.TURNED.away);
+        const hurried = to.brisk;
+        to.brisk = Trots.PACES;
         Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1) - Mail.TURNED.round[2], "sits", true);
+        to.brisk = hurried;
         Mail.turns(to, "sits", Mail.TURNED.round);
         seats(to);
         return;

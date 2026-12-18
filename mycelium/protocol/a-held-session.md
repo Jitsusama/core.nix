@@ -524,17 +524,28 @@ makes.
 
 A window on a machine that dials nothing waits to be joined back. It
 binds a socket of its own in the held folder, `<token>.back` (mode
-0600), under a token made new, sixteen digits of hex, and takes the
-one connection that comes to it as its stream to the holder. It says
-a join's own frames into that stream. `mycelium attach --back <token>`
-is what reaches that socket: what comes in on its input goes to the
-window as it came, and what the window says goes out as it came. A
-token is good for one use and ends with its socket, which is gone once
-a connection is taken or the wait ends with none, so a token said
-twice, or after its window has gone, is refused: `no window waits by
-that token: join by the token of a window that waits now`. A link key
-may ask it, as `attach-back`, by a token alone, and a node from before
-this refuses the words as no ask a key makes.
+0600), under a token made new, sixteen digits of hex, asks its node
+to have it joined back (`JoinBack`, The Socket), and takes the
+connection that comes to it from the machine its node named as its
+stream to the holder. It says a join's own frames into that stream.
+`mycelium attach --back <token>` is what reaches that socket: it says
+first, on a line of its own, the machine whose link key asked it, as
+the key proved it, and after that what comes in on its input goes to
+the window as it came, and what the window says goes out as it came. Any
+machine whose key is pinned may ask that command, so the window takes
+the stream that names the machine its node asked and lets any other
+go unanswered, waiting on: a machine that learnt a token joins
+nothing by it and uses it up for nobody. Asked by no key the command
+names no machine, and every window lets it go. A token is good for
+one use and ends with its socket, which is gone once a stream is
+taken or the wait ends with none, so a token said twice, or after its
+window has gone, is refused: `no window waits by that token: join by
+the token of a window that waits now`. A window killed outright
+leaves its socket behind; the next window to wait on that machine
+takes away each such socket that has stood a minute and refuses a
+connection. A link key may ask it, as `attach-back`, by a token
+alone, and a node from before this refuses the words as no ask a key
+makes.
 
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
@@ -823,6 +834,20 @@ so does one whose starter has itself moved to a machine the lane's
 does not hear it on, and one carried to its starter's own machine.
 An end asked at a node's own socket goes where a presence shows
 the hold asked or the book says it landed.
+
+A cell carries a lane it sprouted as it ends one: by the id its
+sprout was answered, asked of its own machine's node
+(`CarryStarted`, The Worker Socket), which holds the ask to the
+terms of that cell's end, follows the lane where a carry moved
+it, and asks the machine it stands on to carry it (`Carry` said
+with `starter`, A Link). That machine's node carries the lane's
+hypha only where its own book says the cell began every hold a
+session of it stands in there, as a start relayed from the asking
+machine or as an arrival that cell began, by the reading above
+(The Socket, `CarryStart`), and gives no machine the hypha by it.
+A lane on its starter's own machine, and one its machine began
+again in a new hold, are carried for no starter: the lane's own
+session carries itself, or the person carries it.
 
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
@@ -1245,7 +1270,12 @@ said again, once for each failure and of any one hold at most once in
 five minutes: in its notice of a session let go as its hold parks, or
 in a notice of its own, of a hold that runs a program, as it was held
 before or another, that stays parked under a session kept for it, or
-that the node reads no session of. It marks the `at` it told in
+that the node reads no session of. Where the hold stays parked and
+no command started, the same notice goes to those who asked the
+questions the node wrote that park's wake for by the time of the
+failure. Only the node's own reading of the questions names them,
+never a file of the hold. A node that has forgotten the wake or one
+from before this adds nobody. It marks the `at` it told in
 `<id>.unstarted.told` beside the file, so a node started after it
 tells none twice, and the mark goes when the file does.
 `mycelium holds <id>` says it
@@ -1267,6 +1297,24 @@ words are the holder's, and a holder runs the build that started it
 for as long as its hold stands: one an older build started says
 `parked (exit 75)` or `quit to start again at once (exit 75)` of a
 restart until its hold ends and the session is held again.
+
+A start that fails and leaves its program parked is said in the
+journal as well, erring, with `MYCELIUM_PARKED=unstarted`: `held ID
+in REALM: PROGRAM couldn't start in FOLDER: ERROR, so it is parked
+until a key or a message tries again`. PROGRAM is as the file keeps
+it, never the words, FOLDER is the one the hold starts in, in
+`MYCELIUM_FOLDER`, and ERROR is the system's own words, its number in
+`ERRNO`. `MYCELIUM_FAILED` says `program` or `folder`, and where it
+is the folder the line says after it `, which the account holding it
+can't enter`. Where the holder fell back and that start failed too,
+the one line names both tries: `PROGRAM couldn't start in FOLDER as
+it was named: ERROR; nor could PROGRAM as it was held before: ERROR`,
+the second program in `MYCELIUM_AS_HELD`. A fall-back that starts is
+not said there. The holder says a line once: a wake that fails with
+the same line adds nothing, a failure whose line reads otherwise is
+said, and so is the first failure after a start that succeeded. A
+holder whose journal won't take the entry says the line on its
+standard error. The node reads none of it.
 
 A program that exits with 79 quit though nobody asked it to, as a pi
 whose own code gave up does, and is started again at once on the same

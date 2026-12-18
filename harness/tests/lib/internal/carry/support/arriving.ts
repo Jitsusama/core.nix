@@ -38,6 +38,31 @@ export const QUEST = "QEST-20261107-CARRY1";
 /** The session carried. */
 export const SESSION = "01a19111-arrive";
 
+/**
+ * Carries the session from `home`, where it holds `tree`, into `into`:
+ * what a machine writes of a session's leaving, its done file with it.
+ */
+export async function leavesFrom(
+	made: string[],
+	home: string,
+	tree: string,
+	into: string,
+): Promise<void> {
+	const file = join(folder(made, "sessions"), `2026-11-07_${SESSION}.jsonl`);
+	writeFileSync(
+		file,
+		`${JSON.stringify({ type: "session", id: SESSION, cwd: tree })}\n`,
+	);
+	await carryAway({
+		exec,
+		into,
+		home,
+		quest: QUEST,
+		session: { id: SESSION, cwd: tree, file },
+		trees: [tree],
+	});
+}
+
 /** A clock that moves only as it is slept on, calling `at` each time. */
 export function fakeClock(at: (now: number) => void = () => {}): Clock {
 	let now = 0;

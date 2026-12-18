@@ -3,10 +3,68 @@
 //! act where it names a whole number of seconds, and left out, its
 //! asker told the cause, where it names anything else.
 
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+use jiff::Timestamp;
 use serde_json::json;
 
 use super::tests::{declarers, declaring};
+use super::typed_within::{held, refuses_strict, refuses_unnamed};
 use super::{TELLS, asked};
+
+/// The six refusals an act held to the person's line gives on the
+/// machine and act named: a strict asker's, an unnamed one's, a
+/// line too old, and no line held by a node that started the same
+/// day, on another day and in another year.
+fn refusals((machine, name): (&str, &str)) -> Vec<String> {
+    let within = NonZeroU32::new(86_400).expect("a number above none");
+    let now: Timestamp = "2026-03-01T00:00:10Z".parse().expect("a time");
+    let old = Some(Duration::from_secs(99_999));
+    let mut said = vec![
+        refuses_strict(machine, name),
+        refuses_unnamed(machine, name),
+    ];
+    said.extend(held((machine, name), within, "4UHC5Q", old, (now, now)).err());
+    for started in [
+        "2026-03-01T00:00:01Z",
+        "2026-02-28T23:59:59Z",
+        "2025-12-31T23:59:59Z",
+    ] {
+        let started = started.parse().expect("a time");
+        said.extend(held((machine, name), within, "4UHC5Q", None, (started, now)).err());
+    }
+    said
+}
+
+// A refusal is one line read whole, under 240 characters, and a
+// machine's name runs to 34 letters: each refusal of an act held
+// to the person's line fits at such a name and an act's of 24,
+// with seconds of five digits and an address of six letters.
+#[test]
+fn each_refusal_of_an_act_held_to_a_line_is_under_240_characters_at_long_names() {
+    let (machine, name) = ("m".repeat(34), "a".repeat(24));
+    let said = refusals((&machine, &name));
+    assert_eq!(said.len(), 6, "wanted each of the six refused: {said:?}");
+    for why in said {
+        assert!(why.len() < 240, "{} characters: {why}", why.len());
+    }
+}
+
+// A node that holds no line says when it started, since its memory
+// is all it holds: the time of day where that is today, and the day
+// alone where it isn't, which says as much in fewer letters.
+#[test]
+fn a_node_that_holds_no_line_says_the_day_it_started_where_that_is_not_today() {
+    let said = refusals(("skiff", "says-so"));
+    let ends = "saw none. Tell their steward what it would do, or ask once they write to \
+                4UHC5Q from there";
+    let opens = "skiff runs says-so only within 86400 s of the person's line to 4UHC5Q; its \
+                 node, started";
+    for (why, started) in said[3..].iter().zip(["00:00:01Z", "28 Feb", "31 Dec 2025"]) {
+        assert_eq!(why, &format!("{opens} {started}, {ends}"));
+    }
+}
 
 // An act that opens a page before the person, or posts in their
 // name, runs for any session its node answers, whoever that session
@@ -85,7 +143,8 @@ fn a_row_left_out_for_a_key_no_row_holds_is_told_typed_within_s_among_those_one_
     assert!(
         why.contains(
             "its row holds the key \"typed_within\", and a row holds \"runs\", \"does\", \
-             \"apart_s\", \"hyphae\", \"takes\", \"hands\" and \"typed_within_s\" and no other"
+             \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
+             \"most_a_line\" and no other"
         ),
         "{why}"
     );

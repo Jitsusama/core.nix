@@ -9,16 +9,11 @@
  * and its caller is told so, never that the person cancelled.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetAway } from "../../../lib/internal/away/state.ts";
-import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import { describe, expect, it } from "vitest";
 import { boundWithNoScreen } from "../../../lib/internal/session/no-screen.ts";
 import type { WantEvent } from "../../../lib/internal/session/wants.ts";
-import { forgetHeard, hearWants } from "../../support/heard-wants.ts";
-import { askTool } from "./asked.ts";
+import { hearWants } from "../../support/heard-wants.ts";
+import { askTool, eachCaseAttended, NO_SCREEN } from "./asked.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -29,18 +24,7 @@ const SCOPE = {
 	],
 };
 
-/** A theme that colours nothing. */
-const plain = {
-	fg: (_role: string, text: string) => text,
-	bg: (_role: string, text: string) => text,
-	bold: (text: string) => text,
-	italic: (text: string) => text,
-	underline: (text: string) => text,
-	strikethrough: (text: string) => text,
-};
-
 let heard: WantEvent[] = [];
-let scratch: string;
 
 /** `ask` as a call under a signal calls it, which the shared stand-in never is. */
 interface SignalledTool {
@@ -61,11 +45,7 @@ async function asked(signal: AbortSignal): Promise<string> {
 		{ questions: [SCOPE] },
 		signal,
 		undefined,
-		{
-			hasUI: false,
-			ui: { theme: plain },
-			sessionManager: { getSessionId: () => "s-1" },
-		},
+		NO_SCREEN,
 	);
 	return result.content[0]?.text ?? "";
 }
@@ -73,20 +53,9 @@ async function asked(signal: AbortSignal): Promise<string> {
 /** What the session's want says now, or null where none stands. */
 const said = (): string | null => heard.at(-1)?.said ?? null;
 
-beforeEach(() => {
-	scratch = mkdtempSync(join(tmpdir(), "ask-stopped-"));
-	vi.stubEnv("XDG_RUNTIME_DIR", scratch);
-	vi.stubEnv("XDG_STATE_HOME", join(scratch, "state"));
-	resetAway();
-	forgetNoPerson();
+eachCaseAttended("ask-stopped-", () => {
 	heard = hearWants();
 	boundWithNoScreen();
-});
-
-afterEach(() => {
-	forgetHeard();
-	vi.unstubAllEnvs();
-	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("a question whose call is stopped", () => {

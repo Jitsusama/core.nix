@@ -66,34 +66,69 @@ describe("stopsFrom", () => {
 
 describe("isStopped", () => {
 	const stops: Stop[] = [{ address: "P9R1KI", session: "s-p", at }];
+	/** The presences read by their session, and each session asked for. */
+	const reading = (everyone: Presence[] = []) => {
+		const asked: string[] = [];
+		const of = (session: string) => {
+			asked.push(session);
+			return everyone.find((one) => one.session === session);
+		};
+		return { asked, of };
+	};
 
-	it("is true of the address the stop names", () => {
+	it("is true of the address the stop names, reading no presence", () => {
+		const { asked, of } = reading();
+
 		expect(
-			isStopped({ from: "P9R1KI" }, stops, []),
+			isStopped({ from: "P9R1KI" }, stops, of),
 			"P9R1KI, the stopped address, is stopped",
 		).toBe(true);
+		expect(asked).toEqual([]);
 	});
 
 	it("follows the stopped session to an address it took up since", () => {
-		const everyone = [presence("s-p", ["ZZ9PLZ", "P9R1KI"])];
+		const { of } = reading([presence("s-p", ["ZZ9PLZ", "P9R1KI"])]);
 
 		expect(
-			isStopped({ from: "ZZ9PLZ" }, stops, everyone),
+			isStopped({ from: "ZZ9PLZ" }, stops, of),
 			"ZZ9PLZ, taken up by the stopped session, is stopped",
 		).toBe(true);
 	});
 
 	it("is false of anyone else, even under an address others wear", () => {
-		const everyone = [presence("s-w", ["WCJQSG"])];
+		const { of } = reading([presence("s-w", ["WCJQSG"])]);
 
 		expect(
-			isStopped({ from: "WCJQSG" }, stops, everyone),
+			isStopped({ from: "WCJQSG" }, stops, of),
 			"WCJQSG, another session's address, is not stopped",
 		).toBe(false);
 		expect(
-			isStopped({ from: "WCJQSG" }, [{ address: "P9R1KI", at }], everyone),
+			isStopped({ from: "WCJQSG" }, [{ address: "P9R1KI", at }], of),
 			"WCJQSG is not stopped by a stop naming no session",
 		).toBe(false);
+	});
+
+	it("is false of a sender whose stopped session has no presence left", () => {
+		const { of } = reading();
+
+		expect(
+			isStopped({ from: "ZZ9PLZ" }, stops, of),
+			"ZZ9PLZ is not stopped once s-p, which wore it, is gone",
+		).toBe(false);
+	});
+
+	// Every message heard is asked of, and a listing stats every presence.
+	it("asks only for the presence of a session a stop names", () => {
+		const { asked, of } = reading([
+			presence("s-p", ["P9R1KI"]),
+			presence("s-w", ["WCJQSG"]),
+		]);
+
+		isStopped({ from: "WCJQSG" }, stops, of);
+		isStopped({ from: "WCJQSG" }, [{ address: "P9R1KI", at }], of);
+		isStopped({ from: "WCJQSG" }, [], of);
+
+		expect(asked).toEqual(["s-p"]);
 	});
 });
 

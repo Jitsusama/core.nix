@@ -33,7 +33,7 @@ const README = [
 	"",
 	"## 📜 Summary",
 	"",
-	"World's git maintenance runs at night and",
+	"Wharf's git maintenance runs at night and",
 	"never while the person types.",
 	"",
 	"## 🌄 Journey",
@@ -114,7 +114,7 @@ describe("the records holding a need's words", () => {
 					},
 					{
 						place: "summary",
-						text: "World's git maintenance runs at night and never while the person types.",
+						text: "Wharf's git maintenance runs at night and never while the person types.",
 						from: "README.md",
 					},
 					{

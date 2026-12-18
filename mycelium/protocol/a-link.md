@@ -45,10 +45,10 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
-   "unattended",
+   "unattended", "renames",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles"}}`,
+   "settles", "joins_back", "carries_starts"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -197,6 +197,11 @@ The lines are:
    a session that asks as an attended one does, so an end that
    doesn't say it is asked no start and no reopening that says the
    word, and their asker is told what would mend that.
+   `renames` says it reads the word that a hypha it shares was
+   renamed (`Renamed`, A Shared Quest); an end from before it can't
+   read that word among what the share says, so it is said none,
+   and neither id of a hypha renamed. Each end says
+   `"renames": true`.
    `watched` says it takes the sessions a worker's viewers show
    (`Watched`, in 4 below) and tells each with its `footer` while it
    is named; an end older than it skips the frame, as one it can't
@@ -268,6 +273,15 @@ The lines are:
    saying why; an end from before it would skip the frame, and its
    asker would wait on an answer that never comes, so it is asked
    none.
+   `joins_back` says it hands its node an ask to join back a window
+   that waits on the other end's machine (`JoinBack`, frame 48), or
+   refuses it saying why; an end from before it would skip the
+   frame, so it is asked none.
+   `carries_starts` says it hands its node the carry of a lane
+   that the cell that started it asks (`Carry` with `starter`,
+   frame 16) as that cell's and no program's; an end from before it
+   would drop which cell asks and hand the carry on as a program's,
+   so it is sent none. Each end says `"carries_starts": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2657,6 +2671,35 @@ The lines are:
     both. Its node then tells an order a refusal spends, and
     refuses a taking back as a carry that says no reason, with no
     session told.
+    `asked` may say `starter` in place of those two,
+    `{"cell", "held"}`: the cell that started a lane on the other
+    end's machine and asks its carry, by its address, 1 to 255
+    letters and digits, and the hold that lane stands in there, an
+    id of 1 to 64. Said in any other shape, `null` among them, or
+    with a key more, the frame is one this end can't read, which
+    ends the link as the unread body of any known kind an ask may
+    wait on does, and is never read as a program's carry, since
+    the word says by whose word the carry is asked. An end takes such a
+    carry as it takes that cell's end of the lane (`End`, frame
+    18): over a link its key proved, or from a sibling machine a
+    pinned key proved, and for no name alone. One said with
+    `checked`, `stands` or `withdrawn` is refused before its node
+    is asked anything, since a starter saw no person ask and orders
+    nothing that stands. The end runs no step of the carry and
+    hands its node no `CarryAsked`: it hands it one `CarryStart`
+    (The Socket), naming this end's machine as `from`, and answers
+    what that node answers. A node from before `CarryStart` answers
+    that it knows no such request, so no lane is carried on its
+    starter's word as though a program of the machine that made it
+    had asked. A node sends it only for a session on its own
+    machine that its book names the lane's starter (The Worker
+    Socket, `CarryStarted`), and only to an end that said
+    `carries_starts`: of one that didn't, the asker is told
+    `OTHER's mycelium is too old to carry a lane for its starter`.
+    A dialled end of that node's own from before the word is handed
+    none either, and the asker is told that link is from before a
+    lane's starter could ask its carry, and to ask again once it is
+    made afresh.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -5008,6 +5051,54 @@ The lines are:
     nothing asks it again, since a settling begun runs to its end
     there whether or not its answer comes, so its asker is told
     that it may run there yet.
+48. `{"JoinBack": {"ask", "machine", "held", "token"}}`: join back
+    the window that waits on the sending end's machine by `token`
+    (`<token>.back`, A Held Session) to the session held as `held`
+    on `machine`. It is answered by `Started` with
+    `{"JoiningBack": {"from"}}` once the other end's node has started
+    a stream to that window, or an error saying why it starts
+    none. No byte of a terminal crosses the link, since a node's
+    one thread stalls too long for a keystroke's pace: the node
+    asked starts a stream of its own beside the link, by the way
+    it dialled the link (`JoinBack`, The Socket). So only the end
+    that dialled a link hands the ask to its node: `HERE joins a
+    window back only over a link it dialled itself by a way that
+    keeps the name of the machine it reaches, which this one
+    isn't`. It hands on none for a worker, which is weighed first,
+    `HERE joins no window back for a worker, which is lent and
+    opens no session's window: open it from a machine of the
+    person's own`, and none where nothing proved which machine the
+    other end is, `HERE joins a window back only over a link whose
+    far end is proved, and this one's isn't`, as a provider's
+    program's way proves none. A word of the node's start proves
+    the far end that says that name and pins no key, so over it
+    alone none is handed on either: ``HERE joins a window back
+    only over a link a line of its SSH file proved the other end
+    of, and the name it dialled is all that proved this one; join
+    it by the words `mycelium sessions` gives``.
+    Each word of the frame is a word of a command the stream runs,
+    so one shaped as other than a machine's name, a hold's id and
+    sixteen digits of lowercase hex is refused: `HERE joins a
+    window back only by a machine's name, a hold's id and a
+    window's token, and was given words shaped as none of them`.
+    The end hands its node the ask with the machine its dial
+    reached as the one it comes from, never a word of the frame.
+    An end with no node beside it answers `HERE runs beside no
+    node to join a window back`; one whose node couldn't be asked,
+    or went before it answered, says `HERE's node couldn't be
+    asked, or went before it answered, so no window is joined
+    back` and why. Its log says `OTHER asked to
+    have a window joined back, refused: WHY; said once while this
+    link stands`, the first refusal alone, and says nothing of an
+    ask it handed on. An end sends it only to one saying
+    `joins_back`; where the other end didn't say it, the ask is
+    answered at the asking end that its mycelium is too old to join
+    a window back, and nothing crosses. A link the other machine
+    dialled carries one where it said `joins_back` as it
+    connected. The answer is waited on thirty seconds, and the ask
+    is made once, of no second link: a window that isn't joined
+    falls back to the words `mycelium sessions` gives, or is opened
+    again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -6561,7 +6652,11 @@ Three seams shape a link:
   seldom link each other, so what a session on one says to a session
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
-  which link each other themselves. A stub is built field by field:
+  which link each other themselves. An end of a link another machine
+  dialled is a process of its own, and tells them where its node
+  answers that it relays (`Keeps`, The Socket): none where its node
+  is another's worker, or from before that word. A stub is built
+  field by field:
   `session`, of the `addresses` its session is judged by, 64 at most
   as a worker's refusal reads them, those no other session living,
   parked or woken goes by, which may be none, in upper case, each once
@@ -6896,7 +6991,7 @@ Three seams shape a link:
   Taking the quest back from that machine here (`mycelium unshare
   <quest> --from <machine>`) takes the file away with the
   handover's mark, and that machine's own word is taken for that
-  quest no more. Two things take the file away with no person's
+  quest no more. Three things take the file away with no person's
   word, so a count never waits on a command. The machine that made
   this one takes it by saying that machine was given the quest, as
   that word is kept: the quest goes by that word from then. And a
@@ -6905,7 +7000,9 @@ Three seams shape a link:
   stop, record or scratch of, is a word left behind: it counts no
   more, it holds the quest to no machine's word, and the next file
   made takes it and the handover's mark away, so that quest comes
-  again as any other does. Six hours are past the longest a carry
+  again as any other does. And a quest held so for a pass ahead
+  alone is let go by this machine's node once it drops the pass's
+  parts (A Shared Quest). Six hours are past the longest a carry
   runs, so the file of an arrival whose handover is still crossing
   is never read so, and neither is a file that says no time. The
   file is read as the maker's word by nothing: no run, no read by a

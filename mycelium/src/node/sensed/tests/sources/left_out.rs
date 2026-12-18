@@ -93,8 +93,9 @@ fn a_made_machine_takes_its_makers_line_with_a_field_its_table_names_none_for() 
     let tray = tray_of(&table(Some(threads())));
     tray.stand(&one(&[CHANNEL]), 1_000);
     let grown = said(THREAD, json!({"replies": "4", "change": "added"}));
+    let asked = BTreeMap::from([(CHANNEL.to_owned(), crate::declared::Kind::Strict)]);
     let found = tray
-        .told_by_maker("threads", &[grown], 61_000)
+        .told_by_maker("threads", &[grown], 61_000, &asked)
         .expect("lines of a source the table says");
     assert_eq!(
         counts(&found),

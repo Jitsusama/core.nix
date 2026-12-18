@@ -34,6 +34,17 @@
 //! each session of the quest here must stand in a hold this node
 //! itself says it started looser than strict, and the whole reason
 //! must be one the machine beside takes.
+//!
+//! The cell that started a lane here asks its carry from the machine
+//! it stands on, in a request of its own, judged by this node's book
+//! of who began each hold and never as a program's ([`started`]).
+
+// Who asked a carry, as its kept line says it.
+mod asked_by;
+// The carry a lane's starter asks.
+mod started;
+
+pub(super) use asked_by::AskedBy;
 
 use std::sync::Arc;
 
@@ -47,7 +58,7 @@ use crate::declared::Kind;
 use crate::record::Session;
 use crate::share::exchange::{AskedGiven, Places};
 use crate::store::Store;
-use crate::wire::{By, ByAProgram, CarryAsked, Reply, Response};
+use crate::wire::{By, ByAProgram, CarryAsked, Reply, Request, Response};
 
 /// The most bytes of a unit's name a carry asked by a program says.
 const UNIT_MOST: usize = 128;
@@ -57,6 +68,12 @@ const UNIT_MOST: usize = 128;
 /// says no reason, is answered by a node from before one, so the
 /// node that asked it tells that answer by these words.
 pub(super) const SAYS_NO_WHY: &str = "a carry a program asks names the unit that asks, in ";
+
+/// Whether `asked` is a carry of this machine's sessions that another
+/// machine's program or cell asks ([`Shared::carry_said`]).
+pub(super) const fn is_one(asked: &Request) -> bool {
+    matches!(asked, Request::CarryAsked(_) | Request::CarryStart(_))
+}
 
 impl<S: Store> Shared<S> {
     /// Carries every session of the quest `asked` names that stands
@@ -78,18 +95,23 @@ impl<S: Store> Shared<S> {
     /// node as its emptier, a carry is taken from that node's
     /// machine alone ([`Self::takes_its_emptiers`]); an order is
     /// taken back whoever empties, since that moves nothing.
+    ///
+    /// One that names a lane's starter is refused whole, before
+    /// anything is read of its asker ([`ByAProgram::no_programs`]).
     pub(super) async fn carry_asked(&self, asked: CarryAsked) -> Reply {
         let CarryAsked {
             quest,
             to,
             from,
-            asked:
-                ByAProgram {
-                    unit,
-                    why,
-                    standing,
-                },
+            asked: by,
         } = asked;
+        by.no_programs(&self.machine).map_or(Ok(()), Err)?;
+        let ByAProgram {
+            unit,
+            why,
+            standing,
+            ..
+        } = by;
         self.hands_on_a_word_it_takes(&from).await?;
         standing.refused(&self.machine).map_or(Ok(()), Err)?;
         if standing.withdrawn {
@@ -129,6 +151,33 @@ impl<S: Store> Shared<S> {
                 Err(why)
             }
         }
+    }
+
+    /// Answers `asked`, a carry of sessions here that a program
+    /// ([`Self::carry_asked`]) or a lane's starter
+    /// ([`Self::carry_start`]) asks from another machine, each by
+    /// its own terms; any other ask comes here by no road.
+    pub(super) async fn carry_said(&self, asked: Request) -> Reply {
+        match asked {
+            Request::CarryAsked(asked) => self.carry_asked(asked).await,
+            Request::CarryStart(asked) => self.carry_start(asked).await,
+            _ => Err(format!("{} read no carry asked of it", self.machine)),
+        }
+    }
+
+    /// Refuses a carry while the person's stop of agents' starts
+    /// stands or can't be told, since the start that carries a
+    /// session on is this node's as an agent.
+    fn agents_may_start(&self) -> Result<(), String> {
+        if !self.starts.stopped() {
+            return Ok(());
+        }
+        Err(format!(
+            "the person stopped agents starting sessions, or whether they did can't be \
+             told, and the start that carries a seat on is {}'s as an agent, so its \
+             seat isn't carried",
+            self.machine
+        ))
     }
 
     /// Refuses an asker that doesn't hand on the word of `from` as
@@ -250,31 +299,62 @@ impl<S: Store> Shared<S> {
         first: &mut Owing,
     ) -> Result<Vec<String>, Partly> {
         let none = |why: String| Partly { told: 0, why };
-        if self.starts.stopped() {
-            return Err(none(format!(
-                "the person stopped agents starting sessions, or whether they did can't be \
-                 told, and the start that carries a seat on is {}'s as an agent, so its \
-                 seat isn't carried",
-                self.machine
-            )));
-        }
+        self.agents_may_start().map_err(none)?;
         // Its sessions are read once the lock is held, so one told a
         // carry since is seen.
         let _carrying = self.carrying.lock().await;
         let emptiers = self.asks_as_its_emptier(from).map_err(none)?;
         let sessions = self.lock().state.sessions();
         let (all, shares, recorded) = self.quests_all_here(&sessions, quest).map_err(none)?;
+        let word =
+            |address: &str, id: &str| given(self, &shares, (to, quest, emptiers), (address, id));
+        let going = self
+            .each_going(all, &shares, (quest, to), first, word)
+            .map_err(none)?;
+        let ids: Vec<&str> = going.iter().map(|one| easing::id(one.target)).collect();
+        let whole = carries_whole(recorded, (quest, &ids, &self.machine), &sessions);
+        self.told_and_carried_on(
+            &going,
+            (quest, to),
+            (shares, whole),
+            (
+                AskedBy::Unit {
+                    machine: from,
+                    unit,
+                },
+                why,
+            ),
+            first,
+        )
+        .await?;
+        Ok(going.into_iter().map(|one| one.address).collect())
+    }
+
+    /// The sessions of `all`, one hypha's standing here, as a carry
+    /// to `to` takes them, each with the fence its hold began in;
+    /// one refused refuses them all. Each is judged in one order:
+    /// its hold's fence ([`Self::fence_of_hold`]), none of it on its
+    /// way ([`Self::none_on_way`]), `on_its_word`, which is asked
+    /// its address and id and says whether it goes on this
+    /// machine's own word, and that it lands and isn't paced
+    /// ([`Self::lands_and_is_paced`]). `first` is told `to` for one
+    /// that goes on that word.
+    fn each_going<'a>(
+        &self,
+        all: Vec<(&'a Session, String)>,
+        shares: &Places,
+        (quest, to): (&str, &str),
+        first: &mut Owing,
+        on_its_word: impl Fn(&str, &str) -> Result<bool, String>,
+    ) -> Result<Vec<Going<'a>>, String> {
         let mut going = Vec::new();
         for (target, address) in all {
-            let judged = self.fence_of_hold(target, &address).and_then(|started| {
-                let id = easing::id(target);
-                self.none_on_way(id, &address).map_err(OnWay::said)?;
-                let on_its_word = given(self, &shares, (to, quest, emptiers), (&address, id))?;
-                self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
-                Ok((started, on_its_word))
-            });
-            let (started, on_its_word) = judged.map_err(none)?;
-            if on_its_word {
+            let started = self.fence_of_hold(target, &address)?;
+            let id = easing::id(target);
+            self.none_on_way(id, &address).map_err(OnWay::said)?;
+            let its_own = on_its_word(&address, id)?;
+            self.lands_and_is_paced(shares, (quest, to), (id, &address))?;
+            if its_own {
                 first.goes_on_its_word(to);
             }
             let started = Some(started);
@@ -284,17 +364,7 @@ impl<S: Store> Shared<S> {
                 started,
             });
         }
-        let ids: Vec<&str> = going.iter().map(|one| easing::id(one.target)).collect();
-        let whole = carries_whole(recorded, (quest, &ids, &self.machine), &sessions);
-        self.told_and_carried_on(
-            &going,
-            (quest, to),
-            (shares, whole),
-            ((from, unit), why),
-            first,
-        )
-        .await?;
-        Ok(going.into_iter().map(|one| one.address).collect())
+        Ok(going)
     }
 
     /// Refuses the carry a program asks of the session `id`,
@@ -317,7 +387,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Tells each of `going`, the sessions of `quest` standing here,
-    /// the carry to `to` that `unit` on `machine` asks for `why`,
+    /// the carry to `to` that `asked_by` asks for `why`,
     /// the reason whole, under this node's own name, keeps each
     /// naming who asked and carries them on together, from `shares`
     /// and with the quest's own trees where `whole`. The start that
@@ -345,7 +415,7 @@ impl<S: Store> Shared<S> {
         going: &[Going<'_>],
         (quest, to): (&str, &str),
         (shares, whole): (Arc<Places>, bool),
-        ((machine, unit), (why, until)): ((&str, &str), order_stands::Why<'_>),
+        (asked_by, (why, until)): (AskedBy<'_>, order_stands::Why<'_>),
         first: &mut Owing,
     ) -> Result<(), Partly> {
         self.takes_them_all(to, (going.len(), &named(going)))
@@ -353,11 +423,9 @@ impl<S: Store> Shared<S> {
         let charged = going.first().map(|one| easing::id(one.target).to_owned());
         let by = ease::by(&self.machine);
         let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
-        let mut extra = serde_json::json!({
-            "asker": by,
-            "quest": quest,
-            "askedBy": { "machine": machine, "unit": unit },
-        });
+        let mut extra = serde_json::json!({ "asker": by, "quest": quest });
+        let (word, who) = asked_by.kept();
+        extra[word] = who;
         if let Some(until) = until {
             extra[order_stands::UNTIL] = order_stands::said(until).into();
         }

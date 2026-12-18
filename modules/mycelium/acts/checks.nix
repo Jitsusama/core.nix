@@ -19,7 +19,8 @@ let
   # read a variable in, the other ended sooner than most, its runs
   # held five minutes apart, run for two hyphae alone, one named by
   # each word an id opens with, and only for a session the person
-  # wrote to in the last half hour; the third the account does itself,
+  # wrote to in the last half hour, four times for one such line at
+  # most; the third the account does itself,
   # with such a word too. Their commands are made up and built by nothing.
   # A second account declares itself too, which the machine lets do
   # no act.
@@ -43,6 +44,7 @@ let
           apart = 300;
           hyphae = theirs;
           typedWithin = 1800;
+          mostALine = 4;
         };
         ${own} = {
           as = "account";
@@ -127,7 +129,9 @@ let
   # an act that names none, its node would run it for no one. The
   # seconds since the person's line go as the seconds apart do
   # (`typed_within_s`): left out of an act that names them, it would
-  # run for a session they never wrote to.
+  # run for a session they never wrote to. The most runs such a line
+  # lets go so too (`most_a_line`): left out of an act that names
+  # them, it would run as often as it is asked.
   saidAs =
     act: runs:
     {
@@ -136,7 +140,8 @@ let
     }
     // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
     // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
-    // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; };
+    // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
+    // lib.optionalAttrs (act.mostALine != null) { most_a_line = act.mostALine; };
   # Whether a machine's declaration says the hyphae of the one act
   # that names them, as it named them, and none of the acts beside it.
   forItsHyphae =
@@ -150,13 +155,17 @@ let
     machine:
     (said machine).wakes-a-disk.apart_s or null == 300 && !((said machine).frees-the-builder ? apart_s);
   # Whether a machine's declaration says how lately the person must
-  # have written to the asker of the one act that names it, as it
-  # named it, and of none of the acts beside it.
+  # have written to the asker of the one act that names it, and the
+  # most runs one such line lets, each as it named it, and neither
+  # of the acts beside it.
   heldToALine =
     machine:
     (said machine).wakes-a-disk.typed_within_s or null == 1800
+    && (said machine).wakes-a-disk.most_a_line or null == 4
     && !((said machine).frees-the-builder ? typed_within_s)
-    && !((said machine).${own} ? typed_within_s);
+    && !((said machine).frees-the-builder ? most_a_line)
+    && !((said machine).${own} ? typed_within_s)
+    && !((said machine).${own} ? most_a_line);
   # A program's lines after the one that names its shell.
   lines = program: lib.tail (lib.splitString "\n" (lib.removeSuffix "\n" program.text));
   # Whether the other account's declaration speaks of acts at all.
@@ -236,9 +245,10 @@ onLinux {
   # and never asks, by the systemctl the system links; and the one rule
   # that speaks of an act's unit lets the machine's account start those
   # units and names no other. The seconds an act's runs are held apart,
-  # the hyphae it runs for and how lately the person wrote to its
-  # asker reach the node where the machine names them and not
-  # otherwise. The machine ends an act that outlasts
+  # the hyphae it runs for, how lately the person wrote to its
+  # asker and the most runs one such line lets reach the node where
+  # the machine names them and not otherwise, and an act that names
+  # the last with no such line is refused. The machine ends an act that outlasts
   # what it names, a switch starts none again, the other account's node
   # is told of none, and an act with no account, an account sudoers
   # would read as more, a name mycelium wouldn't take, a hypha named
@@ -251,7 +261,7 @@ onLinux {
       rules = linux.config.security.polkit.extraConfig;
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts for root doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart, hyphae or seconds since the person's line the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts for root doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart, hyphae, seconds since the person's line or runs for one such line the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -305,6 +315,12 @@ onLinux {
         && refused dotted == [ ]
         && refusedOnly {
           jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            mostALine = 1;
+          };
+        } "names how lately that line was written too"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
           jitsusama.mycelium.acts.Wakes_a_disk = act;
         } "Each name in"
         && refusedOnly {
@@ -343,7 +359,7 @@ onLinux {
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts for root hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart, hyphae or seconds since the person's line the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
+      "A Mac naming two acts for root hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart, hyphae, seconds since the person's line or runs for one such line the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
       (
         lib.all (
           name:

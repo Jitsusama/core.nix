@@ -262,6 +262,15 @@ pub fn declared() -> PathBuf {
         .join("declared.json")
 }
 
+/// The hyphae of `realm` this account's configuration names by their
+/// ids, where its built configuration lists them, there or not
+/// ([`crate::share::renamed::named`]).
+pub fn hyphae_named(realm: &str) -> PathBuf {
+    xdg("XDG_CONFIG_HOME", &[".config"])
+        .join("mycelium")
+        .join(format!("hyphae-named-{realm}"))
+}
+
 /// The account's theme, where its built configuration writes it: the
 /// marks and colours every surface of the account draws from.
 pub fn theme() -> PathBuf {

@@ -6,13 +6,9 @@
  * next call (the third round on #2733).
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
-import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import {
-	resetUnanswered,
 	settleUnanswered,
 	TAKEN_BACK_AFTER_MS,
 } from "../../../lib/guardian/unanswered.ts";
@@ -20,60 +16,38 @@ import {
 	comeBack,
 	goAway,
 	hearLines,
-	resetAway,
+	restore,
 	sawTyping,
 } from "../../../lib/internal/away/state.ts";
 import { sessionWants } from "../../../lib/internal/session/wants.ts";
 import { watchKeys } from "../../../lib/ui/dock.ts";
+import {
+	type HeardInWindow,
+	type WatchedSession,
+	watchedSession,
+} from "./watched-session.ts";
 
 const GUARD = "t-mark";
 const MINUTE = 60_000;
 const FOCUS_LEAVING = "\x1b[O";
 
-/** Stops the window's watch. */
-let unwatch: () => void;
+/** Ends the session a case started. */
+let leave: WatchedSession;
 /** What the terminal sends the session's window. */
-let heardInWindow: (data: string) => unknown;
+let heardInWindow: HeardInWindow;
 
 /** Cases run, each a day on: the window's last key outlives a case. */
 let cases = 0;
 
 beforeEach(() => {
-	vi.useFakeTimers();
 	cases += 1;
-	vi.setSystemTime(Date.UTC(2031, 5, cases));
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	resetAway();
-	setGuardReportSink(() => {});
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
+	leave = watchedSession(GUARD, Date.UTC(2031, 5, cases), (heard) => {
+		heardInWindow = heard;
 	});
-	// As away mode and the panel lifecycle do at a session's start.
-	hearLines();
-	unwatch = watchKeys(
-		{
-			hasUI: true,
-			ui: {
-				onTerminalInput: (heard: (data: string) => unknown) => {
-					heardInWindow = heard;
-					return () => {};
-				},
-			},
-		} as unknown as ExtensionContext,
-		settleUnanswered,
-	);
 });
 
 afterEach(() => {
-	unwatch();
-	vi.useRealTimers();
-	vi.unstubAllEnvs();
-	setGuardReportSink(undefined);
-	resetUnanswered();
-	resetAway();
+	leave();
 });
 
 /** Asks under the guard with a panel nobody answers. */
@@ -175,5 +149,68 @@ describe("a session refusing calls for a panel left unanswered", () => {
 		sawTyping(new Date(Date.now() - 20 * MINUTE));
 
 		expect(marked(), "words from before are nobody back").toBe(true);
+	});
+});
+
+/**
+ * A reload ends a session and starts it in one process: the window's
+ * watch stops at the end and begins again at the start, and between
+ * them no copy watches. What a panel left unanswered began is
+ * forgotten where nothing could see the person, so it is asked here
+ * whether that gap forgets it. It doesn't, where the session hears
+ * their lines: that is said at each start and taken back by no end,
+ * so it holds through the gap.
+ */
+describe("a session refusing calls, between a reload's end and its start", () => {
+	/** What reaches the refusing while no copy watches the window. */
+	const GAP: readonly (readonly [string, () => void])[] = [
+		["it is asked whether they were seen", settleUnanswered],
+		[
+			"the start puts back an absence that was none",
+			() => restore({ held: [], decided: [] }),
+		],
+		[
+			"words written before the panel are taken",
+			() => sawTyping(new Date(Date.now() - 20 * MINUTE)),
+		],
+	];
+
+	it.each(GAP)(
+		"keeps the mark, and refuses at once after, where %s",
+		async (_, reached) => {
+			await leftUnanswered();
+			await vi.advanceTimersByTimeAsync(MINUTE);
+			leave.unwatch();
+
+			reached();
+
+			expect(marked(), "with no copy watching").toBe(true);
+			const unwatch = watchKeys(
+				{ hasUI: true, ui: { onTerminalInput: () => () => {} } } as never,
+				settleUnanswered,
+			);
+			try {
+				expect(await asked(), "the next call").toMatchObject({
+					takenBack: expect.anything(),
+				});
+				expect(marked(), "watched again").toBe(true);
+			} finally {
+				unwatch();
+			}
+		},
+	);
+
+	// What is left: a session that never said it hears their lines has
+	// only the window's watch, and with that stopped nothing could see
+	// them, so the first thing to ask forgets, as a start that can see
+	// nobody does.
+	it("forgets where the session hears no line of theirs", async () => {
+		await leftUnanswered();
+		hearLines(false);
+		leave.unwatch();
+
+		settleUnanswered();
+
+		expect(marked(), "nothing could see them").toBe(false);
 	});
 });

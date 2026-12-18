@@ -23,14 +23,16 @@
 //! A session that says nothing of a done it was handed is never read as
 //! a no, by no clock: the done awaits, and once an hour the journal is
 //! told how many do, each with its age, beside how many stand turned
-//! back. A session's why is its own words, served to the launcher and
+//! back. Its record says that it awaits (`awaiting`, since when he gave
+//! it), which the launcher's History reads beside his done (DM2UB0,
+//! 2026-12-18). A session's why is its own words, served to the launcher and
 //! never said to the journal, which is told only how long it is.
 
 use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
-use super::{Acts, Answered, now_ms, passed};
+use super::{Acts, Afar, Answered, now_ms, passed};
 use crate::looked::iso;
 use crate::owed::Done;
 use crate::stream::{asks_otherwise, done_word, said};
@@ -153,7 +155,8 @@ impl Acts {
     /// the journal is told. Turned back, it is told too, and where his
     /// done still stands on that to-do as its session says it now, it
     /// is his word no longer and the to-do is marked ([`Turned`]), so
-    /// its row stands again saying so.
+    /// its row stands again saying so. Whichever it is, the loop is
+    /// woken to tell the to-do again, which awaits no longer.
     pub fn receipt(&self, address: &str, id: &str, receipt: &Receipt) {
         let Some(sends) = self.sends.get() else {
             return;
@@ -163,6 +166,7 @@ impl Acts {
         };
         let Receipt::TurnedBack(why) = receipt else {
             sends.say(&taken(&done));
+            (self.wake)();
             return;
         };
         let item = {
@@ -178,6 +182,7 @@ impl Acts {
         let Some(item) = item.filter(|_| stands) else {
             drop(far);
             sends.say(&turned_back(&done, 1, why));
+            (self.wake)();
             return;
         };
         far.remove(&at);
@@ -232,6 +237,41 @@ impl Acts {
             record["turnedBack"] = one.mark();
             true
         });
+    }
+
+    /// Says on each of `records` whose done was handed to its session,
+    /// which has said nothing of it, that it awaits that word
+    /// (`awaiting`), since when he gave it: his row stays away
+    /// meanwhile, so this is all a reader can show him of it. One still
+    /// owed, its hand under way or refused, awaits no word of a session
+    /// it hasn't reached, and one given on a saying its session (`afar`)
+    /// has since raised anew is no done on this to-do.
+    pub(super) fn awaited(&self, records: &mut [Value], afar: &Afar) {
+        let Some(sends) = self.sends.get() else {
+            return;
+        };
+        let awaited = sends.awaited();
+        if awaited.is_empty() {
+            return;
+        }
+        let owed = sends.owed();
+        for record in records {
+            let key = record["key"]
+                .as_str()
+                .and_then(|key| key.strip_prefix("to-do:"));
+            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+                continue;
+            };
+            let raised = afar.get(key).filter(|says| says.of == of);
+            let raised = raised.map(|says| says.raised);
+            let its = |done: &Done| done.key == key && done.of == of && Some(done.raised) == raised;
+            let handed = awaited.iter().map(|(done, _)| done).rfind(|done| its(done));
+            let Some(done) = handed.filter(|_| !owed.iter().any(|(done, _)| its(done))) else {
+                continue;
+            };
+            let since = iso(i64::try_from(done.at).unwrap_or(0));
+            record["awaiting"] = json!({"since": since});
+        }
     }
 
     /// Each to-do that stands turned back, for far/kept.rs to keep

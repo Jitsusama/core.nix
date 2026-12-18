@@ -33,7 +33,8 @@
 //! lender is the one that would run for the head only while main has
 //! moved nothing the gate is made of between their two bases: its
 //! scripts, the two of the pages aside ([`ASIDE`]), mycelium's Nix
-//! and the list of checks left to it. Where
+//! and the list of checks left to it, and no folder's note among
+//! them ([`NOTE`]). Where
 //! it has, the log lends nothing. Nor does it where main moved,
 //! between the two bases, a file of the change that is no page: git
 //! merges it cleanly, but no gate compiled it as it lands
@@ -164,16 +165,28 @@ const ASIDE: [&str; 2] = [
     "mycelium/scripts/protocol-pages-test.sh",
 ];
 
+/// The name of a folder's note. One under [`GATE`]'s folders is a
+/// page, and the gate is made of none: no script runs it or is
+/// ruled by it. The counts read a crowded folder's note, and the
+/// tree's rule asks that each folder has one, of the tree they
+/// judge, as they read the note of every folder of the crate's.
+/// Main moved one or both in 9 of its merges on 18 December 2026,
+/// and each stopped every yes of the crate's that stood, and every
+/// gate lent, across it.
+const NOTE: &str = "README.md";
+
 /// Whether `file` is one the writers' gate is made of: [`GATE`]'s
-/// list or a file under one of its folders, and none of [`ASIDE`].
-/// A yes that stands past a move of main asks it too
-/// (`weighed/apart.rs`), so one list says the gate in both places.
+/// list or a file under one of its folders, and none of [`ASIDE`]
+/// nor a folder's [`NOTE`]. A yes that stands past a move of main
+/// asks it too (`weighed/apart.rs`), so one list says the gate in
+/// both places.
 pub(in crate::ready) fn of_the_gate(file: &str) -> bool {
     let within = |gate: &&str| {
         let rest = file.strip_prefix(*gate);
         rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     };
-    GATE.iter().any(within) && !ASIDE.contains(&file)
+    let note = Path::new(file).file_name().is_some_and(|name| name == NOTE);
+    GATE.iter().any(within) && !ASIDE.contains(&file) && !note
 }
 
 /// The most letters GitHub keeps of a status's description.

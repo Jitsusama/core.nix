@@ -57,18 +57,13 @@ import {
 	routedUnheldTree,
 } from "../../lib/internal/fence/fence-git-route.ts";
 import { liftFence } from "../../lib/internal/fence/fence-lifted.ts";
-import {
-	codeOf,
-	recordRefusal,
-	recordUnlisted,
-} from "../../lib/internal/fence/fence-log.ts";
+import { recordRefusal } from "../../lib/internal/fence/fence-log.ts";
 import { macFenceSaid } from "../../lib/internal/fence/fence-mac-command.ts";
 import {
 	endedOn,
 	routedKeep,
 	routedReadOnly,
 } from "../../lib/internal/fence/fence-route.ts";
-import { settleStage } from "../../lib/internal/fence/fence-stage.ts";
 import {
 	SUDO_SAID,
 	sessionsSudo,
@@ -98,6 +93,7 @@ import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
 import { agesCompiledCode } from "./compiled-code.ts";
 import { askNothingOnScreen } from "./environment.ts";
 import { labelOf, runOrHandOff } from "./hand-off.ts";
+import { listById } from "./listed-by-id.ts";
 import { outlivingIt } from "./outliving.ts";
 import { takeUpTimer } from "./timer-again.ts";
 
@@ -126,25 +122,6 @@ const hasJobsBroker = (): boolean =>
 
 /** The folder pi's bash is built with when only its shape is wanted. */
 const SHAPE_ONLY = "";
-
-/**
- * List a session spawned for the fence's first stage by its id too, so
- * reopening it keeps it fenced as it first ran.
- */
-function listByIdOnce(session: string): void {
-	try {
-		settleStage(process.env, session);
-	} catch (error) {
-		// Unlisted by id, a reopen by id runs unfenced until the everyone
-		// stage, as every reopen does; this session stays fenced as it is.
-		void recordUnlisted({
-			kind: "id",
-			session,
-			quest: process.env.QUEST_WORKFLOW_AUTOLOAD_ID,
-			error: codeOf(error),
-		});
-	}
-}
 
 /** The refusals a fenced bash call's output is routed for. */
 type RoutedRefusal =
@@ -379,7 +356,8 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			// Without a screen, as a carried session runs, on stderr.
 			tell(sandbox.note);
 		}
-		if (sandbox.kind === "fence") listByIdOnce(sessionKeyOf(ctx));
+		// By the token its own conversation was handed (listed-by-id.ts).
+		if (sandbox.kind === "fence") listById(ctx);
 		askTheCloudAhead(sandbox);
 		// What a call kept and nobody took up, a week on, swept once an hour
 		// for the process however many sessions it starts (kept.ts).

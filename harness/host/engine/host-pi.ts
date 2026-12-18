@@ -194,7 +194,7 @@ function libraryEntry(
 }
 
 /**
- * The module files of a pi install. Both World's install and nixpkgs' put
+ * The module files of a pi install. Both a place's own install and nixpkgs' put
  * the coding agent's dist at the package root and its libraries in
  * node_modules beside it.
  */

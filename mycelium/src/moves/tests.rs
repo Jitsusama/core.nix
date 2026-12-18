@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::{End, Held, Landed, Move, read, said};
 use crate::timings::{Carry, Took};
 
+mod legs;
 mod told;
 
 /// The quest moved.
@@ -72,6 +73,15 @@ const NAMED_PLAINLY: [&str; 8] = [
 /// The steps `one` says, by name and in order.
 fn steps_named(one: &Move) -> Vec<&str> {
     (one.steps.iter()).map(|took| took.step.as_str()).collect()
+}
+
+/// How each of `moves` landed, with the name of its last step: an
+/// answer no arrival's file opened is its carry's own.
+fn landings(moves: &[Move]) -> Vec<(Landed, String)> {
+    let last = |one: &Move| one.steps.last().map(|took| took.step.clone());
+    (moves.iter())
+        .map(|one| (one.landed, last(one).unwrap_or_default()))
+        .collect()
 }
 
 /// `line` as a carry.

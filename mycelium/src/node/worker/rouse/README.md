@@ -15,3 +15,5 @@ What `../rouse.rs` keeps apart from itself for its length:
 - `wakes.rs`: how a look wakes the seats it found owed a line. The
   wake file of each one's parked hold, the one owed longest first,
   within the minute's count, and what is said of those left past it.
+  It keeps who asked the questions it wrote a wake for, so a failed
+  start can be told to them.

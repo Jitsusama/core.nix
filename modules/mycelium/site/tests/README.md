@@ -20,7 +20,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `past.test.ts`             | a reading as it stood then: who was there, nothing of now  | `mycelium-site-holds`      |
 | `day.test.ts`              | the scale of the day: a moment's place, a step, its words  | `mycelium-site-holds`      |
 | `once.test.ts`             | one read of the node: what it asks, and each way it ends   | `mycelium-site-holds`      |
-| `lent.test.ts`             | places lent to a moment's marks, the web's own left alone  | `mycelium-site-holds`      |
+| `lent.test.ts`             | places lent to a moment's marks: clear, the web's own kept | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |

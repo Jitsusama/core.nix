@@ -724,8 +724,9 @@ pub fn carry(
 }
 
 /// The base's derivations when it came after the recorded head, as `carry`
-/// gives them. Nothing when the base is the head, or main's change can't
-/// be judged, so the whole base is evaluated.
+/// gives them, the carry noted in the run for the rung it says. Nothing
+/// when the base is the head, or main's change can't be judged, so the
+/// whole base is evaluated.
 pub fn past(
     root: &str,
     base: &str,
@@ -757,6 +758,8 @@ pub fn past(
         short(head),
         carry.ordinary - carry.left.len()
     );
+    let left = carry.left.len() + carry.vm_left.len();
+    noted.carried(head, left, carry.ordinary + carry.vm);
     Some(derivations)
 }
 

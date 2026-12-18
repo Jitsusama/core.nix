@@ -35,7 +35,7 @@
  * The same tree is known across machines by its place: the same path,
  * or the same path within a home, since homes are spelled by machine;
  * and a checkout that stands in the `src` of the folder the quest
- * names, as World lays one, is that folder's. An arrival names a tree
+ * names, as a heavy checkout lays one, is that folder's. An arrival names a tree
  * by its place under home, which on a room leads through a link into
  * the room's shared trees, so the place it really stands at is asked
  * first and the one it is named by after.

@@ -11,8 +11,8 @@
 //! across two functions.
 
 use super::{
-    bidding, bulk_sent, carried, dial_turn, end_refused, ended, made_said, marks, recall, regrown,
-    sensed, turns,
+    bidding, bulk_sent, carried, dial_turn, end_refused, ended, joins, made_said, marks, recall,
+    regrown, sensed, turns,
 };
 use crate::wire::{Reply, Request};
 
@@ -98,8 +98,10 @@ fn kept(asked: &Request) -> Reply {
         | Request::Keyed(_) => Err(marks::ANSWERED_BY.into()),
         Request::DialTurn(_) => Err(dial_turn::AT_ITS_OWN.into()),
         Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
-        Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
-        Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
+        of @ (Request::UsesOn(_) | Request::JoinBack(_)) => Err(joins::back::by(of).into()),
+        Request::CarryAsked(_) | Request::CarryStart(_) | Request::Settle(_) => {
+            Err(carried::ANSWERED_BY.into())
+        }
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
         Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),
         // An ask given no arm, which a case of `tests/sources` fails on.

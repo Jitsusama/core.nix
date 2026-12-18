@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type NodeSight,
 	nodeSays,
+	sayTo,
 	standingSaid,
 } from "../../../../extensions/quest-workflow/sessions/lanes-node.ts";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -177,6 +178,45 @@ describe("the node asked how sessions stand, for a word that lets a folder go", 
 		);
 	});
 
+	// A cloud machine's timed sweep of 18 December 2026 was given no
+	// realm and no runtime folder, and read every session's folder as
+	// not known beside a worker socket that stood.
+	it("asks the laid worker socket, telling the reader its realm, where the environment names neither realm nor runtime folder", async () => {
+		const asked: unknown[] = [];
+		const { seen, calls } = sight(
+			{ [ENDED]: { is: "ended", by: ["seat", "spoke"] } },
+			{
+				// No realm is kept under this state folder either.
+				env: { XDG_STATE_HOME: join(root, "state") },
+				frees: (one) => {
+					asked.push(one);
+					return undefined;
+				},
+			},
+		);
+		const worker = join(root, "workers", "work-worker.sock");
+
+		const said = await nodeSays(seen, [ENDED]);
+
+		expect(typeof said === "string" ? said : [...said]).toEqual([
+			[ENDED, "ended"],
+		]);
+		expect(calls).toEqual([
+			[
+				READER,
+				"stands",
+				"--socket",
+				worker,
+				"--realm=work",
+				"-o",
+				"json",
+				"--",
+				ENDED,
+			],
+		]);
+		expect(asked).toEqual([{ reader: READER, sockets: [worker], own: [] }]);
+	});
+
 	it("says so where no node's socket stands on the machine", async () => {
 		rmSync(join(root, "workers"), { recursive: true });
 		rmSync(join(root, "mycelium"), { recursive: true });
@@ -185,5 +225,48 @@ describe("the node asked how sessions stand, for a word that lets a folder go", 
 		expect(await nodeSays(seen, [ENDED])).toContain(
 			"no node's socket stands on this machine",
 		);
+	});
+});
+
+describe("a line said to a living session through its node", () => {
+	it("is sent at the worker socket, the realm left to the reader where the environment names it", async () => {
+		const { seen, calls } = sight({});
+
+		expect(await sayTo(seen, "KESTRL", "a folder of yours stands")).toBe(
+			undefined,
+		);
+		expect(calls).toEqual([
+			[
+				READER,
+				"send",
+				"--socket",
+				join(root, "workers", "work-worker.sock"),
+				"--program",
+				"tree-sweep",
+				"--intent",
+				"fyi",
+				"--text",
+				"a folder of yours stands",
+				"@KESTRL",
+			],
+		]);
+	});
+
+	it("tells the reader the socket's realm where the environment names none", async () => {
+		const { seen, calls } = sight(
+			{},
+			{ env: { XDG_STATE_HOME: join(root, "state") } },
+		);
+
+		expect(await sayTo(seen, "KESTRL", "a folder of yours stands")).toBe(
+			undefined,
+		);
+		expect(calls[0]?.slice(0, 5)).toEqual([
+			READER,
+			"send",
+			"--socket",
+			join(root, "workers", "work-worker.sock"),
+			"--realm=work",
+		]);
 	});
 });

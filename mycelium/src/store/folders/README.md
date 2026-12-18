@@ -2,6 +2,14 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `asked.rs`: a message asked for by its id. One the listing kept
+  of the messages names nowhere, sent no earlier than that was
+  listed from, is answered as not here with no folder opened, while
+  the store's watch stands and the listing does, where `messages/`
+  was this account's alone when last opened and no copy kept while
+  it was closed stands. Every other ask opens the folder and reads
+  the message's file, or its copy. Its cases are in
+  `tests/asked.rs`.
 - `cases.rs`: what the store asks of the crate's own cases on every
   machine, where one machine's read alone would refuse them: a case
   that asks for the store's changes runs in a runtime, which a Mac's
@@ -63,8 +71,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
   missed something. With no watch standing nothing is kept. It
-  holds what keeps the names of the messages' copies, which outlast
-  a listing dropped (`heard.rs`).
+  vouches too that a message it names nowhere isn't here
+  (`asked.rs`). It holds what keeps the names of the messages'
+  copies, which outlast a listing dropped (`heard.rs`).
 - `marked.rs`: the machines the store answers, which are what the
   machine rows say with the marks its node laid on each. A row is
   judged where it lies kept, by the node's word that its machine
@@ -119,7 +128,7 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `together.rs`: what moved in the claims folder since each record
   there was written whole, held by the node's own store and written
   out in one file, `moved.together`, once the oldest of it has
-  stood unwritten 30 seconds, as a claim is let go, and never where
+  stood unwritten 60 seconds, as a claim is let go, and never where
   nothing moved. Every reader lays what the file says of a record
   over the whole it follows; the node writes a machine's records
   whole, and says nothing more of them, as its claim is taken and

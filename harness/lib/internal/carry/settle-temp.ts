@@ -193,6 +193,8 @@ export function shedsHere(
 	here: string = thisMachine(),
 ): {
 	readonly seated: (hypha: string, but: string) => string | undefined;
+	/** Whether a session is away on a carry from here it hasn't come back from. */
+	readonly away: (session: string) => boolean;
 	readonly temp: TempShed;
 } {
 	let logs: Map<string, string> | undefined;
@@ -216,6 +218,7 @@ export function shedsHere(
 	const temps = questTempsRoot();
 	return {
 		seated: (hypha, but) => seatedIn(sessionRegistryDir(), hypha, but, seats),
+		away: seats.away,
 		temp: {
 			roots: [workspaces, cacheWorkspacesRoot()],
 			...(temps === undefined ? {} : { temps }),
@@ -334,7 +337,7 @@ function othersIn(from: string, session: string): Handover[] {
  * on a Mac, whose processes are asked by working folder alone. A
  * temporary folder is used through open files more than stood in.
  */
-function openIn(folder: string, proc = "/proc"): number | undefined {
+export function openIn(folder: string, proc = "/proc"): number | undefined {
 	let pids: string[];
 	try {
 		pids = readdirSync(proc).filter((name) => /^\d+$/.test(name));

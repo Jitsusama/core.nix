@@ -102,6 +102,43 @@ pub type Say = Box<dyn Fn(&str) + Send + Sync>;
 /// What reads the time.
 pub type Clock = Box<dyn Fn() -> Instant + Send + Sync>;
 
+/// What a sending thread's lock holds, as far as its sleep reads it.
+pub trait Stirs {
+    /// The mark that something moved since the thread last looked.
+    fn stirred(&mut self) -> &mut bool;
+}
+
+/// Turns for as long as the daemon runs: `turn` answers when the next
+/// is due, and the thread sleeps on `stir` until then by `clock`, or
+/// for good where nothing is due, ending early as something stirs,
+/// which is read of what `held` locks and put down before the turn
+/// after. The one loop each of the daemon's sending threads turns in,
+/// so none sleeps by rules of its own.
+pub fn turns<'a, H: Stirs + 'a>(
+    stir: &Condvar,
+    clock: &Clock,
+    turn: impl Fn() -> Option<Instant>,
+    held: impl Fn() -> MutexGuard<'a, H>,
+) -> ! {
+    loop {
+        let next = turn();
+        let mut held = held();
+        while !*held.stirred() {
+            let Some(next) = next else {
+                held = stir.wait(held).unwrap_or_else(PoisonError::into_inner);
+                continue;
+            };
+            let wait = next.saturating_duration_since(clock());
+            if wait.is_zero() {
+                break;
+            }
+            let waited = stir.wait_timeout(held, wait);
+            held = waited.unwrap_or_else(PoisonError::into_inner).0;
+        }
+        *held.stirred() = false;
+    }
+}
+
 /// What is owed; `late`, which of it stood unreached as the loop was
 /// last woken for it, by key and by who says the to-do; and whether
 /// something moved since the thread last looked.
@@ -112,6 +149,12 @@ struct Held {
     stirred: bool,
     /// How many sends this run has named.
     named: u64,
+}
+
+impl Stirs for Held {
+    fn stirred(&mut self) -> &mut bool {
+        &mut self.stirred
+    }
 }
 
 /// What sends his done on to its session, and again while it is owed.
@@ -237,7 +280,7 @@ fn missed(done: &Done, why: &str) -> String {
         "<4>a done given on {:?} hasn't reached the session {}, which says that to-do on \
          another machine: {why}. It is sent again by itself, at once when the node says \
          that session again and else after {} s, then twice as long each time up to {} s; \
-         its row is back after {} s while it stays unsent",
+         its record says it is owed after {} s while it stays unsent, its row away",
         done.key,
         done.address,
         FIRST.as_secs(),
@@ -518,23 +561,7 @@ impl Sends {
     /// Turns for as long as the daemon runs, sleeping until the next is
     /// due or something stirs.
     fn run(&self) {
-        loop {
-            let next = self.turn();
-            let mut held = self.held();
-            while !held.stirred {
-                let Some(next) = next else {
-                    held = (self.stir.wait(held)).unwrap_or_else(PoisonError::into_inner);
-                    continue;
-                };
-                let wait = next.saturating_duration_since((self.clock)());
-                if wait.is_zero() {
-                    break;
-                }
-                let waited = self.stir.wait_timeout(held, wait);
-                held = waited.unwrap_or_else(PoisonError::into_inner).0;
-            }
-            held.stirred = false;
-        }
+        turns(&self.stir, &self.clock, || self.turn(), || self.held());
     }
 }
 

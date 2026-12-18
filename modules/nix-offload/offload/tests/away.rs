@@ -118,13 +118,18 @@ impl Machine {
     /// shell asks it, with `set` in its environment, started: what it
     /// says goes to the home's `said`.
     fn started(&self, words: &[&str], set: &[(&str, &str)]) -> Child {
+        self.started_in(&self.tree(), words, set)
+    }
+
+    /// [`Self::started`], asked in `folder`.
+    fn started_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Child {
         let said = fs::File::create(self.at("said")).expect("a file for what it says");
         Command::new(env!("CARGO_BIN_EXE_nix-offload"))
             .args(["cargo", "--cargo"])
             .arg(self.at("cargo"))
             .arg("--")
             .args(words)
-            .current_dir(self.tree())
+            .current_dir(folder)
             .env_clear()
             .env("PATH", std::env::var("PATH").expect("a path"))
             .env("HOME", self.home.path())
@@ -347,12 +352,64 @@ fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
         "the program wasn't given the origin, the commit, the folder and the words"
     );
     fs::write(machine.at("status"), "0").expect("the program's status");
-    machine.cargo(&["test", "-p", "a", "--offline"], &[]);
+    let (_, said) = machine.cargo(&["test", "-p", "a", "--offline"], &[]);
     assert_eq!(
         machine.handed().expect("the program ran")[8..],
         ["test", "-p", "a", "--locked"],
         "a run asked offline wasn't handed over held to its lockfile"
     );
+    // Unsaid, a run asked offline that fetched its crates elsewhere read
+    // as one that had ignored the word.
+    says(
+        &said,
+        &["asked offline, it goes online where it runs, held to the lockfile"],
+    );
+}
+
+#[test]
+fn the_program_is_handed_the_folder_asked_in_and_an_origin_with_no_token() {
+    let machine = Machine::handing();
+    let below = machine.tree().join("crates/a");
+    fs::create_dir_all(&below).expect("a folder below the tree's top");
+    fs::write(below.join("b"), "b\n").expect("a file");
+    machine.git(&["add", "crates"]);
+    machine.git(&["commit", "--quiet", "--message", "b"]);
+    let head = machine.pushed();
+    // A token in the origin, as a checkout cloned with one keeps it: the
+    // program's words are read by every process of the machine.
+    machine.git(&[
+        "remote",
+        "set-url",
+        "origin",
+        "https://x-access-token:a-secret@github.com/o/r",
+    ]);
+    let (ran, said) = machine.ended(machine.started_in(&below, &["check"], &[]));
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(
+        machine.handed().expect("the program ran")[..5],
+        ["run", "https://github.com/o/r", &head, "crates/a", "nix"],
+        "the program wasn't given the folder asked in, or was given the origin's token"
+    );
+    assert!(!said.contains("a-secret"), "the token was said: {said}");
+}
+
+#[test]
+fn with_nowhere_to_go_a_tree_isnt_told_to_commit_or_push_first() {
+    // Told to commit, then to push, a run was refused a third time for
+    // having nowhere to go, which no commit changes.
+    let machine = Machine::sending("{}");
+    fs::write(machine.tree().join("a"), "changed\n").expect("a change");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo test wasn't run, since no lent builder stands, and this machine names no program"],
+    );
+    assert!(
+        !said.contains("commit them") && !said.contains("push it"),
+        "a run with nowhere to go was told what wouldn't send it: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
 // The lent road was run by no case: with the line that stops asking a
@@ -418,30 +475,8 @@ fn a_lent_builder_that_takes_nothing_leaves_the_run_to_the_machines_program() {
     assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
-#[test]
-fn a_program_that_finds_no_machine_or_cant_start_is_a_refusal() {
-    let machine = Machine::handing();
-    machine.pushed();
-    fs::write(machine.at("status"), "75").expect("the program's status");
-    let (ran, said) = machine.cargo(&["test"], &[]);
-    assert_eq!(ran.status.code(), Some(77), "{said}");
-    says(
-        &said,
-        &[
-            "cargo test wasn't run, since",
-            "hand-over found no machine to run it",
-            "ask again once one has room",
-        ],
-    );
-    fs::remove_file(machine.at("hand-over")).expect("the program is gone");
-    let (ran, said) = machine.cargo(&["test"], &[]);
-    assert_eq!(ran.status.code(), Some(77), "{said}");
-    says(
-        &said,
-        &["cargo test wasn't run, since", "hand-over couldn't start"],
-    );
-    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
-}
+#[path = "away/ended.rs"]
+mod ended;
 
 #[test]
 fn what_compiles_nothing_runs_here_as_asked() {
@@ -597,15 +632,46 @@ fn a_typed_build_is_counted_only_where_builds_are_sent_away() {
     );
 }
 
+// A machine that never said it sends its builds away is no part of
+// this: held to the refusal too, every machine that lends nothing lost
+// its cargo.
+#[test]
+fn a_machine_that_sends_no_build_away_compiles_a_named_test_where_it_is_asked() {
+    let machine = Machine::sending("{}");
+    fs::remove_file(machine.at("config/nix-offload/sends-away")).expect("the file goes");
+    let (ran, said) = machine.cargo(&["test", "reads_the_lease"], &[]);
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "a named test was refused on a machine that sends no build away: {said}"
+    );
+    assert_eq!(
+        machine.cargo_ran().as_deref(),
+        Some("test reads_the_lease"),
+        "cargo wasn't given the words as they were typed: {said}"
+    );
+}
+
 #[test]
 fn the_processors_a_typed_build_took_are_its_own() {
     let machine = Machine::handing();
-    // A cargo that works two seconds, each look at the clock a process
-    // of its own, as a compiler is cargo's.
+    // A cargo whose one process, as a compiler is cargo's, counts until
+    // it has itself spent two seconds on a processor. It reads no clock:
+    // the shell says what it has spent into a file, since a shell asked
+    // in a substitution would say a new process's nothing. However long
+    // a busy machine takes over it, what was spent is what is counted.
     fs::write(
         machine.at("cargo"),
-        "#!/bin/sh\nend=$(($(date +%s) + 2))\n\
-         while [ \"$(date +%s)\" -lt \"$end\" ]; do :; done\n",
+        "#!/bin/sh\nspent=\"$(dirname \"$0\")/cargo-spent\"\n(\n\
+         whole=0\n\
+         while [ \"$whole\" -lt 2 ]; do\n\
+         i=0\n\
+         while [ \"$i\" -lt 20000 ]; do i=$((i + 1)); done\n\
+         times > \"$spent\"\n\
+         read -r user rest < \"$spent\"\n\
+         rest=${user#*m}\n\
+         whole=$((${user%%m*} * 60 + ${rest%%[!0-9]*}))\n\
+         done\n)\n",
     )
     .expect("a cargo that works");
     let (ran, said) = machine.cargo(&["build"], &[("NIX_OFFLOAD_CARGO", "here")]);
