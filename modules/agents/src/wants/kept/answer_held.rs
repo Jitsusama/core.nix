@@ -39,11 +39,26 @@
 //! until it reads the answer just the same, its want served all the
 //! while. So such an ask is said too, from the node's taking of his
 //! answer until its session says how the answer went on the talk it
-//! named (receipts.rs): read, the ask is said no more, so one its
-//! session took and asks on is his again, and one turned back stands
-//! saying so (turned.rs). Only an ask of one thing, whose answer
-//! named a talk, is said so: with a thing beside it he has more to
-//! answer, and with no talk no receipt would ever end it.
+//! named (receipts.rs), and one turned back stands saying so
+//! (turned.rs). Only an ask of one thing, whose answer named a talk,
+//! is said so: with a thing beside it he has more to answer, and
+//! with no talk no receipt would ever end it.
+//!
+//! A session's word that it took the answer reaches the daemon a
+//! moment before the presence that asks no more reaches anybody, so
+//! an ask said no more at that word showed for the moment between.
+//! The word is weighed against the presence instead, each by the
+//! time its session wrote it at (`Kept::answers_read`): a presence
+//! written before the taking ends nothing, and the first written
+//! after it settles the ask, whichever it says. It names the raising
+//! no more, and the ask leaves as any does, with no gap. It names
+//! the same raising still, and the ask is his again: said held no
+//! more, it stands among what waits on him, ringing nothing, and the
+//! journal says so once, by session, so that how often a session
+//! reads his answer and asks on is counted and not guessed. Where
+//! the taking or the presence bears no time, nothing tells the
+//! later, and the taking ends the wait as it did before, said in
+//! the journal the same way where the ask stands again.
 //!
 //! What it doesn't do, each known:
 //! - A session moved or started again says its ask under a since of
@@ -54,6 +69,12 @@
 //!   session has still to read, and that ask shows until it does.
 //! - Between his answer in reach and the making that hears the node
 //!   took it, nothing is said yet.
+//! - A session that says it took his answer and then writes no
+//!   presence again is said held for as long as its ask is kept:
+//!   nothing ends the wait by time.
+//! - The shell hears a presence from the node and the ask's leaving
+//!   from here, so where the second reaches it first, the ask shows
+//!   until the first does.
 //! - A shell older than the kind watches none of them.
 
 use std::collections::HashMap;
@@ -67,6 +88,18 @@ use crate::session::Session;
 /// The record kind each such ask is said as: never a want, and with
 /// no row of its own.
 pub const KIND: &str = "answer-held";
+
+/// What the journal says of an ask that stands again once its
+/// session took his answer, after the ask's name and before why.
+const BACK: &str = "waits on the person again after its session took their answer";
+
+/// Why such an ask stands again: a presence of its session's
+/// written after the taking asks it still.
+const ASKS_STILL: &str = "its presence written since asks it still";
+
+/// Why it stands again where no time tells the later of the taking
+/// and the presence.
+const UNTIMED: &str = "no time says whether its presence was written since";
 
 impl Kept {
     /// A record for each ask kept of which he answered every thing,
@@ -108,8 +141,8 @@ impl Kept {
     }
 
     /// Whether `one` is an ask of one thing that he answered in
-    /// reach, the node taking his answer as it was steered, of which
-    /// its session has yet to say that it read the answer.
+    /// reach, the node taking his answer as it was steered, which its
+    /// session is not yet known to ask having read the answer.
     fn steered_unread(&self, one: &Stood) -> bool {
         let alone = one.record["also"].as_array().is_none_or(Vec::is_empty);
         !one.beside() && alone && self.steered.holds(one) && one.turned.awaits_reading()
@@ -121,15 +154,31 @@ impl Kept {
         self.answered_whole(one) || self.steered_unread(one)
     }
 
-    /// Ends the wait on a session that said it took his answer in
-    /// reach, once the asks were heard, `written` being when each
-    /// session's presence was last written, by its address in
-    /// capitals; and gives the journal's line of each ask that then
-    /// stands again.
+    /// Ends the wait on each session that said it took his answer,
+    /// once the asks were heard, `written` being when each session's
+    /// presence was last written, by its address in capitals: where
+    /// that presence is the later, or where nothing tells the later
+    /// (`Tie::reads_past`). An ask that left at this making is no
+    /// longer kept, so what is left of an answer in reach is an ask
+    /// its session asks still: it is said held no more, and the
+    /// journal's line of it is given. An answer kept and handed is
+    /// the keep's own until its ask leaves, and is said nothing of.
     #[must_use = "its lines are the journal's"]
     pub fn answers_read(&mut self, written: &HashMap<String, i64>) -> Vec<String> {
-        let _ = (&self.asks, written);
-        Vec::new()
+        let mut lines = Vec::new();
+        for at in 0..self.asks.len() {
+            let held = self.steered_unread(&self.asks[at]);
+            let one = &mut self.asks[at];
+            let written = written.get(&one.address).copied();
+            let Some(timed) = one.turned.reads_past(written) else {
+                continue;
+            };
+            if held {
+                let why = if timed { ASKS_STILL } else { UNTIMED };
+                lines.push(format!("{} {BACK}: {why}", one.named()));
+            }
+        }
+        lines
     }
 
     /// Whether what `session` asks now is an ask said held: one kept
