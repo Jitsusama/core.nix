@@ -1882,7 +1882,7 @@ def foot_said(desktop: Desktop) -> str:
     return " ".join(str(word["text"]) for word in words)
 
 
-def said_since(desktop: Desktop, since: str, said: str) -> None:
+def shell_told(desktop: Desktop, since: str, said: str) -> None:
     """Wait for a line of the shell's journal after the mark `since` that holds `said`."""
     desktop.machine.wait_until_succeeds(
         desktop.in_session(

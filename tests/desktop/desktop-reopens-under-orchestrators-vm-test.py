@@ -37,14 +37,14 @@ from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
     PI_PRESENCE,
-    handing,
     foot_said,
+    handing,
     kept,
     listed_quest,
     presents,
     quests_listed,
     retry,
-    said_since,
+    shell_told,
     sitting,
 )
 
@@ -1139,8 +1139,7 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
             lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
         )
         desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
-        foot = foot_said(desktop)
-        assert LEFT_GOES in foot, f"the foot says no such Return: {foot}"
+        assert LEFT_GOES in (foot := foot_said(desktop)), f"the foot says no such Return: {foot}"
         left = desktop.as_account(f"jq -cs {shlex.quote(LEFT_KEPT)} {SHELL_KEEPS}").strip()
         # Return goes to it, and going is his key, so it's held no more.
         machine.send_key("ret")
@@ -1157,32 +1156,7 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
         desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
         desktop.as_account("qs ipc call launcher toggle")
         desktop.launcher_until(lambda shown: shown["open"] is False)
-        # Held again as it was, while its window has the keys: a stay there reads nothing,
-        # and the shell's file keeps when he was there.
-        desktop.as_account(
-            f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
-        )
-        machine.wait_until_succeeds(
-            desktop.in_session(f"jq -es {shlex.quote(LEFT_THERE)} {SHELL_KEEPS}"),
-            timeout=dt.timedelta(seconds=30),
-        )
-        machine.send_key("meta_l-n")
-        desktop.launcher_ready()
-        desktop.step_into("Might Interest You")
-        desktop.step_into("To Look At")
-        held = desktop.launcher_until(
-            lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
-        )
-        desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
-        desktop.launcher_until(left_unread)
-        said_since(desktop, since, f"Now: went to, typed nothing, still unread: {LEFT_ROW} there")
-        # A line he types in its own window reads it, the launcher open or not: its session
-        # says when he last wrote, two seconds on so it's after the cell was left whatever
-        # part of a second that was.
-        wrote = desktop.as_account("date -u -d '+2 seconds' +%FT%TZ").strip()
-        presents(desktop, "sprouted", "SPROUT", {"cwd": began, "spoken_at": wrote})
-        shell_keeps(desktop, "SPROUT", None)
-        said_since(desktop, since, f"Now: read by a line he typed in its own window: {LEFT_ROW}")
+        stay_reads_nothing(desktop, left, began, since)
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
@@ -1736,6 +1710,38 @@ def left_unread(shown: dict[str, Any]) -> bool:
     """Say whether the row selected says he was at its cell and that it's still unread."""
     side = str((shown["selected"] or {}).get("side", ""))
     return re.fullmatch(r"you were there \d\d:\d\d \u00b7 still unread", side) is not None
+
+
+def stay_reads_nothing(desktop: Desktop, left: str, began: str, since: str) -> None:
+    """Hold SPROUT's cell again as `left` had it, stay in its window, then type a line there."""
+    # Held again as it was, while its window has the keys: a stay there reads nothing,
+    # and the shell's file keeps when he was there.
+    desktop.as_account(
+        f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
+    )
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(f"jq -es {shlex.quote(LEFT_THERE)} {SHELL_KEEPS}"),
+        timeout=dt.timedelta(seconds=30),
+    )
+    desktop.machine.send_key("meta_l-n")
+    desktop.launcher_ready()
+    desktop.step_into("Might Interest You")
+    desktop.step_into("To Look At")
+    held = desktop.launcher_until(
+        lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
+    )
+    desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
+    desktop.launcher_until(left_unread)
+    shell_told(desktop, since, f"Now: went to, typed nothing, still unread: {LEFT_ROW} there")
+    # A line he types in its own window reads it, the launcher open or not: its session
+    # says when he last wrote, two seconds on so it's after the cell was left whatever
+    # part of a second that was.
+    wrote = desktop.as_account("date -u -d '+2 seconds' +%FT%TZ").strip()
+    presents(desktop, "sprouted", "SPROUT", {"cwd": began, "spoken_at": wrote})
+    shell_keeps(desktop, "SPROUT", None)
+    shell_told(desktop, since, f"Now: read by a line he typed in its own window: {LEFT_ROW}")
+
+
 STARTS_NOTICED = '.notices[]? | select(.app == "Agents" and .summary == "Start New Work")'
 UNANSWERED = (
     "the node didn't answer in time; it may still start it, so look in Agents before asking again"
