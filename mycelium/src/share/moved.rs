@@ -519,4 +519,25 @@ mod tests {
             "the ask forgot the folder told while it ran, so no later ask watches it"
         );
     }
+
+    // Linux watches each folder by itself, from a moment after it
+    // is made. A machine's first gift makes its folder of marks,
+    // and the mark laid in it before then told nothing: a look
+    // told only of the folder was told what moved, and trusted it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_machines_folder_of_gifts_made_makes_the_next_look_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (table, state) = watched(dir.path());
+        table.hear(&state.join(GIVEN).join("gull"));
+        let at = table.count();
+        assert_eq!(
+            table.since(at),
+            None,
+            "a mark laid in the folder before it was watched told nothing, and the \
+             look was told that nothing more moved"
+        );
+        let trusted = table.since(table.count()).is_some();
+        assert!(trusted, "the watch asked, what moved can be told again");
+    }
 }

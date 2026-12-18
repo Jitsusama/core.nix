@@ -1,8 +1,12 @@
 //! Who was given what is read from what is kept of the marks: a
 //! mark is opened again, and a folder of marks listed again, only
 //! where its stamp moved, or where it was read too soon after its
-//! last change to be sure of.
+//! last change to be sure of. And a link's look asks the disk of
+//! a mark at all only once the table of what moved under its
+//! state heard that mark's folder move.
 
+use super::super::rests::{WHOLE_EVERY, ahead_here, whole_here};
+use super::rests::{linked_to, rested};
 use super::*;
 use crate::store::folders::plain::{LISTED, OPENED};
 use crate::store::folders::rows::tests::{aged, asked, settled};
@@ -53,6 +57,41 @@ fn writers(skiff: &Machine) -> Vec<String> {
 /// The one quest, as the names of a machine's marks.
 fn the_one() -> BTreeSet<String> {
     BTreeSet::from([QUEST.to_owned()])
+}
+
+/// Skiff's end of its link with `tern`, a worker given the one
+/// quest to write, at rest under a table that is told by hand.
+fn rests_given(skiff: &Machine, tern: &Machine) -> Exchange {
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(skiff, tern).for_worker();
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    near
+}
+
+/// Takes tern's mark of the one quest away as a hand would, which
+/// tells no table, and says where it was.
+fn unmarked(skiff: &Machine) -> PathBuf {
+    let mark = marks_of(skiff, "tern").join(QUEST);
+    fs::remove_file(&mark).expect("the mark is taken away");
+    mark
+}
+
+/// Has `near` make the whole look a minute brings, and says what
+/// it said.
+fn whole_look(near: &mut Exchange) -> Vec<Say> {
+    let before = whole_here();
+    ahead_here(WHOLE_EVERY);
+    let said = near.look().expect("it looks");
+    assert_eq!(whole_here() - before, 1, "a minute on, the look is whole");
+    said
+}
+
+/// Whether the whole look a minute brings `near` says that the
+/// other end is served no quest.
+fn says_none_served(near: &mut Exchange) -> bool {
+    let none = |say: &Say| matches!(say, Say::Shares { quests, .. } if quests.is_empty());
+    whole_look(near).iter().any(none)
 }
 
 #[test]
@@ -266,4 +305,52 @@ fn a_machine_past_the_most_kept_empties_the_keeping_and_is_kept_itself() {
     assert_eq!(last.1, 0, "the one past the most is kept");
     let first = thrice(|| skiff.places.given_named("m0").ok(), &Some(the_one()));
     assert_eq!(first.1, 1, "one kept before it is listed once more");
+}
+
+// A whole look asked the disk of every mark, though the table of
+// what moved under its state had heard none move: of a node with
+// 37 links, half of what its whole looks cost. A mark is asked of
+// again once the table hears it move, and a hand that tells the
+// table nothing stands for a watch that has yet to tell.
+#[test]
+fn a_look_asks_the_disk_of_a_gift_again_only_once_its_table_heard_it_move() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    let mark = unmarked(&skiff);
+    assert!(
+        !skiff.places.given("tern", QUEST),
+        "whatever asks outside a look asks the disk"
+    );
+    assert!(
+        !says_none_served(&mut near),
+        "told of no mark that moved, a whole look asks the disk of none"
+    );
+    near.rest.moved.hear(&mark);
+    assert!(
+        says_none_served(&mut near),
+        "told that the mark moved, the next look finds it gone"
+    );
+}
+
+// Each quest a look serves was asked of the disk for a person's
+// stop of it, at each whole look of each link.
+#[test]
+fn a_look_asks_the_disk_of_a_persons_stop_again_only_once_its_table_heard_it_move() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    let mut near = linked_to(&skiff, &kestrel);
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    let mark = format!("{QUEST}.unshared");
+    let mark = skiff.places.state.join("shared").join(mark);
+    fs::write(&mark, "").expect("the stop is marked");
+    whole_look(&mut near);
+    assert!(
+        skiff.places.ledgers().shares(QUEST),
+        "told of no mark that moved, a whole look asks the disk of none"
+    );
+    near.rest.moved.hear(&mark);
+    whole_look(&mut near);
+    assert!(
+        !skiff.places.ledgers().shares(QUEST),
+        "told that the mark moved, the next look ends the share the stop left"
+    );
 }
