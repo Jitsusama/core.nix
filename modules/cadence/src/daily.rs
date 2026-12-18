@@ -159,6 +159,9 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     if !judged.thin.is_empty() {
         record["thin"] = serde_json::to_value(&judged.thin)?;
     }
+    if !judged.unheld.is_empty() {
+        record["unheld"] = serde_json::to_value(&judged.unheld)?;
+    }
     write_whole(
         &days.join(format!("{}.json", today.date)),
         &serde_json::to_string_pretty(&record)?,
