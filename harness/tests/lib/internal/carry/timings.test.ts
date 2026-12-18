@@ -21,6 +21,7 @@ import {
 	type Act,
 	appendTiming,
 	keepTiming,
+	loadedFirst,
 	type Reading,
 	stopwatch,
 	timedAct,
@@ -398,6 +399,41 @@ describe("timing an act of a carry", () => {
 		expect(() =>
 			appendTiming(ARRIVAL, { at: START, ms: 1, steps: [] }, env),
 		).not.toThrow();
+	});
+});
+
+describe("an act's time with its program's own start counted", () => {
+	/** An act begun at 1,000 that took 60 ms over two steps. */
+	const timed = {
+		at: 1_060,
+		ms: 60,
+		steps: [
+			{ step: "wait", ms: 1 },
+			{ step: "place", ms: 59 },
+		],
+	};
+
+	it("says first how long the program took to load, from its process's start to the act's", () => {
+		expect(loadedFirst(timed, 40).steps).toEqual([
+			{ step: "loaded", ms: 960 },
+			{ step: "wait", ms: 1 },
+			{ step: "place", ms: 59 },
+		]);
+	});
+
+	it("counts it in the whole, which stays the sum of its steps, finished when it was", () => {
+		expect(loadedFirst(timed, 40)).toMatchObject({ at: 1_060, ms: 1_020 });
+	});
+
+	it("keeps the step an act failed at", () => {
+		expect(loadedFirst({ ...timed, failed: "wait" }, 40).failed).toBe("wait");
+	});
+
+	it("says no time where the clocks put the process's start after the act's", () => {
+		expect(loadedFirst(timed, 1_500)).toMatchObject({
+			ms: 60,
+			steps: [{ step: "loaded", ms: 0 }, ...timed.steps],
+		});
 	});
 });
 

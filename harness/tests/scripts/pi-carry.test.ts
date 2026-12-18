@@ -197,7 +197,7 @@ describe("pi-carry", () => {
 			timed: {
 				arrive: {
 					ms: expect.any(Number),
-					steps: ["wait", "tree", "notes", "place"].map((step) => ({
+					steps: ["loaded", "wait", "tree", "notes", "place"].map((step) => ({
 						step,
 						ms: expect.any(Number),
 					})),
