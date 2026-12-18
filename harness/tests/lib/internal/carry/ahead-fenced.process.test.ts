@@ -8,9 +8,11 @@
  * follows runs outside that fence, and packs its last pass and
  * places it by what those runs wrote down.
  *
- * The cases run the packing, the laying and the placing, not the
- * whole of `pi-carry ahead`: what else that command reads and says
- * is its own tests' to hold.
+ * The cases run what `pi-carry ahead` answers an ask with, the
+ * trees' road it calls beside a pass as this machine has it, under
+ * a machine's name and limits of their own: how its words are read
+ * off a command line and which machine it runs on are its own
+ * tests' to hold.
  */
 
 import { cpSync, mkdirSync, readdirSync } from "node:fs";
@@ -35,18 +37,20 @@ const lib = (name: string) => JSON.stringify(join(CARRY, name));
 /**
  * A program that does one step of a scratch sent ahead in the
  * scratch it is named, and prints what the step answered, one JSON
- * line: `passes` packs a pass, `landed` keeps the first as landed,
- * `lays` lays the pass the ahead file names, `last` packs the
- * carry's last pass into the folder named after, and `places`
- * places what the done file named after says of it.
+ * line. Four are asks of `pi-carry ahead`, answered as the command
+ * answers them and printed as the line it says: `passes` packs a
+ * pass, `landed` keeps the first as landed, `lays` lays the pass
+ * the ahead file names and `drops` takes the landing away. Two are
+ * the carry's own: `last` packs its last pass into the folder named
+ * after, and `places` places what the done file named after says of
+ * it.
  */
 const STEPS = `
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { aheadFileOf, aheadNamedIn } from ${lib("scratch-ahead.ts")};
-import { layPass } from ${lib("scratch-ahead-laid.ts")};
-import { lastPass, passAhead, passLanded } from ${lib("scratch-ahead-packed.ts")};
+import { aheadAnswered } from ${lib("scratch-ahead-asked.ts")};
+import { lastPass } from ${lib("scratch-ahead-packed.ts")};
 import { lastNamedIn, placeAhead } from ${lib("scratch-ahead-placed.ts")};
+import { treesAheadRoad } from ${lib("trees-ahead-road.ts")};
 const [does, scratch, more] = process.argv.slice(2);
 const session = ${JSON.stringify(SESSION)};
 const quest = ${JSON.stringify(QUEST)};
@@ -55,14 +59,24 @@ const passing = { scratch, quest, session, machine: from, to: ${JSON.stringify(L
 const lands = { scratch, from, session };
 const disk = async () => ({ used: 1_000_000, free: 99_000_000 });
 const limits = { part: { bytes: 8192, entries: 16 }, disk };
+const asked = async (machine, values, marks = {}) => {
+	const at = {
+		workspaces: join(scratch, ".."),
+		machine,
+		now: Date.now(),
+		how: { limits, worth: () => true },
+		trees: treesAheadRoad(),
+	};
+	let line = {};
+	const say = (said) => { line = said; };
+	await aheadAnswered(["ahead", quest], { session, ...values }, marks, at, say);
+	return line;
+};
 const steps = {
-	passes: () => passAhead(passing, { limits, worth: () => true }),
-	landed: () => ({ kept: passLanded(passing, 1) }),
-	lays: () => {
-		const file = join(scratch, "handover", from, aheadFileOf(session));
-		const said = aheadNamedIn(JSON.parse(readFileSync(file, "utf8")), session);
-		return layPass({ ...lands, said, now: Date.now() });
-	},
+	passes: () => asked(from, { to: passing.to }),
+	landed: () => asked(from, { to: passing.to, landed: "1" }),
+	lays: () => asked(passing.to, { from }),
+	drops: () => asked(passing.to, { from }, { dropped: true }),
 	last: async () => ({ last: await lastPass(passing, more, 1, limits) }),
 	places: () => {
 		const { packed, archive } = JSON.parse(more);
@@ -147,8 +161,16 @@ describe.skipIf(!fenceLaid())(
 			const placed = landing.does(false, "places", JSON.stringify(placing));
 
 			expect(packed).toMatchObject({ pass: 1, after: 0 });
-			expect(laid).toMatchObject({ pass: 1, whole: true, files: 3 });
-			expect(landed).toEqual({ kept: true });
+			// The session holds no tree, and its trees' road says so in the
+			// fence too, where what it keeps of them can't be written.
+			expect(laid).toMatchObject({
+				kind: "ahead-laid",
+				pass: 1,
+				whole: true,
+				files: 3,
+				trees: { cut: 0, taken: 0 },
+			});
+			expect(landed).toEqual({ kind: "ahead", session: SESSION, landed: 1 });
 			expect(last?.placed, JSON.stringify(last)).toHaveLength(1);
 			expect(placed).toMatchObject({ laid: true, files: 3, stayed: [] });
 			expect(kept(landing.scratch)).toEqual({
@@ -177,6 +199,23 @@ describe.skipIf(!fenceLaid())(
 			// A pass that followed none would hold all three files.
 			expect(packed).toMatchObject({ pass: 2, after: 1 });
 			expect(laid).toMatchObject({ pass: 2, whole: true, files: 1 });
+		});
+
+		it("takes a landing away, the folder its passes were laid in and which pass stands", {
+			timeout: 120_000,
+		}, () => {
+			const { landing, passes } = ends();
+			passes();
+			landing.does(true, "lays");
+
+			const dropped = landing.does(true, "drops");
+			const again = landing.does(true, "drops");
+
+			expect(dropped).toMatchObject({ kind: "ahead-dropped", had: true });
+			expect(again).toMatchObject({ kind: "ahead-dropped", had: false });
+			expect(readdirSync(join(landing.scratch, "bulk", LEFT))).toEqual([]);
+			const records = readdirSync(join(landing.scratch, "arrivals"));
+			expect(records.filter((name) => name.startsWith(SESSION))).toEqual([]);
 		});
 	},
 );
