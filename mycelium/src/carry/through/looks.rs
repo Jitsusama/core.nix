@@ -51,6 +51,29 @@ pub(super) fn woke() -> Vec<Woke> {
     WOKE.take()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// What a test has land on this thread as its next look's wait
+    /// begins.
+    static LANDS: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
+}
+
+/// Has `lands` run on this thread as its next look's wait begins,
+/// once that look has laid what watch it could: so what it lands,
+/// lands between two looks, and no thread's turn decides which.
+#[cfg(test)]
+pub(super) fn as_the_next_look_waits(lands: impl FnOnce() + 'static) {
+    LANDS.set(Some(Box::new(lands)));
+}
+
+/// Runs what a test has land as this look's wait begins, once.
+#[cfg(test)]
+fn wait_begins() {
+    if let Some(lands) = LANDS.take() {
+        lands();
+    }
+}
+
 /// How long the next look of the wait in hand is slept for, and the
 /// watch that ends its sleep sooner.
 #[derive(Debug)]
@@ -89,6 +112,8 @@ impl Looks {
         if self.watch.is_none() && self.lay() {
             return ended(Woke::Laid, Duration::ZERO);
         }
+        #[cfg(test)]
+        wait_begins();
         let most = self.next;
         self.next = (most * 2).min(super::LOOK_EVERY);
         let began = Instant::now();
