@@ -248,7 +248,7 @@ describe("the store a room's tree is made from", () => {
 		["https://github.com/quay/wharf", "https://github.com/quay/other"],
 		["https://github.com/quay/wharf", "https://example.com/quay/wharf"],
 		["https://github.com/quay/wharf", "https://github.com/quay/wharf.git.git"],
-		["/srv/git/world", "/srv/git/world.git"],
+		["/srv/git/wharf", "/srv/git/wharf.git"],
 	])(
 		"is not the tree's where it names %s and the tree names %s",
 		async (stores, trees) => {

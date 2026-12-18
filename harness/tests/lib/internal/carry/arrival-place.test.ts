@@ -1,8 +1,9 @@
 /**
  * Where an arriving carry may put a tree, over real folders and links:
- * directly within the broker's trees, or under home's src and world
- * where no dot hides a part and no checkout lies above, and nowhere
- * else, however a link leads.
+ * directly within the broker's trees, or under home's src and the
+ * folder a place's trees are reached through, where no dot hides a
+ * part and no checkout lies above, and nowhere else, however a link
+ * leads.
  */
 
 import {
@@ -86,14 +87,14 @@ describe("where an arriving carry may put a tree", () => {
 		);
 	});
 
-	it("takes a folder under src or world, made or not, below folders not yet made", () => {
+	it("takes a folder under src or the folder trees are reached through, made or not, below folders not yet made", () => {
 		expect(
 			placeRefused(join(home, "src", "app"), home, trees),
 			"src",
 		).toBeUndefined();
 		expect(
-			placeRefused(join(home, "world", "trees", "root", "src"), home, trees),
-			"world, below folders not yet made",
+			placeRefused(join(home, "wharf", "trees", "root", "src"), home, trees),
+			"the folder trees are reached through, below folders not yet made",
 		).toBeUndefined();
 		mkdirSync(join(home, "src", "here"));
 		expect(
@@ -113,7 +114,7 @@ describe("where an arriving carry may put a tree", () => {
 			join(root, "elsewhere", "app"),
 		]) {
 			expect(placeRefused(place, home, trees), place).toMatch(
-				/outside the work broker's trees at .* and the folders checkouts go in, ~\/src and ~\/world/,
+				/outside the work broker's trees at .* and the folders checkouts go in, ~\/src and ~\/wharf/,
 			);
 		}
 	});
@@ -181,10 +182,10 @@ describe("where a tree may be put with a room's checkout roots, which are none",
 		expect(onRoom(join(trees, "cut"))).toBeUndefined();
 	});
 
-	it("refuses a folder under src or world, real folders though they are, naming no folder checkouts go in", () => {
+	it("refuses a folder under src or the folder trees are reached through, real folders though they are, naming no folder checkouts go in", () => {
 		for (const place of [
 			join(home, "src", "app"),
-			join(home, "world", "trees", "root"),
+			join(home, "wharf", "trees", "root"),
 		]) {
 			const why = onRoom(place);
 
@@ -210,14 +211,14 @@ describe("where a tree may be put with a room's checkout roots, which are none",
 describe("where a room takes a tree in the trees folder its sessions share", () => {
 	let shared: string;
 	/** A place as a done file names it, through home's link to the trees. */
-	const linked = (...parts: string[]) => join(home, "world", "trees", ...parts);
+	const linked = (...parts: string[]) => join(home, "wharf", "trees", ...parts);
 	const onRoom = (path: string) =>
 		placeRefused(path, home, trees, ROOM_CHECKOUT_ROOTS, shared);
 
 	beforeEach(() => {
 		shared = join(root, "room", "trees");
 		mkdirSync(shared, { recursive: true });
-		mkdirSync(join(home, "world"));
+		mkdirSync(join(home, "wharf"));
 		symlinkSync(shared, linked());
 	});
 
@@ -311,7 +312,7 @@ describe("where a room takes a tree in the trees folder its sessions share", () 
 			`Its done file places it at ${outside}, outside the work broker's trees at ${trees} and a tree or its src in the room's shared trees at ${shared}, so it isn't put there.`,
 		);
 		expect(placeRefused(outside, home, trees, undefined, shared)).toBe(
-			`Its done file places it at ${outside}, outside the work broker's trees at ${trees}, a tree or its src in the room's shared trees at ${shared} and the folders checkouts go in, ~/src and ~/world, so it isn't put there.`,
+			`Its done file places it at ${outside}, outside the work broker's trees at ${trees}, a tree or its src in the room's shared trees at ${shared} and the folders checkouts go in, ~/src and ~/wharf, so it isn't put there.`,
 		);
 	});
 
@@ -362,23 +363,23 @@ describe("where a room takes a tree in the trees folder its sessions share", () 
 
 describe("a place a room's shared trees take by its name alone", () => {
 	it.each([
-		["~/world/trees/app", "a tree"],
-		["~/world/trees/app/src", "a folder's src"],
+		["~/wharf/trees/app", "a tree"],
+		["~/wharf/trees/app/src", "a folder's src"],
 	])("takes %s, %s", (named) => {
 		expect(roomSharesPlace(named), named).toBe(true);
 	});
 
 	// A tree outside home is named as it stands, and a room's home
-	// reaches its shared trees only through its own world/trees.
+	// reaches its shared trees only through its own wharf/trees.
 	it.each([
 		["/wharf/trees/app", "a place outside home, named as it stands"],
-		["world/trees/app", "a place under no home"],
-		["~/world/trees/", "the trees folder, written with a slash after it"],
-		["~/world/trees//src", "a src under no name"],
-		["~/world/trees/.app", "a name a dot hides"],
-		["~/world/trees/app/lib", "a folder that is no src"],
-		["~/world/trees/app/src/lib", "a place within a src"],
-		["~/world/app", "a place beside the trees"],
+		["wharf/trees/app", "a place under no home"],
+		["~/wharf/trees/", "the trees folder, written with a slash after it"],
+		["~/wharf/trees//src", "a src under no name"],
+		["~/wharf/trees/.app", "a name a dot hides"],
+		["~/wharf/trees/app/lib", "a folder that is no src"],
+		["~/wharf/trees/app/src/lib", "a place within a src"],
+		["~/wharf/app", "a place beside the trees"],
 	])("doesn't take %s, %s", (named) => {
 		expect(roomSharesPlace(named), named).toBe(false);
 	});

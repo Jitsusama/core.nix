@@ -524,7 +524,7 @@ describe("telling a returning session of a tree another arrival's took the place
 		tellEarlier(root, SESSION, [
 			{
 				kind: "tree",
-				path: "/home/w/world/trees/app/src",
+				path: "/home/w/wharf/trees/app/src",
 				did: "fetched",
 				earlier: "/kept/app+src.earlier-1",
 			},
@@ -535,7 +535,7 @@ describe("telling a returning session of a tree another arrival's took the place
 			"1",
 		).steers;
 		expect(steer?.text).toContain(
-			'the one that stood at "/home/w/world/trees/app/src" is kept at "/kept/app+src.earlier-1", with the carried one in its place.',
+			'the one that stood at "/home/w/wharf/trees/app/src" is kept at "/kept/app+src.earlier-1", with the carried one in its place.',
 		);
 	});
 });

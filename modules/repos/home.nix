@@ -151,7 +151,7 @@ in
       mycelium as it does the declared login's, as GitHub matches them,
       case aside. With `receptorSaysAsked` on, a change asking one of
       them and not the login is said to be asked through it, and
-      mycelium feeds it to a cell whose quest claims it but to no desk;
+      mycelium feeds it to a cell whose hypha claims it but to no desk;
       with it off, a desk is fed it as one asking the login. None by
       default, and the receptor then counts only reviews asked of the
       login. Where GitHub won't name a team to

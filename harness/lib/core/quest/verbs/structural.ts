@@ -7,6 +7,8 @@
 
 import {
 	discoverQuests,
+	type QuestEntry,
+	type QuestIndex,
 	siblingRanks,
 } from "../../../internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../internal/quest/documents/append-journey.ts";
@@ -15,6 +17,7 @@ import { nextRank } from "../../../internal/quest/fields/ranking.ts";
 import {
 	planReparent,
 	planStatusChange,
+	type ReparentChange,
 } from "../../../internal/quest/fields/structural.ts";
 import {
 	changedSince,
@@ -66,6 +69,90 @@ function nothingToChange(
 	return ok(message, { changes: [], dryRun: Boolean(params.dryRun) });
 }
 
+/** The next free rank in the group a moved quest joins. */
+type RankIn = (parent: string | null, priority: string) => number;
+
+/**
+ * The next free rank in each (parent, priority) group quests are moved
+ * into. It tracks the ranks claimed as it is asked, so several quests
+ * moved into the same group get distinct ranks rather than all landing
+ * on the same next free one.
+ */
+function freeRanks(index: QuestIndex): RankIn {
+	const takenByGroup = new Map<string, Set<number>>();
+	return (parent, priority) => {
+		const key = `${parent ?? ""}|${priority}`;
+		let taken = takenByGroup.get(key);
+		if (!taken) {
+			taken = new Set(siblingRanks(index, parent, priority));
+			takenByGroup.set(key, taken);
+		}
+		const rank = nextRank([...taken]);
+		taken.add(rank);
+		return rank;
+	};
+}
+
+/**
+ * Write one planned move: the quest's parent, then its rank. A moved
+ * quest leaves its old sibling set and joins a new one, so its old rank
+ * can collide there: it is placed at the next free rank in the group it
+ * joins. Answers each change as it was written, for its caller's
+ * journal, so undo restores both, and why it stopped where a write
+ * failed.
+ */
+function writeMove(
+	entry: QuestEntry,
+	change: ReparentChange,
+	rankIn: RankIn,
+): { written: JournalChange[]; failed?: string } {
+	const written: JournalChange[] = [];
+	const result = setQuestParent(entry.dir, change.newParent);
+	if (!result.ok) return { written, failed: result.guidance };
+	written.push({
+		id: change.id,
+		field: "parent",
+		old: change.oldParent,
+		new: change.newParent,
+	});
+	const { priority, rank: oldRank } = entry.doc.frontMatter;
+	const newRank = rankIn(change.newParent, priority);
+	if (newRank === oldRank) return { written };
+	const ranked = setQuestRankByDir(entry.dir, newRank);
+	if (!ranked.ok) return { written, failed: ranked.guidance };
+	written.push({
+		id: change.id,
+		field: "rank",
+		old: String(oldRank),
+		new: String(newRank),
+	});
+	return { written };
+}
+
+/**
+ * Move the quest `id` under `newParent` by the reparent verb's own
+ * plan and writes, journalling nothing: its caller records what was
+ * written with the rest of its act, so one undo takes the whole back.
+ * A move whose new parent the plan refuses writes nothing and answers
+ * why in `refused`; one already made writes nothing either. A quest
+ * this machine's files don't hold is a move that `failed`.
+ */
+export function movedUnder(
+	state: QuestState,
+	id: string,
+	newParent: string,
+): { written: JournalChange[]; refused?: string; failed?: string } {
+	const { index } = discoverQuests(state.questsRoot);
+	const entry = index.quests.get(id);
+	if (!entry) return { written: [], failed: `Hypha ${id} not found.` };
+	const plan = planReparent(index, [id], newParent);
+	if (plan.errors.length > 0) {
+		return { written: [], refused: plan.errors.join(" ") };
+	}
+	const [change] = plan.changes;
+	return change ? writeMove(entry, change, freeRanks(index)) : { written: [] };
+}
+
 /**
  * Reparent one or more quests under a new parent (or to top
  * level with `parent: null`). The whole batch is atomic: if any
@@ -115,62 +202,26 @@ export function reparent(
 	// Journal incrementally: record each write the moment it lands so
 	// a mid-batch failure leaves the journal reflecting exactly what
 	// is on disk, and undo can reverse the partial application.
-	//
-	// A moved quest leaves its old sibling set and joins a new one, so
-	// its old rank can collide there. Place it at the next free rank in
-	// the destination (parent, priority) group and journal the rank
-	// change too, so undo restores both. `taken` tracks ranks claimed
-	// this batch so several quests moved into the same group get
-	// distinct ranks rather than all landing on the same next free one.
 	const applied: JournalChange[] = [];
-	const takenByGroup = new Map<string, Set<number>>();
-	const placeRank = (parent: string | null, priority: string): number => {
-		const key = `${parent ?? ""}|${priority}`;
-		let taken = takenByGroup.get(key);
-		if (!taken) {
-			taken = new Set(siblingRanks(index, parent, priority));
-			takenByGroup.set(key, taken);
-		}
-		const rank = nextRank([...taken]);
-		taken.add(rank);
-		return rank;
-	};
+	const rankIn = freeRanks(index);
 	for (const change of plan.changes) {
 		const entry = index.quests.get(change.id);
 		if (!entry) continue;
-		const result = setQuestParent(entry.dir, change.newParent);
-		if (!result.ok) {
-			if (applied.length > 0) {
-				recordStructuralOp(state.questsRoot, "reparent", applied);
-			}
-			return refuse(
-				`${result.guidance} Applied ${applied.length} of ${plan.changes.length} before the failure; recorded for undo.`,
-			);
+		const move = writeMove(entry, change, rankIn);
+		applied.push(...move.written);
+		if (move.failed === undefined) continue;
+		if (applied.length > 0) {
+			recordStructuralOp(state.questsRoot, "reparent", applied);
 		}
-		applied.push({
-			id: change.id,
-			field: "parent",
-			old: change.oldParent,
-			new: change.newParent,
-		});
-		const priority = entry.doc.frontMatter.priority;
-		const oldRank = entry.doc.frontMatter.rank;
-		const newRank = placeRank(change.newParent, priority);
-		if (newRank !== oldRank) {
-			const rankResult = setQuestRankByDir(entry.dir, newRank);
-			if (!rankResult.ok) {
-				recordStructuralOp(state.questsRoot, "reparent", applied);
-				return refuse(
-					`${rankResult.guidance} Applied ${count(applied.length, "change")} before the failure; recorded for undo.`,
-				);
-			}
-			applied.push({
-				id: change.id,
-				field: "rank",
-				old: String(oldRank),
-				new: String(newRank),
-			});
-		}
+		// A move that wrote nothing failed at its parent, and is counted
+		// against the batch; one that wrote its parent failed at its rank.
+		const reached =
+			move.written.length === 0
+				? `${applied.length} of ${plan.changes.length}`
+				: count(applied.length, "change");
+		return refuse(
+			`${move.failed} Applied ${reached} before the failure; recorded for undo.`,
+		);
 	}
 	recordStructuralOp(state.questsRoot, "reparent", applied);
 	return ok(`Rebranched ${count(plan.changes.length, "hypha", "hyphae")}.`, {

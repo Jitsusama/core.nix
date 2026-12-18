@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { repositoryHomesHere } from "../../../extensions/work-integration/repository-homes.ts";
+import { roomTreesLink } from "../../../lib/internal/carry/arrival-place.ts";
 import type { RoomLayout } from "../../../lib/internal/room/layout.ts";
 
 let scratch = "";
@@ -25,9 +26,11 @@ afterEach(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("the homes of repositories a machine's settings name", () => {
 	it("are the home folder's own on a machine that is no cloud machine", () => {
+		const [through = ""] = roomTreesLink() ?? [];
+
 		expect(repositoryHomesHere(home, atoll)).toEqual([
 			{ top: join(home, "src"), depth: 4 },
-			{ top: join(home, "world"), depth: 1 },
+			{ top: join(home, through), depth: 1 },
 		]);
 	});
 

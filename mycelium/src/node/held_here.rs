@@ -1,9 +1,11 @@
 //! A presence read as a session held on this machine: which hold of
 //! the machine's holds its session, joins it or tends it, and what
 //! that hold says of the window it is in and the terminals joined to
-//! it; and, on a list of the sessions, what that hold's scope uses.
+//! it; and, on a list of the sessions, what that hold's scope uses
+//! and the bytes its session's log holds.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use super::Shared;
 use super::asker::Processes;
@@ -15,18 +17,37 @@ impl<S: Store> Shared<S> {
     /// Every session the node holds, as a list of them is answered:
     /// a copy of each, and on each of this machine's that a hold of
     /// its own keeps, what that hold's scope uses as the kernel
-    /// counts it ([`hold::uses::lay`]). It is read once the node's
-    /// lock is let go and laid on the copies alone, so no session
-    /// held, and nothing a watch or a link is told, ever bears it.
-    /// A machine that tells no control group of a process, as a Mac,
-    /// lays none.
+    /// counts it ([`hold::uses::lay`]), with the bytes of its
+    /// session's log. It is read
+    /// once the node's lock is let go and laid on the copies alone,
+    /// so no session held, and nothing a watch or a link is told,
+    /// ever bears it. A machine that tells no control group of a
+    /// process, as a Mac, lays none.
     pub(super) fn sessions_listed(&self) -> Vec<Session> {
         let mut sessions = self.lock().state.sessions();
         if let Processes::Folder(procs) = self.processes.kernel() {
-            let held = hold::kept::held(&self.held);
-            hold::uses::lay(&mut sessions, &self.machine, &self.held, &held, procs);
+            self.uses_laid(&mut sessions, procs);
         }
         sessions
+    }
+
+    /// Lays on each of `sessions` what its hold uses, as the kernel
+    /// says it under `procs` ([`hold::uses::lay`]), its log sought
+    /// where pi keeps this machine's sessions' logs: in the home of
+    /// the account its launchers run them as, where that is another
+    /// than the node's own, as pi keeps them where nothing tells it
+    /// otherwise; and else where the node's own account has them.
+    fn uses_laid(&self, sessions: &mut [Session], procs: &Path) {
+        let held = hold::kept::held(&self.held);
+        let theirs = self.launches_home.as_deref();
+        let logs = theirs.map(|home| home.join(".pi").join("agent").join("sessions"));
+        let own = std::env::home_dir();
+        let logged = hold::uses::Logged {
+            logs: logs.as_deref().unwrap_or(&self.logs),
+            home: theirs.or(own.as_deref()),
+        };
+        let holds = (self.held.as_path(), held.as_slice());
+        hold::uses::lay(sessions, &self.machine, holds, procs, logged);
     }
 
     /// What each session `named` uses, by its id, as a list of the
@@ -39,8 +60,7 @@ impl<S: Store> Shared<S> {
         let mut sessions = self.lock().state.sessions();
         sessions.retain(|session| named.contains(&session.id));
         if let Processes::Folder(procs) = self.processes.kernel() {
-            let held = hold::kept::held(&self.held);
-            hold::uses::lay(&mut sessions, &self.machine, &self.held, &held, procs);
+            self.uses_laid(&mut sessions, procs);
         }
         let used = |session: Session| Some((session.id, *session.uses?));
         sessions.into_iter().filter_map(used).collect()
