@@ -54,8 +54,8 @@
   config,
   lib,
   pkgs,
-  # The units that make a reader's rounds for the nodes of the realms it
-  # is given (rounds.nix).
+  # What makes the units of a reader's rounds, one node's for each
+  # realm named to it (rounds.nix).
   roundsIn,
 }:
 let
