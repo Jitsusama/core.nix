@@ -246,9 +246,10 @@ filled them was runs that told nobody anything new.
   that wasn't sent isn't told that `--here` runs it. A pass kept for the
   commit is still said again, so one earned where the run was taken and
   laid on the machine is read there. Whether a machine holds sessions
-  changes while it's up, so the file may name a mark (`unless`), a path
-  whose being there says the machine holds none now: while it stands the
-  machine's runs are its own again, four at once. `there --takes` says
+  changes while it's up, so the file may name marks (`unless`), each a
+  path whose being there says the machine holds none now, as one kept for
+  runs alone and one lent to build each have their own: while any stands
+  the machine's runs are its own again, four at once. `there --takes` says
   `holds-sessions`, last, while the machine holds them. What it asks of
   `there --run`, and of `nix-offload there` to build, still runs on it.
 - A gate is a command of its own. The harness's queue lets a run straight

@@ -1,6 +1,6 @@
 //! A machine that builds for itself and holds sessions
 //! (`src/changed/sessions.rs`): no changed-checks run is evaluated on
-//! it, whatever the run asks, until the mark its file names is there.
+//! it, whatever the run asks, until a mark its file names is there.
 //!
 //! On 18 December two sessions' runs evaluated at once on a machine
 //! holding 74 sessions, each saying only that the machine builds for
@@ -28,7 +28,8 @@ fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes
     let (held, config) = four_held_here(&changed);
     drop(held);
     let mark = changed.folder.path().join("holds-none");
-    let file = serde_json::json!({ "unless": mark, "says": SAYS });
+    let other = changed.folder.path().join("lent-to-build");
+    let file = serde_json::json!({ "unless": [other, mark], "says": SAYS });
     fs::write(config.join("holds-sessions"), file.to_string()).unwrap();
     let given = changed.bin.join("here-was-given");
 

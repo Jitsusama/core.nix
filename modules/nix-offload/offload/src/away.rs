@@ -64,6 +64,16 @@ impl Named {
             .filter(|word| !word.is_empty())
     }
 
+    /// Each word it names as `name`, where it names a list of them
+    /// there, or the one where it names one.
+    pub fn each(&self, name: &str) -> Vec<&str> {
+        let listed = self.0.get(name).and_then(Value::as_array);
+        listed.map_or_else(
+            || self.word(name).into_iter().collect(),
+            |listed| listed.iter().filter_map(Value::as_str).collect(),
+        )
+    }
+
     /// The machine's words it names as `name`, which are said to a
     /// person, so they're cut to a line of what prints.
     pub fn words(&self, name: &str) -> Option<String> {

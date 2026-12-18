@@ -644,15 +644,15 @@ in
         lib.types.submodule {
           options = {
             unless = lib.mkOption {
-              type = lib.types.nullOr lib.types.path;
-              default = null;
-              example = "/run/kept-for-runs";
+              type = lib.types.listOf lib.types.path;
+              default = [ ];
+              example = [ "/run/kept-for-runs" ];
               description = ''
-                A mark, the path of a file whose being there says the machine
-                holds no session now, as whatever fills a machine with sessions
-                or keeps it for runs alone lays one: while it's there the
-                machine's runs are its own again. Null for a machine that always
-                holds sessions.
+                Marks, each the path of a file whose being there says the
+                machine holds no session now, as whatever fills a machine with
+                sessions or keeps it for runs alone lays one: while any is there
+                the machine's runs are its own again. None for a machine that
+                always holds sessions.
               '';
             };
             says = lib.mkOption {
@@ -676,7 +676,8 @@ in
         one in the cloud does though nobody sits at it: where it builds for
         itself (`buildsItself`), `nix-offload there --changed` then evaluates
         nothing there, whatever the run asks, and ends as a run nothing took,
-        saying that the machine holds sessions and what `says`; and
+        saying that the machine holds sessions and what `says`, until a
+        mark `unless` names is there; and
         `changed-checks --here` evaluates nothing there either. A pass kept
         for the commit is still said again. Null leaves the machine one whose
         changed-checks runs evaluate beside whatever it holds, four at once:
@@ -754,7 +755,7 @@ in
           inherit (cfg.holdsSessions) unless says;
         in
         builtins.toJSON {
-          unless = if unless == null then null else toString unless;
+          unless = map toString unless;
           inherit says;
         };
     })

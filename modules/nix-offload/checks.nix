@@ -107,7 +107,7 @@ onLinux {
       );
 
   # A machine declared to hold sessions has the file nix-offload reads for
-  # it, naming the mark that says it holds none now and what a run turned
+  # it, naming the marks that say it holds none now and what a run turned
   # away is told, by the names offload/src/changed/sessions.rs reads, and
   # one that declares nothing has none: with a name moved on either side,
   # a run would be evaluated beside the sessions again and say nothing.
@@ -124,14 +124,17 @@ onLinux {
           }
         ])).xdg.configFile."nix-offload/holds-sessions".text or null;
       named = {
-        unless = "/run/kept-for-runs";
+        unless = [
+          "/run/kept-for-runs"
+          "/run/lent-for-builds"
+        ];
         says = "ask the machines kept for runs";
       };
     in
     holds "nix-offload-holds-sessions-is-declared"
       (
         "a machine declared to hold sessions has no file saying so, or the file doesn't name "
-        + "its mark and its words as `unless` and `says`, or a machine that declares nothing "
+        + "its marks and its words as `unless` and `says`, or a machine that declares nothing "
         + "has the file."
       )
       (
@@ -140,7 +143,7 @@ onLinux {
           builtins.fromJSON (said {
             holdsSessions = { };
           }) == {
-            unless = null;
+            unless = [ ];
             says = "";
           }
         && builtins.fromJSON (said { holdsSessions = named; }) == named
