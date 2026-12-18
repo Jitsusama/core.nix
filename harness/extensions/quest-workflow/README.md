@@ -1207,13 +1207,20 @@ while it waits its turn leaves without running.
   `/guards quest-untracked-tree block` restores the refusal
   with `tree-adopt` guidance. See
   [guard-policy-workflow](../guard-policy-workflow/README.md).
-- The hypha's one line above the editor: its kind and status
+- The hypha's line above the editor: its kind and status
   glyphs, its title, what its cell is for where the hypha states
   a mission, the focused document's stage, the step count and the
   next item, with the hypha id right-aligned and dimmed. Short of
   room, the next item goes first, then the document, then the
-  purpose is cut at a whole word and goes, then the title
-  shortens; the glyphs, the step count and the id always stay.
+  purpose is cut at a whole word. Where too little of it would
+  be left, the purpose takes a row of its own under the line,
+  starting under the title and cut at a whole word, and the line
+  reads as a hypha's with no mission does, its title shortening
+  last; the glyphs, the step count and the id always stay. The
+  row is there because his windows of the three days to
+  18 December were 156, 136 and 73 columns wide and at 73 the
+  line held no stated purpose; a window too narrow for a row to
+  hold two dozen columns of it draws none.
   The purpose is read from the hypha's README
   (`wiring/purpose-shown.ts`), so no session writes it: on
   18 December Joel asked a cell at its window what it was for,
