@@ -625,7 +625,13 @@ in order and says each step:
    session up. One seen so on any look has run there, whatever a later
    look reads of it, and so has one parked there under the hold its
    start made, since only a pi that took the session up parks it; a
-   park under another hold is left from before. The step fails naming
+   park under another hold is left from before. Each is said in a
+   line of its own on the look that first reads it so, in the order
+   they were started: `ADDRESS read running on TO, by a presence its
+   program there says it wrote at TIME`, or `read parked`, and one
+   first read parked is said once more where a later look of the
+   same wait reads it running. The line bears `sighting` besides, as
+   below. The step fails naming
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
@@ -670,7 +676,19 @@ Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
 failed because its wait for the machine it goes to ran out says where
 that arose on that line besides, `"where": "there"` or `"where":
-"here"`, the word the node keeps of such a failure, as below. The
+"here"`, the word the node keeps of such a failure, as below. A line
+of `answer` that says a session was first seen where it went bears
+`"sighting": {"session", "as", "presence_at"}` besides: the session's
+id, `"parked"` or `"running"` as its record there read, and the time
+the presence listed for it there says it was written at, the string
+that presence holds under `at`, unchanged. That time is the word of
+the session's program on the machine it landed on, by that machine's
+clock, and is one write of that presence apart from the moment the
+session came to read so; the carry's own clock and the landing node's
+say nothing in it. `presence_at` is left out where the presence says
+no `at` or one that reads as no RFC 3339 time. No other line bears
+`sighting`, and a reader that knows nothing of it reads the line as
+any other of a step that goes on. The
 last line is
 `{"step": "carried", "state": "done", "machine", "sessions"}`, each
 session `{"address", "held", "attach"}`, with `skipped`, the addresses

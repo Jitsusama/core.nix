@@ -1,5 +1,7 @@
 //! Where a carry says its lines, one for each step as it stands, and
-//! how long each step took by the time it says so.
+//! how long each step took by the time it says so; and what a line
+//! bears beside its words where it says a session was first seen on
+//! the machine it went to.
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -24,6 +26,49 @@ pub struct Line {
     /// ([`Arose`]); left out of every other line.
     #[serde(rename = "where", skip_serializing_if = "Option::is_none")]
     pub arose: Option<Arose>,
+    /// The session this line says was first seen where it went, and
+    /// how it read ([`Sighting`]); left out of every other line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sighting: Option<Sighting>,
+}
+
+/// A session a carry started, as the carry's wait to see it run first
+/// read it on the machine it went to: what a program reads a move's
+/// end from, where the line's words are for a person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Sighting {
+    /// The session's id, as its done file names it.
+    pub session: String,
+    /// How its record there read.
+    #[serde(rename = "as")]
+    pub seen: Seen,
+    /// The time the presence listed for it there says it was written
+    /// at, as that presence says it: the word of the session's program
+    /// on that machine's clock, never the carry's own nor that
+    /// machine's node's. Left out where the presence says none that
+    /// reads as a time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presence_at: Option<String>,
+}
+
+/// How a session read where it was first seen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Seen {
+    /// Parked, under the hold its start made.
+    Parked,
+    /// Running: busy or idle.
+    Running,
+}
+
+impl Seen {
+    /// The word a line says it by.
+    pub(super) const fn word(self) -> &'static str {
+        match self {
+            Self::Parked => "parked",
+            Self::Running => "running",
+        }
+    }
 }
 
 /// Where a carry says its lines, timing each step from the first line
@@ -74,6 +119,25 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
         said: String,
         arose: Option<Arose>,
     ) {
+        self.line_bearing(step, state, said, arose, None);
+    }
+
+    /// Says, as the answer step goes on, that a session was first seen
+    /// where it went, in a line that bears the `sighting` beside
+    /// what is `said` of it.
+    pub(super) fn sighted(&mut self, said: String, sighting: Sighting) {
+        self.line_bearing(Step::Answer, Stood::Doing, said, None, Some(sighting));
+    }
+
+    /// As [`Self::line_arisen`], with the `sighting` the line bears.
+    fn line_bearing(
+        &mut self,
+        step: Step,
+        state: Stood,
+        said: String,
+        arose: Option<Arose>,
+        sighting: Option<Sighting>,
+    ) {
         let now = (self.clock)();
         let opened = self.open.iter().position(|(open, _)| *open == step);
         let ms = match (state, opened) {
@@ -98,7 +162,8 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
             state,
             said,
             ms,
-            arose
+            arose,
+            sighting
         }));
     }
 
