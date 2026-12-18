@@ -164,6 +164,7 @@ pub mod landed;
 pub mod last_spoke;
 pub mod lens;
 pub mod machine_page;
+pub mod machine_uses;
 pub mod machines_place;
 pub mod makings;
 pub mod measured;
