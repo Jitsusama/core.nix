@@ -13789,8 +13789,10 @@ stranger's run goes through, in that run's fence, and it runs
 behind the run's end, which no asker waits on. A scratch that
 stands after that is said once
 in the node's log, `a stranger's run has ended, but its scratch at
-PATH couldn't be taken away:` and why, and that node doesn't try
-it again; a node that starts there tries it once. Known wrong: two
+PATH couldn't be taken away:` and why. Each stranger's run that
+begins there, and a node that starts there, tries it again and
+says nothing more of it. One scratch is cleared at a time, the
+rest waiting their turn. Known wrong: two
 nodes that keep one scratch folder each read the other's
 strangers' scratches as left by a node that stopped. A machine
 that keeps no

@@ -14,7 +14,7 @@ fn elsewhere(dir: &Path) -> PathBuf {
 
 /// Has skiff's strict fence declare, for a stranger's run, words
 /// whose stand-in runs `first` ahead of all else it does.
-fn declares_strangers_first(link: &Shared<Memory>, first: &str) {
+pub(super) fn declares_strangers_first(link: &Shared<Memory>, first: &str) {
     let mut words = strict_runs(link);
     words[2].insert_str(0, &format!("export STRANGER=told; {first}; "));
     declares_strangers(link, &json!(words));
@@ -22,7 +22,7 @@ fn declares_strangers_first(link: &Shared<Memory>, first: &str) {
 
 /// Asks skiff a stranger's run, which looks at what a stopped node
 /// left as it begins, and hears it end well.
-async fn a_strangers_run_begins(link: &Shared<Memory>) {
+pub(super) async fn a_strangers_run_begins(link: &Shared<Memory>) {
     let (_, said) = (link.run(strangers(&asked_from("gull", "true"))).await).expect("it is taken");
     assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
 }
@@ -59,6 +59,22 @@ async fn what_clears_a_scratch_deletes_nothing_where_it_begins_anywhere_else() {
         said.iter().any(|line| line.contains("ended 64")),
         "and its scratch is said to stand, with how what clears it ended: {said:?}"
     );
+}
+
+// Told no scratch at all, and begun where `pwd -P` says nothing,
+// as in a folder taken away, the two read alike and the words
+// went on to the delete. Told none, they end 64.
+#[test]
+fn what_clears_a_scratch_ends_64_where_it_is_told_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gone = "mkdir gone && cd gone && rmdir ../gone && exec sh -c \"$0\" clears ''";
+    let ended = std::process::Command::new("sh")
+        .args(["-c", gone, stranger::CLEARS[2]])
+        .current_dir(dir.path())
+        .output()
+        .expect("a shell runs");
+    let said = String::from_utf8_lossy(&ended.stderr);
+    assert_eq!(ended.status.code(), Some(64), "told no scratch: {said}");
 }
 
 // The road it was found by: a scratch taken away by another hand

@@ -18,6 +18,7 @@ use crate::node::laid_run::named;
 use crate::run::stranger;
 
 mod elsewhere;
+mod in_turn;
 
 /// What a run says of its fence and of what its launcher was told.
 const SAYS: &str = "echo ${FENCED:-unfenced} ${STRANGER:-untold}";
@@ -646,9 +647,11 @@ async fn what_a_stopped_node_left_that_its_own_hand_is_refused_goes_by_those_wor
 // Each stranger's run that began said again, of every scratch that
 // stood, that it couldn't be taken away: 1,692 lines for 28 of them
 // on one machine. One that stands after what clears it ended is
-// said once and tried by no later run.
+// said once, and tried again as each later stranger's run begins:
+// tried by none, a removal that failed once for any passing reason
+// left a whole build standing until its node started again.
 #[tokio::test]
-async fn a_scratch_that_cant_be_taken_away_is_said_once_and_tried_by_no_later_run() {
+async fn a_scratch_that_cant_be_taken_away_is_said_once_and_tried_again_by_each_later_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_that_dialled(dir.path());
     let went = declares_strangers_kept(&link, dir.path());
@@ -659,21 +662,24 @@ async fn a_scratch_that_cant_be_taken_away_is_said_once_and_tried_by_no_later_ru
         left.display()
     );
     let said_of_it = || crate::lines::said_holding(&stands).len();
+    let cleared = || {
+        let went = fs::read_to_string(&went).unwrap_or_default();
+        let cleared = went.lines().filter(|began| began.ends_with("/stranger.7"));
+        cleared.count()
+    };
     let mut each = Vec::new();
-    for _ in 0..2 {
+    for nth in 1..=2 {
         let asked = strangers(&asked_from("gull", "true"));
         let (_, said) = (link.run(asked).await).expect("it is taken");
         assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
-        let said = comes(|| said_of_it() > 0).await;
-        let went = fs::read_to_string(&went).unwrap_or_default();
-        let cleared = went.lines().filter(|began| began.ends_with("/stranger.7"));
-        each.push((said, said_of_it(), cleared.count()));
+        let tried = comes(|| cleared() >= nth && said_of_it() > 0).await;
+        each.push((tried, said_of_it(), cleared()));
     }
     opened(&left.join("tmp").join("kept"));
     assert_eq!(
         each,
-        [(true, 1, 1), (true, 1, 1)],
-        "said once that it stands, and cleared once, by no later run: {:?}",
+        [(true, 1, 1), (true, 1, 2)],
+        "said once that it stands, and tried again by the later run: {:?}",
         crate::lines::said()
     );
 }

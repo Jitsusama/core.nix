@@ -80,14 +80,16 @@ impl From<Whose> for bool {
 /// deletes all under the folder it begins in. It is told that
 /// scratch's whole path after these words ([`clears_in`]), and
 /// where the words it goes through began it anywhere else, as a
-/// launcher that can't enter a folder starts in another, it ends
-/// 64 saying where and deletes nothing. It follows no link and
+/// launcher that can't enter a folder starts in another, or it is
+/// told no path at all, it ends 64 saying where and deletes
+/// nothing. It follows no link and
 /// names nothing the stranger's run wrote.
 pub const CLEARS: [&str; 3] = [
     "sh",
     "-c",
-    "[ \"$(pwd -P)\" = \"$1\" ] || { echo \"it began in $(pwd -P), which is not the scratch it \
-     clears\" >&2; exit 64; }; chmod -R u+rwX . 2>/dev/null; find . -mindepth 1 -delete",
+    "[ -n \"$1\" ] && [ \"$(pwd -P)\" = \"$1\" ] || { echo \"it began in $(pwd -P), which is not \
+     the scratch it clears\" >&2; exit 64; }; chmod -R u+rwX . 2>/dev/null; \
+     find . -mindepth 1 -delete",
 ];
 
 /// What follows [`CLEARS`] to clear the scratch at `whole`, its
