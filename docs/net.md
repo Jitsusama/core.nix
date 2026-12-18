@@ -2180,6 +2180,26 @@ way, from the failed tests their build's log names, so a failure whose log
 names none still blocks under entries naming subtests, and each says the
 owner of every subtest a failure it excuses was in.
 
+Each listing lands from a branch of the net's own, `merge-net/quarantine-`
+and the test's name, which GitHub takes away once its change merges. The
+net ends the ones that don't. A land that stops after its push with nothing
+to merge, its checks failed or unrun, main's newest head not joined, or no
+change opened, takes the branch from origin there and says so in what it
+failed with; a change an earlier try left open on that branch closes with
+it, as GitHub closes any whose branch goes, and the next try cuts both
+anew. A change GitHub refused to merge stays open with its branch, to be
+read. Before each land the net asks GitHub of every other branch on origin
+under `merge-net/`, and takes each whose change closed unmerged with the
+branch's commit as its head and no change of that branch open, by a push
+that goes through only while the branch still stands at that commit, so one
+pushed to since stays; what it took, and what it couldn't, is said in that
+land's log, and stops no land. A branch with no change at all is left: a
+land between its push and its change looks no other way, so one a net that
+died mid-land left stands until a hand takes it. Until the net did this
+nothing ended such a branch: the listings of 13 and 14 December stood on
+origin until a hand closed their changes on the 18th
+(`tools/merge-net/src/world.rs`, `tools/merge-net/src/pulls.rs`).
+
 ## Stalls and Runs That Ran Nothing
 
 A run the net stops, past two hours on a builder or silent there for

@@ -655,8 +655,8 @@ impl Real {
     /// merge from it, says once the branch is taken from origin, which
     /// closes a change an earlier try left open on it, as GitHub does for
     /// a branch that goes. Nothing else ends a branch that never merges:
-    /// on 18 December 25 of the net's stood on origin, the oldest three
-    /// weeks old.
+    /// the listings of 13 and 14 December stood on origin until a hand
+    /// closed their changes on the 18th.
     fn given_up(&self, branch: &str, why: String) -> String {
         let gone = format!(":refs/heads/{branch}");
         match self.git(&["push", "--quiet", "origin", &gone]) {
