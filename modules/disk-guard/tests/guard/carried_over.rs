@@ -95,36 +95,82 @@ fn a_quest_that_is_over_keeps_its_workspace_while_trees_its_carry_left_stand() {
     );
 }
 
-// A done file names each tree its carry left by its path as the machine
-// it left wrote it: under `~` within the home, `~` alone for the home,
-// and whole outside it. A tree is one while it stands as a folder,
-// through any link, and one tree standing among several holds,
-// wherever it comes. The workspace's own tree is none, by where it
-// truly is: named through a link from outside it's still inside, and
-// one named by a path through the workspace that climbs out is outside.
-// A done file holds for fourteen days and no longer, whatever it says.
-// What won't read as a done file holds, which keeps more and never
-// less: a path under `~` where no home is known or the home named
-// isn't a folder, a tree that can't be looked at, a relative path, a
-// `path` that's no text, `trees` unsaid or no list, a file that's no
-// JSON object, and one past a mebibyte.
-#[test]
-fn a_done_file_names_the_trees_its_carry_left_and_holds_where_it_wont_read() {
-    let kept = tempfile::tempdir().unwrap();
-    let home = real(kept.path());
+// What a done file says, as one row of a test: what the row is, the
+// file's words, the home known (`known`, `gone` for one that's no
+// folder, `none`), the file's age in days, and whether it holds.
+type Said = (&'static str, String, &'static str, f64, bool);
+
+// A done file naming one tree, and one naming two.
+fn one(path: &str) -> String {
+    format!(r#"{{"trees":[{{"path":"{path}"}}]}}"#)
+}
+
+fn two(first: &str, other: &str) -> String {
+    format!(r#"{{"trees":[{{"path":"{first}"}},{{"path":"{other}"}}]}}"#)
+}
+
+// A home with a tree that stands in it, a link to that tree and a file
+// where another was: the home, and the three by their whole paths.
+fn stood(kept: &Path) -> (PathBuf, [String; 3]) {
+    let home = real(kept);
     let stands = dir(&home.join("src/stands")).display().to_string();
     let linked = home.join("src/linked").display().to_string();
     std::os::unix::fs::symlink(&stands, &linked).unwrap();
     let plain = home.join("src/plain").display().to_string();
     file(Path::new(&plain), "x");
+    (home, [stands, linked, plain])
+}
+
+// Each row's done file is written into a workspace of its own under
+// the home, `INSIDE` in its words standing for that workspace's own
+// tree and `LINKIN` for a link to that tree from outside, and the
+// workspace is asked whether a carry left trees: the rows say which
+// hold.
+fn holds_as_said(home: &Path, rows: &[Said]) {
+    let here = Here::named(None, "host");
+    let (nowhere, links) = (home.join("none-such"), dir(&home.join("links")));
+    let at = crate::survey::now();
+    let held: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .map(|(row, (what, says, homed, days, _))| {
+            let workspace = dir(&home.join("workspaces").join(row.to_string()));
+            let own = dir(&workspace.join("src")).display().to_string();
+            let link = links.join(row.to_string()).display().to_string();
+            std::os::unix::fs::symlink(&own, &link).unwrap();
+            let says = says.replace("INSIDE", &own).replace("LINKIN", &link);
+            file(&workspace.join("handover/host/s-1.done.json"), &says);
+            let known = match *homed {
+                "known" => Some(home),
+                "gone" => Some(nowhere.as_path()),
+                _ => None,
+            };
+            let left = leaves_trees_from(&workspace, &here, (known, at + days * DAY));
+            (*what, left)
+        })
+        .collect();
+    let wanted: Vec<_> = rows
+        .iter()
+        .map(|(what, _, _, _, holds)| (*what, *holds))
+        .collect();
+    assert_eq!(
+        held, wanted,
+        "whether a done file held its quest's workspace, for each it could say"
+    );
+}
+
+// A done file names each tree its carry left by its path as the machine
+// it left wrote it: under `~` within the home, `~` alone for the home,
+// and whole outside it. A tree is one while it stands as a folder,
+// through any link, and one tree standing among several holds,
+// wherever it comes. A path under `~` where no home is known, or the
+// home named isn't a folder, and a tree that can't be looked at hold,
+// which keeps more and never less.
+#[test]
+fn a_done_file_names_each_tree_its_carry_left_by_its_path() {
+    let kept = tempfile::tempdir().unwrap();
+    let (home, [stands, linked, plain]) = stood(kept.path());
     let unseen = format!("/{}", "a".repeat(300));
-    let one = |path: &str| format!(r#"{{"trees":[{{"path":"{path}"}}]}}"#);
-    let two = |one: &str, other: &str| {
-        format!(r#"{{"trees":[{{"path":"{one}"}},{{"path":"{other}"}}]}}"#)
-    };
-    let said = |text: &str| text.to_owned();
-    let long = format!(r#"{{"pad":"{}","trees":[]}}"#, "a".repeat(1 << 20));
-    let climbs = one("INSIDE/../../../src/stands");
     let rows = [
         (
             "a tree under ~ that stands",
@@ -179,6 +225,21 @@ fn a_done_file_names_the_trees_its_carry_left_and_holds_where_it_wont_read() {
             0.0,
             true,
         ),
+    ];
+    holds_as_said(&home, &rows);
+}
+
+// The workspace's own tree is none, since it goes with the workspace,
+// and it's the workspace's own by where it truly is: named through a
+// link from outside it's still inside, and one named by a path through
+// the workspace that climbs out is outside. A done file holds for
+// fourteen days and no longer, whatever it says, one that won't read
+// too.
+#[test]
+fn a_done_file_holds_nothing_for_the_workspaces_own_tree_or_past_fourteen_days() {
+    let kept = tempfile::tempdir().unwrap();
+    let (home, [stands, ..]) = stood(kept.path());
+    let rows = [
         ("its own tree alone", one("INSIDE"), "none", 0.0, false),
         (
             "one standing after its own tree",
@@ -196,7 +257,7 @@ fn a_done_file_names_the_trees_its_carry_left_and_holds_where_it_wont_read() {
         ),
         (
             "a tree outside by a path through its own",
-            climbs,
+            one("INSIDE/../../../src/stands"),
             "none",
             0.0,
             true,
@@ -217,74 +278,60 @@ fn a_done_file_names_the_trees_its_carry_left_and_holds_where_it_wont_read() {
         ),
         (
             "one that won't read, fifteen days old",
-            said("s-1"),
+            "s-1".to_owned(),
             "none",
             15.0,
             false,
         ),
+    ];
+    holds_as_said(&home, &rows);
+}
+
+// What won't read as a done file holds, which keeps more and never
+// less: a relative path, though a tree stands at it under the home, a
+// `path` that's no text, `trees` unsaid, said as nothing or no list, a
+// file that's no JSON object, and one past a mebibyte. A list of no
+// trees alone says a carry left none.
+#[test]
+fn a_done_file_that_wont_read_as_one_holds_its_workspace() {
+    let kept = tempfile::tempdir().unwrap();
+    let (home, _) = stood(kept.path());
+    let long = format!(r#"{{"pad":"{}","trees":[]}}"#, "a".repeat(1 << 20));
+    let rows = [
         ("a relative path", one("src/stands"), "known", 0.0, true),
         (
             "a path that's no text",
-            said(r#"{"trees":[{"path":7}]}"#),
+            r#"{"trees":[{"path":7}]}"#.to_owned(),
             "known",
             0.0,
             true,
         ),
         (
             "trees that's no list",
-            said(r#"{"trees":"none"}"#),
+            r#"{"trees":"none"}"#.to_owned(),
             "known",
             0.0,
             true,
         ),
         (
             "trees said as nothing",
-            said(r#"{"trees":null}"#),
+            r#"{"trees":null}"#.to_owned(),
             "known",
             0.0,
             true,
         ),
-        ("no trees said", said("{}"), "known", 0.0, true),
+        ("no trees said", "{}".to_owned(), "known", 0.0, true),
         (
             "no trees to name",
-            said(r#"{"trees":[]}"#),
+            r#"{"trees":[]}"#.to_owned(),
             "known",
             0.0,
             false,
         ),
-        ("a list at the top", said("[]"), "known", 0.0, true),
+        ("a list at the top", "[]".to_owned(), "known", 0.0, true),
         ("a file past a mebibyte", long, "known", 0.0, true),
     ];
-    let here = Here::named(None, "host");
-    let (nowhere, links) = (home.join("none-such"), dir(&home.join("links")));
-    let at = crate::survey::now();
-    let held: Vec<_> = rows
-        .iter()
-        .enumerate()
-        .map(|(row, (what, says, homed, days, _))| {
-            let workspace = dir(&home.join("workspaces").join(row.to_string()));
-            let own = dir(&workspace.join("src")).display().to_string();
-            let link = links.join(row.to_string()).display().to_string();
-            std::os::unix::fs::symlink(&own, &link).unwrap();
-            let says = says.replace("INSIDE", &own).replace("LINKIN", &link);
-            file(&workspace.join("handover/host/s-1.done.json"), &says);
-            let home = match *homed {
-                "known" => Some(home.as_path()),
-                "gone" => Some(nowhere.as_path()),
-                _ => None,
-            };
-            let left = leaves_trees_from(&workspace, &here, (home, at + days * DAY));
-            (*what, left)
-        })
-        .collect();
-    let wanted: Vec<_> = rows
-        .iter()
-        .map(|(what, _, _, _, holds)| (*what, *holds))
-        .collect();
-    assert_eq!(
-        held, wanted,
-        "whether a done file held its quest's workspace, for each it could say"
-    );
+    holds_as_said(&home, &rows);
 }
 
 // A pass can come hours after its survey, and a carry's done file
