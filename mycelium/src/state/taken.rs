@@ -1,6 +1,7 @@
 //! The messages a node holds as a reader takes them, whole or only
 //! those sent after the last it read, with what tells it whether the
-//! ones it took before still stand as it read them.
+//! ones it took before still stand as it read them, and one alone
+//! by its id.
 
 use std::sync::Arc;
 
@@ -34,6 +35,18 @@ impl State {
     pub fn taken_after(&self, last: &Message) -> Taken {
         let held = |held: &Arc<Message>| !sent_first(last, held);
         self.taken_from(self.messages.partition_point(held))
+    }
+
+    /// The message held under `id`, shared, or none where none is.
+    /// Most are asked for soon after they come, so it is looked for
+    /// from the newest back, and one not held is looked for nowhere.
+    #[must_use]
+    pub fn message(&self, id: &str) -> Option<Arc<Message>> {
+        if !self.message_ids.contains(id) {
+            return None;
+        }
+        let held = self.messages.iter().rev().find(|held| held.id == id);
+        held.cloned()
     }
 
     /// The messages held from the one numbered `first` on.
