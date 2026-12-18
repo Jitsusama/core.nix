@@ -331,6 +331,70 @@ async fn an_end_apart_from_a_node_that_stands_weighs_the_one_session_that_moved(
     );
 }
 
+// Whether its node keeps a session is a word of its presence, and
+// may come in a word after its first that moves nothing else of
+// who lives here. The end names the session as its node goes all
+// the same, and says no end of it.
+#[tokio::test(start_paused = true)]
+async fn a_session_its_node_came_to_keep_in_a_later_word_is_named_as_the_node_goes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kestrel = Memory::default();
+    kestrel.start_here("lane01", json!({"session": "lane01"}), true);
+    let (node, mut lines, _far) =
+        linked_having_presented(&kestrel, dir.path(), &["lane01"], true).await;
+    time_passes(paced::PACE).await;
+    let kept = kept_titled("lane01", "kept");
+    kestrel.start_here("lane01", kept.clone(), true);
+    said_until(&mut lines, |frame| says_title(frame, "kept")).await;
+
+    goes_with(&kestrel, node, dir.path(), &[("lane01", kept)]).await;
+    let said = said_until(&mut lines, |frame| names_away(frame, "lane01")).await;
+    assert!(
+        !said.iter().any(|frame| ends(frame, "lane01")),
+        "the session its node came to keep was said ended: {said:?}"
+    );
+}
+
+// A word of one session, said while the node stands, leaves what
+// the end knows of which sessions the node keeps: as the node goes
+// after it, each is named and none is said ended.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_one_session_ahead_of_the_node_going_leaves_each_it_kept_named() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kestrel = Memory::default();
+    let sessions = ["lane01", "lane02"];
+    for session in sessions {
+        kestrel.start_here(session, kept_titled(session, "a title"), true);
+    }
+    let (node, mut lines, _far) =
+        linked_having_presented(&kestrel, dir.path(), &sessions, true).await;
+    time_passes(paced::PACE).await;
+    let moved = kept_titled("lane01", "another title");
+    kestrel.start_here("lane01", moved.clone(), true);
+    said_until(&mut lines, |frame| says_title(frame, "another title")).await;
+
+    let other = kept_titled("lane02", "a title");
+    let kept = [("lane01", moved), ("lane02", other)];
+    goes_with(&kestrel, node, dir.path(), &kept).await;
+    // Named in one word or in two, as the end came to read them.
+    let named = std::cell::RefCell::new(Vec::new());
+    let said = said_until(&mut lines, |frame| {
+        if let Frame::Away { sessions: gone, .. } = frame {
+            named.borrow_mut().extend(gone.iter().cloned());
+        }
+        named.borrow().len() == sessions.len()
+    })
+    .await;
+    let mut named = named.into_inner();
+    named.sort();
+    assert_eq!(named, sessions, "those named as the node goes: {said:?}");
+    let ended = |frame: &Frame| matches!(frame, Frame::Ended { .. });
+    assert!(
+        !said.iter().any(ended),
+        "a session its node kept was said ended: {said:?}"
+    );
+}
+
 // An end whose node is gone as its link opens knows none of that
 // node's sessions, and its Have names none. It says the node gone
 // first, so the far end takes that Have as one that can end
