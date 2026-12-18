@@ -7,7 +7,9 @@
 //! src/held.rs, src/cost.rs, src/pin.rs, src/classes/agents.rs) reads it
 //! as before, and a read that fails says so as the program would have.
 //! The routes, rules and addresses it follows are read so too (`routes.rs`).
-//! Two reads need no JSON: TCP's send queues and the ruleset generation.
+//! The control loop takes the queue values before printing, to read them
+//! several ways from one sample. TCP send queues and the ruleset generation
+//! need no JSON.
 
 use std::ffi::CString;
 use std::io;
@@ -96,6 +98,12 @@ static SEQUENCE: AtomicU32 = AtomicU32::new(1);
 /// packets, drops, backlog and length, and a CAKE's tins. A device that
 /// isn't there is said as tc says it, which src/main.rs reads as none.
 pub fn qdiscs(device: &str) -> Result<String, String> {
+    queues(device).map(|all| Value::Array(all).to_string())
+}
+
+/// The control loop uses several counts from each read. Keep the queues
+/// together rather than printing them and parsing them for each count.
+pub fn queues(device: &str) -> Result<Vec<Value>, String> {
     let index = index_of(device).ok_or_else(|| format!("Cannot find device \"{device}\""))?;
     let mut ask = [0; TCMSG];
     ask[4..8].copy_from_slice(&index.to_ne_bytes());
@@ -107,7 +115,7 @@ pub fn qdiscs(device: &str) -> Result<String, String> {
         .filter(|(on, _)| *on == index)
         .map(|(_, queue)| queue)
         .collect();
-    Ok(Value::Array(queues).to_string())
+    Ok(queues)
 }
 
 /// Every counter in the inet table `table`, as `nft -j list counters table

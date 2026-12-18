@@ -378,6 +378,20 @@ const LANES: &str = r#"[{"kind":"htb","handle":"1:","root":true,"bytes":99,"back
      "sparse_flows":1,"bulk_flows":6,"avg_delay_us":9000}]}]"#;
 
 #[test]
+fn one_queue_read_supplies_all_the_upload_counts() {
+    let queues: Vec<Value> = serde_json::from_str(LANES).unwrap();
+    let (held, drops) = crate::held::counts(&queues).unwrap();
+    assert_eq!((held.held, held.lost, drops), (7100, 11, 7));
+    assert_eq!(
+        crate::classes::sent::in_queues(&queues).unwrap().all,
+        16_000
+    );
+    assert_eq!(tins_in(&queues), tins(LANES));
+    assert!(crate::held::counts(&[]).is_none());
+    assert!(crate::classes::sent::in_queues(&[]).is_none());
+}
+
+#[test]
 fn the_lanes_together_are_what_the_connection_carried_and_held() {
     use crate::held::{drops, holding};
     assert_eq!(

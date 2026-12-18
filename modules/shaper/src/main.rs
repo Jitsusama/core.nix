@@ -520,9 +520,10 @@ impl Shaped {
     /// dropped. It is read five times a second, so a moment's burst through
     /// it isn't taken for a queue.
     fn read_upload(&mut self) {
-        let read = |dev: &str| kernel::qdiscs(dev).ok();
-        let up = read(&self.uplink.name);
-        if let Some(now) = up.as_deref().and_then(held::holding) {
+        let Ok(up) = kernel::queues(&self.uplink.name) else {
+            return;
+        };
+        if let Some((now, drops)) = held::counts(&up) {
             let read = (now, Instant::now());
             let (queued, reads) = &mut self.queued_reads;
             *queued += u32::from(held::queued(self.holding.map(|(was, _)| was), now));
@@ -530,11 +531,9 @@ impl Shaped {
             let assured = lanes::agents_assured(&self.split);
             self.ahead_us += ahead_of(self.holding, read, self.applied.0, assured);
             self.holding = Some(read);
+            self.dropped += since(self.drops.replace(drops), drops);
         }
-        if let Some(now) = up.as_deref().and_then(held::drops) {
-            self.dropped += since(self.drops.replace(now), now);
-        }
-        if let Some(sent) = up.as_deref().and_then(classes::sent::sent) {
+        if let Some(sent) = classes::sent::in_queues(&up) {
             self.sent_read = Some((sent.all, Instant::now()));
             self.sent = Some(sent);
         }
@@ -1714,7 +1713,7 @@ impl Found {
     fn now(&mut self, options: &Options, now: Instant) -> &[classes::Session] {
         if self.at.is_none_or(|at| now - at >= Duration::from_secs(5)) {
             self.at = Some(now);
-            self.sessions = classes::sessions(&options.proc, &options.users);
+            self.sessions = classes::sessions(&options.cgroups, &options.proc, &options.users);
         }
         &self.sessions
     }
@@ -2001,8 +2000,11 @@ fn read_vpns(
     let mut dropped = 0;
     let mut sent: Vec<u64> = Vec::new();
     for name in vpns.keys() {
-        let json = kernel::qdiscs(name).unwrap_or_default();
-        let these: Vec<u64> = qdisc::tins(&json).iter().map(|tin| tin.bytes).collect();
+        let queues = kernel::queues(name).unwrap_or_default();
+        let these: Vec<u64> = qdisc::tins_in(&queues)
+            .iter()
+            .map(|tin| tin.bytes)
+            .collect();
         if sent.is_empty() {
             sent = these;
         } else if these.len() == sent.len() {
@@ -2011,12 +2013,10 @@ fn read_vpns(
                 .for_each(|(all, one)| *all += one);
         }
         let h = heard.entry(name.clone()).or_default();
-        if let Some(now) = held::holding(&json) {
-            let queued = held::queued(h.held.replace(now), now);
-            read = (read.0.max(u32::from(queued)), 1);
-        }
-        if let Some(now) = held::drops(&json) {
-            dropped += since(h.drops.replace(now), now);
+        if let Some((now, drops)) = held::counts(&queues) {
+            let busy = held::queued(h.held.replace(now), now);
+            read = (read.0.max(u32::from(busy)), 1);
+            dropped += since(h.drops.replace(drops), drops);
         }
     }
     tins.take(sent, t);
