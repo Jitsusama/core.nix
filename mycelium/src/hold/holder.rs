@@ -2381,6 +2381,7 @@ mod tests {
     mod resumes;
     mod unattended;
     mod viewers;
+    mod woke_said;
 
     use std::cell::RefCell;
     use std::path::PathBuf;
