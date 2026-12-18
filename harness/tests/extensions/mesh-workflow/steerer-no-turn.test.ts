@@ -234,7 +234,8 @@ describe("a steer whose words ask no turn", () => {
 		await one.look();
 		one.stop();
 
-		expect(one.sent, "as a turn").toEqual([undefined]);
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(one.sent, "as a turn").toEqual([{ deliverAs: "followUp" }]);
 		expect(handedIn(log), "with no turn").toEqual([]);
 	});
 });
