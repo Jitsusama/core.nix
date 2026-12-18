@@ -230,6 +230,11 @@ fn a_cell_shown_as_its_record_is_joined_where_it_is_once_its_session_has_pi_s_sc
     assert!(journalled[0].contains(fields), "{journalled:?}");
     // Words that come of it again are no answer to that asking.
     assert_eq!(opened.window.recorded.screen, None, "asked for still");
+    // Said again of the cell now on pi's screen, nothing is asked.
+    let given = came(Ok(Screen::Given));
+    opened.window.hear(given).expect("it hears");
+    assert_eq!(opened.asked(), [""; 0], "asked of a cell on pi's screen");
+    notes(&opened, &[HAS]);
     journal::tests::gone(&folder);
 }
 
