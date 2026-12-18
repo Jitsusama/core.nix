@@ -20,20 +20,15 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { holdsNoFile } from "../../../../lib/internal/carry/archive-stands.ts";
-import { recordArrival } from "../../../../lib/internal/carry/arrival-record.ts";
 import { lackingIn } from "../../../../lib/internal/carry/crossing.ts";
 import {
 	doneFileOf,
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
 import { gzippedNameOf } from "../../../../lib/internal/carry/scratch-gzipped.ts";
-import {
-	awaitsArchive,
-	laysLate,
-} from "../../../../lib/internal/carry/scratch-late.ts";
 import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { archiveOf, wrote } from "./support/scratch-archive.ts";
@@ -44,7 +39,8 @@ const { ARCHIVE, HIDDEN, LAID, doneIn } = scratchLeft;
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carried, left, arriving } = scratchLeft.leaving(made);
+const { carried, left, arriving, arrivingAsItComes } =
+	scratchLeft.leaving(made);
 
 /**
  * A carry of a scratch that holds a hidden file, which stays, and
@@ -250,18 +246,9 @@ describe("a file under the archive's name of another size than its done file giv
 		const away = join(from, "..", ARCHIVE);
 		renameSync(join(from, ARCHIVE), away);
 		earlierAt(from);
-		const clock = fakeClock((now) => {
-			if (now === 30_000) renameSync(away, join(from, ARCHIVE));
-		});
 
-		const { told, said } = await arriving(from, clock);
+		const { told } = await arrivingAsItComes(from, away);
 
-		expect(clock.now(), "it waited until the archive came").toBe(30_000);
-		expect(said[0]).toMatchObject({
-			kind: "waiting",
-			lacking: [join(from, ARCHIVE)],
-			owed: 2560,
-		});
 		expect(told).toEqual([LAID]);
 		expect(readFileSync(join(scratchOf(from), "labs", "out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -303,22 +290,10 @@ describe("a file under the archive's name of another size than its done file giv
 		renameSync(join(from, ARCHIVE), away);
 		earlierAt(from);
 		const { whole, told } = await arriving(from, fakeClock());
-		const scratch = scratchOf(from);
-		const workspaces = dirname(scratch);
-		const came = Date.parse("2026-12-18T12:00:00.000Z");
-		recordArrival(scratch, SESSION, {
-			at: new Date(came).toISOString(),
-			from: "kestrel",
-			whole,
-			said: [],
-			scratch: told[0],
-		});
-		const now = came + 5 * 60_000;
-		const lays = () =>
-			laysLate({ workspaces, session: SESSION, now, room: false });
+		const { awaits, lays } = scratchLeft.askedLater(from, whole, told);
 
 		expect(
-			awaitsArchive(workspaces, SESSION, now),
+			awaits(),
 			"the session's own pi awaits it by the arrival's why",
 		).toMatchObject({ archive: join(from, ARCHIVE), bytes: 2560 });
 		expect(lays(), "while the other file stands").toEqual({

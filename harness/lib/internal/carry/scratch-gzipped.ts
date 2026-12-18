@@ -268,7 +268,10 @@ const OPENING_READ = 16 * 1024;
  * and read no further than {@link OPENING_READ}: what lays it reads
  * it whole and checks it ({@link unzipHeld}).
  */
-export function openingOf(source: number, bytes: number): Buffer | undefined {
+export function firstUnzipped(
+	source: number,
+	bytes: number,
+): Buffer | undefined {
 	try {
 		const head = Buffer.alloc(HEAD);
 		if (!filled(source, head, 0)) return undefined;

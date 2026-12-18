@@ -296,8 +296,8 @@ export function absentSaid(
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
 	const lands = "lands later `pi-carry lays` lays it";
 	const left = "and was left as it lies, and where the archive";
-	if (stands === "another") {
-		return `${ARCHIVE_ABSENT}, ${size}: the file under its name is another packing's, by the stamp its first entry carries, ${left} ${lands}`;
+	if (stands === "unstamped") {
+		return `${ARCHIVE_ABSENT}, ${size}: the file under its name doesn't carry its packing's stamp in its first entry, ${left} ${lands}`;
 	}
 	return typeof stands === "object"
 		? `${ARCHIVE_ABSENT}, ${size}: the file under its name holds ${stands.other} bytes ${left} ${lands}`

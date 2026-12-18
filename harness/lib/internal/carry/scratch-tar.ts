@@ -15,8 +15,9 @@
  * written, and its file stays (scratch-packed.ts).
  *
  * A header may carry a stamp of the packing that wrote it, in the
- * field tar keeps for the name of a file's owner. Nothing here reads
- * that field, so an archive with a stamp is laid, and held against
+ * field tar keeps for the name of a file's owner. No laying reads
+ * that field ({@link readHeader} passes it over), so an archive
+ * with a stamp is laid, and held against
  * its scratch, as one without: the files of a scratch that didn't
  * change pack to the same blocks, and the stamp is all that makes
  * one carry's archive other bytes than the last one's. A person who
@@ -102,12 +103,17 @@ export function headerOf(entry: TarEntry, stamp = ""): Buffer | undefined {
  * The stamp the header `block` carries, as {@link headerOf} wrote
  * one: none where it carries none, as every header but an archive's
  * first does and each an older harness wrote. Nothing where `block`
- * is no header in this form, so nothing is known of a stamp.
+ * is no header in this form or doesn't sum to what it says, as one
+ * damaged anywhere does, so nothing is known of a stamp: what lays
+ * the archive says why it reads no header there.
  */
 export function stampIn(block: Buffer): string | undefined {
 	if (block.length < BLOCK) return undefined;
 	const magic = block.toString("latin1", MAGIC.at, MAGIC.at + 5);
 	if (magic !== MAGIC.text.slice(0, 5)) return undefined;
+	if (readOctal(block, SUM) !== sumOf(block.subarray(0, BLOCK))) {
+		return undefined;
+	}
 	const field = block.subarray(OWNER_NAME.at, OWNER_NAME.at + OWNER_NAME.bytes);
 	const end = field.indexOf(0);
 	return field.toString("latin1", 0, end === -1 ? field.length : end);

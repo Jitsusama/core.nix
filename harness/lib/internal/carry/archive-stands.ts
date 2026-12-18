@@ -22,10 +22,18 @@
  * first header it writes (scratch-packed.ts) and its done file says
  * the stamp, so a file whose first header carries another, or none,
  * is no archive of this carry's: it is waited past and left as it
- * lies, as one of another size is. A gzipped one is read as far as
- * its first header (scratch-gzipped.ts's `openingOf`). A file whose
- * first block can't be read, or is no header, stands: its laying
- * says why it isn't laid, as it did.
+ * lies, as one of another size is. So is one whose first block is
+ * bytes of nothing, which a laying reads as an archive's end and
+ * would tell as laid, holding no file: a packing that says a stamp
+ * wrote a header first. A gzipped one is read as far as its first
+ * header (scratch-gzipped.ts's `firstUnzipped`). A file whose first
+ * block can't be read, or is no header or one that doesn't sum,
+ * stands: its laying says why it isn't laid, as it did.
+ *
+ * The stamp tells one packing's file from another's that came to
+ * lie there by a carry. It is no proof of who wrote a file: the
+ * done file that says it lies beside the archive, where a fenced
+ * command of the hypha writes both, as it could before.
  *
  * An archive that holds nothing is waited for by nobody: one its
  * done file says holds no file and sizes at the two blocks an
@@ -61,7 +69,7 @@ import { closeSync, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { isRecord } from "../record.ts";
 import { type Handover, sizeIn } from "./handover.ts";
-import { isGzippedName, openingOf } from "./scratch-gzipped.ts";
+import { firstUnzipped, isGzippedName } from "./scratch-gzipped.ts";
 import { archiveNamedIn } from "./scratch-laid.ts";
 import { READ_AS_FILE } from "./scratch-packed.ts";
 import { BLOCK, stampIn } from "./scratch-tar.ts";
@@ -70,8 +78,8 @@ import { BLOCK, stampIn } from "./scratch-tar.ts";
 export type Stands =
 	| "stands"
 	| "absent"
-	/** At its size, its first header stamped by another packing or by none. */
-	| "another"
+	/** At its size, its first block stamped by another packing or by none. */
+	| "unstamped"
 	| { readonly other: number };
 
 /** A packing's stamp as its done file says one: what a header's field holds of it. */
@@ -91,9 +99,10 @@ export function stampSaid(handover: Handover): string | undefined {
 
 /**
  * The stamp the first header of the archive at `file` carries, none
- * where it carries none; or nothing where the file can't be opened
- * as a plain one, is cut short of a header or opens with none. No
- * link is followed and no pipe waited on.
+ * where it carries none or the file opens with a block of nothing;
+ * or nothing where the file can't be opened as a plain one, is cut
+ * short of a header or opens with none. No link is followed and no
+ * pipe waited on.
  */
 function stampAt(file: string): string | undefined {
 	let fd: number;
@@ -106,8 +115,8 @@ function stampAt(file: string): string | undefined {
 	try {
 		if (!fstatSync(fd).isFile()) return undefined;
 		if (isGzippedName(file)) {
-			const opening = openingOf(fd, BLOCK);
-			return opening === undefined ? undefined : stampIn(opening);
+			const opening = firstUnzipped(fd, BLOCK);
+			return opening === undefined ? undefined : stampOf(opening);
 		}
 		const block = Buffer.alloc(BLOCK);
 		for (let read = 0; read < BLOCK; ) {
@@ -115,7 +124,7 @@ function stampAt(file: string): string | undefined {
 			if (got === 0) return undefined;
 			read += got;
 		}
-		return stampIn(block);
+		return stampOf(block);
 	} catch {
 		// Not to be read: its laying says why.
 		return undefined;
@@ -128,13 +137,18 @@ function stampAt(file: string): string | undefined {
 	}
 }
 
+/** The stamp an archive's first `block` carries: none where it is bytes of nothing. */
+function stampOf(block: Buffer): string | undefined {
+	return block.every((byte) => byte === 0) ? "" : stampIn(block);
+}
+
 /**
  * How the file `name` stands in the handover folder `from`, as the
  * archive `handover` names: there at the size its done file gives
  * it, or at any where it gives none, and stamped as its done file
  * says where it says; not there, as one that can't be looked at is
- * taken too; there holding `other` bytes; or there at its size as
- * `another` packing's. No
+ * taken too; there holding `other` bytes; or there at its size and
+ * `unstamped` by the packing its done file is of. No
  * link is followed, and what is there and is no plain file stands:
  * its laying says why it isn't read, and nothing of what a link
  * points at is said back into the hypha, whose fenced commands can
@@ -157,14 +171,14 @@ export function archiveStands(
 	if (said !== undefined && said !== stood.size) {
 		return { other: Number(stood.size) };
 	}
-	return ofAnother(handover, join(from, name)) ? "another" : "stands";
+	return ofAnother(handover, join(from, name)) ? "unstamped" : "stands";
 }
 
 /**
  * Whether the plain file at `file` is an archive another packing
  * wrote than the one `handover` says stamped its scratch's: its
- * first header reads, and carries another stamp or none. Not where
- * the done file says no stamp or the header doesn't read.
+ * first block reads, and carries another stamp or none. Not where
+ * the done file says no stamp or the block reads as no header.
  */
 function ofAnother(handover: Handover, file: string): boolean {
 	const stamp = stampSaid(handover);
@@ -210,8 +224,8 @@ export function awaitedSaid(
 ): string | undefined {
 	const name = basename(archive);
 	const stands = archiveStands(handover, dirname(archive), name);
-	if (stands === "another") {
-		return "the file under its archive's name is another packing's, by the stamp its first entry carries, so nothing was laid; the archive is laid once it lands";
+	if (stands === "unstamped") {
+		return "the file under its archive's name doesn't carry its packing's stamp in its first entry, so nothing was laid; the archive is laid once it lands";
 	}
 	if (typeof stands !== "object") return undefined;
 	return `the file under its archive's name holds ${stands.other} bytes where its done file gives ${sizeIn(handover, name)}, so nothing was laid; the archive is laid once it lands at that size`;

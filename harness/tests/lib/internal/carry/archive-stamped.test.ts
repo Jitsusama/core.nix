@@ -13,6 +13,7 @@
 
 import { randomBytes } from "node:crypto";
 import {
+	chmodSync,
 	closeSync,
 	copyFileSync,
 	openSync,
@@ -22,18 +23,14 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { deflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
-import { recordArrival } from "../../../../lib/internal/carry/arrival-record.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
+	firstUnzipped,
 	gzipFile,
 	gzippedNameOf,
-	openingOf,
 } from "../../../../lib/internal/carry/scratch-gzipped.ts";
-import {
-	awaitsArchive,
-	laysLate,
-} from "../../../../lib/internal/carry/scratch-late.ts";
 import {
 	BLOCK,
 	endOfArchive,
@@ -51,7 +48,8 @@ const ZIPPED = gzippedNameOf(ARCHIVE);
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carried, left, arriving } = scratchLeft.leaving(made);
+const { carried, left, arriving, arrivingAsItComes } =
+	scratchLeft.leaving(made);
 
 /** Where the stamp of a packing lies in a header: its owner's name. */
 const STAMPED_AT = { at: 265, bytes: 32 } as const;
@@ -121,7 +119,7 @@ const anothersStands = (bytes = 2560) => ({
 	stayed: [
 		{
 			path: ARCHIVE,
-			why: `the archive isn't here, ${bytes} bytes by its done file: the file under its name is another packing's, by the stamp its first entry carries, and was left as it lies, and where the archive lands later \`pi-carry lays\` lays it`,
+			why: `the archive isn't here, ${bytes} bytes by its done file: the file under its name doesn't carry its packing's stamp in its first entry, and was left as it lies, and where the archive lands later \`pi-carry lays\` lays it`,
 			needed: true,
 		},
 	],
@@ -149,6 +147,28 @@ describe("the stamp a packing writes into its archive's first header", () => {
 			doneIn(first.from).scratch.stamp,
 		);
 	});
+
+	// The stamp goes in the first header written: said of one that
+	// was never written, the archive would be waited past for good.
+	it.skipIf(process.getuid?.() === 0)(
+		"is said as the first header written carries it, where the first file that would go can't be read",
+		async () => {
+			const scratch = join(folder(made, "left"), QUEST);
+			wrote(scratch, "a-first.txt", "shut\n");
+			wrote(scratch, "notes.txt", "ran\n");
+			chmodSync(join(scratch, "a-first.txt"), 0);
+
+			const { from } = await carried(undefined, { scratch });
+			chmodSync(join(scratch, "a-first.txt"), 0o600);
+
+			const said = doneIn(from).scratch;
+			expect(said.files, "the one file that went").toBe(1);
+			expect(said.stamp).toMatch(/^[0-9a-z]+-[0-9a-f]{16}$/);
+			expect(ownerNamed(join(from, ARCHIVE)), "its first header").toBe(
+				said.stamp,
+			);
+		},
+	);
 
 	// An archive of no entry has no header to carry one.
 	it("is not said of an archive that holds no entry", async () => {
@@ -188,18 +208,9 @@ describe("a file under the archive's name, of the size its done file gives, that
 		expect(statSync(join(from, ARCHIVE)).size, "the earlier one's size").toBe(
 			doneIn(from).sizes[ARCHIVE],
 		);
-		const clock = fakeClock((now) => {
-			if (now === 30_000) renameSync(away, join(from, ARCHIVE));
-		});
 
-		const { told, said } = await arriving(from, clock);
+		const { told } = await arrivingAsItComes(from, away);
 
-		expect(clock.now(), "it waited until the archive came").toBe(30_000);
-		expect(said[0]).toMatchObject({
-			kind: "waiting",
-			lacking: [join(from, ARCHIVE)],
-			owed: 2560,
-		});
 		expect(told).toEqual([LAID]);
 		expect(laidOut(from), "what the session left with").toBe("ran\n");
 	});
@@ -264,6 +275,22 @@ describe("a file under the archive's name, of the size its done file gives, that
 		expect(anyLaid(from), "what the unstamped one held").toBeUndefined();
 	});
 
+	// A laying reads a first block of nothing as an archive's end,
+	// and told it as laid, holding no file: the archive that came
+	// after was then awaited by nothing.
+	it("is not laid where it opens with a block of nothing, which no packing that says a stamp wrote", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		writeFileSync(join(from, ARCHIVE), Buffer.alloc(2560));
+		const clock = fakeClock();
+
+		const { told } = await arriving(from, clock);
+
+		expect(clock.now(), "it waited a minute for the archive alone").toBe(
+			60_000,
+		);
+		expect(told).toEqual([anothersStands()]);
+	});
+
 	// A stamp holds a file without a size to hold it to.
 	it("is not laid where its done file says the stamp and gives the archive no size", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
@@ -278,7 +305,7 @@ describe("a file under the archive's name, of the size its done file gives, that
 				laid: false,
 				stayed: [
 					{
-						why: "the archive isn't here, of a size its done file doesn't say: the file under its name is another packing's, by the stamp its first entry carries, and was left as it lies, and where the archive lands later `pi-carry lays` lays it",
+						why: "the archive isn't here, of a size its done file doesn't say: the file under its name doesn't carry its packing's stamp in its first entry, and was left as it lies, and where the archive lands later `pi-carry lays` lays it",
 					},
 				],
 			},
@@ -292,28 +319,16 @@ describe("a file under the archive's name, of the size its done file gives, that
 		const { from } = await carried(undefined, { scratch: left() });
 		const away = await earlierAt(from);
 		const { whole, told } = await arriving(from, fakeClock());
-		const scratch = scratchOf(from);
-		const workspaces = dirname(scratch);
-		const came = Date.parse("2026-12-18T12:00:00.000Z");
-		recordArrival(scratch, SESSION, {
-			at: new Date(came).toISOString(),
-			from: "kestrel",
-			whole,
-			said: [],
-			scratch: told[0],
-		});
-		const now = came + 5 * 60_000;
-		const lays = () =>
-			laysLate({ workspaces, session: SESSION, now, room: false });
+		const { awaits, lays } = scratchLeft.askedLater(from, whole, told);
 
 		expect(
-			awaitsArchive(workspaces, SESSION, now),
+			awaits(),
 			"the session's own pi awaits it by the arrival's why",
 		).toMatchObject({ archive: join(from, ARCHIVE), bytes: 2560 });
 		expect(lays(), "while the other file stands").toEqual({
 			did: "awaits",
 			stands:
-				"the file under its archive's name is another packing's, by the stamp its first entry carries, so nothing was laid; the archive is laid once it lands",
+				"the file under its archive's name doesn't carry its packing's stamp in its first entry, so nothing was laid; the archive is laid once it lands",
 		});
 		expect(anyLaid(from), "what the earlier carry's held").toBeUndefined();
 
@@ -405,6 +420,18 @@ describe("the stamp a header block carries", () => {
 		expect(stampIn(Buffer.alloc(BLOCK))).toBe(undefined);
 		expect(stampIn(Buffer.alloc(BLOCK, 0x41))).toBe(undefined);
 	});
+
+	// A damaged header's stamp would read as another packing's, and
+	// its archive be awaited for good where its laying says the damage.
+	it.each([
+		["in its stamp", STAMPED_AT.at + 3],
+		["in its name", 2],
+	])("is not known of a header a byte of which changed %s", (_, at) => {
+		const block = header("m4k2z1a0-00112233aabbccdd");
+		block[at] = (block[at] ?? 0) ^ 1;
+
+		expect(stampIn(block)).toBe(undefined);
+	});
 });
 
 describe("what a gzipped archive opens with", () => {
@@ -420,11 +447,11 @@ describe("what a gzipped archive opens with", () => {
 		return { plain, zipped: join(at, "plain.tar.gz") };
 	}
 
-	/** What `openingOf` reads of `file`, opened and closed here. */
+	/** What `firstUnzipped` reads of `file`, opened and closed here. */
 	function opening(file: string, bytes: number) {
 		const fd = openSync(file, "r");
 		try {
-			return openingOf(fd, bytes);
+			return firstUnzipped(fd, bytes);
 		} finally {
 			closeSync(fd);
 		}
@@ -457,5 +484,36 @@ describe("what a gzipped archive opens with", () => {
 		expect(opening(join(at, "cut"), BLOCK), "cut short").toBe(undefined);
 		expect(opening(join(at, "empty"), BLOCK), "empty").toBe(undefined);
 		expect(opening(zipped, 1024 * 1024), "more than it holds").toBe(undefined);
+	});
+
+	/** A member that opens as a carry's own over `body`, said to hold `holds` bytes. */
+	function memberOver(zipped: string, body: Buffer, holds: number): string {
+		const head = Buffer.from(readFileSync(zipped).subarray(0, 20));
+		const tail = Buffer.alloc(8);
+		tail.writeUInt32LE(holds, 4);
+		head.writeUInt32LE(head.length + body.length + tail.length, 16);
+		const file = join(dirname(zipped), "hostile.tar.gz");
+		writeFileSync(file, Buffer.concat([head, body, tail]));
+		return file;
+	}
+
+	// What lands is another machine's word, and it is read at each
+	// look of an arrival's wait: a few kilobytes may unzip to far
+	// more than a member holds.
+	it("is not known of a first member that unzips past what a member holds, or is no deflate", async () => {
+		const { zipped } = await gzippedHolding(Buffer.from("x\n"));
+		const swollen = deflateRawSync(Buffer.alloc(8 * 1024 * 1024));
+		expect(swollen.length, "it fits what is read of a body").toBeLessThan(
+			16 * 1024,
+		);
+
+		expect(
+			opening(memberOver(zipped, swollen, 8 * 1024 * 1024), BLOCK),
+			"one that unzips to eight times a member",
+		).toBe(undefined);
+		expect(
+			opening(memberOver(zipped, Buffer.alloc(4096, 0x41), 4096), BLOCK),
+			"one whose body is no deflate",
+		).toBe(undefined);
 	});
 });

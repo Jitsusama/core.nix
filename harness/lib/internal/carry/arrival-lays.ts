@@ -66,8 +66,9 @@ export function layBeside(
  * without it (crossing.ts), so one that isn't beside it by now is
  * told as not laid, with the size its done file gives it; so is one
  * under whose name a file of another size stands, or another
- * packing's of its size, which is left as it lies, and one that holds nothing by its done file is told as
- * none to lay where it isn't there (archive-stands.ts). It waits
+ * packing's of its size, which is left as it lies, and one that
+ * holds nothing by its done file is told as none to lay where it
+ * isn't there (archive-stands.ts). It waits
  * for no part: the node of the machine it left sends them once the
  * session has started here. One an earlier arrival of the same
  * carry laid whole, taken away since (scratch-taken.ts), is told as
