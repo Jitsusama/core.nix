@@ -4481,15 +4481,15 @@ fn follow_focus(niri: Option<&Path>, watch: Option<&mut low::Watch>) -> Option<f
 /// Weighs each quest's slice under each of the `bases` that isn't yet weighed as
 /// its quest's priority says.
 fn weigh_quests(weights: &mut quests::Weights, bases: &[String]) {
-    weights.refresh_all();
+    let Some(look) = weights.look(bases) else {
+        return;
+    };
     // Said in the journal, so each move between tiers can be found later.
-    for (quest, before, now) in weights.moves() {
+    for (quest, before, now) in look.moves {
         eprintln!("{quest} moved from the {before} tier to {now}.");
     }
-    for base in bases {
-        for (slice, weight) in weights.unweighed(&weights.current(base)) {
-            weigh(weights, &slice, weight);
-        }
+    for (slice, weight) in look.unweighed {
+        weigh(weights, &slice, weight);
     }
 }
 
