@@ -642,12 +642,13 @@ mod tests {
                 |realm| realm["spend"]["sessionsOver"]["s-tide01"]["month"] = Value::Null,
                 false,
                 "heron",
-                // The cell's harness counts nothing over the month, which
-                // the sum says of it as its own page does.
+                // The cell's harness counts nothing over the month and
+                // a floor of today, which the month holds: the sum
+                // counts that floor of it.
                 json!(
                     "of the cells here, the spend watch has read 2 of 3 \u{b7} 1 of the rest \
-                     say their own calls cost nothing this month; their runs and side calls \
-                     aren't counted"
+                     say what their own calls cost at list price, each by its machine's \
+                     clock, counted here as a floor"
                 ),
             ),
         ]);
