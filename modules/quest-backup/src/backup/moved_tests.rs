@@ -5,6 +5,7 @@
 //! lines.
 
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::Duration;
 
@@ -118,6 +119,16 @@ fn test_a_run_in_which_nothing_moved_commits_nothing_and_packs_nothing() {
     let (tools, first_runs) = scene.counted();
     let first = scene.back_up_by(&tools).unwrap();
     let (tools, runs) = scene.counted();
+    // What a run keeps for the next, by the file each is and when it was
+    // written.
+    let kept = || {
+        ["records-as-read", "scanned"].map(|name| {
+            fs::metadata(scene.repo.join(name))
+                .ok()
+                .map(|is| (is.ino(), is.modified().unwrap()))
+        })
+    };
+    let kept_by_the_first = kept();
 
     let second = scene.back_up_by(&tools).unwrap();
 
@@ -126,7 +137,17 @@ fn test_a_run_in_which_nothing_moved_commits_nothing_and_packs_nothing() {
     assert_eq!(second.commit, None, "{}", describe(&second));
     assert_eq!(gits(&runs, "repack"), 0, "a run that wrote nothing packed");
     assert_eq!(gits(&runs, "write-tree"), 0, "git wrote a tree it has");
+    let stored_bytes = runs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|run| run.iter().any(|word| word == "-w"))
+        .filter(|run| run.iter().any(|word| word == "--stdin"))
+        .count();
+    assert_eq!(stored_bytes, 0, "git stored a dump the last commit holds");
     assert_eq!(gits(&runs, "gc"), 1, "git is still asked whether to fold");
+    assert!(kept_by_the_first[0].is_some(), "the first run kept nothing");
+    assert_eq!(kept(), kept_by_the_first, "a file kept was written again");
 }
 
 /// Rewrite a file and put the time it was written back, as a copy that
@@ -169,18 +190,31 @@ fn test_reads_a_hypha_again_however_a_file_of_it_moves() {
     scene.back_up().unwrap();
     assert_eq!(shown(&format!("plans/{PLAN}.md")), "PLAN\n");
 
-    // Longer, as a day of the Journey and the harness's log grow.
+    // Longer, as a day of the Journey grows.
     write(
         &quest.join("attachments/journey/2026-12-04-from-laptop.md"),
         "- an entry\n- another\n",
     );
-    write(&quest.join("harness.log"), "{}\n{}\n");
     scene.back_up().unwrap();
     assert_eq!(
         shown("attachments/journey/2026-12-04-from-laptop.md"),
         "- an entry\n- another\n"
     );
+
+    // Each file beside the documents, alone: the harness's log, the
+    // Journey kept whole and the README.
+    write(&quest.join("harness.log"), "{}\n{}\n");
+    scene.back_up().unwrap();
     assert_eq!(shown("harness.log"), "{}\n{}\n");
+    write(&quest.join("JOURNEY.md"), "- an entry\n");
+    scene.back_up().unwrap();
+    assert_eq!(shown("JOURNEY.md"), "- an entry\n");
+    write(
+        &quest.join("README.md"),
+        "# Two\n\n`attachments/a.md` and `attachments/deep/`\n",
+    );
+    scene.back_up().unwrap();
+    assert_eq!(shown("README.md").lines().next(), Some("# Two"));
 
     // A file come, in a folder the documents cite, and one gone.
     write(&quest.join("attachments/deep/b.md"), "new\n");
@@ -383,7 +417,8 @@ fn test_scans_only_the_facts_no_scan_has_read() {
 
     let scans = scans(&kept);
     assert_eq!(scans.len(), 2);
-    assert!(scans[0]["memory/facts.sql"].contains("a fact of the first hour"));
+    let first = &scans[0]["memory/facts.sql"];
+    assert!(first.contains("a fact of the first hour"), "{first}");
     let second = &scans[1]["memory/facts.sql"];
     assert!(second.contains("a fact of the second hour"), "{second}");
     assert!(!second.contains("a fact of the first hour"), "{second}");
@@ -476,11 +511,8 @@ fn test_commits_a_dump_cleared_by_hand_and_holds_the_next() {
     let cleared = back_up();
 
     assert!(cleared.held.is_empty(), "{:?}", cleared.held);
-    assert!(
-        scene
-            .git(&["show", "main:memory/facts.sql"])
-            .contains(TOKEN)
-    );
+    let dump = scene.git(&["show", "main:memory/facts.sql"]);
+    assert!(dump.contains(TOKEN), "{dump}");
 
     scene.home.facts(&["a fact come since"], "s");
     let next = back_up();
@@ -489,11 +521,8 @@ fn test_commits_a_dump_cleared_by_hand_and_holds_the_next() {
         next.held,
         [("memory/facts.sql".to_owned(), Problem::Secret)]
     );
-    assert!(
-        !scene
-            .git(&["show", "main:memory/facts.sql"])
-            .contains("a fact come since")
-    );
+    let dump = scene.git(&["show", "main:memory/facts.sql"]);
+    assert!(!dump.contains("a fact come since"), "{dump}");
 }
 
 #[test]

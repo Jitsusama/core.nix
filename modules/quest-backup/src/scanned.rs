@@ -73,6 +73,8 @@ impl Scanned {
     /// nothing when there is no file, it can't be read, or another
     /// scanner said it.
     pub fn kept_in(repository: &Repository, scanner: Option<&str>) -> Scanned {
+        // A file gone or unreadable is nothing scanned before: all of it
+        // is scanned again, which costs the run its time and passes nothing.
         fs::read(file(repository))
             .ok()
             .and_then(|written| serde_json::from_slice::<Value>(&written).ok())
@@ -239,7 +241,7 @@ mod tests {
         let first = statements(&["one;", "two;"]);
         let dump = scanned.dump(&first);
         assert_eq!(dump.unscanned, b"one;\ntwo;\n");
-        assert!(!scanned.judge(&dump, &[]));
+        assert!(!scanned.judge(&dump, &[]), "held with nothing found");
 
         let dump = scanned.dump(&statements(&["one;", "two;", "three;", "three;"]));
 
@@ -253,7 +255,7 @@ mod tests {
         let dump = scanned.dump(&all);
 
         // Line 4 is the third statement, the second being two lines long.
-        assert!(scanned.judge(&dump, &[(4, 4)]));
+        assert!(scanned.judge(&dump, &[(4, 4)]), "a finding held nothing");
 
         let less = |gone: &str| -> Vec<String> {
             all.iter().filter(|kept| *kept != gone).cloned().collect()
@@ -265,7 +267,7 @@ mod tests {
             assert!(held.judge(&dump, &[]), "held no more with {gone:?} gone");
         }
         let dump = scanned.dump(&less("three;"));
-        assert!(!scanned.judge(&dump, &[]));
+        assert!(!scanned.judge(&dump, &[]), "held with the flagged one gone");
     }
 
     #[test]
@@ -274,23 +276,23 @@ mod tests {
         let all = statements(&["one;", "two;", "three;"]);
         let dump = scanned.dump(&all);
 
-        assert!(scanned.judge(&dump, &[(1, 2)]));
+        assert!(scanned.judge(&dump, &[(1, 2)]), "a finding held nothing");
 
         let dump = scanned.dump(&all[1..]);
-        assert!(scanned.judge(&dump, &[]));
+        assert!(scanned.judge(&dump, &[]), "the second was not flagged");
         let dump = scanned.dump(&all[2..]);
-        assert!(!scanned.judge(&dump, &[]));
+        assert!(!scanned.judge(&dump, &[]), "the third was flagged");
     }
 
     #[test]
     fn test_a_finding_that_lies_over_no_statement_flags_every_one_scanned() {
         let mut scanned = Scanned::default();
         let dump = scanned.dump(&statements(&["one;"]));
-        assert!(!scanned.judge(&dump, &[]));
+        assert!(!scanned.judge(&dump, &[]), "held with nothing found");
         let all = statements(&["one;", "two;", "three;"]);
         let dump = scanned.dump(&all);
 
-        assert!(scanned.judge(&dump, &[(9, 9)]));
+        assert!(scanned.judge(&dump, &[(9, 9)]), "a finding held nothing");
 
         let mut passed = scanned.clone();
         let dump = passed.dump(&all[..1]);
@@ -318,8 +320,9 @@ mod tests {
 
         let kept = Scanned::kept_in(&repository, Some("one gitleaks"));
         assert_eq!(kept, scanned);
-        assert!(kept.flagged(&"1".repeat(40), "quests/a"));
-        assert!(!kept.flagged(&"1".repeat(40), "quests/b"));
+        let blob = "1".repeat(40);
+        assert!(kept.flagged(&blob, "quests/a"), "the flagged record");
+        assert!(!kept.flagged(&blob, "quests/b"), "the blob at another path");
         assert_eq!(
             Scanned::kept_in(&repository, Some("another")),
             Scanned::default()
@@ -336,7 +339,7 @@ mod tests {
 
         scanned.keep(&repository, None).unwrap();
 
-        assert!(!folder.join(SCANNED).exists());
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
     }
 
     #[test]

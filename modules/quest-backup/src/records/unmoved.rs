@@ -146,6 +146,8 @@ impl AsRead {
     /// and places given: none when there is no file, it can't be read, or
     /// it was written for others.
     pub fn kept_in(repository: &Repository, made_for: &str) -> AsRead {
+        // A file gone or unreadable is no hypha read before: every one is
+        // read again, which costs the run its time and loses nothing.
         fs::read(file(repository))
             .ok()
             .and_then(|written| serde_json::from_slice::<Value>(&written).ok())
@@ -325,6 +327,11 @@ struct Found {
 impl Found {
     /// Take one thing in, by its path in the hypha, and say what it is.
     /// Nothing is followed: the selection takes no record through a link.
+    ///
+    /// A file is said by its size, both its times and its inode, as git's
+    /// index knows one. Any write moves the time it changed, so its size
+    /// and inode tell only a write made with the clock set back onto the
+    /// same tick, which no test can make.
     fn take(&mut self, within: &str, path: &Path) -> Result<Kind> {
         let is = match fs::symlink_metadata(path) {
             Ok(is) => is,
@@ -490,14 +497,37 @@ mod tests {
     }
 
     #[test]
+    fn test_a_link_is_never_followed() {
+        let scene = Scene::new();
+        let quest = scene.home.quest(
+            QUEST,
+            files!["README.md" => "# One\n", "attachments/a.md" => "one\n"],
+        );
+        let elsewhere = scene.root().join("elsewhere");
+        let file = write(&elsewhere.join("b.md"), "one\n");
+        std::os::unix::fs::symlink(&file, quest.join("attachments/b.md")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, quest.join("attachments/folder")).unwrap();
+        let before = signature(&quest);
+
+        write(&file, "another\n");
+        write(&elsewhere.join("c.md"), "new\n");
+
+        assert_eq!(signature(&quest), before);
+    }
+
+    #[test]
     fn test_a_file_changed_in_the_moments_before_a_run_began_is_not_settled() {
         let scene = Scene::new();
         let quest = scene.home.quest(QUEST, files!["README.md" => "# One\n"]);
         let now = SystemTime::now();
 
-        assert!(!survey(&quest, now).unwrap().settled);
-        assert!(!survey(&quest, now + SETTLED / 2).unwrap().settled);
-        assert!(survey(&quest, now + SETTLED * 2).unwrap().settled);
+        let settled = |began: SystemTime| survey(&quest, began).unwrap().settled;
+        assert!(!settled(now), "settled, written as the run began");
+        assert!(
+            !settled(now + SETTLED / 2),
+            "settled, written a second before"
+        );
+        assert!(settled(now + SETTLED * 2), "not settled four seconds on");
     }
 
     /// One hypha as a run took it.
@@ -528,7 +558,7 @@ mod tests {
         let folder = Scratch::new().unwrap();
         let repository = Repository::new(folder.path(), &Tools::default());
         let read = read();
-        assert!(read.took(QUEST, "as-it-was").is_some());
+        assert_ne!(read.took(QUEST, "as-it-was"), None);
 
         read.keep(&repository, "this build").unwrap();
 
@@ -554,7 +584,7 @@ mod tests {
     fn test_a_hypha_is_taken_as_it_was_only_with_the_signature_it_had() {
         let read = read();
 
-        assert!(read.took(QUEST, "as-it-is-now").is_none());
-        assert!(read.took("QEST-20260924-ZZZZZZ", "as-it-was").is_none());
+        assert_eq!(read.took(QUEST, "as-it-is-now"), None);
+        assert_eq!(read.took("QEST-20260924-ZZZZZZ", "as-it-was"), None);
     }
 }
