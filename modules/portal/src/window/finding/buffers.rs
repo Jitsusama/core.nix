@@ -103,6 +103,7 @@ impl<Out: Write> Window<Out> {
             Does::Browse => self.browses(),
             Does::Looks => self.lists_looks(),
             Does::Answers(words) => self.asks_what_it_asks(&words),
+            Does::Picks(nth) => self.picks_named(nth),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),

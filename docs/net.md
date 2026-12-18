@@ -54,6 +54,10 @@ a day at main's pace of 17 December, where whole they would hold each of
 36 heads seventeen minutes for a red a revert mends. No desktop test owns
 a crate's source, so on 16 December a change to that one named no VM
 test, and the two failed on main for three hours and twelve minutes.
+What the daemon keeps of an ask, `modules/agents/src/wants` with
+`receipts.rs` and `sources.rs`, owes `vm-desktop-launcher-holds-meetings`
+the same way beside those two, since a change to them left it failing on
+main for an hour and fifty-eight minutes with neither of the two red.
 `merge-net needs` says such tests apart from those that own a file, under
 the area and the files that named them, since none owns a file of the
 change and which subtests walk it is the writer's to pick. Those four

@@ -52,7 +52,7 @@ use serde::Deserialize;
 use serde::de::{MapAccess, Visitor};
 
 use super::super::{GONE_KEPT, GONE_TOLD, read_plain, write_staged};
-use super::{Gone, Said};
+use super::{Gone, Held, Said};
 
 /// The length, in bytes, under which a file is written whole for each
 /// session let go: a page, which a write at its end costs the disk as
@@ -121,9 +121,10 @@ fn read<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> (BTreeMap<String, T>, End
 /// before the first fault where it is torn. One past its week
 /// as the file is read is not kept, so a file that holds such
 /// sessions until it is next written whole costs its reader no memory
-/// for them.
+/// for them. Each is read as it is kept between asks ([`Held`]), its
+/// presence as text.
 pub(super) fn said(bytes: &[u8], since: i64) -> Option<Said> {
-    let (mut said, ends) = read::<Gone>(bytes);
+    let (mut said, ends) = read::<Held>(bytes);
     if ends == Ends::Otherwise {
         return None;
     }

@@ -33,7 +33,9 @@ impl<'de> Deserialize<'de> for Plain {
 }
 
 /// The word `written` is the text of: none where it can't be read.
-fn read(written: &str) -> Option<Value> {
+/// A word this read and that was written again as text, as a value
+/// writes itself, reads here as the same word.
+pub(crate) fn read(written: &str) -> Option<Value> {
     let mut text = serde_json::Deserializer::from_str(written);
     let word = Plain::deserialize(&mut text).and_then(|word| text.end().map(|()| word));
     word.ok().map(|Plain(word)| word)
