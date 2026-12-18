@@ -84,6 +84,14 @@ QtObject {
             [Counted.named(landing("s-01 core.nix#15545 2026-12-18T16:40:00Z")),
                 Counted.named({ kind: "try", is: "given:on:sound:offer" })],
             ["landing:s-01_core.nix#15545_2026-12-18T16:40:00Z", "given:on:sound:offer"]);
+        // The head counts it with what might interest him, so it is named as the rest are.
+        Expect.same("an answer that reached nobody by the key the agents daemon keeps it "
+            + "by, and none of it where that holds words",
+            [Counted.named({ kind: "read",
+                is: "answer-ungiven:agents:SKIFF:question:2026-12-18T16:40:00Z" }),
+                Counted.named({ kind: "read", is: "answer-ungiven:agents:SKIFF:the blue key" })],
+            ["answer-ungiven:agents:SKIFF:question:2026-12-18T16:40:00Z",
+                "answer-ungiven:unnamed"]);
     }
 
     // No name holds a word of its row: a to-do with no id is told from another by its
