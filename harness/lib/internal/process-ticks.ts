@@ -273,10 +273,26 @@ export function listedOnce(
 	list: () => NestedListing | undefined,
 	clock: () => number = () => performance.now(),
 ): Nested {
+	const kept = listedOnceNow(list, clock);
+	return async (since) => kept(since);
+}
+
+/** {@link Nested}, answered at once, for a caller that can't wait. */
+export type NestedNow = (since: number) => NestedListing | undefined;
+
+/**
+ * {@link listedOnce}, answered at once: /proc is read without a wait
+ * either way, and the quest workflow's session liveness answers on
+ * pi's input path, where nothing can be awaited.
+ */
+export function listedOnceNow(
+	list: () => NestedListing | undefined,
+	clock: () => number = () => performance.now(),
+): NestedNow {
 	let kept:
 		| { readonly listing: NestedListing; readonly at: number }
 		| undefined;
-	return async (since) => {
+	return (since) => {
 		const age = kept === undefined ? undefined : clock() - kept.at;
 		const serves =
 			kept !== undefined &&
@@ -303,12 +319,21 @@ function nestedHere(): NestedListing | undefined {
 	});
 }
 
+/**
+ * This machine's nested processes, one listing kept for every asker in
+ * this process, or nothing off Linux: only Linux counts pids in
+ * namespaces, and only its /proc says so.
+ */
+export const nestedHereNow: NestedNow | undefined =
+	process.platform === "linux" ? listedOnceNow(nestedHere) : undefined;
+
 /** This machine's account of its processes, ticks included. */
 export const tickFacts: TickFacts = {
 	...systemFacts,
 	startTicks: startTicksFromProc,
-	// Only Linux counts pids in namespaces, and only its /proc says so.
-	...(process.platform === "linux" ? { nested: listedOnce(nestedHere) } : {}),
+	...(nestedHereNow === undefined
+		? {}
+		: { nested: async (since: number) => nestedHereNow(since) }),
 };
 
 /** A process as a record names it, with its start in ticks where there are any. */
@@ -328,14 +353,14 @@ export async function tickedOwnerNow(
  * boot time the kernel moves by seconds, so a listing begun within
  * this of it may be older than the process and is read again.
  */
-const SPEAKS_AFTER_MS = 60_000;
+export const SPEAKS_AFTER_MS = 60_000;
 
 /**
  * How old a listing may be and still say a process runs. One kept
  * longer can say who was absent, which never changes, and not who is
  * still there.
  */
-const FOUND_STALE_MS = 2000;
+export const FOUND_STALE_MS = 2000;
 
 /**
  * Whether a recorded process still runs: by its ticks when the record

@@ -22,8 +22,13 @@ import {
 import { hostedStanding } from "../../../core/session/registry.ts";
 import { sessionSlot } from "../../../core/session/slot.ts";
 import { currentBootToken } from "../../boot-token.ts";
-import { pidNamespaceHere } from "../../process/pid-namespace.ts";
+import type { NestedListing, NestedProcess } from "../../process/nested.ts";
+import { MACHINES_OWN, pidNamespaceHere } from "../../process/pid-namespace.ts";
 import {
+	FOUND_STALE_MS,
+	type NestedNow,
+	nestedHereNow,
+	SPEAKS_AFTER_MS,
 	startSecondsFromProcSync,
 	startTicksFromProcSync,
 	type TickedOwner,
@@ -94,6 +99,19 @@ export interface ProbeProcessDeps {
 	 * host that keeps none (macOS) is judged by its start token alone.
 	 */
 	startTicks?: (pid: number) => number | undefined;
+	/**
+	 * The pid namespace the reader counts its pids in, as Linux names
+	 * it. Optional, because a host that has none (macOS), or can't read
+	 * its own, asks every recorded pid of its own table as before.
+	 */
+	localPidSpace?: string;
+	/**
+	 * The processes the reader sees counted in a namespace below its
+	 * own, from a listing begun later than `since`, in milliseconds.
+	 * Optional, because only Linux has any: without it a process counted
+	 * in another namespace than the reader's can't be told.
+	 */
+	nested?: NestedNow;
 }
 
 /**
@@ -355,11 +373,14 @@ export function currentInstanceId(ref?: SessionRef): string {
 export function localProcessDeps(): ProbeProcessDeps {
 	const localBootToken = currentBootToken();
 	const linux = process.platform === "linux";
+	const localPidSpace = pidNamespaceHere();
 	return {
 		localHostId: hostname(),
 		inspect: inspectHere,
 		...(localBootToken ? { localBootToken } : {}),
 		...(linux ? { startTicks: startTicksFromProcSync } : {}),
+		...(localPidSpace === undefined ? {} : { localPidSpace }),
+		...(nestedHereNow === undefined ? {} : { nested: nestedHereNow }),
 	};
 }
 
@@ -391,6 +412,12 @@ export function sameStart(a: string, b: string): boolean {
  * different start token is gone (reuse), a matching token is
  * matching, and anything the inspection could not determine is
  * unknown.
+ *
+ * A pid the record says was counted in another pid namespace than the
+ * reader's is never asked of the reader's table, where it names some
+ * other process or none: it is looked for among the processes the
+ * reader sees counted below it ({@link probeBelow}), and one the
+ * reader can't see is unknown, never gone.
  */
 export function probeProcess(
 	id: ProcessIdentity,
@@ -401,7 +428,9 @@ export function probeProcess(
 	// earlier boot is dead without asking the OS: whatever holds that
 	// pid now is a reuse, even when its start token happens to match.
 	if (fromAnotherBoot(id, deps)) return "gone";
-	const verdict = probeOwnerProcess(id, deps);
+	const verdict = countedApart(id, deps)
+		? probeBelow(id, deps)
+		: probeOwnerProcess(id, deps);
 	if (verdict !== "matching" || !id.hosted) return verdict;
 	if (
 		!isOwner(id.hosted.owner) ||
@@ -417,6 +446,99 @@ export function probeProcess(
 		session: id.hosted.session,
 	});
 	return standing === "running" ? "matching" : standing;
+}
+
+/**
+ * Whether the record says its pid was counted in another pid namespace
+ * than the reader's, so the reader's own table of pids says nothing of
+ * it: a cloud room's pi is pid 2 in a namespace of its own, and every
+ * other room, a fenced command and the machine's own namespace each
+ * read that pid as a process long gone or as somebody else (09ALWV,
+ * 18 December: 41 open records read gone from one room's seat, live
+ * sessions among them). Only when both are known: a record from before
+ * namespaces were kept, or a reader that names none, is judged by the
+ * reader's table as before.
+ */
+export function countedApart(
+	id: ProcessIdentity,
+	deps: Pick<ProbeProcessDeps, "localPidSpace">,
+): boolean {
+	return (
+		id.pidSpace !== undefined &&
+		deps.localPidSpace !== undefined &&
+		id.pidSpace !== deps.localPidSpace
+	);
+}
+
+/**
+ * The verdict for a process counted in another pid namespace than the
+ * reader's, as process-ticks.ts's `standingElsewhere` gives it to a
+ * caller that can wait, by the same two bounds: a listing speaks for a
+ * process only where it began long enough after the recorded start,
+ * which is worked out from a boot time the kernel moves by seconds,
+ * and says one still runs only while it is fresh. The kernel shows a reader each process counted
+ * below it and the pid that process calls itself, so one found there,
+ * by that pid, its start and its namespace, is matching. The machine's
+ * own namespace sees every process, so there one not found is gone,
+ * where the listing saw them all and is surely later than the process:
+ * begun since the ask, or long enough after the recorded start. A
+ * reader in a namespace of its own sees only what it holds, so there
+ * one not found is unknown, as it is wherever nothing could be listed.
+ */
+function probeBelow(id: ProcessIdentity, deps: ProbeProcessDeps): ProcessProbe {
+	if (!deps.nested) return "unknown";
+	const asked = Date.now();
+	const started = Date.parse(id.startToken);
+	// A start that reads as no time is spoken for by no kept listing.
+	const speaksAfter = Number.isFinite(started)
+		? started + SPEAKS_AFTER_MS
+		: Number.POSITIVE_INFINITY;
+	const first = deps.nested(speaksAfter);
+	const stale =
+		first !== undefined &&
+		holds(first, id, deps) &&
+		Date.now() - first.began > FOUND_STALE_MS;
+	const listing = stale ? deps.nested(Date.now() - 1) : first;
+	if (listing === undefined) return "unknown";
+	if (holds(listing, id, deps)) return "matching";
+	if (deps.localPidSpace !== MACHINES_OWN) return "unknown";
+	const later = listing.began >= asked || listing.began > speaksAfter;
+	return listing.whole && later ? "gone" : "unknown";
+}
+
+/** Whether `listing` holds the process `id` names. */
+function holds(
+	listing: NestedListing,
+	id: ProcessIdentity,
+	deps: ProbeProcessDeps,
+): boolean {
+	return listing.processes.some((one) => isIt(one, id, deps));
+}
+
+/**
+ * Whether `one`, a process counted below the reader, is the one `id`
+ * names: it calls itself that pid, is counted in the namespace the
+ * record names, where its own can be read, and started when the record
+ * says, by ticks where the record keeps them and the reader is in its
+ * boot, and by its start token otherwise.
+ */
+function isIt(
+	one: NestedProcess,
+	id: ProcessIdentity,
+	deps: ProbeProcessDeps,
+): boolean {
+	if (one.pid !== id.pid) return false;
+	if (one.pidSpace !== undefined && one.pidSpace !== id.pidSpace) return false;
+	const byTicks =
+		id.startTicks !== undefined &&
+		id.bootToken !== undefined &&
+		id.bootToken === deps.localBootToken;
+	return byTicks
+		? one.startTicks === id.startTicks
+		: sameStart(
+				lstartOf(Math.floor(one.startedAt / MS_PER_SECOND)),
+				id.startToken,
+			);
 }
 
 function probeOwnerProcess(

@@ -182,7 +182,11 @@ import {
 } from "../lib/internal/carry/older-logs.ts";
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
-import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
+import {
+	questHere,
+	runsHere,
+	unseenHere,
+} from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
@@ -754,6 +758,7 @@ const here = questHere(
 	},
 	{
 		runs: runsHere,
+		unseen: (record) => unseenHere(record),
 		parked: (session) => isParked(session),
 		hosts: rostersRead,
 	},

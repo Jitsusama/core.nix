@@ -248,8 +248,9 @@ describe("whether the logs a session left here may be renamed", () => {
 	});
 
 	// A pid names a process only among those counted with it: a room's
-	// pi is pid 2 in a namespace of its own, and to one asking from the
-	// machine's own that pid is another process, which reads as gone.
+	// pi is pid 2 in a namespace of its own, and to one asking from
+	// another that pid is another process, so a probe's gone is believed
+	// only of a pid counted where it was asked.
 	it("believes a process gone only where its record counted it in the pid namespace asked from", () => {
 		const counted = { ...ITS_PI, pidSpace: A_SPACE };
 		const registry = registryWith(JSON.stringify(opened(counted)));

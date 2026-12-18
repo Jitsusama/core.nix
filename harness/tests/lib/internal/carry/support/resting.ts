@@ -42,6 +42,7 @@ export function questHere(over: Partial<QuestHere>): QuestHere {
 		quest: QUEST,
 		resting: [],
 		hosted: [],
+		unseen: [],
 		sessions: new Set(),
 		held: [],
 		trees: [],

@@ -17,8 +17,12 @@
  * each tree a session of the quest holds, unless that session's done
  * file is written. Only a done file that reads as that session's of
  * this quest excuses one, since a fenced command can write a file of
- * its name. Each leaves the carry not whole, said once with what ends
- * it; the quest's other trees go all the same.
+ * its name. A session whose pi can't be asked after from where the
+ * carry is asked, counted in a pid namespace this one can't see into,
+ * stays the same way with the trees it holds: it may run, and carried
+ * while it does its log would be copied under it. Each leaves the
+ * carry not whole, said once with what ends it; the quest's other
+ * trees go all the same.
  *
  * It costs that a quest with such a session isn't carried whole until
  * its host runs it and the carry is asked again, or a person mends
@@ -91,6 +95,13 @@ export type RestLine =
 function hostedWhy(host: string): string {
 	return `a session the ${host} host on this machine keeps that no pi runs can't be told to carry itself, and that host would take it up here again, a second writer on its log; ask the carry again once that host runs it. Starting the host is for whoever keeps this machine, never for a session in the middle of work, since it restarts every session that host runs: systemctl --user restart pi-host-${host}.service`;
 }
+
+/**
+ * Why a session whose pi can't be asked after from here stays, and
+ * what has it go.
+ */
+export const UNSEEN_WHY =
+	"its record names a pi counted in another pid namespace than the one this carry was asked from, which can't see whether that pi still runs, and a session carried while its pi runs would have its log copied under it; ask the carry again from the machine's own pid namespace, which sees every process, or once the session has carried itself or ended";
 
 /** `sessions` as a line names those that stay. */
 function staying(sessions: readonly string[]): string {
@@ -235,6 +246,17 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 			leaves(
 				session,
 				`its session ${session} stays here, kept by the ${host} host; the failed line says what ends that`,
+			);
+		}
+	}
+	const unseen = here.unseen.filter((session) => !went(session));
+	if (unseen.length > 0) {
+		refused.push(`${staying(unseen)} here: ${UNSEEN_WHY}`);
+		for (const session of unseen) {
+			stayed.add(session);
+			leaves(
+				session,
+				`its session ${session} stays here, since whether its pi runs can't be told from the pid namespace asked from; the failed line says what ends that`,
 			);
 		}
 	}

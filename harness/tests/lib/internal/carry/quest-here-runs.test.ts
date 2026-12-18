@@ -15,6 +15,7 @@ import {
 	runsAgain,
 	runsByRecord,
 	runsNow,
+	unseenHere,
 } from "../../../../lib/internal/carry/quest-here.ts";
 import { currentProcessIdentity } from "../../../../lib/internal/quest/sessions/process-liveness.ts";
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
@@ -56,6 +57,46 @@ function registryWith(text: string): string {
 	writeFileSync(join(dir, `${SESSION}.json`), text);
 	return dir;
 }
+
+describe("whether a session's pi can't be asked after from here", () => {
+	const ROOM = "pid:[4026533281]";
+	/** A reader in one room's pid namespace, which lists nothing below it. */
+	const room = {
+		localHostId: hostname(),
+		localPidSpace: ROOM,
+		inspect: () => ({ kind: "gone" }) as const,
+		nested: () => ({ began: Date.now() + 1, processes: [], whole: true }),
+	};
+	/** Another room's pi: pid 2 in a namespace of its own. */
+	const apart = { ...GONE, pid: 2, pidSpace: "pid:[4026533999]" };
+
+	it("can't where its record names a pi counted in another room's pid namespace", () => {
+		expect(
+			unseenHere({ ...RECORD, process: apart }, room),
+			"a room sees no other room's pi",
+		).toBe(true);
+	});
+
+	it("can from the machine's own namespace, which sees every process", () => {
+		const machine = { ...room, localPidSpace: "pid:[4026531836]" };
+
+		expect(
+			unseenHere({ ...RECORD, process: apart }, machine),
+			"its whole listing holds no such pi, so it is gone",
+		).toBe(false);
+	});
+
+	it.each([
+		["names no process", undefined],
+		["names one counted here", { ...apart, pidSpace: ROOM }],
+		["names no pid namespace", GONE],
+		["names another machine's", { ...apart, hostId: "another-machine" }],
+	])("can, or has nothing to ask, where its record %s", (_what, process) => {
+		const record = { ...RECORD, ...(process ? { process } : {}) };
+
+		expect(unseenHere(record, room), "nothing hides its pi").toBe(false);
+	});
+});
 
 describe("whether a pi here runs a session, by its record", () => {
 	it.each([
