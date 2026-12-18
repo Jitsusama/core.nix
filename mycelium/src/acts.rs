@@ -198,7 +198,7 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// for a cause it says, saying that cause, the act's
 /// first word is no whole path, which would be found by where the
 /// node happens to stand, or its row names the hyphae it runs for
-/// or the hosts its word may be on and names none. Each that no ask mends says what would,
+/// or the hosts or folders of its word and names none. Each that no ask mends says what would,
 /// that it is for whoever keeps `machine` to bring about, never "this
 /// machine", since its asker may stand on another, and who is told
 /// ([`TELLS`]).
