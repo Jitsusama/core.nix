@@ -146,6 +146,7 @@ import {
 	spawnModelOf,
 	spawnOnKind,
 } from "./spawn-model.ts";
+import { toldStrict } from "./spawn-room-fence.ts";
 import {
 	claimRunning,
 	insideSandbox,
@@ -339,8 +340,13 @@ export function withFence(
 	const carried = handed && isDeclaredFence(adopted) ? adopted : handed;
 	const unstaged = result.details?.unstaged === true;
 	const unmarked = result.details?.unmarked === true;
-	const fence =
-		unstaged || unmarked
+	// A room's node is told strict for a pi handed strict, whatever was
+	// claimed for it, and says its hold began so (spawn-room-fence.ts):
+	// that is then the fence it runs in, and nothing is unsure of it.
+	const began = result.details?.began === "strict" && carried === "strict";
+	const fence = began
+		? toldStrict(asked)
+		: unstaged || unmarked
 			? declarationSettled(asked, {
 					staged: !unstaged,
 					carried: true,

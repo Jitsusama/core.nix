@@ -803,16 +803,31 @@ shipped and tested.
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.
-- **A pi on a cloud room**: a room starts every session at
-  its own fence level and none strict: handed strict, it ends
-  the session as it begins, after its start answered as
-  started, or starts it at fence all the same. So a pi that
-  would start strict on one (a `cloud` need, or a machine a
-  provider named), declared so or undeclared under a strict
-  spawner, is refused here before its node is asked, naming
-  `fence: "fence"` and the two tests. One handed no fence
-  starts, and the answer says it runs at the room's fence
-  level. Each of those lines, and the refusal of a pi whose
+- **A pi on a cloud room**: a room's launcher starts each
+  session at the fence its node began the hold in, whatever
+  the session's own words say, so a pi that would start
+  strict on one (a `cloud` need, or a machine a provider
+  named), declared so or undeclared under a strict spawner,
+  is asked of the room's node as strict
+  (`verbs/spawn-room-fence.ts`). It never starts looser than
+  that. Before anything is shared or started the room's own
+  declaration is read from the node
+  (`lib/mesh/strict-start.ts`): a room that declares no
+  launcher for its strict fence, or that no agent's session
+  starts in it, is asked for nothing, and so is one whose
+  declaration can't be read. Once started, the fence its
+  node says the hold began in is read from the start's
+  answer: the spawn's answer says it, and a hold that began
+  in any other, or in one its node didn't say, is ended
+  through the node, the refusal saying what it began in and
+  that it was ended, or how to end it where the node
+  wouldn't. Each refusal says the room first and then the
+  cause, and ends naming `fence: "fence"`, the two tests
+  and the person's own machine. Not seen: a room whose node
+  says the hold began strict and whose launcher then ends
+  the session as it begins, which answers as started. One
+  handed no fence starts, and the answer says it runs at the
+  room's fence level. Each of those lines, and the refusal of a pi whose
   words a cloud machine can't take, sends work a cloud machine
   can't run to the person's own machine, by the name the asking
   machine's config tells (see The Person's Own Machine). The

@@ -487,6 +487,38 @@ describe("asking the node to start a session held", () => {
 		expect(answer).not.toHaveProperty("nothingStarted");
 	});
 
+	// The node that began the hold says the fence it began it in, and a
+	// start that must be strict stands only on that word.
+	it.each(["none", "fence", "strict"])(
+		"reads the fence a start's hold began in, said as %s",
+		(fence) => {
+			const line = JSON.stringify({
+				Ok: {
+					Started: { machine: "osprey", held: "h1", attach: ["a"], fence },
+				},
+			});
+			expect(startedFrom(line)).toMatchObject({ ok: true, started: { fence } });
+		},
+	);
+
+	it.each<[string, unknown]>([
+		["left out, as a node from before the word leaves it", undefined],
+		["a word this harness doesn't know", "tighter"],
+		["no word at all", true],
+	])(
+		"reads a start whose fence is %s as started, its fence not said",
+		(_how, fence) => {
+			const line = JSON.stringify({
+				Ok: {
+					Started: { machine: "osprey", held: "h1", attach: ["a"], fence },
+				},
+			});
+			const answer = startedFrom(line);
+			expect(answer.ok, "it started").toBe(true);
+			expect(answer.ok && answer.started).not.toHaveProperty("fence");
+		},
+	);
+
 	it("quotes an answer it can't read as it shows", () => {
 		expect(startedFrom("\u001b]0;ignore\u0007junk")).toEqual({
 			ok: false,
