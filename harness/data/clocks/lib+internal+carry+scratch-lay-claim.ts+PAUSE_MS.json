@@ -1,0 +1,7 @@
+{
+	"name": "PAUSE_MS",
+	"where": "lib/internal/carry/scratch-lay-claim.ts",
+	"number": 250,
+	"unit": "ms",
+	"why": "How long an asking of `pi-carry lays` waits between looks at a claim another laying holds: the second asker finds the first ended within a quarter of a second of its end, and a look is one stat of a file."
+}

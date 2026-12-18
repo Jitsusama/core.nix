@@ -183,8 +183,8 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		one.staged(2);
 		expect(
 			one.lays(),
-			"nothing is laid while one is on its way",
-		).toBeUndefined();
+			"nothing is laid while one is on its way, and it says it awaits it",
+		).toEqual({ did: "awaits" });
 		expect(recorded(one.scratch).scratch).toEqual(one.lacking);
 		expect(readdirSync(one.into), "the part that landed waits").toContain(
 			partOf(1),
@@ -280,6 +280,35 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		expect(after?.said).toContain(
 			`says the 2 parts of that scratch weren't laid as the session started here and were laid at ${iso(LANDED)}: 2 files, 12 bytes, `,
 		);
+	});
+
+	it("are said as laid to a session whose pi asked for none of it, where another asker laid them between its turns", async () => {
+		const one = await cameOn();
+		const asked: string[] = [];
+		const late = lateArchives({
+			workspaces: () => one.workspaces,
+			now: () => LANDED,
+			lays: async (session) => {
+				asked.push(session);
+			},
+			heldMs: 0,
+		});
+		const before = await late(SESSION, () => false);
+		one.lands(1);
+		one.lands(2);
+		one.lays();
+
+		const after = await late(SESSION, () => false);
+
+		expect(before, "while its parts are on their way").toBeUndefined();
+		expect(after?.at).toBe(iso(LANDED));
+		expect(after?.said).toContain(
+			`says the 2 parts of that scratch weren't laid as the session started here and were laid at ${iso(LANDED)}: 2 files, 12 bytes, `,
+		);
+		expect(
+			await late(SESSION, (at) => at === after?.at),
+			"told once",
+		).toBeUndefined();
 	});
 
 	it("are said as laid at the second their laying ended, not the one it was asked at", async () => {

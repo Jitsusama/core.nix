@@ -1,0 +1,7 @@
+{
+	"name": "EVERY_MS",
+	"where": "lib/internal/carry/scratch-lay-claim.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How often a laying of a session's scratch freshens the claim it holds against another asking of `pi-carry lays`, on a thread of its own, so the claim's time stays well inside what STALE_MS allows while gigabytes are laid on the process's own thread."
+}

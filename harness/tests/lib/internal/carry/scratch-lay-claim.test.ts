@@ -71,7 +71,7 @@ describe("a laying's claim on a session's scratch", () => {
 		expect(before, "taken while the first held it").toBe(false);
 		expect(existsSync(claim), "held by the second").toBe(true);
 		back();
-		expect(existsSync(claim)).toBe(false);
+		expect(existsSync(claim), "once the second gave it back").toBe(false);
 	});
 
 	it("is kept fresh while it is held, however long ago it was taken", async () => {
@@ -95,7 +95,7 @@ describe("a laying's claim on a session's scratch", () => {
 
 		expect(readFileSync(claim, "utf8")).not.toBe("left-by-another");
 		back();
-		expect(existsSync(claim)).toBe(false);
+		expect(existsSync(claim), "once given back").toBe(false);
 	});
 
 	it("leaves a claim another took over where it stands, given back late", async () => {
@@ -113,7 +113,7 @@ describe("a laying's claim on a session's scratch", () => {
 
 		const back = await layingClaimed(claim);
 
-		expect(existsSync(claim)).toBe(false);
+		expect(existsSync(claim), "a claim written").toBe(false);
 		expect(() => back()).not.toThrow();
 	});
 });

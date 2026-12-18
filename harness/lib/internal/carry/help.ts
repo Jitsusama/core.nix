@@ -22,6 +22,14 @@ export const ASKED_WRONGLY = 64;
 export const NO_BEGINNING = 65;
 
 /**
+ * What `pi-carry lays` exits with where what a scratch lacks hasn't
+ * all landed, so nothing was laid: sysexits' code for a failure that
+ * passes, so a node that asks it as a part lands tells that from 1,
+ * a scratch read and not laid.
+ */
+export const LAYS_AWAITS = 75;
+
+/**
  * What `pi-carry brings` exits with where the folder couldn't be read:
  * sysexits' code for input that can't be opened, so that whoever asks
  * tells it from 1, a carry that would not bring the folder.
@@ -133,14 +141,18 @@ Forms:
            take away the archive a scratch was laid whole from,
            once each file it holds stands in the scratch, the
            record saying so first, or saying why it stays; the
-           session's pi asks it as a turn begins, and a hand may
-           for any archive that record says wasn't laid or stays
+           session's pi asks it as a turn begins, its machine's
+           node as the last part lands, and a hand may for any
+           archive that record says wasn't laid or stays; one
+           asking at a time lays, and another waits for it to end
 
 A value starting with a dash goes in one word, as --why=-h.
 
 It exits 0 when done, 1 when it couldn't do all it was asked, a line
 saying why, and ${ASKED_WRONGLY} when asked wrongly. Begins exits ${NO_BEGINNING}, a line
 saying why, where a carried session's record leads to no one folder.
+Lays exits ${LAYS_AWAITS} where what the scratch lacks hasn't all landed, and
+1 where it was read and not laid; either way its last line says which.
 `;
 
 /**

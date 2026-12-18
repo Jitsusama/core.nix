@@ -135,6 +135,9 @@ it begins,
 `scratch-late-parts.ts` for a scratch's parts that land after its
 arrival came on, which says they follow and reads none until every
 one has landed,
+`scratch-lay-claim.ts` for the claim one asking of `pi-carry lays`
+holds against another, a pi's turn and the machine's node, so the
+second waits for the first to end,
 `parent-laid.ts` for a rolled log's parent laid beside it in pi's
 store once it landed whole by its bytes and their sum,
 `parent-late.ts` for one that lands after its session started, laid
