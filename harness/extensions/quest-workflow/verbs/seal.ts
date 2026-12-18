@@ -5,7 +5,6 @@
  * scratch removed.
  */
 
-import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
 	auditQuestRecord,
@@ -16,14 +15,12 @@ import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
-import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { primaryPlanDriftIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
 	type JournalChange,
 	recordStructuralOp,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
-import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	carriedTo,
@@ -32,10 +29,7 @@ import {
 	givenBack,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
-import {
-	standsHereUnrecorded,
-	treesHere,
-} from "../../../lib/internal/quest/workspace/tree-place.ts";
+import { standsHereUnrecorded } from "../../../lib/internal/quest/workspace/tree-place.ts";
 import {
 	listTreesOnQuest,
 	removeTreeFromQuest,
@@ -53,7 +47,7 @@ import {
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
-import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
+import type { QuestTree } from "../../../lib/quest/index.ts";
 import { count, noun, verb } from "../../../lib/ui/count.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import {
@@ -66,6 +60,10 @@ import {
 import { outsideWritesSaid, readOutsideWrites } from "../outside-writes.ts";
 import { recordBreakage } from "../record-watch.ts";
 import type { QuestState } from "../state.ts";
+import {
+	sessionsOnRecord as readSessionsFromQuest,
+	releaseTreesAtEnd,
+} from "../trees/trees-at-end.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { sproutedLanesAtEnd } from "./lanes.ts";
 import { subdirForDocumentId } from "./queries.ts";
@@ -77,17 +75,10 @@ import {
 	refuse,
 } from "./shared.ts";
 import {
-	askedWhoElse,
-	atItsEnd,
 	heldByAnotherQuest,
-	keptForAnother,
-	type PruneSaid,
 	prunesSaid,
 	releaserOf,
 	sessionsWithin,
-	unsaidEnded,
-	type Within,
-	whyItStands,
 } from "./tree-ended.ts";
 import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
 
@@ -103,121 +94,6 @@ function primaryPlanDrift(
 	state: QuestState,
 ): { planId: string; done: number; total: number } | undefined {
 	return state.questDir ? primaryPlanDriftIn(state.questDir) : undefined;
-}
-
-/** Read the loaded quest's sessions list off disk. */
-function readSessionsFromQuest(state: QuestState): QuestSession[] {
-	if (!state.questDir) return [];
-	try {
-		const readme = join(state.questDir, "README.md");
-		const text = readFileSync(readme, "utf8");
-		const parsed = parseQuestFrontMatter(text);
-		// A room's own sessions lie beside the README (seat-sessions.ts).
-		return sessionsRead(state.questDir, parsed?.frontMatter.sessions ?? []);
-	} catch {
-		// Quest README missing or unreadable; treat as no
-		// sessions so we don't accidentally block pruning.
-		return [];
-	}
-}
-
-async function pruneAllTreesOnQuest(
-	state: QuestState,
-	signal?: AbortSignal,
-): Promise<{
-	pruned: string[];
-	blocked: { path: string; reason: string }[];
-	/** What the providers said they did beyond removing a tree. */
-	said: PruneSaid[];
-}> {
-	const pruned: string[] = [];
-	const blocked: { path: string; reason: string }[] = [];
-	const said: PruneSaid[] = [];
-	if (!state.questDir) return { pruned, blocked, said };
-	const listing = listTreesOnQuest(state.questDir);
-	if (!listing.ok) return { pruned, blocked, said };
-	// Only this machine's: another machine's trees, seen through a
-	// shared quest, stay listed in the sealed README for that machine.
-	for (const tree of treesHere(listing.trees)) {
-		// Only auto-prune trees the tool scaffolded. Adopted trees, and
-		// legacy or hand-registered trees with no origin marker, are
-		// references the quest does not own, so concluding the quest
-		// must never delete them; they are released deliberately with
-		// tree-release.
-		if (tree.origin !== "scaffolded") continue;
-		// Stopped: the rest are left standing rather than each handed a
-		// signal that has already fired.
-		if (signal?.aborted) break;
-		// Re-read the live session list immediately before each prune
-		// rather than from one snapshot taken before the loop: the
-		// awaits below yield the event loop, so another session can
-		// attach into a tree we are about to prune and must be seen.
-		const standing = () =>
-			sessionsWithin(state, tree.path, () => readSessionsFromQuest(state));
-		// Its folder isn't taken from under a session that stands in
-		// it, the sealing one included: its every next command would
-		// fail. The road said is one that works.
-		const keeps = (within: Within): boolean => {
-			if (within.attached.length === 0) return false;
-			blocked.push({ path: tree.path, reason: whyItStands(within) });
-			return true;
-		};
-		const before = standing();
-		if (keeps(before)) continue;
-		const provider = releaserOf(tree);
-		if (!provider) {
-			blocked.push({ path: tree.path, reason: "no applicable provider" });
-			continue;
-		}
-		// The machine is asked who else stands in the tree, which walks
-		// every process and yields. So the stop and the quest's own
-		// sessions are read again once it has answered, and nothing
-		// yields between that read and the prune.
-		const asked = await askedWhoElse(state, tree, provider, before);
-		if (signal?.aborted) break;
-		const within = standing();
-		if (keeps(within)) continue;
-		// Nor from under a live session of another quest that the
-		// machine named there.
-		const another = keptForAnother(asked);
-		if (another !== undefined) {
-			blocked.push({ path: tree.path, reason: another });
-			continue;
-		}
-		// The quest's work is ending, so a provider may keep what the
-		// tree holds uncommitted and remove it, and says here where.
-		const end = atItsEnd(state, tree, provider, within, said, asked);
-		try {
-			await provider.release({
-				path: tree.path,
-				...end.told,
-				...(signal ? { signal } : {}),
-			});
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			blocked.push({
-				path: tree.path,
-				reason: `${message}${unsaidEnded(end.withheld)}`,
-			});
-			continue;
-		} finally {
-			end.settled();
-		}
-		// The worktree is gone; de-register it. If the frontmatter write
-		// fails the tree is half-pruned (removed on disk, still listed),
-		// so surface it for manual cleanup rather than reporting a clean
-		// prune.
-		const removal = removeTreeFromQuest(state.questDir, tree.path);
-		if (!removal.ok) {
-			blocked.push({
-				path: tree.path,
-				reason: `worktree removed but could not be de-registered: ${removal.reason}`,
-			});
-			continue;
-		}
-		pruned.push(tree.path);
-	}
-	return { pruned, blocked, said };
 }
 
 /** A tree left standing as the hypha ended, and why. */
@@ -583,7 +459,10 @@ export async function sealLoadedQuest(
 	// Prune before flipping status so a prune that cannot complete
 	// leaves the quest in its prior state with the blocked trees
 	// recorded, rather than sealing a still-active quest.
-	const { pruned, blocked, said } = await pruneAllTreesOnQuest(state, signal);
+	const { pruned, blocked, said } = await releaseTreesAtEnd(
+		state,
+		signal ? { signal } : {},
+	);
 	const told = prunesSaid(said);
 	const carried = await carriedGivenBack(
 		state,

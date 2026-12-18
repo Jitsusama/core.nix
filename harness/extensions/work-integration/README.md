@@ -2310,7 +2310,42 @@ The hourly run ends with the stores it doesn't sweep as trees
 disk; `sweep-passes.ts` makes those passes in their order, each
 under a look for a call of its own, and the runner then makes the
 pass over the folders a start made sessions under a cloud machine's
-trees (`extensions/quest-workflow/sessions/lanes-swept.ts`). First the host engine's folders: it marks each one no roster
+trees (`extensions/quest-workflow/sessions/lanes-swept.ts`) and,
+last, the pass over the trees of hyphae nobody will come back to
+(`scripts/pi-sweep-hypha-trees.ts`,
+`extensions/quest-workflow/trees/ended-trees-swept.ts`). The tree
+sweep passes a tree a hypha cut by, since the work tool keeps no
+record of it, so that pass reads the hyphae's own records: for a
+tree a hypha scaffolded on this machine whose hypha is sealed, or
+is live and has had no live cell on any machine for seven days, it
+asks the release the hypha's own sealing would, of the provider the
+tree's record names and no other, never with force. It lists before
+it takes: each tree it would release is said in the run's journal
+and written to `hypha-trees-listed.json` beside `sweep.log`, and
+released only by a pass a day or more after the one that first
+listed it, judged afresh then. A tree its provider refuses stays,
+said with the provider's own words, as
+`pi-sweep: hypha tree PATH (512 MB), of ID, which is sealed: stays,
+since its provider refused it: WHY`. It takes nothing where this
+machine's node doesn't answer, since the node alone says which cells
+live on other machines, or where a hypha or the list can't be read
+or written. Each take waits as an idle take does, none is begun
+under an armed act or a call the person is on, and `sweep.log` gets
+a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
+size) and as it ends (`hyphaTreeReleased` or `hyphaTreeKept`, with
+why). `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
+alone and only lists: each tree, its hypha, why the hypha is
+nobody's, its size walked whole, and what a pass would do; it
+changes nothing and writes no file. `--hypha-trees` makes the taking
+pass alone. A provider of hyphae's trees from outside the harness
+reaches the sweeper by a module the machine already names for it:
+beside its default export, the working layer's providers, a module
+may export `hyphaTreeProviders`, a function giving the providers a
+hypha cuts and releases by (`sweep-provider-modules.ts`). A tree
+whose record names a provider no module gives stays, and is said so
+at every pass with the way a session releases it.
+
+First of those stores, the host engine's folders: it marks each one no roster
 holds with the moment it was first seen so, and removes the ones
 long let go, a bounded pass at a time
 (`lib/core/session/engine-pass.ts`). A pass frees two gibibytes at

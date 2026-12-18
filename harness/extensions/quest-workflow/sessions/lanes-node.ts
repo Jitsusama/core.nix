@@ -93,7 +93,9 @@ const firstLine = (text: string): string =>
 	(text.trim().split("\n")[0] ?? "").slice(0, 160);
 
 /** The socket to ask each realm's node this machine runs at: its worker socket, else its own. */
-function socketsHere(sight: NodeSight): string[] {
+export function socketsHere(
+	sight: Pick<NodeSight, "env" | "workers">,
+): string[] {
 	const folder = sight.workers ?? WORKER_SOCKET_FOLDER;
 	return nodeSockets(sight.env).flatMap((own) => {
 		const worker = join(folder, `${basename(own, ".sock")}-worker.sock`);

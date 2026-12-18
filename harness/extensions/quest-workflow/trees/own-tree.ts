@@ -32,14 +32,14 @@ import {
 	WORK_READY,
 	WORK_REQUEST,
 	type WorkApi,
-} from "../../lib/core/work/events.ts";
+} from "../../../lib/core/work/events.ts";
 import {
 	canonicalPath,
 	gitTreeRootOf,
 	hasNoCommits,
 	isMainWorkingTree,
-} from "../../lib/internal/quest/workspace/git-signals.ts";
-import { currentSessionId } from "./verbs/shared.ts";
+} from "../../../lib/internal/quest/workspace/git-signals.ts";
+import { currentSessionId } from "../verbs/shared.ts";
 
 /** Answers whether the git tree holding a path is the session's own. */
 export type OwnTree = (start: string) => Promise<boolean>;

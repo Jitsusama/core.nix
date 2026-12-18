@@ -339,7 +339,15 @@ shipped and tested.
   name it by and the release noted as blocked, and the answer says
   what the folder holds at its top and which provider to tell. A
   hypha's pruning at its end still takes the provider's answer as
-  the tree gone. `tree-adopt`'s
+  the tree gone. That pruning (`trees/trees-at-end.ts`) releases
+  only the trees on the machine it runs on, so it is asked a
+  second way, by no session: the machine's sweeper lists each tree
+  of a hypha that is sealed, or is live and has had no live cell
+  on any machine for seven days, and asks the same release, with
+  no force, of those it listed a day or more before
+  (`trees/ended-trees-swept.ts`). It takes nothing where this
+  machine's node doesn't answer, and a tree its provider refuses
+  stays, said with why. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -374,7 +382,7 @@ shipped and tested.
   tree is wherever it is a clone of its own, as on a cloud machine:
   nobody shares it, and the guard cost such sessions 5 refusals in
   2 of them in a day, to 17 December. The working layer says whose
-  a tree is, over the bus (`own-tree.ts`), by the reading a
+  a tree is, over the bus (`trees/own-tree.ts`), by the reading a
   `work` call that names no tree chooses among; a snapshot, a
   carried tree, another session's tree and any other main checkout
   are refused unforced as before, and so is one another hypha

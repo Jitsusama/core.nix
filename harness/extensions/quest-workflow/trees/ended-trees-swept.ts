@@ -1,0 +1,445 @@
+/**
+ * The machine's sweep of the trees of hyphae nobody will come back to,
+ * run by the sweeper outside every host (`scripts/pi-sweep.ts`).
+ *
+ * A hypha's tree goes only by its hypha: a session's `tree-release`, or
+ * the release its sealing asks (`trees-at-end.ts`). Both run in a
+ * session on the machine the tree stands on. A session moved to another
+ * machine leaves its tree behind, and a sealing there releases only
+ * that machine's trees, leaving the rest listed "for that machine alone
+ * to drop", which nothing on it did: on 18 December four such trees,
+ * 20,751 MB, stood on a cloud machine no session sat on, one of a
+ * hypha sealed elsewhere six days before and three of hyphae benched
+ * with no session anywhere. The tree sweep passes them by, since the
+ * work tool keeps no record of a tree a hypha cut.
+ *
+ * So this pass reads every realm's hyphae on this machine and, for a
+ * tree a hypha scaffolded whose record names this machine, asks that
+ * same release where the hypha is sealed, or is live and has had no
+ * live cell on any machine for seven days. It is the hypha's release
+ * and no second road: a provider is told the tree's work has ended
+ * only by `../verbs/tree-ended.ts`'s conditions, a tree somebody stands in
+ * stays, and a provider that can't say it loses nothing, or set what
+ * the tree holds aside, refuses and the tree stays, said with why.
+ *
+ * Whether a cell lives is read two ways, and a hypha is nobody's only
+ * by both: this machine's own records, as every rule that asks reads
+ * them (`../sessions/living-hyphae.ts`), and the cells present on its
+ * mesh, which its node brings from every machine it links. A cell
+ * that says it extends the hypha keeps its trees, ended or not, since
+ * a presence is let go once its session is. The node must answer for
+ * that word to be current: where it doesn't, or any hypha or record
+ * goes unread, the pass takes nothing, sealed hyphae's trees too,
+ * since a sealing may have been undone where this machine can't see.
+ *
+ * It lists before it takes. Asked only to list, it says each tree, its
+ * hypha, why the hypha is nobody's, its size and what a pass would do,
+ * and changes nothing. Otherwise a tree it would release is written
+ * down first, beside the sweep's log, and released only by a pass a
+ * day or more after the one that first listed it ({@link
+ * LISTED_FIRST_MS}), judged afresh then. Takes are paced by what the
+ * sweeper hands in, stop for what stands the sweep down, and each is
+ * written to the sweep's log as it is asked and as it ends, and to the
+ * hypha's Journey once the tree has gone.
+ *
+ * Known wrong: a cell on a machine this one's node has never linked
+ * is seen by neither reading; and a tree whose provider this sweeper
+ * loads no module for stays for good, said at every pass.
+ */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getTreeProvider } from "../../../lib/core/tree/index.ts";
+import {
+	type Measured,
+	measured,
+	megabytes,
+} from "../../../lib/core/work/set-aside/folders.ts";
+import { SWEEP_NUMBERS } from "../../../lib/core/work/sweep-numbers.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
+import {
+	discoverQuests,
+	type QuestEntry,
+} from "../../../lib/internal/quest/discovery/discovery.ts";
+import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import { writeWhole } from "../../../lib/internal/write-whole.ts";
+import { sessionsAt } from "../../../lib/mesh/node.ts";
+import type { QuestTree } from "../../../lib/quest/index.ts";
+import { storesOf, whyQuestsUnread } from "../claims.ts";
+import { socketsHere } from "../sessions/lanes-node.ts";
+import {
+	hyphaeLastLiving,
+	type LivingSight,
+} from "../sessions/living-hyphae.ts";
+import { presencesHere } from "../sessions/presences-here.ts";
+import { createQuestState, type QuestState } from "../state.ts";
+import { releaseTreesAtEnd } from "./trees-at-end.ts";
+
+/**
+ * How long a tree stands, from the pass that first lists it as one it
+ * would release, before a pass releases it.
+ */
+export const LISTED_FIRST_MS = 24 * 60 * 60 * 1000;
+
+/** The file, in the work state folder, of the trees listed and when each first was. */
+const LISTED_FILE = "hypha-trees-listed.json";
+
+/** What the pass reads of the machine; each left out is the machine's own. */
+export interface EndedTreesSight extends LivingSight {
+	/** This machine's nodes' answer, or nothing where one didn't answer. */
+	readonly node?: () => Promise<unknown>;
+	/** The cells present on this machine's mesh, from every machine its node brings. */
+	readonly presences?: () => readonly { readonly quest?: string }[];
+	/** A state over the hyphae under `questsRoot`, loaded with none. */
+	readonly state?: (questsRoot: string) => QuestState;
+	/** What the folder at `path` holds, walking `most` entries at most. */
+	readonly measured?: (path: string, most: number) => Promise<Measured>;
+}
+
+/** What the sweeper hands the pass. */
+export interface EndedTreesAsking {
+	/** The store of this realm's hyphae; every other realm's is read beside it. */
+	readonly questsRoot: string;
+	/** List what a pass would do, and change nothing. */
+	readonly listOnly: boolean;
+	/** Says a line in the run's journal. */
+	readonly tell: (line: string) => void;
+	/** Writes a line to the sweep's log. */
+	readonly log?: (line: Record<string, unknown>) => void;
+	/** Waits between two takes, as the sweep's own takes are paced. */
+	readonly between?: () => Promise<void>;
+	/** What the sweep stands down for now, or nothing. */
+	readonly standsDownFor?: () => Promise<string | undefined>;
+	/** Where the list of trees first listed is kept; the work state folder by default. */
+	readonly listedAt?: string;
+	readonly env?: NodeJS.ProcessEnv;
+	readonly sight?: EndedTreesSight;
+}
+
+/** A hypha nobody will come back to, with the trees it cut here. */
+interface Ended {
+	readonly id: string;
+	readonly dir: string;
+	readonly store: string;
+	readonly sealed: boolean;
+}
+
+/** One tree as the pass judged it. */
+interface Row {
+	readonly path: string;
+	readonly of: Ended;
+	readonly mb: number;
+	readonly more: boolean;
+	/** Why it stays, or nothing where it would go to its provider. */
+	readonly stays?: string;
+	/** Why its provider would not be told its work has ended. */
+	readonly withheld?: string;
+}
+
+/** The trees a hypha's record says it cut on this machine. */
+function cutHere(entry: QuestEntry): QuestTree[] {
+	return treesHere(entry.doc.frontMatter.trees ?? []).filter(
+		(tree) => tree.origin === "scaffolded",
+	);
+}
+
+/** Whether every node this machine runs answers at the socket a session of it asks. */
+async function nodesAnswer(env: NodeJS.ProcessEnv): Promise<unknown> {
+	const sockets = socketsHere({ env });
+	if (sockets.length === 0) return undefined;
+	for (const socket of sockets) {
+		if ((await sessionsAt(socket)) === undefined) return undefined;
+	}
+	return sockets;
+}
+
+/** Why the hypha is nobody's, as a line says it. */
+const whyEnded = (of: Ended): string =>
+	of.sealed ? "sealed" : "no live cell for seven days";
+
+/** What opens every line said of one tree. */
+function named({ path, of, mb, more }: Row): string {
+	const state = of.sealed ? "is sealed" : "has had no live cell for seven days";
+	return `hypha tree ${path} (${more ? "at least " : ""}${mb} MB), of ${of.id}, which ${state}`;
+}
+
+/** `text` ending on one full stop. */
+const stopped = (text: string): string => `${text.replace(/\.+$/, "")}.`;
+
+/** How a pass releases a tree it would release. */
+function released(row: Row): string {
+	return row.withheld === undefined
+		? "its provider told that its work has ended"
+		: `only where it holds nothing to lose, since ${row.withheld}`;
+}
+
+/**
+ * Why a tree is left unjudged for its provider, or nothing: the one
+ * its record names is not loaded here, and no other is asked in its
+ * place, since only the provider that cut a tree knows what it holds.
+ */
+function unloaded(tree: QuestTree): string | undefined {
+	const id = tree.providerId;
+	if (id === undefined || getTreeProvider(id) !== undefined) return undefined;
+	return `the provider its record names, ${id}, isn't among those this sweep loads; \`hypha tree-release\` with its path, from a session on this machine, releases it`;
+}
+
+/** The trees an earlier pass listed, each with when it first was; none where unread. */
+function listedBefore(file: string): Map<string, number> {
+	try {
+		const read: unknown = JSON.parse(readFileSync(file, "utf8"));
+		if (typeof read !== "object" || read === null) return new Map();
+		return new Map(
+			Object.entries(read).filter(
+				(one): one is [string, number] => typeof one[1] === "number",
+			),
+		);
+	} catch {
+		// No list yet, or one that won't read: each tree is listed anew
+		// and waits its day again, which keeps it.
+		return new Map();
+	}
+}
+
+/** Keep `listed` at `file`, whole or not at all; why it wasn't, or nothing. */
+function keepListed(
+	file: string,
+	listed: ReadonlyMap<string, number>,
+): string | undefined {
+	try {
+		writeWhole(file, `${JSON.stringify(Object.fromEntries(listed))}\n`);
+		return undefined;
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+}
+
+/**
+ * The hyphae nobody will come back to that cut a tree here, or why
+ * they can't be told.
+ */
+async function endedHyphae({
+	questsRoot,
+	env = process.env,
+	sight = {},
+}: EndedTreesAsking): Promise<Ended[] | { none: string; once: string }> {
+	const mended = "that is mended";
+	const unseen = whyQuestsUnread(questsRoot);
+	if (unseen !== undefined) return { none: unseen, once: mended };
+	const stores = storesOf(questsRoot);
+	const walks = stores.map((store) => discoverQuests(store));
+	const living = await hyphaeLastLiving(
+		stores,
+		walks,
+		sight,
+		(entry) => cutHere(entry).length > 0,
+	);
+	if ("unread" in living) return { none: living.unread, once: mended };
+	if ((await (sight.node ?? (() => nodesAnswer(env)))()) === undefined) {
+		return {
+			none: "its node didn't answer, and it alone says which cells live on other machines",
+			once: "the node answers",
+		};
+	}
+	let extended: Set<string | undefined>;
+	try {
+		extended = new Set(
+			(sight.presences ?? presencesHere)().map((one) => one.quest),
+		);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return {
+			none: `the cells present on its mesh couldn't be read: ${why}`,
+			once: mended,
+		};
+	}
+	const last = new Map(living.hyphae.map((one) => [one.id, one.last]));
+	const ended: Ended[] = [];
+	walks.forEach(({ index }, at) => {
+		for (const entry of index.quests.values()) {
+			if (cutHere(entry).length === 0) continue;
+			const { id, status } = entry.doc.frontMatter;
+			const sealed = isSealedStatus(status);
+			// Said this way round so a moment that is no number keeps.
+			const lived = !((last.get(id) ?? Number.NaN) < living.since);
+			if (!sealed && (lived || extended.has(id))) continue;
+			ended.push({ id, dir: entry.dir, store: stores[at] ?? "", sealed });
+		}
+	});
+	return ended;
+}
+
+/**
+ * One pass: list each tree of a hypha nobody will come back to and,
+ * unless asked only to list, release those listed a day before.
+ */
+export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
+	const { tell, log = () => undefined, listOnly, sight = {} } = asking;
+	const ended = await endedHyphae(asking);
+	if (!Array.isArray(ended)) {
+		tell(
+			`hypha trees: this machine took none, since ${ended.none}; a pass once ${ended.once} judges them.`,
+		);
+		return;
+	}
+	const stateOf = (of: Ended): QuestState => {
+		const state = (
+			sight.state ?? ((questsRoot) => createQuestState({ questsRoot }))
+		)(of.store);
+		state.questDir = of.dir;
+		state.questId = of.id;
+		return state;
+	};
+	// The whole of a tree is walked only for a list somebody asked for:
+	// an hourly pass counts as far as the sweep's other counts do.
+	const most = listOnly
+		? Number.POSITIVE_INFINITY
+		: SWEEP_NUMBERS.countedEntries;
+	const rows: Row[] = [];
+	for (const of of ended) {
+		const judged = await releaseTreesAtEnd(stateOf(of), {
+			listOnly: true,
+			leaves: unloaded,
+		});
+		const size = async (path: string) => {
+			const held = await (sight.measured ?? measured)(path, most);
+			return { path, of, mb: megabytes(held.bytes), more: held.more };
+		};
+		for (const one of judged.would) {
+			rows.push({
+				...(await size(one.path)),
+				...(one.withheld === undefined ? {} : { withheld: one.withheld }),
+			});
+		}
+		for (const one of judged.blocked) {
+			rows.push({ ...(await size(one.path)), stays: one.reason });
+		}
+	}
+	for (const row of rows.filter((one) => one.stays !== undefined)) {
+		tell(stopped(`${named(row)}: stays, since ${row.stays}`));
+	}
+	const would = rows.filter((one) => one.stays === undefined);
+	if (listOnly) {
+		for (const row of would) {
+			tell(`${named(row)}: would be released, ${released(row)}.`);
+		}
+		tell(counted(rows, 0));
+		return;
+	}
+	const now = sight.now?.() ?? Date.now();
+	const file = asking.listedAt ?? join(stateDir("work"), LISTED_FILE);
+	const before = listedBefore(file);
+	const listed = new Map(
+		would.map((row) => [row.path, before.get(row.path) ?? now]),
+	);
+	const unkept = keepListed(file, listed);
+	if (unkept !== undefined) {
+		tell(
+			`hypha trees: this machine took none, since the list of what it would release couldn't be written at ${file}: ${unkept}; a pass once that is mended judges them.`,
+		);
+		return;
+	}
+	// Said this way round so a clock set back releases nothing.
+	const due = would.filter(
+		(row) => now - (listed.get(row.path) ?? now) >= LISTED_FIRST_MS,
+	);
+	for (const row of would.filter((one) => !due.includes(one))) {
+		tell(
+			`${named(row)}: listed now and left standing; a pass a day after its first listing releases it, ${released(row)}, where it reads the same then.`,
+		);
+	}
+	const { taken, stoodDown } = await take(asking, due, stateOf, log);
+	for (const path of taken) listed.delete(path);
+	if (taken.length > 0) keepListed(file, listed);
+	tell(counted(rows, taken.length));
+	if (stoodDown !== undefined) {
+		const left = due.length - stoodDown.reached;
+		tell(
+			`hypha trees: this machine stood down for ${stoodDown.why} with ${left} ${left === 1 ? "tree" : "trees"} still to release; a pass after it releases the rest.`,
+		);
+	}
+}
+
+/** The line of counts a pass ends on. */
+function counted(rows: readonly Row[], taken: number): string {
+	if (rows.length === 0) {
+		return "hypha trees: this machine holds no tree of a hypha that is sealed or has had no live cell for seven days.";
+	}
+	const mb = rows.reduce((sum, row) => sum + row.mb, 0);
+	const stay = rows.filter((row) => row.stays !== undefined).length;
+	return `hypha trees: this machine holds ${rows.length} ${rows.length === 1 ? "tree" : "trees"} of hyphae that are sealed or have had no live cell for seven days, ${mb} MB counted: this pass released ${taken}, and ${stay} ${stay === 1 ? "stays" : "stay"}, said above with why.`;
+}
+
+/** The marker a tree not this pass's to take is left with, never said. */
+const NOT_DUE = "not listed a day yet";
+
+/**
+ * Ask the release of each tree in `due`, a hypha at a time, paced and
+ * stopped as the sweeper says, logging each as it is asked and as it
+ * ends. Answers the trees that went, and what the pass stood down for
+ * with how many it had reached.
+ */
+async function take(
+	{ tell, between, standsDownFor }: EndedTreesAsking,
+	due: readonly Row[],
+	stateOf: (of: Ended) => QuestState,
+	log: (line: Record<string, unknown>) => void,
+): Promise<{ taken: string[]; stoodDown?: { why: string; reached: number } }> {
+	const taken: string[] = [];
+	const stop = new AbortController();
+	let reached = 0;
+	let stoodDown: { why: string; reached: number } | undefined;
+	for (const of of new Set(due.map((row) => row.of))) {
+		if (stop.signal.aborted) break;
+		const mine = new Map(
+			due.filter((row) => row.of === of).map((row) => [row.path, row]),
+		);
+		const state = stateOf(of);
+		const { pruned, blocked } = await releaseTreesAtEnd(state, {
+			signal: stop.signal,
+			leaves: async (tree) => {
+				const row = mine.get(tree.path);
+				if (row === undefined) return NOT_DUE;
+				const why = await standsDownFor?.();
+				if (why !== undefined) {
+					stoodDown = { why, reached };
+					stop.abort();
+					return why;
+				}
+				if (reached > 0) await between?.();
+				reached += 1;
+				// Written down before it goes.
+				log({
+					hyphaTreeAsked: tree.path,
+					hypha: of.id,
+					why: whyEnded(of),
+					mb: row.mb,
+				});
+				return unloaded(tree);
+			},
+		});
+		for (const path of pruned) {
+			const row = mine.get(path);
+			taken.push(path);
+			log({ hyphaTreeReleased: path, hypha: of.id });
+			appendJourneyByPath(
+				of.dir,
+				`The machine's sweep released the tree at ${path}, since the hypha ${of.sealed ? "is sealed" : "has had no live cell for seven days"}.`,
+			);
+			if (row) tell(`${named(row)}: released.`);
+		}
+		for (const { path, reason, refused } of blocked) {
+			const row = mine.get(path);
+			if (row === undefined || reason === NOT_DUE) continue;
+			log({ hyphaTreeKept: path, hypha: of.id, why: reason });
+			tell(
+				stopped(
+					`${named(row)}: stays, since ${refused ? "its provider refused it: " : ""}${reason}`,
+				),
+			);
+		}
+	}
+	return { taken, ...(stoodDown === undefined ? {} : { stoodDown }) };
+}

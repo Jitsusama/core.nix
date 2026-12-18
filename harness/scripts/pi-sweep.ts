@@ -98,7 +98,10 @@
  * machine, it lists the folders a start made sessions under the
  * trees, takes an ended session's that nobody stands in after its
  * capture, and tells a living session of its own once
- * (extensions/quest-workflow/sessions/lanes-swept.ts).
+ * (extensions/quest-workflow/sessions/lanes-swept.ts). Then it lists
+ * each tree of a hypha that is sealed or seven days without a live
+ * cell, and asks that hypha's own release of those listed a day before
+ * (pi-sweep-hypha-trees.ts).
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -114,12 +117,13 @@
  * Given `--folders` it sweeps nothing, takes no turn at the lock and
  * lists every folder under the trees (work-integration/sweep-folders.ts).
  * Given `--session-folders` it makes that last pass alone, and given
- * `--session-folders=list` the pass lists and takes none.
+ * `--session-folders=list` the pass lists and takes none; `--hypha-trees`
+ * and `--hypha-trees=list` ask the same of the pass over hyphae's trees.
  */
 
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
 	forgetTrees,
@@ -159,6 +163,7 @@ import {
 	lanesAsking,
 	passesAfterSweep,
 } from "../extensions/work-integration/sweep-passes.ts";
+import { moduleAt } from "../extensions/work-integration/sweep-provider-modules.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import type { TreeProvider } from "../lib/core/work/broker.ts";
 import {
@@ -184,10 +189,8 @@ import {
 	watched,
 	within,
 } from "../lib/core/work/watched-provider.ts";
-import { questWorkspacesRoot } from "../lib/internal/quest/workspace/workspace-root.ts";
-import { within as liesWithin } from "../lib/internal/sandbox/tree-git.ts";
 import { unattendedExec } from "../lib/internal/sandbox/unattended-exec.ts";
-import { cutTreeDir } from "../lib/internal/work-records.ts";
+import { hyphaTreesAsked, hyphaTreesRun } from "./pi-sweep-hypha-trees.ts";
 
 /** The setting that names the modules giving providers other than git. */
 const PROVIDER_MODULES = "PI_SWEEP_PROVIDERS";
@@ -229,14 +232,6 @@ export function harnessFromHere(packageDir: string) {
 		!context.parentURL?.startsWith(inside)
 			? next(specifier, { ...context, parentURL: root })
 			: next(specifier, context);
-}
-
-/**
- * Two of the folders a fenced session's commands write in, its trees and
- * its scratch; the fence lets them write elsewhere too.
- */
-function fencedWrites(): string[] {
-	return [cutTreeDir(), questWorkspacesRoot()];
 }
 
 /**
@@ -683,20 +678,7 @@ async function providersOf(
 	path: string,
 	withinMs: number,
 ): Promise<TreeProvider[]> {
-	// The unit's working folder is no setting of the machine's.
-	if (!isAbsolute(path)) throw new Error("it isn't an absolute path");
-	// It runs outside the fence, so a module a sandboxed command could
-	// write would let that command out.
-	if (fencedWrites().some((folder) => liesWithin(path, folder))) {
-		throw new Error(
-			"it sits where a sandboxed command can write, and it would run outside the fence",
-		);
-	}
-	const loaded: unknown = await within(
-		withinMs,
-		import(pathToFileURL(path).href),
-	);
-	const give = (loaded as { default?: unknown }).default;
+	const give = (await moduleAt(path, withinMs)).default;
 	if (typeof give !== "function") {
 		throw new Error("its default export gives no providers");
 	}
@@ -781,6 +763,17 @@ if (import.meta.main) {
 	if (alone !== undefined) process.exit(await lanes(alone.listOnly));
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
+	/** The pass over the trees of hyphae nobody will come back to. */
+	const hyphaTrees = (listOnly = false) =>
+		hyphaTreesRun({
+			env: process.env,
+			listOnly,
+			loadWithinMs: LOAD_WITHIN_MS,
+			tell,
+			between: () => pauseBetweenIdleTakes(ioPressureNow),
+		});
+	const trees = hyphaTreesAsked(process.argv.slice(2));
+	if (trees !== undefined) process.exit(await hyphaTrees(trees.listOnly));
 	// Exits outright, so a handle a provider module left open can't keep
 	// the run going until its unit's clock stops it.
 	const began = Date.now();
@@ -791,6 +784,7 @@ if (import.meta.main) {
 	if (swept.end !== "skipped") {
 		await passesAfterSweep(began, process.env, tell, questStatusesNow);
 		await lanes();
+		await hyphaTrees();
 	}
 	process.exit(exitCodeOf(swept));
 }
