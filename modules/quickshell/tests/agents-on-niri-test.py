@@ -8530,12 +8530,15 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
     try:
         on_an_ask_in_agents(shell, "Panel Quest")
         shell.send_chars("dd")
+        # The foot opens on its mark, so the sentence is looked for within it.
         shell.launcher_until(
-            lambda shown: shown["operated"].startswith("only its window answers this \u00b7")
+            lambda shown: "only its window answers this \u00b7" in shown["operated"]
         )
         refused = shell.showing()
         assert refused["operated"].endswith("ss saves it for later"), refused["operated"]
-        assert not gone_from(refused, "on:waiting:want:PANELS"), refused["things"]
+        assert [one["gone"] for one in refused["things"] if one["is"] == "agent:PANELS"] == [
+            False
+        ], refused["things"]
         agents_left_by(shell, "ss")
         shell.close_launcher()
         # It stands in Later, listed by itself, and ss there brings it back to Needs You.
@@ -8673,8 +8676,9 @@ def test_dd_on_agents_in_for_you_clears_nothing_and_each_ask_inside_is_cleared_b
         shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
         shell.down_to("Out One Quest")
         shell.send_chars("dd")
-        shell.launcher_until(lambda shown: gone_from(shown, "on:waiting:want:OUTONE"))
-        assert not gone_from(shell.showing(), "on:waiting:want:OUTTWO"), shell.showing()["things"]
+        shell.launcher_until(lambda shown: gone_from(shown, "agent:OUTONE"))
+        left = shell.showing()["things"]
+        assert [one["gone"] for one in left if one["is"] == "agent:OUTTWO"] == [False], left
         shell.close_launcher()
         # The clear is kept through the shell's restarts, as a switch restarts it: started
         # again, it hears the session asking as it was, found in Agents by typing, and For
