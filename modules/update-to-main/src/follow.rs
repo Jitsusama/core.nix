@@ -742,11 +742,11 @@ pub fn profile_changed(profile: &Path, now: Instant) -> Option<Instant> {
 
 /// When the system profile last changed, which every switch does, in
 /// seconds since 1970, so a follower knows it across a boot and a start
-/// of its own: none when it can't be read, or changed in what the clock
-/// says is the future, which would keep a pause untold until then.
+/// of its own: none when it can't be read. One the clock says is yet to
+/// come is given as it is, for what reads it to pass over
+/// (`crate::tell`), since the clock may be put right while it stands.
 pub fn switched_at(profile: &Path) -> Option<u64> {
     let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
-    SystemTime::now().duration_since(made).ok()?;
     let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
     Some(since.as_secs())
 }
@@ -2893,6 +2893,13 @@ pub(crate) mod tests {
             now.duration_since(changed) < Duration::from_secs(5),
             "a profile made now changed {:?} ago",
             now.duration_since(changed)
+        );
+        // A follower a switch started again waits out the switch's spacing.
+        let mut f = Follower::default();
+        f.saw_profile(&profile, now);
+        assert!(
+            !f.should_ask(&at("a"), "", now, EVERY),
+            "a follower asked at once though its profile says the machine just switched"
         );
     }
 

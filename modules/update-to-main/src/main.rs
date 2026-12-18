@@ -386,13 +386,15 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
         follower.hosted(config.hosted.is_some());
         follower.only_asked(config.only_asked());
         follower.saw_system(follow::system(&config.profile));
+        // Read each look, since a notice still to give is tried again
+        // though main's heads can't be read, and a switch drops a pause's.
+        follower.saw_profile(&config.profile, Instant::now());
         match follow::heads(&config, seen.as_ref()) {
             Ok(heads) => {
                 unread = None;
                 seen = Some(heads.clone());
                 let ended = fs::read_to_string(&config.ended).unwrap_or_default();
                 follower.saw_ended(&heads, &ended);
-                follower.saw_profile(&config.profile, Instant::now());
                 follower.saw(follow::someone_here(), Instant::now());
                 let elsewhere = config.built_elsewhere.is_some();
                 let asking = match follower.look(&heads, &ended, Instant::now(), every, elsewhere) {
@@ -634,6 +636,9 @@ fn answered(
 ) {
     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
     let system = follow::system(&config.profile);
+    // Read again, since an ask may take a quarter of an hour, and a pause
+    // isn't told inside a day of a switch someone made meanwhile.
+    follower.saw_profile(&config.profile, Instant::now());
     let wall = follow::wall();
     if let Some(why) = follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall)
     {

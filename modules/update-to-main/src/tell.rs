@@ -22,14 +22,17 @@
 //! a pause is a person's ask, so its refusal never passes by itself, but
 //! one kept a minute or an hour on purpose shouldn't be told either. Nor
 //! is one an asker updates the machine under, since a person's ask runs
-//! through a pause: the notice is that the machine falls behind, and one
-//! that switched inside the day hasn't. The day runs from the machine's
-//! last switch, whoever asked for it, as its system profile says: the
+//! through a pause: the notice is that the machine falls behind, and a
+//! switch inside the day stands in for its keeping up, since whoever
+//! made it was at the machine's updates, though a switch can be made
+//! without reaching main. The day runs from the machine's last switch,
+//! whoever asked for it, as its system profile says: the
 //! follower's memory can't, since a switch starts it again knowing
 //! nothing it told. An ask that ends unchanged switches nothing and
 //! doesn't count, so an asker pinned to what the machine runs keeps no
 //! pause untold. A rollback, and the way back from a switch that failed,
-//! move the profile and count: someone was at the machine's updates. A
+//! move the profile and count. A profile the clock says changed in time
+//! yet to come says nothing, so the pause's own age counts. A
 //! held file that couldn't be parsed pauses too, as by uid 0 at 0
 //! (`crate::held`), and is told at once, whatever switched, since nobody
 //! asked for it and its holds are gone, and again each week. Each is
@@ -37,8 +40,9 @@
 //! the follower asked for has gone through; a person's ask is no sign a
 //! pause ended, so theirs leaves a pause told as it was. What was told is
 //! kept in memory alone, so a follower started again tells a pause that
-//! still stands as one never told: a day after that switch, or at once
-//! after a login or a boot.
+//! still stands as one never told: a day after the machine's last
+//! switch, which is at once where that is over a day old, as after a
+//! login or a boot may be.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale, or, for a
@@ -231,12 +235,13 @@ impl Telling {
     }
 
     /// Counts when the machine last switched, whoever asked for it, as
-    /// its system profile says, in seconds since 1970. A switch newer
-    /// than any counted drops the notice still to give of a pause someone
+    /// its system profile says, in seconds since 1970. A time other than
+    /// the one counted is another switch, whatever the clock said when it
+    /// was made, and drops the notice still to give of a pause someone
     /// asked for, which then counts as never told, so it's raised again
     /// once a day passes with no switch; an unreadable held file's stands.
     pub fn switched(&mut self, at: u64) {
-        if self.switched.is_some_and(|was| was >= at) {
+        if self.switched == Some(at) {
             return;
         }
         self.switched = Some(at);
@@ -262,8 +267,11 @@ impl Telling {
         };
         let unparsed = by == held::UNPARSED;
         let old = now.saturating_sub(by.at);
+        // A switch the clock says is yet to come says nothing of how long
+        // ago it was, and would keep a pause untold until then.
+        let switched = self.switched.filter(|at| *at <= now);
         // How long the machine has gone without a switch under the pause.
-        let behind = now.saturating_sub(self.switched.map_or(by.at, |at| at.max(by.at)));
+        let behind = now.saturating_sub(switched.map_or(by.at, |at| at.max(by.at)));
         if !unparsed && behind < PAUSE_TOLD_AFTER {
             return;
         }
@@ -275,6 +283,7 @@ impl Telling {
             return;
         }
         let days = old / PAUSE_TOLD_AFTER;
+        let s = |days: u64| if days == 1 { "" } else { "s" };
         let [paused_for, unreadable] = PAUSE_OPENINGS;
         let told = if unparsed {
             format!(
@@ -282,10 +291,19 @@ impl Telling {
                  updates are resumed, which lets this machine update itself"
             )
         } else {
+            // Counted, since a pause is told a week on too, and "a day"
+            // would then read as a machine updated yesterday.
+            let last = switched.map_or_else(String::new, |at| {
+                let ago = (now - at) / PAUSE_TOLD_AFTER;
+                format!(
+                    ", and this machine's system last changed {ago} day{} ago",
+                    s(ago)
+                )
+            });
             format!(
-                "{paused_for} for {days} day{}, since uid {} asked, and nothing has updated \
-                 this machine for a day; it updates itself again once they're resumed",
-                if days == 1 { "" } else { "s" },
+                "{paused_for} for {days} day{}, since uid {} asked{last}; it updates itself \
+                 again once they're resumed",
+                s(days),
                 by.uid
             )
         };
@@ -598,6 +616,10 @@ mod tests {
             told.contains("once they're resumed"),
             "a pause was told without what ends it: {told}"
         );
+        assert!(
+            !told.contains("last changed"),
+            "a pause was told with a last switch nothing read: {told}"
+        );
     }
 
     #[test]
@@ -616,30 +638,69 @@ mod tests {
                 "a pause three days old was told {after} s after the machine switched"
             );
         }
+        let told = answered(&mut f, &paused, switched + day)
+            .expect("a pause went untold a day after the machine last switched");
         assert!(
-            answered(&mut f, &paused, switched + day)
-                .is_some_and(|told| told.contains("for 4 days,")),
-            "a pause went untold a day after the machine last switched"
+            told.contains("for 4 days,") && told.contains("last changed 1 day ago"),
+            "a pause was told without how long it stood or how long ago the machine switched: \
+             {told}"
         );
         // A switch from before the pause leaves the pause's own age to count.
+        let paused = paused_at(day * 5);
         let mut f = Follower::default();
-        f.saw_switched_at(500);
+        f.saw_switched_at(day * 3);
         assert_eq!(
-            answered(&mut f, &paused, 1_000 + day - 1),
+            answered(&mut f, &paused, day * 6 - 1),
             None,
             "a pause under a day old was told by the age of a switch before it"
         );
         assert!(
-            answered(&mut f, &paused, 1_000 + day).is_some(),
-            "a pause a day old went untold after a switch from before it"
+            answered(&mut f, &paused, day * 6)
+                .is_some_and(|told| told.contains("last changed 3 days ago")),
+            "a pause a day old went untold, or without its switch, after a switch before it"
         );
-        // An unreadable held file's holds are gone, whatever switched.
+    }
+
+    #[test]
+    fn a_switch_the_clock_says_is_yet_to_come_keeps_no_pause_untold() {
+        let day = PAUSE_TOLD_AFTER;
+        let paused = paused_at(1_000);
+        // A profile stamped while the clock ran ahead.
+        let mut f = Follower::default();
+        f.saw_switched_at(1_000 + day * 9);
+        let told = answered(&mut f, &paused, 1_000 + day)
+            .expect("a pause a day old went untold by a switch the clock says is yet to come");
+        assert!(
+            !told.contains("last changed"),
+            "a pause was told with a switch the clock says is yet to come: {told}"
+        );
+        // The next switch takes its place, though its time is before it.
+        let mut f = Follower::default();
+        f.saw_switched_at(1_000 + day * 9);
+        f.saw_switched_at(1_000 + day * 3);
+        assert_eq!(
+            answered(&mut f, &paused, 1_000 + day * 3 + 60),
+            None,
+            "a pause was told a minute after a switch, by one before it stamped ahead of it"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_held_file_is_told_whatever_switched() {
+        // Its holds are gone, and nobody asked for it.
         let mut f = Follower::default();
         f.saw_switched_at(1_800_000_000);
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
-        assert!(
-            answered(&mut f, &unparsed, 1_800_000_060).is_some(),
-            "a held file that won't parse went untold a minute after the machine switched"
+        let now = 1_800_000_060;
+        let told = answered(&mut f, &unparsed, now)
+            .expect("a held file that won't parse went untold a minute after the machine switched");
+        // And its notice still to give stands through the next switch.
+        f.not_told(&told, now);
+        f.saw_switched_at(now + 30);
+        assert_eq!(
+            f.to_tell(now + RETELL_FIRST),
+            Some(told),
+            "an unreadable held file's notice still to give was dropped by a switch"
         );
     }
 
@@ -846,6 +907,15 @@ mod tests {
         assert!(
             answered(&mut f, &paused, now + 90 + PAUSE_TOLD_AFTER).is_some(),
             "a pause's notice a switch dropped ungiven was never raised again"
+        );
+        // One raised and not yet tried goes the same way.
+        let mut f = Follower::default();
+        f.answered(at("a"), &paused, "", None, Instant::now(), now);
+        f.saw_switched_at(now + 30);
+        assert_eq!(
+            f.to_tell(now + 30),
+            None,
+            "a pause's notice raised and not yet tried was given after the machine switched"
         );
     }
 
