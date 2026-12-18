@@ -1,0 +1,7 @@
+{
+	"name": "SETTLED_MS",
+	"where": "lib/mesh/quiet-inboxes.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How long ago a steer inbox's folder must have last changed, as it was seen, before a look remembers by the folder's time that the inbox listed no steer: within that second a coarse clock could give a later name the same time, so such an inbox is listed again at the next look."
+}

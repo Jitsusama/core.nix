@@ -8,18 +8,17 @@
  * still waits for it.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { cutTogether } from "../../../../lib/internal/carry/cut-beside.ts";
 import type { HandedTree } from "../../../../lib/internal/carry/handover.ts";
 import { TREES_AT_ONCE } from "../../../../lib/internal/carry/tree-turns.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
+import { QUEST } from "./support/arriving.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -28,9 +27,9 @@ import {
 	folder,
 	removeAll,
 	treeNamed,
-	worktreesOf,
 } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
+import { standing, worktreesCarried } from "./support/worktrees-carried.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -58,61 +57,8 @@ const settles = (args: readonly string[]) =>
 		args.includes(word),
 	);
 
-/**
- * A leaving home with a checkout of `origin` and `count` worktrees of
- * it where the work tool cuts trees, each on `topic-<n>` with a commit
- * no remote has and a change, carried by one session: the handover
- * folder and each tree's head.
- */
-async function carriedWorktrees(origin: string, count: number) {
-	const leaving = folder(made, "leaving");
-	const checkout = await cloneAt(origin, join(leaving, "src", "origin"));
-	const cut = await worktreesOf(checkout, join(leaving, TREES), count);
-	return { ...(await carried(leaving, cut.trees)), heads: cut.heads };
-}
-
-/**
- * Carries `trees` from the home `leaving` as one session's; answers
- * the handover folder and each tree as its done file names it.
- */
-async function carried(leaving: string, trees: string[]) {
-	const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
-	const away = await carryAway({
-		exec,
-		into: from,
-		home: leaving,
-		quest: QUEST,
-		session: { id: SESSION, cwd: trees[0] ?? leaving },
-		trees,
-	});
-	return { from, handed: away.handover.trees };
-}
-
-/** A home to arrive in, with a checkout of `origin` the fence guards. */
-async function arrivingHome(origin: string) {
-	const home = folder(made, "arriving");
-	const checkout = await cloneAt(origin, join(home, "src", "origin"));
-	return { home, checkout };
-}
-
-/** Arrives in `home`, keeping every line said, its commands run through `through`. */
-async function arriveAt(home: string, from: string, through: Exec = exec) {
-	const here = {
-		trees: join(home, TREES),
-		records: folder(made, "records"),
-		turns: <T>(work: () => Promise<T>) => work(),
-	};
-	const { whole, said } = await arrivals(made).arriveAt(
-		home,
-		from,
-		fakeClock(),
-		[],
-		here,
-		through,
-	);
-	const trees = said.flatMap((line) => (line.kind === "tree" ? [line] : []));
-	return { whole, trees };
-}
+const { carried, carriedWorktrees, arrivingHome, arriveAt } =
+	worktreesCarried(made);
 
 /**
  * An exec that notes, as each worktree is cut, how many gits were
@@ -174,22 +120,6 @@ const besideOf = (count: number) =>
 function handsOf(beside: number): string {
 	const share = Math.min(8, Math.floor(availableParallelism() / 2 / beside));
 	return share < 2 ? "" : `checkout.workers=${share}`;
-}
-
-/** How the tree `name` under `home` stands: its checkout, branch, head and the file it changed. */
-async function standing(home: string, name: string) {
-	const tree = join(home, TREES, name);
-	return {
-		common: await git(
-			tree,
-			"rev-parse",
-			"--path-format=absolute",
-			"--git-common-dir",
-		),
-		branch: await git(tree, "symbolic-ref", "--short", "HEAD"),
-		head: await git(tree, "rev-parse", "HEAD"),
-		changed: readFileSync(join(tree, "README.md"), "utf8"),
-	};
 }
 
 describe("a session's trees that arrive as worktrees of one checkout", () => {

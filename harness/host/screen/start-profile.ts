@@ -315,15 +315,20 @@ const PSEUDO: Readonly<Record<string, string>> = {
 /** The folder a harness built whole keeps its built extensions under. */
 const BUILT = "built";
 
+/** The folder under it for a file built of several owners' modules. */
+const SHARED = "chunks";
+
 /**
  * Whose code a frame runs, read from its file. `root` is the harness's
  * top folder, this one's by default; under an install's `versions`, the
  * install's `current` and its other versions are the harness's too,
  * since pi loads the extensions through `current`, which a later
  * install moves on while the host runs. A harness built whole keeps
- * its extensions built under `built`: an extension's own built file
- * is the extension's there, and the files they share, each holding
- * many modules, are the harness's built code as one.
+ * its extensions built under `built`, each built file where its source
+ * lies, so a file there is whose its source's place says: an
+ * extension's under the extension's folder, the harness's lib under
+ * `lib`. Only a file built of modules with several owners, which lies
+ * in no owner's folder, is the harness's built code as one.
  */
 export function ownerOf(frame: Frame, root: string = HARNESS): string {
 	const pseudo = PSEUDO[frame.functionName];
@@ -338,8 +343,9 @@ export function ownerOf(frame: Frame, root: string = HARNESS): string {
 		return packageOf(within.slice(modules));
 	if (inHarness === undefined) return "other";
 	const parts = inHarness.split(sep);
-	const [top, next] = parts[0] === BUILT ? parts.slice(1) : parts;
-	if (parts[0] === BUILT && !(top === "extensions" && parts.length > 3))
+	const built = parts[0] === BUILT;
+	const [top, next] = built ? parts.slice(1) : parts;
+	if (built && (top === SHARED || next === undefined))
 		return `the harness's ${BUILT}`;
 	if ((top === "extensions" || top === "packs") && next !== undefined)
 		return next;

@@ -278,6 +278,8 @@ session's `seat`: prose and what is shown say machine and session.
 | scratch folder | a hypha's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
+| package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
 | background work | a session's background commands, fleets and review rounds together | | `/jobs` |
@@ -825,6 +827,7 @@ The words core.nix is built from. Never a launcher place.
 | terminal kit | the library every Rust command builds on for its shared flags, ink, layout, help, errors and exit codes | | `modules/terminal-kit/` |
 | subject hubs | the library cadence and pain-points read the mycelium's hubs through, each a subject's cells, and keep each need they put to one | | `modules/subject-hubs/` |
 | crate reach | which of core's Rust crates read which, by their manifests' paths, so merge-net and a gate's replay judge alike what main moved beside a change | | `modules/crate-reach/` |
+| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, said once for every crate's package | | `modules/crate-source/` |
 | colour | what a colour means in the theme, such as the accent, apart from a screen's colours | colour role | `jitsusama.theme.colours`, a theme file's `[colours]` |
 | face | one of the theme's typefaces, named by its kind: mono, sans, serif or script | typeface | `jitsusama.theme.font` |
 | serif face | the theme's serif: italic, the desktop's voice, what the launcher says to Joel; upright, the words to read beside a mono name | voice face | `jitsusama.theme.font.serif`, `Theme.serif` |

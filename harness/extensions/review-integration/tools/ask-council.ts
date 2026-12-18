@@ -103,6 +103,7 @@ export async function askCouncil(
 			seq: nextSeq(),
 			...readFrom(tree, proposal.headCommit, proposal.baseCommit),
 			...givenBy(ISOLATED, conventions, left),
+			...set.cut,
 		},
 		{ ...asking, ask: askNamingItsStart(asking.ask, set) },
 	);
@@ -152,9 +153,13 @@ async function councilRound(
 	const { roster, chosen } = forDocumentsAlone(
 		asked.roster,
 		asked.chosen,
-		params.set !== undefined || params.who !== undefined,
+		params.set !== undefined ||
+			params.who !== undefined ||
+			params.only !== undefined,
 		documentsAlone(read.diff),
 	);
+	// Whom the call's `only` left out, for the round's record.
+	const cut = asked.notAsked === undefined ? {} : { notAsked: asked.notAsked };
 	await claimIdentities(change, "reviewer", roster.reviewers);
 	// Everything that follows from the change's material.
 	const build = async ({ proposal, diff }: Material) => {
@@ -229,6 +234,7 @@ async function councilRound(
 	return {
 		roster,
 		chosen,
+		cut,
 		...built,
 		room,
 		said: start.said,
@@ -300,6 +306,7 @@ export async function startRound(
 			seq: nextSeq(),
 			...readFrom(tree, proposal.headCommit, proposal.baseCommit),
 			...givenBy(ISOLATED, conventions, left),
+			...set.cut,
 		},
 		{
 			now: () => new Date(),

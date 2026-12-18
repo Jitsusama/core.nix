@@ -47,6 +47,66 @@ export interface ParticipantOverride {
 	answerMs?: number;
 }
 
+/** The settings an override may change, as they are named. */
+const SETTINGS = [
+	"model",
+	"thinkingLevel",
+	"tools",
+	"persona",
+	"backstopMs",
+	"idleMs",
+	"answerMs",
+] as const;
+
+/** An id as a refusal names it, or several with commas between. */
+const quoted = (ids: readonly string[]): string =>
+	ids.map((id) => `"${id}"`).join(", ");
+
+/** A roster cut to the reviewers one round names, and who it left out. */
+export type OnlyParse =
+	| { roster: Roster; notAsked: string[] }
+	| { refusal: string };
+
+/**
+ * Cut a roster to the reviewers one round names, or say why not.
+ *
+ * A roster is a standing choice and a round is one reading, and a
+ * small change wants fewer lenses than the roster holds. Nothing asked
+ * fewer: twice a session passed `who` with an empty object for each of
+ * the two reviewers it meant, all four ran, and it paid for four.
+ *
+ * The reviewers stay in the roster's order, since that is the order a
+ * round's record names them in, and the judge stays as it was: a round
+ * that asks reviewers never asks it. An id the roster's reviewers lack
+ * is refused, not skipped, as an override's is: a round that dropped
+ * it would ask fewer than were named and say nothing.
+ */
+export function askOnly(roster: Roster, only: readonly string[]): OnlyParse {
+	const ids = roster.reviewers.map((one) => one.id);
+	if (only.length === 0) {
+		return {
+			refusal: `This round's \`only\` names nobody, which would leave no reviewer to ask. Name at least one of ${quoted(ids)} in it, or leave \`only\` out to ask them all.`,
+		};
+	}
+	const named = new Set(only);
+	const strangers = [...named].filter((id) => !ids.includes(id));
+	if (strangers.length > 0) {
+		const judge = strangers.includes(roster.judge?.id ?? "")
+			? ", which is its judge and is asked by action judge"
+			: "";
+		return {
+			refusal: `This roster has no reviewer called ${quoted(strangers)}${judge}. Its reviewers are ${quoted(ids)}: name the ones to ask in \`only\` by those ids.`,
+		};
+	}
+	return {
+		roster: {
+			...roster,
+			reviewers: roster.reviewers.filter((one) => named.has(one.id)),
+		},
+		notAsked: ids.filter((id) => !named.has(id)),
+	};
+}
+
 /**
  * Apply per-call settings to a roster, or say why they cannot be.
  *
@@ -62,6 +122,10 @@ export interface ParticipantOverride {
  * to is refused rather than ignored: silently doing nothing means the
  * round runs, costs what it costs, and never applies the setting that
  * was the reason for asking.
+ *
+ * An entry that sets nothing is refused for the same reason, and names
+ * `only`: an empty object for each reviewer wanted reads as naming whom
+ * to ask, and it asked everybody.
  */
 export function overrideRoster(
 	roster: Roster,
@@ -81,6 +145,14 @@ export function overrideRoster(
 		...roster.reviewers,
 		...(roster.judge === undefined ? [] : [roster.judge]),
 	];
+	const idle = Object.entries(overrides).flatMap(([id, over]) =>
+		SETTINGS.every((setting) => over[setting] === undefined) ? [id] : [],
+	);
+	if (idle.length > 0) {
+		return {
+			refusal: `This round's \`who\` sets nothing for ${quoted(idle)}: \`who\` changes a participant's settings for one round and leaves nobody out, so the round would ask everybody it asks without it. To ask fewer reviewers, name the ones to ask in \`only\`, which council and start take; otherwise give each entry a setting to change, or leave it out.`,
+		};
+	}
 	const asked = new Set(asks.map((one) => one.id));
 	const strangers = Object.keys(overrides).filter((id) => !asked.has(id));
 	if (strangers.length > 0) {

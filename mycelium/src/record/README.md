@@ -27,6 +27,11 @@ that file grows no further:
   change or what else it posted on one, as its record keeps it.
 - `letters.rs`: the bound a part holds a word it keys or keeps by,
   in letters: one empty or past it is refused, and none is cut.
+- `rest.rs`: the fields of a message this build names no field for,
+  held as a short run in the order of their names and not a map by
+  name, which keeps room for eleven fields once it holds one: a node
+  holds every message of the last day. Written, compared and said to
+  a log as a map by name is.
 - `stuck.rs`: that a session is stuck, as its record says it: why,
   in one of a closed set of words, since when, whose word it is and
   what it is stuck on. A node lays it on the record of a session it

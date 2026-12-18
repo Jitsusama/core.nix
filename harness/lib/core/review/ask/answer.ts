@@ -28,6 +28,7 @@ import {
 	runSummary,
 	staleRuntimeAdvisory,
 	stoppedNotes,
+	whomItLeftOut,
 } from "./run.ts";
 
 /** One line of an answer, and what kind of line it is. */
@@ -103,7 +104,31 @@ export function describeRun(run: AskRun): string {
 	// A stopped reviewer's answer was being recorded and never shown,
 	// which is most of the way to losing it: the path is only useful to
 	// somebody who knows to look for it.
-	return [head, ...stoppedNotes(run).map((note) => `  ${note}`)].join("\n");
+	return [head, ...[...narrowed(run), ...stoppedNotes(run)].map(indented)].join(
+		"\n",
+	);
+}
+
+/** A note under a round's line, set in from it. */
+const indented = (note: string): string => `  ${note}`;
+
+/**
+ * Who a round asked and who it left out, where its call named with
+ * `only` the reviewers it asks.
+ *
+ * A line of its own under the round's, by id: "2/2 answered" beside a
+ * roster of four reads as the whole roster having answered, and whoever
+ * weighs the findings, or asks a judge over them, should know which
+ * lenses never read the change. Silent on a round that asked them all.
+ */
+function narrowed(run: AskRun): string[] {
+	const { notAsked } = whomItLeftOut(run);
+	if (notAsked === undefined) return [];
+	const ids = (said: readonly string[]): string =>
+		said.map((id) => `"${id}"`).join(", ");
+	return [
+		`asked only ${ids(run.participants.map((one) => one.id))}, as \`only\` named; left out ${ids(notAsked)}`,
+	];
 }
 
 /**
