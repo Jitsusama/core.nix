@@ -112,6 +112,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/pi-review-at-home.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
+	"scripts/pi-rounds-here.ts": () =>
+		import("../../../scripts/pi-rounds-here.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
