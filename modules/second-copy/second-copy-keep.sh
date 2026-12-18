@@ -145,15 +145,20 @@ asked() {
 
 # The note beside the copies that says how to open one by hand, for the
 # day the other machine is lost. A run writes it anew before it asks
-# anything, wherever a copy is kept, so the note an older keeper laid is
-# put right by the first run of a newer one, the other machine silent or
-# not, and not only once a copy is fetched.
+# anything, wherever a copy is kept and the note is another, so the note
+# an older keeper laid is put right by the first run of a newer one, the
+# other machine silent or not, and not only once a copy is fetched. It
+# is written beside and moved into place, so a folder with no room left
+# keeps the note it has, and a note that can't be written is said and
+# stops no run.
 how_to_open() {
-  cat >"${folder}/HOW-TO-OPEN.txt" <<EOF
+  local note=${folder}/HOW-TO-OPEN.txt
+  cat >"${work}/how-to-open" <<EOF
 These are sealed copies of folders on ${machine}, kept here in case its
 drive is lost. This machine can't open them unless it holds a key they
 are sealed to. Each is tar, packed with zstd, sealed with age, and is
-opened into a folder INTO that is there already:
+opened into a new, empty folder INTO, never one that holds files: tar
+removes from a folder it opens a copy into what the copy doesn't hold.
 
   age --decrypt -i IDENTITY NAME | zstd -d |
     tar --extract --file=- --listed-incremental=/dev/null --directory INTO
@@ -162,14 +167,24 @@ A name ending -full holds everything; one ending -on-STAMP holds what
 moved since the full of that stamp. So open the full first, and then
 the newest -on- of its stamp into the same folder, each by that line:
 what was renamed or removed within a folder since the full is then as
-the newer copy found it. The tar is GNU's, which a Mac's own is not,
-and --file=- has it read the copy and not a tape drive, whatever TAPE
-names.
+the newer copy found it. Between the two, let each folder the full
+left read-only take what moved in it, which the second sets back:
+
+  find INTO -type d ! -perm -u+w -exec chmod u+w {} +
+
+The tar is GNU's, which a Mac's own is not, and --file=- has it read
+the copy and not a tape drive, whatever TAPE names.
 NAME.sig is ${machine}'s signature over the line "second-copy NAME SHA256":
 check it with ssh-keygen -Y verify before trusting a copy, against the
 key ${machine}'s own configuration names as its signer, and never against
 one found in this folder, which whoever writes here could have laid.
 EOF
+  if [[ -r ${note} && $(<"${note}") == "$(<"${work}/how-to-open")" ]]; then
+    return 0
+  fi
+  if ! { cp "${work}/how-to-open" "${note}.new" && mv "${note}.new" "${note}"; } 2>/dev/null; then
+    say "the note that says how to open a copy by hand couldn't be written as ${note}"
+  fi
 }
 
 # Fetches the copy owed as NAME.part and gives it its name only where it
