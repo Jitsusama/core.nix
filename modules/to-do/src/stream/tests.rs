@@ -347,6 +347,51 @@ fn his_done_on_one_of_the_folders_holds_to_what_it_asked_and_its_raising() {
 }
 
 #[test]
+fn his_put_off_on_a_done_that_came_back_by_its_ask_is_his_word() {
+    let done = 1_794_000_000_000_u64;
+    let raised = "2026-10-01T00:00:00.000Z";
+    let was = |title: &str| said(&json!({"title": title, "ready": true}));
+    let on = |title: &str, at: u64| json!({"at": at, "said": was(title), "raised": raised});
+    let items = json!([
+        {"id": "a", "title": "Asks more", "ready": true, "raisedAt": raised},
+        {"id": "b", "title": "Asks more", "ready": true, "raisedAt": raised},
+        {"id": "c", "title": "Asks yet more", "ready": true, "raisedAt": raised},
+    ]);
+    let asked_less = on("Asked less", done);
+    let word = json!({
+        "done": {"Q:a": done, "Q:b": done, "Q:c": done},
+        "doneOn": {"Q:a": asked_less, "Q:b": asked_less, "Q:c": asked_less},
+        "notNow": {
+            "Q:a": on("Asks more", done + 1),
+            "Q:b": on("Asks more", done - 1),
+            "Q:c": on("Asks more", done + 1),
+        },
+    });
+    let told = told_with(&items.to_string(), &word);
+    assert_eq!(
+        told,
+        [
+            (
+                "later".to_owned(),
+                json!({"said": "not now", "at": done + 1, "current": true})
+            ),
+            (
+                "now".to_owned(),
+                json!({"said": "done", "at": done, "current": false, "changed": ["title"]})
+            ),
+            (
+                "now".to_owned(),
+                json!({"said": "not now", "at": done + 1, "current": false,
+                    "changed": ["title"]})
+            ),
+        ],
+        "a put-off he gives on a done that came back by its ask is the later word and \
+         holds while the to-do asks what it asked then; one from before that done is \
+         his word no longer; and one that asks otherwise again waits under the put-off"
+    );
+}
+
+#[test]
 fn his_put_off_on_one_of_the_folders_raised_anew_waits_again() {
     let at = 1_794_000_000_001_u64;
     let before = "2026-10-01T00:00:00.000Z";

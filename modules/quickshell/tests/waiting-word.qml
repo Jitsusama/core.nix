@@ -241,6 +241,18 @@ QtObject {
                 tended(begun.memory, untimed, [], whole, at + hour)].map(one => one.lines),
             [0, 1].map(() => [`${cable} waits again, asking otherwise than the person's done was`
                 + " given on: its steps (b), silent"]));
+        // A put-off he gives on a done that came back by its ask is
+        // the later of his two words, so it is his word: read past, his
+        // press would be taken and the row stay where it was.
+        const stepped = folder({ steps: ["Call first"] });
+        const putOn = when => Waiting.settle(done, stepped, "notNow", when);
+        expect("his put-off on a done that came back by its ask holds, and one from before"
+            + " that done doesn't", [at + hour, at - hour].map(when =>
+                drawn([stepped], putOn(when)).map(one => [one.putOff, one.back?.how ?? null])),
+            [[[true, null]], [[false, "done"]]]);
+        expect("and asking otherwise again it is back under that put-off",
+            drawn([folder({ steps: ["Call twice"] })], putOn(at + hour)).map(one => one.back),
+            [{ how: "notNow", at: at + hour, anew: false, changed: ["steps"] }]);
         expect("his done holds on one said in other words, and is named as held",
             [Waiting.reworded([folder({ why: "Said another way." })], done),
                 Waiting.reworded([folder({})], done)].map(held => held.map(one => one.how)),
