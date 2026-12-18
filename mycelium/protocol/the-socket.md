@@ -3312,6 +3312,34 @@ Every other word after the launcher's, the tree's name and what it
 is cut of among them, and the login shell stay as the hold was begun
 with them.
 
+So a node meets holders of builds before its own, and is held to
+them: what a node does of a holder, the files it writes for one to
+read and what it reads of one, is right for a holder of any build
+since the commit `nix/older.nix` names. What this page says a holder
+does is said of a holder of the node's own build, and of an older one
+only where it says so. A check runs a holder built from that commit
+under the node of the tree the check runs in
+(`vm-an-older-holder-runs-under-this-node`), in one exchange of the
+two: a session naming its hold's next start, which the node names
+where the hold was begun as a node begins one, and the older holder
+starts within its launcher, and which the node refuses where a hand
+began the hold with the launcher among its program's own words.
+The turn a holder asks before a start that resumes a session is asked
+of the node where a hand began the hold, before its program's first
+start, and held to no answer. What else passes
+between a node and a holder (a hold ended, woken, steered or parked,
+a start that failed) no check runs with an older holder; a case of
+each, and of the turn, is one more case of that check. The commit is
+named in that file alone. It moves to a later one only by a change
+that says so, and only once no hold on any machine was begun by a
+build from before the commit it moves to. A node doesn't read which
+build a holder is, so of a holder from before the commit only what
+holds of every holder is promised: the node names its hold no next
+start unless it reads the holder's own words and finds it told a
+launcher and a login shell (The Worker Socket). So a session whose
+holder was told no launcher or no login shell, or whose holder's
+words can't be read, is refused, runs on as it is and is told why.
+
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
 `memory_available` in bytes, `pressure` (`cpu`, `memory` and `io`, the
