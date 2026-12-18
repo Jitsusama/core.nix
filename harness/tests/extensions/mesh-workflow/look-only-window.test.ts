@@ -220,6 +220,27 @@ describe("a look that asks nothing back, laid on a worker machine", () => {
 		},
 	);
 
+	// A place crosses only as target.ts says one is written: the bare
+	// link of a place the launcher shows. Any other link of that scheme
+	// is refused for its target, as on every machine, and never crosses.
+	it.each([
+		["has the launcher do a thing", "mycelium:cell/TIDE01/go"],
+		["says more after the place", "mycelium:footprint?from=page"],
+		["names no place it shows", "mycelium:spend"],
+	])("is refused for a launcher's link that %s", async (_what, target) => {
+		const show = await showing(true);
+		try {
+			const said = await show({ ...shows, kind: "page", target });
+
+			expect(said).toContain(
+				"A mycelium: link opens as a page only where it names a place the launcher opens:",
+			);
+			expect(show.kept(), "no look was kept").toEqual([]);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it.each([
 		["a page", "page", "https://example.com/tour"],
 		["a change", "pr", "https://example.com/o/r/pull/7"],

@@ -15,6 +15,7 @@ import {
 } from "../../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../../lib/mesh/looks/copy.ts";
 import type { Look } from "../../../lib/mesh/looks/looks.ts";
+import { launcherPlace } from "../../../lib/mesh/looks/target.ts";
 import {
 	headOfText,
 	type LookText,
@@ -174,7 +175,8 @@ const SITE_OPENS =
 /**
  * What the pointing agent reads of what a look raised as a want gives
  * the person on another machine, after where it stands: nothing more
- * for one their launcher opens as it is named. The session laid a
+ * for one their launcher opens as it is named, a page by https or one
+ * that is a place of the launcher. The session laid a
  * look and was told it was on the person's list, whatever of it
  * could open there (11 December). A page of a machine's own sites
  * was told it opened nowhere else, which the launcher had opened
@@ -187,8 +189,9 @@ export function carriedSaid(look: Look, carried: Carried | undefined): string {
 		const web = ["pr", "page", "diff"].includes(look.kind);
 		const read = look.kind === "page" || look.kind === "pr";
 		if (read && SITE.test(look.target)) return SITE_OPENS;
+		if (look.kind === "page" && launcherPlace(look.target)) return "";
 		return web && !HTTPS.test(look.target)
-			? " Its address is not https, which is all a launcher on another machine opens beside a page of its own sites: their row leads only to this session's window."
+			? " Its address is not https, which is all a launcher on another machine opens beside a page of its own sites and a place of its own: their row leads only to this session's window."
 			: "";
 	}
 	const { text, kept } = carried;

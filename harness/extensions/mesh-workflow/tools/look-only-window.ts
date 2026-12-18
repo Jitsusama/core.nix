@@ -11,8 +11,8 @@
  * window, which holds nothing addressed to him. And on a worker
  * machine, whose looks cross as wants (../look-want.ts), a look his
  * launcher can't open where he reads it was drawn as a row leading to
- * its session: a diff, an address not https, a file none of whose
- * words went. Of the 35 looks laid on one such machine in the day
+ * its session: a diff, an address neither https nor a place of the
+ * launcher, a file none of whose words went. Of the 35 looks laid on one such machine in the day
  * before this, 15 were these: 12 terminals and 3 files that were
  * not there.
  *
@@ -62,7 +62,7 @@ const TERMINAL_ASKS_NOTHING = `A look that asks nothing back can't open a sessio
 
 /** What it answers one only its own machine opens, for `why`. */
 function onlyHere(why: string): string {
-	return `A look that asks nothing back must open on the person's machine; this one can't: ${why}. ${CALL_AGAIN} ${KIND_AND_TARGET} set to what opens there (an https page or change, a file whose words go with it), ${OR_NO_LOOK}`;
+	return `A look that asks nothing back must open on the person's machine; this one can't: ${why}. ${CALL_AGAIN} ${KIND_AND_TARGET} set to what opens there (an https page or change, a place of their launcher by its mycelium: link, a file whose words go with it), ${OR_NO_LOOK}`;
 }
 
 /**
@@ -185,6 +185,6 @@ export function onlyWindowRefusal(
 	return opensThere({ kind, target }, quest)
 		? undefined
 		: onlyHere(
-				"their launcher opens only an https address or a page of its own sites",
+				"their launcher opens only an https address, a page of its own sites or a place of its own",
 			);
 }
