@@ -17,6 +17,10 @@ import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	ANSWER_CLEARING_UNREAD,
+	CLEARING_UNREAD,
+} from "../../../extensions/mesh-workflow/peer/steer-cleared.ts";
+import {
 	ANSWER_GONE,
 	ANSWER_SHOWN_AGAIN,
 	ANSWER_TAKES_CHOICES,
@@ -391,6 +395,20 @@ describe("a look answered from the launcher", () => {
 			ANSWER_TAKES_CHOICES,
 		]);
 		expect(ANSWER_TAKES_CHOICES).toMatch(/choices, not words.*still waits/u);
+		expect(looksIn(looks)[0]?.state, "still his to pick").toBe("waiting");
+	});
+
+	it("says a look takes no clearing and still waits, when one comes for it", () => {
+		const told: (string | undefined)[] = [];
+		const steer = {
+			...answer(asking(), ""),
+			given: { cleared: true } as const,
+		};
+		const tell = (text: string, why?: string) => told.push(text, why);
+
+		answerLookSteered(steer, looks, { session: "s1" }, () => undefined, tell);
+
+		expect(told).toEqual([CLEARING_UNREAD, ANSWER_CLEARING_UNREAD]);
 		expect(looksIn(looks)[0]?.state, "still his to pick").toBe("waiting");
 	});
 

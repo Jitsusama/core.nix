@@ -17,7 +17,6 @@ import {
 	mkdtempSync,
 	rmSync,
 	symlinkSync,
-	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,8 +111,11 @@ interface Laid {
 let root = "";
 let proc = "";
 let stage = "";
+/** What each host's record names for its conversations, by its pid. */
+const records = new Map<number, object[]>();
 
 beforeEach(() => {
+	records.clear();
 	root = mkdtempSync(join(tmpdir(), "fence-census-"));
 	proc = join(root, "proc");
 	stage = join(root, "stage");
@@ -145,12 +147,6 @@ function layRoot(folder: string, view: View): void {
 		put(under, `${HOME}/.ssh/id_ed25519`, "PRIVATE\n");
 		put(under, `${RUNTIME}/bus`, "");
 	}
-}
-
-/** Say every agent's pi joined the stage at `at`, in ms. */
-function joinedAt(at: number): void {
-	const when = new Date(at);
-	utimesSync(join(stage, "everyone-joins"), when, when);
 }
 
 /** Lay one process's folder out as Linux does. */
@@ -187,13 +183,32 @@ function lay(process: Laid): void {
 	);
 }
 
-/** A session's presence, owned by `pid`, hosted when a host is named. */
+/**
+ * A session's presence, owned by `pid`, hosted when a host is named:
+ * its host's record then names the fence its presence says, as the
+ * host writes what a conversation's tools told it.
+ */
 function presence(
 	session: string,
 	pid: number,
 	more: Partial<Presence> & { readonly host?: string } = {},
 ): Presence {
 	const { host, ...rest } = more;
+	if (host !== undefined) {
+		const owner = { pid, startedAt: 0, bootId: BOOT, startTicks: 1000 };
+		const told = more.fence === undefined ? {} : { fence: more.fence };
+		const since = "2026-11-16T09:00:00Z";
+		const sessions = [
+			...(records.get(pid) ?? []),
+			{ id: session, state: "idle", since, ...told },
+		];
+		records.set(pid, sessions);
+		put(
+			join(root, "hosts"),
+			`${pid}-1000.json`,
+			JSON.stringify({ key: host, owner, sessions }),
+		);
+	}
 	return {
 		session,
 		addresses: [session.slice(0, 6).toUpperCase()],
@@ -232,6 +247,7 @@ function place(
 		proc,
 		presences,
 		stage,
+		hosts: join(root, "hosts"),
 		ticksPerSecond: HZ,
 		home: HOME,
 		runtimeDir: RUNTIME,
@@ -831,10 +847,11 @@ describe("the fence's census", () => {
 		expect(census.rows.map((row) => row.judged)).toEqual(["claimed"]);
 	});
 
-	// A hosted conversation's PI_HOST_KEY is in its own environment, never
-	// in the host process's, which is all /proc shows. One /proc does show
-	// was inherited, and loses to the host its presence names.
-	it("reads an idle background conversation as fenced once everyone joins", () => {
+	// A host's conversations are judged by its record, in
+	// fence-census-hosted.test.ts. A census run inside a background host
+	// judges each pi by its own host, never by the one it runs in
+	// (#2428's round, D): a pi no host holds isn't a conversation of it.
+	it("judges a pi of its own by no host, though the census runs inside one", () => {
 		lay({
 			pid: 500,
 			parent: 1,
@@ -843,48 +860,7 @@ describe("the fence's census", () => {
 			noNewPrivs: 0,
 			env: { PI_HOST_KEY: "work-background" },
 		});
-		const sessions = [
-			presence(ONE, 500, { host: "work-background", fence: "fence" }),
-			presence(TWO, 500, { host: "work-background-attended", fence: "none" }),
-		];
-		expect(
-			fenceCensus(place(sessions)).rows.map((row) => row.judged),
-			"before everyone joins",
-		).toEqual(["unfenced", "unfenced"]);
-
 		joinEveryone("test", stage);
-		// Its host started 490 s before NOW, at tick 1000 of 500 s up.
-		joinedAt(NOW - 600_000);
-		expect(fenceCensus(place(sessions)).rows.map((row) => row.judged)).toEqual([
-			"claimed",
-			"unfenced",
-		]);
-	});
-
-	// A host reads the stage as its conversations start, so one that began
-	// before everyone joined runs unfenced until it starts again (#2428's
-	// round, F11 and F13).
-	it("reads a background conversation as unfenced when its host began before everyone joined", () => {
-		lay({
-			pid: 500,
-			parent: 1,
-			name: "node",
-			mounts: MACHINE,
-			noNewPrivs: 0,
-			env: {},
-		});
-		joinEveryone("test", stage);
-		joinedAt(NOW - 100_000);
-		const sessions = [
-			presence(ONE, 500, { host: "work-background", fence: "fence" }),
-		];
-		// The stage takes it all the same, so it is judged, never left out.
-		expect(
-			fenceCensus(place(sessions)).rows.map((row) => [row.judged, row.outside]),
-		).toEqual([["unfenced", undefined]]);
-
-		// A census run inside a background host judges each pi by its own
-		// host, never by the one it runs in (#2428's round, D).
 		const removeHost = installHost(
 			sessionHost(
 				{ pid: 1, startedAt: NOW, bootId: "boot", startTicks: 1 },
@@ -893,7 +869,9 @@ describe("the fence's census", () => {
 		);
 		try {
 			expect(
-				fenceCensus(place(sessions)).rows.map((row) => row.judged),
+				fenceCensus(place([presence(ONE, 500, { fence: "fence" })])).rows.map(
+					(row) => row.judged,
+				),
 				"judged by the census's own host",
 			).toEqual(["unfenced"]);
 		} finally {
@@ -937,14 +915,13 @@ describe("the fence's census", () => {
 
 		it("holds on a background conversation seen fenced, leaving the attended one unjudged", () => {
 			host(500);
+			host(550);
 			joinEveryone("test", stage);
-			// Its host started 490 s before NOW, after everyone joined.
-			joinedAt(NOW - 600_000);
 			const census = fenceCensus(
 				place(
 					[
 						presence(ONE, 500, { host: "work-background", fence: "fence" }),
-						presence(TWO, 500, { host: "work-attended", fence: "none" }),
+						presence(TWO, 550, { host: "work-attended", fence: "none" }),
 					],
 					{ [ONE]: NOW - 1000 },
 				),
@@ -987,8 +964,6 @@ describe("the fence's census", () => {
 			});
 			command(510, 501, ONE, "unfenced");
 			joinEveryone("test", stage);
-			// Its host started 490 s before NOW, after everyone joined.
-			joinedAt(NOW - 600_000);
 			const census = stageCensus(
 				fenceCensus(
 					place([
@@ -1040,16 +1015,15 @@ describe("the fence's census", () => {
 
 		it("counts the terminal's and the attended host's it leaves out by why, never as failures", () => {
 			host(500);
+			host(550);
 			terminalPi(600);
 			joinEveryone("test", stage);
-			// Its host started 490 s before NOW, after everyone joined.
-			joinedAt(NOW - 600_000);
 			const census = stageCensus(
 				fenceCensus(
 					place(
 						[
 							presence(ONE, 500, { host: "work-background", fence: "fence" }),
-							presence(TWO, 500, { host: "work-attended" }),
+							presence(TWO, 550, { host: "work-attended" }),
 							presence(THREE, 600),
 						],
 						{ [ONE]: NOW - 1000 },
@@ -1063,7 +1037,7 @@ describe("the fence's census", () => {
 			expect(censusText(census).split("\n")).toEqual([
 				"1 live session in the stage: 0 proven fenced, 1 claimed, 0 unfenced",
 				"2 outside the stage, left unjudged: 1 a terminal's, 1 the attended host's",
-				"claimed  111111: no command running; its host's environment asks fence; " +
+				"claimed  111111: no command running; its host's record says fence; " +
 					"seen fenced within the hour",
 				"",
 			]);
@@ -1074,17 +1048,16 @@ describe("the fence's census", () => {
 		// were it counted with the terminals', the stage could miss it.
 		it("fails on a background pi without its host's mark, naming it as neither", () => {
 			host(500);
+			host(550);
 			terminalPi(600);
 			host(700);
 			joinEveryone("test", stage);
-			// Its host started 490 s before NOW, after everyone joined.
-			joinedAt(NOW - 600_000);
 			const census = stageCensus(
 				fenceCensus(
 					place(
 						[
 							presence(ONE, 500, { host: "work-background", fence: "fence" }),
-							presence(TWO, 500, { host: "work-attended" }),
+							presence(TWO, 550, { host: "work-attended" }),
 							presence(THREE, 600),
 							presence(FOUR, 700),
 						],
@@ -1102,7 +1075,7 @@ describe("the fence's census", () => {
 				"3 outside the stage, left unjudged: 1 a terminal's, 1 the attended host's, 1 neither",
 				"neither  444444: outside the stage, though neither a terminal's nor the " +
 					"attended host's, so the stage should have taken it: node, pid 700",
-				"claimed  111111: no command running; its host's environment asks fence; " +
+				"claimed  111111: no command running; its host's record says fence; " +
 					"seen fenced within the hour",
 				"",
 			]);
@@ -1123,7 +1096,6 @@ describe("the fence's census", () => {
 				noNewPrivs: 0,
 			});
 			joinEveryone("test", stage);
-			joinedAt(NOW - 600_000);
 			const census = stageCensus(
 				fenceCensus(
 					place(
