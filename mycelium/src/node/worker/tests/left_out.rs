@@ -1,8 +1,7 @@
 //! A quest a look of its node's index left out for a fault of the
-//! disk under it, read through the worker socket by a room's
-//! session: refused as this node's own store's to answer, its record
-//! and a document alike, and asked of no machine until a look reads
-//! its folder again.
+//! disk under it, read through the worker socket by a worker's session:
+//! refused as this node's own store's to answer, its record and a document
+//! alike, and asked of no machine until a look reads its folder again.
 
 use std::fs;
 use std::sync::Arc;
@@ -25,7 +24,7 @@ use crate::link::starts::Asks;
 async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = hanging(dir.path(), "\"fence\"");
-    // The room's store holds a second quest, which its disk faults
+    // The machine's store holds a second quest, which its disk faults
     // under.
     let store = dir.path().join("quests");
     fs::create_dir_all(store.join(OSPREY)).expect("the quest's folder");
@@ -189,8 +188,8 @@ async fn a_document_is_refused_as_its_record_is_where_the_index_cant_say_its_que
     for (node, ask) in [
         (&alone, document.clone()),
         (&alone, json!({"Hyphae": {"quest": OSPREY}})),
-        // A room's node asks no machine either, for a quest of its
-        // own or for one only that machine holds.
+        // A worker's node asks no machine either, for a quest of its own or
+        // for one only that machine holds.
         (&machine, document),
         (&machine, json!({"Hyphae": {"quest": LATER}})),
     ] {

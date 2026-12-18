@@ -89,7 +89,7 @@ mod tests {
     use crate::node::worker::tests::presence;
     use crate::store::Presence;
 
-    /// Session 05f6 of skiff as a seat, its presence saying `said`.
+    /// Session 05f6 of skiff as a session, its presence saying `said`.
     fn judged(said: Value) -> SessionJudged {
         let presence = Presence {
             session: "05f6".to_owned(),

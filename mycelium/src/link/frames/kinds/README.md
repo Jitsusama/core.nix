@@ -10,3 +10,7 @@ cross and let go the five frames.
 `built.rs` holds the frames a link's cases build by name, a
 presence that says its body alone and a steer, kept beside it for
 the same length.
+
+`alone.rs` holds whether a presence says its body alone, which
+the link asks of a worker's word of a session elsewhere, kept
+beside it for the same length.

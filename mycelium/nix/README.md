@@ -17,17 +17,17 @@ How the repository is built and checked, read by `flake.nix`:
 - `counts.sh`: long files, crowded folders and lints turned off, counted
   as core.nix's code-health counts them, which only fall; those there
   before it wait in `long-files-waiting.txt` and
-  `suppressions-waiting.txt`, lists that only shrink; with `--name-lines`
-  it names each line it counts as turning a lint off, for the merge gate,
-  and with `--name-grown FOLDER` each code file past 800 lines that is
-  longer than FOLDER, a copy of the tree as it was, has it, and with
-  `--name-raised FOLDER` each line of the two lists FOLDER's lack or
-  count lower, and, of `tests/old-words.txt`, the words the crate is
-  letting go by the file, which a case of `tests/sources` counts, the
-  sum where it is above FOLDER's, with each line that rose or arrived,
-  and, of `tests/leaves-unjudged.txt`, the kinds of frame that bear a
-  session's words past no judge of what leaves a machine, each kind
-  FOLDER's list lacks,
+  `suppressions-waiting.txt`, lists that only shrink; with
+  `--name-lines` it names each line it counts as turning a lint off, for
+  the merge gate, and with `--name-grown FOLDER` each code file past 800
+  lines that is longer than FOLDER, a copy of the tree as it was, has
+  it, and with `--name-raised FOLDER` each line of the two lists
+  FOLDER's lack or count lower, and, of `tests/old-words.txt`, the words
+  the crate is letting go by the file, which a case of `tests/sources`
+  counts, the sum where it is above FOLDER's, with each line that rose
+  or arrived, and, of `tests/leaves-unjudged.txt`, the kinds of frame
+  that bear a session's words past no judge of what leaves a machine,
+  each kind FOLDER's list lacks,
   and, with no list, the comment lines of the Rust under `src`,
   `tests` and `benches` that name a day, counted in both trees: the
   sum where it is above FOLDER's, with each such line FOLDER's tree
@@ -37,8 +37,8 @@ How the repository is built and checked, read by `flake.nix`:
   with `--against FOLDER`, main's tree, it runs as with nothing and
   refuses as well, in the merge gate's words, what `--name-raised`
   names, so a writer meets a raised row before a push
-- `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's cargo,
-  which sends an agent's whole suite to a lent builder through
+- `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's
+  cargo, which sends an agent's whole suite to a lent builder through
   `nix-offload`, and `cargo-for-agents-test.sh`, its cases
 
 Nothing else goes here: the node's code is in `src/`.

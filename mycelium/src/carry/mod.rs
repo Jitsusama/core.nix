@@ -283,9 +283,9 @@ pub struct Ordered {
 pub const BY_THE_PERSON: &str = "person";
 
 impl Ordered {
-    /// The person's own carry, as a room's node carries it on: nobody
-    /// ordered it and it has no reason, so it stands by the word such
-    /// a carry is kept by ([`BY_THE_PERSON`]).
+    /// The person's own carry, as an agents' machine's node carries it on:
+    /// nobody ordered it and it has no reason, so it stands by the word
+    /// such a carry is kept by ([`BY_THE_PERSON`]).
     #[must_use]
     pub fn by_the_person() -> Self {
         Self {
@@ -1115,10 +1115,10 @@ const FAILED_SAID: usize = 1000;
 /// there, and the quest's where it was whole, never what an earlier
 /// carry left. An orchestrator's carry of several of a quest's sessions,
 /// told in a row, is carried on as one, `sessions` holding each. The
-/// person's own carry of a room's seat, which that room's node carries
-/// on ([`Ordered::is_the_persons`]), starts it naming nobody, as the
-/// person's carry does from a command: the room it goes to lets that
-/// arrival by what the machine that made it told of the carry.
+/// person's own carry of an agents' machine's session, which that machine's
+/// node carries on ([`Ordered::is_the_persons`]), starts it naming nobody,
+/// as the person's carry does from a command: the machine it goes to lets
+/// that arrival by what the machine that made it told of the carry.
 ///
 /// # Errors
 ///
@@ -2433,8 +2433,8 @@ pub(crate) fn lays(command: &[String]) -> Option<Arrives<'_>> {
 pub(crate) const MAKERS: &str = "maker";
 
 /// Whether `command` opens as a carried session's arrival does, so a
-/// start a sibling room asks is weighed as one ([`sibling_arrival`])
-/// and refused by what it lacks, rather than as any other start.
+/// start a sibling machine asks is weighed as one ([`sibling_arrival`]) and
+/// refused by what it lacks, rather than as any other start.
 pub(crate) fn opens_as_an_arrival(command: &[String]) -> bool {
     let [sh, c, script, name, ..] = command else {
         return false;
@@ -2442,7 +2442,7 @@ pub(crate) fn opens_as_an_arrival(command: &[String]) -> bool {
     sh == "sh" && c == "-c" && name == PI_CARRY && script.starts_with("pi-carry arrive ")
 }
 
-/// A carried session's arrival that a sibling room asks.
+/// A carried session's arrival that a sibling machine asks.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct SiblingArrival<'a> {
     /// The arrival itself.
@@ -2452,11 +2452,10 @@ pub(crate) struct SiblingArrival<'a> {
     pub(crate) ordered: Option<(&'a str, &'a str)>,
 }
 
-/// The arrival `start` asks for, where the room `from` may ask it of
-/// its sibling `here`, or what it lacks: its command word for word
-/// what [`arriving`] gives, ordered or not, so no other work hides
-/// behind it; its quest and its session each an id's letters, 64
-/// at most, so
+/// The arrival `start` asks for, where the machine `from` may ask it of its
+/// sibling `here`, or what it lacks: its command word for word what
+/// [`arriving`] gives, ordered or not, so no other work hides behind it;
+/// its quest and its session each an id's letters, 64 at most, so
 /// neither is a path or an option to what runs; `from` named as the
 /// machine it left; `here` needed by name and nothing else; no more
 /// said of its start than a carry says, but the fence it declares,
@@ -2466,10 +2465,9 @@ pub(crate) struct SiblingArrival<'a> {
 /// machine and the end of `here` takes back from each start it hands
 /// on; and a name it is asked under, by which one asked again joins
 /// its start.
-/// The name is the leaving room's node's to choose and proves
-/// nothing, so how many start is that node's and this one's to bound.
-/// Who it says ordered it is held to what was told
-/// ([`told_by_its_maker`]).
+/// The name is the leaving machine's node's to choose and proves nothing,
+/// so how many start is that node's and this one's to bound. Who it says
+/// ordered it is held to what was told ([`told_by_its_maker`]).
 pub(crate) fn sibling_arrival<'a>(
     start: &'a Start,
     from: &str,
@@ -2527,16 +2525,16 @@ pub(crate) fn sibling_arrival<'a>(
     Ok(asked)
 }
 
-/// The most bytes of the reason a seat's own arrival says it was
-/// carried for: why it goes, not a file sent as one.
+/// The most bytes of the reason a session's own arrival says it was carried
+/// for: why it goes, not a file sent as one.
 const SESSIONS_WHY_MOST: usize = 1024;
 
-/// Whether `why` may be the reason a seat's own arrival says it was
-/// carried for: no more than [`SESSIONS_WHY_MOST`] bytes, and no
-/// character a log or a prompt would show as none or as a line's end
-/// ([`crate::declared::escaped`]), since it is the asking room's word
-/// alone and goes to what runs. One rule, so the room a seat leaves
-/// can judge its reason by the same before the seat ends.
+/// Whether `why` may be the reason a session's own arrival says it was
+/// carried for: no more than [`SESSIONS_WHY_MOST`] bytes, and no character
+/// a log or a prompt would show as none or as a line's end
+/// ([`crate::declared::escaped`]), since it is the asking machine's word
+/// alone and goes to what runs. One rule, so the machine a session leaves
+/// can judge its reason by the same before the session ends.
 pub(crate) fn sessions_why_holds(why: &str) -> bool {
     why.len() <= SESSIONS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
@@ -2571,8 +2569,8 @@ pub(crate) fn sessions_own_arrival<'a>(
     if start.carries {
         return Err("it is marked the person's carry, which no seat's own arrival is".to_owned());
     }
-    // The room's own word either way, so its node's name lets no
-    // more than a cell's address it could as well have said.
+    // The machine's own word either way, so its node's name lets no more
+    // than a cell's address it could as well have said.
     let its_node = by == ease::by(asked.arrives.from);
     let a_cell = crate::forage::is_address(by) && !by.eq_ignore_ascii_case("person");
     if !its_node && !a_cell {
@@ -2603,8 +2601,8 @@ pub(crate) fn sessions_own_arrival<'a>(
 /// is no word, this machine's own telling is none, and the machine that
 /// asks is never that machine. A told carry is matched by its quest and
 /// machines and not by its session: the machine that ordered it can't
-/// know, before the room answers, which sessions go, and which arrive
-/// is the leaving room's word, as their files are.
+/// know, before the leaving machine answers, which sessions go, and which
+/// arrive is that machine's word, as their files are.
 ///
 /// The why names `here`: it read none, or one is dated ahead of its clock.
 pub(crate) fn told_by_its_maker<'a>(
@@ -2653,9 +2651,9 @@ pub(crate) fn told_by_its_maker<'a>(
     }
     let (quest, from) = (arrives.quest, arrives.from);
     Err(match missed {
-        // The teller goes unnamed: the words go back to the room that
-        // asked, which is never the teller, and would tell it which
-        // machine this one's record names.
+        // The teller goes unnamed: the words go back to the machine that
+        // asked, which is never the teller, and would tell it which machine
+        // this one's record names.
         Some((_, how)) => {
             format!("the carry of {quest} from {from} that the end that made {here} told of {how}")
         }
@@ -4034,9 +4032,9 @@ mod tests {
     /// thing more.
     type Altered = fn(&mut Start);
 
-    /// What skiff makes of `start` as tern, a sibling room, asks it:
-    /// the session that arrives and who it says ordered it and why,
-    /// or what it lacks.
+    /// What skiff makes of `start` as tern, a sibling machine, asks it: the
+    /// session that arrives and who it says ordered it and why, or what it
+    /// lacks.
     fn asked_of_skiff(start: &Start) -> Result<(String, Option<(String, String)>), String> {
         super::sibling_arrival(start, "tern", "skiff").map(|asked| {
             let ordered = asked.ordered;
@@ -5702,11 +5700,11 @@ mod tests {
         );
     }
 
-    // The room a person's carry goes to lets its arrival by what the
-    // machine that made it told of that carry, as the person's, so
-    // one the leaving room's node carries on must arrive naming no
-    // cell: said as ordered by the word a person's carry is kept by,
-    // it would be held to a cell of that name, which none is.
+    // The machine a person's carry goes to lets its arrival by what the
+    // machine that made it told of that carry, as the person's, so one the
+    // leaving machine's node carries on must arrive naming no cell: said as
+    // ordered by the word a person's carry is kept by, it would be held to
+    // a cell of that name, which none is.
     #[test]
     fn the_node_carrying_on_the_persons_carry_starts_it_as_the_persons() {
         let mut realm = realm();

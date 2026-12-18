@@ -31,6 +31,10 @@
 //! entries of the store and of a quest's folders it walks, the names
 //! it holds, and the bytes of READMEs it reads, each have a most.
 //!
+//! One word of a record is the node's own and none of the README's:
+//! whether the node still shares the quest, which it does while its
+//! own folder keeps a ledger of it ([`shared`]).
+//!
 //! The node runs on one thread, so the store is looked at off it: before
 //! a get or a list takes its turn, where it wasn't within a
 //! [`LOOKED_EVERY`], and each [`ROUND`] while anything watches the
@@ -71,11 +75,13 @@ use self::walk::{Indexed, MOST, Most, OnDisk, Read, Walk};
 use self::walk::{MOST_DOCUMENTS, folder_in, index, stamp_in};
 use super::Shared;
 use crate::daemon;
+use crate::share::exchange::Places;
 use crate::store::Store;
 
 mod by_tag;
 mod elsewhere;
 mod readme;
+mod shared;
 #[cfg(test)]
 pub(super) mod tests;
 mod walk;
@@ -84,7 +90,15 @@ mod walk;
 pub(super) const KIND: &str = "hypha";
 
 /// The fields of a hypha that move while it stands.
-pub(super) const LIVE: [&str; 6] = ["title", "status", "priority", "parent", "documents", "more"];
+pub(super) const LIVE: [&str; 7] = [
+    "title",
+    "status",
+    "priority",
+    "parent",
+    "documents",
+    "more",
+    "shared",
+];
 
 /// How often the store is looked at while anything watches the kind.
 const ROUND: Duration = Duration::from_secs(5);
@@ -115,7 +129,8 @@ const LOOKING_AT_ONCE: usize = 2;
 
 /// How many quests this node asks of the machine it hangs from at
 /// once ([`Hyphae::asking`]): as many as that machine's link answers
-/// at once, so a room's sessions never hold more of it than it gives.
+/// at once, so an agents' machine's sessions never hold more of it than it
+/// gives.
 const ASKING_AT_ONCE: usize = 2;
 
 /// How long an ask past [`ASKING_AT_ONCE`] waits for a turn, in the
@@ -333,6 +348,19 @@ impl Hyphae {
     /// none, no quest is ever held.
     pub(super) fn at(store: Option<PathBuf>) -> Self {
         Self::held_to(store, MOST, LOOK_WAIT)
+    }
+
+    /// Nothing looked at yet, the quests to be read from the store
+    /// `sharing` names, each record saying whether the node keeps a
+    /// ledger of its quest in its own folder there; with none, no
+    /// quest is ever held.
+    pub(super) fn of(sharing: Option<&Places>) -> Self {
+        let Some(places) = sharing else {
+            return Self::at(None);
+        };
+        let walk = shared::Sharing::among(places.ledgers());
+        let store = Some(places.quests.clone());
+        Self::walked_by(store, (MOST, LOOK_WAIT), Box::new(walk))
     }
 
     /// Nothing looked at yet, the quests to be read from `store` by

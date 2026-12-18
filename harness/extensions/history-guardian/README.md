@@ -83,12 +83,31 @@ The step goes only before a plain `git` step: first on the
 line or after `&&`, `;` or a newline. After `||`, a pipe or a
 lone `&`, under a variable set for it alone, inside a
 substitution, a group or a loop, or fed a heredoc, the command
-is refused every time, and the refusal says what it gives and
-the shape that runs. So is one with a word the shell reads
+is refused every time. So is one with a word the shell reads
 anew each time, a substitution or `$RANDOM`: the step is
 handed the command's words as written, and such a word would
 name one thing to keep and another to throw away. A comment
 after the command is left where it is and not handed on.
+
+What the rest of the line holds changes nothing for a command
+that is a plain step of it (`nested.ts`). A variable set from
+a substitution, a subshell, a group or a loop may stand before
+the command or after it, and the command may name such a
+variable: `old=$(git branch --show-current); git switch main;
+git branch -D $old` runs, the tip kept first. Each such part
+is read from where it opens to where it closes, past quoted
+text, comments and heredoc bodies, and a command is inside one
+only where it stands between the two. Where the brackets or
+the keywords of a line don't pair up as written, as in a
+`case` whose patterns end in a lone `)`, the whole line is
+read as one part and nothing on it takes the step.
+
+A refusal for where a command is written opens with what to
+write: that nothing on the line ran, which command no step can
+go before and why, and the shape that runs, since the line is
+sent again by those words. It then says what the command
+loses and what the refusal gives. Set to block, where no
+shape runs, it opens as it did.
 
 Every command on the line that can't be brought back must take
 the step, or the line is refused whole: a reset that could
@@ -195,14 +214,23 @@ run in, read from the line and the files with no git started:
 the session's folder, then wherever a `cd` joined by `&&`
 moves to, then what `git -C` names. Where the line leaves
 that unsaid the command is refused in any repository, and the
-refusal says so and names the form that is read,
-`git -C PATH gc` as a step of its own. That is so of a folder
-named by a variable or a substitution, a `cd` that may not
-have run (after `;`, or once its run of `&&` has ended), a
+refusal says so and names the form that is read: `git -C` as
+a step of its own, the folder's path written out. That is so
+of a folder named by a variable or a substitution, a `cd`
+that may not have run (after `;`, or once its run of `&&`
+has ended), a
 `pushd`, a group, a loop or a substitution around the command,
 git behind another program (`sudo`, `time`, `xargs`), a
 variable of git's set before it, and a git folder named by
 `--git-dir` or `GIT_DIR`.
+
+Two variables are read, since a session keeps its scratch
+under one: `$TMPDIR` and `$HOME`, plain or in braces, opening
+a path, bare or in double quotes. Each is written out as the
+value a command of the session starts with. Neither is read
+in a sandbox, which hands its commands folders of its own,
+nor on a line that names the variable anywhere but to read
+it, nor where its value is one the shell would split.
 
 Not held: the gc or maintenance git starts by itself after a
 fetch or a commit, where its settings don't shut it; the words

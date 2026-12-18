@@ -30,6 +30,9 @@ than fewer, longer ones.
 - `held_own.rs`: the hold a session on a worker machine runs in, as
   `mycelium holds` asks it of its node, giving up on a node that
   takes the ask and doesn't answer within its bound.
+- `held_within.rs`: what `mycelium holder` is told of the words
+  each start of its program runs within, and the words it makes of
+  them.
 - `helped.rs`: what `mycelium --help` and each command's own help
   print, laid in the one order docs/commands.md gives a help, the
   root's commands set under headings that name what each set holds,
@@ -64,7 +67,8 @@ than fewer, longer ones.
   yet.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
-  and to take a build.
+  and to take a build; and the run of `mycelium follow` itself,
+  with how one a session asked for ends.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.
@@ -134,6 +138,8 @@ than fewer, longer ones.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
+- `updating.rs`: what `mycelium update` asks and of which socket,
+  the node's own or the worker socket a session was told.
 - `vita.rs`: what `mycelium vita` takes and prints, and what
   `mycelium unanswered` prints, the whole of its row of questions.
 - `tests/`: the command's cases that stand in files of their own.

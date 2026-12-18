@@ -19,10 +19,23 @@
 //! dialled is a process apart with a store of its own, and a
 //! session's holder writes there every few seconds.
 //!
+//! A folder other accounts may write in is closed, and read from the
+//! copies this account keeps of what it writes there. Only a store
+//! of this account moves a copy, and where another account's file
+//! has taken the name, nothing moves in the folder as it does. So a
+//! watch made where the folder opens closed hears the copies' folder
+//! too, and a copy that moves names its file as a file of the folder
+//! does. A file is told at the stamp a look reads it by, its copy's
+//! where one stands and its own where none does: a file laid over a
+//! name whose copy stands moves nothing, and a copy written with its
+//! file moves the generation once, whichever folder tells of it.
+//!
 //! The folder is listed whole only at the first look; while no watch
-//! stands, or the folder is closed, whose copies no watch hears; once
-//! a watch began, ended, failed, overflowed, told of the folder
-//! itself or named nothing; while a whole listing is under way beside
+//! stands, or the folder is closed and no watch hears its copies, as
+//! where it was found open when the watch was made; once a watch
+//! began, ended, failed, overflowed, told of the folder or of its
+//! copies' folder itself, or named nothing; once the folder turns
+//! closed or open; while a whole listing is under way beside
 //! it; after a listing that failed; and [`WHOLE_EVERY`] after the
 //! last whole listing, whatever was named. A file that last listing
 //! finds moved though nothing named it is counted, once the next
@@ -49,16 +62,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use notify::EventKind;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::super::folder::{Folder, Stamp};
-use super::{Facts, Folders, Kept, Records, TRIED_EACH, Tried, Unread, read_of, record_names};
+use super::super::folder::{Folder, Stamp, stamp_at};
+use super::super::reading::Shared;
+use super::{
+    Facts, Folders, Kept, Records, TRIED_EACH, Tried, Unread, is_record, read_of, record_names,
+};
 
 /// How long a watched folder goes between two whole listings at the
 /// most, so a change nothing named is read within it.
@@ -174,6 +192,81 @@ fn unnamed_of(
     found
 }
 
+/// The stamp a look reads the presence file `name` by, for a watch or
+/// a write to tell one change of it from the next: its copy's among
+/// `copies`, where a watch hears them and one stands, and else its
+/// own in `presence`.
+fn stamp_told(presence: &Path, copies: Option<&Path>, name: &str) -> Option<Stamp> {
+    let at = |folder: &Path| stamp_at(&folder.join(name)).ok().flatten();
+    copies.and_then(at).or_else(|| at(presence))
+}
+
+/// Moves `reading`'s generation where `event` may have changed a
+/// record in one of `folders`, each record told at the stamp `told`
+/// gives its name and path: once however many watches see it, as each
+/// record's stamp is new to only the first. A store's readers share
+/// one watch, so two see a change only while one is let go as the next
+/// is made. A failed or overflowing watch, or one that tells of a
+/// folder itself or names nothing, may have missed one, so moves it
+/// outright and has the folder read whole ([`Shared::missed`]). A
+/// stamp given new permissions moves it too, as a record the store
+/// can't read reads as none.
+fn moved_in(
+    reading: &Shared,
+    folders: &[&Path],
+    event: &notify::Result<notify::Event>,
+    told: impl Fn(&str, &Path) -> Option<Stamp>,
+) {
+    match event {
+        Err(_) => reading.missed(),
+        Ok(event) if event.need_rescan() => reading.missed(),
+        Ok(event) if matches!(event.kind, EventKind::Access(_)) => {}
+        // One that names nothing may be of any file.
+        Ok(event) if event.paths.is_empty() => reading.missed(),
+        Ok(event) => {
+            for path in &event.paths {
+                // Of a folder itself, it may be of any file in it.
+                if folders.contains(&path.as_path()) {
+                    reading.missed();
+                }
+                let within = |parent: &Path| folders.contains(&parent);
+                if !path.parent().is_some_and(within) || !is_record(path) {
+                    continue;
+                }
+                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                    reading.saw(name, told(name, path));
+                }
+            }
+        }
+    }
+}
+
+/// Moves `reading`'s generation where `event` may have changed a
+/// record in `presence`, the folder it reads, presence or the leases,
+/// each told at its own stamp ([`moved_in`]).
+pub(super) fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
+    let own = |_: &str, path: &Path| stamp_at(path).ok().flatten();
+    moved_in(reading, &[presence], event, own);
+}
+
+/// Moves `reading`'s generation where `event` may have changed a
+/// presence: a record in `presence` or, where a watch hears them,
+/// among its `copies`, each told at the stamp a look reads it by
+/// ([`stamp_told`]).
+pub(super) fn hears(
+    reading: &Shared,
+    presence: &Path,
+    copies: &Path,
+    event: &notify::Result<notify::Event>,
+) {
+    if reading.copies_watched() {
+        let read_by = |name: &str, _: &Path| stamp_told(presence, Some(copies), name);
+        moved_in(reading, &[presence, copies], event, read_by);
+    } else {
+        moves(reading, presence, event);
+    }
+}
+
 #[cfg(test)]
 impl Folders {
     /// How often this store, or any clone of it, looked at the presence
@@ -184,6 +277,32 @@ impl Folders {
 }
 
 impl Folders {
+    /// The folder of this account's alone that keeps a copy of each
+    /// presence it writes where the presence folder is closed.
+    pub(super) fn copies(&self) -> PathBuf {
+        self.claims.join("presence-own")
+    }
+
+    /// That folder, where the presence folder opens closed now, for
+    /// a watch made now to hear beside it; none where it opens as
+    /// this account's own, or not at all.
+    pub(super) fn copies_to_hear(&self) -> Option<PathBuf> {
+        let closed = self.folder("presence").is_ok_and(|folder| folder.closed());
+        closed.then(|| self.copies())
+    }
+
+    /// Says the node itself wrote the presence `file`, once the write
+    /// has landed, whether or not it took: no clone reads presence as
+    /// it stood before from here, and a watch that sees the write
+    /// after finds it seen, told as it is at the stamp a look reads
+    /// the file by ([`stamp_told`]).
+    pub(super) fn wrote(&self, file: &str) {
+        let copies = self.reading.copies_watched().then(|| self.copies());
+        let stamp = stamp_told(&self.presence(), copies.as_deref(), file);
+        self.reading.saw(file, stamp);
+        self.reading.moved();
+    }
+
     /// [`Self::presence_records`] as of `now`, which times how long a
     /// file has gone unread, when a scan last said it came up short
     /// and when the folder was last listed whole.
@@ -220,8 +339,9 @@ impl Folders {
         // is still there and unread.
         let waited = self.patience().unread.clone();
         // What is read of a closed folder is this account's copies,
-        // which no watch hears.
-        let look = self.look_begins(now, self.reading.watched() && !folder.closed());
+        // heard only where a watch of their folder stands.
+        let heard = !folder.closed() || self.reading.copies_watched();
+        let look = self.look_begins(now, self.reading.watched() && heard);
         let names: Vec<String> = if look.whole.is_some() {
             // A listing that fails says nothing of what the folder holds,
             // so it is never read as empty: the presences last read

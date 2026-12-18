@@ -13,6 +13,7 @@
  * Resolved from config, the same not-found means what it says.
  */
 
+import { saidMachineRefused } from "../exec/machine-refused.ts";
 import type { RepoLocator } from "./change.ts";
 import type { ResolvedVia } from "./resolve.ts";
 
@@ -43,6 +44,13 @@ export function readsAsMissing(message: string): boolean {
 }
 
 /**
+ * What a session can still do with a change whose host refuses this
+ * machine by its address, which no asking again from here mends.
+ */
+const FROM_THIS_MACHINE =
+	"A review of the change is still posted from here: write it with review_draft and publish it with head set to the whole name of the commit it read, which sends it to the person's own machine to post. Nothing else of the change is read or done from this machine. Read it by a road this machine has to that host, or tell the session that asked for this work that it needs a machine the host answers.";
+
+/**
  * A failure message with the context needed to act on it.
  *
  * Takes the message as thrown rather than composing one, since whatever threw
@@ -51,13 +59,17 @@ export function readsAsMissing(message: string): boolean {
  *
  * Adds nothing when the failure is not a not-found, and nothing when config
  * already decided the provider, since a pin cannot be the advice when a pin
- * is what got us here.
+ * is what got us here. A host that refuses this machine by its address is
+ * said with the way on from here, whatever decided the provider.
  */
 export function explainFailure(
 	message: string,
 	context: FailureContext,
 ): string {
 	const stated = message;
+	if (saidMachineRefused(message)) {
+		return [stated, "", FROM_THIS_MACHINE].join("\n");
+	}
 	if (!readsAsMissing(message)) return stated;
 	if (context.via !== "claim") return stated;
 

@@ -364,7 +364,7 @@ function notOursToChange(
 ): string | undefined {
 	const place = treePlace(tree);
 	if (place === "elsewhere") {
-		return `Tree at ${displayPath(tree.path)} is on ${tree.host}, not this machine; only ${tree.host} can ${verb} it.`;
+		return `Tree at ${displayPath(tree.path)} is on ${tree.host}, not this machine; only ${tree.host} can ${verb} it${verb === "release" ? `, which a session carried from ${tree.host} asks of it by tree-release with machine: "${tree.host}" and cwd: "${tree.path}", its path there; machine alone asks it of every tree the carry left` : ""}.`;
 	}
 	if (place === "unplaced" && !force) {
 		return `Tree at ${displayPath(tree.path)} names no machine and isn't on this one: it may be another machine's, through a shared hypha, or gone. Pass force:true once the person confirms it's gone, and only its record is dropped.`;

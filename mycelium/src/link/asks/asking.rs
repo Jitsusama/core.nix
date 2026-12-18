@@ -183,13 +183,13 @@ impl Piece for Lent {
 impl<S: Store> End<S> {
     /// Answers `asked`, which the other end is too old to carry,
     /// with `why` and what its asker does next ([`older::refusal`]),
-    /// save an ask of what a room senses after the first
-    /// over this link to be told so. That first is answered why,
-    /// which the log says; each after it is held unanswered until the
-    /// link ends or its asker gives up. So this machine's node is
-    /// told once a link, and asks again of the link that opens after,
-    /// the only one that can bring an end that says the word. An ask
-    /// whose asker had gone tells nobody, and so isn't that first.
+    /// save an ask of what a machine senses after the first over this link
+    /// to be told so. That first is answered why, which the log says; each
+    /// after it is held unanswered until the link ends or its asker gives
+    /// up. So this machine's node is told once a link, and asks again of
+    /// the link that opens after, the only one that can bring an end that
+    /// says the word. An ask whose asker had gone tells nobody, and so
+    /// isn't that first.
     ///
     /// Over a link the other machine dialled the asker this end sees
     /// is the link's own ([`carried`]), which waits for as long as its
@@ -226,14 +226,17 @@ impl<S: Store> End<S> {
     /// to its name before it said one
     /// ([`Self::takes_no_word_because`]). A steer a page asked is
     /// held by another: it goes to no end that reads no surface
-    /// ([`super::steered::stays_because`]).
+    /// ([`super::steered::stays_because`]), and of the steers for
+    /// another machine only a pick goes
+    /// ([`super::passed_on::stays_because`]).
     fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
         match asked {
             Asked::Hypha { .. } | Asked::Chemosense(_) => {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
-            Asked::Steer(steer) => super::steered::stays_because(steer, &self.said, &self.other),
+            Asked::Steer(steer) => super::steered::stays_because(steer, &self.said, &self.other)
+                .or_else(|| super::passed_on::stays_because(steer, &self.here)),
             Asked::Carry {
                 quest, to, back, ..
             } => self.asks_no_carry_back(quest, to, back),
@@ -255,11 +258,13 @@ impl<S: Store> End<S> {
 
     /// The frame that asks the other machine, as ask `id`, to hand
     /// `steer` on, saying as its surface the word that named where
-    /// the node checked it.
+    /// the node checked it, and the machine its session lives on
+    /// where the node laid one for the other end to pass it on to.
     fn asks_steer(id: u64, mut steer: crate::steer::Steer) -> Frame {
         Frame::Steer {
             ask: id,
             surface: steer.asked_afar(),
+            on: steer.passed_afar().map(Value::String),
             address: steer.address,
             steer: Value::Object(steer.body),
             checked: steer.checked,
@@ -293,8 +298,8 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         if let Some(why) = self.asks_no_build_because(&ask.asked) {
-            // Answered as a room that refused it would answer, so a
-            // passing goes on to the next room at once.
+            // Answered as a machine that refused it would answer, so a
+            // passing goes on to the next machine at once.
             let _ = ask.answer.send(Err(why));
             return Ok(());
         }

@@ -74,17 +74,8 @@ impl<S: Store> Shared<S> {
     /// it, and the answer still names `held`. It ends that one hold,
     /// who asked kept beside it ([`end_asked`]), a cell's end as any
     /// other, so what it sprouted lives, and each is said, with its hold,
-    /// cell and relaying machine. Where `orphaned` says the cell has
-    /// ended and its orchestrator asks in its place, it ends only as
-    /// [`Self::orphan_barred_here`] lets it, and its quest and the
-    /// orchestrator's word on its tree are said too.
-    pub(super) async fn end_start(
-        &self,
-        held: &str,
-        from: &str,
-        cell: &str,
-        orphaned: Option<&hold::end::Orphaned>,
-    ) -> Reply {
+    /// cell and relaying machine.
+    pub(super) async fn end_start(&self, held: &str, from: &str, cell: &str) -> Reply {
         let ((by, ..), unlisted) = self.judged_noting().await?;
         // Taken from the asker a start is booked relayed from
         // ([`Self::relayed_start`]): on a machine no person works on that
@@ -119,26 +110,8 @@ impl<S: Store> Shared<S> {
             said!("{from:?} asked to end {held:?} for {cell:?}, refused: {why}");
         })?;
         let ends = since.as_ref().map_or(held, |since| since.held.as_str());
-        if let Some(orphaned) = orphaned {
-            // The book here names no starter of a relayed start but
-            // the one a carry's arrival was said to have left with,
-            // since the link's end asked for it, so who started it is
-            // the relaying node's word, as for any end of its start
-            // above; but this node sees its own sessions afresh, so a
-            // starter standing here bars it.
-            if let Err(why) = self.orphan_barred_here(ends, orphaned).await {
-                said!(
-                    "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
-                    why.escape_debug()
-                );
-                return Err(why);
-            }
-        }
         let (folder, id) = (self.held.clone(), ends.to_owned());
-        let by = match orphaned {
-            Some(orphaned) => hold::end::Asker::Orphaned(orphaned.clone()),
-            None => hold::end::Asker::Starter(cell.to_owned()),
-        };
+        let by = hold::end::Asker::Starter(cell.to_owned());
         let ending = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &by, false))
             .await
             .map_err(|error| format!("its end stopped: {error}"))?
@@ -150,10 +123,7 @@ impl<S: Store> Shared<S> {
             format!(", which {:?} stands in since {held:?}", since.address)
         });
         let whose = format!("whose start {from:?} relayed");
-        match orphaned {
-            Some(orphaned) => said!("ended {ends:?}, held here{stood}, for {orphaned}, {whose}"),
-            None => said!("ended {ends:?}, held here{stood}, for {cell:?}, {whose}"),
-        }
+        said!("ended {ends:?}, held here{stood}, for {cell:?}, {whose}");
         Ok(Response::Ended {
             machine: self.machine.clone(),
             held: held.to_owned(),

@@ -51,6 +51,17 @@
  * session nobody reads. Where the absence ends first it is weighed
  * here after all, as an earlier reply's ask. The same entry says
  * each.
+ *
+ * Where an approval of the session's already stands on their list,
+ * the send-back says so first, and since when. On 17 December 2026
+ * a guarded call stood as an approval on his list and the session's
+ * next reply asked only that he let that call through: sent back,
+ * it said the line again, and one act reached him as a second row
+ * and a second bell. A line that asks only that call is no second
+ * ask, so its reply ends unmarked and says it waits on the approval;
+ * one that asks something else is weighed as any ask is. The
+ * session decides which it is, and where it is unsure it asks:
+ * nothing silences a second ask by rule (VV0WMB, the same day).
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -164,14 +175,61 @@ export function unreadAskText(asked: string): string {
 	return `Your ask "${clipped(asked)}" reached nobody: no person reads this session.`;
 }
 
+/** An approval of a session's that stands on its person's list. */
+export interface StandingApproval {
+	/** What it asks their yes for, as its row says it. */
+	readonly what: string;
+	/** When it was first asked, in ms, where that is known. */
+	readonly since?: number;
+}
+
+/** The second an approval was first asked, as a send-back says it. */
+const secondOf = (since: number): string =>
+	new Date(since).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/** An approval among several, as a send-back names it. */
+function approvalSaid({ what, since }: StandingApproval): string {
+	const named = `"${clipped(what)}"`;
+	return since === undefined ? named : `${named}, since ${secondOf(since)}`;
+}
+
+/** The only approval standing, as a send-back names it. */
+function oneApprovalSaid({ what, since }: StandingApproval): string {
+	const when = since === undefined ? "" : `, since ${secondOf(since)}`;
+	return `An approval of yours already stands on their list${when}: "${clipped(what)}".`;
+}
+
+/**
+ * What a send-back says of the approvals `stands` before it weighs
+ * the ask, or nothing where none stands.
+ */
+function approvalsText(stands: readonly StandingApproval[]): string[] {
+	const [first] = stands;
+	if (first === undefined) return [];
+	const one = stands.length === 1;
+	const stand = one
+		? oneApprovalSaid(first)
+		: `${stands.length} approvals of yours already stand on their list: ${stands.map(approvalSaid).join("; ")}.`;
+	const call = one ? "that call" : "one of those calls";
+	return [
+		`${stand} If your line asks only that they let ${call} through, it is not a second ask: end your reply unmarked, and say in it that you wait on that approval. If it asks something else, it is weighed as any ask is, below: said again, it is listed and rings. Where you are unsure whether it is new, say it again.`,
+	];
+}
+
 /**
  * What a first ask is sent back with, `earlier` where a reply before
- * the last asked it.
+ * the last asked it, and the approvals of its session that `stand`
+ * on their list said first.
  */
-export function settleFirstText(asked: string, earlier = false): string {
+export function settleFirstText(
+	asked: string,
+	earlier = false,
+	stand: readonly StandingApproval[] = [],
+): string {
 	const line = clipped(asked);
 	return [
 		`${replyThatAsked(earlier)} asks the person: "${line}". It has not reached them yet. First settle what is yours to settle.`,
+		...approvalsText(stand),
 		"Theirs alone are a release to production, spending, anything in their name, a step nothing undoes, and taste that no rule, skill or earlier word of theirs settles. Everything else is yours: look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need), then choose, act, and tell them after what you did and what undoes it.",
 		"If it is theirs, end again on the `Needs you:` line and the lines under it, saying in them which of those it is. It reaches them as you write it then.",
 	].join("\n");

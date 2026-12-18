@@ -2,19 +2,14 @@
 //! record and roster or none of them said, so a tree whose holder went
 //! unread is never taken for one nobody holds.
 
+use super::whole::{self, READ};
 use super::{Record, Roster};
 use crate::parks::Parks;
 use serde::de::DeserializeOwned;
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Read};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io;
 use std::path::{Path, PathBuf};
-
-/// The most of a record or a roster that is read, in bytes: a host's
-/// roster names each session it holds in a line or two, so one this
-/// long is no roster.
-const READ: u64 = 4 << 20;
 
 /// The trees someone holds, and what of the files that say so went
 /// unread.
@@ -76,9 +71,7 @@ fn each<T: DeserializeOwned>(folder: &Path, unread: &mut Vec<String>) -> Vec<T> 
         Ok(entries) => entries,
         // No folder holds no file, as where no broker ever cut a tree
         // and no host runs.
-        Err(error)
-            if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(folder).is_err() =>
-        {
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !crate::parks::there(folder) => {
             return Vec::new();
         }
         Err(error) => {
@@ -119,22 +112,12 @@ fn each<T: DeserializeOwned>(folder: &Path, unread: &mut Vec<String>) -> Vec<T> 
 }
 
 /// What the file at `path` holds, where it is a file of no more than
-/// `READ` bytes: opened once, never through a link and never waited
-/// on, as a marker is, since whoever may write the folder may leave
-/// there a pipe that never answers or a link to what never ends, and
-/// an account that waited on one would answer nobody.
+/// `READ` bytes, opened as the guard opens one (`whole::opened`).
 fn text(path: &Path) -> io::Result<Vec<u8>> {
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)?;
-    if !file.metadata()?.is_file() {
+    let (file, kind) = whole::opened(path)?;
+    if !kind.is_file() {
         return Err(io::Error::other("it is no file"));
     }
-    let mut text = Vec::new();
-    file.take(READ + 1).read_to_end(&mut text)?;
-    if u64::try_from(text.len()).is_ok_and(|read| read > READ) {
-        return Err(io::Error::other(format!("it holds more than {READ} bytes")));
-    }
-    Ok(text)
+    let long = || io::Error::other(format!("it holds more than {READ} bytes"));
+    whole::within(file)?.ok_or_else(long)
 }

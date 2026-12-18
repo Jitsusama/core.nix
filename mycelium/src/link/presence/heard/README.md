@@ -42,8 +42,9 @@ on its machine, a file for each part of it.
   that waited for a machine stays in the end's file, where the node
   names it.
 - `moving.rs`: a worker's word of a session that still stands
-  through another worker. How long it waits for that one's end, and
-  what becomes of it past that.
+  through another worker. How long it waits for that one's end,
+  what becomes of it past that, and the word that waits for no end,
+  since the other worker's node told of the session's carry to it.
 - `names.rs`: the names a worker's presence may answer to. Which a
   session elsewhere holds against it and for how long, the keeping
   of one without those taken, whether a session it names was

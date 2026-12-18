@@ -112,7 +112,7 @@ impl Joining for Over {
             },
             // An SSH ends for no terminal's hang-up, so what was
             // started is ended here: it would stand with the far
-            // seat joined for as long as the far machine let it.
+            // session joined for as long as the far machine let it.
             Stopped::HungUp => return Ok(hangs_up(&mut joined).await),
             Stopped::Followed => return Ok(hold::holder::PARKED),
         };

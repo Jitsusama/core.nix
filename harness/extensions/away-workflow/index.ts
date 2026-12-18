@@ -122,6 +122,7 @@ import { findJobHost, type Job } from "../../lib/jobs/index.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
+import { besideApprovals } from "./approval-stands.ts";
 import {
 	askedNotice,
 	carryOnText,
@@ -160,12 +161,7 @@ import {
 	settledAborted,
 	summarize,
 } from "./keep-going.ts";
-import {
-	ASKED_AGAIN_ENTRY,
-	carriedKept,
-	keptWants,
-	WANTS_CARRY,
-} from "./kept-wants.ts";
+import { carriedKept, keptWants, WANTS_CARRY } from "./kept-wants.ts";
 import { restoreAway, STATUS_KEY, saveAway, statusText } from "./lifecycle.ts";
 import { GOAL_LET_GO_ENTRY, machineVoice } from "./machine-word.ts";
 import {
@@ -203,17 +199,13 @@ import {
 	heldWant,
 	stopNotice,
 } from "./reach.ts";
-import {
-	beforeAsking,
-	freshSettleFirst,
-	SETTLE_FIRST_ENTRY,
-} from "./settle-first.ts";
+import { freshSettleFirst, SETTLE_FIRST_ENTRY } from "./settle-first.ts";
 import { stopJudge, stoppedWhole } from "./stopped-whole.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
-import { tellWritten } from "./written-to.ts";
+import { ASKED_AGAIN_ENTRY, tellWritten } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -672,7 +664,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		const asked = here.asksAnew(finished);
 		const words = nobody ? askedOfNobody : undefined;
-		const text = beforeAsking(asked, settleFirst, words, earlier);
+		const text = besideApprovals(ctx)(asked, settleFirst, words, earlier);
 		if (text === undefined) return false;
 		const job = nobody
 			? startJob("no-person", "decide or end where no person is asked")

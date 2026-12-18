@@ -29,9 +29,9 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, attempt, attempt_confirming, breaks_at,
-    clear_hold_of, failed_while_held, fixed_forward, last_failed, list_flaky_unless_mended,
-    listed_on_main, lock, mark_failed_again, mark_of, over, pr_of, same_drv, searched, searches_in,
-    stands_unplaced, tell,
+    clear_hold_of, failed_while_held, last_failed, list_flaky_unless_mended, listed_on_main, lock,
+    mark_failed_again, mark_of, over, pr_of, same_drv, searched, searches_in, stands_unplaced,
+    tell,
 };
 use crate::state::{Owed, Ran, State, now, short};
 
@@ -1596,13 +1596,15 @@ impl<'a> Settler<'a> {
         }
     }
 
-    /// Whether main's newest head fixed `job`'s test. An error here is
-    /// asked again beside the search's first step, so it's left to that.
+    /// Whether a main after its head mends `job`'s test (`tip.rs`). An
+    /// error here is asked again as the search begins, so it's left to
+    /// that.
     fn ask(&self, job: &Job) -> bool {
-        let Job::Search { head, test, .. } = job else {
+        let Job::Search { base, head, test } = job else {
             return false;
         };
-        fixed_forward(self.world, self.state, head, test, None) == Ok(true)
+        let tip = super::tip::Tip::new(self.world, self.state, (base, head), test);
+        tip.mended() == Ok(true)
     }
 
     /// Whether a hold is on `test` already, so its job has nothing left to

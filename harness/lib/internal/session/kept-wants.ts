@@ -66,6 +66,16 @@ export interface KeptWant {
 	 */
 	readonly writtenTo?: string;
 	/**
+	 * When something of its person's first came for it since it rose:
+	 * a line, kept as the mark `writtenTo` leaves, or their key on an
+	 * approval of its session's, which leaves no mark. An ask said in
+	 * its place after that is a new one (`changedAfterPersonsWord`,
+	 * first-since.ts). A time alone, never a word of theirs.
+	 */
+	readonly heardAt?: string;
+	/** When what of theirs it changed after came, where it says so. */
+	readonly changedAfterPersonsWord?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -76,6 +86,22 @@ export interface KeptWant {
 	 * while that look stands to be answered.
 	 */
 	readonly look?: KeptLook;
+}
+
+/**
+ * `kept` as something of its person's came for it at `at`: with that
+ * time as when theirs first came, unless an earlier one is there. Or
+ * nothing, where nothing of theirs comes for it: none stands, it is
+ * an answer kept to be read, which asks nothing, or a look asks it,
+ * whose row is the look's.
+ */
+export function cameFor(
+	kept: KeptWant | undefined,
+	at: Date,
+): KeptWant | undefined {
+	if (kept === undefined) return undefined;
+	if (kept.answered === true || kept.look !== undefined) return undefined;
+	return { ...kept, heardAt: kept.heardAt ?? at.toISOString() };
 }
 
 /**
@@ -130,6 +156,12 @@ function fileOf(dir: string, session: string): string {
 	return join(dir, `${session.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 }
 
+/** `value` where it reads as a time, as it was written. */
+function timeIn(value: unknown): string | undefined {
+	const reads = typeof value === "string" && !Number.isNaN(Date.parse(value));
+	return reads ? value : undefined;
+}
+
 /** A kept want read from a file's entry, or nothing when it isn't one. */
 function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isRecord(data) || typeof data.kind !== "string") return undefined;
@@ -146,6 +178,9 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	const { writtenTo } = data;
 	const written =
 		typeof writtenTo === "string" && !Number.isNaN(Date.parse(writtenTo));
+	const asks = kind === "question";
+	const heardAt = asks ? timeIn(data.heardAt) : undefined;
+	const changed = asks ? timeIn(data.changedAfterPersonsWord) : undefined;
 	return {
 		kind,
 		said,
@@ -154,6 +189,8 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
 		...(written ? { writtenTo } : {}),
+		...(heardAt === undefined ? {} : { heardAt }),
+		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),

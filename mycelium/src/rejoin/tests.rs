@@ -275,7 +275,7 @@ fn kitty() -> Window {
 /// after the last. The clock is paused, so it runs on whenever the
 /// runtime is idle: each time leans on the kernel handing a word
 /// over the socket before the runtime parks, which on a loaded
-/// room may come late and read as a wait gone long.
+/// machine may come late and read as a wait gone long.
 async fn told_at(
     listens: &tokio::net::UnixListener,
     stands: &[Duration],

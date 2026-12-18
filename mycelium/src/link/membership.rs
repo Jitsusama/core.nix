@@ -27,7 +27,7 @@ mod withdrawn;
 use held_off::{BY_A_WORD_ON, HELD_OFF_UNTIL};
 pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
-pub use passers::names_a_passer;
+pub use passers::{PassedOnBy, names_a_passer};
 pub(crate) use withdrawn::withdrawn;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
@@ -248,7 +248,7 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub hyphae: bool,
-    /// Whether it answers what a room asks to be told of an outside
+    /// Whether it answers what a machine asks to be told of an outside
     /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
     /// or refuses it saying why; an end older than this skips the
     /// frame, as one it can't read, so the asker would wait on an
@@ -274,13 +274,13 @@ pub struct Hello {
     /// older than this keeps the fewer, so no more are told it.
     #[serde(default)]
     pub many: bool,
-    /// Whether it admits the arrival of a seat that carries itself
-    /// from a room beside its machine, by its maker's word that the
-    /// room was given the quest, and opens its refusal of an arrival
-    /// with [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an
-    /// end that says this too; an end older than this admits only an
-    /// arrival its maker told of and refuses in words of its own, so
-    /// no seat is parked toward it.
+    /// Whether it admits the arrival of a session that carries itself from
+    /// a machine beside its machine, by its maker's word that the machine
+    /// was given the quest, and opens its refusal of an arrival with
+    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an end that
+    /// says this too; an end older than this admits only an arrival its
+    /// maker told of and refuses in words of its own, so no session is
+    /// parked toward it.
     #[serde(default)]
     pub seats: bool,
     /// Whether it tells its node of every take that names its
@@ -293,19 +293,19 @@ pub struct Hello {
     #[serde(default)]
     pub brakes: bool,
     /// Whether its end hands its node the start of a session that a
-    /// room its machine made carries back to it, while a carry it
-    /// asked that room itself for the person stands unanswered, and
-    /// asks no carry back of a worker it would start nothing for; an
-    /// end older than this refuses that start as each a worker asks,
-    /// so a room asked to carry back to it carries none.
+    /// machine its machine made carries back to it, while a carry it asked
+    /// that machine itself for the person stands unanswered, and asks no
+    /// carry back of a worker it would start nothing for; an end older than
+    /// this refuses that start as each a worker asks, so a machine asked to
+    /// carry back to it carries none.
     #[serde(default)]
     pub homes: bool,
     /// Whether it takes a worker's word of a session living on a
     /// machine that worker links itself ([`super::shown`]): kept for
     /// its node's list alone where that node tells stubs, and let go,
     /// said once a session, where not. An end older than this says in
-    /// its log each such word it lets go, and a room says one again
-    /// as its session's state moves, so none is told it.
+    /// its log each such word it lets go, and a machine says one again as
+    /// its session's state moves, so none is told it.
     #[serde(default)]
     pub lists: bool,
     /// Whether its node keeps a start that says nobody attends its
@@ -381,6 +381,14 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it passes on a steer whose frame names another
+    /// machine as the one its session lives on
+    /// ([`Frame::Steer`](super::Frame::Steer)). An end older than
+    /// this drops the word unread and writes the steer into an
+    /// inbox of its own machine, where no session reads it, so
+    /// none that doesn't say it is sent a steer for another machine.
+    #[serde(default)]
+    pub steers_on: bool,
     /// Whether it takes a worker's word of the lines it got by
     /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
     /// copy of one so named. An end older than this skips the
@@ -607,6 +615,9 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
+            // An end of this build refuses such a steer in words and
+            // writes none of it: its node is handed none to pass on.
+            steers_on: false,
             got: true,
             swears: true,
             settles: true,
@@ -741,52 +752,6 @@ impl<M: Membership> Membership for FromAWay<M> {
 
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
-    }
-}
-
-/// A membership whose far end's key was pinned from a way passed on
-/// ([`FromAWay`]), where what started this end named the machine
-/// that passed the way on, as the line of the file of keys that
-/// lets a link in says it. The name is the word of whatever wrote
-/// that line, read from whom the way was heard, and proves nothing
-/// by itself: a reader holds it to the machine it trusts, letter
-/// for letter ([`Membership::passed_on_by`]). All else it admits,
-/// proves and pins as [`FromAWay`] does.
-#[derive(Debug, Clone)]
-pub struct PassedOnBy<M> {
-    /// What it otherwise admits by.
-    pub by: M,
-    /// The machine said to have passed the way on.
-    pub passer: String,
-}
-
-impl<M: Membership> Membership for PassedOnBy<M> {
-    fn hello(&self) -> Hello {
-        self.by.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.by.admit(other)
-    }
-
-    fn proves(&self) -> bool {
-        self.by.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        Pinned::FromAWay
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.by.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        Some(&self.passer)
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        self.by.withdrawn()
     }
 }
 

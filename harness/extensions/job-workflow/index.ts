@@ -36,6 +36,7 @@ import { runStarted } from "../../lib/internal/session/first-prompt.ts";
 import { carriedOnIn } from "../../lib/internal/session/log-header.ts";
 import {
 	answerRestartCarries,
+	answerStopForStart,
 	quitsToStartAgain,
 } from "../../lib/internal/session/restart-carries.ts";
 import { sendsBehind } from "../../lib/internal/session/said-behind.ts";
@@ -87,6 +88,7 @@ import {
 	takeEndedNote,
 } from "./running.ts";
 import { type ShownReports, shownReports } from "./shown.ts";
+import { stopCommands } from "./stopped-for-start.ts";
 import { registerJobsTool } from "./tool.ts";
 import { type TypedLine, typedLine } from "./typed-line.ts";
 
@@ -538,6 +540,8 @@ export default function jobWorkflow(
 	let heldNotice: HeldNotice | undefined;
 	// Stops answering its park watch that a start again carries its calls.
 	let carryingStart: (() => void) | undefined;
+	// Stops answering its seat's ask to stop its commands for a start.
+	let stoppingForStart: (() => void) | undefined;
 	/** Stop waiting on a carried run, answering the wait there was. */
 	const endCarriedWait = (): CarriedWait | undefined => {
 		const wait = carriedWait;
@@ -558,6 +562,12 @@ export default function jobWorkflow(
 		carryingStart = answerRestartCarries(
 			pi.events,
 			(asked) => session !== undefined && asked === opened,
+		);
+		stoppingForStart?.();
+		stoppingForStart = answerStopForStart(pi.events, (asked) =>
+			session !== undefined && asked === opened
+				? stopCommands(session.jobs, () => entriesOf(ctx))
+				: [],
 		);
 		session?.close();
 		// Read before the session opens, since its jobs note again as they change.
@@ -649,6 +659,8 @@ export default function jobWorkflow(
 		answering = undefined;
 		carryingStart?.();
 		carryingStart = undefined;
+		stoppingForStart?.();
+		stoppingForStart = undefined;
 		const successor =
 			event.reason === "resume"
 				? carriedOnIn(event.targetSessionFile, sessionFileOf(ctx))

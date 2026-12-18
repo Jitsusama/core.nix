@@ -151,6 +151,14 @@ describe("an answer to a gate said as an approval with no screen", () => {
 		await asked;
 	});
 
+	// A gate pi draws is turned away in the same words (panel-said.ts).
+	it("says of a pick so left where it is given: at such a window, or by a key where pi draws the session", () => {
+		expect(APPROVAL_UNVOUCHED).toMatch(/did not vouch.*still waits/u);
+		expect(ANSWER_UNVOUCHED).toMatch(
+			/a pick at such a window or, where pi draws its session, a key in its session's window$/u,
+		);
+	});
+
 	it("is left untaken on his login's vouch alone, which names no window", () => {
 		const { heard } = gateSaid();
 

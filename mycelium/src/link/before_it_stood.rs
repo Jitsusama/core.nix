@@ -119,7 +119,7 @@ pub fn never_stood(error: &io::Error) -> bool {
 /// for a link that ended any other way. It is the name the link's own
 /// hello was let in by, and what keeps a link up reads it only to
 /// rest a dial: a way that keeps no name of the machine it reaches
-/// learns from it which room beside carries itself here.
+/// learns from it which machine beside carries itself here.
 #[must_use]
 pub fn taken_over_by(error: &io::Error) -> Option<&str> {
     takeover::taken_over_by(error)

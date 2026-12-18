@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	heldAs,
+	saidOwnTie,
 	saidTie,
 	saidTieBack,
 	tieCause,
@@ -86,11 +88,37 @@ describe("a tie added and taken off", () => {
 	});
 });
 
+describe("the record a hypha is named by", () => {
+	const held = new Map([["QEST-20261128-F0BKO3", true]]);
+
+	it("finds a record by its long id, or by its tag alone", () => {
+		expect(heldAs("QEST-20261128-F0BKO3", held)).toBe("QEST-20261128-F0BKO3");
+		expect(heldAs("F0BKO3", held)).toBe("QEST-20261128-F0BKO3");
+	});
+
+	it("finds none for a hypha no record here names", () => {
+		expect(heldAs("QEST-20261205-85PKB2", held)).toBeUndefined();
+		expect(heldAs("85PKB2", held)).toBeUndefined();
+		expect(heldAs("the web", held)).toBeUndefined();
+	});
+});
+
 describe("a tie said from each end", () => {
 	it("says it from the hypha that keeps it", () => {
 		expect(saidTie({ cause: "fuses" }, "F0BKO3")).toBe("fused with F0BKO3");
 		expect(saidTie({ cause: "nourishes" }, "F0BKO3")).toBe("nourishes F0BKO3");
 		expect(saidTie({ cause: "draws" }, "F0BKO3")).toBe("draws from F0BKO3");
+	});
+
+	it("says a tie kept to a hypha no record here names as unread", () => {
+		const held = new Map([["QEST-20261128-F0BKO3", true]]);
+		const near = { cause: "fuses", to: "QEST-20261128-F0BKO3" } as const;
+		const far = { cause: "nourishes", to: "QEST-20261205-85PKB2" } as const;
+
+		expect(saidOwnTie(near, held)).toBe("fused with F0BKO3");
+		expect(saidOwnTie(far, held)).toBe(
+			"nourishes 85PKB2 (kept and unread here: this machine holds no record of it)",
+		);
 	});
 
 	it("says it from the hypha it names", () => {

@@ -36,14 +36,18 @@ const MACHINES_WALL_MS = 10_000;
 /** The most a listing of machines is read as. */
 const MACHINES_MOST_BYTES = 16 * 1024 * 1024;
 
-/** Run `mycelium` with `words` from the root, and say how it ended. */
+/**
+ * Run `mycelium` with `words` from the root, and say how it ended.
+ * `input` is written to its standard input, which is then closed.
+ */
 function mycelium(
 	words: readonly string[],
 	limits: { wallMs: number; mostBytes: number },
 	signal?: AbortSignal,
+	input?: string | Uint8Array,
 ): Promise<Ran> {
 	return new Promise((answer) => {
-		execFile(
+		const child = execFile(
 			"mycelium",
 			[...words],
 			{
@@ -65,6 +69,10 @@ function mycelium(
 				});
 			},
 		);
+		if (input === undefined) return;
+		// A run that ends before it reads says why by how it ended.
+		child.stdin?.on("error", () => undefined);
+		child.stdin?.end(input);
 	});
 }
 
@@ -100,11 +108,12 @@ export function homeRoad(env: NodeJS.ProcessEnv = process.env): HomeRoad {
 			if (listed.code !== 0) return undefined;
 			return madeBy(listed.stdout, thisMachine(env));
 		},
-		acts: (words, signal) =>
+		acts: (words, signal, input) =>
 			mycelium(
 				words,
 				{ wallMs: ASK_WALL_MS, mostBytes: ANSWER_MOST_BYTES },
 				signal,
+				input,
 			),
 	};
 }

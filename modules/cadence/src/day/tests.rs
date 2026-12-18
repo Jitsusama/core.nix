@@ -1,4 +1,21 @@
 use super::*;
+use crate::holders::{self, HeldBy};
+
+mod runs;
+
+/// The failed units of `lines` where systemd-run started none of them,
+/// with the boots `ended`.
+fn units(lines: &str, ended: &Boots) -> BTreeMap<String, u32> {
+    let none = holders::Standing::default();
+    failed_units(
+        lines,
+        &holders::Runs::new(),
+        &none,
+        &|_| HeldBy::Nobody,
+        ended,
+    )
+    .named
+}
 
 #[test]
 fn a_repositorys_figure_is_about_its_measures_axis() {
@@ -27,6 +44,7 @@ fn a_figure_is_said_by_what_it_is_of() {
             said("launcher.keys.late.on.DP-4"),
             said("launcher.keys.presented.on.DP-4@60Hz"),
             said("launcher.changes.presented.on.eDP-1@120Hz"),
+            said("launcher.drawers.presented.on.eDP-1@120Hz"),
             said("health.disk./var.most-used-percent"),
             said("code.core.long-files"),
         ],
@@ -38,6 +56,10 @@ fn a_figure_is_said_by_what_it_is_of() {
             Some(
                 "a daemon's change's median time in the launcher, line to frame on eDP-1 at \
                  120 Hz"
+                    .to_owned(),
+            ),
+            Some(
+                "a row's details' median time in the launcher, key to frame on eDP-1 at 120 Hz"
                     .to_owned(),
             ),
             Some("the most in use of the disk at /var".to_owned()),
@@ -61,6 +83,7 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
         "launcher.changes.presented",
         "launcher.changes.presented.on.eDP-1@120Hz",
         "launcher.drawers.presented",
+        "launcher.drawers.presented.on.DP-4@60Hz",
     ] {
         assert_eq!(
             about(key),
@@ -73,6 +96,60 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
         usable.and_then(|m| m.bar),
         Some(30.0),
         "an opening isn't held to design.md's 30 ms from a chord to the keys"
+    );
+}
+
+#[test]
+fn a_figure_is_thin_by_its_own_count_under_its_least() {
+    let drawers = "launcher.drawers.presented";
+    let panel = "launcher.keys.late.on.eDP-1@120Hz";
+    let changes = "launcher.changes.presented";
+    let day = Day {
+        counted: [
+            (drawers, 150),
+            (panel, 149),
+            (changes, 3),
+            ("oom.machine", 1),
+        ]
+        .map(|(key, count)| (key.to_owned(), count))
+        .into(),
+        ..Day::default()
+    };
+    assert_eq!(
+        [
+            drawers,
+            panel,
+            changes,
+            "oom.machine",
+            "launcher.keys.presented"
+        ]
+        .map(|k| day.thin(k)),
+        [None, Some((149, 150)), None, None, None],
+        "a figure at its least was thin, one under it wasn't, or one with no least or \
+         no count kept was"
+    );
+    // A day with no launcher figure is kept as it was before counts.
+    let kept = serde_json::to_string(&Day::default()).expect("a day says itself");
+    assert!(
+        !kept.contains("counted"),
+        "a day with no launcher figure kept an empty list of counts: {kept}"
+    );
+}
+
+#[test]
+fn a_daemons_changes_and_each_screens_are_held_to_no_days() {
+    let why = Some("it moves with which places changed");
+    assert_eq!(
+        [
+            "launcher.changes.presented",
+            "launcher.changes.presented.on.DP-4@60Hz",
+            "launcher.changes.presented.late",
+            "launcher.keys.presented",
+            "launcher.drawers.presented.on.DP-4@60Hz",
+        ]
+        .map(unheld),
+        [why, why, None, None, None],
+        "a daemon's changes or a screen's weren't held to no days, or another figure was"
     );
 }
 
@@ -105,7 +182,7 @@ fn a_scopes_pid_is_left_out_of_its_name() {
         r#"{"USER_UNIT":"zone-check-2af2dh.service"}"#,
         "\nnot json\n"
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.get("work-*-*.scope"),
         Some(&2),
@@ -134,7 +211,7 @@ fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
         "\n",
         r#"{"UNIT":"keeps_its_name-_-a_1.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.get("offload-agents@*-*-*-*.service"),
         Some(&2),
@@ -172,9 +249,7 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         let line = format!(
             r#"{{{unit},"UNIT_RESULT":"{result}","_BOOT_ID":"{boot}","__REALTIME_TIMESTAMP":"{at}"}}"#
         );
-        failed_units(&line, &holders::Runs::new(), &|_| false, &ended)
-            .into_values()
-            .sum::<u32>()
+        units(&line, &ended).into_values().sum::<u32>()
     };
     let (old, running) = (
         "808eb15ed5f94ca089cb2f84a8f98bbb",
@@ -232,10 +307,8 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         1,
         "a unit of the account's own by that name went uncounted"
     );
-    let none = failed_units(
+    let none = units(
         r#"{"UNIT":"user@1000.service","UNIT_RESULT":"timeout"}"#,
-        &holders::Runs::new(),
-        &|_| false,
         &ended,
     );
     assert_eq!(
@@ -290,7 +363,7 @@ fn a_run_its_starter_reads_isnt_a_failed_unit() {
         "\n",
         r#"{"USER_UNIT":"camera.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.keys().collect::<Vec<_>>(),
         ["camera.service"],
@@ -328,11 +401,33 @@ fn a_run_systemd_run_started_that_nobody_holds_isnt_a_failed_unit() {
         "\n",
         r#"{"USER_UNIT":"camera.service"}"#,
     );
-    let held = |unit: &str| unit.starts_with("y2ybts-");
+    // Its session holds a run by its name, and the journal was asked of
+    // none, so none is taken for a one-off.
+    let held = |unit: &str| {
+        if unit.starts_with("y2ybts-") {
+            HeldBy::ItsName
+        } else {
+            HeldBy::Nobody
+        }
+    };
+    let read = failed_units(
+        failed,
+        &runs,
+        &holders::Standing::default(),
+        &held,
+        &Boots::new(),
+    );
     assert_eq!(
-        failed_units(failed, &runs, &held, &Boots::new())
-            .into_iter()
-            .collect::<Vec<_>>(),
+        read.left.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "relay-guard-*.service",
+            "spent-check1.service",
+            "y2ybts-first-red2-*.service"
+        ],
+        "the runs left out weren't kept by the names they would have been filed under"
+    );
+    assert_eq!(
+        read.named.into_iter().collect::<Vec<_>>(),
         [
             ("camera.service".to_owned(), 1),
             ("red-light.service".to_owned(), 1),

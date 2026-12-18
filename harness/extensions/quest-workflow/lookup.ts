@@ -19,6 +19,11 @@ import {
 	type QuestIndex,
 } from "../../lib/internal/quest/discovery/discovery.ts";
 import { recentJourney } from "../../lib/internal/quest/documents/journey.ts";
+import {
+	saidOwnTie,
+	TIES,
+	tiesFrom,
+} from "../../lib/internal/quest/fields/ties.ts";
 import type { SessionSummary } from "../../lib/internal/quest/reopening/reopen.ts";
 import {
 	indexSessionFiles,
@@ -603,6 +608,8 @@ export interface ResolvedCastEntry extends CastEntry {
 export interface QuestShowResult {
 	frontMatter: QuestFrontMatter;
 	title: string | null;
+	/** Its own ties on one line, or nothing where it keeps none. */
+	ties?: string;
 	summary: string | null;
 	purpose: string | null;
 	cast: ResolvedCastEntry[];
@@ -657,9 +664,13 @@ export async function showQuestById(
 	const links = linksForQuest(index, questId, {});
 	const { cast, unresolved } = await resolveCast(extractCast(me.doc.body));
 	const journey = recentJourney(me.dir, me.doc.body, 5);
+	const ties = tiesFrom(me.doc.frontMatter._extra?.[TIES]);
 	return {
 		frontMatter: me.doc.frontMatter,
 		title: me.doc.title ?? null,
+		...(ties.length > 0
+			? { ties: ties.map((tie) => saidOwnTie(tie, index.quests)).join(", ") }
+			: {}),
 		summary: extractSectionParagraph(me.doc.body, "summary") ?? null,
 		purpose: extractSectionParagraph(me.doc.body, "purpose") ?? null,
 		cast,

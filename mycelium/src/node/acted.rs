@@ -244,7 +244,8 @@ impl<S: Store> Shared<S> {
                 asker: cell.clone(),
             }));
             // Counted as handed on before its machine answers, as a
-            // run is, so a room it is on its way to isn't let go.
+            // run is, so an agents' machine it is on its way to isn't let
+            // go.
             let handed = (self.demand.running_on(&on), lent);
             heard_from(self.asks.run(&on, sent).await?, &on, older(&on), handed)
         };
@@ -254,10 +255,9 @@ impl<S: Store> Shared<S> {
             self.lock().beside.began();
         }
         run::journal(&self.runs.journal, &started);
-        Ok((
-            on,
-            run::journaled(self.runs.journal.clone(), (id, None), said),
-        ))
+        let let_go = self.stopped.let_go();
+        let said = run::journaled(self.runs.journal.clone(), (id, None), said, let_go);
+        Ok((on, said))
     }
 
     /// The address of the session that asks an act asked here, as

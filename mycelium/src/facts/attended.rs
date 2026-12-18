@@ -15,7 +15,8 @@ pub enum Attended {
     Untold,
     /// A person works there, whose link's end relays as theirs.
     ByAPerson,
-    /// No person works there, as in a room: every asker is an agent.
+    /// No person works there, as on an agents' machine: every asker is an
+    /// agent.
     ByNone,
 }
 

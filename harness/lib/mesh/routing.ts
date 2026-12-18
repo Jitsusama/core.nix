@@ -29,7 +29,7 @@
 
 import type { ClassifierContext } from "@earendil-works/pi-ai";
 import { mentions } from "./attention.ts";
-import { ALL, hears, homeOf } from "./group.ts";
+import { ALL, hears, homeOf, saidGroups } from "./group.ts";
 import type { Intent } from "./message.ts";
 import type { Presence } from "./presence.ts";
 import { stoppedBy } from "./stop.ts";
@@ -131,7 +131,7 @@ export function routeByReferences(
 	];
 	if (to.length === 0) return undefined;
 	const said = [
-		groups.length > 0 ? `it names ${groups.join(", ")}` : "",
+		groups.length > 0 ? `it names ${saidGroups(groups)}` : "",
 		unreached.length > 0
 			? `it names ${unreached.map((one) => one.addresses[0]).join(", ")} or what ${unreached.length === 1 ? "it owns" : "they own"}`
 			: "",

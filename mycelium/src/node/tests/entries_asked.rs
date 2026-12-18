@@ -9,8 +9,8 @@
 //! ask a link's end makes for another machine.
 //!
 //! Two cases ask the other way, tern's node asking skiff's through
-//! the link skiff dialled, in one of them as a room asks its maker:
-//! skiff's end refuses each, and its refusal alone crosses back to
+//! the link skiff dialled, in one of them as an agents' machine asks its
+//! maker: skiff's end refuses each, and its refusal alone crosses back to
 //! what tern's person is told.
 
 use super::carried::{carried, heard, said as says};
@@ -37,8 +37,8 @@ enum Back {
     /// What a machine skiff reached by a way that makes no worker of
     /// it may: tern's end carries its node's asks.
     AsDeclared,
-    /// What a room its maker reached may, a worker by its way in:
-    /// tern's end carries its node's asks.
+    /// What an agents' machine its maker reached may, a worker by its way
+    /// in: tern's end carries its node's asks.
     AsItsWorker,
 }
 
@@ -100,8 +100,8 @@ async fn linked_as(dir: &Path, maker: Option<&str>, back: Back) -> [Node; 2] {
             .create(dir.join(machine))
             .expect("the node's folder");
     }
-    // Tern is a room: it declares itself a worker, as only such a
-    // machine reads another as its maker.
+    // Tern is an agents' machine: it declares itself a worker, as only such
+    // a machine reads another as its maker.
     let declared = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
     fs::write(
         far_socket.with_file_name("declared.json"),
@@ -262,7 +262,7 @@ async fn the_entries_of_a_session_a_machine_runs_are_said_by_the_machines_reader
 // reader's to stay for: the word crosses the link in the ask as it
 // was said, and the beat tern's node says while it sends nothing
 // crosses back, so the person's page is told the same of a session
-// on a room as of one here.
+// on an agents' machine as of one here.
 #[tokio::test]
 async fn a_follow_of_a_session_a_machine_runs_is_the_machines_readers_and_its_quiet_crosses_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -414,13 +414,13 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_asked_through_that_l
     assert_eq!(ended, json!("Ended"), "and then that it ended well");
 }
 
-// A room that asks its maker for what one of the maker's sessions
-// wrote is told none of it. Its node hands the ask to the link all
-// the same, so the person there is told which machine was asked;
-// skiff, which reached tern as a maker reaches a room, weighs all
-// that tern's end asks as a worker's, and its end of the link
-// refuses the ask in its own words: what skiff's node refuses is
-// said as `skiff refused the entries:` and its why.
+// An agents' machine that asks its maker for what one of the maker's
+// sessions wrote is told none of it. Its node hands the ask to the link all
+// the same, so the person there is told which machine was asked; skiff,
+// which reached tern as a maker reaches a machine, weighs all that tern's
+// end asks as a worker's, and its end of the link refuses the ask in its
+// own words: what skiff's node refuses is said as `skiff refused the
+// entries:` and its why.
 #[tokio::test]
 async fn a_machine_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker() {
     let dir = tempfile::tempdir().expect("a temporary folder");

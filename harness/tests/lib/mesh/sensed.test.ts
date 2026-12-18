@@ -61,6 +61,7 @@ describe("a tray record read from the node", () => {
 					changed: ["checks"],
 					fields: { checks: ["failing"], failed: ["lint"] },
 					cut: true,
+					cutOf: ["failed"],
 				},
 			],
 			unread: 0,
@@ -165,6 +166,7 @@ describe("a tray record read from the node", () => {
 				changed: ["checks"],
 				fields: { checks: ["failing"], failed: ["ok-name"] },
 				cut: true,
+				cutOf: ["failed", "title"],
 			},
 		]);
 		expect(read?.unread, "a unit and a time it can't read").toBe(2);

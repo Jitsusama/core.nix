@@ -7,6 +7,7 @@
 use super::*;
 
 mod minute;
+mod owned;
 mod parked;
 
 /// How many findings of idle lanes `store` holds.

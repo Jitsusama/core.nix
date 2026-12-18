@@ -20,12 +20,20 @@
  *   and a `result` or `result-NAME`, as nix names its links;
  * - a folder a cache's tag marks, whatever it is named, which is
  *   made again too (scratch-tagged.ts);
- * - a hidden name, and a git checkout, by the `.git` it holds: a file
- *   nobody sees and a checkout's hooks are how a laid file is run
- *   later without anyone asking;
+ * - a hidden name right in the scratch, and a git checkout, by the
+ *   `.git` it holds: a file nobody sees and a checkout's hooks are
+ *   how a laid file is run later without anyone asking. Below the
+ *   top a hidden name goes as any other does, for a machine whose
+ *   harness says it lays one ({@link AlsoGoes}), and goes last
+ *   (scratch-going.ts): a copy of a source tree is not whole without
+ *   its `.gitignore`, and the scratch is one hypha's on both
+ *   machines. What git reads as its own folder stays wherever it
+ *   lies ({@link isGits});
  * - a file named for a secret, by the names a node refuses to hand a
- *   worker ({@link namesASecret}): an archive shows a node one name,
- *   its own, so what it holds is judged here;
+ *   worker and the hidden names that commonly hold a sign-in
+ *   ({@link namesASecret}), or by the folder a tool keeps its
+ *   sign-in in ({@link staysByFolder}): an archive shows a node one
+ *   name, its own, so what it holds is judged here;
  * - a link, a pipe, a socket or a device;
  * - a file past 64 MiB, and the largest files past 448 MiB in all,
  *   the archive's own bytes: a share takes one file of a scratch up
@@ -221,11 +229,75 @@ const SECRET_WORDS = ["token", "tokens", "credential", "credentials"];
 const CARRIED_ENDS = [".bundle", ".patch", ".jsonl", ".done.json"];
 
 /**
+ * The hidden names that commonly hold a sign-in: a tool's settings
+ * with its token in them, or the folder a tool keeps its keys in.
+ * Not among them: `.npmrc`, `.yarnrc.yml` and `.envrc`, which a
+ * source tree keeps as its own settings far more often than a
+ * session writes a token into one, so a copy of a tree is whole.
+ */
+const SIGN_INS = [
+	".netrc",
+	".pypirc",
+	".pgpass",
+	".my.cnf",
+	".htpasswd",
+	".dockercfg",
+	".boto",
+	".s3cfg",
+	".terraformrc",
+	".sentryclirc",
+	".databrickscfg",
+	".aws",
+	".azure",
+	".ssh",
+	".docker",
+	".kube",
+	".gnupg",
+];
+
+/** The plain names a tool keeps a sign-in under, wherever they lie. */
+const SIGN_IN_FILES = ["auth.json", "rclone.conf"];
+
+/**
+ * The files a tool keeps its sign-in in under a name that says
+ * nothing alone, by the name of the folder it keeps them in.
+ */
+const SIGNED_IN = new Map<string, readonly string[]>([
+	["gh", ["hosts.yml", "config.yml"]],
+	["hub", ["hosts.yml", "config.yml"]],
+	["glab-cli", ["hosts.yml", "config.yml"]],
+	[".m2", ["settings.xml"]],
+]);
+
+/**
+ * Why an entry named `name` stays by the folder it lies in, `under`
+ * that folder's path: a tool's sign-in, as GitHub's program keeps
+ * one in `gh/hosts.yml`. Nothing where the two names say none; the
+ * same name in another folder is a tree's own and goes.
+ */
+export function staysByFolder(under: string, name: string): string | undefined {
+	const folder = under.slice(under.lastIndexOf("/") + 1).toLowerCase();
+	const held = SIGNED_IN.get(folder)?.includes(name.toLowerCase());
+	return held === true ? WHY.secret : undefined;
+}
+
+/** A file of a program's environment, whatever follows its name. */
+const ENV_FILE = /^\.env([._-].*)?$/;
+
+/**
+ * What such a file ends with where a tree holds it to show the
+ * environment's shape, with no value in it.
+ */
+const ENV_SHOWN = /[._-](example|sample|template)$/;
+
+/**
  * Whether a file or folder named `name` holds a secret, as its name
  * says: a harness's login, a private key, a certificate's or a TPM's
- * key, a netrc, or one with the word token or credentials in its
- * name that doesn't end as a carry's own files do. These are the
- * names a node refuses to hand a worker.
+ * key, one with the word token or credentials in its name that
+ * doesn't end as a carry's own files do, which are the names a node
+ * refuses to hand a worker; or a hidden name that commonly holds a
+ * sign-in, a file of a program's environment among them, but for
+ * one named as the example a tree keeps of it.
  */
 export function namesASecret(name: string): boolean {
 	const lower = name.toLowerCase();
@@ -238,10 +310,38 @@ export function namesASecret(name: string): boolean {
 	return (
 		privateKey ||
 		KEY_ENDS.some(ends) ||
-		lower === "auth.json" ||
-		lower === ".netrc" ||
+		SIGN_IN_FILES.includes(lower) ||
+		SIGN_INS.includes(lower) ||
+		(ENV_FILE.test(lower) && !ENV_SHOWN.test(lower)) ||
 		(worded && !CARRIED_ENDS.some(ends))
 	);
+}
+
+/**
+ * What of a scratch goes only for a machine whose harness lays it,
+ * as that machine's own word says (arrival-takes.ts): a harness from
+ * before it lays one ends its laying at the first.
+ */
+export interface AlsoGoes {
+	/** Whether it lays a hidden name below a scratch's top. */
+	readonly hiddenGoes?: boolean | undefined;
+}
+
+/** What a machine that judges an archive's paths lays itself. */
+const LAID: AlsoGoes = { hiddenGoes: true };
+
+/** `.git`, and what a disk that drops a name's last dots reads as it. */
+const GITS = /^\.git[. ]*$/;
+
+/**
+ * Whether some disk reads `name` as git's own folder or file: `.git`
+ * in whatever case, past the characters outside ASCII a Mac's disk
+ * passes over in a name and the dots and spaces another drops from
+ * its end. Under that name lie a checkout's hooks and settings,
+ * which git runs unasked.
+ */
+export function isGits(name: string): boolean {
+	return GITS.test(name.toLowerCase().replace(/[^ -~]/g, ""));
 }
 
 /**
@@ -249,15 +349,18 @@ export function namesASecret(name: string): boolean {
  * lies right in the scratch; nothing where its name keeps it from
  * nothing. Its session's list takes a path it names out of the
  * names made again and no others (scratch-keep.ts), which `kept`
- * says of this one.
+ * says of this one. A hidden name below the top stays by its name
+ * unless `lays` says the machine it goes to lays one.
  */
 export function staysByName(
 	name: string,
 	top: boolean,
 	kept = false,
+	lays: AlsoGoes = {},
 ): string | undefined {
 	const lower = name.toLowerCase();
-	if (name.startsWith(".")) return WHY.hidden;
+	const hidden = name.startsWith(".") && (top || lays.hiddenGoes !== true);
+	if (hidden || isGits(name)) return WHY.hidden;
 	if (!kept && top && lower === TMP) return WHY.tmp;
 	if (!kept && (BUILT.includes(lower) || NIX_LINK.test(lower))) {
 		return WHY.built;
@@ -272,16 +375,23 @@ export function staysByName(
  * to the harness's own, and a path from the root, one that climbs
  * and one with an empty name in it are refused. A path its session's
  * list names, as `kept` says, is held to all but the names made
- * again.
+ * again. A hidden name below the top is laid as any other: a machine
+ * that packs asks by what `lays` says the machine it goes to lays.
  */
-export function whyNotLaid(path: string, kept = false): string | undefined {
+export function whyNotLaid(
+	path: string,
+	kept = false,
+	lays: AlsoGoes = LAID,
+): string | undefined {
 	const parts = path.split("/");
 	for (const [at, part] of parts.entries()) {
 		if (part === "") return "a path from the root, or with an empty name";
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
 		if (at === 1 && isTmpCache(`${parts[0]}/${part}`)) return WHY.kept;
-		const stays = staysByName(part, at === 0, kept);
+		const stays =
+			staysByName(part, at === 0, kept, lays) ??
+			staysByFolder(parts[at - 1] ?? "", part);
 		if (stays !== undefined) return stays;
 	}
 	return undefined;

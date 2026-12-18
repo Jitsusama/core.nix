@@ -20,7 +20,7 @@ const HELD = "it holds a lease";
 
 /** What the conversation keeps of {@link ORDER} refused for {@link HELD}. */
 const KEPT =
-	"This session refused an ordered carry to skiff by WCJQSG: it holds a lease. Nothing was carried; it stays here, working.";
+	"This session refused a carry to skiff it asked of itself: it holds a lease. Nothing was carried; it stays here, working.";
 
 /** A session whose holds refuse every order. */
 const holding = { holds: async () => HELD };

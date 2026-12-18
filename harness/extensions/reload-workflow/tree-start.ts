@@ -280,13 +280,16 @@ export function startedOntoSaid(
  * Say `text` as a turn nobody typed, which only the job host starts:
  * the session asked for the start, so it carries on from what it is
  * told. With no job host it is told quietly, with its next turn.
+ * `label` names the start where the session didn't ask for it.
  */
-export function sayAsATurn(pi: ExtensionAPI, text: string): void {
+export function sayAsATurn(
+	pi: ExtensionAPI,
+	text: string,
+	label = "the start you asked for",
+): void {
 	const host = findJobHost(pi.events);
 	if (host) {
-		host
-			.start({ kind: "reload", label: "the start you asked for" })
-			.finish({ summary: text });
+		host.start({ kind: "reload", label }).finish({ summary: text });
 		return;
 	}
 	pi.sendMessage({ customType: LOADED_MESSAGE, content: text, display: false });

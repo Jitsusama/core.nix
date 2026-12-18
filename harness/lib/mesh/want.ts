@@ -117,6 +117,12 @@ export interface Want {
 	 * Absent on a want nobody wrote to, and from older harnesses.
 	 */
 	readonly writtenTo?: string;
+	/**
+	 * When what of the person's reached its session came, where this
+	 * ask took the place of one that stood through it: a reader says
+	 * on its row that it changed. Absent on any other ask.
+	 */
+	readonly changedAfterPersonsWord?: string;
 }
 
 /** `value` as an ISO time, or nothing where it reads as none. */
@@ -167,6 +173,8 @@ export function wantFrom(value: unknown): Want | undefined {
 	// A question and a block each stand through a line written to it.
 	const stands = one.kind === "question" || one.kind === "blocked";
 	const writtenTo = stands ? timeOf(one.writtenTo) : undefined;
+	const changed =
+		one.kind === "question" ? timeOf(one.changedAfterPersonsWord) : undefined;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -180,6 +188,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
 		...(writtenTo === undefined ? {} : { writtenTo }),
+		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
 	};
 }
 

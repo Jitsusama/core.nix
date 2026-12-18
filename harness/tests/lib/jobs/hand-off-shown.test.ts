@@ -8,43 +8,16 @@
  */
 
 import { randomBytes } from "node:crypto";
-import {
-	type AgentToolResult,
-	type AgentToolUpdateCallback,
-	createEventBus,
+import type {
+	AgentToolResult,
+	AgentToolUpdateCallback,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
+import { disposers, recordingHost } from "./support/calls.ts";
 
 /** The conversation calling: one per test process, as each pi has its own. */
 const SESSION = `test-${process.pid}`;
-
-const disposers: (() => void)[] = [];
-afterEach(() => {
-	for (const dispose of disposers.splice(0)) dispose();
-});
-
-/** A job host that records what it was asked to hold. */
-function recordingHost() {
-	const bus = createEventBus();
-	const specs: JobSpec[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start(spec) {
-				specs.push(spec);
-				return {
-					id: `j${specs.length}`,
-					signal: new AbortController().signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
-	return { bus, specs };
-}
 
 /**
  * A command moved to a job at once, which prints what the test has it

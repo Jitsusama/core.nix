@@ -15,6 +15,7 @@
 
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { saidGroups } from "../../lib/mesh/group.ts";
 import type { Message } from "../../lib/mesh/message.ts";
 import { renderNarrationLine } from "../../lib/ui/narration.ts";
 import { GLYPH } from "../../lib/ui/types.ts";
@@ -65,7 +66,7 @@ export function meshLines(
  */
 function said(message: Message): string {
 	const groups = message.to.filter((to) => to.startsWith("#"));
-	const to = groups.length > 0 ? ` to ${groups.join(", ")}` : "";
+	const to = groups.length > 0 ? ` to ${saidGroups(groups)}` : "";
 	return [
 		`${message.from}${to}`,
 		message.intent,

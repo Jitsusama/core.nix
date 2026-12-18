@@ -15,7 +15,10 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `room-git.ts`, `held-once.ts`, `stays-here.ts`, `last-copy.ts`,
 `own-top.ts`, `went.ts`, `made-at.ts`, `carry-failed.ts`,
 `quest-trees-along.ts` for the trees a hypha holds that go with
-its last session here and those it leaves, `stayed-said.ts` for
+its last session here and those it leaves, `along-placed.ts` for
+one of them that lies where no arrival takes a tree and the place
+its carry names it at, `handed-name.ts` for what a tree's files
+and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
@@ -29,6 +32,12 @@ SHA-256), and `rolls-here.ts` for how the session's own pi says its
 log is rolled, asked only for a machine that says it lays a parent,
 `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-folders.ts` for the folders its walk reads, each through
+no link, and the trees a carry left there, `scratch-going.ts` for
+the entries that go, the order they go in (a hidden name below the
+scratch's top last, which goes only to a machine whose word says its
+arrival lays one, `scratchHiddenNames` in `arrival-takes.ts`) and which
+stay where an archive's bytes run out,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
@@ -44,9 +53,9 @@ left as made again, and the bytes such a folder holds,
 of the folders left so (`KEEP`, right in its scratch, read to
 64 KiB and 256 lines, past either of which it keeps nothing and
 stays itself, named and needed, as each line that is no path is
-named; it takes a path out of «made again» alone, so a hidden name,
-a name for a secret, a link, a checkout and the harness's own names
-stay whatever it says; the bytes a walk read are the ones packed,
+named; it takes a path out of «made again» alone, so a hidden name
+where it stays, a name for a secret, a link, a checkout and the
+harness's own names stay whatever it says; the bytes a walk read are the ones packed,
 first in the archive, and what it took out of a folder left goes
 last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
@@ -85,6 +94,14 @@ fence keeps its git settings from a sandboxed command,
 `older-files.ts` for the files never added in it that stay for
 their age, there before its session began and unchanged since,
 and for the word a session's presence says of that (`carryLeaves`),
+`credential-files.ts` for those that would go and stay after all,
+read by gitleaks as holding a credential or read by nothing,
+`never-added.ts` for each file that goes as it lay when it was
+read, what a patch leaves out of those made since, and what a done
+file says of them all, `stale-folders.ts` for taking away the
+folders a killed run of a carry's own left,
+`start-left.ts` for what is said of a checkout whose only files
+never added stay, for either,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two

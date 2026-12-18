@@ -10,7 +10,7 @@ does and which module holds it, and `tests.rs` holds the cases over
 `main.rs` itself.
 
 Many entries because a module with parts of its own is both a file and a
-folder of one name, so the thirteen that have grown parts take twenty-six
+folder of one name, so the sixteen that have grown parts take thirty-two
 entries, and each of the rest is one command or one reader that `main.rs`
 calls on its own: grouping them by kind would put a command's file away from
 the folder holding its parts. A part that grows parts of its own takes a

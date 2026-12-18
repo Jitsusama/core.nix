@@ -9,6 +9,9 @@ that closes every panel up or waiting when a session ends
 at all: a question in a session whose pi draws nothing, and a gate
 its guard says as an approval there, is said
 whole with its want and answered by the want's id (`panel-said.ts`).
+A guard's gate drawn on a screen says its row there the same way,
+so its person may answer it from their list, but for a gate its
+guard keeps to its session's window, whose row offers no choice.
 And whose a panel is: it comes down once the call that asked is
 stopped, and an approval stands in its session's list until then,
 for its session to take back (`panel-standing.ts`). And what an

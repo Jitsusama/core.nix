@@ -1079,9 +1079,9 @@ async fn a_change_a_quest_claims_with_no_live_cell_here_reaches_the_desk_naming_
         ],
         now,
     );
-    // Its cell runs on a room, where this node feeds nobody, and the
-    // node hasn't read its README yet: what it claims isn't known, so
-    // no desk is fed a thing meanwhile.
+    // Its cell runs on an agents' machine, where this node feeds nobody,
+    // and the node hasn't read its README yet: what it claims isn't known,
+    // so no desk is fed a thing meanwhile.
     stood.keeps(OSPREY, "work", &["jsama/tern#12"], &["s-worker"]);
     stood.feeds(&table, now).await;
     assert_eq!(

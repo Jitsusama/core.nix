@@ -20,6 +20,7 @@ import {
 	endConversation,
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
+import { endsForGood } from "../../../lib/internal/session/ended-for-good.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
@@ -68,6 +69,9 @@ export async function end(
 	if (!isSelf(at, address)) return answer(notItsOwn(address));
 	return endSelf(at, address, params, afterTurn, ctx);
 }
+
+/** How a session that ended itself ended, as the line of what it left says it. */
+const ENDED_ITSELF = "it ended itself with mesh_end";
 
 /** What is said of a session's log that can't be read. */
 const LOG_UNREAD =
@@ -145,14 +149,21 @@ async function endSelf(
 			if (ctx?.hasUI && ctx.ui?.getEditorText?.().trim()) {
 				return stays("a line was being typed to it");
 			}
+			// What it leaves on its machine goes only with an end for good,
+			// noted before the close that its shutdown follows.
+			const back = endsForGood(target.session, ENDED_ITSELF);
 			try {
 				if (plain && ctx && !at.endProcess) return endConversation(ctx, by);
 				const how = await (at.endProcess ?? endByOwner)(target.owner, by);
 				// A host's close that answers anything but ended throws
 				// nothing, and a record saying it went would be wrong.
-				if (how !== "ended") stays("its close is not known to have landed");
+				if (how !== "ended") {
+					back();
+					stays("its close is not known to have landed");
+				}
 				return how;
 			} catch (error) {
+				back();
 				stays("its close failed");
 				throw error;
 			}

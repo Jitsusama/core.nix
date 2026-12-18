@@ -118,7 +118,8 @@ onLinux {
   # carriage's return read as any; takes a box inside a fence as no
   # open line; lists what fits of a quest larger than a part and counts
   # the rest; lists the sessions its record calls active, a room's laid
-  # over the README's; lays parts no larger than a part may be, named by
+  # over the README's, and the ties it keeps to other hyphae, one kept
+  # home's too; lays parts no larger than a part may be, named by
   # an index whose sizes and hashes they match, under the letter the last
   # pass didn't use, so a pass that stops midway leaves the last list
   # whole; reads again only a file that moved, a ticked box among them,
@@ -234,7 +235,11 @@ onLinux {
   # lives, and names one held by such a word alone; holds the same way
   # one whose own record seats a session that is a live cell, lists with
   # the dormant one whose seated cells are all dormant, and holds nothing
-  # by a seat whose session is gone or parked; holds for half an
+  # by a seat whose session is gone or parked; holds the same way one a
+  # hypha with a live cell on it keeps `nourishes` to, or that keeps
+  # `draws` or `fuses` to such a hypha, naming the tie, lists with the
+  # dormant one whose carrier's cell is dormant, and holds nothing by a
+  # tie to a hypha no cell is on; holds for half an
   # hour the quest of a cell that went out of reach; lists apart one its
   # owner put down and counts by its id one whose documents stay home;
   # lists what a quest that ended left, ten lines of it, until a word

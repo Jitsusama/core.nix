@@ -11,7 +11,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use super::{unwritten, unwritten_for};
+use super::held_back::{Stood, unwritten, unwritten_for};
 
 /// How many times as long as a ledger may stay unwritten one whose
 /// write failed waits before it is tried again.
@@ -23,6 +23,6 @@ const TRIED_AFTER: u32 = 8;
 /// a change kept now would be written.
 pub(super) fn tried_later(path: &Path) {
     if let Some((since, _, _)) = unwritten().get_mut(path) {
-        *since = Instant::now() + unwritten_for() * (TRIED_AFTER - 1);
+        *since = Stood::tried_from(Instant::now() + unwritten_for() * (TRIED_AFTER - 1));
     }
 }

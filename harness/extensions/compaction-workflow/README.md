@@ -292,8 +292,13 @@ again takes the end from the session's kept request on disk, so the
 first request after a restart is marked too: on 16 December, 23 of
 the 128 first calls after a restart that left the head as it was read
 the head and nothing of the conversation, 18 of them with more than
-20 blocks added since. A session with no kept request, or one past
-its hour, starts unmarked as before.
+20 blocks added since. A kept request lives an hour from when it was
+sent, and a session parks for longer while its neighbours keep its
+entry warm: its wake takes the end from the carry they warmed on,
+which holds the same request while that entry lives. On 17 December
+four of eleven wakes of sessions parked past the hour on one machine
+read the head alone. A session with neither, or whose entry has
+lapsed, starts unmarked as before.
 
 A marked request the provider refuses may be refused for the marker
 or for another reason, one grown too long among them, and the answer
@@ -840,8 +845,8 @@ and keeps sessions its own way:
   request ended, with where it goes in `lib/compaction/last-end.ts`.
 - `as-it-goes.ts`: the three changes to a request before it is kept,
   in their order: the trim, the last end's marker, and the standing
-  text cut before the session's folder so sessions in other folders
-  read the part they share, with where it is cut in
+  text of a session's first request cut before its folder so sessions
+  in other folders read the part they share, with where it is cut in
   `lib/compaction/folder-breakpoint.ts`.
 - `head.ts`: the session's first head, put back ahead of each request,
   with what changed in `lib/internal/session/first-head.ts`.

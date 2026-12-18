@@ -485,6 +485,9 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 	const warming = registerWarming(pi, {
 		onStart: () => idle.cancel(),
 		onWarmed: (payload, at) => conversation.refreshed(payload, at),
+		// After the kept request's, which the session start takes first
+		// and which wins: a park past its hour has only this one.
+		taken: lastEndOfKept,
 		onEnd: (ctx, refreshedAt) => {
 			if (!enabled() || !RESUMABLE_MODES.has(ctx.mode)) return;
 			const wait =

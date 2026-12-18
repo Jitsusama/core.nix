@@ -26,10 +26,10 @@ What `../arrangements.rs` keeps apart from itself:
   file only root can change, read once as the node starts: each
   entry an arrangement of the person that stands and says `declared`
   made it, for one repository or, as `*` with no paths, for every
-  repository of its host; none from no file, from one another account could change
-  and from one that is no list within its bounds, the log saying
-  why; an entry that reads as no arrangement left out by itself and
-  named by its place; and its cases.
+  repository of its host; none from no file, from one another account
+  could change and from one that is no list within its bounds, the log
+  saying why; an entry that reads as no arrangement left out by itself
+  and named by its place; and its cases.
 - `bearing.rs`: the realm's bearing as the node keeps it, the
   person's standing words to every session of the realm: one text
   in a file of its realm's own beside the carries, across restarts;

@@ -772,6 +772,90 @@ than something you run `drop` for beforehand and then cannot see
 what you dropped. Remarks are shown against the code they point
 at, from the diff already fetched to judge degradation.
 
+## A Review From a Machine the Host Refuses
+
+An owner on a host may list the addresses its repositories
+answer, and a machine made for the work, as a cloud one, has an
+address of its own that is on no such list. Every call it makes
+of that owner's changes is refused with the right sign-in, and
+the refusal now says so (`lib/core/exec/machine-refused.ts`):
+asking again from that machine can't help. On 17 December two
+reviews the person had asked for were written on such a machine
+and posted by another session's hand at home. The person, that
+day: "how many times do I need to say that cloud machines need
+the same level of access?!"
+
+`review_draft publish` on such a change sends the review to the
+person's own machine instead (`tools/draft-at-home.ts`,
+`lib/core/review/posting/home/`). The call names the commit the review
+read as `head`, by its whole name, since nothing here can read
+the change's head. The plan is compiled here without the diff,
+as one review of a verdict, a summary and line remarks, and is
+held to the same prose and workings gates and the same publish
+gate. The session's node is then asked for the act
+`review-post` on the machine that made this one
+(`mycelium act review-post --on HOME --input -- PAGE`), with
+the change's page as the act's one word and the draft, as JSON,
+on its standard input. A strict session asks no act: it is told to
+hand its review to the session that asked for the work.
+
+Whether the review is posted is judged on the person's machine,
+by the program the act runs (`scripts/pi-review-at-home.ts`),
+from what the host says of the change with their sign-in and
+what that machine keeps. Nothing the asking session says of
+itself lets a post go. It posts only where the change is open
+and still at that commit, and its author is on that machine's
+`review.posting.authors` list, within the entry's repositories
+and paths and, for an entry with `whenAsked`, while the host
+says the person is asked to review it; or the person's
+arrangement with the author says post. Their bidding to be
+shown a review first, or declining one, holds it. One review
+goes on a change at a head by this road, and where this road
+approved a change, a later approval or request for changes is
+posted only where the host says the person is asked again. A
+remark whose line is not in the diff goes into the summary
+there. What is posted is a line in that machine's own record
+(`posted-for-machines.jsonl`, in the review state folder),
+written before the post: where the line can't be written nothing
+is posted, and where the host then takes no review the line is
+taken back.
+
+A review that is not posted leaves the draft whole, and its
+refusal says the machine, the cause and a way on. One held
+because nothing lets a post go is sent to the person's steward
+(`mesh_send` to `person`), which posts it from a machine the
+host answers; no row is laid for the person and no word is
+asked of them. Only the review goes by this road: a reply, a
+resolution, a reaction and every read of the change still ask
+the host from the refused machine, and are refused there.
+
+## A Pull's Branch Brought Up From Its Base
+
+No tool here brought a pull's branch up from its base, so a
+session ran the host's CLI for it in its shell. On 17 December
+one did so on a machine the host refuses by its address, was
+refused, and the person's steward ran it by hand from another
+machine.
+
+`review_offer update` asks the host for it
+(`tools/offer-update.ts`, `lib/core/review/posting/home/update.ts`),
+at the head the host was just read to hold, so a branch that
+moved meanwhile is refused. It is held to the person's own work:
+the host says the pull is open and its author is the account
+signed in, or the host is asked for nothing. Where the host
+refuses this machine, the session's node is asked for the act
+`pull-update` on the machine that made this one, with the pull's
+page as its one word, and the program that act runs
+(`scripts/pi-pull-update-at-home.ts`) judges the same way there.
+A strict session asks no act and is told so. Each pass and
+refusal is a line of `written-for-machines.jsonl` in the review
+state folder of the machine that asked the host.
+
+The answer says the commit the branch stood at. Its new head is
+the host's to say, and a checkout on a machine the host refuses
+can't fetch it: a push from that checkout afterwards names a head
+the host no longer holds, and is refused as moved.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1014,10 +1098,14 @@ repositories it names, each by its whole key
 and `paths` to changes whose every touched path, a moved file's
 old place too, lies in or under one of its folders; a change
 that strays outside, or shows no paths, is not covered, and its
-refusal says so. An entry that doesn't read, or that names a
-key other than these three, is reported and dropped, never read
-as wider than it was written, and a refusal names what was
-dropped.
+refusal says so. `whenAsked`, set true, holds an entry to a
+change its host says the person is asked to review now; it is
+read where a review is posted from the person's own machine for
+a machine the host refuses (below), and a session's own review
+tools, which read no review request, read the entry without it.
+An entry that doesn't read, or that names a key other than
+these four, is reported and dropped, never read as wider than
+it was written, and a refusal names what was dropped.
 
 ### What a Repo Says Before a Merge
 
@@ -1315,8 +1403,19 @@ review state's `runs-from/<node>/*.json`: the files of that
 machine's `review/runs`, on local disk. The harness only reads it,
 and only when this machine's ledger has no council for the change;
 a unit outside the harness fills it. A refusal names the mirrors it
-asked and any it couldn't read. Whatever fills the folder is
-trusted as this machine's own ledger is.
+asked, each with the age of its newest file (`kestrel (newest file
+9 min old)`, or `no file`), and any it couldn't read
+(`mirrored-ledgers.ts`). Where it names a council as missing it
+says too that a round run on another machine counts once its mirror
+carries it: a session whose round ran there asks again once that
+mirror's newest file is no older than the round, and runs no second
+council. On 17 December a move to ready was refused on one machine
+five minutes after another had written a council at the change's
+head, and nothing in the refusal said the mirror was behind. The age
+is the file's time of writing as this machine's disk has it: the
+other machine's where the copy keeps times, the copy's where it
+doesn't. Whatever fills the folder is trusted as this machine's own
+ledger is.
 
 ### A Change the Checkout Doesn't Hold
 

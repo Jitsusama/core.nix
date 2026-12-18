@@ -455,3 +455,101 @@ fn a_pass_that_gave_way_from_nearly_full_is_due_at_once_and_asks_help_only_criti
         "Delete something you don't need meanwhile; disk-guard plan lists what's left.",
     );
 }
+
+// A notice its person put away is shown again only once what it is
+// about changes. So that holds through a pass's figures and through
+// passes that ask nothing in different words, and turns as the guard
+// starts asking its person to delete something or to read its journal:
+// about its summary alone, a disk left critically full by passes that
+// rested never said the guard had run out of things to clear.
+#[test]
+fn a_notice_is_about_its_summary_and_what_it_asks_and_not_a_pass_s_figures() {
+    let about = |band: Band, end: &str, freed| {
+        let disk = [("/", band, 1)];
+        let after = status(&disk, Some(pass(3.0, band, end, freed)));
+        shown(change(&status(&disk, None), &after)).matter
+    };
+    let critical = |end: &str| about(Band::CriticallyFull, end, 1);
+    let rested = critical("stalled");
+    assert_eq!(
+        rested,
+        about(Band::CriticallyFull, "stalled", 9),
+        "what a pass freed changed what its notice is about"
+    );
+    for end in ["waiting", "unfinished"] {
+        assert_eq!(rested, critical(end), "a pass left {end} asks something");
+    }
+    let asks = critical("exhausted");
+    assert_ne!(
+        rested, asks,
+        "a pass asking for help is about what one resting is"
+    );
+    let listing = disk_guard::pass::RELISTING;
+    assert_eq!(
+        asks,
+        critical(listing),
+        "a listing owed on a critical disk asks no help"
+    );
+    let nearly = |end: &str| about(Band::NearlyFull, end, 1);
+    assert_eq!(
+        nearly("stalled"),
+        nearly(listing),
+        "a listing owed on a nearly full disk asks something"
+    );
+    let failed = critical("deleting failed");
+    assert!(
+        failed != rested && failed != asks,
+        "a pass that failed is about what one resting or asking for help is: {failed}"
+    );
+    // One that gave way to a hold words its ask by itself.
+    let gave = |band: Band| {
+        let hold = Way::Mark(PathBuf::from("/run/holds/build"));
+        let disk = [("/", band, 1)];
+        let last = pass(3.0, band, "stopped", 1).gave_way(Some(&hold));
+        shown(change(&status(&disk, None), &status(&disk, Some(last)))).matter
+    };
+    assert_eq!(
+        (gave(Band::NearlyFull), gave(Band::CriticallyFull)),
+        (nearly("stalled"), asks),
+        "a pass that gave way asks something on a nearly full disk, or no help on a \
+         critical one"
+    );
+}
+
+// A freeze is told once, as it happens, and is the one notice that
+// says how to let a writer go on: about its summary alone, a writer of
+// the same name frozen after the first's notice was put away, another
+// run of one job say, was stopped with no word.
+#[test]
+fn each_freeze_s_notice_is_about_that_freeze_and_no_other_of_its_writer_s_name() {
+    let about = |unit: &str| {
+        let short = status(&[("/", Band::CriticallyFull, 2)], None);
+        let mut frozen = short.clone();
+        frozen.frozen.push(Frozen {
+            unit: unit.to_owned(),
+            pid: 700,
+            start: 500,
+            name: "dd".to_owned(),
+            path: PathBuf::from("/"),
+            at: 2.0,
+            unrecorded: false,
+        });
+        let notice = shown(change(&short, &frozen));
+        (notice.summary, notice.matter)
+    };
+    let first = about("disk-guard-freeze-700.scope");
+    let other = about("disk-guard-freeze-701.scope");
+    assert_eq!(
+        first,
+        about("disk-guard-freeze-700.scope"),
+        "one freeze is about two things"
+    );
+    assert_eq!(
+        first.0, other.0,
+        "two freezes of one name are told in two summaries"
+    );
+    assert_ne!(
+        first.1, other.1,
+        "two freezes of one name are about one thing"
+    );
+}

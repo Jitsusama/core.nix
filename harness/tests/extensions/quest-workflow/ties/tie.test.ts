@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { auditQuestRecord } from "../../../../lib/core/internal/quest/record-audit.ts";
 import { tagOf } from "../../../../lib/core/quest/said.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import {
@@ -45,6 +46,13 @@ async function made(title: string) {
 	const { id, path } = created.details as { id: string; path: string };
 	return { id, tag: tagOf(id) ?? id, dir: dirname(path) };
 }
+
+/** A hypha another machine keeps, which no record here names. */
+const FAR = "QEST-20261205-85PKB2";
+const FAR_TAG = "85PKB2";
+
+/** How a tie to a hypha with no record here is said: kept, never broken. */
+const UNREAD = "kept and unread here: this machine holds no record of it";
 
 describe("tie", () => {
 	it("keeps a tie on the hypha this session extends, by the other's record id", async () => {
@@ -142,14 +150,118 @@ describe("tie", () => {
 		expect(why).toContain("fuses, nourishes or draws");
 	});
 
-	it("refuses a hypha nothing here holds a record of", async () => {
+	it("refuses a bare tag no record here has, asking for the long id", async () => {
 		const own = await made("The Words");
 
 		const why = refused(
 			await run({ action: "tie", id: own.id, ref: "draws:ZZZZZZ" }),
 		).guidance;
 
-		expect(why).toContain("names no hypha this machine holds a record of");
+		expect(why).toContain(
+			"this machine holds no record of a hypha tagged ZZZZZZ",
+		);
+		expect(why).toContain("Name it by its whole long id");
+		expect(readFileSync(join(own.dir, "README.md"), "utf8")).not.toContain(
+			"ties:",
+		);
+	});
+
+	it("refuses what is neither a tag nor a hypha's long id", async () => {
+		const own = await made("The Words");
+
+		for (const named of ["PLAN-20261205-85PKB2", "QEST-2026-85PKB2", "web"]) {
+			const why = refused(
+				await run({ action: "tie", id: own.id, ref: `draws:${named}` }),
+			).guidance;
+
+			expect(why).toContain(`"draws:${named}" names no hypha`);
+			expect(why).toContain("Name each tie in `ref`");
+		}
+	});
+
+	it("keeps a tie to a hypha no record here names, by its whole long id", async () => {
+		const own = await made("The Words");
+
+		const said = succeeded(
+			await run({ action: "tie", id: own.id, ref: `nourishes:${FAR}` }),
+		).message;
+
+		expect(said).toContain(`${own.tag} now nourishes ${FAR_TAG}.`);
+		expect(said).toContain(`This machine holds no record of ${FAR}`);
+		expect(said).toContain("`untie` with the same long id takes it off");
+		const readme = readFileSync(join(own.dir, "README.md"), "utf8");
+		expect(readme).toContain("cause: nourishes");
+		expect(readme).toContain(`to: ${FAR}`);
+		expect(journeyOf(own.dir)).toContain(`Tied: it nourishes ${FAR_TAG}.`);
+	});
+
+	it("says nothing of a missing record where every hypha named has one", async () => {
+		const web = await made("The Web");
+		const own = await made("The Words");
+
+		const said = succeeded(
+			await run({ action: "tie", id: own.id, ref: `draws:${web.id}` }),
+		).message;
+
+		expect(said).not.toContain("holds no record");
+	});
+
+	it("says a tie already kept to a hypha no record here names", async () => {
+		const own = await made("The Words");
+		const ref = `nourishes:${FAR}`;
+		await run({ action: "tie", id: own.id, ref });
+
+		const again = succeeded(
+			await run({ action: "tie", id: own.id, ref }),
+		).message;
+
+		expect(again).toContain(`already nourishes ${FAR_TAG}`);
+		const readme = readFileSync(join(own.dir, "README.md"), "utf8");
+		expect(readme.match(/cause: /gu)).toHaveLength(1);
+	});
+
+	it("says such a tie as kept and unread here, where a hypha is shown", async () => {
+		const web = await made("The Web");
+		const own = await made("The Words");
+		const ref = `fuses:${web.tag}, nourishes:${FAR}`;
+		await run({ action: "tie", id: own.id, ref });
+
+		const shown = succeeded(await run({ action: "show", id: own.id })).message;
+
+		expect(shown).toContain(
+			`ties: fused with ${web.tag}, nourishes ${FAR_TAG} (${UNREAD})`,
+		);
+	});
+
+	it("says such a tie as kept and unread here, in the web around a hypha", async () => {
+		const web = await made("The Web");
+		const own = await made("The Words");
+		const ref = `fuses:${web.tag}, nourishes:${FAR}`;
+		await run({ action: "tie", id: own.id, ref });
+
+		const said = succeeded(await run({ action: "tie", id: own.id })).message;
+
+		expect(said).toContain(`  fused with ${web.tag}\n`);
+		expect(said).toContain(`  nourishes ${FAR_TAG} (${UNREAD})`);
+		expect(said).not.toMatch(/broken|missing|gone/u);
+	});
+
+	it("leaves a hypha that keeps such a tie in shape, and lets it seal", async () => {
+		const own = await made("The Words");
+		await run({ action: "tie", id: own.id, ref: `nourishes:${FAR}` });
+
+		const audit = auditQuestRecord(own.dir);
+		const sealed = await run({
+			action: "conclude",
+			id: own.id,
+			reason: "landed",
+		});
+
+		expect(audit).toMatchObject({ strays: [], broken: [], attachments: [] });
+		succeeded(sealed);
+		const readme = readFileSync(join(own.dir, "README.md"), "utf8");
+		expect(readme).toContain("status: concluded");
+		expect(readme).toContain(`to: ${FAR}`);
 	});
 
 	it("refuses to tie a hypha to itself", async () => {
@@ -194,6 +306,49 @@ describe("untie", () => {
 		expect(readFileSync(join(own.dir, "README.md"), "utf8")).not.toContain(
 			"ties:",
 		);
+	});
+
+	it("takes off a tie to a hypha no record here names, by its long id", async () => {
+		const own = await made("The Words");
+		const ref = `nourishes:${FAR}`;
+		await run({ action: "tie", id: own.id, ref });
+
+		const said = succeeded(
+			await run({ action: "untie", id: own.id, ref }),
+		).message;
+
+		expect(said).toContain(`${own.tag} no longer nourishes ${FAR_TAG}.`);
+		expect(readFileSync(join(own.dir, "README.md"), "utf8")).not.toContain(
+			"ties:",
+		);
+		expect(journeyOf(own.dir)).toContain(
+			`Untied: it no longer nourishes ${FAR_TAG}.`,
+		);
+	});
+
+	it("takes such a tie off by the tag its own record keeps it under", async () => {
+		const own = await made("The Words");
+		await run({ action: "tie", id: own.id, ref: `nourishes:${FAR}` });
+
+		const said = succeeded(
+			await run({
+				action: "untie",
+				id: own.id,
+				ref: `nourishes:${FAR_TAG}`,
+			}),
+		).message;
+
+		expect(said).toContain(`${own.tag} no longer nourishes ${FAR_TAG}.`);
+	});
+
+	it("says no such tie was kept of a tag neither it nor a record has", async () => {
+		const own = await made("The Words");
+
+		const said = succeeded(
+			await run({ action: "untie", id: own.id, ref: "draws:ZZZZZZ" }),
+		).message;
+
+		expect(said).toContain(`${own.tag} kept no tie that draws from ZZZZZZ.`);
 	});
 
 	it("says so where no such tie was kept", async () => {

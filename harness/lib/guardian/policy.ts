@@ -82,6 +82,13 @@ export interface GuardDeclaration {
 	 * a message sent in their name.
 	 */
 	readonly pinned?: boolean;
+	/**
+	 * Whether its gate is answered at its session's window alone: its row
+	 * on the person's list then offers no choice and says so
+	 * (`lib/ui/panel/panel-said.ts`). For a guard whose yes can't be put
+	 * back or goes out in the person's name.
+	 */
+	readonly atWindow?: boolean;
 }
 
 /** A guard with its mode resolved. */
@@ -151,6 +158,11 @@ export function readGuardMode(value: unknown): GuardMode | undefined {
  */
 export function declareGuard(declaration: GuardDeclaration): void {
 	policy().guards.set(declaration.name, declaration);
+}
+
+/** Whether the guard `name` keeps its gate to its session's window. */
+export function keptToWindow(name: string): boolean {
+	return policy().guards.get(name)?.atWindow === true;
 }
 
 /** Every declared guard with its mode, in name order. */

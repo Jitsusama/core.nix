@@ -88,7 +88,7 @@ async fn person_ends(machine: &Shared<Memory>, dir: &Path, id: &str) {
     .expect("its group is written");
     let mut person = machine.clone();
     person.client = i32::try_from(std::process::id()).ok();
-    let ended = person.end(id, None).await;
+    let ended = person.end(id).await;
     assert!(
         !record(machine, id).exists(),
         "the person's end took {id} away: {ended:?}"
@@ -233,7 +233,7 @@ async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_
 }
 
 // An end asked of a hold is of the hold as it stood then. One begun
-// again under its id since, as where the end failed and its seat was
+// again under its id since, as where the end failed and its session was
 // started again, sprouts lanes that end says nothing of: what is
 // kept of it is let go, so the hold's going later ends none of them.
 #[tokio::test]
@@ -324,7 +324,7 @@ async fn an_end_another_machines_node_asks_for_a_starter_leaves_what_the_hold_sp
         unfenced: None,
         sprouted_from: None,
     }));
-    let ended = terns.end_start("b0b0d1ce", "tern", "KESTRL", None).await;
+    let ended = terns.end_start("b0b0d1ce", "tern", "KESTRL").await;
     assert!(
         !record(&machine, "b0b0d1ce").exists(),
         "the control: tern's end for its starter took b0b0d1ce away: {ended:?}"

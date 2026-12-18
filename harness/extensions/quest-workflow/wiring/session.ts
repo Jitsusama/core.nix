@@ -75,6 +75,7 @@ import {
 	trackSession,
 } from "../session-registry.ts";
 import { sayFirstRead } from "../sessions/first-read.ts";
+import { laneEndsWithSession } from "../sessions/lane-ends.ts";
 import { retireUntouchedAtQuit } from "../sessions/seeded-hypha-end.ts";
 import { shareOnceStarted } from "../sessions/shared-at-start.ts";
 import { hushReplayedSprout, startSprouted } from "../sessions/sprout-start.ts";
@@ -356,6 +357,16 @@ export function followSessionLife(
 		stopHeartbeat();
 		stopFirstTurnWatches();
 		stopWatchingForQuestEnd();
+		// The folder a spawn made for it goes with an end for good, and
+		// with no other quit: a park and a host's restart quit too.
+		if (sid && event.reason === "quit" && parking !== sid) {
+			await laneEndsWithSession({
+				session: sid,
+				cwd: ctx.cwd,
+				record: state.questDir ?? undefined,
+				questsRoot: state.questsRoot,
+			});
+		}
 		// End the session's registry record, but only for the reasons
 		// that actually end something. A reload keeps the same session
 		// running in the same process, so stamping it would date a tab

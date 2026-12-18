@@ -191,7 +191,7 @@ describe("counting a council another machine ran", () => {
 		expect(
 			await councilFirst(exec, topic(), "proposed"),
 			"the refusal says which machines' councils were asked",
-		).toContain("those mirrored from kestrel.");
+		).toMatch(/those mirrored from kestrel \(newest file \d+ s old\)\./);
 	});
 
 	it("names every node folder in order, leaving out a stray file", async () => {
@@ -204,8 +204,8 @@ describe("counting a council another machine ran", () => {
 		writeFileSync(join(mirroredRunsDir(), "stray.json"), "{}");
 
 		const said = await councilFirst(exec, topic(), "proposed");
-		expect(said, "both node folders are named, in name order").toContain(
-			"those mirrored from aardvark, kestrel.",
+		expect(said, "both node folders are named, in name order").toMatch(
+			/those mirrored from aardvark \(newest file \d+ s old\), kestrel \(newest file \d+ s old\)\./,
 		);
 		expect(said, "a file beside the node folders is no mirror").not.toContain(
 			"stray",

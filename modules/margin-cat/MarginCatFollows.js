@@ -29,7 +29,7 @@ const SWEEP = 14;
 // screen's top, unseen, for what its fall doesn't take of that. And the
 // frames its three drawings up off its seat are each held in its hurry.
 const BEAT = 15;
-const UPS = [4, 3, 3];
+const UPS = [4, 7, 8];
 // Its jump over a gap between two tops as it runs after her, in the
 // shape and time of hers (Joel, 2026-12-16: "the puppy, when moving
 // across windows, needs to jump like the kitty instead of disappearing

@@ -77,7 +77,11 @@
  * cell's hours the UTC day before: the most one cell heard in an hour,
  * the cell-hours over a bar, what was handed over that bears on
  * nothing the cell holds, and the busiest five's share of talk, by
- * this machine's logs and by the presences it holds (`cell-load.ts`).
+ * this machine's logs and by the presences it holds (`cell-load.ts`),
+ * then what the most-addressed cells were sent that day, by what it
+ * asks of them, and how much of the day a program wrote
+ * (`talk-sorted.ts`), and which hyphae a cell is on stand with no
+ * end, as keeper, owner or lead (`hyphae-standing.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -117,6 +121,7 @@ import { loadSection } from "./cell-load.ts";
 import { contextSection } from "./context-count.ts";
 import { type Counted, type LeftOut, shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
+import { standingOfDay } from "./hyphae-standing.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
@@ -128,6 +133,7 @@ import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
+import { talkOfDay } from "./talk-sorted.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { realmSection } from "./waits-of-realm.ts";
 import { waitsOfSpan } from "./waits-on-one.ts";
@@ -320,8 +326,8 @@ export async function measure(opts: {
 }
 
 /**
- * What a day's measure ends on: each cell's load, the runs across
- * machines, what each node's judge let leave the machine, the cells
+ * What a day's measure ends on: each cell's load, what the busiest
+ * cells were sent, the runs across machines, what each node's judge let leave the machine, the cells
  * started, the overlaps between cells, the recalls that named a record another machine keeps,
  * and the counts written where a run from another machine may read
  * them, each section offered there by the count it is of: `above`
@@ -338,8 +344,14 @@ async function daysEnd(
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
 	const left = leftOfDay(day);
+	const talk = talkOfDay(day);
+	const standing = await standingOfDay(day, { now });
 	return [
 		(await loadSection(now)).trimEnd(),
+		"",
+		talk.section.trimEnd(),
+		"",
+		standing.section.trimEnd(),
 		"",
 		runs.section.trimEnd(),
 		"",
@@ -353,7 +365,7 @@ async function daysEnd(
 		"",
 		shareCounts(
 			day,
-			[runs.counted, left.counted, ...above],
+			[runs.counted, left.counted, talk.counted, standing.counted, ...above],
 			runs.machines,
 		).trimEnd(),
 		"",

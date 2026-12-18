@@ -1,13 +1,13 @@
 //! A lane a worker's session sprouts below the hold it runs in: asked on
 //! the worker socket by its words, started as any strict lane on this
-//! machine, or at a room's fence level where this machine is a room
-//! ([`beside::fenced_as`]), counted toward the cell that asked, and ended with
-//! the hold above it where that one's end was asked for what it
+//! machine, or at a worker's fence level where this machine is a worker
+//! ([`beside::fenced_as`]), counted toward the cell that asked, and ended
+//! with the hold above it where that one's end was asked for what it
 //! sprouted too ([`ends_with`]). Which hold that is, the node keeps in its
-//! book of starts and, for as long as the sprout is held, in a file of
-//! its own beside that book ([`kept_by`]), so the book letting its line
-//! go never parts a sprout from its family. One that names a room
-//! beside this one ([`beside::begins`]) is asked of that room instead, in a
+//! book of starts and, for as long as the sprout is held, in a file of its
+//! own beside that book ([`kept_by`]), so the book letting its line go
+//! never parts a sprout from its family. One that names a worker beside
+//! this one ([`beside::begins`]) is asked of that machine instead, in a
 //! tree it cuts for the zone named, and is no sprout of a hold here.
 //!
 //! Who asks is never what the ask says. The kernel names the asking
@@ -64,31 +64,30 @@ use within::{asks_none, folder_within};
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected ([`own::asker_hold`]),
 /// in the strict fence on this machine, or the agent
-/// fence where it is a room and the hold is one the node says is
-/// looser than strict ([`fenced_as`]), through the
-/// node's own start, so its limits, the person's stop and the machine's
-/// most sessions hold it as they hold any agent's start; or why not, in
-/// one line. It waits for no room: one refused now is refused. A lane
-/// begun here is answered once a session of it is present, with that
-/// session's address, or with none where none is present by the time
-/// its answer must leave ([`below::present`]). Its start says how
-/// the asking hold stood and what was said typed ([`stood`]), and
-/// its seed holds the models its asker said the person named. One
-/// that names no quest to work, or whose asker's realm a starter
-/// chose, runs a sprout's own command ([`lane`]). One that names a
-/// machine beside this one ([`beside::begins`]) is placed there by the
-/// same start, which asks it of that room through the link reaching
-/// it, saying which cell asked and declaring the agent fence, under
-/// the name its asker gave it, if any, so an ask again under that
-/// name joins it, as one does a lane begun here; it is
-/// kept as no sprout of the hold here, since that room's sweep knows
-/// nothing of this one's holds, and answered once a session of it is
-/// present there, or refused naming it, ended by nothing
-/// ([`beside::present`]). One that names the machine that made this
-/// one is asked of it so too, strict and with no repository ([`maker`]).
-/// One of its asker's quest on a worker machine beside this one gives
-/// that machine the quest first, on this machine's word ([`gives`]).
-/// With the lane it says the fence it declared for the lane's start.
+/// fence where it is a worker and the hold is one the node says is looser
+/// than strict ([`fenced_as`]), through the node's own start, so its
+/// limits, the person's stop and the machine's most sessions hold it as
+/// they hold any agent's start; or why not, in one line. It waits for no
+/// room: one refused now is refused. A lane begun here is answered once a
+/// session of it is present, with that session's address, or with none
+/// where none is present by the time its answer must leave
+/// ([`below::present`]). Its start says how the asking hold stood and what
+/// was said typed ([`stood`]), and its seed holds the models its asker said
+/// the person named. One that names no quest to work, or whose asker's
+/// realm a starter chose, runs a sprout's own command ([`lane`]). One that
+/// names a machine beside this one ([`beside::begins`]) is placed there by
+/// the same start, which asks it of that machine through the link reaching
+/// it, saying which cell asked and declaring the agent fence, under the
+/// name its asker gave it, if any, so an ask again under that name joins
+/// it, as one does a lane begun here; it is kept as no sprout of the hold
+/// here, since that machine's sweep knows nothing of this one's holds, and
+/// answered once a session of it is present there, or refused naming it,
+/// ended by nothing ([`beside::present`]). One that names the machine that
+/// made this one is asked of it so too, strict and with no repository
+/// ([`maker`]). One of its asker's quest on a worker machine beside this
+/// one gives that machine the quest first, on this machine's word
+/// ([`gives`]). With the lane it says the fence it declared for the lane's
+/// start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),

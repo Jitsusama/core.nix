@@ -694,6 +694,27 @@ describe("a quest no folder or parent names a budget for", () => {
 			);
 		});
 
+		it("hands a judgement a hypha's names but its own branch, under either prefix", async () => {
+			const { run, walgit } = await unnamed();
+			succeeded(
+				await run({
+					action: "alias-add",
+					id: walgit,
+					ref: "github-pr:quay/reef#7, git-branch:hyph-20261218-kestr1, git-branch:qest-20261218-kestr2",
+				}),
+			);
+			handed = [];
+
+			succeeded(await run({ action: "budget-sweep" }));
+
+			expect(handed).toContainEqual(
+				expect.objectContaining({
+					title: "Walgit Packs",
+					names: ["github-pr:quay/reef#7"],
+				}),
+			);
+		});
+
 		it("says its judging bills the budget the sweeping session draws on", async () => {
 			const { run } = await unnamed();
 			process.env.PI_BUDGET = "cistern";

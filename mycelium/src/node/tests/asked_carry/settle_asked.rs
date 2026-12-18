@@ -637,17 +637,20 @@ async fn a_node_run_to_settle_no_carries_lets_none_go_as_asked() {
     );
 }
 
-// A `pi-carry` newer than the node may say of a tree or a scratch
-// folder what this build doesn't read. Such a line is left out of
-// the answer, which is of what was read alone, and the log says how
-// many were, as one line reads and as several do.
+// What `pi-carry` says of a tree or a temporary folder in no word at
+// all, or in one past 64 bytes, this build doesn't read. Such a line
+// is left out of the answer, which is of what was read alone, and
+// the log says how many were, as one line reads and as several do.
 #[tokio::test]
 async fn lines_this_build_doesnt_read_are_left_out_and_the_log_says_how_many() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let one = r#"echo '{"kind":"tree","path":"w/harbour","did":"let go"}'
-echo '{"kind":"tree","path":"w/quay","did":"burnt"}'
-echo '{"kind":"settled","session":"s-harbour","let":1}'"#;
-    let machine = skiff_left_by_harbour(dir.path(), one);
+    let one = format!(
+        "echo '{{\"kind\":\"tree\",\"path\":\"w/harbour\",\"did\":\"let go\"}}'\n\
+         echo '{{\"kind\":\"tree\",\"path\":\"w/quay\",\"did\":\"{}\"}}'\n\
+         echo '{{\"kind\":\"settled\",\"session\":\"s-harbour\",\"let\":1}}'",
+        "b".repeat(65)
+    );
+    let machine = skiff_left_by_harbour(dir.path(), &one);
     let read = json!({"Settled": {
         "trees": [{"path": "w/harbour", "did": "let go"}],
         "let": 1,
@@ -655,7 +658,7 @@ echo '{"kind":"settled","session":"s-harbour","let":1}'"#;
     assert_eq!(
         asked_to_settle(&machine, of_harbour()).await,
         Ok(read.clone()),
-        "the tree said in a word this build doesn't read is left out"
+        "the tree said in a word past 64 bytes is left out"
     );
     let unread = "in words this build doesn't read";
     assert_eq!(
@@ -683,5 +686,33 @@ echo '{"kind":"settled","session":"s-harbour","let":1}'"#;
              doesn't read, and are left out of what its session is answered"
         ),
         "and two as two"
+    );
+}
+
+// A `pi-carry` newer than the node may say of a tree or a temporary
+// folder a word this build doesn't know. The tree is settled by the
+// time the word is read, so its line is answered in that word as it
+// was said, and the log counts no line unread.
+#[tokio::test]
+async fn a_word_of_a_later_pi_carry_is_answered_as_it_was_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let later = r#"echo '{"kind":"tree","path":"w/harbour","did":"let go"}'
+echo '{"kind":"tree","path":"w/quay","did":"burnt"}'
+echo '{"kind":"temp","path":"/temps/harbour","did":"emptied","bytes":512}'
+echo '{"kind":"settled","session":"s-harbour","let":1}'"#;
+    let machine = skiff_left_by_harbour(dir.path(), later);
+    assert_eq!(
+        asked_to_settle(&machine, of_harbour()).await,
+        Ok(json!({"Settled": {
+            "trees": [{"path": "w/harbour", "did": "let go"}, {"path": "w/quay", "did": "burnt"}],
+            "scratch": [{"path": "/temps/harbour", "did": "emptied", "bytes": 512}],
+            "let": 1,
+        }})),
+        "a tree and a folder said in a word from later are answered in that word"
+    );
+    let unread = crate::lines::said_holding("in words this build doesn't read");
+    assert!(
+        unread.is_empty(),
+        "and no line is counted as unread: {unread:?}"
     );
 }

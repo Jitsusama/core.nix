@@ -1,29 +1,74 @@
-// The cells Joel started from Start New Work and left before they stood,
-// held for For You until he's been to each (StartsLeft.js says why, and
-// what each is), and kept in the shell's state folder so a shell started
-// again, as every update starts it, still holds them: a cell started a
-// minute before an update is as left after it as before.
+// The starts Joel gave Start New Work, each kept from his Return until it's
+// seen through (StartsLeft.js says why, and what each is), and what For You
+// holds of them: the cells he left until he's been to each, and the starts
+// that failed until he starts one again or clears it. Kept in the shell's
+// state folder so a shell started again, as every update starts it, still
+// holds them: a cell started a minute before an update is as left after it
+// as before, and one still coming up then is watched on.
 //
-// The file is read once, as the shell starts, and written whole at each
-// change, off the shell's thread, one write at a time (Kept.js), and,
-// blocking, as the shell stops with one going or owed.
+// The file is read as the shell starts and again as another shell writes
+// it, as the one a switch hands over to or from does (followed), and
+// written whole at each change, off the shell's thread, one write at a
+// time (Kept.js), and, blocking, as the shell stops with one going or owed.
+import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../Kept.js" as Kept
+import "ForYouKeys.js" as ForYouKeys
+import "Openings.js" as Openings
 import "StartsLeft.js" as StartsLeft
 
 Scope {
     id: root
 
-    // Those left, the oldest first.
+    // Those kept, the oldest first.
     property var held: []
+    // What For You holds of them, each `{ key, at, one }` (StartsLeft.held).
+    readonly property var shown: StartsLeft.held(held)
+    // The addresses of the cells left that were out of reach as last judged.
+    property var away: []
+
+    // His Return asked the start `one`.
+    function asked(one) {
+        keep(StartsLeft.asked(held, one));
+    }
+    // The start asked at `at` ended `how`, told him as `said` (StartsLeft.answered).
+    function answered(at, how, said) {
+        keep(StartsLeft.answered(held, at, { how, said }, Date.now()));
+    }
+    // The start asked at `at` is kept no more: its cell stood, or he cleared it.
+    function ended(at) {
+        keep(StartsLeft.ended(held, at));
+    }
+    // The start the daemon keeps by `token`, or null.
+    function startBy(token) {
+        return StartsLeft.startBy(held, String(token ?? ""));
+    }
+    // `one`, cleared, is put back as it was (his u).
+    function putBack(one) {
+        keep(StartsLeft.putBack(held, one));
+    }
+
+    // The starts kept coming up are watched on, so each is told as it stands
+    // or is lost: at once by a shell started alone, and by one a switch
+    // loaded held only once the shell it takes over from has surely gone,
+    // which watches them until then (StartsLeft.watchesIn).
+    Timer {
+        interval: Math.max(1, StartsLeft.watchesIn(Quickshell.env("QS_HELD")))
+        running: true
+        onTriggered: {
+            root.read();
+            root.agents.openings = root.agents.openings.concat(
+                StartsLeft.watched(root.held, Date.now(), root.agents.openings));
+        }
+    }
 
     // The cell `one` is up and he was told so rather than taken to it.
-    // Those whose cells have ended since go as it comes, `addresses` the
-    // sessions here, so the file never grows by what nothing lists.
-    function left(one, addresses) {
-        keep(StartsLeft.left(StartsLeft.standing(held, addresses), one));
+    // Those whose cells have ended since go as it comes, so the file never
+    // grows by what nothing lists.
+    function left(one) {
+        keep(StartsLeft.left(StartsLeft.standing(held, sessions()), one));
     }
 
     // He's been to the cell at `address`, by whichever road.
@@ -31,10 +76,184 @@ Scope {
         keep(StartsLeft.without(held, address));
     }
 
-    // Those whose cells aren't among `addresses`, the sessions here, have
-    // ended, so there's nothing of theirs to go to.
-    function standingAmong(addresses) {
-        keep(StartsLeft.standing(held, addresses));
+    // Those running and parked, as a cell left is judged still to stand.
+    function sessions() {
+        return Sessions.running.concat(Sessions.parked);
+    }
+    // Judged as he opens the launcher, where he'd meet them, and only once
+    // the sessions are heard, since before that none is here and each would
+    // go: a cell left that has ended is held no more, and one whose machine
+    // can't be reached stays, said out of reach.
+    function judged() {
+        if (!Sessions.heard)
+            return;
+        if (cells && Date.now() - keysSince >= ForYouKeys.STAYED)
+            seen();
+        keep(StartsLeft.standing(held, sessions()));
+        const out = StartsLeft.away(held, sessions());
+        if (JSON.stringify(out) !== JSON.stringify(away))
+            away = out;
+    }
+
+    // Agents, the place these are of: it makes their rows (its thing and
+    // member), goes to a cell (goToFor) and starts one again (startAgain).
+    property var agents: null
+
+    // The rows For You holds of them, each with the thing it counts, among
+    // what's To Look At: none asks anything of him, so none rings and Needs
+    // You never counts one (Y2YBTS and A1OT7J, 2026-12-16). `kept` makes a
+    // row once for its key while what it's made of reads the same.
+    function rows(kept) {
+        return shown.map(each => {
+            const cell = each.one.address !== undefined;
+            const out = cell && away.includes(each.one.address);
+            return {
+                row: kept(each.key, JSON.stringify([each.one, out]),
+                    () => cell ? root.leftRow(each.one, out) : root.failedRow(each.one)),
+                thing: { kind: "look", since: each.at }
+            };
+        });
+    }
+    // A cell he left as For You lists it: by its address and what it's for, as
+    // its notice said it, where it runs at its side, and Return goes to its cell
+    // as its own row's Go To does, which is his visit, so it leaves as he goes.
+    // What it was named as it came up is kept: read live, every session's move
+    // would make For You's rows again while one stood. One `out` of reach says
+    // so at its side, in the muted ink a cell out of reach wears. d clears it
+    // from what's kept too, so one that can never be told ended goes at his word.
+    function leftRow(one, out) {
+        const clear = clears(`started:${one.address}`, () => root.visited(one.address), one);
+        const goes = agents.thing({
+            key: "verb:agent:switch",
+            verb: Words.verb("verb:agent:switch"),
+            name: Words.name("verb:agent:switch"),
+            glyph: Words.glyph("verb:agent:switch"),
+            hue: "action",
+            later: true,
+            run: () => root.goToLeft(one)
+        });
+        return agents.member({
+            thing: true,
+            key: `on:waiting:started:${one.address}`,
+            name: Openings.cellSaid(one.address, one.title),
+            glyph: Theme.glyph.agent,
+            hue: out ? "muted" : "action",
+            side: out ? machineSaid("away", one) : one.machine,
+            forYou: { kind: "look", source: "sessions" },
+            returns: goes,
+            verbs: () => [goes, clear]
+        });
+    }
+    // Clear It as a row of these brings its own, named by `key`: `run` drops
+    // what's kept of `one`, and his u puts it back.
+    function clears(key, run, one) {
+        return agents.thing(Object.assign({
+            key: `verb:on:look:clear:${key}`,
+            verb: Words.verb("verb:on:look:clear"),
+            name: Words.name("verb:on:look:clear"),
+            glyph: Words.glyph("verb:on:look:clear"),
+            hue: "action",
+            stays: true,
+            run,
+            undo: () => root.putBack(one)
+        }, Words.ending("verb:on:look:clear")));
+    }
+    function machineSaid(key, one) {
+        return Openings.filled(Words.of("agents:machine").said ?? {}, key,
+            { machine: one.machine });
+    }
+    // Goes to the cell left `one`. Where nobody is found there, one whose
+    // machine can't be reached is said so and stays, since it may be there
+    // still, as is any while the sessions aren't heard; one that has ended
+    // since is said gone, as a Go To that finds nobody is (Launcher.qml's
+    // toldGone), and held no more: a press must never do nothing.
+    function goToLeft(one) {
+        if (agents.goToFor(one.address) !== null)
+            return;
+        const end = StartsLeft.unfound(one, sessions(), Sessions.heard);
+        if (end !== "gone") {
+            agents.launcher?.tellOnOpen([[Openings.cellSaid(one.address, one.title),
+                machineSaid(end, one)]], true);
+            return;
+        }
+        agents.launcher?.toldGone?.();
+        visited(one.address);
+    }
+    // A start that failed as For You lists it: named by the words he gave it,
+    // which of the three ends it came to at its side and where it was to
+    // start, in the warning's ink, and what he was told of it as its note.
+    // Return starts it again as it was asked; d clears it, and u puts it back.
+    function failedRow(one) {
+        const said = Words.of("agents:start-new-work").said ?? {};
+        const again = agents.thing({
+            key: `verb:agents:start-new-work:again:${one.asked}`,
+            verb: Words.verb("verb:agents:start-new-work:again"),
+            name: Words.name("verb:agents:start-new-work:again"),
+            glyph: Words.glyph("verb:agents:start-new-work:again"),
+            hue: "action",
+            stays: true,
+            run: () => agents.startAgain(one)
+        });
+        const clear = clears(`unstarted:${one.asked}`, () => root.ended(one.asked), one);
+        return agents.member({
+            thing: true,
+            key: `on:waiting:unstarted:${one.asked}`,
+            name: one.words,
+            glyph: Words.glyph("agents:start-new-work"),
+            hue: "warning",
+            side: StartsLeft.sideSaid(one, said),
+            note: one.failed,
+            forYou: { kind: "look", source: "sessions" },
+            returns: again,
+            verbs: () => [again, clear]
+        });
+    }
+
+    // A cell he reached by a road that isn't the launcher's, as its own
+    // window walked to or a portal typed in a terminal, is one he's been
+    // to once the window with the keys has shown it for a stay
+    // (ForYouKeys.STAYED): the pointer crossing a window gives it the keys
+    // for less. Nothing says a portal changed what it shows (Sessions.qml's
+    // focusShows), so it's asked a stay after the keys move, a stay after a
+    // cell is first left, and as he opens the launcher, where he'd meet the
+    // row: a portal typed where the keys already were is seen by then. A
+    // line typed to it from another machine is seen by nothing here.
+    readonly property bool cells: shown.some(each => each.one.address !== undefined)
+    // When the keys last came to a window, or a cell was first left.
+    property real keysSince: 0
+    onCellsChanged: {
+        if (cells) {
+            keysSince = Date.now();
+            stayed.restart();
+        }
+    }
+    Connections {
+        target: Niri
+        enabled: root.cells
+
+        function onFocusedChanged() {
+            if ((Niri.focused ?? null) !== null)
+                root.keysSince = Date.now();
+            stayed.restart();
+        }
+    }
+    Timer {
+        id: stayed
+
+        interval: ForYouKeys.STAYED
+        onTriggered: {
+            if ((Niri.focused ?? null) !== null)
+                root.seen();
+        }
+    }
+    // Those the window the keys are in, or were as a layer took them, shows
+    // are ones he's been to.
+    function seen() {
+        const cell = Sessions.focusCell();
+        const all = sessions();
+        StartsLeft.shown(held, address => all.some(session =>
+            StartsLeft.capitals(session.address) === StartsLeft.capitals(address)
+            && Sessions.focusShows(session, cell))).forEach(address => visited(address));
     }
 
     function keep(next) {
@@ -60,6 +279,19 @@ Scope {
             Qt.callLater(() => root.write());
     }
 
+    // Another shell wrote the file, as the one a switch hands over from does
+    // while this one stands held beside it, and this one to it: what it says
+    // is taken, unless a write of this shell's is going or owed, which is the
+    // later word, or it says no list, as a file caught half made would.
+    function followed() {
+        if (Kept.owedAtStop(keeping))
+            return;
+        file.reload();
+        const said = StartsLeft.read(file.text(), null);
+        if (said !== null && JSON.stringify(said) !== JSON.stringify(held))
+            held = said;
+    }
+
     // Said once a shell, since every change would say it again.
     property bool failSaid: false
 
@@ -69,18 +301,29 @@ Scope {
         blockLoading: true
         blockWrites: false
         printErrors: false
+        watchChanges: true
+        onFileChanged: root.followed()
         onSaved: root.written()
         onSaveFailed: error => {
             if (!root.failSaid) {
                 root.failSaid = true;
                 console.warn("launcher: "
-                    + Kept.failedSaid("the cells started and left", FileViewError.toString(error)));
+                    + Kept.failedSaid("the starts kept", FileViewError.toString(error)));
             }
             root.written();
         }
     }
 
-    Component.onCompleted: held = StartsLeft.read(file.text())
+    // Read as it's first asked for, by whichever of this and what holds it
+    // completes first.
+    property bool wasRead: false
+    function read() {
+        if (wasRead)
+            return;
+        wasRead = true;
+        held = StartsLeft.read(file.text(), []);
+    }
+    Component.onCompleted: read()
 
     // As the shell stops, a write still going or owed is written before it goes.
     Component.onDestruction: {

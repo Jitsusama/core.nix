@@ -18,6 +18,8 @@ mod acts;
 mod armed;
 // And how it cordons a machine before it empties it.
 mod cordons;
+// And which node a machine takes as the one that empties it.
+mod emptied_by;
 // And how it empties a machine before it stops it.
 mod empties;
 // And how it fills a machine it started.
@@ -478,6 +480,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         acts: true,
         listening: false,
         yields_to: None,
+        to_empty: ToEmpty::default(),
         unknown: Vec::new(),
         unknown_more: 0,
         would: None,

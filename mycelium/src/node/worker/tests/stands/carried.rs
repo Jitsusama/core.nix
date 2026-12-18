@@ -1,11 +1,10 @@
-//! A seat whose session was carried from here, past its connection's
-//! close. A pi its holder runs itself hands its window to the join
-//! of its carried session and leaves by a park woken at once, so its
-//! hold lives on and runs no session; the presence that stood for
-//! that hold was the node's own, and refused the living word of the
-//! machine the session went to. So one this node's carries say was
-//! carried from here is let go as it closes, and one no carry took
-//! stands as it did.
+//! A session carried from here, past its connection's close. A pi its
+//! holder runs itself hands its window to the join of its carried session
+//! and leaves by a park woken at once, so its hold lives on and runs no
+//! session; the presence that stood for that hold was the node's own, and
+//! refused the living word of the machine the session went to. So one this
+//! node's carries say was carried from here is let go as it closes, and one
+//! no carry took stands as it did.
 
 use std::fs;
 use std::time::Duration;
@@ -21,12 +20,11 @@ use crate::node::worker::Holdings;
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 
-/// The seat, and the quest its presence says.
+/// The session, and the quest its presence says.
 const SESSION: &str = "05f6";
 const QUEST: &str = "QEST-20261106-KP0L6A";
 
-/// Skiff as a room that keeps its carries and shares a scratch, in
-/// `dir`.
+/// Skiff as a worker that keeps its carries and shares a scratch, in `dir`.
 pub(super) fn carrying_worker_machine(dir: &std::path::Path) -> Shared<Memory> {
     let mut shared = reads::worker_machine(dir, None);
     shared.carries = dir.join("carries.jsonl");
@@ -73,18 +71,18 @@ fn presences_of(shared: &Shared<Memory>, session: &str) -> usize {
     kept.iter().filter(|one| one.session == session).count()
 }
 
-/// Tern's living word of the seat.
+/// Tern's living word of the session.
 fn on_tern() -> serde_json::Value {
     let mut far = presence(SESSION, "3WRKR5");
     far["machine"] = json!("tern");
     far
 }
 
-// What stood before stands still: a seat no carry took from here,
-// one whose carry failed before a start was asked where it went, so
-// its session runs nowhere else, one beside another session's carry,
-// and one whose carry is older than the hour a carried end is read
-// for. Each hangs up in a hold that lives, which starts it again.
+// What stood before stands still: a session no carry took from here, one
+// whose carry failed before a start was asked where it went, so its session
+// runs nowhere else, one beside another session's carry, and one whose
+// carry is older than the hour a carried end is read for. Each hangs up in
+// a hold that lives, which starts it again.
 #[tokio::test]
 async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
     type Lays = fn(&Shared<Memory>);
@@ -186,12 +184,12 @@ async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_
     );
 }
 
-// A lead's term of that day, the gap this opens: a seat whose
-// program starts again in place while its own carry is in flight is
-// let go at that close and present again as it presents. Across the
-// gap nobody is told anything of it, past the five minutes at which
-// a seat nothing said again is told of; its carry still reads as on
-// its way, so nothing here reopens it; and back, it is the one seat.
+// A lead's term of that day, the gap this opens: a session whose program
+// starts again in place while its own carry is in flight is let go at that
+// close and present again as it presents. Across the gap nobody is told
+// anything of it, past the five minutes at which a session nothing said
+// again is told of; its carry still reads as on its way, so nothing here
+// reopens it; and back, it is the one session.
 #[tokio::test(start_paused = true)]
 async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_session()
  {
@@ -237,9 +235,9 @@ async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_o
 
 // The same term's other half: where that carry then fails before a
 // start was asked where it went, the session is brought back and
-// presents as itself. Its peers' word of it is the one seat: tern's
-// is refused again, and a close in its hold stands as before, its
-// carry no end of it any more.
+// presents as itself. Its peers' word of it is the one session: tern's is
+// refused again, and a close in its hold stands as before, its carry no end
+// of it any more.
 #[tokio::test]
 async fn a_session_brought_back_after_its_carry_failed_before_a_start_is_the_one_session_and_stands()
  {

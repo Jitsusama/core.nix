@@ -272,6 +272,7 @@ fn a_word_past_reading_under_each_key_costs_a_record_read_from_text_only_itself(
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
     for key in [
         "made_by",
+        "emptied_by",
         "here_mark",
         "beside",
         "talked",

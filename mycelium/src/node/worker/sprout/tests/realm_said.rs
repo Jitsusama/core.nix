@@ -3,7 +3,6 @@
 //! that session's realm. Held to Linux, as every case of a start at
 //! the node's own socket: off it no such sprout starts.
 
-use super::typed::at_its_own_socket_given;
 use super::*;
 
 /// The word a sprout's command sets where a sprout chose its
@@ -34,11 +33,7 @@ async fn told_of(word: Option<&Value>, more: &Value) -> Vec<String> {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
-    let (mut node_given, given) = sprouting(dir.path(), &socket, None);
-    let logs = dir.path().join("logs");
-    node_given.logs.clone_from(&logs);
-    let (stop, node) = at_its_own_socket_given(dir.path(), &socket, &store, node_given).await;
-    asker::proved_as_its_pis(dir.path(), &socket, &store, &logs).await;
+    let ((stop, node), given) = asker::proved_at_its_own_socket(dir.path(), &socket, &store).await;
     if let Some(word) = word {
         says_chosen_by(&store, word);
     }

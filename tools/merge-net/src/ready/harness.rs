@@ -95,6 +95,10 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
+/// The program a head's writer runs to have the gate run and this
+/// asked again, with no cell between, as the tree keeps it.
+const WRITERS: &str = "harness/scripts/head-lands/lay.sh";
+
 mod by_rules;
 mod by_tests;
 pub(in crate::ready) mod join;
@@ -348,10 +352,19 @@ pub fn owed(commit: &str, moved: &str, why: &str) -> String {
 }
 
 /// What a head with no pass is told: what it `moved` that asks for
-/// one and `why` it has none, then how one is made and read.
+/// one and `why` it has none, then how one is made and read: by the
+/// one program its writer runs, said first, since the steps by hand
+/// after it were what a writer asked a cell to do in its place.
 fn refusal(commit: &str, moved: &str, why: &str) -> String {
     format!(
         "{}; \
+         its writer runs main's copy of one program at the pushed head, from a \
+         checkout of this repository on a machine with a run road, as a command in \
+         the background, `git fetch -q origin main && git show FETCH_HEAD:{WRITERS} | \
+         bash -s -- ADDRESS {commit} BRANCH`, ADDRESS its own mesh address and BRANCH \
+         the head's on origin: it has the gate run on a run machine and this asked \
+         again there, ends 0 on a yes written on the head, and asks no cell \
+         (harness/docs/before-the-gate.md). By hand in its place: \
          on a cloud room, in a tree of this repository at the head with the harness's \
          packages installed in its harness folder (`pnpm install --frozen-lockfile` \
          there), run main's copy of the gate from that folder, `cd harness && \
@@ -454,12 +467,16 @@ pub fn gate_named(named: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 
 /// What `head`, whose change `moved` what asks for a pass, is told
 /// where the folder `gate` holds a join's word and gives no join for
-/// `why`, each kind by what its head does next (`join.rs`).
-fn unjoined(head: &str, moved: &str, gate: &Path, why: join::Unjoined) -> String {
+/// `kind`, each by what its head does next (`join.rs`). The reason
+/// holds what git said and a path of the repository's, so it is said
+/// as the folder's name is, with nothing in it that a terminal acts
+/// on (council 000080, M).
+fn unjoined(head: &str, moved: &str, gate: &Path, kind: &join::Unjoined) -> String {
     let shown = super::plainly(&gate.display().to_string());
+    let why = super::plainly(kind.why());
     let file = join::FILE;
-    match why {
-        join::Unjoined::Word(why) => {
+    match kind {
+        join::Unjoined::Word(_) => {
             let why = format!(
                 "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that file \
                  is read in the place of the head's own pass, so it is taken out of the \
@@ -467,10 +484,11 @@ fn unjoined(head: &str, moved: &str, gate: &Path, why: join::Unjoined) -> String
             );
             refusal(head, moved, &why)
         }
-        // Council 000077, B: the word is at no fault and no run
-        // mends this, so neither is told: the one thing named to
-        // take out is what the why names.
-        join::Unjoined::Here(why) => owed(
+        // Council 000077, B: no run mends this, so none is told: the
+        // one thing named to take out is what the why names, and the
+        // word stays, with nothing said of its own fault (council
+        // 000081, P).
+        join::Unjoined::Here(_) => owed(
             head,
             moved,
             &format!(
@@ -482,20 +500,21 @@ fn unjoined(head: &str, moved: &str, gate: &Path, why: join::Unjoined) -> String
         // isn't told as no join being made, and the word stays; what
         // kept the read from being made mostly stands until it is
         // mended, so the head is sent to that and not to ask again.
-        join::Unjoined::Unread(why) => owed(
+        // Council 000080, H: the word isn't said to be at no fault,
+        // which nothing has shown where a git failed on it.
+        join::Unjoined::Unread(_) => owed(
             head,
             moved,
             &format!(
                 "the folder {FOLDER} names, {shown}, holds a {file}, and whether a join \
-                 is made in this repository couldn't be read: {why}; the {file} is at no \
-                 fault and stays in the folder, and what the reason names is mended for \
-                 the read to be made"
+                 is made in this repository couldn't be read: {why}; the {file} stays in \
+                 the folder, and what the reason names is mended for the read to be made"
             ),
         ),
         // Council 000079, C: which of the word and the repository
         // is at fault isn't known, so no run is told and the word is
         // taken out only where the command named shows nothing set.
-        join::Unjoined::Differs(why) => owed(
+        join::Unjoined::Differs(_) => owed(
             head,
             moved,
             &format!(
@@ -555,9 +574,8 @@ pub fn here(
         )
     };
     let joined = match (barred(head, files), asked_of(files), &gate) {
-        (None, Some(moved), Some(gate)) => {
-            join::left_in(repo, gate, head, main).map_err(|why| unjoined(head, moved, gate, why))?
-        }
+        (None, Some(moved), Some(gate)) => join::left_in(repo, gate, head, main)
+            .map_err(|why| unjoined(head, moved, gate, &why))?,
         _ => None,
     };
     match &joined {

@@ -95,7 +95,7 @@ import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
-import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
+import { carryJobs, carryNoteBy } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { createOrderStanding } from "./order-stands.ts";
@@ -501,7 +501,7 @@ export function createState(
 					sessionFile: m.ctx.sessionManager.getSessionFile(),
 				})
 			: undefined;
-	// A carry its orchestrator ordered through the node, or the node chose
+	// A carry the session asked of itself through the node, or the node chose
 	// (ordered-carry.ts), kept through a refusal by order-stands.ts.
 	const ordering = createOrderStanding({
 		session: sessionOf,
@@ -544,7 +544,7 @@ export function createState(
 				...(orderedHold ? { hold: orderedHold } : { timing: { lapsed } }),
 				judged: true,
 				neverLeft,
-				...carryTells(pi, m, ordered),
+				note: carryNoteBy(pi),
 				...(notBefore === undefined ? {} : { notBefore }),
 			});
 		},
