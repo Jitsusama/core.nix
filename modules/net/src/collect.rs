@@ -105,6 +105,9 @@ pub fn network(said: Said, now: u64) -> Network {
         internet: eero.internet,
         concerns: silent.into_iter().collect(),
         offline: eero.offline,
+        // The locks are no source's of the round's: the daemon puts them
+        // on from what each last read (src/locks/heard.rs).
+        locks: Vec::new(),
     };
     room::work_out(&mut network);
     network

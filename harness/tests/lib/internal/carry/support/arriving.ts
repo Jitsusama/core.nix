@@ -131,6 +131,8 @@ export function arrivals(made: string[]) {
 	 * branch with a commit no remote has, a change, a file never added
 	 * and a session file, put in a handover folder. The session ran in
 	 * the tree, or in the folder `ranIn` names under the leaving home.
+	 * A case that names its own handover folder carries into one an
+	 * earlier carry here left.
 	 */
 	async function carried(
 		ranIn?: string,
@@ -142,8 +144,9 @@ export function arrivals(made: string[]) {
 			| "above"
 			| "scratch"
 			| "parts"
+			| "gzipped"
 			| "rolls"
-		> = {},
+		> & { readonly into?: string } = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
 		const origin = await bareOrigin(made);
@@ -164,7 +167,8 @@ export function arrivals(made: string[]) {
 			sessionFile,
 			`${JSON.stringify({ type: "session", id: SESSION, cwd })}\n${'{"type":"message"}\n'.repeat(500)}`,
 		);
-		const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
+		const from =
+			moved.into ?? join(folder(made, "scratch"), QUEST, "handover", "kestrel");
 		await carryAway({
 			exec,
 			into: from,

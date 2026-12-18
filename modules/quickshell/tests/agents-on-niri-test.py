@@ -8874,6 +8874,134 @@ def test_answer_pressed_on_an_asking_cells_row_opens_its_talk_and_a_choice_answe
         left_the_node("s-tacker")
 
 
+def daemon_said(words: str) -> None:
+    """Wait for the agents daemon's own journal to hold a line that is `words`, whole.
+
+    The check runs the daemon with its journal in a file, where its unit's is the machine's.
+    """
+    journal = Path(os.environ["LOGS"]) / "agents.log"
+    deadline = time.monotonic() + 30
+    while words not in journal.read_text().splitlines():
+        assert time.monotonic() < deadline, (
+            f"the agents daemon's journal never said {words!r}: "
+            f"{[one for one in journal.read_text().splitlines() if 'turned back' in one]}"
+        )
+        time.sleep(0.2)
+
+
+def answered_in_talk(shell: Shell, inbox: Path, before: set[Path], typed: str) -> Json:
+    """Type one of the ask's choices in the Talk held and press Return, giving its steer."""
+    shell.launcher_until(lambda shown: shown["asking"] and shown["typed"] == "")
+    shell.send_chars(typed)
+    shell.launcher_until(lambda shown: shown["typed"] == typed)
+    shell.send_key("ret")
+    deadline = time.monotonic() + 10
+    while not (told := sorted(set(inbox.glob("*.json")) - before)):
+        assert time.monotonic() < deadline, (
+            f"his answer {typed!r} never reached its inbox, the foot {shell.showing()['footer']!r}"
+        )
+        time.sleep(0.1)
+    assert len(told) == 1, f"one Return steered {len(told)} answers: {told}"
+    steer = cast("Json", json.loads(told[0].read_text()))
+    assert (steer["act"], steer["value"], steer["from"]) == ("answer", typed, "joel"), steer
+    return steer
+
+
+def turned_back(inbox: Path, steer: Json, why: str) -> None:
+    """Have the session say it took nothing of the answer `steer` gave it, and `why`.
+
+    On the lines of the talk that answer named, as pi does (the harness's answerSteered).
+    """
+    talk = str(steer.get("id", ""))
+    assert talk.startswith("answer-"), f"his answer's steer names no talk of its own: {steer}"
+    said = inbox / "replies" / f"{talk}.jsonl"
+    said.parent.mkdir(parents=True, exist_ok=True)
+    at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    said.write_text(json.dumps({"stage": "failed", "why": why, "at": at}) + "\n")
+
+
+def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
+    shell: Shell,
+) -> None:
+    """The real daemon says an answer turned back, turned back again, and one to an ask gone.
+
+    The node says an answer is put as its steer is written, and its session may still take
+    nothing of it. The agents daemon reads what the session says on that answer's talk and
+    says it in its journal, by the ask where one stands and by the session alone where it
+    asks that no more, and until this no run held any of it against a real node, daemon and
+    shell (core#14414's landing, 17 December). He answers from the Talk, as he does, and
+    the session here says three times that it took nothing: of his first answer, of the
+    second he gives the same ask, which the shell lets him give since the first never
+    went, and of a third it reads only after it lowered the ask. That last is the common
+    order, a session reading his answer after it stopped asking, and the daemon said
+    nothing of it unless the node's word of the talk and of the session reached it in one
+    waking, which no case can arrange: it keeps the talk of an ask that left and reads
+    it after (modules/agents/src/wants/kept/turned/parted.rs).
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
+    ask = {"question": "Which berth?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which berth?", "ask": ask}
+    quiet: Json = {"state": "listening", "busy": False}
+    lay("TURNER", "Turning Quest", {**quiet, "wants": wants})
+    inbox = STEER / "TURNER"
+    inbox.mkdir(parents=True, exist_ok=True)
+    steered = set(inbox.glob("*.json"))
+    whose = f"agents: TURNER's question at {since}"
+
+    def stands(label: str, how: str) -> Callable[[Json], bool]:
+        """Whether the Talk says of his answer by `label` that it stands `how`."""
+        return lambda shown: any(
+            (one.get("line"), str(one.get("stands", "")).replace("\xa0", " ")) == (label, how)
+            for one in cast("list[Json]", shown["talks"] or [])
+        )
+
+    def not_delivered(label: str, why: str) -> Callable[[Json], bool]:
+        """Whether the Talk says his answer by `label` was not delivered, and `why`."""
+        return stands(label, f"not delivered \u00b7 {why}")
+
+    try:
+        found(shell, "turning", "Turning Quest")
+        shell.close_launcher()
+        did = followed(shell, "talkTo", "TURNER")
+        assert did["done"], did
+        first = answered_in_talk(shell, inbox, steered, "right")
+        turned_back(inbox, first, "raised again since")
+        daemon_said(f"{whose} had the person's answer turned back: 18 letters of why")
+        # Not delivered, it is his to answer again, and the same ask takes his second.
+        shell.launcher_until(not_delivered("Right", "raised again since"))
+        told = set(inbox.glob("*.json"))
+        second = answered_in_talk(shell, inbox, told, "left")
+        turned_back(inbox, second, "nothing here waits for it")
+        daemon_said(
+            f"{whose} had the person's answer turned back again, 2 times: 25 letters of why"
+        )
+        shell.launcher_until(not_delivered("Left", "nothing here waits for it"))
+        told = set(inbox.glob("*.json"))
+        third = answered_in_talk(shell, inbox, told, "right")
+        # Answered once the daemon has the node's word that it took it, so the ask is one
+        # he answered before its session lowers it.
+        shell.launcher_until(stands("Right", "answered"))
+        # Its session lowers the ask, which leaves as he answered it, and only then reads
+        # his answer and takes nothing of it.
+        lay("TURNER", "Turning Quest", quiet)
+        daemon_said(f"{whose} left: answered by the person and taken")
+        turned_back(inbox, third, "it asks that no more")
+        daemon_said(
+            "agents: TURNER turned back an answer of the person's to an ask it asks no more: "
+            "20 letters of why"
+        )
+    finally:
+        (PRESENCE / "turner.json").unlink(missing_ok=True)
+        # Each steer and receipt too, as the cases above take theirs back.
+        for one in (set(inbox.glob("*.json")) - steered) | set(
+            inbox.glob("replies/answer-*.jsonl")
+        ):
+            one.unlink()
+        shell.close_launcher()
+        left_the_node("s-turner")
+
+
 def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
     shell: Shell,
 ) -> None:

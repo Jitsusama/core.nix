@@ -20,7 +20,7 @@ fn degrees(celsius: f64) -> String {
 }
 
 /// When what a place says was read, and whether it's answering now.
-fn read(place: &Place, now: u64) -> String {
+pub(super) fn read(place: &Place, now: u64) -> String {
     match (place.answering, place.read_at) {
         (true, Some(at)) => ago(now, at),
         (false, Some(at)) => format!("{}, not answering now", ago(now, at)),
@@ -174,6 +174,12 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
             last,
         ]
     }));
+    let locks = super::locks::places(network);
+    rows.extend(
+        locks
+            .iter()
+            .map(|(place, lock)| super::locks::line(place, lock, now)),
+    );
     if rows.is_empty() {
         return layout::joined(vec![vec![
             pen.voice("No device in the house is known yet."),
@@ -192,7 +198,7 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
 
 /// Facts with a value, each beside its label; a figure the device doesn't
 /// give is left out rather than said as unknown.
-fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
+pub(super) fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
     let known: Vec<(&str, Option<&str>)> = facts
         .iter()
         .filter(|(_, value)| value.is_some())

@@ -21,7 +21,11 @@
 //!
 //! Who asks is believed as a mark asked laid or lifted is
 //! ([`super::braked`]): only an asker that hands on the word of the
-//! machine this node reads for itself as the one that made it. What
+//! machine this node reads for itself as the one that made it, or
+//! of the machine whose node this machine names as its emptier
+//! ([`Shared::emptied_by`]), which it takes only as root's file here
+//! lets it. Such an emptier gives no machine a hypha, so its carry
+//! lands only where the maker said the hypha was given. What
 //! the node would not carry it refuses before the session is told: the
 //! machine named must be another that machine made, which its word
 //! or this asking of its own says was given the quest, or, of a
@@ -63,7 +67,7 @@ impl<S: Store> Shared<S> {
     /// believed whose unit and reason it took, and how that ended.
     /// Of an asker it doesn't believe it says at most what this node
     /// read of the machine that asker named
-    /// ([`Self::hands_on_its_makers_word`]), and nothing else.
+    /// ([`Self::hands_on_a_word_it_takes`]), and nothing else.
     ///
     /// Where the asking says how long its order stands, each session
     /// is told until when, the answer says it too, and this node
@@ -86,7 +90,7 @@ impl<S: Store> Shared<S> {
                     standing,
                 },
         } = asked;
-        self.hands_on_its_makers_word(&from).await?;
+        self.hands_on_a_word_it_takes(&from).await?;
         standing.refused(&self.machine).map_or(Ok(()), Err)?;
         if standing.withdrawn {
             return self.order_taken_back((&quest, &to), (&from, &unit)).await;
@@ -129,15 +133,27 @@ impl<S: Store> Shared<S> {
 
     /// Refuses an asker that doesn't hand on the word of `from` as
     /// the machine that made this one, as [`Self::is_its_makers`]
-    /// believes an asker that says a start is its maker's. Where a
-    /// person works that asker is believed whichever machine it
-    /// names, so the node reads for itself that the one named made
-    /// this one, as it does where none works; the log says what it
-    /// read where it didn't, once for each reason while the node
-    /// runs. The refusal names nothing the asker chose.
-    async fn hands_on_its_makers_word(&self, from: &str) -> Result<(), String> {
+    /// believes an asker that says a start is its maker's, or as
+    /// the machine whose node this machine names as its emptier now
+    /// ([`Self::emptied_by`]). Where a person works that asker is
+    /// believed whichever machine it names, so the node reads for
+    /// itself that the one named made this one, as it does where
+    /// none works; the log says what it read where it didn't, once
+    /// for each reason while the node runs. An emptier that isn't
+    /// its maker is believed of the same asker, the end of a link,
+    /// and only where this node reads its maker for itself: the
+    /// name is taken by that reading. The refusal names nothing the
+    /// asker chose.
+    async fn hands_on_a_word_it_takes(&self, from: &str) -> Result<(), String> {
         let judged = self.judged().await;
-        if judged.is_ok_and(|(by, claims)| self.is_its_makers((true, from), by, &claims)) {
+        let maker = self.reads_its_maker().ok();
+        let emptiers = maker.as_deref().filter(|maker| *maker != from);
+        let emptiers = emptiers.filter(|_| self.emptied_by().as_deref() == Some(from));
+        let whose = emptiers.unwrap_or(from);
+        if judged.is_ok_and(|(by, claims)| self.is_its_makers((true, whose), by, &claims)) {
+            if emptiers.is_some() {
+                return Ok(());
+            }
             let Some(why) = self.unread_as_its_maker(from) else {
                 return Ok(());
             };
@@ -150,12 +166,40 @@ impl<S: Store> Shared<S> {
                 said!("{line}");
             }
         }
-        Err(format!(
-            "{} carries its seat at a program's asking only on the word of the machine that \
-             made it, handed on by the end of its link with that machine, and this asker \
-             isn't believed to hand on that machine's word",
+        Err(self.takes_no_word_of_it())
+    }
+
+    /// The refusal of an asker that hands on no word this machine
+    /// takes a program's carry on, which names nothing it chose.
+    fn takes_no_word_of_it(&self) -> String {
+        format!(
+            "{} carries a session for a program only on the word of its maker or of an \
+             emptier its record names, and this asker isn't believed to hand on either's \
+             word: ask on one of those machines",
             self.machine
-        ))
+        )
+    }
+
+    /// Whether `from`, whose program's carry is judged now, asks as
+    /// the emptier this machine names and not as its maker: read
+    /// again under the lock carries are made under, since the name
+    /// the asker was believed by may have gone while the carry
+    /// waited its turn.
+    ///
+    /// # Errors
+    ///
+    /// Where this machine names another node now
+    /// ([`Self::takes_its_emptiers`]), and where `from` is neither
+    /// its maker nor the emptier it names.
+    fn asks_as_its_emptier(&self, from: &str) -> Result<bool, String> {
+        self.takes_its_emptiers(from)?;
+        if self.reads_its_maker().is_ok_and(|maker| maker == from) {
+            return Ok(false);
+        }
+        if self.emptied_by().as_deref() == Some(from) {
+            return Ok(true);
+        }
+        Err(self.takes_no_word_of_it())
     }
 
     /// Tells every session of `quest` standing here the carry to
@@ -168,7 +212,8 @@ impl<S: Store> Shared<S> {
     /// session held here in another quest; a hold that isn't this
     /// node's own word, or that it says runs strict
     /// ([`Self::fence_of_hold`]); a machine its maker didn't say was
-    /// given the quest ([`given`]); a quest a person took back from
+    /// given the quest ([`given`]); an asker whose word it takes no
+    /// more ([`Self::asks_as_its_emptier`]); a quest a person took back from
     /// that machine here ([`held_back`]); a machine that holds too
     /// many sessions to take them ([`Self::takes_them_all`]); a
     /// session that ran here again after its most failed carries
@@ -216,6 +261,7 @@ impl<S: Store> Shared<S> {
         // Its sessions are read once the lock is held, so one told a
         // carry since is seen.
         let _carrying = self.carrying.lock().await;
+        let emptiers = self.asks_as_its_emptier(from).map_err(none)?;
         let sessions = self.lock().state.sessions();
         let (all, shares, recorded) = self.quests_all_here(&sessions, quest).map_err(none)?;
         let mut going = Vec::new();
@@ -223,7 +269,7 @@ impl<S: Store> Shared<S> {
             let judged = self.fence_of_hold(target, &address).and_then(|started| {
                 let id = easing::id(target);
                 self.none_on_way(id, &address).map_err(OnWay::said)?;
-                let on_its_word = given(self, &shares, (to, quest), (&address, id))?;
+                let on_its_word = given(self, &shares, (to, quest, emptiers), (&address, id))?;
                 self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
                 Ok((started, on_its_word))
             });
@@ -607,11 +653,17 @@ fn held_back(
 /// carry would ([`Shared::carries_on_its_word`]), and the log says
 /// so. Answers whether it goes so.
 ///
+/// An emptier that isn't the maker (`emptiers`) gives no machine a
+/// hypha, so its asking is no word of a gift either: nothing is
+/// kept by it, and a session of a hypha that goes on lands only
+/// where the maker said `to` was given it.
+///
 /// # Errors
 ///
 /// Where `to` is none the record keeps: `node`'s machine, the one
 /// that made it, or no machine's name; where the record keeps as
 /// many machines as given `quest` as it keeps of one quest; where
+/// an emptier asks and the maker hasn't said `to` was given it; where
 /// the quest ended here and the carry goes on no word of this
 /// machine's own; and where that word can't be read or kept, which
 /// only the log says why, as it names this node's files, at a pace
@@ -619,7 +671,7 @@ fn held_back(
 fn given<S: Store>(
     node: &Shared<S>,
     places: &Places,
-    (to, quest): (&str, &str),
+    (to, quest, emptiers): (&str, &str, bool),
     (address, session): (&str, &str),
 ) -> Result<bool, String> {
     let here = &node.machine;
@@ -635,6 +687,17 @@ fn given<S: Store>(
                 );
                 Ok(true)
             }
+            Err(error) => Err(node.given_unread((address, to), &error)),
+        };
+    }
+    if emptiers {
+        return match places.sibling_given(to, quest) {
+            Ok(true) => Ok(false),
+            Ok(false) => Err(format!(
+                "{here} carries {address} at its emptier's asking only to a machine its \
+                 maker said was given {quest}, and {to:?} isn't one: carry it to one \
+                 that is, or ask on its maker"
+            )),
             Err(error) => Err(node.given_unread((address, to), &error)),
         };
     }

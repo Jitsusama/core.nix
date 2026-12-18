@@ -1449,20 +1449,29 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`
-   and `ownWindow`: what mesh and need routing, pivots, hubs from
-   use, the node's hubs, carries, wakes and a start bringing it
-   back read, who it is, whether it ended, which build of its
-   harness it runs, and whether it is the person's own window. Of
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`,
+   `ownWindow` and `mission`: what mesh and need routing, pivots,
+   hubs from use, the node's hubs, carries, wakes and a start
+   bringing it back read, who it is, whether it ended, which build
+   of its harness it runs, whether it is the person's own window,
+   and why it exists and what ends it. Of
    `ownWindow`, only where it is `true`: that the session is the
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
    goes with no stub, and a sending node of an older build cuts
-   it away, so its asker is told nothing. Of `ended`, a time the
-   node holding a park sets where the park ended, which the link's
-   last word of it says in place of its `state`, a stub says the
-   instant it names, as of `code`'s times below, and nothing
-   where it names none. A sending node
+   it away, so its asker is told nothing. Of
+   `mission`, a stub says what its session said where that is a
+   mission of the one shape a node keeps
+   ([The Socket](the-socket.md#the-socket)), and nothing of one
+   of any other shape: the node it lands on judges it again, as
+   it does a whole body's. A sending node from
+   before this cuts it away, as a quest kept home does and a stub
+   passed on of another machine's session, so a stub that says no
+   `mission` says nothing of whether its session states one. Of
+   `ended`, a time the node holding a park sets where the
+   park ended, which the link's last word of it says in place of
+   its `state`, a stub says the instant it names, as of `code`'s
+   times below, and nothing where it names none. A sending node
    of an older build cuts it away, and the far end then reads that
    word as a session running; a far end of an older build keeps it
    with the rest and reads the word as running all the same. Of
@@ -1497,8 +1506,8 @@ The lines are:
    it is, where a word reaches it and whether it ended, and nothing
    in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants`, `cwd`, `code`
-   or `ownWindow`. The
+   says what its quest is called, and no `wants`, `cwd`, `code`,
+   `ownWindow` or `mission`. The
    title of such a quest is said to no worker machine, and a session's
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
@@ -2535,7 +2544,19 @@ The lines are:
     in, for the reason it gives, and `checked` is left out. The
     other end takes one only where its membership proved which
     machine asked by a key a hand pinned and its record names
-    that machine as the one that made its own (`made-by`); one
+    that machine as the one that made its own (`made-by`), or
+    where the machine that asks is one beside its own that
+    something held to its name before it said one: the key its
+    link came in by, pinned by a hand or from a way its maker
+    passed on, or its own node's dial of a machine a make booked
+    under that name, at a place that is the name, or by a line of
+    its SSH file that names it. A name the far end's hello alone
+    chose is taken for none, since the node weighs the name
+    against a file of root's (The Socket, `emptied_by`). Any
+    other is refused ``HERE carries a session at a program's
+    asking only for the machine that made it or one beside it
+    held to its name, and reads OTHER as neither over this link:
+    ask on one of those``. One
     said with `checked` too is refused whole, since no node both
     saw the person ask and asks for a program. It runs no step of
     such a carry: it hands its own node one `CarryAsked` (The
@@ -2544,7 +2565,8 @@ The lines are:
     told, or why it wasn't. An end from before the word drops it,
     and so refuses the carry as one nobody saw the person ask.
     A node sends it only for a program on its own machine that asks
-    a carry between two machines made for agents (The Daemon Interface,
+    a carry between two machines made for agents, or of a machine
+    whose record names that node as its emptier (The Daemon Interface,
     `carry` said with `why`), once, with `checked` false. A dialled
     end of that node's own, started before this build, drops the
     word from what its node says to it and frames the carry with
