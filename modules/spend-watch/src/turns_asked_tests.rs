@@ -93,9 +93,10 @@ fn told(history: &History, prices: &Prices, asked: &Asked) -> Value {
     answer(history, &budgets(), prices, asked, NOW).expect("an answer")
 }
 
-/// When a turn `seconds` before now was, as the answer says it.
+/// When a turn a whole count of `seconds` before now was, as the
+/// answer says it.
 fn at(seconds: f64) -> i64 {
-    super::milliseconds(NOW - seconds)
+    crate::time::whole_seconds(NOW - seconds) * 1000
 }
 
 fn ats(answer: &Value) -> Vec<i64> {
@@ -138,6 +139,23 @@ fn a_session_s_turns_come_newest_first_each_with_its_cost_and_tokens() {
         ])
     );
     assert_eq!(said["more"], false);
+}
+
+// A time and a count of tokens are said whole, each to the nearest: a
+// time cut short would name the millisecond before the one its log
+// wrote, since a stamp kept in seconds seldom holds it exactly.
+#[test]
+fn a_time_and_a_count_are_said_to_the_nearest_whole() {
+    let history = history(&[]);
+    let mut turn = turn_at(60.0004, 1.0);
+    turn.tokens.input = 10.6;
+    turn.tokens.cache_read = 0.4;
+    keep(&history, turn);
+    let said = told(&history, &list(), &asked(50, None));
+    assert_eq!(ats(&said), [at(60.0)]);
+    assert_eq!(said["over"]["since"], at(60.0));
+    assert_eq!(said["turns"][0]["tokens"]["input"], 11);
+    assert_eq!(said["turns"][0]["tokens"]["cache_read"], 0);
 }
 
 // `before` pages older: each page begins after the turn the last one
@@ -409,7 +427,7 @@ fn the_socket_answers_turns_once_a_pass_has_priced() {
     }))
     .expect("a config");
     let history = History::open(&config.history()).expect("a history");
-    let now = crate::time::now();
+    let now = crate::time::now().floor();
     for seconds in [60.0, 120.0] {
         let mut turn = turn_at(0.0, 2.0);
         turn.at = now - seconds;
@@ -432,7 +450,7 @@ fn the_socket_answers_turns_once_a_pass_has_priced() {
     hub.priced(&Ratios::fixed(&[("opus", 0.5)]), true);
     let said = heard(&hub, &line);
     assert_eq!(said["id"], 7);
-    assert_eq!(ats(&said), [super::milliseconds(now - 60.0)]);
+    assert_eq!(ats(&said), [crate::time::whole_seconds(now - 60.0) * 1000]);
     assert_eq!(said["turns"][0]["dollars"], 1.0);
     assert_eq!(said["turns"][0]["estimated"], true);
     assert_eq!(said["more"], true);

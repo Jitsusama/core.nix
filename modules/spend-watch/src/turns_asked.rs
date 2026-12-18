@@ -42,9 +42,15 @@ pub const MOST: usize = 200;
 /// The fewest turns a median and a ninety-fifth percentile are said of.
 const FEW: usize = 5;
 
-/// A session's kept turns, newest first.
-pub(crate) const KEPT: &str = "SELECT at, model, provider, kind, budget, input, output, \
-                               cache_read, cache_write, cost FROM turns \
+/// A session's kept turns, newest first. The history keeps a time in
+/// seconds and a count of tokens as fractions; the answer says whole
+/// milliseconds and whole tokens, each to the nearest, which the
+/// history is asked for so that nothing here narrows a number.
+pub(crate) const KEPT: &str = "SELECT CAST(ROUND(at * 1000) AS INTEGER), model, provider, kind, \
+                               budget, CAST(ROUND(input) AS INTEGER), \
+                               CAST(ROUND(output) AS INTEGER), \
+                               CAST(ROUND(cache_read) AS INTEGER), \
+                               CAST(ROUND(cache_write) AS INTEGER), cost FROM turns \
                                WHERE session = ?1 ORDER BY at DESC";
 
 /// What one `turns` ask names.
@@ -110,24 +116,6 @@ fn unread(why: String) -> Refusal {
         code: "not-done",
         message: why,
     }
-}
-
-/// A time in seconds as the answer says it, in whole milliseconds.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "rounding to a whole millisecond is the intent, and no time nears i64's limit"
-)]
-pub(crate) fn milliseconds(at: f64) -> i64 {
-    (at * 1000.0).round() as i64
-}
-
-/// A count of tokens as the answer says it, whole.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a count of tokens is whole and far inside i64"
-)]
-fn whole(count: f64) -> i64 {
-    count.round() as i64
 }
 
 /// One kept turn, priced. It is said as JSON only where a page holds
@@ -197,14 +185,9 @@ fn kept(
             let logged: Option<String> = row.get(4)?;
             let of = (model.as_str(), provider.as_str(), logged.as_deref());
             let (budget, dollars, estimated) = priced(budgets, prices, of, row.get(9)?);
-            let tokens = [
-                whole(row.get(5)?),
-                whole(row.get(6)?),
-                whole(row.get(7)?),
-                whole(row.get(8)?),
-            ];
+            let tokens = [row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?];
             Ok(Kept {
-                at: milliseconds(row.get(0)?),
+                at: row.get(0)?,
                 model,
                 kind: row.get(3)?,
                 budget,
@@ -228,12 +211,13 @@ fn known(history: &History, session: &str) -> Result<bool, String> {
 
 /// What a session's kept turns are over: since when, how many, and
 /// their median and ninety-fifth percentile in dollars, left out under
-/// five turns. With none kept, since the days kept began.
+/// five turns. With none kept, since the second the days kept began.
 fn over(kept: &[Kept], now: f64) -> Value {
     let days = crate::stats::count(crate::aged::KEPT_DAYS);
-    let since = kept
-        .last()
-        .map_or_else(|| milliseconds(now - days * DAY), |turn| turn.at);
+    let since = kept.last().map_or_else(
+        || crate::time::whole_seconds(now - days * DAY) * 1000,
+        |turn| turn.at,
+    );
     let mut over = json!({"since": since, "count": kept.len()});
     if kept.len() >= FEW {
         let mut dollars: Vec<f64> = kept.iter().map(|turn| turn.dollars).collect();
