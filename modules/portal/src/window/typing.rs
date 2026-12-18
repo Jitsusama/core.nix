@@ -5,7 +5,8 @@
 //! and no line before them said what had taken the keys from the
 //! cell: a key of his, the pointer's wheel, or a cell the window
 //! came to show by no hand of his. The line named the mode all
-//! along; the journal now keeps when it changed and by what.
+//! along; the journal now keeps when it changed and by what,
+//! and says he typed only of his own hand (journal/keys.rs).
 //!
 //! A note the line showed is in the journal word for word, and
 //! his editor's own words for a slip name no key: his journal of
@@ -20,6 +21,7 @@ use std::time::Instant;
 use crossterm::event::{Event, KeyEventKind};
 
 use super::{Told, Window};
+use crate::journal::keys::By;
 use crate::modes::{self, Mode};
 
 /// Whether an event is something Joel does, and not what the terminal
@@ -36,15 +38,15 @@ pub(super) fn his(event: &Event) -> bool {
 /// changed hands by. A key is not named here: one that went to a
 /// cell is his words there, and one the window took is said by the
 /// note its line showed, and beside it where it drew one (`key`).
-pub(super) fn by(told: &Told) -> &'static str {
+pub(super) fn by(told: &Told) -> By {
     match told {
-        Told::Terminal(Event::Key(_), _) => "a key",
-        Told::Terminal(Event::Mouse(_), _) => "the pointer",
-        Told::Terminal(Event::Paste(_), _) => "a paste",
-        Told::Cell(..) => "what a cell said",
-        Told::Node(_) | Told::Reach(_) => "what the node said",
-        Told::Outside(_) => "what was asked from outside",
-        _ => "nothing he pressed",
+        Told::Terminal(Event::Key(_), _) => By::Key,
+        Told::Terminal(Event::Mouse(_), _) => By::Pointer,
+        Told::Terminal(Event::Paste(_), _) => By::Paste,
+        Told::Cell(..) => By::Cell,
+        Told::Node(_) | Told::Reach(_) => By::Node,
+        Told::Outside(_) => By::Outside,
+        _ => By::Nothing,
     }
 }
 
@@ -102,7 +104,7 @@ impl<Out: Write> Window<Out> {
 
     /// Says to the journal whose the keys are where that isn't as it
     /// `was` before the window heard what `by` names.
-    pub(super) fn says_who_he_types_to(&self, was: bool, by: &str) {
+    pub(super) fn says_who_he_types_to(&self, was: bool, by: By) {
         let is = self.types_to_the_cell();
         if is != was {
             self.journal.types_to(&self.cell, is, by);
@@ -117,7 +119,7 @@ mod tests {
     use alacritty_terminal::event::Event as Said;
     use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-    use super::{Told, by, key};
+    use super::{By, Told, by, key};
     use crate::modes::Mode;
     use crate::node::Heard;
 
@@ -166,26 +168,14 @@ mod tests {
             let key = KeyEvent::new(KeyCode::Char(letter), KeyModifiers::NONE);
             Told::Terminal(Event::Key(key), Instant::now())
         };
-        assert_eq!(by(&pressed('d')), "a key", "a key he pressed");
+        assert_eq!(by(&pressed('d')), By::Key, "a key he pressed");
         assert_eq!(by(&pressed('o')), by(&pressed('d')), "two keys told apart");
         let pasted = Told::Terminal(Event::Paste("words".to_owned()), Instant::now());
-        assert_eq!(by(&pasted), "a paste", "words he pasted");
-        assert_eq!(
-            by(&Told::Cell(1, Said::Bell)),
-            "what a cell said",
-            "a cell's bell"
-        );
-        assert_eq!(
-            by(&Told::Node(Heard::Silent)),
-            "what the node said",
-            "the node"
-        );
-        assert_eq!(
-            by(&Told::Woke(Instant::now())),
-            "nothing he pressed",
-            "a waking"
-        );
-        assert_eq!(by(&Told::Stop), "nothing he pressed", "a signal");
+        assert_eq!(by(&pasted), By::Paste, "words he pasted");
+        assert_eq!(by(&Told::Cell(1, Said::Bell)), By::Cell, "a cell's bell");
+        assert_eq!(by(&Told::Node(Heard::Silent)), By::Node, "the node");
+        assert_eq!(by(&Told::Woke(Instant::now())), By::Nothing, "a waking");
+        assert_eq!(by(&Told::Stop), By::Nothing, "a signal");
         let (answer, _answered) = std::sync::mpsc::channel();
         let asked = crate::door::Asked {
             address: "GATE01".to_owned(),
@@ -195,7 +185,7 @@ mod tests {
         };
         assert_eq!(
             by(&Told::Outside(crate::door::Outside::Show(asked))),
-            "what was asked from outside",
+            By::Outside,
             "a caller at the door"
         );
     }

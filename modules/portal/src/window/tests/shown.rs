@@ -195,7 +195,8 @@ fn the_journal_says_each_time_the_keys_change_hands_and_by_what() {
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(next(), None, "said with the keys whose they were");
     opened.gives();
-    assert_eq!(hands(next()), "the cell\nPORTAL_BY=a key\n");
+    let his = "the cell\nPORTAL_BY=a key\nPORTAL_HIS=yes\n";
+    assert_eq!(hands(next()), his, "the keys given by his key");
     // What the window hears that he didn't press changes
     // nothing, and the wheel turned back takes the keys to read
     // by, which is said to be the pointer's doing.
@@ -205,7 +206,8 @@ fn the_journal_says_each_time_the_keys_change_hands_and_by_what() {
         .expect("it hears");
     assert_eq!(next(), None, "said with nothing changed");
     opened.points(MouseEventKind::ScrollUp, 2);
-    assert_eq!(hands(next()), "the window\nPORTAL_BY=the pointer\n");
+    let his = "the window\nPORTAL_BY=the pointer\nPORTAL_HIS=yes\n";
+    assert_eq!(hands(next()), his, "the keys taken by the wheel");
     opened.points(MouseEventKind::ScrollDown, 2);
     assert_eq!(next(), None, "the wheel turned on said the keys moved");
     journal::tests::gone(&folder);
