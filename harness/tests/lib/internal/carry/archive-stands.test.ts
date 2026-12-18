@@ -290,12 +290,8 @@ describe("a file under the archive's name of another size than its done file giv
 		renameSync(join(from, ARCHIVE), away);
 		earlierAt(from);
 		const { whole, told } = await arriving(from, fakeClock());
-		const { awaits, lays } = scratchLeft.askedLater(from, whole, told);
+		const lays = scratchLeft.askedLater(from, whole, told);
 
-		expect(
-			awaits(),
-			"the session's own pi awaits it by the arrival's why",
-		).toMatchObject({ archive: join(from, ARCHIVE), bytes: 2560 });
 		expect(lays(), "while the other file stands").toEqual({
 			did: "awaits",
 			stands:

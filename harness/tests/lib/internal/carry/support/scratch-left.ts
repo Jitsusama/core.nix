@@ -73,9 +73,9 @@ const toldArriving =
 
 /**
  * The arrival from `from` recorded as one that ended `whole` and
- * was told `told` of its scratch, and what is asked of the archive
- * it awaits five minutes on: by the session's own pi, and by a
- * `pi-carry lays`.
+ * was told `told` of its scratch, held to be awaited by the
+ * session's own pi five minutes on, by the arrival's why; answers
+ * what a `pi-carry lays` asked then does.
  */
 export function askedLater(
 	from: string,
@@ -93,10 +93,11 @@ export function askedLater(
 		scratch: told[0],
 	});
 	const now = came + 5 * 60_000;
-	return {
-		awaits: () => awaitsArchive(workspaces, SESSION, now),
-		lays: () => laysLate({ workspaces, session: SESSION, now, room: false }),
-	};
+	expect(
+		awaitsArchive(workspaces, SESSION, now),
+		"the session's own pi awaits it by the arrival's why",
+	).toMatchObject({ archive: join(from, ARCHIVE), bytes: 2560 });
+	return () => laysLate({ workspaces, session: SESSION, now, room: false });
 }
 
 /**
