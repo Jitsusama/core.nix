@@ -17,6 +17,8 @@ use super::{renames, shown, twin, was_of};
 use crate::facts::{self, Readiness, Sources, TakesHyph};
 use crate::record::Session;
 use crate::share::exchange::Places;
+use crate::store::folders::plain::LISTED;
+use crate::store::folders::rows::tests::{aged, settled};
 
 const WAS: &str = "QEST-20261218-RENAME";
 const QUEST: &str = "HYPH-20261218-RENAME";
@@ -141,6 +143,40 @@ fn a_mark_stands_as_moving_until_the_moves_are_made_and_for_good_after() {
     assert!(
         marks.begin("../given", false).is_err() && marks.finish(WAS).is_err(),
         "wanted no mark laid for a name that is no id, and none finished that never began"
+    );
+}
+
+// Each whole look of each link listed the folder of these marks,
+// though no hypha had been renamed since the look before: at a
+// node with 47 links that made 4.8 whole looks a link each minute,
+// some 225 listings a minute of a folder that had not moved.
+#[test]
+fn the_marks_are_listed_once_while_their_folder_stands_and_again_once_it_moves() {
+    let dir = tempfile::tempdir().expect("a state folder");
+    let marks = Marks::of(dir.path());
+    marks.begin(QUEST, false).expect("begun");
+    marks.finish(QUEST).expect("finished");
+    aged(&dir.path().join("renamed"));
+    settled();
+    let listed = LISTED.get();
+    for _ in 0..3 {
+        let standing = marks.standing().expect("listed");
+        assert!(
+            standing.done.contains(QUEST),
+            "wanted the mark standing: {standing:?}"
+        );
+    }
+    assert_eq!(
+        LISTED.get() - listed,
+        1,
+        "wanted three asks to list the folder once"
+    );
+    let other = "HYPH-20261218-RENAMF";
+    marks.begin(other, false).expect("another begun");
+    let standing = marks.standing().expect("listed again");
+    assert!(
+        standing.moving.contains(other),
+        "wanted a mark laid since found: {standing:?}"
     );
 }
 

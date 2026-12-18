@@ -181,6 +181,8 @@ impl Marks {
     ///
     /// When the folder is there and can't be listed.
     pub(crate) fn standing(&self) -> io::Result<Standing> {
+        #[cfg(test)]
+        crate::store::folders::plain::LISTED.with(|listed| listed.set(listed.get() + 1));
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
