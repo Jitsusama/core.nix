@@ -579,15 +579,18 @@ shipped and tested.
   the spawner's model and its first words in the one request; a
   resumable one is adopted from its log and told nothing, so a note
   beside it is refused, as is adopting a session still live. It goes
-  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`,
-  `machine`, `needs` and `command` are refused beside it, and so is a
-  hypha whose needs place it on another machine. A host that refuses
-  names its code; one that never answers, or answers something
-  unreadable, leaves the outcome unknown, and nothing is retried or
-  opened in its place. A dry run calls nothing. `reopen-sessions`
-  refuses `host`. An attended host's answer gives the words that
-  view the session: `mycelium --realm <realm> attach --host <key>
-  --session <id>`.
+  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`, `needs`
+  and `command` are refused beside it. A host runs sessions on its own
+  machine alone, so a `machine` beside it that names this machine is
+  taken as `host` alone, which the answer says, and one naming another
+  machine is refused, as is a hypha whose needs place it on another:
+  each refusal ends on leaving `host` out to start there. A host that
+  refuses names its code; one that never answers, or answers
+  something unreadable, leaves the outcome unknown, and nothing is
+  retried or opened in its place. A dry run calls nothing.
+  `reopen-sessions` refuses `host`. An attended host's answer gives
+  the words that view the session: `mycelium --realm <realm> attach
+  --host <key> --session <id>`.
 - **Spawn into a host by default**: `spawnHost` in the config's
   `quest-workflow` section (`off`, the default, `attended` or
   `background`) sends a plain `inoculate` to that host as if it named

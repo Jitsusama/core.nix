@@ -433,19 +433,20 @@ type Signing = (session: string) => string | undefined;
 async function spawnNaming(
 	state: QuestState,
 	ctx: ExtensionContext,
-	params: QuestToolParams,
+	called: QuestToolParams,
 	said: SpawnSaid,
 	signing?: Signing,
 ): Promise<QuestResult> {
+	// A host target is explicit and goes alone, so a clash is refused
+	// before anything else is read, and a machine naming this one dropped.
+	const target = hostTargetOf(called, isThisMachine);
+	if (!target.ok) return refuse(target.refusal);
+	const { params } = target;
 	// A suffixed verb names its layout; a bare one, the call's or none.
 	const suffix = params.action.startsWith("spawn-")
 		? params.action.slice("spawn-".length)
 		: undefined;
 	const asked = params.layout ?? suffix;
-	// A host target is explicit and goes alone, so a clash is refused
-	// before anything else is read.
-	const target = hostTargetOf(params);
-	if (!target.ok) return refuse(target.refusal);
 	// A model the new pi can't start on is refused now, since one started
 	// on it exits at once and the spawn would answer for a dead session.
 	const runsOn = spawnModelOf(params, ctx.modelRegistry, {
@@ -820,8 +821,7 @@ async function spawnNaming(
 	// 000053, B), so the fallback goes where a spawn with no node would.
 	const askHost = (heldHere: boolean) =>
 		spawnByHost({
-			...(target.kind ? { asked: target.kind } : {}),
-			params,
+			target,
 			...(machine !== undefined && !isThisMachine(machine)
 				? { elsewhere: machine }
 				: {}),
