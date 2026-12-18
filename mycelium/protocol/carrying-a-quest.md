@@ -1407,11 +1407,14 @@ once never interleave.
   the node holds the machine's own record, said now, of a boot it
   hadn't before), `ready` (until that record's room lacks nothing a
   session there would want), and `run` or `session` (until its queue
-  first holds a run, or its node a session); `ms` is their sum. The
-  node reads what it holds of the machine each second meanwhile, in one
-  watch with an end: a machine that took no work ten minutes after it
-  was ready is kept with the steps it reached, a step that didn't
-  happen left out, and one not ready twenty minutes after its asking
+  first holds a run, or its node a session); `ms` is their sum. A run
+  ends the line whatever the record says it lacks, with no `ready`
+  where it came to none, since no lack keeps a run off a machine; a
+  session ends it once the record lacks nothing. The node reads what
+  it holds of the machine each second meanwhile, in one watch with an
+  end: a machine that took no work ten minutes after it was ready is
+  kept with the steps it reached, a step that didn't happen left out,
+  and one neither ready nor at a run twenty minutes after its asking
   is kept as failed at `heard` or `ready`, the step it never reached.
   A start its provider refused is kept at once, failed at `provider`.
   A node that restarts meanwhile keeps no line of that start.
