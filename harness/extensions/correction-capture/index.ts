@@ -8,6 +8,13 @@
  * back for you to edit by talking, and files the ones you approve
  * into the governance rule store.
  *
+ * Your approval is read from the session's own log and never taken
+ * from the model's call: a rule is filed, or one removed, only where
+ * a reply showed its words and the next thing said was a line you
+ * typed (answered.ts). What can't be filed is kept as a draft beside
+ * the rules, and each rule filed or removed is written into a record
+ * there (filing.ts).
+ *
  * The store is user-global and human-editable. Its rules ride the
  * prompt coordinator as a resident block, so a lesson captured in
  * one session is standing guidance in the next, and they are the
@@ -20,10 +27,17 @@
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { runSideCompletion } from "../../lib/completion/index.ts";
 import { sayingOnce } from "../../lib/completion/told.ts";
+import {
+	type DraftStore,
+	openDraftStore,
+} from "../../lib/core/governance/drafts.ts";
 import {
 	condenseTranscript,
 	distillSystemPrompt,
@@ -34,11 +48,20 @@ import {
 	renderRulesBlock,
 	type Turn,
 } from "../../lib/core/governance/index.ts";
+import { sessionEnv, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { entriesToTurns } from "../../lib/internal/logs/transcript.ts";
-import { dataDir } from "../../lib/internal/paths.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { dataDir, stateDir } from "../../lib/internal/paths.ts";
+import { loadedQuest } from "../../lib/mesh/address.ts";
 import { registerPromptContributor } from "../../lib/prompt/index.ts";
-import { count } from "../../lib/ui/count.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
+import {
+	type Filed,
+	type FiledAnswer,
+	fileRules,
+	removeRule,
+} from "./filing.ts";
+import { draftsCounted, draftsSaid } from "./refused.ts";
 import { residentRules, rulesForSkill, skillRead } from "./when.ts";
 
 /** Captured lessons sit just below the enforced conventions. */
@@ -46,9 +69,14 @@ const GOVERNANCE_ORDER = 1;
 
 /** Text content out of a tool result, for rendering. */
 interface CaptureDetails {
-	readonly action: "draft" | "file" | "list" | "remove";
+	readonly action: "draft" | "drafts" | "file" | "list" | "remove";
 	readonly count?: number;
 }
+
+/** The rules' file, the drafts kept beside it and the record, by name. */
+const RULES_FILE = "rules.json";
+const DRAFTS_FILE = "drafts.json";
+const RECORD_FILE = "filings.jsonl";
 
 function isDetails(d: unknown): d is CaptureDetails {
 	return typeof d === "object" && d !== null && "action" in d;
@@ -71,13 +99,52 @@ export default function correctionCapture(pi: ExtensionAPI) {
 	// session however often a lesson is drafted.
 	const noticed = new Set<string>();
 	let store: RuleStore | null = null;
+	let kept: DraftStore | null = null;
+	/** The folder the rules, the drafts and the record are kept in. */
+	function folder(): string {
+		const dir = dataDir("governance");
+		mkdirSync(dir, { recursive: true });
+		return dir;
+	}
 	function ruleStore(): RuleStore {
-		if (!store) {
-			const dir = dataDir("governance");
-			mkdirSync(dir, { recursive: true });
-			store = openRuleStore(join(dir, "rules.json"));
-		}
+		store ??= openRuleStore(join(folder(), RULES_FILE));
 		return store;
+	}
+	function draftStore(): DraftStore {
+		kept ??= openDraftStore(join(folder(), DRAFTS_FILE));
+		return kept;
+	}
+
+	/** What a filing or removal in the session of `ctx` is done with. */
+	function filedBy(ctx: ExtensionContext): Filed {
+		const session = sessionKeyOf(ctx);
+		const env = sessionEnv(session).snapshot();
+		const hypha = loadedQuest(
+			session,
+			join(stateDir("quest-workflow"), "sessions"),
+		);
+		const dir = folder();
+		return {
+			rules: ruleStore(),
+			drafts: draftStore(),
+			rulesPath: join(dir, RULES_FILE),
+			recordPath: join(dir, RECORD_FILE),
+			// What pi holds of the log in memory, never its file read again.
+			branch: ctx.sessionManager.getBranch(),
+			env,
+			session,
+			...(hypha ? { hypha } : {}),
+			machine: thisMachine(env),
+		};
+	}
+
+	/** What the tool answers for a filing or removal that went as `answer` says. */
+	function answered(action: "file" | "remove", answer: FiledAnswer) {
+		return {
+			content: [{ type: "text" as const, text: answer.text }],
+			details: { action, count: answer.done } satisfies CaptureDetails,
+			...(answer.refused ? { isError: true } : {}),
+		};
 	}
 
 	// Filed rules ride the resident prompt so a lesson captured in
@@ -118,15 +185,19 @@ export default function correctionCapture(pi: ExtensionAPI) {
 			"Capture behavioural lessons from this session as durable rules. " +
 			"With no arguments, distills the corrections in the session into " +
 			"drafted rules and returns them for review without filing (show " +
-			"them to the user, refine by talking, then call again with " +
-			"`rules` to file). Pass `rules` to file the approved rules, " +
-			"`list` to see filed rules, or `remove` with a rule id to delete " +
-			"one. Invoke when the user asks you to remember a lesson or turn " +
-			"a correction into a rule.",
+			"them to the user in your reply, refine by talking, then call " +
+			"again with `rules` to file). Pass `rules` to file the approved " +
+			"rules: one is filed only where a reply of yours held its words " +
+			"whole and the user's next line answered that reply, as the " +
+			"session's log says, and any other is kept as a draft. Pass " +
+			"`list` to see filed rules, `drafts` to read the drafts kept " +
+			"unfiled, or `remove` with a rule id to delete one, which is " +
+			"held to the user's answer the same way. Invoke when the user " +
+			"asks you to remember a lesson or turn a correction into a rule.",
 		promptSnippet:
 			"Capture behavioural lessons from the session into durable rules.",
 		promptGuidelines: [
-			"When the user asks you to remember a lesson, first call capture_lesson with no rules to draft, show the draft, refine by talking, then call again with the approved rules to file.",
+			"When the user asks you to remember a lesson, first call capture_lesson with no rules to draft, show the draft in your reply word for word, refine by talking, then once they have answered call again with the approved rules to file.",
 			"Never file a rule the user has not seen and approved.",
 		],
 		parameters: Type.Object({
@@ -143,6 +214,9 @@ export default function correctionCapture(pi: ExtensionAPI) {
 			list: Type.Optional(
 				Type.Boolean({ description: "Return the filed rules." }),
 			),
+			drafts: Type.Optional(
+				Type.Boolean({ description: "Return the drafts kept unfiled." }),
+			),
 			remove: Type.Optional(
 				Type.String({ description: "Id of a filed rule to remove." }),
 			),
@@ -153,9 +227,11 @@ export default function correctionCapture(pi: ExtensionAPI) {
 				? "file"
 				: args.list
 					? "list"
-					: args.remove
-						? "remove"
-						: "draft";
+					: args.drafts
+						? "drafts"
+						: args.remove
+							? "remove"
+							: "draft";
 			return renderToolCall(
 				{ tool: "capture_lesson", action: mode },
 				theme,
@@ -178,8 +254,11 @@ export default function correctionCapture(pi: ExtensionAPI) {
 				const body = all.length
 					? all.map((r) => `- [${r.id}] ${r.text}`).join("\n")
 					: "No rules filed yet.";
+				// The drafts are counted and not said: their words are nobody's
+				// rule, and reach a session only where it asks for them.
+				const unfiled = draftsCounted(draftStore().list().length);
 				return {
-					content: [{ type: "text" as const, text: body }],
+					content: [{ type: "text" as const, text: body + unfiled }],
 					details: {
 						action: "list",
 						count: all.length,
@@ -187,48 +266,26 @@ export default function correctionCapture(pi: ExtensionAPI) {
 				};
 			}
 
-			if (params.remove) {
-				const removed = rules.remove(params.remove);
+			if (params.drafts) {
+				const unfiled = draftStore().list();
 				return {
-					content: [
-						{
-							type: "text" as const,
-							text: removed
-								? `Removed rule ${params.remove}.`
-								: `No rule with id ${params.remove}.`,
-						},
-					],
-					details: { action: "remove" } satisfies CaptureDetails,
+					content: [{ type: "text" as const, text: draftsSaid(unfiled) }],
+					details: {
+						action: "drafts",
+						count: unfiled.length,
+					} satisfies CaptureDetails,
 				};
 			}
 
-			if (params.rules && params.rules.length > 0) {
-				const filed = params.rules
-					.map((text) => text.trim())
-					.filter((text) => text.length > 0)
-					.map((text) => {
-						// sessionId is present at runtime but absent from
-						// the older typecheck types; read it defensively.
-						const sessionId = (ctx as { sessionId?: string }).sessionId;
-						return rules.add({
-							text,
-							...(sessionId ? { source: `capture:${sessionId}` } : {}),
-						});
-					});
-				return {
-					content: [
-						{
-							type: "text" as const,
-							text:
-								`Filed ${count(filed.length, "rule")}:\n` +
-								filed.map((r) => `- [${r.id}] ${r.text}`).join("\n"),
-						},
-					],
-					details: {
-						action: "file",
-						count: filed.length,
-					} satisfies CaptureDetails,
-				};
+			if (params.remove) {
+				return answered("remove", removeRule(filedBy(ctx), params.remove));
+			}
+
+			const texts = (params.rules ?? [])
+				.map((text) => text.trim())
+				.filter((text) => text.length > 0);
+			if (texts.length > 0) {
+				return answered("file", fileRules(filedBy(ctx), texts));
 			}
 
 			// Draft mode: distill the session into candidate rules.
