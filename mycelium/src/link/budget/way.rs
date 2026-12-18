@@ -184,6 +184,14 @@ impl Way {
     }
 }
 
+impl Budget {
+    /// Notes that `machine` was said started as of now.
+    pub fn started(&self, machine: &str) {
+        let _ = machine;
+        todo!()
+    }
+}
+
 impl Drop for Way {
     fn drop(&mut self) {
         let mut paced = self.budget.paced();

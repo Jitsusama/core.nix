@@ -544,6 +544,7 @@ impl AtRest {
 
 #[cfg(test)]
 mod asked;
+mod ways;
 
 #[cfg(test)]
 mod tests {
